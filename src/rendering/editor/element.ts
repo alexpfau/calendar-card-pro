@@ -11013,17 +11013,6 @@ export class CalendarCardProEditor extends LitElement {
           : this._string(ctx, 'profiles.flow.review.move_stays', { items: list(moving) }),
       ],
     });
-    for (const offer of review.labelOffers) {
-      checks.push({
-        key: `label:${MoveCopy.sourceKey(offer.source)}`,
-        label: this._string(ctx, 'profiles.flow.review.keep_label', {
-          label: offer.label,
-          name: nameOf(offer.source),
-        }),
-        checked: flow.keepLabel,
-        onToggle: () => update({ ...flow, keepLabel: !flow.keepLabel }),
-      });
-    }
     if (review.firstChanges.length > 0) {
       sections.push({
         key: 'first',
@@ -11318,11 +11307,19 @@ export class CalendarCardProEditor extends LitElement {
     const state = this._creating;
     const hass = this.hass as unknown as CreateInHa.CreateApi | undefined;
     if (state === undefined || state.busy || hass === undefined || state.name.trim() === '') return;
-    this._creating = { ...state, busy: true, result: undefined };
+    const busy = { ...state, busy: true, result: undefined };
+    this._creating = busy;
     const result = await CreateInHa.create(hass, state.kind, state.name, {
       icon: state.icon || undefined,
     });
-    if (this._creating === undefined) return;
+    // Its dialog closed, or another opened, while Home Assistant worked: nothing of this request
+    // touches that one. What Home Assistant made stays made, which is said.
+    if (this._creating !== busy) {
+      if (result.kind === 'created') {
+        this._say(this._string(this._ctx, 'profiles.create.created', { name: state.name.trim() }));
+      }
+      return;
+    }
     if (result.kind === 'created' && !result.iconFailed) {
       this._say(this._string(this._ctx, 'profiles.create.created', { name: state.name.trim() }));
       this._useCreated(result.entity);
@@ -16134,7 +16131,7 @@ export class CalendarCardProEditor extends LitElement {
           key,
           title: name,
           sub: true,
-          note: t('audit.profile_note'),
+          ...(group.lines.length > 0 ? { note: t('audit.profile_note') } : {}),
           action: {
             label: t('audit.go_to', { name }),
             focus: `audit-profile:${id}`,

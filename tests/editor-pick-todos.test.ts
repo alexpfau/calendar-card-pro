@@ -662,6 +662,10 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(partOn(pathOf(errands), mixed)!.target).toEqual({ profile: true });
     expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('profile:errands');
     await press(mixed, '[data-person="profile:chores"] ~ .legend-menu-disclose');
+    // The row heading Chores' split is the profile's, as its chip is.
+    const head = mixed.shadowRoot!.querySelector('.legend-menu-row[data-person="profile:chores"]')!;
+    expect(partOn(pathOf(head), mixed)!.target).toEqual({ profile: true });
+    expect(await pageOf(beside, partOn(pathOf(head), mixed)!)).toBe('profile:chores');
     const [chores] = rows(mixed, CHORES);
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');

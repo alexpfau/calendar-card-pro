@@ -860,7 +860,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.flow.review.acknowledge': 'I understand other people may see these events.',
   'profiles.flow.review.todos': 'To-dos',
   'profiles.flow.review.todos_owner':
-    'The to-dos on {lists} count as {to}’s under Only. No to-do is changed, and each keeps its assignees.',
+    'Under Only, an unassigned to-do on {lists} counts as {to}’s; an assigned one still counts as its assignees’. No to-do is changed.',
   'profiles.flow.review.look': 'Look',
   'profiles.flow.review.look_same': 'No change.',
   'profiles.flow.review.look_change': '{items} will use {to}’s {looks}.',
@@ -868,7 +868,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.flow.review.move_stays': 'The settings of {items} stay as they are.',
   'profiles.flow.review.twice_stays':
     'The new entry starts with the settings of {items}. Both show the same events until you change one.',
-  'profiles.flow.review.keep_label': 'Keep {label} before {name}’s titles as its own label',
   'profiles.flow.review.first': 'Shared Events',
   'profiles.flow.review.first_change':
     '{name} is under several profiles. {to} now comes first, so an event they share takes {to}’s color.',

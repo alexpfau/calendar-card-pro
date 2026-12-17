@@ -394,6 +394,32 @@ describe('storyColors', () => {
     ]);
   });
 
+  it('keeps a profile it empties wherever something could still name it', () => {
+    const answers = (opening: Record<string, unknown>) => ({
+      ...initialAnswers(opening, 'simple_agenda', {}),
+      calendars: ['calendar.ben', 'calendar.leo'],
+    });
+    const ids = (opening: Record<string, unknown>) =>
+      (profilesOf(buildQuickSetupConfig(opening, answers(opening))) as Array<{ id: string }>).map(
+        (profile) => profile.id,
+      );
+    // A bare profile on a card without lists goes with its calendar.
+    expect(ids(opened(OPENING))).toEqual(['ben', 'leo']);
+    // On a card with lists its id may be someone's assignee, so it stays, holding nothing.
+    expect(ids(opened({ ...OPENING, todo_lists: ['todo.chores'] }))).toContain('anna');
+    // So does one the card was told about: a name of its own.
+    const named = opened({
+      ...OPENING,
+      entities: undefined,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'leo', calendars: ['calendar.leo'] },
+      ],
+    });
+    expect(ids(named)).toEqual(['anna', 'ben', 'leo']);
+  });
+
   it('counts a null or empty color as none, and a story with no colors gives none', () => {
     const opening = {
       entities: [

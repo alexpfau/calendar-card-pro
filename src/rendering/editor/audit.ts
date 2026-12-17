@@ -488,12 +488,14 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     groups.push({ kind: 'full_size', workspace: 'shared', lines: [...own, ...also] });
   }
   groups.push({ kind: 'kept', workspace: 'shared', lines: kept });
-  return groups.filter((group) => group.lines.length > 0);
+  // A profile's group stands for what follows it, so it stays with no lines of its own.
+  return groups.filter((group) => group.lines.length > 0 || group.kind === 'profile');
 }
 
 /**
  * Each profile's group, its own settings (backlog item 821), each followed by its calendars' and
- * lists' groups in card order; a calendar or list under no profile the card holds after them all.
+ * lists' groups in card order; a profile with none of its own is named where a calendar or list it
+ * holds is stored under another profile as well; a calendar or list under no profile the card holds after them all.
  * A profile's own lines have no field: its page edits them, which its group opens.
  *
  * @param raw - The configuration as the editor holds it
@@ -515,6 +517,25 @@ function profileGroups(
     const item = items(key)[at];
     return isConfigBlock(item) && typeof item[OWNER] === 'string' ? item[OWNER] : undefined;
   };
+  const entityAt = (key: 'entities' | 'todo_lists', at: number) => {
+    const item = items(key)[at];
+    return typeof item === 'string' ? item : isConfigBlock(item) ? String(item.entity) : '';
+  };
+  // Each profile's stored children, and which profiles hold each calendar or list among them.
+  const childrenOf = new Map<string, Array<{ group: AuditGroup; entity: string }>>();
+  const holders = new Map<string, Set<string>>();
+  for (const [key, held] of [
+    ['entities', entries],
+    ['todo_lists', lists],
+  ] as const) {
+    for (const { at, group } of held) {
+      const id = ownerAt(key, at);
+      if (id === undefined || group.lines.length === 0) continue;
+      const entity = entityAt(key, at);
+      childrenOf.set(id, [...(childrenOf.get(id) ?? []), { group, entity }]);
+      holders.set(entity, new Set([...(holders.get(entity) ?? []), id]));
+    }
+  }
   const out: AuditGroup[] = [];
   const placed = new Set<AuditGroup>();
   heads.forEach((head, index) => {
@@ -524,16 +545,16 @@ function profileGroups(
         ? []
         : [{ path: ['profiles', String(index), key], text: `profiles[${index}].${key}`, value }],
     );
-    if (lines.length > 0) out.push({ kind: 'profile', workspace: 'shared', profile: id, lines });
-    for (const [key, held] of [
-      ['entities', entries],
-      ['todo_lists', lists],
-    ] as const) {
-      for (const { at, group } of held) {
-        if (ownerAt(key, at) !== id || group.lines.length === 0) continue;
-        out.push({ ...group, profile: id });
-        placed.add(group);
-      }
+    const children = childrenOf.get(id) ?? [];
+    // Named where it holds lines of its own, or where a calendar or list it holds is stored under
+    // another profile too, whose settings would otherwise read twice with nothing saying whose.
+    const shared = children.some(({ entity }) => (holders.get(entity)?.size ?? 0) > 1);
+    if (lines.length > 0 || shared) {
+      out.push({ kind: 'profile', workspace: 'shared', profile: id, lines });
+    }
+    for (const { group } of children) {
+      out.push({ ...group, profile: id });
+      placed.add(group);
     }
   });
   for (const { group } of [...entries, ...lists]) {

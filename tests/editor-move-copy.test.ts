@@ -136,6 +136,37 @@ describe('what each action offers', () => {
     expect(MoveCopy.pickBlocked(flow, MoveCopy.itemsOf(tree)[0], tree)).toBe('already_there');
   });
 
+  it('keeps a target chosen at its step from holding back the picks on the way Back', () => {
+    const tree = card();
+    const taken = () => false;
+    const items = MoveCopy.itemsOf(tree);
+    // Anna's and Work's calendars, moved into Work: Work's own stays where it is.
+    const chosen = at(MoveCopy.start('x', [entry(10), entry(12)]), {
+      action: 'move',
+      step: 'target',
+      target: 'work',
+    });
+    expect(MoveCopy.canContinue(chosen, tree, taken)).toBe(true);
+    expect(MoveCopy.canContinue(at(chosen, { step: 'pick' }), tree, taken)).toBe(true);
+    expect(MoveCopy.chooseAction(chosen, 'move', items).picked).toEqual([entry(10), entry(12)]);
+  });
+
+  it('tells a profile with the id new from a profile made on the way', () => {
+    const tree = Profiles.open({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'new', name: 'New', calendars: ['calendar.n'] },
+        { id: 'anna', calendars: ['calendar.a'] },
+      ],
+    }).working;
+    const flow = at(MoveCopy.start('x', [entry(2)]), { action: 'move', target: 'new' });
+    const applied = MoveCopy.apply(flow, { config: tree, keys: [1, 2] }, () => 99);
+    expect(applied.made).toBeUndefined();
+    expect(nested(applied.tree).map((p) => p.id)).toEqual(['new', 'anna']);
+    expect(nested(applied.tree)[0].calendars).toEqual(['calendar.n', 'calendar.a']);
+  });
+
   it('asks for a free name before making a profile', () => {
     const tree = card();
     const taken = (name: string) => Profiles.holderOfName(tree.config, name) !== undefined;
@@ -159,10 +190,31 @@ describe('the review', () => {
       {
         id: 'work',
         moved: [entry(12)],
-        changes: ['color', 'avatar', 'visibility'],
+        changes: ['color', 'avatar', 'visibility', 'lane'],
         empties: true,
       },
     ]);
+  });
+
+  it('compares what each profile draws, unset values included', () => {
+    // Two profiles that write no avatar and no lane still differ: each draws its own initials and
+    // its own lane.
+    const plain = Profiles.open({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'a', name: 'Anna', calendars: ['calendar.a'] },
+        { id: 'b', name: 'Ben', calendars: ['calendar.b'] },
+        { id: 'c', name: 'Cleo', lane: 'b', calendars: ['calendar.c'] },
+      ],
+    }).working;
+    const tree = { config: plain, keys: [1, 2, 3] };
+    const into = (target: string, key = 1) =>
+      MoveCopy.reviewOf(at(MoveCopy.start('x', [entry(key)]), { action: 'move', target }), tree)
+        .from[0].changes;
+    expect(into('b')).toEqual(['avatar', 'lane']);
+    // Cleo shares Ben's lane, so a move between them changes only the avatar.
+    expect(into('c', 2)).toEqual(['avatar']);
   });
 
   it('asks to acknowledge a move out of a profile with conditions', () => {
@@ -193,13 +245,71 @@ describe('the review', () => {
     expect(MoveCopy.reviewOf(into, tree).firstChanges).toEqual([]);
   });
 
-  it("offers to keep an emoji avatar as the moved calendar's own label", () => {
+  it('asks to acknowledge a calendar shown twice where other conditions decide', () => {
+    const tree = card();
+    const taken = () => false;
+    // Work's calendar is for one user; a second entry under Anna shows its events to everyone.
+    const flow = at(MoveCopy.start('x', [entry(12)]), {
+      action: 'twice',
+      target: 'anna',
+      step: 'review',
+    });
+    expect(MoveCopy.reviewOf(flow, tree).widens).toBe(true);
+    expect(MoveCopy.canContinue(flow, tree, taken)).toBe(false);
+    // Picked beside a calendar with no conditions, it still asks.
+    expect(MoveCopy.reviewOf(at(flow, { picked: [entry(10), entry(12)] }), tree).widens).toBe(true);
+    // Under conditions of its own, other than Work's, it asks too.
+    const guest = Profiles.open({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'ben', visibility: [{ condition: 'user', users: ['b'] }], calendars: ['calendar.b'] },
+        {
+          id: 'guest',
+          visibility: [{ condition: 'user', users: ['g'] }],
+          calendars: ['calendar.g'],
+        },
+      ],
+    }).working;
+    const twice = at(MoveCopy.start('x', [entry(1)]), { action: 'twice', target: 'guest' });
+    expect(MoveCopy.reviewOf(twice, { config: guest, keys: [1, 2] }).widens).toBe(true);
+    // Control: a calendar with no conditions widens nothing.
+    expect(MoveCopy.reviewOf(at(flow, { picked: [entry(10)], target: 'work' }), tree).widens).toBe(
+      false,
+    );
+  });
+
+  it('says when showing a calendar twice puts another profile first', () => {
+    const tree = card();
+    const flow = at(MoveCopy.start('x', [entry(12)]), { action: 'twice', target: 'anna' });
+    expect(MoveCopy.reviewOf(flow, tree).firstChanges).toEqual([
+      { entity: 'calendar.work', before: 'work', after: 'anna' },
+    ]);
+  });
+
+  it('writes no label on a moved calendar: a move changes membership only (A9)', () => {
     const tree = card();
     const flow = at(MoveCopy.start('x', [entry(12)]), { action: 'move', target: 'anna' });
-    expect(MoveCopy.reviewOf(flow, tree).labelOffers).toEqual([{ source: entry(12), label: '💼' }]);
-    // Anna's avatar is her person's picture, which no label can keep.
-    const back = at(flow, { picked: [entry(10)], target: 'work' });
-    expect(MoveCopy.reviewOf(back, tree).labelOffers).toEqual([]);
+    const anna = nested(MoveCopy.apply(flow, tree, () => 99).tree)[0];
+    expect((anna.calendars as unknown[])[2]).toEqual({
+      entity: 'calendar.work',
+      days_of_week: 'weekdays',
+    });
+  });
+
+  it('offers nothing to apply where Copy settings changes nothing', () => {
+    const tree = card();
+    const taken = () => false;
+    // School's two entries: Family's holds no settings of its own, Anna's an allowlist; copied
+    // onto itself's twin from Anna's twin, nothing differs once it holds the same.
+    const flow = at(MoveCopy.start('x', [entry(11)]), {
+      action: 'copy',
+      copyTo: [entry(13)],
+      step: 'review',
+    });
+    expect(MoveCopy.canContinue(flow, tree, taken)).toBe(true);
+    const copied = MoveCopy.apply(flow, tree, () => 99).tree;
+    expect(MoveCopy.canContinue(flow, copied, taken)).toBe(false);
   });
 
   it('lists every setting Copy settings changes, per target', () => {
@@ -226,7 +336,6 @@ describe('applying', () => {
     const flow = at(MoveCopy.start('x', [entry(12), list('todo.family')]), {
       action: 'move',
       target: 'anna',
-      keepLabel: false,
     });
     const { tree: after, emptied } = MoveCopy.apply(flow, tree, () => 99);
     const anna = nested(after)[0];
@@ -251,17 +360,6 @@ describe('applying', () => {
     expect(after.keys).toEqual([10, 11, 12, 13]);
     const order = (after.config.entities as Raw[]).map((item) => Profiles.entityOf(item));
     expect(order).toEqual(['calendar.anna', 'calendar.school', 'calendar.work', 'calendar.school']);
-  });
-
-  it('writes the kept label where the review offered it', () => {
-    const tree = card();
-    const flow = at(MoveCopy.start('x', [entry(12)]), { action: 'move', target: 'anna' });
-    const anna = nested(MoveCopy.apply(flow, tree, () => 99).tree)[0];
-    expect((anna.calendars as unknown[])[2]).toEqual({
-      entity: 'calendar.work',
-      days_of_week: 'weekdays',
-      label: '💼',
-    });
   });
 
   it('moves into a profile made on the way, at the end', () => {

@@ -188,6 +188,7 @@ export function todoListOf(element: Element): string | undefined {
 export function profileOf(element: Element): string | undefined {
   const named =
     element.closest<HTMLElement>('[data-calendar^="profile:"]')?.dataset.calendar ??
+    element.closest<HTMLElement>('[data-person^="profile:"]')?.dataset.person ??
     element.closest<HTMLElement>('[data-lane^="profile:"]')?.dataset.lane ??
     element.closest<HTMLElement>('[data-block-key^="profile:"]')?.dataset.blockKey;
   return named?.slice('profile:'.length);

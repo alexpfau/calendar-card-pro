@@ -293,6 +293,9 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // domain, since a `todo.*` entity can be a calendar entry too, whose row is a calendar's. A chip
   // and a profile's own row name the profile, which `PICK_PARTS` opens.
   ['.legend-menu-row.todo-list', { todoList: true }],
+  // A profile's own row heading its split in the filter's menu, named by `data-person`: the
+  // profile's page, as its chip's.
+  ['.legend-menu-row[data-person^="profile:"]', { profile: true }],
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],

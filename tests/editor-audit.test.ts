@@ -347,6 +347,28 @@ describe('Stored Settings, its groups', () => {
     expect($(editor, '.page')!.dataset.page).toBe('profile:chores');
   });
 
+  it('names the profile of each calendar it lists, one holding nothing of its own included', async () => {
+    // Two profiles show School, each with a label: each label is listed under its profile.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.school', label: 'A' }] },
+        { id: 'ben', calendars: [{ entity: 'calendar.school', label: 'B' }] },
+      ],
+    });
+    await openAudit(editor);
+    const groups = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-heading^="audit:"]')]
+      .map((group) => group.dataset.heading)
+      .filter((key) => key !== 'audit:card' && key !== 'audit:calendars');
+    expect(groups.filter((key) => key!.startsWith('audit:profile:'))).toEqual([
+      'audit:profile:anna',
+      'audit:profile:ben',
+    ]);
+    const all = rows(editor);
+    expect(all['profiles[0].calendars[0].label'].value).toBe('A');
+    expect(all['profiles[1].calendars[0].label'].value).toBe('B');
+  });
+
   it('opens Card Height and the to-dos’ text at Card & Header on a card of lists alone', async () => {
     const editor = await mountEditor({
       config_version: VERSION,

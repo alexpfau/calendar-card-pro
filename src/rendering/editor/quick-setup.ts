@@ -497,8 +497,9 @@ export function carryTodoChoices(
  * Assistant, and the story's color goes on that profile, where its chip and lane read it. A
  * story color for a calendar alone in its profile goes on the profile too; one sharing its
  * profile keeps it as its own color, as before. A color the calendar already had stays where it
- * was written. A profile whose calendars were all taken off
- * and which holds no list goes with them; one that held none before stays.
+ * was written. A profile whose calendars were all taken off goes with them only where nothing
+ * could still name it: it holds no list, the card holds none, and it has no setting of its own
+ * but its color. One that held no calendar before stays.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param desired - The configuration being built, changed in place
@@ -581,12 +582,17 @@ export function nestCalendars(
   }
 
   const held = new Set([...byOwner.keys(), ...listOwners]);
+  // An emptied profile may still be someone a to-do is assigned to, by its id, wherever the card
+  // has lists; and one with a name, a person, an avatar or conditions of its own is someone the
+  // card was told about. Either stays, holding nothing, for its Remove on the overview.
+  const ownSettings = (head: Record<string, unknown>) =>
+    Object.keys(head).some((key) => key !== 'id' && key !== 'color' && !key.startsWith('_'));
   const kept = allHeads.filter((head) => {
     if (held.has(String(head.id))) return true;
     const had = Array.isArray(opening.entities)
       ? (opening.entities as unknown[]).some((item) => Profiles.ownerOf(item) === head.id)
       : false;
-    return !had;
+    return !had || lists.length > 0 || ownSettings(head);
   });
   const regrouped = Profiles.regroup({
     config: { profiles: kept, entities: nested, todo_lists: lists },

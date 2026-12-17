@@ -21,7 +21,7 @@
  * through `_writeTree`.
  */
 
-import { OWNER, type Tree, avatarKindOf, entityOf, mintId, ownerOf, profilesOf } from './profiles';
+import { OWNER, type Tree, entityOf, mintId, ownerOf, profilesOf } from './profiles';
 import * as Profiles from './profiles';
 import type * as Types from '../../config/types';
 
@@ -61,8 +61,14 @@ export interface Flow {
   readonly action?: Action;
   /** What it acts on, in the order picked; for Copy settings, the one it copies from. */
   readonly picked: ReadonlyArray<Source>;
-  /** Move and Show Twice: the profile it goes to, by id, or `new` for {@link fresh}. */
+  /** Move and Show Twice: the profile it goes to, by id, or {@link NEW_TARGET} for {@link fresh}. */
   readonly target?: string;
+  /**
+   * The profile a profile's Move Here fixed as where they go, which the pick step holds every item
+   * already under it back from. A target chosen at the target step is not fixed: going Back from it
+   * leaves the picks as they were.
+   */
+  readonly fixedTarget?: string;
   readonly fresh: Fresh;
   /** Copy settings: the calendars or lists it copies onto. */
   readonly copyTo: ReadonlyArray<Source>;
@@ -72,12 +78,10 @@ export interface Flow {
   readonly only: 'all' | 'calendar' | 'list';
   /** Whether the review's warning that more people will see something was acknowledged. */
   readonly acknowledged: boolean;
-  /** Whether a moved calendar or list keeps its old profile's avatar as its own label. */
-  readonly keepLabel: boolean;
 }
 
-/** The target id that stands for the profile made on the way. */
-export const NEW_TARGET = 'new';
+/** The target that stands for the profile made on the way: never a profile id (`PROFILE_ID`). */
+export const NEW_TARGET = ':new';
 
 /**
  * A fresh flow.
@@ -92,13 +96,12 @@ export function start(opener: string, picked: ReadonlyArray<Source> = [], target
     opener,
     step: 'action',
     picked,
-    ...(target === undefined ? {} : { target }),
+    ...(target === undefined ? {} : { target, fixedTarget: target }),
     fresh: { name: '' },
     copyTo: [],
     query: '',
     only: 'all',
     acknowledged: false,
-    keepLabel: true,
   };
 }
 
@@ -248,9 +251,8 @@ export type Why =
  */
 export function pickBlocked(flow: Flow, item: Item, tree: Tree): Why | undefined {
   if (flow.action === 'twice' && item.kind === 'list') return 'list_once';
-  if (flow.action === 'move') {
-    const fixed = flow.target !== undefined && flow.target !== NEW_TARGET ? flow.target : undefined;
-    if (fixed !== undefined && item.owner === fixed) return 'already_there';
+  if (flow.action === 'move' && flow.fixedTarget !== undefined) {
+    if (item.owner === flow.fixedTarget) return 'already_there';
   }
   if (flow.action === 'copy' && !hasOwnSettings(sourceBlock(tree, item))) return 'no_settings';
   return undefined;
@@ -360,7 +362,7 @@ export function chooseAction(flow: Flow, action: Action, items: ReadonlyArray<It
       : action === 'copy'
         ? flow.picked.slice(0, 1)
         : flow.picked;
-  const fixed = flow.target !== undefined && flow.target !== NEW_TARGET ? flow.target : undefined;
+  const fixed = flow.fixedTarget;
   const kept =
     action === 'move' && fixed !== undefined
       ? picked.filter((source) => itemOf(items, source)?.owner !== fixed)
@@ -403,6 +405,8 @@ export function canContinue(flow: Flow, tree: Tree, nameTaken: (name: string) =>
       );
     case 'review': {
       const review = reviewOf(flow, tree);
+      // Copy settings onto calendars or lists that hold them already changes nothing.
+      if (review.action === 'copy') return review.copies.some((copy) => copy.changes.length > 0);
       return !review.widens || flow.acknowledged;
     }
   }
@@ -477,8 +481,6 @@ export interface Review {
     readonly before: string;
     readonly after: string;
   }>;
-  /** Moved items that would take their old profile's avatar as their own label, if kept. */
-  readonly labelOffers: ReadonlyArray<{ readonly source: Source; readonly label: string }>;
   /** Copy settings: per target, what changes. */
   readonly copies: ReadonlyArray<{
     readonly target: Source;
@@ -525,12 +527,25 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether a condition list hides from anyone. */
 const conditioned = (value: unknown) => Array.isArray(value) && value.length > 0;
 
-/** The avatar a profile's own label could keep, where it is a glyph or letters. */
-function keepableAvatar(head: Readonly<Block>): string | undefined {
-  const kind = avatarKindOf(head.avatar);
-  return kind === 'icon' || kind === 'emoji' || kind === 'letters'
-    ? (head.avatar as string).trim()
-    : undefined;
+/**
+ * A look as a profile's calendars and lists take it, unset values read for what they draw: an unset
+ * lane is the profile's own, a lane naming a profile is that profile's, and an unset avatar is drawn
+ * from the person or the name (Automatic), so moving between two profiles that write neither still
+ * changes both.
+ */
+function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree): unknown {
+  if (look === 'lane') {
+    const lane = head.lane;
+    if (lane === undefined) return `profile:${id}`;
+    if (typeof lane === 'string' && Profiles.profileOf(tree.config, lane) !== undefined) {
+      return `profile:${lane}`;
+    }
+    return lane;
+  }
+  if (look === 'avatar') {
+    return [head.avatar ?? `auto:${String(head.person ?? head.name ?? id)}`, head.avatar_size];
+  }
+  return LOOK_KEYS[look].map((key) => head[key]);
 }
 
 /**
@@ -549,7 +564,6 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
     widens: false,
     lists: [],
     firstChanges: [],
-    labelOffers: [],
     copies: [],
   };
   if (action === 'copy') {
@@ -575,9 +589,10 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
   }
   const targetHead: Readonly<Block> =
     flow.target === NEW_TARGET
-      ? flow.fresh.color === undefined
-        ? {}
-        : { color: flow.fresh.color }
+      ? {
+          name: flow.fresh.name.trim(),
+          ...(flow.fresh.color === undefined ? {} : { color: flow.fresh.color }),
+        }
       : Profiles.headOf(tree.config, flow.target ?? '');
   const picked = flow.picked
     .map((source) => itemOf(items, source))
@@ -587,17 +602,24 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
     const owner = item.owner ?? '';
     byOwner.set(owner, [...(byOwner.get(owner) ?? []), item]);
   }
-  const after = action === 'move' ? applied(flow, tree, () => -1).tree : undefined;
+  const after = applied(flow, tree, () => -1).tree;
+  const targetId = flow.target === NEW_TARGET ? NEW_TARGET : (flow.target ?? '');
   const from: FromProfile[] = [];
   let widens = false;
   for (const [owner, moved] of byOwner) {
     if (owner === flow.target) continue;
     const head = Profiles.headOf(tree.config, owner);
-    const changes = LOOKS.filter((look) =>
-      LOOK_KEYS[look].some((key) => !same(head[key], targetHead[key])),
+    const changes = LOOKS.filter(
+      (look) =>
+        !same(
+          effectiveLook(look, owner, head, tree),
+          effectiveLook(look, targetId, targetHead, tree),
+        ),
     );
-    if (action === 'move' && conditioned(head.visibility)) {
-      if (!same(head.visibility, targetHead.visibility)) widens = true;
+    // A calendar or list under conditions goes where other conditions, or none, decide who sees
+    // it: for Show Twice its first entry stays, but the second shows the same events there.
+    if (conditioned(head.visibility) && !same(head.visibility, targetHead.visibility)) {
+      widens = true;
     }
     const children = Profiles.childrenOf(tree.config, owner);
     const left =
@@ -609,15 +631,8 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       empties: action === 'move' && left === 0,
     });
   }
-  if (action === 'twice' && picked.length > 0) {
-    // A second entry shows its calendar's events to whoever sees the profile it is under.
-    const conditionedBefore = picked.every((item) =>
-      conditioned(Profiles.headOf(tree.config, item.owner ?? '').visibility),
-    );
-    if (conditionedBefore && !conditioned(targetHead.visibility)) widens = true;
-  }
   const firstChanges: Review['firstChanges'][number][] = [];
-  if (after !== undefined) {
+  {
     const firstOf = (config: Raw, entity: string) =>
       Profiles.holdersOfCalendar(config, entity)[0]?.id;
     for (const entity of new Set(
@@ -631,36 +646,14 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       }
     }
   }
-  const labelOffers = action === 'move' ? labelOffersOf(flow, tree) : [];
   return {
     action,
     from,
     widens,
     lists: action === 'move' ? picked.filter((i) => i.kind === 'list').map((i) => i.entity) : [],
     firstChanges,
-    labelOffers,
     copies: [],
   };
-}
-
-/**
- * The moved calendars and lists that would lose a glyph or letters avatar their old profile
- * drew before their titles, and hold no label of their own: each could keep it as its label.
- *
- * @param flow - The flow
- * @param tree - The working form and its keys
- * @returns Each such item, with the label it would keep
- */
-function labelOffersOf(flow: Flow, tree: Tree): Review['labelOffers'][number][] {
-  const items = itemsOf(tree);
-  return flow.picked.flatMap((source) => {
-    const item = itemOf(items, source);
-    if (item === undefined || item.owner === flow.target) return [];
-    const block = sourceBlock(tree, item);
-    if (block?.label !== undefined && block.label !== '') return [];
-    const label = keepableAvatar(Profiles.headOf(tree.config, item.owner ?? ''));
-    return label === undefined ? [] : [{ source: item.source, label }];
-  });
 }
 
 //-----------------------------------------------------------------------------
@@ -728,19 +721,13 @@ function applied(flow: Flow, tree: Tree, mint: () => number): Applied {
     return { tree, emptied: [] };
   }
   const owners = new Set<string>();
-  const offers =
-    flow.action === 'move' && flow.keepLabel
-      ? new Map(labelOffersOf(flow, tree).map((offer) => [sourceKey(offer.source), offer.label]))
-      : new Map<string, string>();
   for (const source of flow.picked) {
     const item = itemOf(items, source);
     if (item === undefined) continue;
     if (item.owner !== undefined) owners.add(item.owner);
-    const label = offers.get(sourceKey(source));
     if (source.kind === 'list') {
       if (flow.action !== 'move' || item.owner === target) continue;
       next = { config: Profiles.putList(next.config, target, source.entity), keys: next.keys };
-      if (label !== undefined) next = withLabel(next, source, label);
       continue;
     }
     const index = next.keys.indexOf(source.key);
@@ -748,7 +735,6 @@ function applied(flow: Flow, tree: Tree, mint: () => number): Applied {
     if (flow.action === 'move') {
       if (item.owner === target) continue;
       next = Profiles.moveEntry(next, index, target);
-      if (label !== undefined) next = withLabel(next, source, label);
     } else {
       const entities = next.config.entities as unknown[];
       const copy = structuredClone(entities[index]);
@@ -769,22 +755,6 @@ function applied(flow: Flow, tree: Tree, mint: () => number): Applied {
         })
       : [];
   return { tree: next, ...(made === undefined ? {} : { made }), emptied };
-}
-
-/** The tree with a moved item's own label written, as the review offered. */
-function withLabel(tree: Tree, source: Source, label: string): Tree {
-  const key = source.kind === 'entry' ? 'entities' : 'todo_lists';
-  const all = [...((tree.config[key] as unknown[] | undefined) ?? [])];
-  const at =
-    source.kind === 'entry'
-      ? tree.keys.indexOf(source.key)
-      : all.findIndex((item) => entityOf(item) === source.entity);
-  if (at < 0) return tree;
-  const item = all[at];
-  const block: Block = typeof item === 'string' ? { entity: item } : { ...(item as Block) };
-  block.label = label;
-  all[at] = block;
-  return { config: { ...tree.config, [key]: all }, keys: tree.keys };
 }
 
 /**
