@@ -1,7 +1,8 @@
 /**
  * Move Here, on a profile's page (backlog item 821, RD3 §5): a list already under another profile
  * moves through Move & Copy's review, so a move between profiles that others see differently asks
- * to be acknowledged before anything is written.
+ * to be acknowledged before anything is written. And the review itself, as Move & Copy draws it:
+ * Who Sees It first, then each calendar or list beside what it will look like.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -129,5 +130,83 @@ describe('Move Here on a profile’s page', () => {
       ['carl', ['todo.chores']],
     ]);
     expect($(editor, '.page')?.dataset.page ?? 'overview').not.toBe('profile:ben');
+  });
+});
+
+describe('Move & Copy’s review', () => {
+  /** Anna's calendar, through every step, to Ben. */
+  async function reviewAnnaToBen(editor: Editor): Promise<void> {
+    await click(editor, '[data-focus="move-copy"]');
+    await click(editor, '[data-focus="move-action:move"]');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-group="anna"] [data-source^="entry:"] input');
+    await click(editor, '[data-focus="move-next"]');
+    await click(editor, '[data-focus="move-target:ben"]');
+    await click(editor, '[data-focus="move-next"]');
+  }
+
+  it('says who sees it first, then compares each calendar now and after, in consequence order', async () => {
+    const editor = await mountEditor(CARD);
+    await reviewAnnaToBen(editor);
+    const parts = [
+      ...editor.shadowRoot!.querySelectorAll<HTMLElement>(
+        '.move-review > [data-review], .move-review > [data-compare]',
+      ),
+    ].map((part) => part.dataset.review ?? 'compare');
+    expect(parts).toEqual(['who', 'compare', 'stays']);
+    // The acknowledgment sits inside the warning that asks for it.
+    expect(
+      $(editor, '[data-review="who"].warning [data-focus="check:acknowledge"]'),
+    ).not.toBeNull();
+    const table = $(editor, '[data-compare] .move-compare-table')!;
+    const heads = [...table.querySelectorAll('thead th')].map((th) =>
+      th.querySelector('.move-compare-who > span:last-child')?.textContent?.trim(),
+    );
+    // Named, without Home Assistant's names, after their first calendars.
+    expect(heads).toEqual(['calendar.anna', 'calendar.ben']);
+    const rows = [...table.querySelectorAll<HTMLElement>('tbody tr')].map((row) => [
+      row.dataset.look,
+      row.className,
+      [...row.querySelectorAll('td')].map((cell) => cell.textContent!.replace(/\s+/g, ' ').trim()),
+    ]);
+    expect(rows.map(([look, className]) => [look, className])).toEqual([
+      ['visibility', 'changed'],
+      ['color', 'same'],
+      ['avatar', 'changed'],
+      ['chip', 'changed'],
+      ['lane', 'changed'],
+    ]);
+    expect(rows[0][2]).toEqual(['1 condition', 'Everyone']);
+    expect(rows[1][2]).toEqual(['Automatic', 'Automatic, no change']);
+  });
+
+  it('says a move out of a profile everyone sees narrows, and Show Twice narrows nothing', async () => {
+    const editor = await mountEditor(CARD);
+    const who = () => $(editor, '[data-review="who"] .move-review-text')!.textContent!;
+    const through = async (action: string) => {
+      await click(editor, '[data-focus="move-copy"]');
+      await click(editor, `[data-focus="move-action:${action}"]`);
+      await click(editor, '[data-focus="move-next"]');
+      await click(editor, '[data-group="ben"] [data-source^="entry:"] input');
+      await click(editor, '[data-focus="move-next"]');
+      await click(editor, '[data-focus="move-target:anna"]');
+      await click(editor, '[data-focus="move-next"]');
+    };
+    await through('move');
+    expect(who()).toContain('fewer people');
+    await click(editor, '[data-focus="move-cancel"]');
+    await through('twice');
+    expect(who()).toBe('No change.');
+  });
+
+  it('marks a pointer as the last input, which hides a moved-to title’s ring', async () => {
+    const editor = await mountEditor(CARD);
+    const inside = $(editor, '[data-focus="move-copy"]')!;
+    inside.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    expect(editor.hasAttribute('pointer')).toBe(true);
+    inside.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }),
+    );
+    expect(editor.hasAttribute('pointer')).toBe(false);
   });
 });
