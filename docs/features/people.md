@@ -1,265 +1,385 @@
-# People & Shared Spaces
+# Profiles
 
-A card can know the people its calendars and to-do lists belong to, and the spaces they share:
-Anna, Ben and the household at home, or Maya, Ben, Leo and the café at work. Everything that
-belongs to a person draws in their color and face, in one lane and behind one chip, and a shared
-list can hand its to-dos to the people on the card. A card without people reads exactly as it
-always has.
+A profile is someone or something a card's calendars and to-do lists belong to: Anna, Ben, the
+family, the café. Everything under a profile shares one chip in the calendar filter, one lane, one
+color and one avatar, and every profile can be handed to-dos. Order the profiles and you order the
+chips, the lanes and the names in **Assigned to**.
 
-## 🧑‍🤝‍🧑 Adding a Person or a Shared Space
+## 🪪 Adding a Profile
 
-`identities` lists the card's people and shared spaces, and `belongs_to` puts a calendar or a
-to-do list under one of them. Anna's personal and work calendars then read as hers at a glance,
-and the family calendar and the shopping list as the household's.
+`profiles` lists the card's profiles, each with its `calendars` and `todo_lists` nested under it.
+Anna's personal and work calendars and her list then read as hers at a glance, and the family
+calendar and the shopping list as the family's.
 
 ```yaml
 type: custom:calendar-card-pro
-identities:
+config_version: 7
+profiles:
   - id: anna
-    kind: person
     name: Anna
     person: person.anna
     color: '#e91e63'
-  - id: household
-    kind: shared
-    name: Household
-    label: mdi:home
-    color: '#8d6e63'
-entities:
-  - entity: calendar.anna
-    belongs_to: anna
-  - entity: calendar.anna_work
-    belongs_to: anna
-  - entity: calendar.family
-    belongs_to: household
-  - calendar.holidays
-todo_lists:
-  - entity: todo.shopping
-    belongs_to: household
-```
-
-| Option                | Type   | Default                    | Description                                                                               |
-| --------------------- | ------ | -------------------------- | ----------------------------------------------------------------------------------------- |
-| `identities`          | list   | -                          | The card's people and shared spaces                                                       |
-| `identities → id`     | string | -                          | What `belongs_to` names: lower-case letters, digits and `_`, starting with a letter       |
-| `identities → kind`   | string | `shared`                   | `person` or `shared`                                                                      |
-| `identities → name`   | string | the person's name, or `id` | The name on the chip and the lane                                                         |
-| `identities → person` | string | -                          | A `person.*` entity, whose name and picture a person takes                                |
-| `identities → color`  | string | a color fixed by `id`      | The color everything under it draws in                                                    |
-| `identities → label`  | string | the person's picture       | The mark everything under it draws, read as a calendar's `label` is                       |
-| `belongs_to`          | string | -                          | On a calendar entry or a to-do list: the `id` of the person or shared space it belongs to |
-
-- **In the visual editor**, **+ Add** on the overview adds a person or a shared space: choose
-  **Person** or **Shared Space**, give it a name, for a person their **Home Assistant Person**, and
-  pick any number of its calendars and lists under **Calendars & Lists**, or none. **Icon & Color**
-  starts on **Automatic**. **Add Anna** writes it all as one step and opens Anna's page.
-- **A plain calendar is added as before.** Leave **Shared Space** chosen, pick one calendar and no
-  name, and **Add Holidays** puts it on the card on its own.
-- **A person needs no calendar or list.** Café staff who only take to-dos are people with nothing
-  under them. They still get a chip, ahead of the others, on a card whose lists take assignees;
-  see [Assigning To-dos](#assigning-to-dos).
-- **Linking a Home Assistant person** gives a person that person's name and picture. It changes
-  nothing about who can see the card or a calendar; that is each calendar's own
-  [Who Sees It](/features/core-settings#showing-a-calendar-under-conditions).
-- **A calendar or list that belongs to no one** is its own, as Holidays is here, and reads exactly
-  as it did on a card without people.
-
-::: details Ids, Kinds & Typos
-
-- The editor writes the `id` once, from the name, and keeps it when the name changes, so every
-  `belongs_to` stays right. Hand-written ids must be unique on the card.
-- An identity without `kind` reads as `shared`, so no list becomes someone's alone by accident.
-- A `belongs_to` naming an `id` the card does not have is ignored, and the calendar's page in the
-  editor says so: a typo never moves a calendar or a list.
-- `identities` written under `overlay:` is ignored; the full-size card reads the card's own.
-
-:::
-
-## 🎨 One Look, One Lane & One Chip
-
-A person, or a shared space with a `color` or a `label`, gives everything under it one color, one
-mark, one lane and one chip in the calendar filter. Anna's two calendars and her list share her
-pink and her face, sit in one lane wherever [lanes](/features/lanes) are drawn, and hide and show
-together behind one Anna chip.
-
-```yaml
-identities:
-  - id: anna
-    kind: person
-    name: Anna
-    person: person.anna # her picture, as the mark and on her chip
-    color: '#e91e63'
+    calendars:
+      - calendar.anna
+      - entity: calendar.anna_work
+        name: Work
+        private: true
+    todo_lists:
+      - todo.anna
   - id: ben
-    kind: person
-    name: Ben # no color: one fixed by his id; no picture: his initial on the chip and lane
+    name: Ben
+    person: person.ben
+    color: '#1e88e5'
+    calendars:
+      - calendar.ben
+  - id: family
+    name: Family
+    avatar: mdi:home
+    color: '#8d6e63'
+    calendars:
+      - calendar.family
+    todo_lists:
+      - entity: todo.shopping
+        name: Shopping
+  - calendars:
+      - calendar.holidays
 ```
 
-| A calendar under a person or a shared space with a look… | Options                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| takes the identity's                                     | `accent_color`, `label` and its modifiers, `lane`, `show_in_legend`, `hidden_by_default`                |
-| keeps its own                                            | `name`, the title `color`, `text_scale`, `visibility`, `private`, every filter and every display option |
+| Option                  | Type   | Default                                                             | Description                                                                                                                                                |
+| ----------------------- | ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`              | list   | -                                                                   | The card's profiles, in order                                                                                                                              |
+| `profiles → id`         | string | from `name`, else its first calendar or list                        | Never shown. Assigned to-dos and each device's hidden chips name the profile by it                                                                         |
+| `profiles → name`       | string | its person's name, else its first calendar's, else its first list's | The name on its chip, its lane and in **Assigned to**                                                                                                      |
+| `profiles → person`     | string | -                                                                   | A Home Assistant `person.*` entity, whose name and picture the profile takes                                                                               |
+| `profiles → color`      | string | -                                                                   | The color of its chip, lane and avatar, and of every calendar and list under it that sets none                                                             |
+| `profiles → calendars`  | list   | -                                                                   | Its calendars, each an entity ID or an entry with [the calendar's own options](/features/core-settings#available-options-for-entity-configuration-objects) |
+| `profiles → todo_lists` | list   | -                                                                   | Its [to-do lists](/features/todos), each an entity ID or an entry with the list's own options                                                              |
 
-- **A person always has a look.** Their `color`, else one fixed by their `id` from Home
-  Assistant's theme colors; their `label`, else their Home Assistant person's picture. Without a
-  picture, the chip and the lane header show their initial and their events carry no mark.
-- **`label: none`** gives a person, or a shared space with a `color`, a color and no mark. On a
-  shared space without a `color` it leaves no look, and the space groups.
-- **`home-assistant`** as an identity's `color` or `label` follows its first calendar's or list's
-  color or icon in Home Assistant, as it does on a calendar.
-- **A calendar's own look rests, it is not lost.** Its `accent_color`, `label` and `lane` stay in
-  the YAML and are back the moment it leaves the identity.
-- **Chips come in the order of the calendars and lists**, the first calendar of each identity
-  deciding where its chip goes. A person's chip with lists still splits into their calendars and
-  their lists in the filter menu, as a calendar with linked lists always has.
-- In the editor, a calendar's page under Anna says **Belongs to Anna** and what she gives it,
-  with **Edit Anna**, and leaves out the settings she decides. **Person or Shared Space** on that
-  page moves it to someone else, or back to **None**.
+- **Order is meaningful.** It is the order of the chips, the lanes and **Assigned to**, and where
+  two calendars carry the same event and
+  [`filter_duplicates`](/features/filtering#filtering-duplicate-events) keeps one, the copy from the
+  profile listed first wins.
+- **A profile needs no calendar or list.** Café staff who only take to-dos are profiles with
+  nothing under them; see [Assigning To-dos](#assigning-to-dos).
+- **A calendar alone is a profile too**, as Holidays is here: written without a `name`, it takes
+  the calendar's name from Home Assistant, and without a `color` its events keep the card's
+  accent, as a calendar on its own always has.
+- **Linking a Home Assistant person** gives a profile that person's name and picture. It changes
+  nothing about who can see the card or a calendar; that is the profile's
+  [Who Sees It](#who-sees-a-profile).
+- **In the visual editor**, **Add** on the overview's **Calendars & Lists** asks first who or what
+  the profile is, then offers its calendars and lists; see [the visual editor](/features/editor).
 
-::: details Identity Options Read Like a Calendar's
+::: details Ids, Names & Lists Listed Twice
 
-`label_type`, `label_icon_color` and `label_image_size` work on an identity as on a calendar, and
-so do a template and `home-assistant` in `color`. An identity's `show_in_legend: false` leaves its
-calendars and lists out of the filter, and its `hidden_by_default: true` starts them hidden. Every
-option is in the [reference](/reference/configuration#people-shared-spaces).
+- The `id` never appears on the card. The visual editor writes it once, from the name, when the
+  profile is created, and keeps it when the name changes, so to-dos assigned to it stay assigned.
+- A profile written without `id` takes one from its `name`, folded to lower-case letters, digits
+  and `_`; without a `name`, from its first calendar's or list's entity ID (`calendar.anna_work`
+  gives `anna_work`); with neither, `profile`. One that is taken gets `_2`, `_3` and so on, in
+  profile order. Written ids are kept first, and a repeated one goes to the profile listed first.
+- So a profile without a written `id` changes its id when its `name` changes in YAML, when its
+  first calendar or list changes while it has no `name`, or when two profiles that would take the
+  same id swap places. To-dos assigned to it are then no longer assigned to anyone. Saving the
+  card from the visual editor writes every id, so they stop moving.
+- Two profiles may share a name in YAML; the visual editor warns before giving one a name another
+  already has.
+- A to-do list sits under one profile on a card: one listed under a second profile is left out
+  there.
 
 :::
 
-## 🗑️ One Chip for Several Calendars
+## 🎨 Name, Color & Avatar
 
-A shared space with neither `color` nor `label` groups: its calendars share one chip in the
-calendar filter, while each keeps its own color, label and lane. Two bin calendars become one
-**Bins** chip, without a face, which the filter menu describes as **From Paper and Rest**.
-
-```yaml
-identities:
-  - id: bins
-    kind: shared
-    name: Bins
-entities:
-  - entity: calendar.bins_paper
-    belongs_to: bins
-    accent_color: '#2196f3'
-  - entity: calendar.bins_rest
-    belongs_to: bins
-    accent_color: '#795548'
-```
-
-- The chip takes the color of its first calendar the viewer sees.
-- In the editor, **+ Add** with **Shared Space** suggests **Birthdays** where Home Assistant has
-  Google's birthday calendars: **Use Suggestion** fills in the name and those calendars, and
-  **Add Birthdays** puts them under one chip, without a color of its own.
-- A shared space with a look is one lane; one without a look leaves each calendar its own.
-
-## ☑️ Lists That Belong to Someone
-
-A to-do list under a person is theirs alone: every to-do on it is theirs, so it is never
-assigned to anyone else. A list under a shared space is everyone's, and takes
-[assignees](#assigning-to-dos).
+A profile's name, color and avatar mark everything under it. Anna's chip, her lane's header and
+each of her events carry her avatar, her picture where her Home Assistant person has one, in her
+color.
 
 ```yaml
-todo_lists:
-  - entity: todo.anna
-    belongs_to: anna # Anna's chores, in her color, lane and chip
-  - entity: todo.household
-    belongs_to: household # the household's, which can be handed to Anna or Ben
+profiles:
+  - name: Anna
+    person: person.anna # her picture, as her avatar
+    color: '#e91e63'
+  - name: Ben
+    color: '#1e88e5' # no picture: his initial, in his blue
+  - name: Family
+    avatar: mdi:home
+    avatar_size: 1.5em
 ```
 
-- **A list linked to a calendar comes along.** `todo.anna` with `link_calendar: calendar.anna`
-  belongs to Anna once every entry of `calendar.anna` does, without a `belongs_to` of its own. A
-  list with its own `belongs_to` stays where that puts it.
-- **The link keeps what it gives besides a look**: the calendar's conditions, where the list has
-  none of its own, and its text size. Putting a list under someone never shows it to more people.
-- In the editor, a list that came along says **Chores comes with Anna. Every to-do on it is
-  Anna's.**, with **Put It Under…** to give it to someone else, such as Household, and
-  **Unlink It** to take it off the calendar and keep the look the link gave it. Where the link
-  also gave it conditions or a text size, Unlink says what goes and waits for a yes.
+| Option                   | Type   | Default                                 | Description                                                                                                        |
+| ------------------------ | ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `profiles → avatar`      | string | its person's picture, else its initials | A picture's address, an `mdi:` icon, an emoji, one or two letters, a `person.*` entity, `home-assistant` or `none` |
+| `profiles → avatar_size` | string | `1em`                                   | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
+
+- **Automatic**, with `avatar` left out, is the linked person's picture, else the profile name's
+  initials: one letter for one word and two for several, such as **AW** for Anna Work.
+- **Avatars are always round.** Letters are drawn in the profile's color on a disc of that color
+  mixed lightly into the card, darkened or lightened only as far as they need to read. An icon or
+  an emoji sits on a disc filled with the profile's color, the icon white or dark, whichever
+  reads, the emoji in its own colors. A profile without a color draws a neutral gray disc.
+- **`home-assistant`** draws the icon Home Assistant holds for the profile's first calendar or
+  list, and **`none`** draws no avatar at all.
+- **The color** colors the chip, the lane's header and the avatar, and every calendar's accent
+  and every list's dot under it that sets no color of its own. A profile without one keeps
+  neutral gray on its own chip and avatar, while its calendars keep the card's accent and its
+  lists the lists' palette. A [template](/features/title-templates#dynamic-calendar-colors) or
+  `home-assistant`, for its first calendar's or list's color in Home Assistant, works as on a
+  calendar.
+- **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
+  and in Month's Day List and Day Panel. One-line entries, such as Month's wide lines and Grid's
+  banners, draw it at the line's size, and an avatar under 16 pixels draws one letter.
+
+## 🏷️ Avatars Before a Title
+
+Every event and to-do row starts with its profile's avatar, then its calendar's or list's own
+[label](/features/core-settings#choosing-how-a-label-is-read). `show_avatar: false` on a calendar
+or a list leaves the avatar out there and keeps its label, so a profile's work calendar can lead
+with a briefcase instead of her face.
+
+```yaml
+profiles:
+  - name: Anna
+    person: person.anna
+    calendars:
+      - calendar.anna
+      - entity: calendar.anna_work
+        show_avatar: false
+        label: Work
+        label_type: tag # a gray tag reading Work
+```
+
+| Option                           | Type    | Default | Description                                                         |
+| -------------------------------- | ------- | ------- | ------------------------------------------------------------------- |
+| `show_avatar` (calendar or list) | boolean | `true`  | Whether the profile's avatar leads this calendar's or list's titles |
+
+- **A lane's header carries the avatar** of the profile it belongs to, and the rows inside drop
+  theirs and keep their own labels; see [One Lane per Profile](#one-lane-per-profile).
+- **On one line**, as Month's wide entries and Grid's banners are, a title keeps at least six
+  characters: a tag gives way first, then the avatar.
+- **Completed to-dos** keep their avatar and labels.
+- **`show_labels: false`** in a layout hides the avatars before titles there too. A to-do's
+  assignee faces stay; see [Assigning To-dos](#assigning-to-dos).
+- **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
+  avatars.
+
+## 🛤️ One Lane per Profile
+
+Wherever a layout draws [lanes](/features/lanes), each profile is one: Anna's calendars and her
+list's dated to-dos stand in Anna's lane, its header showing her avatar and name. `lane` on a
+profile shares a lane with another one, or keeps its lists out of lanes.
+
+```yaml
+lanes: true
+profiles:
+  - id: anna
+    name: Anna
+    calendars:
+      - calendar.anna
+  - id: anna_work
+    name: Anna Work
+    lane: anna # her work events in her own lane
+    calendars:
+      - calendar.anna_work
+  - name: Chores
+    lane: false # its to-dos stay in each day's row
+    todo_lists:
+      - todo.chores
+```
+
+| Option            | Type            | Default      | Description                                                                                                        |
+| ----------------- | --------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `profiles → lane` | string or false | its own lane | Another profile's `id` to share its lane, a name several profiles share, or `false` to keep its lists out of lanes |
+
+- **A lane one profile holds** shows that profile's avatar in its header, and its rows drop theirs.
+- **A lane several profiles share**, by naming one profile's `id` or the same free text, shows
+  the named profile's avatar, or the free text alone, and each row keeps its own avatar and label,
+  so Ben's rows in a shared lane still read as Ben's.
+- **`lane: false`** keeps the profile's to-dos in each day's row; its calendars keep a lane of
+  their own.
+
+## 👯 One Calendar in Two Profiles
+
+A calendar can sit under several profiles, each keeping different events of it: Anna's calendar
+under **Anna** for everything, and again under **Anna Work** for what reads as work, in a gray
+of its own with a briefcase.
+
+```yaml
+profiles:
+  - name: Anna
+    person: person.anna
+    color: '#e91e63'
+    calendars:
+      - entity: calendar.anna
+        blocklist: Office|WFH
+  - name: Anna Work
+    person: person.anna
+    color: '#757575'
+    avatar: mdi:briefcase
+    calendars:
+      - entity: calendar.anna
+        allowlist: Office|WFH
+```
+
+- Each profile reads the calendar through its own entry, with that entry's
+  [filters](/features/filtering) and look. A calendar may sit twice under one profile too, as
+  [splitting it by event type](/features/filtering#separating-all-day-from-timed-events) does.
+- Two profiles linking the same Home Assistant person are two profiles to assign: Anna and Anna
+  Work are each offered in **Assigned to**, as each has a chip of its own.
+
+## ☑️ A Profile's Lists
+
+A to-do list under a profile is drawn in its color, under its avatar, in its lane and behind its
+chip. A list's own options set its name, a color of its own, its label and how large its to-dos
+are on calendar days.
+
+```yaml
+profiles:
+  - name: Anna
+    color: '#e91e63'
+    todo_lists:
+      - todo.anna
+      - entity: todo.anna_errands
+        name: Errands
+        text_scale: 0.9
+        label: mdi:cart
+```
+
+| Option                                      | Type   | Default | Description                                                                    |
+| ------------------------------------------- | ------ | ------- | ------------------------------------------------------------------------------ |
+| `todo_lists → text_scale` (under a profile) | number | `1`     | Draws this list's to-dos on calendar days at this multiple of the card's sizes |
+
+- A profile with two or more lists is one block in the [sidebar](/features/todos#the-sidebar),
+  its rows from every list in one queue, each naming its list after the title, wherever another
+  profile has a list too.
+- Every list option is on [To-do Lists](/features/todos#adding-to-do-lists).
 
 ## 🙋 Assigning To-dos
 
-A to-do on a shared list can be handed to the card's people, and shows their faces on every
-surface. Assigning turns itself on once the card has a person and a shared list that keeps notes;
-`todos → assignees: false` turns it off. The person picker lists every person on the card, those
-with no calendar or list among them.
+Every profile on a card can be handed to-dos, the café's staff and its own lists alike. A to-do's
+details offer **Assigned to** with **None** and then every profile, by avatar and name, in profile
+order, and the profile's face then shows on the to-do wherever it is drawn.
 
 ```yaml
-identities:
-  - { id: maya, kind: person, name: Maya, person: person.maya }
-  - { id: ben, kind: person, name: Ben }
-  - { id: cafe, kind: shared, name: Café, label: mdi:coffee }
-todo_lists:
-  - entity: todo.cafe
-    belongs_to: cafe # Maya and Ben can each be given its to-dos
+profiles:
+  - name: Maya
+    person: person.maya
+  - name: Ben
+  - name: Café
+    avatar: mdi:coffee
+    color: '#8d6e63'
+    todo_lists:
+      - todo.cafe
 ```
 
-- A to-do is assigned in its details, under **Assigned to**. Who it is for is stored in a line of
-  its notes, which other apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
-- A person's own list takes no assignees: model it as a shared space if several people work it.
-- A person linked to a Home Assistant person is assigned as that person, so every card in the
-  house that lists them agrees. One without is assigned by the card's `id`, so two cards sharing a
-  list should use the same ids, or better, link the people.
+- **Assigned to** shows on lists whose integration keeps notes, on a card with two or more
+  profiles. Who a to-do is for is stored as the profile's `id` in a line of its notes, which other
+  apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
+- Two cards sharing a list agree on assignees when their profiles have the same ids.
+- `todos → assignees: false` turns assigning off.
+- **Only**, in the calendar filter's menu, shows one profile's calendars and lists and the to-dos
+  handed to it; see [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 
-## 🎯 Showing One Person
+## 👁️ Who Sees a Profile
 
-On a card with people, the calendar filter can show one person and nothing else: **Only** at
-the start of the chips, or **Only** on a row of the filter menu, shows Maya's calendars and lists
-and every to-do handed to her, and hides the rest. **Show all** brings back everyone.
+`visibility` shows a profile, with every calendar and list under it, its chip and its lane, only
+while Home Assistant conditions hold, so one card can show each person their own calendars.
 
-- Only never changes the chips' own choices: leaving it returns them as they were.
-- A person's chip off hides their own to-dos on shared lists, and keeps a to-do they share with
-  someone whose chip is on.
+```yaml
+profiles:
+  - name: Anna
+    visibility:
+      - condition: user
+        users:
+          - 8a1c3f2e9b0d4c6a
+    calendars:
+      - calendar.anna
+```
 
-The full rules are under
-[Showing One Person With Only](/features/header-toolbar#showing-one-person-with-only).
+| Option                         | Type    | Default | Description                                                     |
+| ------------------------------ | ------- | ------- | --------------------------------------------------------------- |
+| `profiles → visibility`        | list    | -       | Home Assistant's visibility conditions, for everything under it |
+| `profiles → show_in_legend`    | boolean | `true`  | Whether the calendar filter offers its chip                     |
+| `profiles → hidden_by_default` | boolean | `false` | Whether the filter starts with its chip off                     |
+
+- The conditions are the ones a card's **Visibility** tab takes; every rule for them is under
+  [Showing a Calendar Under Conditions](/features/core-settings#showing-a-calendar-under-conditions).
+- A calendar can be [private](/features/core-settings#keeping-a-calendar-private) while the rest of
+  its profile is not: Ben's work calendar shows when he is busy and nothing it says.
 
 ## 🔁 Older Configurations
 
-A card written before profiles keeps working as it is: the card reads its `entities`,
-`todo_lists` and `identities` as profiles every time it loads, and draws what it drew before. The
-visual editor reads it the same way and says so on its overview. Nothing changes until you save,
-and saving writes `profiles:` with `config_version: 7`, each profile's `id` written.
+A card written before profiles keeps working as it is. Each time it loads, the card reads its
+`entities`, `todo_lists` and `identities` as profiles and draws what it drew before, except for the
+changes listed below. The visual editor reads it the same way, says so in a line on its overview
+with a link here, and writes `profiles:` with `config_version: 7` once you edit and save the card.
 
-- **One chip, one profile.** Each calendar's entries, and the lists linked to it, become one
-  profile; a list linked to nothing becomes a profile of its own.
-- **Labels stay as they drew.** A picture or a person every calendar of a profile showed becomes
-  its avatar. An icon or emoji becomes the avatar too, and stays each calendar's own label with
-  `show_avatar: false`. Text labels stay where they are.
-- **A list's text size** that came from its linked calendar becomes the list's own `text_scale`.
-  On a full-size card, such a list no longer follows a size `overlay:` gives its calendar.
+- **One chip, one profile.** A calendar's entries, with the lists `link_calendar` tied to it,
+  become one profile. A list linked to nothing becomes a profile of its own, `lane: false`, and
+  so does each v7.2 `identities` entry, with what `belongs_to` put under it. Entries of one
+  calendar that differ in lane, conditions, chip or color split into a profile each.
+- **Labels stay as they drew.** A picture or a `person.*` label every calendar of a profile drew
+  becomes its avatar. An icon or an emoji becomes the avatar too, and stays each calendar's own
+  label with `show_avatar: false`, so events look as before. Text labels stay where they are, and
+  every calendar or list that drew no picture gets `show_avatar: false`.
+- **What `link_calendar` gave a list**, its calendar's color, lane and conditions, is its
+  profile's now, and the text size it took from the calendar becomes its own `text_scale`.
+- **Ids** come from each profile's first calendar or list (`calendar.anna` gives `anna`). A
+  profile is given a `name` only where one calendar splits into several, so the rest keep reading
+  their calendar's name, from Home Assistant where the card wrote none. A v7.2 identity keeps its
+  `id`.
+- **Nothing that drew is dropped.** A `belongs_to` naming no identity, a `link_calendar` naming no
+  calendar on the card, and a list listed twice drew nothing, and the editor names them in its
+  line before they are left out.
+
+What changes on screen:
+
+- **Chips draw avatars.** Each chip leads with its profile's avatar: a picture, a person's
+  picture, an icon or an emoji its calendar drew as a label, else its initials.
+- **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
+  to nothing, rather than in the order `todo_lists` gave them.
+- **Shared lanes name their profiles.** Two calendars that shared a lane by name, such as
+  `lane: Anna`, become two profiles in that lane. Its header reads the name alone, and each row
+  keeps its own label, where before the header took the first calendar's label and its rows
+  dropped it.
+- **The filter's button and Only.** A card with to-do lists and two or more profiles, such as
+  calendars beside a shopping list linked to none of them, draws the filter's button and offers
+  Only in its menu, even where its chips all fit. A card of plain lists alone draws no filter, as
+  before.
+- **A list's `label: home-assistant`** reads the icon of its profile's first calendar, where a
+  linked list read its own.
+- **Rows name their list** in the sidebar's Today and the To-dos view's sections wherever two lists
+  meet, after the title, rather than under it.
+- **Full size.** A list's text size no longer follows a size that `overlay:` gives its calendar:
+  the list keeps its own `text_scale` there.
+- **Notes lines are hidden.** The `CCP-META/1` line in a to-do's notes, which holds its assignees
+  and priority, is hidden on every card, and kept as it is on every edit.
+- **Device choices move once.** Each device's hidden chips, Only, layout and to-do choices carry
+  over to the profiles the first time the card loads there.
 
 ::: details Which YAML Edits Change an Id
 
-A profile written without `id` takes one from its `name`, else from its first calendar's or list's
-entity id. Renaming such a profile in YAML, or reordering two that would take the same id, changes
-its id, and to-dos assigned to it are no longer assigned. Saving from the visual editor writes
-every id once, so they stop moving.
+On an older card, a profile's id comes from its first calendar's or list's entity ID, with `_2`
+and so on where one calendar splits into several profiles. Replacing that calendar or list in
+YAML, or reordering the entries one calendar split into, changes the id, and to-dos assigned to
+that profile are no longer assigned. On a card of profiles, the edits that change an id written
+nowhere are under [Ids, Names & Lists Listed Twice](#adding-a-profile). Saving from the visual
+editor writes every id once, so they stop moving.
 
 :::
 
-## 👯 One Home Assistant Person Twice
+::: details Going Back to an Earlier Version
 
-Two identities may link the same Home Assistant person, such as **Anna** and **Anna · Work**,
-each with its own color, chip and lane. Give the second its own `label`, so its chip reads apart
-at a glance.
+A card saved in this format is not read by earlier versions: v7.1 shows a notice to update the
+card, and v7.0 and older draw an empty card. Update rather than going back; see
+[Upgrading & Going Back](/guide/upgrading).
 
-```yaml
-identities:
-  - { id: anna, kind: person, name: Anna, person: person.anna, color: '#e91e63' }
-  - id: anna_work
-    kind: person
-    name: Anna · Work
-    person: person.anna
-    color: '#757575'
-    label: mdi:briefcase
-```
-
-- She is one person to assign: the picker offers her once, and her to-dos show while either of her
-  chips is on.
-- Her second identity's page in the editor says so.
+:::
 
 ## 📚 Every Option
 
-Every option of `identities` and of `belongs_to` is in the configuration reference.
+Every option of `profiles` is in the configuration reference.
 
-**→ [People & Shared Spaces in the configuration reference](/reference/configuration#people-shared-spaces)** — every option of `identities`.
-**→ [Per-Entity Options in the configuration reference](/reference/configuration#per-entity-options)** — `belongs_to` on a calendar.
-**→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — `belongs_to` on a list, and `todos → assignees`.
+**→ [Profiles in the configuration reference](/reference/configuration#profiles)** — every option of a profile, a calendar under it and a list under it.
+**→ [Per-Entity Options in the configuration reference](/reference/configuration#per-entity-options)** — every option a calendar takes.
+**→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every option a list takes, and `todos → assignees`.

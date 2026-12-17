@@ -1,9 +1,36 @@
 # Upgrading & Going Back
 
-v7 keeps every card written for v6 working, and so does v6 for v5. A major release still changes
-some things on a card you already have, and this page lists them, newest first: v7 first, then
-v6. It also says what the visual editor changes when it first opens an older card, and how to go
-back to the previous version if you need to.
+v7 keeps every card written for v6 working, and so does v6 for v5. A release still changes
+some things on a card you already have, and this page lists them, newest first: v7.2's profiles,
+then v7, then v6. It also says what the visual editor changes when it first opens an older card,
+and how to go back to the previous version if you need to.
+
+## 🪪 Upgrading to Profiles in v7.2
+
+v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written
+for an earlier version keeps working: the card reads its `entities`, `todo_lists` and
+`identities` as profiles each time it loads, in memory, and your YAML stays as it is. The few
+things that look different, such as avatars on the filter's chips and lists in profile order, are
+listed under [Older Configurations](/features/people#older-configurations).
+
+### The Editor Writes the New Format
+
+Open an older card in the visual editor and a line on its overview says the card is written in an
+older format, with **What Changed** linking to those changes. The card is upgraded on your first
+edit, and saving writes `profiles:` with `config_version: 7`. Until you save, nothing is written;
+Undo back to where you started gives the card back exactly as it opened.
+
+### Update Rather Than Going Back
+
+A card saved with `config_version: 7` is read only by v7.2 and later. v7.1 draws a notice in its
+place, saying the card was saved with a newer version and asking you to update Calendar Card Pro,
+and v7.0.0 and earlier draw an empty card, because neither reads `profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
+rather than installing an earlier version.
+
+To keep a way back, copy the card's YAML before you first save it in the editor, from the
+card dialog's **Show code editor**. Pasting that YAML back into an earlier version restores the card as
+it was. A card never saved by the v7.2 editor keeps its old YAML and goes back as any other card
+does; see [Going Back to v6.2](#going-back-to-v62) for how to install another version.
 
 ## 🚀 Upgrading From v6.2 to v7
 
