@@ -1384,6 +1384,22 @@ describe('its fields, in a to-do’s order', () => {
     expect(weekly.root.querySelector('button.cell.time .sub')!.textContent!.trim()).not.toBe('');
   });
 
+  it('insets a tentative event’s badge in its tile on the side its words start, in either direction', async () => {
+    const { root } = await open({
+      canEdit: false,
+      canDelete: false,
+      entry: { ...SWIM, status: 'tentative' },
+    });
+    expect(root.querySelector('.joined > .badge')).not.toBeNull();
+    const badge = declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    )
+      .filter((d) => d.selectors.join() === '.joined > .badge')
+      .map((d) => `${d.property}: ${d.value}`);
+    expect(badge).toEqual(['margin-block: 0 10px', 'margin-inline: 14px 0']);
+  });
+
   it('folds the open time editor from its range, which points up and saves nothing', async () => {
     const { root, press, writes } = await open({});
     await press(root.querySelector('button.cell.time')!);

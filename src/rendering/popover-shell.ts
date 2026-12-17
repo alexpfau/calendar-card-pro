@@ -539,8 +539,10 @@ export const shellStyles = css`
      The accent is drawn three ways. --accent fills: Save, a chosen weekday, the spinner. Text on
      that fill is --accent-on: the theme's --text-primary-color, Home Assistant's own text on its
      primary, as its buttons draw it, so a theme that pairs a light primary with dark text gets its
-     dark text. Where the theme sets none it is --accent-contrast, black or white, whichever holds
-     more contrast on the primary. --accent-away is the opposite of the text, which a filled
+     dark text. Home Assistant sets it white for every theme that names none, so a theme with a
+     light primary and no text of its own draws white on it, as Home Assistant's buttons do. Where
+     nothing sets it, outside Home Assistant, it is --accent-contrast, black or white, whichever
+     holds more contrast on the primary. --accent-away is the opposite of the text, which a filled
      button's hover and press lay over it. Where contrast-color() is unknown the same choices are
      worked out from luminance, and where relative colors are unknown too the fallback is white
      and the wash black, as they always were.

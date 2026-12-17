@@ -1660,7 +1660,7 @@ export function itemSession(
         ${
           // The ring's name already says it, so a screen reader is not told twice.
           completedTime
-            ? html`<div class="todo-done-line" aria-hidden="true">${completedTime}</div>`
+            ? html`<div class="todo-done-line" aria-hidden="true">${laidOut(completedTime)}</div>`
             : nothing
         }
         ${

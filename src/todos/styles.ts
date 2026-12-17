@@ -92,8 +92,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
       /* Add's text on its fill, the theme's primary color, as the popovers' Save: the theme's
-         --text-primary-color, Home Assistant's text on its primary, and where the theme sets none
-         --todo-add-contrast, black or white, whichever reads better on the fill (backlog item 558).
+         --text-primary-color, Home Assistant's text on its primary (white unless a theme names
+         another), and where nothing sets it --todo-add-contrast, black or white, whichever reads
+         better on the fill (backlog item 558).
          --todo-add-away is the opposite of the text, which Add's hover and press lay over the
          fill. Worked out below where the browser can; white text and a black wash where it cannot. */
       --todo-add-contrast: #fff;

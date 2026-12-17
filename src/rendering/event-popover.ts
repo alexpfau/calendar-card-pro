@@ -2438,7 +2438,8 @@ export class EventPopover extends Shell.PopoverShell {
       min-height: 0;
     }
     .joined > .badge {
-      margin: 0 0 10px 14px;
+      margin-block: 0 10px;
+      margin-inline: 14px 0;
     }
     .joined-rule {
       margin-inline-start: 14px;
