@@ -90,7 +90,7 @@
   },
   "moving": "Wird verschoben…",
   "movedToList": "Nach {list} verschoben",
-  "moveDisclosure": "Wird als neue Aufgabe verschoben. Details, die Home Assistant nicht anzeigt, etwa Unteraufgaben oder Priorität, werden möglicherweise nicht übernommen.",
+  "moveDisclosure": "Wird als neue Aufgabe verschoben. Details, die Home Assistant nicht anzeigt, etwa Unteraufgaben, werden möglicherweise nicht übernommen.",
   "moveNotStarted": "Verschieben fehlgeschlagen. Es wurde nichts geändert.",
   "moveNotConfirmed": "{target} hat keine Kopie bestätigt. Aus {source} wurde nichts gelöscht.",
   "moveTargetConflict": "{target} hat sich während des Verschiebens geändert. Aus {source} wurde nichts gelöscht.",

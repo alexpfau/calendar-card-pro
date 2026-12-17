@@ -90,7 +90,7 @@
   },
   "moving": "Áthelyezés…",
   "movedToList": "Áthelyezve ide: {list}",
-  "moveDisclosure": "Új teendőként kerül át. A Home Assistant által nem megjelenített részletek, például az alfeladatok vagy a prioritás, nem biztos, hogy átkerülnek.",
+  "moveDisclosure": "Új teendőként kerül át. A Home Assistant által nem megjelenített részletek, például az alfeladatok, nem biztos, hogy átkerülnek.",
   "moveNotStarted": "Nem sikerült áthelyezni. Semmi sem változott.",
   "moveNotConfirmed": "A(z) {target} lista nem erősítette meg a másolatot. A(z) {source} listából semmi nem törlődött.",
   "moveTargetConflict": "A(z) {target} lista megváltozott az áthelyezés közben. A(z) {source} listából semmi nem törlődött.",

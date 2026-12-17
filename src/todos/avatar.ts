@@ -354,9 +354,12 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       visibility: visible;
     }
 
+    /* No margin: the card gives every ha-icon 4px at its inline end, which drew an icon avatar's
+       glyph 2px off its circle's center. */
     .ccp-avatar-mdi {
       --mdc-icon-size: calc(var(--ccp-avatar-size, 1.2em) * 0.64);
       display: inline-flex;
+      margin: 0;
     }
 
     .ccp-avatar-glyph {
@@ -413,9 +416,10 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       --calendar-card-avatar-dark: 0;
     }
 
-    /* An icon or an emoji: the disc filled in the color, an icon white or black, whichever holds
-       more contrast on it (WCAG 2's luminance, y in XYZ; at 0.179 both hold 4.58:1). Where relative
-       colors are unknown the disc is tinted as the letters' is and the icon takes the text color. */
+    /* An icon or an emoji: the disc filled in the color, an icon white or black. Where pow() is
+       unknown, whichever holds more contrast by WCAG 2's luminance (y in XYZ; at 0.179 both hold
+       4.58:1); APCA decides where it works (below). Where relative colors are unknown the disc is
+       tinted as the letters' is and the icon takes the text color. */
     .ccp-avatar.ccp-avatar-icon,
     .ccp-avatar.ccp-avatar-emoji {
       color: var(--ccp-avatar-glyph-ink, var(--primary-text-color));
@@ -429,6 +433,56 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
         --ccp-avatar-glyph-ink: color(
           from var(--ccp-avatar-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
             clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+      }
+    }
+
+    /* Where pow() works too, white or black is chosen as APCA reads them, which tells mid-tones
+       apart as an eye does: WCAG 2's luminance put black on Home Assistant's green, red, blue, teal
+       and pink, where white reads clearer. Its Ys (sRGB to the power 2.4) at 0.342 gives the two
+       the same lightness contrast, Lc 54.5; below it white holds more. */
+    @supports (color: color(from red srgb r g b)) and (width: calc(1px * pow(2, 2))) and
+      (content-visibility: auto) and (width: round(1px, 1px)) {
+      .ccp-avatar.ccp-avatar-icon,
+      .ccp-avatar.ccp-avatar-emoji {
+        --ccp-avatar-glyph-ink: color(
+          from var(--ccp-avatar-color) srgb
+            clamp(
+              0,
+              (
+                  0.342 -
+                    (
+                      0.2126729 * pow(max(r, 0), 2.4) + 0.7151522 * pow(max(g, 0), 2.4) + 0.072175 *
+                        pow(max(b, 0), 2.4)
+                    )
+                ) *
+                100000,
+              1
+            )
+            clamp(
+              0,
+              (
+                  0.342 -
+                    (
+                      0.2126729 * pow(max(r, 0), 2.4) + 0.7151522 * pow(max(g, 0), 2.4) + 0.072175 *
+                        pow(max(b, 0), 2.4)
+                    )
+                ) *
+                100000,
+              1
+            )
+            clamp(
+              0,
+              (
+                  0.342 -
+                    (
+                      0.2126729 * pow(max(r, 0), 2.4) + 0.7151522 * pow(max(g, 0), 2.4) + 0.072175 *
+                        pow(max(b, 0), 2.4)
+                    )
+                ) *
+                100000,
+              1
+            )
         );
       }
     }

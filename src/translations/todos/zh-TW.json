@@ -86,7 +86,7 @@
   },
   "moving": "正在移動…",
   "movedToList": "已移至「{list}」",
-  "moveDisclosure": "移動時會建立一個新的待辦。Home Assistant 未顯示的詳細資料（例如子任務或優先順序）可能不會一併轉移。",
+  "moveDisclosure": "移動時會建立一個新的待辦。Home Assistant 未顯示的詳細資料（例如子任務）可能不會一併轉移。",
   "moveNotStarted": "無法移動。未做任何變更。",
   "moveNotConfirmed": "「{target}」未確認副本。未從「{source}」刪除任何內容。",
   "moveTargetConflict": "「{target}」在移動期間有所變更。未從「{source}」刪除任何內容。",

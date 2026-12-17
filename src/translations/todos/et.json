@@ -90,7 +90,7 @@
   },
   "moving": "Teisaldamine…",
   "movedToList": "Teisaldatud loendisse „{list}“",
-  "moveDisclosure": "Ülesanne teisaldatakse uue ülesandena. Üksikasjad, mida Home Assistant ei kuva, näiteks alamülesanded või prioriteet, ei pruugi üle kanduda.",
+  "moveDisclosure": "Ülesanne teisaldatakse uue ülesandena. Üksikasjad, mida Home Assistant ei kuva, näiteks alamülesanded, ei pruugi üle kanduda.",
   "moveNotStarted": "Teisaldamine ebaõnnestus. Midagi ei muutunud.",
   "moveNotConfirmed": "Loend „{target}“ ei kinnitanud koopiat. Loendist „{source}“ ei kustutatud midagi.",
   "moveTargetConflict": "Loend „{target}“ muutus teisaldamise ajal. Loendist „{source}“ ei kustutatud midagi.",

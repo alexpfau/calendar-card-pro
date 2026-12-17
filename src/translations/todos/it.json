@@ -90,7 +90,7 @@
   },
   "moving": "Spostamento in corso…",
   "movedToList": "Spostata in {list}",
-  "moveDisclosure": "Viene spostata come nuova attività. I dettagli che Home Assistant non mostra, come le sottoattività o la priorità, potrebbero non essere conservati.",
+  "moveDisclosure": "Viene spostata come nuova attività. I dettagli che Home Assistant non mostra, come le sottoattività, potrebbero non essere conservati.",
   "moveNotStarted": "Impossibile spostarla. Non è cambiato nulla.",
   "moveNotConfirmed": "{target} non ha confermato la copia. Non è stato eliminato nulla da {source}.",
   "moveTargetConflict": "{target} ha subito modifiche durante lo spostamento. Non è stato eliminato nulla da {source}.",

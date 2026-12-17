@@ -90,7 +90,7 @@
   },
   "moving": "Siirretään…",
   "movedToList": "Siirretty listaan {list}",
-  "moveDisclosure": "Tehtävä siirretään uutena tehtävänä. Tiedot, joita Home Assistant ei näytä, kuten alitehtävät tai prioriteetti, eivät välttämättä siirry.",
+  "moveDisclosure": "Tehtävä siirretään uutena tehtävänä. Tiedot, joita Home Assistant ei näytä, kuten alitehtävät, eivät välttämättä siirry.",
   "moveNotStarted": "Siirto epäonnistui. Mikään ei muuttunut.",
   "moveNotConfirmed": "Lista {target} ei vahvistanut kopiota. Listalta {source} ei poistettu mitään.",
   "moveTargetConflict": "Lista {target} muuttui siirron aikana. Listalta {source} ei poistettu mitään.",

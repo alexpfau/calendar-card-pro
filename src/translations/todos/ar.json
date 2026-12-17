@@ -106,7 +106,7 @@
   },
   "moving": "جارٍ النقل…",
   "movedToList": "نُقلت إلى {list}",
-  "moveDisclosure": "تُنقل كمهمة جديدة. قد لا تنتقل التفاصيل التي لا يعرضها Home Assistant، مثل المهام الفرعية أو الأولوية.",
+  "moveDisclosure": "تُنقل كمهمة جديدة. قد لا تنتقل التفاصيل التي لا يعرضها Home Assistant، مثل المهام الفرعية.",
   "moveNotStarted": "تعذّر نقلها. لم يتغير شيء.",
   "moveNotConfirmed": "لم تؤكد القائمة {target} إضافة نسخة. لم يُحذف شيء من القائمة {source}.",
   "moveTargetConflict": "تغيّرت القائمة {target} أثناء النقل. لم يُحذف شيء من القائمة {source}.",

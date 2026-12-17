@@ -94,7 +94,7 @@
   },
   "moving": "מעביר…",
   "movedToList": "הועברה לרשימה {list}",
-  "moveDisclosure": "תועבר כמשימה חדשה. פרטים ש-Home Assistant לא מציג, כגון תת-משימות או עדיפות, עשויים שלא לעבור.",
+  "moveDisclosure": "תועבר כמשימה חדשה. פרטים ש-Home Assistant לא מציג, כגון תת-משימות, עשויים שלא לעבור.",
   "moveNotStarted": "לא ניתן היה להעביר את המשימה. שום דבר לא השתנה.",
   "moveNotConfirmed": "הרשימה {target} לא אישרה עותק. שום דבר לא נמחק מהרשימה {source}.",
   "moveTargetConflict": "הרשימה {target} השתנתה במהלך ההעברה. שום דבר לא נמחק מהרשימה {source}.",

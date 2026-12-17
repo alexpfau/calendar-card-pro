@@ -8,7 +8,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 67770 3d56dd5d3e12436c
-      #adopted 3831 614254d4c8cc18af
+      #adopted 5174 19cb9c859a1af945
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -777,7 +777,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 67770 3d56dd5d3e12436c
-      #adopted 3831 614254d4c8cc18af
+      #adopted 5174 19cb9c859a1af945
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -1552,7 +1552,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 67770 3d56dd5d3e12436c
-      #adopted 3831 614254d4c8cc18af
+      #adopted 5174 19cb9c859a1af945
       #comment ""
       #text "\n      "
       <div class="card-config">

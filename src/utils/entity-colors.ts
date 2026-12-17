@@ -80,9 +80,13 @@ export function usesEntityColor(config: Readonly<Types.Config>): boolean {
     return true;
   }
 
-  return (config.entities ?? []).some(
-    (entry) =>
-      typeof entry === 'object' && entry !== null && isEntityColorSentinel(entry.accent_color),
+  return (
+    (config.entities ?? []).some(
+      (entry) =>
+        typeof entry === 'object' && entry !== null && isEntityColorSentinel(entry.accent_color),
+    ) ||
+    // A profile's own, which its chip and avatar draw even where each of its calendars sets one.
+    (config._profiles?.profiles ?? []).some((profile) => isEntityColorSentinel(profile.color))
   );
 }
 

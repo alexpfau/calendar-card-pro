@@ -94,7 +94,7 @@
   },
   "moving": "Pārvieto…",
   "movedToList": "Pārvietots uz sarakstu „{list}“",
-  "moveDisclosure": "Uzdevums tiek pārvietots kā jauns. Detaļas, ko Home Assistant nerāda, piemēram, apakšuzdevumi vai prioritāte, var netikt pārnestas.",
+  "moveDisclosure": "Uzdevums tiek pārvietots kā jauns. Detaļas, ko Home Assistant nerāda, piemēram, apakšuzdevumi, var netikt pārnestas.",
   "moveNotStarted": "Neizdevās pārvietot. Nekas netika mainīts.",
   "moveNotConfirmed": "Saraksts „{target}“ neapstiprināja kopiju. No saraksta „{source}“ nekas netika dzēsts.",
   "moveTargetConflict": "Saraksts „{target}“ mainījās pārvietošanas laikā. No saraksta „{source}“ nekas netika dzēsts.",
