@@ -356,7 +356,14 @@ const byDueKept =
 //-----------------------------------------------------------------------------
 
 /** Where the To-dos view's pane is: a destination of the rail, or one list. */
-export type Destination = 'today' | 'scheduled' | 'all' | 'completed' | `list:${string}`;
+export type Destination =
+  | 'today'
+  | 'scheduled'
+  | 'all'
+  | 'completed'
+  | `list:${string}`
+  /** A profile's overview, the board of its lists (backlog item 821). */
+  | `profile:${string}`;
 
 /**
  * A row a press in the pane keeps in its place until it folds (spec §7.7): a row checked among

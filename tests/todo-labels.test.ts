@@ -434,25 +434,22 @@ describe('a labeled list where it is named', () => {
     expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
   });
 
-  // Q4 draws listAvatar here; flips when #1393 lands.
-  it.fails(
-    'labels each row in the sidebar’s Today, beside the list’s name under its title',
-    async () => {
-      const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
-      const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
-      // The label leads the line naming the list, so every title starts on one column (559).
-      expect($(row, '.todo-title .todo-label')).toBeNull();
-      expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-      expect(text($(row, '.todo-meta'))).toContain('Chores');
-      const stamps = titleOf(card.shadowRoot!, 'Buy stamps');
-      expect($(stamps, '.todo-label')).toBeNull();
-    },
-  );
+  it('leads each row’s source in the sidebar’s Today with its profile’s avatar, after its title', async () => {
+    const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
+    const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
+    // Where profiles meet, the row names its list after its title, the picture its label held,
+    // its profile's avatar now, leading it (backlog item 821); the title itself carries none, so
+    // every title starts on one column (559).
+    expect($(row, '.todo-title .todo-label, .todo-title .ccp-avatar')).toBeNull();
+    expect(parts($(row, '.todo-source'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(text($(row, '.todo-source-name'))).toBe('Chores');
+    // Shopping, a list alone under its own name, names itself with no avatar.
+    const stamps = titleOf(card.shadowRoot!, 'Buy stamps').closest('.todo-row')!;
+    expect($(stamps, '.ccp-avatar, .todo-label')).toBeNull();
+  });
 
-  // Q4 draws listAvatar here; flips when #1393 lands.
-  it.fails(
-    'names it in the To-dos view’s cards, rail, Today, Scheduled and Completed',
-    async () => {
+  it('names it in the To-dos view’s cards, rail, Today, Scheduled and Completed', async () => {
+    {
       const card = await mount({ view: 'todos', show_labels: false, todos: { sidebar: 'open' } });
       const root = card.shadowRoot!;
       const board = $$(root, '.todo-card-head').find((each) => text(each).includes('Chores'))!;
@@ -466,15 +463,21 @@ describe('a labeled list where it is named', () => {
       for (const destination of ['today', 'scheduled']) {
         $(root, `.todo-tile[data-at="${destination}"]`)!.click();
         await play(card);
+        // Its source after its title, its profile's avatar leading it (backlog item 821).
         const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-        expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-        expect($(row, '.todo-title .todo-label')).toBeNull();
-        expect($(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label')).toBeNull();
+        expect(parts($(row, '.todo-source'))).toEqual([`img:${ANNA_PICTURE}`]);
+        expect($(row, '.todo-title .todo-label, .todo-title .ccp-avatar')).toBeNull();
+        expect(
+          $(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label, .ccp-avatar'),
+        ).toBeNull();
       }
 
       $(root, '.todo-tile[data-at="completed"]')!.click();
       await play(card);
-      const heading = $$(root, '.todo-group-heading').find((each) => text(each) === 'Chores')!;
+      // Its avatar's letters, under its picture, are text too: the name ends the heading.
+      const heading = $$(root, '.todo-group-heading').find((each) =>
+        text(each)?.endsWith('Chores'),
+      )!;
       expect(parts($(heading, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
       expect($$(root, '.todo-group .todo-row .todo-label')).toHaveLength(0);
 
@@ -488,8 +491,8 @@ describe('a labeled list where it is named', () => {
       $(root, `.todo-rail-row[data-at="list:${SHOPPING}"]`)!.click();
       await play(card);
       expect($(root, '.todo-pane-heading .todo-head-label')).toBeNull();
-    },
-  );
+    }
+  });
 
   it('draws only its dot in a popover’s list line and picker, as a calendar is drawn there', async () => {
     const card = await mount({ view: 'grid', todos: { sidebar: 'open' } });
@@ -862,10 +865,8 @@ describe('the label’s styles', () => {
     ).toEqual([]);
   });
 
-  // Q4 draws listAvatar here; flips when #1393 lands.
-  it.fails(
-    'center a row’s picture or icon on its title’s words, as an event’s are (570)',
-    async () => {
+  it('center a row’s picture or icon on its title’s words, as an event’s are (570)', async () => {
+    {
       // A to-do's words stay on their baseline, where an event's sit middle beside its label or in
       // a centered row (the card's .summary-scroll): the label is a centered row of its own, one of
       // the title's lines tall at the line's top, with no text in it for WebKit's clamp to count.
@@ -916,11 +917,18 @@ describe('the label’s styles', () => {
         !!$(titleOf(root, title), ':scope > .todo-label, :scope > .todo-avatar-lead')?.matches(
           [...LABELS, AVATAR].join(', '),
         );
+      // Where rows of several lists meet, the picture leads the source named after the title
+      // instead (backlog item 821), a centered row of its own.
       const inMeta = (root: ParentNode, title: string) =>
         !!titleOf(root, title)
           .closest('.todo-row')!
-          .querySelector(':scope .todo-meta > .todo-label') &&
-        !$(titleOf(root, title), ':scope > .todo-label');
+          .querySelector(':scope .todo-source > .ccp-avatar') &&
+        !$(titleOf(root, title), ':scope > .todo-label, :scope > .todo-avatar-lead');
+      expect(
+        rules
+          .filter(({ at, selectors }) => at.length === 0 && selectors.includes('.todo-source'))
+          .map(({ property, value }) => `${property}: ${value}`),
+      ).toEqual(expect.arrayContaining(['display: inline-flex', 'align-items: center']));
       expect(
         rules
           .filter(({ selectors }) => selectors.includes('.todo-meta > .todo-label'))
@@ -955,8 +963,8 @@ describe('the label’s styles', () => {
       $(view.shadowRoot!, '.todo-tile[data-at="today"]')!.click();
       await play(view);
       expect(inMeta(view.shadowRoot!, 'Call the dentist')).toBe(true);
-    },
-  );
+    }
+  });
 });
 
 //-----------------------------------------------------------------------------

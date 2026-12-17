@@ -27,7 +27,6 @@ import type { TemplateResult } from 'lit';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { TOUCH_SLOP } from './drag';
-import { NO_DUE } from './due';
 import {
   type Fit,
   NO_FIT,
@@ -46,6 +45,14 @@ import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
 import { type RowPeople, assigneesShown, drawsPeople, whoseRow } from './people';
 import { addSession, checkoffPress, itemSession } from './popover';
+import {
+  type GroupProfile,
+  avatarOf,
+  groupOf,
+  groupsOf,
+  sourceOf,
+  whichList,
+} from './profile-groups';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -53,8 +60,12 @@ import {
   type BlockStatus,
   type SidebarBlock,
   type SidebarMode,
+  floorOf,
   listBlocks,
+  listStatus,
   offersToday,
+  pickRows,
+  profileTotals,
   shownLists,
   todayBlocks,
   todayCount,
@@ -73,6 +84,8 @@ export const TWO_LINE_BELOW = 110;
 const TWO_LINE_HYSTERESIS = 8;
 /** The gap between a one-line row's title and its due word. */
 const DUE_GAP = 8;
+/** The gap between a row's title and the source it names (backlog item 821). */
+const SOURCE_GAP = 6;
 /** The sidebar width below which another year's date is written numerically (spec §6.4). */
 export const COMPACT_BELOW = 280;
 /** How recently a row must have moved for a press on it to be ignored (R3-02). */
@@ -98,6 +111,8 @@ interface Readings {
   readonly dueLong: number;
   /** The sidebar's own width. */
   readonly width: number;
+  /** The widest source a row names, its list's label and name (backlog item 821); 0 for none. */
+  readonly source: number;
 }
 
 /**
@@ -147,6 +162,9 @@ interface PlannedBlock {
   readonly status?: BlockStatus;
   readonly failureCount: number;
   readonly list?: ListModel;
+  /** A profile's block's profile and lists (backlog item 821). */
+  readonly profile?: GroupProfile;
+  readonly lists?: readonly ListModel[];
   readonly tomorrow?: boolean;
   /** Whether it draws a "+N more" line, held with the plan so the line never comes or goes. */
   readonly more: boolean;
@@ -155,6 +173,18 @@ interface PlannedBlock {
 /** The status lines that take vertical room in the plan. */
 const statusCount = (blocks: readonly SidebarBlock[]) =>
   blocks.reduce((sum, block) => sum + Number(!!block.status) + (block.failures?.length ?? 0), 0);
+
+/**
+ * Whether a Lists-mode block draws a list's rows: its own block, or its profile's.
+ *
+ * @param block - The block
+ * @param listId - The list
+ * @returns Whether it does
+ */
+const holdsList = (
+  block: { readonly key: string; readonly lists?: readonly ListModel[] },
+  listId: string,
+): boolean => block.key === `list:${listId}` || !!block.lists?.some((list) => list.id === listId);
 
 /** The plan the sidebar last drew. */
 interface Plan {
@@ -305,7 +335,8 @@ export function createSidebar(
   const rowDrag = createRowDrag(session, {
     root,
     scroller: '.todo-sb-scroll',
-    targets: '.todo-sb-block[data-block-key^="list:"]',
+    targets: '.todo-sb-block[data-block-key^="list:"], .todo-sb-block[data-block-key^="profile:"]',
+    profileLists: (id) => groupsOf(session).grouped.get(id) ?? [],
     openDetails: (row, anchor, moveTo) =>
       openPopover(
         itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo),
@@ -482,7 +513,7 @@ export function createSidebar(
     return {
       ...held,
       blocks: held.blocks.map((block) => {
-        if (block.key !== `list:${listId}`) return block;
+        if (!holdsList(block, listId)) return block;
         const runAt: number[] = [];
         const run: string[] = [];
         block.slots.forEach((key, index) => {
@@ -585,14 +616,14 @@ export function createSidebar(
       ...plan,
       blocks: plan.blocks.map((block) => {
         const order = orders.get(block.key) ?? [];
-        if (block.key === `list:${landing.row.listId}` && block.slots.includes(landing.row.key)) {
+        if (holdsList(block, landing.row.listId) && block.slots.includes(landing.row.key)) {
           const slots = block.slots.filter((key) => key !== landing.row.key);
           const next = block.more && order.find((key) => !slots.includes(key));
           if (next) slots.push(next);
           saved.source = { key: block.key, size: block.slots.length };
           return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
         }
-        if (block.key === `list:${landing.target}` && order.includes(landing.key)) {
+        if (holdsList(block, landing.target) && order.includes(landing.key)) {
           const slots = slotIn(block.slots, order, landing.key);
           // Past the last row a block cut short draws, it is under the block's "+N more".
           if (block.more && slots[slots.length - 1] === landing.key) return block;
@@ -686,9 +717,22 @@ export function createSidebar(
       const drawn = new Set([...slots, ...slots.map(drawnAs)]);
       const holds = new Set(block.holds);
       const now = fresh.find((each) => each.key === block.key);
-      for (const row of now?.rows ?? []) {
-        if (slots.length >= block.slots.length) break;
-        if (holds.has(row.key) && !drawn.has(row.key) && !leaves(row.key)) slots.push(row.key);
+      const candidates = (now?.rows ?? []).filter(
+        (row) => holds.has(row.key) && !drawn.has(row.key) && !leaves(row.key),
+      );
+      // A profile's block brings up a row of a list left under its floor first, so every one of its
+      // lists stays in view (backlog item 821); a list's block, its next row.
+      const floor = block.lists ? session.todos().sidebar_min_rows : 0;
+      const kept = new Map<string, number>();
+      for (const key of slots) {
+        const row = findRow(model, drawnAs(key));
+        if (row) kept.set(row.listId, (kept.get(row.listId) ?? 0) + 1);
+      }
+      while (slots.length < block.slots.length && candidates.length) {
+        const short = candidates.findIndex((row) => (kept.get(row.listId) ?? 0) < floor);
+        const [row] = candidates.splice(short < 0 ? 0 : short, 1);
+        slots.push(row.key);
+        kept.set(row.listId, (kept.get(row.listId) ?? 0) + 1);
       }
       // Emptied, it says so as a block planned empty does, and as a drop's (`land`): All done, or
       // Nothing due today.
@@ -725,7 +769,7 @@ export function createSidebar(
             counts,
             minimum,
           )
-        : counts.map((count) => Math.min(minimum, count));
+        : blocks.map((block) => floorOf(block, minimum));
     if (!readings) return floors;
     const measured = readings;
     const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
@@ -784,23 +828,30 @@ export function createSidebar(
   };
 
   /** A mode's blocks as they are now, each with every row it holds, before any plan. */
-  const freshBlocks = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) =>
-    mode === 'today'
-      ? todayBlocks(lists, model.now)
-      : // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
-        listBlocks(lists).map((block) => {
-          if (!block.list) return block;
-          const row =
-            revealKey && block.list.rows.find((item) => item.key === revealKey && item.done);
-          const rows = rowDrag.drawnOrder(block.list, [...block.rows]);
-          return row
-            ? {
-                ...block,
-                rows: [...rows, row],
-                status: block.status === 'allDone' ? undefined : block.status,
-              }
-            : { ...block, rows };
-        });
+  const freshBlocks = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
+    if (mode === 'today') return todayBlocks(lists, model.now);
+    const groups = groupsOf(session);
+    // A reorder made here and still on its way draws as it will be (`row-drag.ts`); a profile's
+    // lists group into one block (backlog item 821).
+    return listBlocks(
+      lists,
+      (listId) => groupOf(groups, listId),
+      (list, rows) => rowDrag.drawnOrder(list, rows),
+    ).map((block) => {
+      const members = block.lists ?? (block.list ? [block.list] : []);
+      const row = revealKey
+        ? members.flatMap((list) => list.rows).find((item) => item.key === revealKey && item.done)
+        : undefined;
+      const rows = block.rows;
+      return row
+        ? {
+            ...block,
+            rows: [...rows, row],
+            status: block.status === 'allDone' ? undefined : block.status,
+          }
+        : { ...block, rows };
+    });
+  };
 
   /**
    * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
@@ -821,7 +872,9 @@ export function createSidebar(
       const row = findRow(model, key);
       if (!row || (!row.done && !row.intent)) checkedHere.delete(key);
     }
-    const shown = lists.map((list) => list.id).join('\n');
+    // The profiles whose lists group, which a change in what the viewer may see moves (821).
+    const grouped = [...groupsOf(session).grouped.keys()].join('\n');
+    const shown = `${lists.map((list) => list.id).join('\n')}\u0000${grouped}`;
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     const previous = plan;
     const countChanged =
@@ -861,7 +914,12 @@ export function createSidebar(
         fit: next,
         measuredBy: readings,
         blocks: fresh.map((block, at) => {
-          const slots = block.rows.slice(0, counts[at]).map((row) => row.key);
+          // A profile's block keeps every one of its lists in view (backlog item 821).
+          const slots = (
+            block.lists
+              ? pickRows(block.rows, session.todos().sidebar_min_rows, counts[at])
+              : block.rows.slice(0, counts[at])
+          ).map((row) => row.key);
           if (
             revealKey &&
             !slots.includes(revealKey) &&
@@ -877,6 +935,8 @@ export function createSidebar(
             status: block.status,
             failureCount: block.failures?.length ?? 0,
             list: block.list,
+            profile: block.profile,
+            lists: block.lists,
             tomorrow: block.tomorrow,
             more: slots.length < block.rows.length,
           };
@@ -907,6 +967,9 @@ export function createSidebar(
         count: now?.count ?? 0,
         total: now?.rows.length ?? 0,
         list: now?.list ?? planned.list,
+        profile: now?.profile ?? planned.profile,
+        lists: now?.lists ?? planned.lists,
+        partial: now?.partial ?? false,
         status:
           planned.status === 'nothingToday' && now?.failures?.length ? undefined : planned.status,
         failures: now?.failures,
@@ -990,11 +1053,21 @@ export function createSidebar(
     return endHold;
   };
 
-  /** A saved Add releases its own hold before the closing animation. */
-  const openAdd = (listId: string, anchor: Element) => {
+  /**
+   * A saved Add releases its own hold before the closing animation. Given several lists, a
+   * profile's header's, it asks which of them (backlog item 821).
+   */
+  const openAdd = (lists: string | readonly string[], anchor: Element) => {
     savedAdd = undefined;
-    const inner = addSession(session, { listId, due: NO_DUE, seeded: false }, (add) => {
-      savedAdd = { anchor, block: `list:${add.listId}` };
+    const choices = typeof lists === 'string' ? [lists] : lists;
+    const inner = addSession(session, whichList(choices), (add) => {
+      const model = session.model();
+      const block = freshBlocks(
+        model,
+        'lists',
+        shownLists(model, new Set(session.screened())),
+      ).find((each) => holdsList(each, add.listId))?.key;
+      savedAdd = { anchor, block: block ?? `list:${add.listId}` };
       endHold?.();
     });
     const endHold = openPopover(inner, anchor);
@@ -1025,6 +1098,17 @@ export function createSidebar(
       key,
       keys: block.rows.map((row) => row.key),
       list: block.list,
+      ...(block.profile && {
+        profile: {
+          id: block.profile.id,
+          name: block.profile.name,
+          lists: (block.lists ?? []).map((list) => list.id),
+        },
+      }),
+      ...(sourceFor(model, block) && {
+        source: sourceFor(model, block),
+        ownerInSource: !block.profile && groupsOf(session).meets,
+      }),
       tomorrow: block.tomorrow,
       press: (ev, row) => press(ev, row, false),
       moving: (opener, ev) => motion.moving(opener, ev),
@@ -1246,12 +1330,14 @@ export function createSidebar(
    * @param status - Why it draws one
    * @param list - Its list, in Lists mode
    * @param todayFailure - Whether Today is reporting a failed list
+   * @param named - Whether it names its list first, one of a profile's block's (backlog item 821)
    * @returns The row
    */
   const statusRow = (
     status: BlockStatus,
     list?: ListModel,
     todayFailure = false,
+    named = false,
   ): TemplateResult => {
     const s = strings();
     if (status === 'loading') {
@@ -1272,6 +1358,11 @@ export function createSidebar(
               : status === 'failed'
                 ? `${session.t().loadFailed} ${list?.name ?? ''}`
                 : s.unavailable;
+    if (named && list) {
+      return html`<div class="todo-sb-status">
+        ${session.inDirection(`${list.name} · ${text}`)}
+      </div>`;
+    }
     return todayFailure
       ? html`<div class="todo-sb-status todo-load-error" role="status">${text}</div>`
       : html`<div class="todo-sb-status">${text}</div>`;
@@ -1353,6 +1444,80 @@ export function createSidebar(
               style=${ring}
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
               @click=${(ev: Event) => openAdd(list.id, ev.currentTarget as Element)}
+            >
+              ${svg(ICON_PLUS)}
+            </button>`
+          : nothing
+      }
+    </div>`;
+  };
+
+  /**
+   * A profile's block's header (backlog item 821): its avatar and name, a route into its overview
+   * in the To-dos view, its lists' counts together, "12+" while one of them is loading or failed,
+   * and one + that asks which of its lists, where more than one of them takes a to-do.
+   *
+   * @param profile - The profile
+   * @param lists - Its shown lists
+   * @param drawn - Rows it draws
+   * @param total - Rows it holds
+   * @param partial - Whether a list still loading or failed is left out of its count
+   * @param reachable - Whether the To-dos view is reachable, which makes the header a route
+   * @returns The header
+   */
+  const profileHeader = (
+    profile: GroupProfile,
+    lists: readonly ListModel[],
+    drawn: number,
+    total: number,
+    partial: boolean,
+    reachable: boolean,
+  ): TemplateResult => {
+    const s = strings();
+    const language = host.language();
+    const hiding = drawn < total;
+    const { count, overdue } = profileTotals(lists);
+    const counted = partial
+      ? `${countText(s.todoCount, language, count)}+`
+      : countText(s.todoCount, language, count);
+    const said = [
+      counted,
+      overdue ? countText(s.overdueCount, language, overdue) : '',
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
+    const name = [profile.name, ...said].join(', ');
+    const adds = lists.filter((list) => list.can.add);
+    const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
+        class="todo-list-name todo-list-heading"
+        dir="auto"
+        >${profile.name}</span
+      >`;
+    return html`<div class="todo-sb-head" data-list-head ?data-can-add=${adds.length > 0}>
+      <h3 class="todo-sb-heading">
+        ${
+          reachable
+            ? html`<button
+                type="button"
+                class="todo-route"
+                aria-label=${session.inDirection(name)}
+                @click=${() => route(`profile:${profile.id}`)}
+              >
+                ${inside}${chevron('todo-list-heading')}
+              </button>`
+            : html`<span class="todo-route todo-sb-plain">${inside}</span>`
+        }${countsOf(overdue, count, partial)}${reachable ? nothing : spoken(said)}
+      </h3>
+      ${
+        adds.length
+          ? html`<button
+              type="button"
+              class="todo-add-to"
+              aria-label=${session.inDirection(fill(s.addToList, { list: profile.name }))}
+              @click=${(ev: Event) =>
+                openAdd(
+                  adds.map((list) => list.id),
+                  ev.currentTarget as Element,
+                )}
             >
               ${svg(ICON_PLUS)}
             </button>`
@@ -1461,7 +1626,8 @@ export function createSidebar(
 
   /**
    * A block's rows, keyed by item, each remembered where it was drawn, a placeholder in a slot
-   * whose item left.
+   * whose item left. A profile's block draws its dated rows together and each list's undated rows
+   * as a run of their own, so a run reorders as a list's block's does (backlog item 821).
    *
    * @param model - The model
    * @param blockKey - Its block
@@ -1471,6 +1637,8 @@ export function createSidebar(
    * @param labeled - Whether each row names its list, as Today mode's do
    * @param list - The block's list in Lists mode, whose undated rows drag among themselves
    * @param oneLine - Whether its rows hold their due beside their title
+   * @param source - The source each row names after its title, where several lists share its queue
+   * @param lists - A profile's block's lists, each of whose undated rows drag among themselves
    * @returns The rows
    */
   const renderRows = (
@@ -1482,21 +1650,22 @@ export function createSidebar(
     labeled = false,
     list?: ListModel,
     oneLine = false,
+    source?: (row: RowModel) => unknown,
+    lists?: readonly ListModel[],
   ): TemplateResult => {
     // Who each row is for (backlog item 817): in Today mode, whose it is, a person's own to-dos
     // showing her face, at the row's end, where the line under the title then names the list
     // alone; under a list's header, a shared list's assigned rows only, before a one-line row's due.
+    // A row naming its source names its owner there, so it shows its assignees alone.
     const people = drawsPeople(model);
+    // Where profiles meet, a source names the owner by its avatar; elsewhere her face still does.
+    const whose = labeled && !(source && groupsOf(session).meets);
     const peopleOf = (row: RowModel, of: ListModel): RowPeople | undefined => {
       if (!people) return undefined;
-      const tokens = labeled ? whoseRow(session, model, of, row) : assigneesShown(session, of, row);
+      const tokens = whose ? whoseRow(session, model, of, row) : assigneesShown(session, of, row);
       return tokens.length ? { tokens, at: !labeled && oneLine ? 'due' : 'end' } : undefined;
     };
     const now = Date.now();
-    // Its undated rows, two or more of them, reorder (backlog item 551).
-    const run = list
-      ? slots.filter((slot) => typeof slot !== 'string' && inRun(slot, list.id)).length
-      : 0;
     slots.forEach((slot, index) => {
       if (typeof slot === 'string') return;
       const place = `${blockKey}\n${index}`;
@@ -1504,51 +1673,136 @@ export function createSidebar(
       if (was !== undefined && was !== place) movedAt.set(slot.key, now);
       positions.set(slot.key, place);
     });
-    return html`<div class="todo-rows" data-group=${list ? `list:${list.id}` : nothing}>
-      ${repeat(
-        slots,
-        // A copy a drop here moved keeps the row its stand-in drew (backlog item 606).
-        (slot) => (typeof slot === 'string' ? `gone\n${slot}` : rowDrag.drawKey(slot.key)),
-        (slot) =>
-          typeof slot === 'string'
-            ? html`<div
-                class="todo-row todo-sb-placeholder"
-                data-slot=${slot}
-                aria-hidden="true"
-                style=${placeholderHeight(slot, rowPx)}
-              ></div>`
-            : rowTemplate(
-                session,
-                model.lists.find((list) => list.id === slot.listId)!,
-                slot,
-                meta(slot),
-                {
-                  label: labeled
-                    ? session.label(model.lists.find((list) => list.id === slot.listId)!)
-                    : undefined,
-                  labelInMeta: true,
-                  people: peopleOf(
-                    slot,
-                    model.lists.find((list) => list.id === slot.listId)!,
-                  ),
-                  press: (ev) => press(ev, slot),
-                  open: (anchor, ev) => {
-                    if (motion.moving(anchor, ev)) return;
-                    openPopover(
-                      itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
-                      anchor,
-                    );
+    const container = (
+      part: ReadonlyArray<RowModel | string>,
+      owner?: ListModel,
+      group = owner ? `list:${owner.id}` : undefined,
+    ) => {
+      // Its undated rows, two or more of them, reorder (backlog item 551).
+      const run = owner
+        ? part.filter((slot) => typeof slot !== 'string' && inRun(slot, owner.id)).length
+        : 0;
+      return html`<div class="todo-rows" data-group=${group ?? nothing}>
+        ${repeat(
+          part,
+          // A copy a drop here moved keeps the row its stand-in drew (backlog item 606).
+          (slot) => (typeof slot === 'string' ? `gone\n${slot}` : rowDrag.drawKey(slot.key)),
+          (slot) =>
+            typeof slot === 'string'
+              ? html`<div
+                  class="todo-row todo-sb-placeholder"
+                  data-slot=${slot}
+                  aria-hidden="true"
+                  style=${placeholderHeight(slot, rowPx)}
+                ></div>`
+              : rowTemplate(
+                  session,
+                  model.lists.find((list) => list.id === slot.listId)!,
+                  slot,
+                  meta(slot),
+                  {
+                    label:
+                      labeled && !source
+                        ? session.label(model.lists.find((list) => list.id === slot.listId)!)
+                        : undefined,
+                    labelInMeta: true,
+                    people: peopleOf(
+                      slot,
+                      model.lists.find((list) => list.id === slot.listId)!,
+                    ),
+                    ...(source && { source: source(slot) }),
+                    press: (ev) => press(ev, slot),
+                    open: (anchor, ev) => {
+                      if (motion.moving(anchor, ev)) return;
+                      openPopover(
+                        itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
+                        anchor,
+                      );
+                    },
+                    prefix: 'todo-sb',
+                    keys:
+                      owner && run > 1 && rowDrag.reorderable(owner, slot)
+                        ? 'Alt+ArrowUp Alt+ArrowDown'
+                        : undefined,
                   },
-                  prefix: 'todo-sb',
-                  keys:
-                    list && run > 1 && rowDrag.reorderable(list, slot)
-                      ? 'Alt+ArrowUp Alt+ArrowDown'
-                      : undefined,
-                },
-              ),
-      )}
-    </div>`;
+                ),
+        )}
+      </div>`;
+    };
+    if (!lists) return container(slots, list);
+    // Each part a run of one list's undated rows, or the dated rows before them; a placeholder
+    // stays with the part it was drawn in.
+    const parts: Array<{ owner?: ListModel; slots: Array<RowModel | string> }> = [];
+    for (const slot of slots) {
+      const last = parts[parts.length - 1];
+      const owner =
+        typeof slot === 'string'
+          ? last?.owner
+          : slot.item.due.kind === 'none'
+            ? lists.find((each) => each.id === slot.listId)
+            : undefined;
+      if (last && last.owner === owner) last.slots.push(slot);
+      else parts.push({ owner, slots: [slot] });
+    }
+    // The dated part is its block's group, so its rows drag onto another list as a list's do.
+    return html`${parts.map((part) => container(part.slots, part.owner, part.owner ? undefined : blockKey))}`;
   };
+
+  /**
+   * Whether the sources rows name say their lists' names (backlog item 821, A11): where the title
+   * keeps the room a two-line sidebar row would give it, the widest source and a one-line row's
+   * due beside it; otherwise a label stands in for the name, which the row's description still
+   * says. Rows never take two lines for this. Named until the sidebar is measured.
+   *
+   * @returns Whether they do
+   */
+  const sourcesNamed = (): boolean => {
+    if (!readings || !readings.source) return true;
+    const beside = plan?.mode === 'lists' && plan.one ? readings.due + DUE_GAP : 0;
+    return readings.room - beside - readings.source - SOURCE_GAP >= TWO_LINE_BELOW;
+  };
+
+  /**
+   * What a block's rows name after their titles (backlog item 821, A11): in a profile's block,
+   * each row's list, by its own label; in a Today-mode section, which gathers the rows of every
+   * list shown, each row's list, after its profile's avatar where the lists of several profiles
+   * meet. Undefined where the rows name none: a list's block, or a section of one list's rows.
+   *
+   * @param model - The model
+   * @param block - The block
+   * @param named - Whether a source says its list's name
+   * @returns A row's source
+   */
+  const sourceFor = (
+    model: Model,
+    block: { readonly key: string; readonly profile?: GroupProfile },
+    named = true,
+  ): ((row: RowModel) => unknown) | undefined => {
+    const listOf = (row: RowModel) => model.lists.find((list) => list.id === row.listId)!;
+    if (block.profile) return (row) => sourceOf(session, listOf(row), undefined, named);
+    if (block.key.startsWith('list:') || !severalShown(model)) return undefined;
+    const groups = groupsOf(session);
+    return (row) =>
+      sourceOf(
+        session,
+        listOf(row),
+        groups.meets ? groups.ownerOf.get(row.listId) : undefined,
+        named,
+      );
+  };
+
+  /**
+   * Whether Today mode's sections gather the rows of two or more lists, whose rows then name their
+   * list after the title (backlog item 821).
+   *
+   * @param model - The model
+   * @returns Whether they do
+   */
+  const severalShown = (model: Model): boolean =>
+    shownLists(model, new Set(session.screened())).length >= 2;
+
+  /** The sources the probes measure: every one a drawn row could name, by its list. */
+  let sources: Array<{ key: string; source: unknown }> = [];
 
   /**
    * The hidden probes the sidebar is measured by: a header, in a block whole with the gap under it
@@ -1619,6 +1873,19 @@ export function createSidebar(
             >${laidOut(word)}</span
           >`,
       )}
+      ${
+        // Every source a row would name, each measured with its list's name (backlog item 821).
+        sources.length
+          ? repeat(
+              sources,
+              (each) => each.key,
+              (each) =>
+                html`<span class="todo-meta todo-sb-source" data-measure="source"
+                  >${each.source}</span
+                >`,
+            )
+          : nothing
+      }
     </div>`;
   };
 
@@ -1656,6 +1923,12 @@ export function createSidebar(
         (element) => sizes.get(element)?.inline ?? 0,
       ),
     );
+    const source = Math.max(
+      0,
+      ...[...surface.querySelectorAll('.todo-sb-source')].map(
+        (element) => sizes.get(element)?.inline ?? 0,
+      ),
+    );
     const next: Readings = {
       height,
       header,
@@ -1667,6 +1940,7 @@ export function createSidebar(
       due,
       dueLong,
       width,
+      source,
     };
     // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
     // stops being provisional and a hold keeps it from here on.
@@ -1772,6 +2046,24 @@ export function createSidebar(
               ),
             ].filter(Boolean)
           : [];
+      // Every source a row could name, measured apart from the rows (backlog item 821).
+      const groups = groupsOf(session);
+      const sourced =
+        mode === 'lists'
+          ? lists.filter((list) => groupOf(groups, list.id))
+          : lists.length >= 2
+            ? lists
+            : [];
+      sources = sourced.map((list) => ({
+        key: list.id,
+        // As the rows draw it: a profile's avatar only where profiles meet.
+        source: sourceOf(
+          session,
+          list,
+          mode === 'lists' || !groups.meets ? undefined : groups.ownerOf.get(list.id),
+        ),
+      }));
+      const named = sourcesNamed();
       // An overdue to-do says its day too in Default, under its title in two lines, and beside it
       // where the title keeps its room with the longer word; Compact, and a sidebar not yet read,
       // keep "Overdue" alone.
@@ -1779,6 +2071,13 @@ export function createSidebar(
         densityOf(todos) !== 'compact' &&
         !!readings &&
         (!one || readings.room - readings.dueLong - DUE_GAP >= TWO_LINE_BELOW);
+      // A row naming its source gives way in turn (backlog item 821): its overdue day first, so
+      // it keeps its source's name, then that name to its label (`sourcesNamed`).
+      const datesSourced =
+        datesShown &&
+        (!one ||
+          readings!.room - readings!.dueLong - DUE_GAP - readings!.source - SOURCE_GAP >=
+            TWO_LINE_BELOW);
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
@@ -1867,7 +2166,16 @@ export function createSidebar(
                       return html`<section class="todo-sb-block" data-block-key=${block.key}>
                         ${
                           mode === 'lists'
-                            ? listHeader(block.list!, rows.length, block.total, reachable)
+                            ? block.profile
+                              ? profileHeader(
+                                  block.profile,
+                                  block.lists ?? [],
+                                  rows.length,
+                                  block.total,
+                                  block.partial,
+                                  reachable,
+                                )
+                              : listHeader(block.list!, rows.length, block.total, reachable)
                             : sectionHeader(
                                 block.key,
                                 block.count,
@@ -1876,7 +2184,14 @@ export function createSidebar(
                                 reachable,
                               )
                         }
-                        ${block.failures?.map((list) => statusRow('failed', list, true)) ?? nothing}
+                        ${
+                          block.failures?.map((list) => {
+                            const why = listStatus(list);
+                            return !block.lists || why === 'failed' || why === undefined
+                              ? statusRow('failed', list, true)
+                              : statusRow(why, list, false, true);
+                          }) ?? nothing
+                        }
                         ${block.status ? statusRow(block.status, block.list) : nothing}
                         ${
                           rows.length
@@ -1886,12 +2201,20 @@ export function createSidebar(
                                 rows,
                                 (row) =>
                                   mode === 'lists'
-                                    ? listDue(row, datesShown)
-                                    : todayMeta(model, row, block.key, !!block.tomorrow),
+                                    ? listDue(row, block.profile ? datesSourced : datesShown)
+                                    : todayMeta(
+                                        model,
+                                        row,
+                                        block.key,
+                                        !!block.tomorrow,
+                                        lists.length < 2,
+                                      ),
                                 rowPx,
                                 mode !== 'lists',
                                 mode === 'lists' ? block.list : undefined,
                                 one,
+                                sourceFor(model, block, named),
+                                block.lists,
                               )
                             : nothing
                         }
@@ -1900,7 +2223,7 @@ export function createSidebar(
                             ? moreLine(
                                 block.hidden,
                                 mode === 'lists'
-                                  ? block.list!.name
+                                  ? (block.profile?.name ?? block.list!.name)
                                   : sectionWord(block.key, !!block.tomorrow),
                                 block.key,
                               )
@@ -1985,7 +2308,7 @@ export function createSidebar(
           if (
             sizes.delete(element) &&
             measuredHere &&
-            element.matches('.todo-sb-due, .todo-sb-due-long')
+            element.matches('.todo-sb-due, .todo-sb-due-long, .todo-sb-source')
           ) {
             schedule();
           }

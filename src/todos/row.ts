@@ -80,6 +80,12 @@ export interface RowOptions {
    * where it draws no people. Its name says them either way.
    */
   readonly people?: RowPeople;
+  /**
+   * The list it comes from, named right after its title on the title's line, where rows of
+   * several lists share one queue (backlog item 821, `profile-groups.ts` › `sourceOf`); absent
+   * where its list's header names it.
+   */
+  readonly source?: unknown;
 }
 
 /**
@@ -209,12 +215,26 @@ export function rowTemplate(
     priority !== undefined || at === 'after'
       ? html`${priority !== undefined ? priorityMarks(session, priority) : nothing}${titleText}${at === 'after' ? faces(session, who, 'after') : nothing}`
       : titleText;
-  const body = html`<span
+  // A row naming its source draws it on the title's line, beside the title; one that does not
+  // keeps the markup it always had, written as it always was.
+  // prettier-ignore
+  const body =
+    options.source === undefined
+      ? html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}
       style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
     >
+    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
+    ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`
+      : html`<span class="todo-title-line"
+        ><span
+          class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
+          dir=${isolateTitle ? nothing : 'auto'}
+          >${labeled ? html`${label}${title}` : title}</span
+        >${options.source}</span
+      >
     ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns

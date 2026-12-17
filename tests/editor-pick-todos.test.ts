@@ -465,6 +465,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-rail-row[data-at^="list:"] ⊃ span.todo-list-name.todo-list-heading',
         '.todo-row[data-key] ⊃ bdi',
         '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
+        // The list a row of several lists names after its title (backlog item 821): the row.
+        '.todo-row[data-key] ⊃ bdi.todo-source-name',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
         // On All's list cards, its notes' first lines, and the notes whole for a screen reader
@@ -494,6 +496,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
+        // The sources the sidebar's unseen probes measure, which no pointer meets (backlog item 821).
+        '.todo-sidebar ⊃ bdi.todo-source-name',
         '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
         '.todo-sidebar ⊃ span',

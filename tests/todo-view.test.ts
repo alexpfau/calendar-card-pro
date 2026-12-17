@@ -3714,10 +3714,8 @@ describe('the To-dos view’s groups', () => {
     ],
   };
 
-  // Q4 draws listAvatar here; flips when #1393 lands.
-  it.fails(
-    'keeps a Scheduled group, its rows and their pictures, as an earlier group leaves',
-    async () => {
+  it('keeps a Scheduled group, its rows and their pictures, as an earlier group leaves', async () => {
+    {
       const at = home();
       const card = await mount(LABELED, at);
       await press(card, '[data-view="todos"]');
@@ -3726,7 +3724,8 @@ describe('the To-dos view’s groups', () => {
       const before = {
         row: row(),
         section: row().closest('section')!,
-        picture: row().querySelector('.todo-label img')!,
+        // Its profile's avatar, the picture its label held, leads its source (backlog item 821).
+        picture: row().querySelector('.todo-source .ccp-avatar img')!,
       };
       expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
       const sections = () => $$(card, '.todo-pane section.todo-group');
@@ -3749,9 +3748,9 @@ describe('the To-dos view’s groups', () => {
       expect(sections().indexOf(row().closest('section')!)).toBe(0);
       expect(row().closest('section')).toBe(before.section);
       expect(row()).toBe(before.row);
-      expect(row().querySelector('.todo-label img')).toBe(before.picture);
-    },
-  );
+      expect(row().querySelector('.todo-source .ccp-avatar img')).toBe(before.picture);
+    }
+  });
 
   it('keeps a list’s Completed group and its picture as an earlier list’s group leaves', async () => {
     const at = home();

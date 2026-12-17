@@ -3,8 +3,7 @@
  * several lists. It offers those lists alone, each led by its profile's avatar and its own mark,
  * chooses none, and keeps Add from sending until one is picked.
  *
- * Nothing in the card opens it on its own yet, so each sidebar + here opens it through a seam
- * that hands `addSession` the seed a grouped profile's + will.
+ * A grouped profile's block in the sidebar opens it from its + (`profile-groups.ts` › `whichList`).
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -24,29 +23,12 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
-import type { AddSeed } from '../src/todos/popover';
-
-/** The lists the next add form offers as "Which list?", or none for the form as it was. */
-let asking: readonly string[] | undefined;
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
   return {
     ...original,
     loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
-  };
-});
-
-vi.mock('../src/todos/popover', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../src/todos/popover')>();
-  return {
-    ...original,
-    addSession: (...[session, seed, added]: Parameters<typeof original.addSession>) =>
-      original.addSession(
-        session,
-        asking ? ({ ...seed, listId: undefined, choices: asking } satisfies AddSeed) : seed,
-        added,
-      ),
   };
 });
 
@@ -70,18 +52,16 @@ const PROFILES = {
   ],
 };
 
-/** Opens Chores' + in the sidebar, asking "Which list?" of `lists`, and shows the form. */
-async function ask(lists: readonly string[]) {
+/** Opens Ben's + in the sidebar, which asks "Which list?" of his lists, and shows the form. */
+async function ask() {
   const at = home();
   const card = await mount(PROFILES, at);
-  asking = lists;
   const requests: Array<{ dialogTag: string; dialogParams: unknown }> = [];
   card.addEventListener('show-dialog', (ev) =>
     requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
   );
-  $(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)!.click();
+  $(card, '[data-block-key="profile:ben"] .todo-add-to')!.click();
   await settle([card]);
-  asking = undefined;
   const request = requests[requests.length - 1];
   const element = document.createElement(request.dialogTag) as Card & {
     showDialog(params: unknown): void;
@@ -100,7 +80,7 @@ async function ask(lists: readonly string[]) {
 
 describe('Which list?', () => {
   it('offers the profile’s lists alone, each led by its avatar, none chosen', async () => {
-    const { root, choices } = await ask([CHORES, ERRANDS]);
+    const { root, choices } = await ask();
     expect(text(root.querySelector('.todo-which-label'))).toBe('Which list?');
     expect(choices().map((choice) => choice.dataset.list)).toEqual([CHORES, ERRANDS]);
     expect(choices().map((choice) => text(choice.querySelector('.todo-which-name')))).toEqual([
@@ -123,7 +103,7 @@ describe('Which list?', () => {
   });
 
   it('keeps Add from sending until a list is picked, then adds to that one', async () => {
-    const { at, root, draw, choices, add } = await ask([CHORES, ERRANDS]);
+    const { at, root, draw, choices, add } = await ask();
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Oil the hinges';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));

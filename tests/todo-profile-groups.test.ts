@@ -1,0 +1,502 @@
+/**
+ * Several lists under one profile (backlog item 821): the grouping rule the sidebar and the To-dos
+ * view's rail share, one queue for a profile's lists in the sidebar, each row naming its source
+ * list after its title, rows naming profiles where the lists of several meet, and a profile's
+ * overview in the To-dos view. The model is tested pure; the surfaces in a card with the real
+ * `todos.js`, Home Assistant faked. Friday, November 20, 2026, 10:00 UTC.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import type { ListModel, RowModel } from '../src/todos/model';
+import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
+import {
+  floorOf,
+  listBlocks,
+  mergedRows,
+  pickRows,
+  profileTotals,
+} from '../src/todos/sidebar-model';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const profile = (id: string, lists: string[]): GroupProfile => ({ id, name: id, lists });
+
+describe('the grouping rule (A11)', () => {
+  it('groups a profile with two visible lists where another profile has one', () => {
+    const groups = groupProfiles(
+      [profile('anna', ['todo.a1', 'todo.a2']), profile('ben', ['todo.b'])],
+      new Set(['todo.a1', 'todo.a2', 'todo.b']),
+    );
+    expect([...groups.grouped]).toEqual([['anna', ['todo.a1', 'todo.a2']]]);
+    expect(groups.meets).toBe(true);
+  });
+
+  it('keeps a lone profile flat, as the café whose one profile holds every list', () => {
+    const groups = groupProfiles(
+      [profile('cafe', ['todo.cafe', 'todo.groceries'])],
+      new Set(['todo.cafe', 'todo.groceries']),
+    );
+    expect(groups.grouped.size).toBe(0);
+    expect(groups.meets).toBe(false);
+  });
+
+  it('counts only the lists the viewer may see', () => {
+    const profiles = [profile('anna', ['todo.a1', 'todo.a2']), profile('ben', ['todo.b'])];
+    // One of Anna's two hidden: nothing left to separate.
+    expect(groupProfiles(profiles, new Set(['todo.a1', 'todo.b'])).grouped.size).toBe(0);
+    // Ben's one hidden: Anna alone.
+    expect(groupProfiles(profiles, new Set(['todo.a1', 'todo.a2'])).grouped.size).toBe(0);
+  });
+
+  it('leaves a list with the first profile that names it', () => {
+    const groups = groupProfiles(
+      [profile('anna', ['todo.a1', 'todo.a2']), profile('ben', ['todo.a2', 'todo.b'])],
+      new Set(['todo.a1', 'todo.a2', 'todo.b']),
+    );
+    expect(groups.ownerOf.get('todo.a2')?.id).toBe('anna');
+    expect(groups.grouped.has('ben')).toBe(false);
+  });
+});
+
+/** A row as the model holds it, due on a date, at a time, or never. */
+function row(listId: string, uid: string, due?: string, overdue = false, index = 0): RowModel {
+  const parsed = due
+    ? due.includes('T')
+      ? { kind: 'datetime' as const, at: Date.parse(due) }
+      : {
+          kind: 'date' as const,
+          y: Number(due.slice(0, 4)),
+          m: Number(due.slice(5, 7)),
+          d: Number(due.slice(8, 10)),
+        }
+    : { kind: 'none' as const };
+  return {
+    key: `uid\n${listId}\n${uid}`,
+    listId,
+    item: { uid, summary: uid, due: parsed, providerIndex: index } as RowModel['item'],
+    done: false,
+    due: { overdue, dueToday: false, dueSoon: false } as RowModel['due'],
+    checkable: true,
+  };
+}
+
+/** A list holding rows. */
+const list = (id: string, rows: RowModel[], extra: Partial<ListModel> = {}): ListModel =>
+  ({
+    id,
+    name: id,
+    status: 'ready',
+    available: true,
+    rows,
+    openCount: rows.length,
+    overdueCount: rows.filter((each) => each.due.overdue).length,
+    ...extra,
+  }) as unknown as ListModel;
+
+describe("a profile's queue", () => {
+  const work = list('todo.work', [
+    row('todo.work', 'w-undated-1', undefined, false, 0),
+    row('todo.work', 'w-timed', '2026-11-22T09:00:00Z', false, 1),
+    row('todo.work', 'w-undated-2', undefined, false, 2),
+  ]);
+  const errands = list('todo.errands', [
+    row('todo.errands', 'e-old', '2026-11-10', true, 0),
+    row('todo.errands', 'e-undated', undefined, false, 1),
+    row('todo.errands', 'e-date', '2026-11-22', false, 2),
+    row('todo.errands', 'e-older', '2026-11-05', true, 3),
+  ]);
+
+  it('puts overdue first, oldest first, a date before a time, then each list undated in its own order', () => {
+    expect(mergedRows([work, errands]).map((each) => each.item.uid)).toEqual([
+      'e-older',
+      'e-old',
+      'e-date',
+      'w-timed',
+      'w-undated-1',
+      'w-undated-2',
+      'e-undated',
+    ]);
+  });
+
+  it('keeps every list in view at its floor, then takes the queue in order', () => {
+    const rows = mergedRows([work, errands]);
+    // Errands' dated rows lead the queue; Work keeps one row of its own all the same.
+    expect(pickRows(rows, 1, 2).map((each) => each.item.uid)).toEqual(['e-older', 'w-timed']);
+    expect(pickRows(rows, 1, 3).map((each) => each.item.uid)).toEqual([
+      'e-older',
+      'e-old',
+      'w-timed',
+    ]);
+    expect(pickRows(rows, 2, 4).map((each) => each.item.uid)).toEqual([
+      'e-older',
+      'e-old',
+      'w-timed',
+      'w-undated-1',
+    ]);
+    expect(pickRows(rows, 1, 99)).toHaveLength(rows.length);
+  });
+
+  it('draws one block where its first list is, counted together, and floors each list', () => {
+    const ben = list('todo.ben', [row('todo.ben', 'b')]);
+    const anna = profile('anna', ['todo.work', 'todo.errands']);
+    const blocks = listBlocks([work, ben, errands], (id) =>
+      anna.lists.includes(id) ? anna : undefined,
+    );
+    expect(blocks.map((block) => block.key)).toEqual(['profile:anna', 'list:todo.ben']);
+    expect(blocks[0].count).toBe(7);
+    expect(blocks[0].lists?.map((each) => each.id)).toEqual(['todo.work', 'todo.errands']);
+    expect(floorOf(blocks[0], 1)).toBe(2);
+    expect(floorOf(blocks[0], 3)).toBe(6);
+    expect(floorOf(blocks[1], 3)).toBe(1);
+  });
+
+  it('counts "12+" while a list loads, and says which list failed', () => {
+    const loading = list('todo.loading', [], { status: 'loading', available: true });
+    const failed = list('todo.failed', [], { status: 'failed', available: true });
+    const anna = profile('anna', ['todo.work', 'todo.loading', 'todo.failed']);
+    const [block] = listBlocks([work, loading, failed], () => anna);
+    expect(block.partial).toBe(true);
+    expect(block.count).toBe(3);
+    expect(block.failures?.map((each) => each.id)).toEqual(['todo.failed']);
+    expect(block.status).toBeUndefined();
+  });
+
+  it('says why a list draws nothing, on a line of its own or once where every list says it', () => {
+    const old = list('todo.old', [], { status: 'needsVersion', available: true });
+    const unset = list('todo.unset', [], { status: 'notSetUp', available: true });
+    const anna = profile('anna', ['todo.work', 'todo.old']);
+    const [mixed] = listBlocks([work, old], () => anna);
+    expect(mixed.failures?.map((each) => each.id)).toEqual(['todo.old']);
+    const [alike] = listBlocks([old, { ...old, id: 'todo.old2' } as ListModel], () => anna);
+    expect(alike.status).toBe('needsVersion');
+    expect(alike.failures).toBeUndefined();
+    const [differ] = listBlocks([old, unset], () => anna);
+    expect(differ.status).toBeUndefined();
+    expect(differ.failures?.map((each) => each.id)).toEqual(['todo.old', 'todo.unset']);
+    // Gone from Home Assistant, or kept from its last snapshot: Unavailable, on its own line.
+    const gone = list('todo.gone', [], { status: 'notFound', available: false });
+    const stale = list('todo.stale', [row('todo.stale', 's')], { available: false });
+    const [held] = listBlocks([work, gone, stale], () => anna);
+    expect(held.failures?.map((each) => each.id)).toEqual(['todo.gone', 'todo.stale']);
+  });
+
+  it('counts a failed list holding an old snapshot nowhere, on every surface alike', () => {
+    const failed = list('todo.failed', [row('todo.failed', 'f', '2026-11-10', true)], {
+      status: 'failed',
+      available: true,
+    });
+    expect(profileTotals([work, failed])).toEqual({ count: 3, overdue: 0, partial: true });
+    expect(profileTotals([work, errands])).toEqual({ count: 7, overdue: 2, partial: false });
+  });
+});
+
+// -------------------------------------------------------------------------------------------------
+// The surfaces, in a card
+// -------------------------------------------------------------------------------------------------
+
+const ANNA = 'calendar.anna';
+const WORK = 'todo.work';
+const ERRANDS = 'todo.errands';
+const BEN = 'todo.ben';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+};
+
+const LISTS = {
+  [WORK]: { state: '2', attributes: { supported_features: 127, friendly_name: 'Work' } },
+  [ERRANDS]: { state: '2', attributes: { supported_features: 127, friendly_name: 'Errands' } },
+  [BEN]: { state: '1', attributes: { supported_features: 127, friendly_name: 'Ben' } },
+};
+
+/** Anna's calendar and two lists, and Ben's one list, as profiles. */
+const FAMILY = {
+  view: 'month',
+  toolbar: { show: true },
+  config_version: 7,
+  entities: undefined,
+  profiles: [
+    {
+      id: 'anna',
+      name: 'Anna',
+      color: '#e91e63',
+      calendars: [ANNA],
+      todo_lists: [{ entity: WORK, label: '💼' }, { entity: ERRANDS }],
+    },
+    { id: 'ben', name: 'Ben', color: '#2196f3', todo_lists: [{ entity: BEN }] },
+  ],
+  todos: { sidebar: 'open', sidebar_mode: 'lists' },
+};
+
+const frames = { request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
+let recorder: Recorder;
+
+beforeEach(() => {
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  window.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
+  window.cancelAnimationFrame = (id) => clearTimeout(id);
+  recorder.install();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  recorder.uninstall();
+  window.requestAnimationFrame = frames.request;
+  window.cancelAnimationFrame = frames.cancel;
+});
+
+/** Mounts a card, `todos.js` in, every list delivered. */
+async function mount(config: Record<string, unknown>): Promise<Card> {
+  const fake = fakeTodoHass({ lists: LISTS });
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna' },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
+  card.hass = hass;
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, 1200);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+  fake.push(WORK, [pushed('w1', 'Slides'), pushed('w2', 'Report', { due: '2026-11-21' })]);
+  fake.push(ERRANDS, [pushed('e1', 'Stamps'), pushed('e2', 'Pharmacy', { due: '2026-11-19' })]);
+  fake.push(BEN, [pushed('b1', 'Bike', { due: '2026-11-20' })]);
+  await settle([card]);
+  return card;
+}
+
+const $ = (card: Card, selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
+const $$ = (card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+
+/** Hands the sidebar's observer its sizes, room for every row, and lets it commit them. */
+async function measure(card: Card, room = 200): Promise<void> {
+  const tell = (selector: string, inline: number, block: number) => {
+    for (const element of $$(card, selector)) deliverWidth(element, inline, block);
+  };
+  tell('.todo-sb', 320, 900);
+  tell('.todo-sb-scroll', 304, 800);
+  tell('[data-measure="head"]', 304, 45);
+  tell('[data-measure="row"]', 304, 44);
+  tell('[data-measure="row2"]', 304, 60);
+  tell('[data-measure="status"]', 304, 44);
+  tell('[data-measure="more"]', 304, 28);
+  tell('[data-measure="room"]', room, 20);
+  tell('.todo-sb-due', 50, 18);
+  tell('.todo-sb-due-long', 50, 18);
+  tell('.todo-sb-source', 60, 18);
+  await vi.advanceTimersByTimeAsync(20);
+  await settle([card]);
+}
+
+describe('the sidebar with several lists under one profile', () => {
+  it("draws Anna's lists as one block, each row naming its list after its title", async () => {
+    const card = await mount(FAMILY);
+    await measure(card);
+    expect($$(card, '.todo-sb-scroll > .todo-sb-block').map((b) => b.dataset.blockKey)).toEqual([
+      'profile:anna',
+      `list:${BEN}`,
+    ]);
+    const anna = $(card, '[data-block-key="profile:anna"]')!;
+    expect(text(anna.querySelector('.todo-sb-head .todo-list-name'))).toBe('Anna');
+    expect(anna.querySelector('.todo-sb-head .ccp-avatar')).not.toBeNull();
+    const rows = [...anna.querySelectorAll<HTMLElement>('.todo-rows > .todo-row')];
+    expect(rows.map((each) => text(each.querySelector('.todo-title')))).toEqual([
+      'Pharmacy',
+      'Report',
+      'Slides',
+      'Stamps',
+    ]);
+    expect(rows.map((each) => text(each.querySelector('.todo-source')))).toEqual([
+      'Errands',
+      '💼Work',
+      '💼Work',
+      'Errands',
+    ]);
+    // The source follows the title on its line, before the due.
+    const line = rows[0].querySelector('.todo-title-line')!;
+    expect([...line.children].map((each) => each.className)).toEqual(['todo-title', 'todo-source']);
+    // Each list's undated rows are a run of their own, so they reorder as a list's do; the dated
+    // rows are the block's own group, so they drag onto another list.
+    expect(
+      [...anna.querySelectorAll<HTMLElement>('.todo-rows[data-group]')].map(
+        (each) => each.dataset.group,
+      ),
+    ).toEqual(['profile:anna', `list:${WORK}`, `list:${ERRANDS}`]);
+    // A flat block names its list in its header, and its rows name nothing.
+    expect($(card, `[data-block-key="list:${BEN}"] .todo-source`)).toBeNull();
+  });
+
+  it("lets a label stand in for a list's name where the title would lose its room", async () => {
+    const card = await mount(FAMILY);
+    // 200 - 50 due - 8 - 60 source - 6 = 76, under the 110 a title keeps.
+    await measure(card, 200);
+    const work = $$(card, '[data-block-key="profile:anna"] .todo-row').find(
+      (each) => text(each.querySelector('.todo-title')) === 'Slides',
+    )!;
+    expect(text(work.querySelector('.todo-source .todo-label'))).toBe('💼');
+    expect(work.querySelector('.todo-source-name')).toBeNull();
+    // Its name is still said.
+    expect(text(work.querySelector('.todo-source .todo-visually-hidden'))).toBe('Work');
+    // A list with no label keeps its name.
+    const errands = $$(card, '[data-block-key="profile:anna"] .todo-row').find(
+      (each) => text(each.querySelector('.todo-title')) === 'Stamps',
+    )!;
+    expect(text(errands.querySelector('.todo-source-name'))).toBe('Errands');
+    // With room, names come back.
+    await measure(card, 400);
+    expect(text(work.querySelector('.todo-source-name'))).toBe('Work');
+  });
+
+  it("draws no avatar for a profile that writes none, and one letter at a source's size", async () => {
+    const none = await mount({
+      ...FAMILY,
+      profiles: [{ ...FAMILY.profiles[0], avatar: 'none' }, FAMILY.profiles[1]],
+    });
+    expect($(none, '[data-block-key="profile:anna"] .todo-sb-head .ccp-avatar')).toBeNull();
+    none.remove();
+    const two = await mount({
+      ...FAMILY,
+      profiles: [{ ...FAMILY.profiles[0], name: 'Anna Lee' }, FAMILY.profiles[1]],
+      todos: { sidebar: 'open', sidebar_mode: 'today' },
+    });
+    const avatars = $$(two, '.todo-sb-scroll .todo-source .ccp-avatar');
+    expect(avatars.length).toBeGreaterThan(0);
+    for (const each of avatars) expect(text(each)).toBe('A');
+  });
+
+  it("opens Anna's overview from her header", async () => {
+    const card = await mount(FAMILY);
+    $(card, '[data-block-key="profile:anna"] .todo-sb-head .todo-route')!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([card]);
+    expect(text($(card, '#todo-pane-title'))).toContain('Anna');
+    expect($$(card, '.todo-board-card').map((each) => each.dataset.group)).toEqual([
+      `board:${WORK}`,
+      `board:${ERRANDS}`,
+    ]);
+    // The title carries Anna's avatar; her cards under it carry none of their own.
+    expect($(card, '#todo-pane-title .ccp-avatar')).not.toBeNull();
+    expect($(card, '.todo-board-card .ccp-avatar')).toBeNull();
+  });
+
+  it('draws a lone profile with two lists flat, naming no source', async () => {
+    const card = await mount({
+      ...FAMILY,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [ANNA],
+          todo_lists: [{ entity: WORK }, { entity: ERRANDS }],
+        },
+      ],
+    });
+    expect($$(card, '.todo-sb-scroll > .todo-sb-block').map((b) => b.dataset.blockKey)).toEqual([
+      `list:${WORK}`,
+      `list:${ERRANDS}`,
+    ]);
+    expect($(card, '.todo-source')).toBeNull();
+  });
+
+  it("keeps a list's label after the avatar where a Today row is narrow", async () => {
+    const card = await mount({ ...FAMILY, todos: { sidebar: 'open', sidebar_mode: 'today' } });
+    await measure(card, 150);
+    const sources = $$(card, '.todo-sb-scroll .todo-source');
+    const work = sources.find(
+      (each) => text(each.querySelector('.todo-visually-hidden')) === 'Work',
+    );
+    expect(work?.querySelector('.ccp-avatar')).not.toBeNull();
+    expect(text(work?.querySelector('.todo-label') ?? null)).toBe('💼');
+    // Errands has no label, so it keeps its name.
+    expect(
+      sources.some((each) => text(each.querySelector('.todo-source-name')) === 'Errands'),
+    ).toBe(true);
+  });
+
+  it("names each row's profile and list in Today mode, where profiles meet", async () => {
+    const card = await mount({ ...FAMILY, todos: { sidebar: 'open', sidebar_mode: 'today' } });
+    const rows = $$(card, '.todo-sb-scroll .todo-rows > .todo-row');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const each of rows) {
+      const source = each.querySelector('.todo-source')!;
+      // Anna's avatar leads her lists; Ben's one list, named as he is, says him already.
+      const list = text(source.querySelector('.todo-source-name, .todo-visually-hidden'));
+      expect(!!source.querySelector('.ccp-avatar'), list).toBe(list !== 'Ben');
+      // The line under the title no longer repeats the list.
+      expect(text(each.querySelector('.todo-meta') ?? null) ?? '').not.toContain(
+        text(source.querySelector('.todo-source-name')),
+      );
+    }
+  });
+});
+
+describe('the To-dos view with several lists under one profile', () => {
+  it('draws Anna as a group in My Lists, its lists under it, folding apart from her row', async () => {
+    const card = await mount({ ...FAMILY, view: 'todos' });
+    const rail = $(card, '.todo-rail');
+    if (!rail) return expect.unreachable('the rail is drawn');
+    expect(rail.querySelector<HTMLElement>('.todo-rail-group-row')?.dataset.at).toBe(
+      'profile:anna',
+    );
+    expect(
+      [...rail.querySelectorAll<HTMLElement>('.todo-rail-children .todo-rail-row')].map(
+        (each) => each.dataset.at,
+      ),
+    ).toEqual([`list:${WORK}`, `list:${ERRANDS}`]);
+    // Anna's avatar heads her group once; her lists under it carry their own marks alone.
+    expect(rail.querySelector('.todo-rail-group-row .ccp-avatar')).not.toBeNull();
+    expect(rail.querySelector('.todo-rail-children .ccp-avatar')).toBeNull();
+    expect(rail.querySelector(`[data-at="list:${WORK}"] .todo-head-label`)?.textContent).toContain(
+      '💼',
+    );
+    const fold = rail.querySelector<HTMLElement>('.todo-rail-fold')!;
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    fold.click();
+    await settle([card]);
+    expect($(card, '.todo-rail-children')).toBeNull();
+    expect($(card, '.todo-rail-fold')!.getAttribute('aria-expanded')).toBe('false');
+    // Ben's one list stays a flat row.
+    expect($(card, `.todo-rail > .todo-rail-row[data-at="list:${BEN}"]`)).not.toBeNull();
+  });
+});

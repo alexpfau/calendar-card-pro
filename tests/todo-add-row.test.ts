@@ -2079,10 +2079,14 @@ describe('Today in sections (backlog item 546)', () => {
 
   const sections = (card: Card) =>
     $$(card, 'section.todo-section').map((each) => each.dataset.section);
+  // A row of several lists names its list after its title (backlog item 821), read here before
+  // what the line under the title says.
   const rowsOf = (card: Card, section: string) =>
     $$(card, `.todo-rows[data-group="today:${section}"] .todo-row`).map((row) => [
       text(row.querySelector('.todo-title')),
-      text(row.querySelector('.todo-meta')),
+      [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+        .filter(Boolean)
+        .join(' · '),
     ]);
   const addRow = (card: Card, section: string) =>
     $(card, `.todo-add-row[data-row="today:${section}"]`);
