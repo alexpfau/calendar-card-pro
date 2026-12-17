@@ -556,8 +556,12 @@ export function hasOwnSettings(block: Readonly<Block> | undefined): boolean {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether a condition list hides from anyone. */
-const conditioned = (value: unknown) => Array.isArray(value) && value.length > 0;
+/** Whether conditions hide from anyone: a list of them, or one written alone, as the card reads it. */
+const conditioned = (value: unknown) => (Array.isArray(value) ? value.length > 0 : isBlock(value));
+
+/** Conditions as a list, one written alone a list of one, as the card reads them. */
+const conditionList = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : isBlock(value) ? [value] : [];
 
 /**
  * A look as a profile's calendars and lists take it, unset values read for what they draw: an unset
@@ -577,6 +581,8 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   if (look === 'avatar') {
     return [head.avatar ?? `auto:${String(head.person ?? head.name ?? id)}`, head.avatar_size];
   }
+  // One condition written alone is the list of one the card reads.
+  if (look === 'visibility') return conditionList(head.visibility);
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 
@@ -729,7 +735,10 @@ export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
     );
     // A calendar or list under conditions goes where other conditions, or none, decide who sees
     // it: for Show Twice its first entry stays, but the second shows the same events there.
-    if (conditioned(head.visibility) && !same(head.visibility, targetHead.visibility)) {
+    if (
+      conditioned(head.visibility) &&
+      !same(conditionList(head.visibility), conditionList(targetHead.visibility))
+    ) {
       widens = true;
     }
     const children = Profiles.childrenOf(tree.config, owner);
@@ -979,8 +988,6 @@ export interface FlowWords {
   readonly why: Readonly<Record<Why, string>>;
   /** The type chips' names. */
   readonly only: Readonly<Record<Flow['only'], string>>;
-  /** All Calendars & Lists' Select, and Done while it selects. */
-  readonly select: { readonly select: string; readonly done: string };
 }
 
 /**
@@ -1036,6 +1043,5 @@ export function flowWords(t: Translate): FlowWords {
       calendar: t('profiles.flow.only.calendar'),
       list: t('profiles.flow.only.list'),
     },
-    select: { select: t('profiles.sources.select'), done: t('profiles.sources.done') },
   };
 }

@@ -923,11 +923,21 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.create.failed_list': 'Home Assistant couldn’t create the list. {message}',
   'profiles.create.failed_calendar': 'Home Assistant couldn’t create the calendar. {message}',
   'profiles.create.icon_failed': 'Created {name}, but its icon wasn’t set.',
-  // All Calendars & Lists: every calendar entry and list on the card, under its profile.
+  // All Calendars & Lists: every calendar entry and list on the card, under its profile, each
+  // moved by its handle within its profile or into another one (backlog item 852).
   'profiles.sources.intro': 'Every calendar and list on this card, under the profile it is in.',
-  'profiles.sources.select': 'Select',
-  'profiles.sources.done': 'Done',
-  'profiles.sources.move_copy': 'Move & Copy {count}…',
+  'profiles.sources.place': 'Under {profile}, {position} of {total}',
+  'profiles.sources.place_join': 'Under {profile}, after its other entries',
+  'profiles.sources.status': '{name}: {place}.',
+  'profiles.sources.takes': 'Takes from {profile}: {looks}',
+  'profiles.sources.asks': 'More people may see it there, so dropping it asks first.',
+  'profiles.sources.put_back': 'Put {name} back: {place}.',
+  'profiles.sources.moved': 'Moved {name}: {place}',
+  'profiles.sources.no_drag': 'Show all, with no search, to drag calendars and lists.',
+  'profiles.sources.ask_list':
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see its to-dos.',
+  'profiles.sources.twice_named': 'Show Twice: {name}',
+  'profiles.sources.copy_named': 'Copy Settings: {name}',
   'profiles.removed': 'Removed {name}, with {count}, from this card.',
   'profiles.removed_empty': 'Removed {name} from this card.',
   'profiles.remove_hint':
