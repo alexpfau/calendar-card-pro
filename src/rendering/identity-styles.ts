@@ -140,9 +140,9 @@ export const identityStyles: CSSResult = css`
     padding-inline-start: 4px;
   }
 
-  /* Read off aria-checked, which counts every member, rather than off hidden-calendar, which reads
-     the profile's own key: a profile whose calendars alone are hidden is partly shown too, and one
-     of several lists that are all hidden is hidden. */
+  /* Read off aria-checked, which counts every member, as hidden-calendar does on a chip with
+     members (legend.ts › chipClass): a profile whose calendars alone are hidden is partly shown
+     too, and one of several lists that are all hidden is hidden. */
   .legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face {
     filter: none;
     opacity: 0.5;

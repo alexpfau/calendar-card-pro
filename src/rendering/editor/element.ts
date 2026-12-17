@@ -13172,13 +13172,21 @@ export class CalendarCardProEditor extends LitElement {
     );
     if (!done) return;
     // The name it took, which its profile's other entries give the calendar, rather than one
-    // another profile gives it.
+    // another profile gives it; Home Assistant's where they give none.
     const taken = adopted
       ? Entities.asEntityConfig(this._entryOf(key) ?? entityId).name
       : undefined;
+    const named = typeof taken === 'string' && taken.trim() !== '';
     const text = interpolate(
       adopted ? this._string(ctx, 'entry.repointed_adopted') : this._string(ctx, 'entry.repointed'),
-      { name, calendar: typeof taken === 'string' && taken.trim() !== '' ? taken : calendar },
+      {
+        name,
+        calendar: named
+          ? taken
+          : adopted
+            ? Entities.entityDisplayName(entityId, this.hass)
+            : calendar,
+      },
     );
     this._entryNotice = { key, text, warning: false };
     this._say(text);
