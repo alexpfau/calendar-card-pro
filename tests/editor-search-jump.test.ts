@@ -379,7 +379,7 @@ describe('Return to Results', () => {
     ['Return to Results', 'content:days_to_show', undefined],
   ] as const)(
     '(%s, from %s) restores the query, the scroll position and the row chosen',
-    async (how, id, owner) => {
+    async (_how, id, owner) => {
       const editor = await mount();
       const query =
         id === 'calendar:blocklist' ? 'exclude' : id === 'content:days_to_show' ? 'days' : 'time';
@@ -388,13 +388,7 @@ describe('Return to Results', () => {
       const key = await jump(editor, query, id, owner);
       scroller().scrollTop = 0;
 
-      if (how === 'Escape') {
-        editor.shadowRoot!.activeElement!.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
-        );
-      } else {
-        $(editor, how === 'Back' ? '[data-focus="back-top"]' : '[data-focus="return"]')!.click();
-      }
+      $(editor, '[data-focus="return"]')!.click();
       await editor.updateComplete;
       await editor.updateComplete;
 

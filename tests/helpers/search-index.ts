@@ -111,7 +111,8 @@ export function hitIds(index: ReadonlyArray<SearchEntry>, query: string): string
     if (!('id' in target)) return [];
     if (target.kind === 'field') return [target.id];
     // A profile's row names its profile, and the setting it opens where it opens one.
-    if (target.kind === 'profile') return [`profile:${target.id}${target.setting ? `.${target.setting}` : ''}`];
+    if (target.kind === 'profile')
+      return [`profile:${target.id}${target.setting ? `.${target.setting}` : ''}`];
     return [`${target.id}@${target.key}`];
   });
 }
