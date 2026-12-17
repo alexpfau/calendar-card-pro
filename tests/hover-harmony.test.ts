@@ -97,6 +97,14 @@ function family(value: string): string {
   // text of a button filled with the accent, or a destructive one's red. The add row's Add is
   // filled with the primary as Save is, and lays the color away from its text the same way
   // (backlog item 562).
+  // A scrolling lane date's strip lays the wash over its own ground and line, as layers (THE DAY'S
+  // WASH): the top layer is what it paints under the pointer.
+  if (
+    /^linear-gradient\(var\(--calendar-card-day-add-wash\), var\(--calendar-card-day-add-wash\)\), /.test(
+      v,
+    )
+  )
+    return 'wash';
   const layer = /^linear-gradient\( ?var\(--([\w-]+)\), var\(--\1\) ?\)$/.exec(v)?.[1];
   if (layer === 'hover-wash' || layer === 'press-wash' || layer === 'calendar-card-day-add-wash')
     return 'wash';
@@ -176,7 +184,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .event-button:active::before | wash',
       'card | .date-column:has(.day-add-button):hover | wash',
       'card | .column-day-header.day-add-button:hover | wash',
+      // While the lanes scroll, the strip clears its ground under the date and lays it, its line
+      // and the wash as layers.
+      'card | .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after | clear',
       'card | .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after | wash',
+      'card | .grid-day-header:has(> .column-day-header.day-add-button:hover) | wash',
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
       'card | .month-more:hover | wash',
@@ -432,6 +444,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.column-day-header.day-add-button:STATE',
       '.month-day-list-header.day-add-button:STATE',
       '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
+      '.grid-day-header:has(> .column-day-header.day-add-button:STATE)',
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);
@@ -899,6 +912,9 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.month-day-list-header.day-add-button:hover': [
         '.month-day-list-header.day-add-button:hover::before',
       ],
+      '.grid-day-header:has(> .column-day-header.day-add-button:hover)': [
+        '.grid-day-header:hover::before',
+      ],
     };
     const named = new Set(
       all.filter((d) => d.property === '--calendar-card-day-add-wash').flatMap((d) => d.selectors),
@@ -1113,7 +1129,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
   // which todo-colors.test.ts holds to 3:1 over the ground wash and which the item wash would take
   // under it. A date column or a header holds no ring, so it washes as any control does.
   it('lays the ground wash wherever a press washes under a day’s or an hour’s contents', () => {
-    const HEADS = /(date-column|day-header|day-list-header)(::[\w-]+)?$/;
+    // Grid's column box holds nothing but its header, and washes as the header does.
+    const HEADS = /(date-column|day-header|day-list-header)(\[data-add-pressed\])?(::[\w-]+)?$/;
     const bodies = all
       .filter(
         (d) =>

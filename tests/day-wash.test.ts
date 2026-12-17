@@ -32,6 +32,10 @@ function block(selector: string, at: readonly string[] = []): Record<string, str
   );
 }
 
+/** A value with its calc() spacing collapsed, as a formatter may wrap it either way. */
+const flatCalc = (value: string | undefined) =>
+  (value ?? '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+
 /** Whether two declarations sit in the same rule. */
 const sameRule = (a: Declaration, b: Declaration) =>
   a.selectors.join(',') === b.selectors.join(',') && a.at.join('|') === b.at.join('|');
@@ -51,6 +55,8 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         '.grid-day-header[data-add-pressed] > .column-day-header',
         '.month-day-list-header.day-add-button:hover',
         '.month-day-list[data-add-pressed] > .month-day-list-header',
+        '.grid-day-header:has(> .column-day-header.day-add-button:hover)',
+        '.grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button)',
       ].sort(),
     );
     const beside = naming.flatMap((d) =>
@@ -59,8 +65,10 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       ),
     );
     expect(beside).toEqual([]);
-    // Only the layers read it.
-    const readers = ALL.filter((d) => d.value.includes(`var(${WASH}`)).flatMap((d) => d.selectors);
+    // Only the layers read it, but where :has() is unknown and no layer can find its date.
+    const readers = ALL.filter(
+      (d) => d.value.includes(`var(${WASH}`) && !d.at.includes('@supports not selector(:has(a))'),
+    ).flatMap((d) => d.selectors);
     expect(
       readers.every((s) => /::(before|after)$/.test(s)),
       readers.join('\n'),
@@ -194,14 +202,49 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'inset-block-start': 'calc(-1 * var(--calendar-card-day-wash-above))',
       'inset-inline-start': '8px',
       'inline-size': 'auto',
-      'background-image': `linear-gradient( var(${WASH}), var(${WASH}) )`,
-      'background-size':
-        '100% calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below))',
+      // No ground over the date or the room above it, where one is already laid: the strip's own
+      // ground and line come back as layers only where the strip stood.
+      'border-inline-end-color': 'transparent',
+      'background-color': 'transparent',
+      'background-image':
+        'linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)), linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)), linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper))',
+      'background-origin': 'border-box',
+      'background-clip': 'border-box',
       'background-repeat': 'no-repeat',
-      'background-clip': 'padding-box',
+      'background-size':
+        'calc(100% - 1px) calc( 100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below) ), 1px calc(100% - var(--calendar-card-day-wash-above)), calc(0.5 * (var(--calendar-card-lane-gap) + 1px)) calc(100% - var(--calendar-card-day-wash-above))',
+      'background-position': 'left top, right bottom, right bottom',
     };
-    expect(block(hovered, ['@media (hover: hover)'])).toEqual(strip);
-    expect(block(pressed)).toEqual(strip);
+    const hoveredBlock = block(hovered, ['@media (hover: hover)']);
+    expect({
+      ...hoveredBlock,
+      'background-size': flatCalc(hoveredBlock['background-size']),
+    }).toEqual({
+      ...strip,
+      'background-size': flatCalc(strip['background-size']),
+    });
+    expect({
+      ...block(pressed),
+      'background-size': flatCalc(block(pressed)['background-size']),
+    }).toEqual({ ...strip, 'background-size': flatCalc(strip['background-size']) });
+    // The strip's own ground is exactly as wide as the strip stands at rest.
+    expect(block('.lane-matrix-scrolls > .lane-day > .date-column::after')['inline-size']).toBe(
+      'calc(0.5 * (var(--calendar-card-lane-gap) + 1px))',
+    );
+    // Right to left, the layers mirror.
+    for (const rtl of [
+      [
+        '.lane-matrix-scrolls:dir(rtl) > .lane-day > .date-column:has(.day-add-button):hover::after',
+        ['@media (hover: hover)'],
+      ],
+      [
+        '.lane-matrix-scrolls:dir(rtl) > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after',
+        [],
+      ],
+    ] as const)
+      expect(block(rtl[0], rtl[1])).toEqual({
+        'background-position': 'right top, left bottom, left bottom',
+      });
     // The tail under the date goes behind its content with the strip, which then paints over it.
     expect(
       block('.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::before', [
@@ -235,8 +278,110 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'rgba(128, 128, 128, 0.08)',
       'rgba(128, 128, 128, 0.08)',
       'rgba(128, 128, 128, 0.16)',
+      // Grid's header, pressed itself where :has() is unknown.
+      'rgba(128, 128, 128, 0.16)',
+      'rgba(128, 128, 128, 0.08)',
+      'rgba(128, 128, 128, 0.16)',
       'rgba(128, 128, 128, 0.08)',
       'rgba(128, 128, 128, 0.16)',
     ]);
+  });
+
+  it('keeps the layers where a browser without :has() still draws them', () => {
+    // A browser without :has() drops a whole selector list holding one, so the header's layer,
+    // which needs none, stands in a list of its own.
+    const content = ALL.filter(
+      (d) =>
+        d.property === 'content' &&
+        d.selectors.some((s) => s.endsWith('.column-day-header.day-add-button::after')) &&
+        d.at.length === 0,
+    );
+    expect(content.map((d) => d.selectors)).toEqual([['.column-day-header.day-add-button::after']]);
+    // And a pressed date washes its whole cell there, as it did before the layer, and Grid's
+    // header, which keeps its own layer there, is pressed itself.
+    const fallback = ALL.filter((d) => d.at.includes('@supports not selector(:has(a))'));
+    expect(fallback.map((d) => [d.selectors, d.property, d.value])).toEqual([
+      [
+        [
+          '.day-table[data-add-pressed] td.date-column',
+          '.lane-day[data-add-pressed] > .date-column',
+        ],
+        'background-color',
+        `var(${WASH})`,
+      ],
+      [
+        ['.grid-day-header[data-add-pressed] > .column-day-header'],
+        WASH,
+        'var(--calendar-card-wash-pressed)',
+      ],
+      [
+        ['.grid-day-header[data-add-pressed] > .column-day-header'],
+        WASH,
+        'rgba(128, 128, 128, 0.16)',
+      ],
+    ]);
+  });
+
+  it('stands Grid’s wash on the line under the dates, from the day’s column box', () => {
+    const HAS = '@supports selector(:has(a))';
+    const box = '.grid-day-header:has(> .column-day-header.day-add-button)';
+    expect(block(box, [HAS])).toEqual({ position: 'relative' });
+    expect(block(`${box}::before`, [HAS])).toEqual({
+      content: "''",
+      position: 'absolute',
+      inset: '0',
+      'border-start-start-radius': 'var(--calendar-card-event-border-radius)',
+      'border-start-end-radius': 'var(--calendar-card-event-border-radius)',
+      'background-color': `var(${WASH}, transparent)`,
+      'pointer-events': 'none',
+    });
+    // The header's own layer gives way to it, and stays where :has() is unknown.
+    expect(block('.grid-day-header > .column-day-header.day-add-button::after', [HAS])).toEqual({
+      content: 'none',
+      'background-color': 'transparent',
+    });
+    // A mouse's press outranks the hover it lands under: as specific, and later.
+    const hover = ALL.find(
+      (d) =>
+        d.property === WASH &&
+        d.selectors.includes('.grid-day-header:has(> .column-day-header.day-add-button:hover)') &&
+        !d.at.includes(NO_MIX),
+    )!;
+    const press = ALL.find(
+      (d) =>
+        d.property === WASH &&
+        d.selectors.includes(
+          '.grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button)',
+        ) &&
+        !d.at.includes(NO_MIX),
+    )!;
+    const weight = (selector: string) =>
+      (selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:|has\()[\w-]+/g) ?? []).length;
+    expect(weight(press.selectors[0])).toBeGreaterThanOrEqual(weight(hover.selectors[0]));
+    expect(press.index).toBeGreaterThan(hover.index);
+  });
+
+  it('bounds a lane day by a row of week numbers as renderWeekRow spaces it', () => {
+    const { WEEK, MONTH } = Constants.UI.SEPARATOR_SPACING;
+    const times = (n: number) => `calc(${n} * var(--calendar-card-day-spacing))`;
+    const bound = (selector: string) => {
+      const b = block(selector);
+      return [b['--calendar-card-day-wash-above'], b['--calendar-card-day-wash-below']];
+    };
+    // The row keeps half its rule's spacing on either side of it.
+    expect(bound('.lane-matrix > .lane-day:has(+ .week-row-table)')).toEqual([
+      undefined,
+      times(WEEK / 2),
+    ]);
+    expect(bound('.lane-matrix > .week-row-table + .lane-day')).toEqual([
+      times(WEEK / 2),
+      undefined,
+    ]);
+    expect(
+      bound('.lane-matrix > .lane-day:has(+ .week-row-table .month-separator-labeled)'),
+    ).toEqual([undefined, times(MONTH / 2)]);
+    expect(
+      bound('.lane-matrix > .week-row-table:has(.month-separator-labeled) + .lane-day'),
+    ).toEqual([times(MONTH / 2), undefined]);
   });
 });

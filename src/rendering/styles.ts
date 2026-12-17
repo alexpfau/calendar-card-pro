@@ -861,6 +861,7 @@ export const cardStyles = css`
   .legend-menu-disclose,
   .column-day-header.day-add-button::after,
   .month-day-list-header.day-add-button::before,
+  .grid-day-header::before,
   .grid-more,
   .month-more,
   .month-day-list-more {
@@ -892,6 +893,7 @@ export const cardStyles = css`
     .legend-menu-disclose:hover,
     .column-day-header.day-add-button:hover::after,
     .month-day-list-header.day-add-button:hover::before,
+    .grid-day-header:hover::before,
     .grid-more:hover,
     .month-more:hover,
     .month-day-list-more:hover {
@@ -931,6 +933,7 @@ export const cardStyles = css`
   .lane-day[data-add-pressed] > .date-column::before,
   .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
   .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
+  .grid-day-header[data-add-pressed]::before,
   .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
     transition-duration: var(--calendar-card-motion-press, 15ms);
   }
@@ -6365,8 +6368,7 @@ export const cardStyles = css`
 
   .day-table[data-add-pressed] td.date-column,
   .lane-day[data-add-pressed] > .date-column,
-  .day-column[data-add-pressed] > .column-day-header,
-  .grid-day-header[data-add-pressed] > .column-day-header {
+  .day-column[data-add-pressed] > .column-day-header {
     --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
@@ -6399,8 +6401,7 @@ export const cardStyles = css`
 
     .day-table[data-add-pressed] td.date-column,
     .lane-day[data-add-pressed] > .date-column,
-    .day-column[data-add-pressed] > .column-day-header,
-    .grid-day-header[data-add-pressed] > .column-day-header {
+    .day-column[data-add-pressed] > .column-day-header {
       --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
 
@@ -6429,7 +6430,15 @@ export const cardStyles = css`
   }
 
   .day-table td.date-column:has(.day-add-button)::before,
-  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before,
+  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    background-color: var(--calendar-card-day-add-wash, transparent);
+    pointer-events: none;
+  }
+
+  /* A rule of its own, as a browser without :has() drops a whole list holding one. */
   .column-day-header.day-add-button::after {
     content: '';
     position: absolute;
@@ -6437,9 +6446,24 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  .day-table td.date-column:has(.day-add-button)::before,
-  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
-    z-index: -1;
+  /* Without :has() (Safari before 15.4, Chrome before 105) no date cell can find its button, and
+     a pressed date washes its whole cell, as it did before the layer; and Grid's header, which
+     keeps its own layer there (Grid, below), is pressed itself. */
+  @supports not selector(:has(a)) {
+    .day-table[data-add-pressed] td.date-column,
+    .lane-day[data-add-pressed] > .date-column {
+      background-color: var(--calendar-card-day-add-wash);
+    }
+
+    .grid-day-header[data-add-pressed] > .column-day-header {
+      --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .grid-day-header[data-add-pressed] > .column-day-header {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+      }
+    }
   }
 
   .day-table td.date-column:has(.day-add-button)::before {
@@ -6484,6 +6508,25 @@ export const cardStyles = css`
     --calendar-card-day-wash-below: calc(2.5 * var(--calendar-card-day-spacing));
   }
 
+  /* A week's row of numbers keeps half its rule's spacing on either side (renderWeekRow): half
+     day_spacing at a week, three quarters at a month, which only a row naming its month shows.
+     An unnamed row at a month keeps a quarter of day_spacing clear of the wash. */
+  .lane-matrix > .lane-day:has(+ .week-row-table) {
+    --calendar-card-day-wash-below: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .week-row-table + .lane-day {
+    --calendar-card-day-wash-above: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day:has(+ .week-row-table .month-separator-labeled) {
+    --calendar-card-day-wash-below: calc(0.75 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .week-row-table:has(.month-separator-labeled) + .lane-day {
+    --calendar-card-day-wash-above: calc(0.75 * var(--calendar-card-day-spacing));
+  }
+
   .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
     inset-block: calc(-1 * var(--calendar-card-day-wash-above))
       calc(-1 * var(--calendar-card-day-wash-below));
@@ -6493,8 +6536,9 @@ export const cardStyles = css`
   /* While the lanes scroll, the date's two layers are its ground: the tail under it and the strip
      beside it that carries the line (LIST VIEW: LANES). Washed, the strip reaches from the band's
      edge over the date and up over the room under the rule above, behind the date's content
-     with the tail, and paints the wash over its ground down to the rule below. At rest both are
-     as they were. */
+     with the tail, and draws its own ground and line as layers only where it stood, so a
+     translucent card's ground is never laid twice; the wash, the top layer, stops a pixel short
+     of the line and at the rule below. At rest both are as they were. */
   @media (hover: hover) {
     .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::before,
     .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after {
@@ -6505,14 +6549,34 @@ export const cardStyles = css`
       inset-block-start: calc(-1 * var(--calendar-card-day-wash-above));
       inset-inline-start: 8px;
       inline-size: auto;
-      background-image: linear-gradient(
-        var(--calendar-card-day-add-wash),
-        var(--calendar-card-day-add-wash)
-      );
-      background-size: 100%
-        calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below));
+      border-inline-end-color: transparent;
+      background-color: transparent;
+      background-image:
+        linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
+        linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
+        linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+      background-origin: border-box;
+      background-clip: border-box;
       background-repeat: no-repeat;
-      background-clip: padding-box;
+      background-size:
+        calc(100% - 1px)
+          calc(
+            100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below)
+          ),
+        1px calc(100% - var(--calendar-card-day-wash-above)),
+        calc(0.5 * (var(--calendar-card-lane-gap) + 1px))
+          calc(100% - var(--calendar-card-day-wash-above));
+      background-position:
+        left top,
+        right bottom,
+        right bottom;
+    }
+
+    .lane-matrix-scrolls:dir(rtl) > .lane-day > .date-column:has(.day-add-button):hover::after {
+      background-position:
+        right top,
+        left bottom,
+        left bottom;
     }
   }
 
@@ -6525,14 +6589,34 @@ export const cardStyles = css`
     inset-block-start: calc(-1 * var(--calendar-card-day-wash-above));
     inset-inline-start: 8px;
     inline-size: auto;
-    background-image: linear-gradient(
-      var(--calendar-card-day-add-wash),
-      var(--calendar-card-day-add-wash)
-    );
-    background-size: 100%
-      calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below));
+    border-inline-end-color: transparent;
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
+      linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
+      linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+    background-origin: border-box;
+    background-clip: border-box;
     background-repeat: no-repeat;
-    background-clip: padding-box;
+    background-size:
+      calc(100% - 1px)
+        calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below)),
+      1px calc(100% - var(--calendar-card-day-wash-above)),
+      calc(0.5 * (var(--calendar-card-lane-gap) + 1px))
+        calc(100% - var(--calendar-card-day-wash-above));
+    background-position:
+      left top,
+      right bottom,
+      right bottom;
+  }
+
+  .lane-matrix-scrolls:dir(rtl)
+    > .lane-day[data-add-pressed]
+    > .date-column:has(.day-add-button)::after {
+    background-position:
+      right top,
+      left bottom,
+      left bottom;
   }
 
   /* A header's layer needs no stacking of its own: everything a header holds is its date's box,
@@ -6551,10 +6635,58 @@ export const cardStyles = css`
     border-radius: var(--calendar-card-event-border-radius);
   }
 
+  /* Grid: the day's column box carries the wash, as tall as the row of dates, which a header
+     taller than another's sets, so every day's wash stands on the line under the dates. It holds
+     nothing but the header, whose date's box stands over the layer. Where :has() is unknown the
+     header keeps its own layer, as tall as its own content. */
   .grid-day-header > .column-day-header.day-add-button::after {
     inset: 0;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
+  }
+
+  @supports selector(:has(a)) {
+    .grid-day-header > .column-day-header.day-add-button::after {
+      content: none;
+      background-color: transparent;
+    }
+
+    .grid-day-header:has(> .column-day-header.day-add-button) {
+      position: relative;
+    }
+
+    .grid-day-header:has(> .column-day-header.day-add-button)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-start-start-radius: var(--calendar-card-event-border-radius);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+      background-color: var(--calendar-card-day-add-wash, transparent);
+      pointer-events: none;
+    }
+
+    @media (hover: hover) {
+      .grid-day-header:has(> .column-day-header.day-add-button:hover) {
+        --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+      }
+    }
+
+    /* As specific as the hover, and after it, so a mouse's press shows pressed. */
+    .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
+      --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .grid-day-header:has(> .column-day-header.day-add-button:hover) {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+        }
+      }
+
+      .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+      }
+    }
   }
 
   .column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after {
