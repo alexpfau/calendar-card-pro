@@ -1,17 +1,17 @@
 {
   "chips": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "name": "Anna",
       "color": "#e91e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.anna"
+    "profile:anna"
   ],
   "lanes": [],
   "entries": [
@@ -25,7 +25,7 @@
           null
         ]
       ],
-      "lane": "calendar.anna",
+      "lane": "profile:anna",
       "size": null,
       "scale": null
     }

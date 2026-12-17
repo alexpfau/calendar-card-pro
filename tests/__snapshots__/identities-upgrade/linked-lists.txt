@@ -1,63 +1,67 @@
 {
   "chips": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "name": "Anna",
       "color": "#e91e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "var(--primary-color, #03a9f4)",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.homework",
+      "id": "profile:homework",
       "name": "Homework",
       "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.shopping",
+      "id": "profile:shopping",
       "name": "Shopping",
       "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "label": "Anna",
       "color": "#e91e63"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "label": "Ben",
       "color": "var(--primary-color, #03a9f4)"
     },
     {
-      "id": "todo.homework",
+      "id": "profile:homework",
       "label": "Homework",
       "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))"
     },
     {
-      "id": "todo.shopping",
+      "id": "profile:shopping",
       "label": "Shopping",
       "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
     }
   ],
   "filter": [
-    "calendar.anna",
-    "calendar.ben",
+    "profile:anna",
+    "profile:ben",
     "todo.anna",
     "todo.ben",
     "todo.homework",
@@ -75,7 +79,7 @@
           null
         ]
       ],
-      "lane": "calendar.anna",
+      "lane": "profile:anna",
       "size": null,
       "scale": 1.2
     },
@@ -89,7 +93,7 @@
           null
         ]
       ],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     },
@@ -97,7 +101,7 @@
       "entity": "calendar.school",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
-      "lane": "calendar.school",
+      "lane": "profile:school",
       "size": null,
       "scale": null
     }
@@ -122,7 +126,7 @@
         "members": {
           "label": "mdi:soccer"
         },
-        "entity": "todo.ben"
+        "entity": "calendar.ben"
       }
     },
     {

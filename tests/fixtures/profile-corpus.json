@@ -1,0 +1,1157 @@
+{
+ "one calendar": {
+  "entities": [
+   "calendar.anna"
+  ]
+ },
+ "café (v7.1 today: one shift calendar, one shared list)": {
+  "toolbar": {
+   "legend": "chips"
+  },
+  "entities": [
+   {
+    "entity": "calendar.cafe_shifts",
+    "label": "mdi:coffee",
+    "accent_color": "#6d4c41"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.cafe",
+    "label": "mdi:clipboard-check",
+    "color": "#6d4c41"
+   }
+  ]
+ },
+ "family of four: personal + work, a split family calendar, a household list": {
+  "lanes": true,
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "lane": "Anna"
+   },
+   {
+    "entity": "calendar.anna_work",
+    "label": "person.anna",
+    "accent_color": "#757575",
+    "lane": "Anna",
+    "name": "Anna · Work"
+   },
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "ben-uid"
+      ]
+     }
+    ]
+   },
+   {
+    "entity": "calendar.family",
+    "allowlist": "^Leo:",
+    "label": "person.leo",
+    "accent_color": "#43a047",
+    "lane": "Leo"
+   },
+   {
+    "entity": "calendar.family",
+    "blocklist": "^Leo:",
+    "label": "mdi:home",
+    "accent_color": "#8d6e63",
+    "lane": "Home"
+   },
+   {
+    "entity": "calendar.maya",
+    "label": "person.maya",
+    "accent_color": "#ff9800",
+    "text_scale": 1.2
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   },
+   {
+    "entity": "todo.ben",
+    "link_calendar": "calendar.ben"
+   },
+   {
+    "entity": "todo.maya",
+    "link_calendar": "calendar.maya"
+   },
+   {
+    "entity": "todo.household",
+    "label": "mdi:home",
+    "color": "#8d6e63",
+    "lane": "Home"
+   }
+  ]
+ },
+ "family of four, seen by a viewer Ben's conditions hide": {
+  "lanes": true,
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "lane": "Anna"
+   },
+   {
+    "entity": "calendar.anna_work",
+    "label": "person.anna",
+    "accent_color": "#757575",
+    "lane": "Anna",
+    "name": "Anna · Work"
+   },
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "ben-uid"
+      ]
+     }
+    ]
+   },
+   {
+    "entity": "calendar.family",
+    "allowlist": "^Leo:",
+    "label": "person.leo",
+    "accent_color": "#43a047",
+    "lane": "Leo"
+   },
+   {
+    "entity": "calendar.family",
+    "blocklist": "^Leo:",
+    "label": "mdi:home",
+    "accent_color": "#8d6e63",
+    "lane": "Home"
+   },
+   {
+    "entity": "calendar.maya",
+    "label": "person.maya",
+    "accent_color": "#ff9800",
+    "text_scale": 1.2
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   },
+   {
+    "entity": "todo.ben",
+    "link_calendar": "calendar.ben"
+   },
+   {
+    "entity": "todo.maya",
+    "link_calendar": "calendar.maya"
+   },
+   {
+    "entity": "todo.household",
+    "label": "mdi:home",
+    "color": "#8d6e63",
+    "lane": "Home"
+   }
+  ]
+ },
+ "leftover beta group: keys (inert in v7.1.0 and v7.2)": {
+  "toolbar": {
+   "legend": "menu"
+  },
+  "entities": [
+   {
+    "entity": "calendar.anna_birthdays",
+    "group": "Birthdays",
+    "accent_color": "#8e24aa"
+   },
+   {
+    "entity": "calendar.ben_birthdays",
+    "group": "birthdays"
+   },
+   {
+    "entity": "calendar.ben",
+    "group": "Ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5",
+    "lane": "Ben"
+   },
+   {
+    "entity": "calendar.ben_football",
+    "group": "Ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5",
+    "lane": "Ben"
+   },
+   {
+    "entity": "calendar.family",
+    "hidden_by_default": true
+   }
+  ]
+ },
+ "link_calendar card (scale, sentinel accent, list linked to a calendar left out of the filter, list with own label)": {
+  "accent_color": "home-assistant",
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "text_scale": 1.2
+   },
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben"
+   },
+   {
+    "entity": "calendar.school",
+    "show_in_legend": false
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   },
+   {
+    "entity": "todo.ben",
+    "link_calendar": "calendar.ben",
+    "label": "mdi:soccer"
+   },
+   {
+    "entity": "todo.homework",
+    "link_calendar": "calendar.school"
+   },
+   {
+    "entity": "todo.shopping"
+   }
+  ]
+ },
+ "v7.2 card the author attached by hand (Anna as a person, Household shared with a color, café staff without sources)": {
+  "lanes": true,
+  "identities": [
+   {
+    "id": "anna",
+    "kind": "person",
+    "name": "Anna",
+    "person": "person.anna",
+    "color": "#e91e63"
+   },
+   {
+    "id": "household",
+    "kind": "shared",
+    "name": "Household",
+    "label": "mdi:home",
+    "color": "#8d6e63"
+   },
+   {
+    "id": "maya",
+    "kind": "person",
+    "name": "Maya",
+    "person": "person.maya",
+    "color": "#ff9800"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "belongs_to": "anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "lane": "Anna"
+   },
+   {
+    "entity": "calendar.anna_work",
+    "belongs_to": "anna",
+    "accent_color": "#757575",
+    "lane": "Anna"
+   },
+   {
+    "entity": "calendar.family",
+    "belongs_to": "household"
+   },
+   "calendar.holidays",
+   {
+    "entity": "calendar.school",
+    "belongs_to": "nobody_yet"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.household",
+    "belongs_to": "household"
+   },
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   }
+  ]
+ },
+ "review: calendar with a user condition, its linked list with its own condition": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "anna-uid"
+      ]
+     }
+    ]
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "anna-uid",
+       "ben-uid"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "review: lone calendar with its own lane name, and a {% %} template accent": {
+  "lanes": true,
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63",
+    "lane": "Work"
+   },
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "{% if is_state('sun.sun','below_horizon') %}#303f9f{% else %}#3f51b5{% endif %}"
+   }
+  ]
+ },
+ "review: Full Size names the same calendar in its own entities": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63"
+   }
+  ],
+  "overlay": {
+   "entities": [
+    "calendar.anna"
+   ]
+  }
+ },
+ "review: scalar, repeated and padded to-do lists": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5"
+   }
+  ],
+  "todo_lists": [
+   "todo.ben",
+   {
+    "entity": "todo.ben",
+    "color": "#000000"
+   },
+   {
+    "entity": "todo.ben_school",
+    "link_calendar": "  calendar.ben  "
+   }
+  ]
+ },
+ "review: scalar to-do list": {
+  "entities": [
+   "calendar.ben"
+  ],
+  "todo_lists": "todo.shopping"
+ },
+ "review: person label with label_type none and icon": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "label_type": "none",
+    "accent_color": "#3f51b5"
+   },
+   {
+    "entity": "calendar.leo",
+    "label": "person.leo",
+    "label_type": "icon",
+    "accent_color": "#43a047"
+   }
+  ]
+ },
+ "review: card-wide template accent, a person without a picture": {
+  "accent_color": "{{ states(\"input_text.wall_accent\") }}",
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben"
+   },
+   {
+    "entity": "calendar.leo",
+    "label": "person.leo",
+    "accent_color": "#43a047"
+   }
+  ]
+ },
+ "concept-v3: home-assistant accent; no accent anywhere; card literal accent": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "home-assistant"
+   },
+   {
+    "entity": "calendar.leo",
+    "label": "person.leo"
+   }
+  ]
+ },
+ "concept-v3: unset accent under a card literal accent": {
+  "accent_color": "#009ac7",
+  "entities": [
+   {
+    "entity": "calendar.leo",
+    "label": "person.leo",
+    "label_icon_color": "#ffffff",
+    "label_image_size": "28px"
+   }
+  ]
+ },
+ "review: label arrays": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": [
+     "person.ben"
+    ],
+    "accent_color": "#3f51b5"
+   },
+   {
+    "entity": "calendar.ben_work",
+    "label": [
+     "person.ben",
+     "mdi:briefcase"
+    ],
+    "accent_color": "#757575"
+   }
+  ]
+ },
+ "HIS example (as written: picture paths)": {
+  "entities": [
+   {
+    "entity": "calendar.demo_anna",
+    "label": "/local/demo/anna.png?v=2",
+    "accent_color": "#e91e63"
+   },
+   {
+    "entity": "calendar.demo_ben",
+    "label": "/local/demo/ben.png?v=2",
+    "private": true,
+    "accent_color": "#3f51b5"
+   },
+   {
+    "accent_color": "#ff9800",
+    "entity": "calendar.demo_leo",
+    "label": "/local/demo/leo.png?v=2"
+   },
+   {
+    "accent_color": "#4caf50",
+    "entity": "calendar.demo_family",
+    "label": "mdi:home-heart"
+   },
+   {
+    "entity": "calendar.demo_trash_pickup",
+    "allday_expires_at": "10:00",
+    "label": "🗑️",
+    "color": "var(--pink-color)",
+    "accent_color": "#795548"
+   },
+   {
+    "entity": "calendar.demo_work",
+    "days_of_week": "weekdays",
+    "label": "W",
+    "accent_color": "#607d8b"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.ccp_test_anna",
+    "name": "Anna",
+    "link_calendar": "calendar.demo_anna"
+   },
+   {
+    "entity": "todo.ccp_test_ben",
+    "link_calendar": "calendar.demo_ben",
+    "name": "Ben"
+   },
+   {
+    "entity": "todo.ccp_test_household",
+    "name": "Family",
+    "link_calendar": "calendar.demo_family"
+   }
+  ]
+ },
+ "HIS example (Anna and Ben as person.* labels)": {
+  "entities": [
+   {
+    "entity": "calendar.demo_anna",
+    "label": "person.anna",
+    "accent_color": "#e91e63"
+   },
+   {
+    "entity": "calendar.demo_ben",
+    "label": "person.ben",
+    "private": true,
+    "accent_color": "#3f51b5"
+   },
+   {
+    "accent_color": "#ff9800",
+    "entity": "calendar.demo_leo",
+    "label": "/local/demo/leo.png?v=2"
+   },
+   {
+    "accent_color": "#4caf50",
+    "entity": "calendar.demo_family",
+    "label": "mdi:home-heart"
+   },
+   {
+    "entity": "calendar.demo_trash_pickup",
+    "allday_expires_at": "10:00",
+    "label": "🗑️",
+    "color": "var(--pink-color)",
+    "accent_color": "#795548"
+   },
+   {
+    "entity": "calendar.demo_work",
+    "days_of_week": "weekdays",
+    "label": "W",
+    "accent_color": "#607d8b"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.ccp_test_anna",
+    "name": "Anna",
+    "link_calendar": "calendar.demo_anna"
+   },
+   {
+    "entity": "todo.ccp_test_ben",
+    "link_calendar": "calendar.demo_ben",
+    "name": "Ben"
+   },
+   {
+    "entity": "todo.ccp_test_household",
+    "name": "Family",
+    "link_calendar": "calendar.demo_family"
+   }
+  ]
+ },
+ "two entries of one calendar, no lanes, different accents (split by a filter)": {
+  "entities": [
+   {
+    "entity": "calendar.family",
+    "allowlist": "^Leo:",
+    "accent_color": "#43a047",
+    "label": "L"
+   },
+   {
+    "entity": "calendar.family",
+    "blocklist": "^Leo:",
+    "accent_color": "#8d6e63",
+    "label": "mdi:home"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.family",
+    "link_calendar": "calendar.family"
+   }
+  ]
+ },
+ "two entries of one calendar, same look (duplicate for event_type)": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "event_type": "timed",
+    "label": "person.anna",
+    "accent_color": "#e91e63"
+   },
+   {
+    "entity": "calendar.anna",
+    "event_type": "all_day",
+    "show_time": false,
+    "label": "person.anna",
+    "accent_color": "#e91e63"
+   }
+  ]
+ },
+ "to-do-only card": {
+  "todo_lists": [
+   "todo.shopping",
+   {
+    "entity": "todo.chores",
+    "color": "#795548",
+    "label": "mdi:broom"
+   }
+  ]
+ },
+ "per-view options, toolbar, overlay, todos block (carried untouched)": {
+  "view": "month",
+  "list": {
+   "show_location": false,
+   "days_to_show": 5
+  },
+  "time_grid": {
+   "lanes": true
+  },
+  "month": {
+   "start": "week"
+  },
+  "toolbar": {
+   "legend": "chips",
+   "view_switcher": true
+  },
+  "overlay": {
+   "view": "grid",
+   "time_grid": {
+    "event_font_size": "14px"
+   }
+  },
+  "todos": {
+   "sidebar": "open",
+   "assignees": false
+  },
+  "entities": [
+   "calendar.anna",
+   {
+    "entity": "calendar.ben",
+    "lane": "Kids"
+   },
+   {
+    "entity": "calendar.leo",
+    "lane": "Kids"
+   }
+  ]
+ },
+ "linked list with its own color and its own condition (splits)": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "label": "person.ben",
+    "accent_color": "#3f51b5"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.ben",
+    "link_calendar": "calendar.ben",
+    "color": "#ff0000",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "ben-uid"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "label longer than a mark (text \"Work\"), and a multi-part label": {
+  "entities": [
+   {
+    "entity": "calendar.work",
+    "label": "Work",
+    "accent_color": "#607d8b"
+   },
+   {
+    "entity": "calendar.ben_work",
+    "label": [
+     "person.ben",
+     "mdi:briefcase"
+    ]
+   }
+  ]
+ },
+ "hand-written nested YAML without config_version (already new)": {
+  "profiles": [
+   {
+    "id": "anna",
+    "person": "person.anna",
+    "color": "#e91e63",
+    "calendars": [
+     {
+      "entity": "calendar.anna"
+     }
+    ],
+    "todo_lists": [
+     {
+      "entity": "todo.anna"
+     }
+    ]
+   }
+  ]
+ },
+ "duck 1a: first entry restricted, second open; linked list follows the calendar": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "u1"
+      ]
+     }
+    ],
+    "allowlist": "x"
+   },
+   {
+    "entity": "calendar.a",
+    "blocklist": "x"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a"
+   }
+  ]
+ },
+ "duck 1b: restricted calendar, list with visibility: []": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "u1"
+      ]
+     }
+    ]
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a",
+    "visibility": []
+   }
+  ]
+ },
+ "duck 2a: list with label_type none alone under an icon calendar": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "label": "mdi:star",
+    "label_icon_color": "red",
+    "accent_color": "#f00"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a",
+    "label_type": "none"
+   }
+  ]
+ },
+ "duck 2b: list with label_icon_color alone tints the inherited icon": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "label": "mdi:star",
+    "label_icon_color": "red",
+    "accent_color": "#f00"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a",
+    "label_icon_color": "blue"
+   }
+  ]
+ },
+ "duck 2c: linked calendar with text_scale; list lane naming a calendar": {
+  "lanes": true,
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "text_scale": 1.2,
+    "lane": "Kids"
+   },
+   {
+    "entity": "calendar.b"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a"
+   },
+   {
+    "entity": "todo.b",
+    "lane": "calendar.b"
+   }
+  ]
+ },
+ "duck 3a: two colors on one calendar, hidden_by_default on the first": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "accent_color": "#f00",
+    "hidden_by_default": true,
+    "allowlist": "x"
+   },
+   {
+    "entity": "calendar.a",
+    "accent_color": "#00f",
+    "blocklist": "x"
+   }
+  ]
+ },
+ "duck 3b: calendar left out of the filter, its linked list keeps a chip": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "show_in_legend": false,
+    "accent_color": "#f00"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a",
+    "name": "A list"
+   }
+  ]
+ },
+ "duck 4a: v7.2 identity with a look; its calendars keep private, conditions, title color": {
+  "identities": [
+   {
+    "id": "ben",
+    "kind": "shared",
+    "name": "Ben",
+    "color": "#3f51b5",
+    "label": "mdi:account"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "belongs_to": "ben",
+    "private": true,
+    "color": "red",
+    "visibility": [
+     {
+      "condition": "user",
+      "users": [
+       "u1"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "duck 4b: an identity id a loose calendar would mint": {
+  "identities": [
+   {
+    "id": "a",
+    "kind": "shared",
+    "name": "A",
+    "color": "#111111"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.b",
+    "belongs_to": "a"
+   },
+   {
+    "entity": "calendar.a"
+   }
+  ]
+ },
+ "duck 4c: interleaved entries of one calendar (duplicate order)": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "accent_color": "#f00",
+    "event_type": "timed"
+   },
+   "calendar.b",
+   {
+    "entity": "calendar.a",
+    "accent_color": "#00f",
+    "event_type": "all_day"
+   },
+   {
+    "entity": "calendar.a",
+    "accent_color": "#f00",
+    "show_time": false
+   }
+  ]
+ },
+ "duck 7a: v7 card holding only a source-less identity": {
+  "config_version": 7,
+  "profiles": [
+   {
+    "id": "maya",
+    "name": "Maya",
+    "avatar": "M"
+   }
+  ]
+ },
+ "RD1 duck: a v7.2 person without a Home Assistant person, split by private": {
+  "identities": [
+   {
+    "id": "maya",
+    "kind": "person",
+    "name": "Maya",
+    "color": "#ff9800",
+    "label": "M"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.maya",
+    "belongs_to": "maya"
+   },
+   {
+    "entity": "calendar.maya_diary",
+    "belongs_to": "maya",
+    "private": true
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.maya",
+    "belongs_to": "maya"
+   }
+  ]
+ },
+ "RD1 duck: an unnamed v7.2 identity, and a v7.1 lane literally named none": {
+  "lanes": true,
+  "identities": [
+   {
+    "id": "bins",
+    "kind": "shared",
+    "color": "#795548"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.paper",
+    "belongs_to": "bins"
+   },
+   {
+    "entity": "calendar.x",
+    "lane": "none"
+   }
+  ],
+  "todo_lists": [
+   "todo.loose"
+  ]
+ },
+ "RD1 duck: merge_locations over interleaved entries, lists ordered unlike calendars": {
+  "filter_duplicates": "merge_locations",
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "allowlist": "x"
+   },
+   "calendar.b",
+   {
+    "entity": "calendar.a",
+    "blocklist": "x"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.b",
+    "link_calendar": "calendar.b"
+   },
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a"
+   }
+  ]
+ },
+ "duck 7b: an old entry with an unknown show_mark: false": {
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "label": "mdi:star",
+    "show_mark": false
+   }
+  ]
+ },
+ "picture label moves to the avatar, its size with it": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "/local/anna.png",
+    "label_image_size": "24px",
+    "accent_color": "#e91e63"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   }
+  ]
+ },
+ "emoji label stays the calendar's own, beside the avatar": {
+  "entities": [
+   {
+    "entity": "calendar.trash",
+    "label": "🗑️",
+    "accent_color": "#795548",
+    "color": "var(--pink-color)",
+    "allday_expires_at": "10:00"
+   }
+  ]
+ },
+ "a calendar emoji never spreads to its sibling": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "label": "🎂"
+   },
+   {
+    "entity": "calendar.anna",
+    "blocklist": "x"
+   }
+  ]
+ },
+ "private and title color stay per entry, no split": {
+  "entities": [
+   {
+    "entity": "calendar.ben",
+    "accent_color": "#3f51b5",
+    "private": true
+   },
+   {
+    "entity": "calendar.ben",
+    "accent_color": "#3f51b5",
+    "color": "red",
+    "event_type": "all_day"
+   }
+  ]
+ },
+ "a linked list takes its calendar scale as its own": {
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "text_scale": 1.3
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "link_calendar": "calendar.anna"
+   },
+   {
+    "entity": "todo.ben"
+   }
+  ]
+ },
+ "a calendar left out of the filter keeps its linked list's chip (A6)": {
+  "toolbar": {
+   "legend": "chips"
+  },
+  "entities": [
+   {
+    "entity": "calendar.a",
+    "show_in_legend": false,
+    "accent_color": "#f00"
+   },
+   {
+    "entity": "calendar.b",
+    "hidden_by_default": true
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.a",
+    "link_calendar": "calendar.a",
+    "name": "Errands"
+   }
+  ]
+ },
+ "two entries of one calendar in two colors and lanes": {
+  "lanes": true,
+  "entities": [
+   {
+    "entity": "calendar.family",
+    "allowlist": "^Leo:",
+    "accent_color": "#43a047",
+    "lane": "Leo"
+   },
+   {
+    "entity": "calendar.family",
+    "blocklist": "^Leo:",
+    "accent_color": "#8d6e63"
+   }
+  ]
+ },
+ "a list after its calendar in YAML takes the palette it drew": {
+  "entities": [
+   "calendar.a",
+   "calendar.b"
+  ],
+  "todo_lists": [
+   "todo.loose",
+   {
+    "entity": "todo.b",
+    "link_calendar": "calendar.b"
+   }
+  ]
+ },
+ "v7.2 person with a picture of her own": {
+  "identities": [
+   {
+    "id": "anna",
+    "kind": "person",
+    "person": "person.anna",
+    "color": "#e91e63"
+   }
+  ],
+  "entities": [
+   {
+    "entity": "calendar.anna",
+    "belongs_to": "anna"
+   }
+  ],
+  "todo_lists": [
+   {
+    "entity": "todo.anna",
+    "belongs_to": "anna"
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { paletteColor } from '../src/config/identities';
+import { paletteColor } from '../src/rendering/editor/legacy-identities';
 import type * as Types from '../src/config/types';
 import * as People from '../src/rendering/editor/people';
 

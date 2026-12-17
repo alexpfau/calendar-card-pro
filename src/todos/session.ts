@@ -10,16 +10,14 @@
 import { limitedGate, rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
-import { calendarColors, linkedColor } from './colors';
+import { calendarColors } from './colors';
 import {
   type ResolvedTodos,
   listLane,
   normalizeTodoLists,
   resolveLinkColors,
-  resolveLinks,
   resolveTodos,
-  scaledFor,
-  withIdentityLooks,
+  withProfileLooks,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
 import type { ListModel } from './model';
@@ -180,20 +178,11 @@ export class Session {
     if (this.listsMemo?.from === from && this.listsMemo.config === config) return this.listsMemo;
     const warn = (message: string, about: unknown) => this.kit.Logger.warn(message, about);
     const ids = this.host.setup().lists;
-    // A link is read against the card's own calendars; the overlay's lists come from its opener as
-    // the opener read them, link and all, but at the scale of the calendars it draws itself.
+    // Each list draws the look its profile gives it; the overlay's lists come from its opener as
+    // the opener read them, its own profiles giving them their look there.
     const lists = (
-      (frame?.lists &&
-        withIdentityLooks(scaledFor(frame.lists, config.entities), config._identities?.lists)) ??
-      withIdentityLooks(
-        resolveLinks(
-          normalizeTodoLists(config.todo_lists, warn),
-          config.entities,
-          warn,
-          config.accent_color,
-        ),
-        config._identities?.lists,
-      )
+      (frame?.lists && withProfileLooks([...frame.lists], config._profiles?.lists)) ??
+      withProfileLooks(normalizeTodoLists(config.todo_lists, warn), config._profiles?.lists)
     ).filter((list) => ids.includes(list.entity));
     // The overlay receives the opener's raw settings in its config even before the opener
     // can hand over the resolved block (spec §3.9).
@@ -302,53 +291,18 @@ export class Session {
     const painted = colorOf ? lists.map((list) => resolveLinkColors(list, colorOf)) : lists;
     const model = buildModel({
       lists: painted,
-      palette: this.palette(painted, registry),
+
       todos: this.todos(),
       consumer: this.consumer,
       hass,
       now,
-      // As written, under identities too, so putting a calendar under one never recolors a list
-      // (rule P, `config/identities.ts`).
-      calendarColors: calendarColors(
-        config._identities ? { ...config, entities: config._identities.entities } : config,
-      ),
+      calendarColors: calendarColors(config),
       mixes: this.kit.supportsColorMix(),
       registry,
       roster,
     });
     this.built = { key, model };
     return model;
-  }
-
-  /**
-   * Each list's own color for the palette on a card with identities: its link read off the
-   * calendars as written, so an identity's look never moves another list's palette color (rule P).
-   * Undefined on every other card, and in the full-size overlay, whose lists are its opener's.
-   *
-   * @param lists - The lists the model draws, colors resolved
-   * @param registry - Each entity's color in Home Assistant's registry
-   * @returns Each list's color for the palette, or undefined
-   */
-  private palette(
-    lists: ReadonlyArray<ResolvedTodoList>,
-    registry: ReadonlyMap<string, string>,
-  ): Array<string | undefined> | undefined {
-    const config = this.host.config();
-    const written = config._identities?.entities;
-    if (written === undefined || this.host.frame()?.lists) return undefined;
-    const colorOf = this.host.templateColor;
-    const links = new Map(
-      resolveLinks(
-        normalizeTodoLists(config.todo_lists),
-        written,
-        undefined,
-        config.accent_color,
-      ).map((list) => [
-        list.entity,
-        colorOf ? resolveLinkColors(list, colorOf).linked : list.linked,
-      ]),
-    );
-    return lists.map((list) => list.color ?? linkedColor(links.get(list.entity), registry));
   }
 
   /**

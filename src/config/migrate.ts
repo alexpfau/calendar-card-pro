@@ -1,0 +1,968 @@
+/**
+ * The upgrade into profiles (backlog item 821, `config_version: 7`): one pure function the card
+ * runs in memory on every load and the editor runs on opening a card, so the two never disagree.
+ *
+ * {@link migrate} reads every older shape by its shape, forever: v7.1's `entities` and
+ * `todo_lists` (with `link_calendar`), v7.2's flat `identities` with `belongs_to`, and either
+ * beside a `profiles:` list (mixed, appended after it). A card already in the profile shape passes
+ * through, stamped 7 where it writes no version; a newer version passes through untouched.
+ *
+ * The rules, so nothing drawn changes beyond what the upgrade names, and nobody sees more:
+ *
+ * - **Units, not entries.** A calendar's entries together with the lists linked to it become one
+ *   profile; a list linked to nothing becomes one of its own (`lane: false`, so its to-dos keep
+ *   the day's row); a v7.2 identity with its members becomes one, in place of its first member.
+ *   Calendars first, in order of first occurrence, then lists linked to nothing; v7.2 identities
+ *   nothing belongs to lead, as their chips did.
+ * - **Hoist what a piece agrees on**, as the old card resolved each source: a linked list takes
+ *   its calendar's first entry's color, lane and Who Sees It (visible unless every entry of its
+ *   calendar is hidden).
+ * - **Split, never merge,** by contiguous runs, where sources of one unit disagree on what a
+ *   profile holds alone: Who Sees It, the lane, the chip's switches, or a color one source has and
+ *   another lacks. Each piece keeps the unit's look and lane. `private`, the title color and the
+ *   text scale are a calendar's own now, so they split nothing; a linked list's scale becomes its
+ *   own `text_scale`.
+ * - **Labels.** A picture or `person.*` every source of a piece draws becomes the profile's
+ *   avatar. An icon or emoji every source draws becomes the avatar too, and stays each child's own
+ *   label with `show_avatar: false`, so its events look as before. Text never moves. Every child
+ *   whose titles drew no avatar before gets `show_avatar: false`, since a profile always has one.
+ * - **Ids** come from the first source's object id (`calendar.demo_anna` → `demo_anna`), every id
+ *   already on the card reserved first; v7.2 identities keep theirs. Names are written only for a
+ *   split piece and a v7.2 identity that showed its id; the rest keep reading Home Assistant's.
+ * - **Carried as written:** every card-wide key and block, `overlay:` included, and unknown keys
+ *   on a source (a leftover beta `group:` stays inert). Dropped, and listed in the receipt: what
+ *   drew nothing (a `belongs_to` naming no identity, a `link_calendar` naming no calendar on the
+ *   card, a repeated list, a later entry's chip switch), and an unknown key the new shape would
+ *   read.
+ *
+ * Pure: no hass, no clock, no storage. Deterministic and idempotent. DOM-free and Day.js-free, so
+ * the card and the editor share it.
+ */
+
+import { PROFILE_ID, flattenProfiles, objectIdOf, profileKey } from './profiles';
+import { calendarColors, listColorTokens } from '../todos/colors';
+
+/** The configuration version the profile shape is. */
+export const PROFILES_CONFIG_VERSION = 7;
+
+/** What a configuration is, by its shape. */
+export type ConfigShape = 'future' | 'current' | 'mixed' | 'flat' | 'old';
+
+/** Why a value was left out. */
+export interface DroppedValue {
+  /** The calendar or list it was written on. */
+  readonly source: string;
+  readonly key: string;
+  readonly why: string;
+}
+
+/** One unit the upgrade split into several profiles, and the key that made it. */
+export interface SplitUnit {
+  /** The unit's key before: a calendar's or list's entity id, or `identity:<id>`. */
+  readonly unit: string;
+  /** The profiles it became, by id. */
+  readonly into: ReadonlyArray<string>;
+  /** The keys its sources disagreed on. */
+  readonly by: ReadonlyArray<string>;
+}
+
+/** What the upgrade did. */
+export interface MigrationReceipt {
+  /** `future` and `current` pass through; `upgraded` read an older shape. */
+  readonly kind: 'future' | 'current' | 'stamped' | 'upgraded';
+  /** The units split, each named. */
+  readonly splits: ReadonlyArray<SplitUnit>;
+  /** What was left out, and why. */
+  readonly dropped: ReadonlyArray<DroppedValue>;
+  /**
+   * Each old filter key's successors (backlog item 821, device memory): a calendar's or list's
+   * entity id, or `identity:<id>`, to the `profile:<id>` keys now holding what it held.
+   */
+  readonly successors: Readonly<Record<string, ReadonlyArray<string>>>;
+  /** Lists whose order changed, as the tree orders them now. */
+  readonly listOrder?: {
+    readonly before: ReadonlyArray<string>;
+    readonly after: ReadonlyArray<string>;
+  };
+}
+
+/** The result of {@link migrate}. */
+export interface Migration {
+  /** The configuration in the profile shape, or the input itself where nothing changes. */
+  readonly config: Readonly<Record<string, unknown>>;
+  readonly receipt: MigrationReceipt;
+}
+
+type Block = Record<string, unknown>;
+
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+const isBlock = (value: unknown): value is Block =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const clone = <T>(value: T): T =>
+  value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+const same = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** A label as parts: a string one, a list its non-empty strings. */
+const partsOf = (label: unknown): string[] =>
+  typeof label === 'string'
+    ? label === ''
+      ? []
+      : [label]
+    : Array.isArray(label)
+      ? label.filter((part): part is string => typeof part === 'string' && part !== '')
+      : [];
+
+/** Viewer conditions as the card reads them: a list, one condition a list of one, none empty. */
+const conditions = (value: unknown): unknown[] | undefined =>
+  value === undefined || value === null
+    ? undefined
+    : Array.isArray(value)
+      ? value.length
+        ? value
+        : undefined
+      : [value];
+
+const scaleOf = (value: unknown): number | undefined => {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) && number > 0 && number !== 1
+    ? number
+    : undefined;
+};
+
+const PICTURE = /^(\/|https?:\/\/|data:image\/)/i;
+const PERSON = /^person\.[a-z0-9_]+$/;
+const ICON = /^[a-z][a-z0-9-]*:[a-z0-9-]+$/;
+const PICTOGRAPH = /\p{Extended_Pictographic}/u;
+
+/** How a label part would draw as an avatar: a picture, an icon or emoji, or not at all. */
+function avatarKind(part: string, type: unknown): 'picture' | 'glyph' | undefined {
+  if (type === 'text' || type === 'none' || type === 'tag') return undefined;
+  if (PICTURE.test(part) || PERSON.test(part)) return type === 'icon' ? undefined : 'picture';
+  if (type === 'image') return undefined;
+  if (ICON.test(part) || part === 'home-assistant') return 'glyph';
+  return PICTOGRAPH.test(part) && [...part].length <= 4 ? 'glyph' : undefined;
+}
+
+/** Calendar-entry keys a profile holds in the new shape. */
+const ENTRY_PROFILE_KEYS = ['lane', 'visibility', 'show_in_legend', 'hidden_by_default'];
+/** Calendar-entry keys renamed on a calendar child. */
+const ENTRY_RENAMED = ['accent_color', 'color'];
+/** Calendar-entry keys that only point at structure. */
+const ENTRY_STRUCTURE = ['entity', 'belongs_to', '_ownerId', '_lookFrom'];
+/** Label keys, which the label rule moves or keeps. */
+const LABEL_KEYS = ['label', 'label_type', 'label_icon_color', 'label_image_size'];
+/** List keys the profile holds, or that only point at structure. */
+const LIST_HANDLED = [
+  'entity',
+  'color',
+  'lane',
+  'visibility',
+  'link_calendar',
+  'belongs_to',
+  'label',
+  'label_type',
+  'label_icon_color',
+];
+/**
+ * Keys the profile shape reads that an older source never did: written on one there, they would
+ * wake up, so they are dropped rather than carried.
+ */
+const NEW_KEYS: ReadonlySet<string> = new Set([
+  'show_avatar',
+  'event_color',
+  'avatar',
+  'avatar_size',
+  'calendars',
+  'todo_lists',
+  'person',
+  'text_scale_list',
+]);
+/** List keys the profile shape reads on a list that v7.1 did not: `text_scale` and `show_avatar`. */
+const NEW_LIST_KEYS: ReadonlySet<string> = new Set([...NEW_KEYS, 'text_scale']);
+
+/**
+ * Which shape a configuration is.
+ *
+ * @param raw - The configuration as written
+ * @returns Its shape
+ */
+export function shapeOf(raw: Readonly<Block>): ConfigShape {
+  const version = raw.config_version;
+  // As `config/config.ts` › `configVersionState` reads a version: a whole number above 7.
+  if (Number.isInteger(version) && (version as number) > PROFILES_CONFIG_VERSION) return 'future';
+  const old = raw.entities !== undefined || raw.todo_lists !== undefined;
+  const flat = Array.isArray(raw.identities) && raw.identities.some(isBlock);
+  const nested = Array.isArray(raw.profiles) || version === PROFILES_CONFIG_VERSION;
+  if (nested) return old || flat ? 'mixed' : 'current';
+  if (flat) return 'flat';
+  return old ? 'old' : 'current';
+}
+
+/** One calendar entry or list the old shape holds. */
+interface Source {
+  readonly kind: 'entry' | 'list';
+  readonly block: Block & { entity: string };
+  /** A list's linked calendar, where the card holds it. */
+  readonly linked?: string;
+  /** That calendar's first entry. */
+  readonly firstEntry?: Block & { entity: string };
+}
+
+/** What a source draws, in the terms a profile holds. */
+interface Resolved {
+  readonly color?: string;
+  /** A lane's name, `@<calendar>` for a calendar's own lane, or `false` for none. */
+  readonly lane: string | false;
+  readonly visibility?: unknown[];
+  readonly show_in_legend?: boolean;
+  readonly hidden_by_default?: boolean;
+}
+
+/** A unit: what one chip held. */
+interface Unit {
+  readonly key: string;
+  readonly kind: 'calendar' | 'list' | 'written';
+  readonly calendar?: string;
+  readonly flat?: Block & { id: string };
+  readonly sources: Source[];
+}
+
+/**
+ * The configuration in the profile shape (`config_version: 7`), and what the upgrade did.
+ *
+ * @param raw - The configuration as written
+ * @returns The migration
+ */
+export function migrate(raw: Readonly<Record<string, unknown>>): Migration {
+  return migrateWith(raw, []);
+}
+
+/**
+ * {@link migrate}, with ids taken elsewhere reserved before any is minted.
+ *
+ * @param raw - The configuration as written
+ * @param reserved - Ids no new profile may take
+ * @returns The migration
+ */
+function migrateWith(
+  raw: Readonly<Record<string, unknown>>,
+  reserved: Iterable<string>,
+): Migration {
+  const shape = shapeOf(raw);
+  const empty = { splits: [], dropped: [], successors: {} };
+  if (shape === 'future') return { config: raw, receipt: { kind: 'future', ...empty } };
+  if (shape === 'current') {
+    return raw.config_version === PROFILES_CONFIG_VERSION
+      ? { config: raw, receipt: { kind: 'current', ...empty } }
+      : {
+          config: { ...raw, config_version: PROFILES_CONFIG_VERSION },
+          receipt: { kind: 'stamped', ...empty },
+        };
+  }
+
+  const dropped: DroppedValue[] = [];
+  const splits: SplitUnit[] = [];
+  const successors: Record<string, string[]> = {};
+  const cardAccent = text(raw.accent_color);
+
+  // ---- the sources ----------------------------------------------------------------------------
+  const entries = (Array.isArray(raw.entities) ? raw.entities : [])
+    .map((entry: unknown) =>
+      typeof entry === 'string'
+        ? text(entry) && { entity: entry.trim() }
+        : isBlock(entry) && text(entry.entity)
+          ? { ...entry, entity: text(entry.entity)! }
+          : undefined,
+    )
+    .filter((entry): entry is Block & { entity: string } => !!entry);
+  const listsWritten =
+    typeof raw.todo_lists === 'string'
+      ? [raw.todo_lists]
+      : Array.isArray(raw.todo_lists)
+        ? raw.todo_lists
+        : [];
+  const lists: Array<Block & { entity: string }> = [];
+  for (const item of listsWritten as unknown[]) {
+    const block =
+      typeof item === 'string'
+        ? { entity: item.trim() }
+        : isBlock(item) && text(item.entity)
+          ? { ...item, entity: text(item.entity)! }
+          : undefined;
+    if (!block || !/^todo\.[^\s]+$/.test(block.entity)) continue;
+    if (lists.some((list) => list.entity === block.entity)) {
+      for (const key of Object.keys(block))
+        if (key !== 'entity')
+          dropped.push({ source: block.entity, key, why: 'a repeated list: only the first drew' });
+      continue;
+    }
+    lists.push(block);
+  }
+  const kept: Block[] = Array.isArray(raw.profiles)
+    ? (raw.profiles as unknown[]).filter(isBlock).map((each) => clone(each))
+    : [];
+  const flat = new Map<string, Block & { id: string }>();
+  if (Array.isArray(raw.identities)) {
+    for (const item of raw.identities as unknown[]) {
+      const id = isBlock(item) ? text(item.id) : undefined;
+      if (id && PROFILE_ID.test(id) && !flat.has(id)) flat.set(id, { ...(item as Block), id });
+    }
+  }
+  const owner = (block: Block) => {
+    const id = text(block.belongs_to);
+    return id !== undefined && flat.has(id) ? id : undefined;
+  };
+  for (const source of [...entries, ...lists]) {
+    if (source.belongs_to !== undefined && !owner(source)) {
+      dropped.push({
+        source: source.entity,
+        key: 'belongs_to',
+        why: 'names no identity on the card',
+      });
+    }
+  }
+
+  // ---- units ------------------------------------------------------------------------------------
+  const units: Unit[] = [];
+  const unitOf = new Map<string, Unit>();
+  const unit = (key: string, init: Omit<Unit, 'key' | 'sources'>) => {
+    let found = unitOf.get(key);
+    if (!found) {
+      found = { key, ...init, sources: [] };
+      unitOf.set(key, found);
+      units.push(found);
+    }
+    return found;
+  };
+  for (const entry of entries) {
+    const id = owner(entry);
+    const target = id
+      ? unit(`identity:${id}`, { kind: 'written', flat: flat.get(id) })
+      : unit(entry.entity, { kind: 'calendar', calendar: entry.entity });
+    target.sources.push({ kind: 'entry', block: entry });
+  }
+  const firstEntryOf = (calendar: string) => entries.find((entry) => entry.entity === calendar);
+  for (const list of lists) {
+    const id = owner(list);
+    const link = text(list.link_calendar);
+    const linked = link && firstEntryOf(link) ? link : undefined;
+    if (list.link_calendar !== undefined && !linked) {
+      dropped.push({
+        source: list.entity,
+        key: 'link_calendar',
+        why: 'names a calendar the card does not show',
+      });
+    }
+    let target: Unit;
+    if (id) target = unit(`identity:${id}`, { kind: 'written', flat: flat.get(id) });
+    else if (linked) {
+      // Rule T: a linked list follows its calendar into an identity only where every entry of
+      // that calendar is under that one identity.
+      const owners = [
+        ...new Set(entries.filter((entry) => entry.entity === linked).map((each) => owner(each))),
+      ];
+      target =
+        owners.length === 1 && owners[0] !== undefined
+          ? unit(`identity:${owners[0]}`, { kind: 'written', flat: flat.get(owners[0]) })
+          : (unitOf.get(linked) ?? unit(list.entity, { kind: 'list' }));
+    } else target = unit(list.entity, { kind: 'list' });
+    target.sources.push({
+      kind: 'list',
+      block: list,
+      linked,
+      firstEntry: linked ? firstEntryOf(linked) : undefined,
+    });
+  }
+  // Calendars before list-only units, each in its order of appearance.
+  units.sort((a, b) => Number(a.kind === 'list') - Number(b.kind === 'list'));
+
+  // ---- ids: every id already on the card is reserved before any is minted -------------------
+  const used = new Set<string>([
+    ...reserved,
+    ...kept.map((each) => text(each.id)).filter((id): id is string => !!id),
+    ...flat.keys(),
+  ]);
+  const mint = (base: string) => {
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
+    used.add(id);
+    return id;
+  };
+
+  const resolve = (source: Source): Resolved => {
+    const block = source.block;
+    if (source.kind === 'entry') {
+      return {
+        color: text(block.accent_color),
+        lane: text(block.lane) ?? `@${block.entity}`,
+        visibility: conditions(block.visibility),
+      };
+    }
+    const first = source.firstEntry;
+    let visibility = conditions(block.visibility);
+    if (!visibility && source.linked) {
+      const each = entries
+        .filter((entry) => entry.entity === source.linked)
+        .map((entry) => conditions(entry.visibility));
+      visibility = each.some((one) => one === undefined)
+        ? undefined
+        : each.every((one) => same(one, each[0]))
+          ? each[0]
+          : [
+              {
+                condition: 'or',
+                conditions: each.map((one) => ({ condition: 'and', conditions: one })),
+              },
+            ];
+    }
+    // A list's lane names a lane, or a calendar meaning the lane that calendar draws in.
+    let lane: string | false | undefined = text(block.lane);
+    if (lane && /^calendar\./.test(lane)) {
+      const named = entries.find((entry) => text(entry.lane) === lane);
+      const calendar = firstEntryOf(lane);
+      lane = named ? lane : calendar ? (text(calendar.lane) ?? `@${lane}`) : undefined;
+    }
+    if (!lane && first) lane = text(first.lane) ?? `@${first.entity}`;
+    const color =
+      text(block.color) ??
+      (first ? text(first.accent_color) : undefined) ??
+      (first && cardAccent === 'home-assistant' ? 'home-assistant' : undefined);
+    return { color, lane: lane ?? false, visibility };
+  };
+
+  const out: Block[] = [];
+  // A v7.2 identity nothing belongs to (a café's staff) leads, as its chip did.
+  for (const identity of flat.values()) {
+    if (!unitOf.has(`identity:${identity.id}`)) {
+      out.push(writtenProfile(identity));
+      successors[`identity:${identity.id}`] = [profileKey(identity.id)];
+    }
+  }
+
+  for (const each of units) {
+    const sources = each.sources;
+    const look = each.kind === 'written' && hasLook(each.flat!);
+    // The chip's switches, from the unit's first entry that sets each, as the filter read them.
+    const flagOf = (key: string) =>
+      sources
+        .filter((source) => source.kind === 'entry')
+        .map((source) => source.block[key])
+        .find((value) => typeof value === 'boolean') as boolean | undefined;
+    const flags = {
+      show_in_legend:
+        each.kind === 'written' ? bool(each.flat!.show_in_legend) : flagOf('show_in_legend'),
+      hidden_by_default:
+        each.kind === 'written' ? bool(each.flat!.hidden_by_default) : flagOf('hidden_by_default'),
+    };
+    for (const source of sources) {
+      if (source.kind !== 'entry' || each.kind === 'written') continue;
+      for (const key of ['show_in_legend', 'hidden_by_default'] as const) {
+        const value = source.block[key];
+        if (typeof value === 'boolean' && value !== flags[key]) {
+          dropped.push({
+            source: source.block.entity,
+            key,
+            why: 'a later entry’s switch: the first decided',
+          });
+        }
+      }
+    }
+
+    // ---- split by contiguous runs ------------------------------------------------------------
+    interface Piece {
+      readonly sources: Source[];
+      readonly sig: Resolved;
+      entries: number;
+    }
+    const pieces: Piece[] = [];
+    const sigOf = (source: Source): Resolved => {
+      const resolved = resolve(source);
+      return look
+        ? { lane: false, visibility: resolved.visibility }
+        : { ...resolved, color: resolved.color };
+    };
+    // Whether a source can sit in a piece: the profile holds one lane, one Who Sees It, one chip
+    // and one color it can give every child that writes none. A child with a color the profile
+    // lacks keeps its own; one lacking the profile's color cannot say so, so it splits.
+    const fits = (piece: Piece, sig: Resolved) =>
+      same(piece.sig.lane, sig.lane) &&
+      same(piece.sig.visibility, sig.visibility) &&
+      (look || piece.sig.color === undefined || sig.color !== undefined);
+    for (const source of sources) {
+      const sig = sigOf(source);
+      let piece: Piece | undefined;
+      if (source.kind === 'entry') {
+        const last = pieces[pieces.length - 1];
+        piece = last && last.entries > 0 && fits(last, sig) ? last : undefined;
+      } else {
+        // A linked list joins its calendar's first entry's piece where it resolves alike and the
+        // calendar draws a chip; a list left out of the filter with its calendar keeps its own
+        // chip, so it splits off (A6). A list a v7.2 identity holds, or one linked to nothing,
+        // joins the first piece it resolves alike with.
+        const head = source.firstEntry
+          ? pieces.find((one) => one.sources.some((s) => s.block === source.firstEntry))
+          : pieces.find((one) => fits(one, sig));
+        const leftOut = each.kind !== 'written' && flags.show_in_legend === false;
+        piece = head && fits(head, sig) && !leftOut ? head : undefined;
+      }
+      if (!piece) {
+        piece = { sources: [], sig, entries: 0 };
+        pieces.push(piece);
+      }
+      piece.sources.push(source);
+      if (source.kind === 'entry') piece.entries++;
+    }
+
+    const ids: string[] = [];
+    pieces.forEach((piece, n) => {
+      const profile = buildProfile(each, piece, n, flags, look, mint, dropped, resolve);
+      ids.push(profile.id as string);
+      out.push(profile);
+    });
+    successors[each.key] = ids.map((id) => profileKey(id));
+    if (pieces.length > 1) {
+      // A child keeps a color of its own, so color splits only where one piece has none.
+      const by = (['color', 'lane', 'visibility'] as const).filter((key) =>
+        key === 'color'
+          ? pieces.some((piece) => piece.sig.color === undefined) &&
+            pieces.some((piece) => piece.sig.color !== undefined)
+          : pieces.some((piece) => !same(piece.sig[key], pieces[0].sig[key])),
+      );
+      if (flags.show_in_legend === false && pieces.some((piece) => piece.entries === 0)) {
+        by.push('show_in_legend' as never);
+      }
+      splits.push({ unit: each.key, into: ids, by });
+    }
+  }
+
+  // ---- lanes ------------------------------------------------------------------------------------
+  // A lane's name equal to an id would join that profile's lane: it takes a suffix instead.
+  const all = [...kept, ...out];
+  const ids = new Set(all.map((profile) => text(profile.id)).filter(Boolean));
+  for (const profile of out) {
+    const lane = profile.lane;
+    if (typeof lane === 'string' && !lane.startsWith('@') && ids.has(lane)) {
+      profile.lane = `${lane} (lane)`;
+    }
+  }
+  // `@calendar.x` is the lane a calendar drew in under its own entity id: the first profile
+  // holding its entries in it draws it as its own lane, and every other source in it shares that
+  // profile's lane by naming it.
+  const holds = (profile: Block, calendar: string) =>
+    ((profile.calendars as unknown[] | undefined) ?? []).some(
+      (child) => (typeof child === 'string' ? child : (child as Block).entity) === calendar,
+    );
+  const ownerOf = new Map<string, Block>();
+  for (const profile of out) {
+    const lane = profile.lane;
+    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
+    const calendar = lane.slice(1);
+    if (!ownerOf.has(calendar) && holds(profile, calendar)) ownerOf.set(calendar, profile);
+  }
+  for (const profile of out) {
+    const lane = profile.lane;
+    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
+    const calendar = lane.slice(1);
+    const owner = ownerOf.get(calendar) ?? out.find((each) => holds(each, calendar));
+    if (owner === undefined || owner === profile) delete profile.lane;
+    else profile.lane = owner.id;
+  }
+
+  const config: Block = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!['entities', 'todo_lists', 'identities', 'profiles', 'config_version'].includes(key)) {
+      config[key] = clone(value);
+    }
+  }
+  config.config_version = PROFILES_CONFIG_VERSION;
+  config.profiles = all;
+  keepListPalette(raw, entries, lists, out, cardAccent);
+  const before = lists.map((list) => list.entity);
+  const after = out.flatMap((profile) =>
+    ((profile.todo_lists as unknown[] | undefined) ?? []).map((list) =>
+      typeof list === 'string' ? list : ((list as Block).entity as string),
+    ),
+  );
+  return {
+    config,
+    receipt: {
+      kind: 'upgraded',
+      splits,
+      dropped,
+      successors,
+      ...(!same(before, after) && { listOrder: { before, after } }),
+    },
+  };
+}
+
+const bool = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+
+/** Whether a v7.2 identity gave its sources a look: a person always, a shared space with one. */
+function hasLook(identity: Block): boolean {
+  return (
+    identity.kind === 'person' || text(identity.color) !== undefined || identity.label !== undefined
+  );
+}
+
+/** A v7.2 identity as a profile, without its children. */
+function writtenProfile(identity: Block & { id: string }): Block {
+  const profile: Block = { id: identity.id };
+  if (text(identity.name)) profile.name = text(identity.name);
+  const person = text(identity.person);
+  if (person && PERSON.test(person)) profile.person = person;
+  if (text(identity.color)) profile.color = text(identity.color);
+  else if (hasLook(identity)) profile.color = paletteOf(identity.id);
+  const label = identity.label;
+  if (label === 'none' || identity.label_type === 'none') profile.avatar = 'none';
+  else if (typeof label === 'string' && label !== '') profile.avatar = label;
+  if (text(identity.label_image_size) || typeof identity.label_image_size === 'number') {
+    profile.avatar_size = identity.label_image_size;
+  }
+  if (typeof identity.show_in_legend === 'boolean')
+    profile.show_in_legend = identity.show_in_legend;
+  if (typeof identity.hidden_by_default === 'boolean') {
+    profile.hidden_by_default = identity.hidden_by_default;
+  }
+  // An identity with neither name nor person showed its id; a profile would show a child's name.
+  if (!profile.name && !profile.person) profile.name = identity.id;
+  return profile;
+}
+
+/**
+ * The palette color v7.2 gave an identity with a look and no `color`, by its id
+ * (`config/identities.ts` › `paletteColor` at v7.2), written so the upgrade keeps it.
+ */
+function paletteOf(id: string): string {
+  const palette = [
+    'red',
+    'pink',
+    'purple',
+    'deep-purple',
+    'indigo',
+    'blue',
+    'light-blue',
+    'cyan',
+    'teal',
+    'green',
+    'light-green',
+    'amber',
+    'orange',
+    'deep-orange',
+    'brown',
+    'blue-grey',
+  ];
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
+  return `var(--${palette[hash % palette.length]}-color)`;
+}
+
+/** The label a source draws ahead of titles, as `todos/config.ts` › `listLabel` read a list's. */
+function drawnLabel(source: Source): Block {
+  const block = source.block;
+  const pick = (from: Block, iconColor?: unknown) => ({
+    parts: partsOf(from.label),
+    ...(from.label_type !== undefined && { label_type: from.label_type }),
+    ...(text(iconColor ?? from.label_icon_color) && {
+      label_icon_color: text(iconColor ?? from.label_icon_color),
+    }),
+    ...(source.kind === 'entry' &&
+      from.label_image_size !== undefined && { label_image_size: from.label_image_size }),
+    ...(Array.isArray(from.label) && { list: true }),
+  });
+  if (source.kind === 'entry') return pick(block);
+  if (block.label !== undefined) return pick(block);
+  const first = source.firstEntry;
+  if (block.label_type !== undefined || !first || first.label === undefined) return { parts: [] };
+  return {
+    parts: partsOf(first.label),
+    ...(first.label_type !== undefined && { label_type: first.label_type }),
+    ...(text(block.label_icon_color ?? first.label_icon_color) && {
+      label_icon_color: text(block.label_icon_color ?? first.label_icon_color),
+    }),
+    ...(Array.isArray(first.label) && { list: true }),
+  };
+}
+
+/** Writes a drawn label as a child's own. */
+function writeLabel(child: Block, label: Block, sizes: boolean): void {
+  const parts = label.parts as string[];
+  if (parts.length === 0) return;
+  child.label = parts.length === 1 && !label.list ? parts[0] : parts;
+  if (label.label_type !== undefined) child.label_type = label.label_type;
+  if (label.label_icon_color !== undefined) child.label_icon_color = label.label_icon_color;
+  if (sizes && label.label_image_size !== undefined)
+    child.label_image_size = label.label_image_size;
+}
+
+function buildProfile(
+  each: Unit,
+  piece: { readonly sources: Source[]; readonly sig: Resolved; entries: number },
+  n: number,
+  flags: { show_in_legend?: boolean; hidden_by_default?: boolean },
+  look: boolean,
+  mint: (base: string) => string,
+  dropped: DroppedValue[],
+  resolve: (source: Source) => Resolved,
+): Block {
+  const sources = piece.sources;
+  const entries = sources.filter((source) => source.kind === 'entry');
+  const lists = sources.filter((source) => source.kind === 'list');
+  let profile: Block;
+  if (each.kind === 'written') {
+    const written = writtenProfile(each.flat!);
+    if (n === 0) profile = written;
+    else {
+      const { id, name, ...rest } = written;
+      profile = { id: mint(id as string), name: `${(name as string) ?? id} · ${n + 1}`, ...rest };
+      if (look) profile.lane = id;
+    }
+  } else {
+    profile = { id: mint(objectIdOf(sources[0].block.entity)) };
+    if (n > 0) {
+      // A piece of a split is named after what tells it apart: a list split off its calendar's
+      // chip after the list, as its own chip read; another after its calendar's name and number.
+      const list = entries.length === 0 ? lists[0] : undefined;
+      const base = text(each.sources[0].block.name);
+      const lane = typeof piece.sig.lane === 'string' && !piece.sig.lane.startsWith('@');
+      const name = list
+        ? text(list.block.name)
+        : lane
+          ? (piece.sig.lane as string)
+          : base
+            ? `${base} · ${n + 1}`
+            : undefined;
+      if (name) profile.name = name;
+    }
+    if (flags.show_in_legend !== undefined) profile.show_in_legend = flags.show_in_legend;
+    if (flags.hidden_by_default !== undefined) profile.hidden_by_default = flags.hidden_by_default;
+    // A list split off a calendar left out of the filter keeps the chip it had.
+    if (entries.length === 0 && lists.some((list) => list.linked)) delete profile.show_in_legend;
+  }
+
+  const resolved = sources.map(resolve);
+  const sig = piece.sig;
+  if (!look) {
+    if (sig.color !== undefined) profile.color = sig.color;
+    // A calendar's own lane (`@calendar.x`) is settled once every piece is built.
+    profile.lane = sig.lane;
+  }
+  if (sig.visibility !== undefined) profile.visibility = clone(sig.visibility);
+
+  // ---- the avatar ----------------------------------------------------------------------------
+  const labels = look ? [] : sources.map(drawnLabel);
+  const first = labels[0];
+  // A list draws its label at text height whatever a calendar's picture height says, so the
+  // height is compared among calendars alone.
+  const sized = labels.filter((_, at) => sources[at].kind === 'entry');
+  const shape = ({ label_image_size: _, ...rest }: Block) => rest;
+  const agreed =
+    first !== undefined &&
+    labels.every((label) => same(shape(label), shape(first))) &&
+    sized.every((label) => same(label.label_image_size, sized[0].label_image_size)) &&
+    (first.parts as string[]).length === 1 &&
+    !first.list
+      ? avatarKind((first.parts as string[])[0], first.label_type)
+      : undefined;
+  if (agreed !== undefined) {
+    profile.avatar = (first.parts as string[])[0];
+    const size = sized[0]?.label_image_size;
+    if (agreed === 'picture' && size !== undefined) profile.avatar_size = size;
+  }
+
+  const carry = (
+    from: Block,
+    to: Block,
+    handled: ReadonlyArray<string>,
+    fresh: ReadonlySet<string>,
+  ) => {
+    for (const key of Object.keys(from)) {
+      if (handled.includes(key)) continue;
+      if (fresh.has(key)) {
+        dropped.push({
+          source: from.entity as string,
+          key,
+          why: 'a key the profile shape would read',
+        });
+        continue;
+      }
+      to[key] = clone(from[key]);
+    }
+  };
+
+  const calendars = entries.map((source, index) => {
+    const block = source.block;
+    const child: Block = { entity: block.entity };
+    if (!look && resolved[sources.indexOf(source)].color !== profile.color) {
+      child.color = resolved[sources.indexOf(source)].color;
+    }
+    if (text(block.color)) child.event_color = text(block.color);
+    if (look) {
+      for (const key of [
+        'label',
+        'label_type',
+        'label_icon_color',
+        'label_image_size',
+        'accent_color',
+        'lane',
+      ])
+        if (block[key] !== undefined)
+          dropped.push({
+            source: block.entity,
+            key,
+            why: 'rested under a v7.2 identity with a look',
+          });
+    } else {
+      // Pictures move to the avatar alone, their height with them; an icon or emoji stays as the
+      // calendar's own label too. A label key written with no label drew nothing, and is kept.
+      if (agreed !== 'picture') {
+        writeLabel(child, labels[sources.indexOf(source)], true);
+        for (const key of LABEL_KEYS)
+          if (block[key] !== undefined) child[key] ??= clone(block[key]);
+        child.show_avatar = false;
+      } else if (block.label_icon_color !== undefined) {
+        child.label_icon_color = clone(block.label_icon_color);
+      }
+    }
+    carry(
+      block,
+      child,
+      [...ENTRY_PROFILE_KEYS, ...ENTRY_RENAMED, ...ENTRY_STRUCTURE, ...LABEL_KEYS],
+      NEW_KEYS,
+    );
+    void index;
+    return Object.keys(child).length === 1 ? block.entity : child;
+  });
+
+  const todoLists = lists.map((source) => {
+    const block = source.block;
+    const child: Block = { entity: block.entity };
+    if (text(block.name)) child.name = text(block.name);
+    const color = resolved[sources.indexOf(source)].color;
+    if (!look && color !== profile.color && color !== undefined) child.color = color;
+    // A linked calendar's scale reached the list's to-dos on calendar days; it is the list's own now.
+    const scale = source.firstEntry ? scaleOf(source.firstEntry.text_scale) : undefined;
+    if (scale !== undefined) child.text_scale = scale;
+    if (!look) {
+      if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], false);
+      if (agreed !== 'picture') child.show_avatar = false;
+    }
+    carry(block, child, LIST_HANDLED, NEW_LIST_KEYS);
+    return Object.keys(child).length === 1 ? block.entity : child;
+  });
+  if (calendars.length) profile.calendars = calendars;
+  if (todoLists.length) profile.todo_lists = todoLists;
+  return profile;
+}
+
+/**
+ * The profiles a full-size card draws where its `overlay:` block writes `entities` (A5): no new
+ * overlay syntax, so an `overlay.entities` item still replaces its calendar's entry whole, as it
+ * always did, and is matched to the card's tree by entity id, under the profile holding the card's
+ * first entry for that id, so it draws in that profile's chip, color and lane. An item naming a
+ * calendar the card lacks becomes a profile of its own, as an older card's would. A profile none
+ * of whose calendars the block names draws none there and keeps its lists. A linked list no longer
+ * rescales with a calendar the block rescales: a list draws at its own `text_scale`.
+ *
+ * @param profiles - The card's `profiles`, as written in the profile shape
+ * @param entities - `overlay.entities` as written
+ * @returns The full-size card's `profiles`
+ */
+export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unknown): Block[] {
+  const tree: Array<Block & { calendars: unknown[] }> = profiles
+    .filter(isBlock)
+    .map((profile) => ({ ...profile, calendars: [] }));
+  const holder = (entity: string) =>
+    profiles.findIndex(
+      (profile) =>
+        isBlock(profile) &&
+        Array.isArray(profile.calendars) &&
+        (profile.calendars as unknown[]).some(
+          (child) =>
+            (typeof child === 'string' ? child : isBlock(child) ? child.entity : '') === entity,
+        ),
+    );
+  const loose: unknown[] = [];
+  for (const item of Array.isArray(entities) ? (entities as unknown[]) : []) {
+    const block = typeof item === 'string' ? { entity: item } : isBlock(item) ? item : undefined;
+    const entity = block ? text(block.entity) : undefined;
+    if (!block || !entity) continue;
+    const at = holder(entity);
+    if (at < 0) {
+      loose.push(item);
+      continue;
+    }
+    const child: Block = { entity, show_avatar: false };
+    for (const [key, value] of Object.entries(block)) {
+      if ([...ENTRY_PROFILE_KEYS, ...ENTRY_STRUCTURE, 'show_avatar'].includes(key)) continue;
+      if (key === 'accent_color') child.color = clone(value);
+      else if (key === 'color') child.event_color = clone(value);
+      else child[key] = clone(value);
+    }
+    tree[at].calendars.push(child);
+  }
+  const ids = tree.map((profile) => text(profile.id)).filter((id): id is string => !!id);
+  const extra = loose.length
+    ? (migrateWith({ entities: loose }, ids).config.profiles as Block[])
+    : [];
+  return [...tree, ...extra];
+}
+
+/**
+ * Writes the palette color a list drew where the upgrade would move it. A list with no color of
+ * its own, and none from its calendar, takes the next free color of the lists' palette, in list
+ * order (`todos/colors.ts`); the tree can order the lists differently, which would hand it
+ * another, so such a list is given the one it drew, by name.
+ */
+function keepListPalette(
+  raw: Readonly<Block>,
+  entries: ReadonlyArray<Block & { entity: string }>,
+  lists: ReadonlyArray<Block & { entity: string }>,
+  out: ReadonlyArray<Block>,
+  cardAccent: string | undefined,
+): void {
+  if (lists.length === 0) return;
+  const first = (calendar: unknown) =>
+    typeof calendar === 'string' ? entries.find((entry) => entry.entity === calendar) : undefined;
+  const oldOwn = lists.map((list) => {
+    const linked = first(text(list.link_calendar));
+    return (
+      text(list.color) ??
+      (linked
+        ? (text(linked.accent_color) ?? (cardAccent === 'home-assistant' ? cardAccent : undefined))
+        : undefined)
+    );
+  });
+  const was = listColorTokens(
+    oldOwn,
+    calendarColors({ accent_color: raw.accent_color, entities: entries }),
+  );
+  const drew = new Map(lists.map((list, at) => [list.entity, was[at]]));
+  const flat = flattenProfiles(out);
+  const now = listColorTokens(
+    flat.todo_lists.map(
+      (list) => text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color,
+    ),
+    calendarColors({ accent_color: raw.accent_color, entities: flat.entities }),
+  );
+  flat.todo_lists.forEach((list, at) => {
+    const token = drew.get(list.entity as string);
+    // A list drawing a color of its own or its profile's takes none from the palette.
+    const own = text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color;
+    if (token === undefined || token === now[at] || own !== undefined) return;
+    for (const profile of out) {
+      const children = profile.todo_lists as unknown[] | undefined;
+      const index = children?.findIndex(
+        (child) => (typeof child === 'string' ? child : (child as Block).entity) === list.entity,
+      );
+      if (children === undefined || index === undefined || index < 0) continue;
+      const child = children[index];
+      children[index] = {
+        ...(typeof child === 'string' ? { entity: child } : (child as Block)),
+        color: `var(--${token}-color)`,
+      };
+    }
+  });
+}

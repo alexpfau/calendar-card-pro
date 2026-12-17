@@ -1,26 +1,26 @@
 {
   "chips": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "name": "Anna",
       "color": "#e91e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "var(--primary-color, #03a9f4)",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.anna",
-    "calendar.ben"
+    "profile:anna",
+    "profile:ben"
   ],
   "lanes": [
     {
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "key": "calendar.ben",
+      "key": "profile:ben",
       "name": "Ben",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [
@@ -65,7 +65,7 @@
           null
         ]
       ],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     }

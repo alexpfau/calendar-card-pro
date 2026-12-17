@@ -174,7 +174,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
-import * as Identities from '../../config/identities';
+import * as Identities from './legacy-identities';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';

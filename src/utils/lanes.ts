@@ -18,7 +18,7 @@
  * `rendering/lanes.ts`, which only the card imports.
  */
 
-import { entryUnits } from '../config/identities';
+import { entryUnits } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /** One lane, with the entries that draw into it. */

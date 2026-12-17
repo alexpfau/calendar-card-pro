@@ -576,8 +576,8 @@ describe('the rule for a row', () => {
   it('reads only the tokens the roster recognizes, an unknown one as nobody (A4)', () => {
     const roster = {
       people: [
-        { token: 'm', identity: 'm' },
-        { token: 'b', identity: 'b' },
+        { token: 'm', profile: 'm', name: 'Maya' },
+        { token: 'b', profile: 'b', name: 'Ben' },
       ],
       takesAssignees: () => true,
     };

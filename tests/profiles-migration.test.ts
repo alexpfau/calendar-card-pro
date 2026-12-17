@@ -1,0 +1,361 @@
+/**
+ * The upgrade into profiles, read against the v7.2 card (backlog item 821).
+ *
+ * Every card of the corpus (`fixtures/profile-corpus.json`: the 41 cards the migration was
+ * designed against, the maintainer's example in two forms, the family of four, the café, and the
+ * cases the profile rules add) is read twice: by the v7.2 card, frozen as a record
+ * (`fixtures/profile-corpus-v72.json`, written by `fixtures/profile-corpus-v72.recorder.txt` run
+ * at feature/v7.2 c444abc1, which calls that build's own resolvers), and by this card, through
+ * `migrate()` and the projection. Each source must draw the same: label, accent, title color,
+ * scale, private, every other option, its lane's partition, Who Sees It for every viewer, its chip's
+ * start state, and its chip's members, which may split where the receipt says so but never merge.
+ *
+ * The planted defects at the end each break one rule and must be caught, so a green run is not an
+ * oracle that cannot see.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import corpus from './fixtures/profile-corpus.json';
+import record from './fixtures/profile-corpus-v72.json';
+import {
+  type Allowed,
+  type DrawnCard,
+  differences,
+  entryOptions,
+  holds,
+  labelSignature,
+  verdicts,
+} from './helpers/profile-oracle';
+import * as Config from '../src/config/config';
+import { migrate, shapeOf } from '../src/config/migrate';
+import * as Profiles from '../src/config/profiles';
+import type * as Types from '../src/config/types';
+import { calendarColors, linkedColor, listColors } from '../src/todos/colors';
+import { listLabel, listLane, normalizeTodoLists, withProfileLooks } from '../src/todos/config';
+import * as EventUtils from '../src/utils/events';
+import * as Helpers from '../src/utils/helpers';
+
+type Raw = Record<string, unknown>;
+const CARDS = corpus as Record<string, Raw>;
+const RECORD = record as unknown as Record<string, DrawnCard>;
+
+/**
+ * What this card draws for a configuration in the profile shape, as the oracle reads it.
+ *
+ * @param profiled - A configuration in the profile shape
+ * @param viewers - The viewers to judge for
+ * @returns The drawing
+ */
+function readProfiled(profiled: Raw, viewers: ReadonlyArray<string>): DrawnCard {
+  const read = Config.readProfileConfig(profiled);
+  const config = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Raw,
+    read.config,
+  ) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  Config.applyProfiles(config, read.profiles);
+  const entries = config.entities as Types.EntityConfig[];
+  const listed = new Set(Profiles.listedUnits(entries));
+  const start = new Set(Profiles.startHiddenUnits(entries));
+  const count: Record<string, number> = {};
+  const drawnEntries = entries.map((entry) => {
+    const n = (count[entry.entity] = (count[entry.entity] ?? 0) + 1);
+    const unit = Profiles.filterUnit(entry);
+    const label = EventUtils.getEntityLabel(entry.entity, config, {
+      _matchedConfig: entry,
+    } as Types.CalendarEventData);
+    return {
+      key: `${entry.entity}#${n}`,
+      label: labelSignature(
+        Helpers.labelParts(label),
+        entry.label_type,
+        entry.label_icon_color,
+        entry.label_image_size,
+        entry._lookFrom ?? entry.entity,
+      ),
+      accent: entry.accent_color ?? null,
+      title: entry.color ?? null,
+      private: entry.private === true,
+      scale: typeof entry.text_scale === 'number' ? entry.text_scale : 1,
+      options: entryOptions({ ...entry, name: entry.name } as Raw),
+      lane: entry.lane ?? entry.entity,
+      unit,
+      listed: listed.has(unit),
+      startHidden: start.has(unit),
+      visible: verdicts(viewers, (viewer) => holds(entry.visibility, viewer)),
+    };
+  });
+  const resolved = withProfileLooks(normalizeTodoLists(config.todo_lists), config._profiles?.lists);
+  const registry = new Map<string, string>();
+  const own = resolved.map((list) => list.color ?? linkedColor(list.look ?? list.linked, registry));
+  const colors = listColors(own, calendarColors(config), true);
+  const drawnLists = resolved.map((list, at) => {
+    const drawn = listLabel(list);
+    return {
+      key: list.entity,
+      label: labelSignature(
+        Helpers.labelParts(drawn?.label.label),
+        drawn?.label.label_type,
+        drawn?.label.label_icon_color,
+        undefined,
+        drawn?.from,
+      ),
+      color: (list.look && linkedColor(list.look, registry)) ?? colors[at],
+      scale: list.look?.text_scale ?? list.text_scale ?? 1,
+      lane: listLane(list.lane, config.entities) ?? 'none',
+      unit: Profiles.profileKey(Profiles.listOwner(list.entity, config) ?? list.entity),
+      visible: verdicts(viewers, (viewer) => holds(list.visibility, viewer)),
+    };
+  });
+  return { viewers, entries: drawnEntries, lists: drawnLists, calendarOrder: [...listed] };
+}
+
+/**
+ * What the upgrade of a card says it changes, in the oracle's terms.
+ *
+ * @param raw - The card as written
+ * @returns What may differ
+ */
+function allowedFor(raw: Raw): Allowed {
+  const { receipt } = migrate(raw);
+  // A split unit's key names a calendar, a list, or `identity:<id>`; the oracle's members are
+  // `entity#n` and list ids, so every source of a split unit is named.
+  const splitUnits = receipt.splits.flatMap((split) => {
+    const flat = Config.readProfileConfig(migrate(raw).config).profiles;
+    return split.into.flatMap((id) => {
+      const profile = flat.profiles.find((each) => each.id === id);
+      return profile ? [...profile.calendars.map((entity) => `${entity}#1`), ...profile.lists] : [];
+    });
+  });
+  return { splitUnits, order: Array.isArray(raw.identities) };
+}
+
+const OLD = Object.entries(CARDS).filter(([, raw]) => !Array.isArray(raw.profiles));
+
+describe('the upgrade draws every corpus card as v7.2 did', () => {
+  it('has a v7.2 reading for every old card, and the corpus is the full one', () => {
+    expect(OLD.length).toBeGreaterThanOrEqual(48);
+    expect(Object.keys(RECORD).sort()).toEqual(OLD.map(([name]) => name).sort());
+  });
+
+  it.each(OLD)('%s', (name, raw) => {
+    const before = RECORD[name];
+    const after = readProfiled(migrate(raw).config as Raw, before.viewers);
+    expect(differences(before, after, allowedFor(raw))).toEqual([]);
+  });
+});
+
+describe('migrate()', () => {
+  it.each(OLD)('is idempotent and stamps 7: %s', (_name, raw) => {
+    const once = migrate(raw).config;
+    expect(once.config_version).toBe(7);
+    expect(shapeOf(once)).toBe('current');
+    expect(migrate(once).config).toBe(once);
+  });
+
+  it.each(OLD)('keeps every card-wide key as written: %s', (_name, raw) => {
+    const { config } = migrate(raw);
+    for (const [key, value] of Object.entries(raw)) {
+      if (['entities', 'todo_lists', 'identities'].includes(key)) continue;
+      expect(config[key]).toEqual(value);
+    }
+  });
+
+  it.each(OLD)('mints unique, valid ids: %s', (_name, raw) => {
+    const ids = (migrate(raw).config.profiles as Raw[]).map((profile) => profile.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9_]*$/);
+  });
+
+  it('passes a newer version through untouched', () => {
+    const raw = { config_version: 8, profiles: [{ id: 'anna' }] };
+    expect(migrate(raw).config).toBe(raw);
+    expect(migrate(raw).receipt.kind).toBe('future');
+  });
+
+  it('stamps a profile card written without a version, and changes nothing else', () => {
+    const raw = { profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] };
+    expect(migrate(raw).config).toEqual({ ...raw, config_version: 7 });
+  });
+
+  it('appends an old part written beside profiles, its ids clear of theirs', () => {
+    const raw = {
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      entities: ['calendar.anna', 'calendar.ben'],
+    };
+    const profiles = migrate(raw).config.profiles as Raw[];
+    expect(profiles.map((profile) => profile.id)).toEqual(['anna', 'anna_2', 'ben']);
+  });
+
+  it('takes ids from the first child’s object id, never from a name', () => {
+    const raw = { entities: [{ entity: 'calendar.demo_anna', name: 'Anna' }] };
+    expect((migrate(raw).config.profiles as Raw[])[0]).toMatchObject({ id: 'demo_anna' });
+    expect((migrate(raw).config.profiles as Raw[])[0].name).toBeUndefined();
+  });
+
+  it('maps every old filter key to the profiles that hold it now', () => {
+    const raw = CARDS['two entries of one calendar in two colors and lanes'];
+    const { receipt, config } = migrate(raw);
+    const ids = (config.profiles as Raw[]).map((profile) => `profile:${profile.id}`);
+    expect(receipt.successors['calendar.family']).toEqual(ids);
+    expect(receipt.splits).toEqual([
+      { unit: 'calendar.family', into: ids.map((key) => key.slice(8)), by: ['lane'] },
+    ]);
+  });
+
+  it('keeps a list’s own chip where its calendar is left out of the filter (A6)', () => {
+    const raw = CARDS["a calendar left out of the filter keeps its linked list's chip (A6)"];
+    const profiles = migrate(raw).config.profiles as Raw[];
+    const list = profiles.find((profile) => (profile.todo_lists as unknown[] | undefined)?.length)!;
+    expect(list.calendars).toBeUndefined();
+    expect(list.name).toBe('Errands');
+    expect(list.show_in_legend).toBeUndefined();
+  });
+
+  it('writes a linked calendar’s scale onto its list, and nothing onto a loose one', () => {
+    const raw = CARDS['a linked list takes its calendar scale as its own'];
+    const profiles = migrate(raw).config.profiles as Raw[];
+    expect(profiles[0].todo_lists).toEqual([
+      { entity: 'todo.anna', text_scale: 1.3, show_avatar: false },
+    ]);
+    expect(profiles[1]).toMatchObject({ lane: false, todo_lists: [{ entity: 'todo.ben' }] });
+  });
+
+  it('moves a picture to the avatar alone, and keeps an emoji as the calendar’s own too', () => {
+    const picture = migrate(CARDS['picture label moves to the avatar, its size with it']).config
+      .profiles as Raw[];
+    expect(picture[0]).toMatchObject({ avatar: '/local/anna.png', avatar_size: '24px' });
+    expect(picture[0].calendars).toEqual(['calendar.anna']);
+    const emoji = migrate(CARDS["emoji label stays the calendar's own, beside the avatar"]).config
+      .profiles as Raw[];
+    expect(emoji[0]).toMatchObject({ avatar: '🗑️' });
+    expect(emoji[0].calendars).toEqual([
+      {
+        entity: 'calendar.trash',
+        event_color: 'var(--pink-color)',
+        label: '🗑️',
+        show_avatar: false,
+        allday_expires_at: '10:00',
+      },
+    ]);
+  });
+
+  it('never spreads a calendar’s emoji to its sibling', () => {
+    const profiles = migrate(CARDS['a calendar emoji never spreads to its sibling']).config
+      .profiles as Raw[];
+    expect(profiles[0].avatar).toBeUndefined();
+    expect(profiles[0].calendars).toEqual([
+      { entity: 'calendar.anna', label: '🎂', show_avatar: false },
+      { entity: 'calendar.anna', show_avatar: false, blocklist: 'x' },
+    ]);
+  });
+
+  it('keeps private and the title color per calendar, splitting nothing', () => {
+    const profiles = migrate(CARDS['private and title color stay per entry, no split']).config
+      .profiles as Raw[];
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0].calendars).toEqual([
+      { entity: 'calendar.ben', show_avatar: false, private: true },
+      { entity: 'calendar.ben', event_color: 'red', show_avatar: false, event_type: 'all_day' },
+    ]);
+  });
+
+  it('drops an old key the profile shape would read, and says so', () => {
+    // `show_mark` was a draft's name the profile shape does not read: carried, inert.
+    const { config, receipt } = migrate(
+      CARDS['duck 7b: an old entry with an unknown show_mark: false'],
+    );
+    expect((config.profiles as Raw[])[0].calendars).toEqual([
+      { entity: 'calendar.a', label: 'mdi:star', show_avatar: false, show_mark: false },
+    ]);
+    const raw = { entities: [{ entity: 'calendar.a', show_avatar: true, event_color: 'red' }] };
+    const after = migrate(raw);
+    expect((after.config.profiles as Raw[])[0].calendars).toEqual([
+      { entity: 'calendar.a', show_avatar: false },
+    ]);
+    expect(after.receipt.dropped.map((each) => each.key).sort()).toEqual([
+      'event_color',
+      'show_avatar',
+    ]);
+    expect(receipt.kind).toBe('upgraded');
+  });
+
+  it('carries a leftover group: and every unknown key, inert', () => {
+    const raw = { entities: [{ entity: 'calendar.a', group: 'Birthdays', future_key: 1 }] };
+    expect((migrate(raw).config.profiles as Raw[])[0].calendars).toEqual([
+      { entity: 'calendar.a', show_avatar: false, group: 'Birthdays', future_key: 1 },
+    ]);
+  });
+
+  it('keeps a v7.2 identity’s id, name, person and color', () => {
+    const profiles = migrate(CARDS['v7.2 person with a picture of her own']).config
+      .profiles as Raw[];
+    expect(profiles).toEqual([
+      {
+        id: 'anna',
+        person: 'person.anna',
+        color: '#e91e63',
+        calendars: ['calendar.anna'],
+        todo_lists: ['todo.anna'],
+      },
+    ]);
+  });
+});
+
+describe('the oracle can see', () => {
+  const card = 'family of four: personal + work, a split family calendar, a household list';
+  const viewers = () => RECORD[card].viewers;
+  const after = (change: (profiles: Raw[]) => void) => {
+    const config = JSON.parse(JSON.stringify(migrate(CARDS[card]).config)) as Raw;
+    change(config.profiles as Raw[]);
+    return differences(RECORD[card], readProfiled(config, viewers()), allowedFor(CARDS[card]));
+  };
+
+  it('is clean on the card unchanged', () => {
+    expect(after(() => {})).toEqual([]);
+  });
+
+  it.each<[string, (profiles: Raw[]) => void]>([
+    [
+      'a dropped calendar option',
+      (profiles) => {
+        const child = (profiles[3].calendars as Raw[])[0];
+        delete child.allowlist;
+      },
+    ],
+    [
+      'two profiles merged',
+      (profiles) => {
+        profiles[0].calendars = [
+          ...(profiles[0].calendars as Raw[]),
+          ...(profiles[1].calendars as Raw[]),
+        ];
+        profiles.splice(1, 1);
+      },
+    ],
+    [
+      'everything under one profile',
+      (profiles) => {
+        profiles[0].calendars = profiles.flatMap((profile) => (profile.calendars as Raw[]) ?? []);
+        profiles.splice(1);
+      },
+    ],
+    ['a color lost', (profiles) => delete profiles[0].color],
+    ['Who Sees It lost', (profiles) => profiles.forEach((profile) => delete profile.visibility)],
+    ['a lane lost', (profiles) => profiles.forEach((profile) => delete profile.lane)],
+    [
+      'an avatar shown where none drew',
+      (profiles) => {
+        for (const profile of profiles) {
+          for (const child of (profile.calendars as Raw[]) ?? []) {
+            if (typeof child === 'object') delete child.show_avatar;
+          }
+          profile.avatar = 'mdi:star';
+        }
+      },
+    ],
+  ])('catches %s', (_name, change) => {
+    expect(after(change)).not.toEqual([]);
+  });
+});

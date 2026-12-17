@@ -10,7 +10,18 @@ import * as ColorMix from './color-mix';
 import * as EntityIcons from './entity-icons';
 import * as PersonPictures from './person-pictures';
 import { isWeekRelative } from './start-date';
+import { labelPartsOf } from '../todos/label-parts';
 import { intlLocales } from '../translations/intl-locales';
+
+export {
+  isTagPart,
+  labelPartsOf,
+  readLabel,
+  type LabelPart,
+  type TagPart,
+  type WrittenLabel,
+  type WrittenLabelPart,
+} from '../todos/label-parts';
 
 //-----------------------------------------------------------------------------
 // COLOR UTILITIES
@@ -250,18 +261,21 @@ export function getTodayIndicatorType(value: string | boolean): string {
 }
 
 /**
- * The four shapes a calendar's label can take
+ * The five shapes a calendar's or a list's label can take: a tag is text drawn in a neutral gray
+ * tag, and only ever by name, never by its value (backlog item 821).
  */
-export type LabelType = 'none' | 'icon' | 'image' | 'text';
+export type LabelType = 'none' | 'icon' | 'image' | 'text' | 'tag';
 
 /**
  * Narrow an unknown configuration value to a supported label shape.
  *
  * @param value Value read from the configuration
- * @returns True when the value names one of the four label shapes
+ * @returns True when the value names one of the five label shapes
  */
 export function isLabelType(value: unknown): value is LabelType {
-  return value === 'none' || value === 'icon' || value === 'image' || value === 'text';
+  return (
+    value === 'none' || value === 'icon' || value === 'image' || value === 'text' || value === 'tag'
+  );
 }
 
 /**
@@ -366,17 +380,16 @@ export function resolveLabelType(label: unknown, labelType?: unknown): LabelType
 }
 
 /**
- * The parts of a calendar's label, in the order they are drawn: a single value is one part, and
- * a list is each of its entries that is a word to read. Anything else, an empty string or a
- * number included, draws nothing, as it does as a single value.
+ * The parts of a calendar's label, in the order they are drawn, each as its value: a single value
+ * is one part, and a list is each of its entries that draws, a tag part (`{ tag: Work }`) by its
+ * text. Anything else, an empty string or a number included, draws nothing, as it does as a
+ * single value. {@link labelPartsOf} says which part is a tag.
  *
  * @param label - `label` as a calendar's entry holds it
  * @returns The parts, empty where there is nothing to draw
  */
 export function labelParts(label: unknown): string[] {
-  if (typeof label === 'string') return label === '' ? [] : [label];
-  if (!Array.isArray(label)) return [];
-  return label.filter((part): part is string => typeof part === 'string' && part !== '');
+  return labelPartsOf(label).map((part) => part.value);
 }
 
 /**

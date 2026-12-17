@@ -4,7 +4,7 @@
 
 // Type-only, so this module keeps zero runtime dependencies.
 import type { MinuteStep } from './minute-step';
-import type { LabelType } from '../utils/helpers';
+import type { LabelType, WrittenLabel } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
 // -----------------------------------------------------------------------------
@@ -361,17 +361,22 @@ export interface Config {
   todos?: TodosConfig | null;
 
   /**
-   * The people and shared spaces the card's calendars and lists belong to (`belongs_to`), each with
-   * a name, a look and one chip in the calendar filter (`config/identities.ts`). As written; the
-   * card reads them normalized, from `_identities`.
+   * The card's profiles (`config_version: 7`): each person, place or thing its calendars and to-do
+   * lists sit under, in order, with its name, color, avatar, lane and chip (`config/profiles.ts`).
+   * As written; an older card reads through `config/migrate.ts` first, so this is always the
+   * shape the card reads. `entities` and `todo_lists` are then the flattened children.
+   */
+  profiles?: ProfileConfig[] | null;
+  /**
+   * v7.2's flat identities, as an older card wrote them: read by `config/migrate.ts` alone, into
+   * `profiles`, and by the editor's legacy People section until it is rebuilt on them.
    */
   identities?: IdentityConfig[] | null;
   /**
-   * The identities as the card reads them, and what each calendar and list was before taking an
-   * identity's look: stamped by `applyIdentities` in `config/config.ts` on a card that has one,
-   * and read by `todos.js` as well. Absent on every other card.
+   * The profiles as the card reads them, and what each list takes from its profile: stamped by
+   * `applyProfiles` in `config/config.ts` on every card that has one, read by `todos.js` as well.
    */
-  readonly _identities?: IdentityProjection;
+  readonly _profiles?: ProfileProjection;
 
   // Cache and refresh settings
   refresh_interval: number;
@@ -1099,32 +1104,38 @@ export interface EntityConfig {
    */
   lane?: string;
   /**
-   * The identity this entry belongs to: the `id` of a person or shared space under `identities`.
-   * Under one with a look of its own (a person, or a shared space with a `color` or `label`), the
-   * entry draws in its color, mark and lane and is shown and hidden with its chip, and its own
-   * `accent_color`, `label` and its modifiers, `lane`, `show_in_legend` and `hidden_by_default`
-   * rest until it leaves. Under one without, it keeps its own look and lane and shares the
-   * identity's chip. An id no identity has is read as none (`config/identities.ts`). Like `lane`,
-   * it belongs to this entry, not to the calendar.
+   * v7.2's reference to an identity, as an older card wrote it. Read only by the editor's legacy
+   * People section until it is rebuilt on profiles; the card reads it through
+   * `config/migrate.ts`, and the projection never writes it.
    */
   belongs_to?: string;
   /**
-   * The identity the entry is under, where `belongs_to` names one: stamped by `applyIdentities`
-   * in `config/config.ts`, never written. Undefined everywhere else.
+   * Whether the profile's avatar leads this calendar's titles (`show_avatar`). Unset is on.
+   */
+  show_avatar?: boolean;
+  /**
+   * The profile the entry is under (`profiles:`): stamped by `config/profiles.ts` ›
+   * `flattenProfiles`, never written. Every entry has one once the card reads it.
    */
   _ownerId?: string;
   /**
-   * The entity whose Home Assistant color and icon a `home-assistant` color or label reads, where
-   * the entry draws an identity's look: that identity's first source. Stamped with `_ownerId`.
+   * The entity whose Home Assistant color and icon a `home-assistant` color or label reads: the
+   * profile's first source. Stamped with `_ownerId`.
    */
   _lookFrom?: string;
+  /**
+   * The profile's avatar as a label part, where it leads this calendar's titles and today's
+   * label renderer can draw it: a picture, a `person.*`, an icon, an emoji or `home-assistant`.
+   * Stamped with `_ownerId` (`config/avatar-bridge.ts`); the avatar renderer replaces it.
+   */
+  _avatarLabel?: string;
   /**
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
    * draws each of its parts in order, each read the same way, so a person's picture can carry an
-   * icon beside it (`Helpers.labelParts`).
+   * icon beside it (`Helpers.labelParts`). A part written `{ tag: Work }` is a tag.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part of a list alike. */
   label_type?: LabelType;
   color?: string;
@@ -1456,7 +1467,130 @@ export interface ToolbarConfig {
   todos?: boolean;
 }
 
-/** One `identities` entry as written. */
+/**
+ * One `profiles:` entry as written (`config_version: 7`). Every member is read defensively, so a
+ * member of the wrong type reads as unset (`config/profiles.ts` › `normalizeProfiles`).
+ */
+export interface ProfileConfig {
+  /** `[a-z][a-z0-9_]*`, written once; derived where absent (`config/profiles.ts` › `profileIds`). */
+  id?: unknown;
+  name?: unknown;
+  /** A `person.*` id: the profile's name and picture where it writes none. Never access. */
+  person?: unknown;
+  color?: unknown;
+  /** A picture's address, `mdi:` icon, emoji, one or two letters, `person.*`, `home-assistant` or `none`. */
+  avatar?: unknown;
+  avatar_size?: unknown;
+  /** Unset: its own lane; another profile's id: share it; other text: a shared name; `false`: none. */
+  lane?: unknown;
+  visibility?: unknown;
+  show_in_legend?: unknown;
+  hidden_by_default?: unknown;
+  calendars?: unknown;
+  todo_lists?: unknown;
+}
+
+/**
+ * A calendar under a profile, as written beside the bare entity id. Every filter and display
+ * option of a calendar entry keeps its name and meaning; three are spelled for the profile model:
+ * `color` is the calendar's own accent (an entry's `accent_color`), `event_color` its title color
+ * (an entry's `color`), and `show_avatar` whether the profile's avatar leads its titles.
+ */
+export type ProfileCalendarEntry = Omit<
+  EntityConfig,
+  | 'accent_color'
+  | 'color'
+  | 'lane'
+  | 'show_in_legend'
+  | 'hidden_by_default'
+  | 'visibility'
+  | '_ownerId'
+  | '_lookFrom'
+  | '_avatarLabel'
+> & {
+  /** The calendar's own color; unset, the profile's. */
+  color?: string;
+  /** The title color of its events. */
+  event_color?: string;
+};
+
+/** A to-do list under a profile, as written beside the bare entity id. */
+export interface ProfileListEntry {
+  entity?: unknown;
+  name?: unknown;
+  /** The list's own color; unset, the profile's. */
+  color?: unknown;
+  /** The scale its to-dos are drawn at on calendar days; unset is 1. */
+  text_scale?: unknown;
+  show_avatar?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
+  show_in_calendar?: unknown;
+  hide_when_empty?: unknown;
+}
+
+/** One profile, normalized (`config/profiles.ts` › `normalizeProfiles`). */
+export interface Profile {
+  /** `[a-z][a-z0-9_]*`: as written, else derived (`profileIds`). Never shown. */
+  readonly id: string;
+  /** Whether `id` is written in the configuration, rather than derived. */
+  readonly idWritten: boolean;
+  /**
+   * Its name as written; unset, its Home Assistant person's, else its first calendar's, else its
+   * first list's, else its id (`config/profiles.ts` › `profileName`).
+   */
+  readonly name?: string;
+  /** A `person.*` id, whose name and picture it takes. */
+  readonly person?: string;
+  /** Its color as written, a template or `home-assistant` included; unset is neutral chrome. */
+  readonly color?: string;
+  /** Its avatar as written; unset is Automatic (the person's picture, else initials). */
+  readonly avatar?: string;
+  readonly avatar_size?: string;
+  /** Its lane as written: unset is its own, `false` none, text another profile's id or a name. */
+  readonly lane?: string | false;
+  readonly visibility?: VisibilityCondition[];
+  readonly show_in_legend?: boolean;
+  readonly hidden_by_default?: boolean;
+  /** Its calendars' entity ids, in order, each once. */
+  readonly calendars: ReadonlyArray<string>;
+  /** Its lists' entity ids, in order; a list sits under one profile on a card. */
+  readonly lists: ReadonlyArray<string>;
+}
+
+/** What one to-do list takes from the profile it is under. */
+export interface ProfileListLook {
+  /** The profile's id. */
+  readonly owner: string;
+  /**
+   * The list's look under it, shaped as the lists draw a look: `entity` is the profile's first
+   * source, which `home-assistant` reads.
+   */
+  readonly look: LinkedCalendar;
+}
+
+/** The profiles as the card reads them (`Config._profiles`). */
+export interface ProfileProjection {
+  /** Every profile, normalized, in order. */
+  readonly profiles: ReadonlyArray<Profile>;
+  /** Each list under a profile, by entity id; every list is under one. */
+  readonly lists: Readonly<Record<string, ProfileListLook>>;
+  /**
+   * Each profile's first source, by id: the calendar or list whose Home Assistant color and icon
+   * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
+   */
+  readonly firstSource: Readonly<Record<string, string>>;
+}
+
+//-----------------------------------------------------------------------------
+// LEGACY: v7.2'S FLAT IDENTITIES, FOR THE EDITOR ONLY
+//-----------------------------------------------------------------------------
+// The card reads v7.2's `identities:` through `config/migrate.ts`; these are what the editor's
+// People section (`rendering/editor/legacy-identities.ts`) still names until it is rebuilt on
+// profiles, which removes them.
+
+/** One `identities` entry as written (v7.2). */
 export interface IdentityConfig {
   id?: unknown;
   kind?: unknown;
@@ -1471,24 +1605,17 @@ export interface IdentityConfig {
   hidden_by_default?: unknown;
 }
 
-/** What an identity is: someone who can be given a to-do, or a space the household shares. */
+/** What a v7.2 identity is: someone who can be given a to-do, or a space the household shares. */
 export type IdentityKind = 'person' | 'shared';
 
-/** One identity, normalized (`config/identities.ts` › `normalizeIdentities`). */
+/** One v7.2 identity, normalized. */
 export interface Identity {
-  /** `[a-z][a-z0-9_]*`, as `belongs_to` names it. */
   readonly id: string;
-  /** Read as `shared` where it is not written, so no list becomes someone's by accident. */
   readonly kind: IdentityKind;
-  /**
-   * Its name as written; unset, it goes by its Home Assistant person's name, else its id
-   * (`config/identities.ts` › `identityName`).
-   */
   readonly name?: string;
-  /** A `person.*` id, whose name and picture it takes. */
   readonly person?: string;
   readonly color?: string;
-  readonly label?: string | string[];
+  readonly label?: WrittenLabel;
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
   readonly label_image_size?: string;
@@ -1496,29 +1623,17 @@ export interface Identity {
   readonly hidden_by_default?: boolean;
 }
 
-/** What one to-do list takes from the identity it is under. */
+/** What one to-do list took from the v7.2 identity it was under. */
 export interface IdentityListLook {
-  /** The identity's id. */
   readonly owner: string;
-  /**
-   * The identity's look, where it has one, shaped as a link's so the lists draw it as they draw
-   * a linked calendar's: `entity` is the identity's first source, which `home-assistant` reads.
-   */
   readonly look?: LinkedCalendar;
 }
 
-/** The identities as the card reads them (`Config._identities`). */
+/** v7.2's identities as its card read them. */
 export interface IdentityProjection {
-  /** Every identity, normalized, in the order written. */
   readonly identities: ReadonlyArray<Identity>;
-  /** The calendar entries as they were before taking an identity's look (rule P). */
   readonly entities: ReadonlyArray<EntityConfig>;
-  /** Each list under an identity, by entity id. */
   readonly lists: Readonly<Record<string, IdentityListLook>>;
-  /**
-   * Each identity's first source, by id: the calendar or list whose Home Assistant color and icon
-   * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
-   */
   readonly firstSource: Readonly<Record<string, string>>;
 }
 
@@ -1533,20 +1648,24 @@ export interface TodoListEntry {
   label?: unknown;
   label_type?: unknown;
   label_icon_color?: unknown;
-  link_calendar?: unknown;
   visibility?: unknown;
+  text_scale?: unknown;
+  show_avatar?: unknown;
+  /** v7.1's link, read by `config/migrate.ts` and the editor's legacy reading only. */
+  link_calendar?: unknown;
+  /** v7.2's reference, read by `config/migrate.ts` and the editor's legacy reading only. */
   belongs_to?: unknown;
 }
 
 /**
- * What a list takes from the calendar its `link_calendar` names, read off that calendar's first
- * entry on the card (`todos/config.ts` › `resolveLinks`), so the full-size overlay's card, which
- * takes its lists from its opener, takes them with what they took there.
+ * What a list draws under its profile (`Config._profiles`): its color, label and scale, with the
+ * entity whose Home Assistant color and icon `home-assistant` reads, so the full-size overlay's
+ * card, which takes its lists from its opener, takes them with what they took there.
  */
 export interface LinkedCalendar {
   /** The calendar's entity id. */
   readonly entity: string;
-  readonly label?: string | string[];
+  readonly label?: WrittenLabel;
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
   /**
@@ -1558,12 +1677,12 @@ export interface LinkedCalendar {
   readonly fallbackAccent?: 'home-assistant';
   /**
    * The entity whose Home Assistant color and icon `home-assistant` reads here, where it is not
-   * `entity`: the first source of the identity whose look the calendar's first entry draws.
+   * `entity`.
    */
   readonly lookFrom?: string;
   /**
-   * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
-   * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
+   * The scale the list's to-dos are drawn at on calendar days (`text_scale`), where it is a number
+   * above 0 other than 1; absent otherwise (backlog item 680).
    */
   readonly text_scale?: number;
 }
@@ -1596,40 +1715,43 @@ export interface TodoListConfig {
    * entity id, or `home-assistant` for the icon Home Assistant holds for the list. A list draws
    * each of its parts in order. Absent, the list keeps its dot.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part alike, as a calendar's `label_type` does. */
   label_type?: LabelType;
   /** The color of an icon label, as a calendar's `label_icon_color`. */
   label_icon_color?: string;
   /**
-   * A calendar on the card whose label and color the list takes where it sets none, and whose lane
-   * it is drawn in where `lane` is unset.
-   */
-  link_calendar?: string;
-  /**
    * Home Assistant's visibility conditions for the list, as a calendar entry's `visibility` takes
    * them (`utils/visibility.ts`), a condition naming no entity reading the list. The list shows only
-   * while every one holds, and is hidden otherwise as though it were not on the card. Unset, it
-   * follows the calendar `link_calendar` names, hidden where every entry of that calendar is; its
-   * own conditions, where it has any, replace that calendar's. Not applied while the card is edited
-   * (backlog item 671).
+   * while every one holds, and is hidden otherwise as though it were not on the card. They are its
+   * profile's (`visibility` on the profile), which every child of it shares. Not applied while the
+   * card is edited (backlog item 671).
    */
   visibility?: VisibilityCondition[];
   /**
-   * The identity the list belongs to, as written; the card reads what it means
-   * (`Config._identities`). Under a person it is theirs alone; under a shared space it takes
-   * assignees.
+   * The scale its to-dos are drawn at on calendar days, where it is a number above 0 other than 1;
+   * absent otherwise.
    */
+  text_scale?: number;
+  /** Whether its profile's avatar leads its to-dos' titles; unset is on. */
+  show_avatar?: boolean;
+  /**
+   * v7.1's link to a calendar, as an older card wrote it: read only by the editor until it is
+   * rebuilt on profiles. The card reads it through `config/migrate.ts`; its lists never hold one.
+   */
+  link_calendar?: string;
+  /** v7.2's reference to an identity, read as `link_calendar` is. */
   belongs_to?: string;
 }
 
-/** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */
+/** A to-do list as the card that holds it reads it: with what its profile gives it. */
 export interface ResolvedTodoList extends TodoListConfig {
-  /** Absent where the list links no calendar the card shows. */
+  /** What `link_calendar` resolved to, for the editor's legacy reading only. */
   readonly linked?: LinkedCalendar;
   /**
-   * The look of the identity the list is under, where it has one: its color and mark, over the
-   * list's own and its link's (`todos/config.ts` › `withIdentityLooks`).
+   * The look the list draws under its profile: its own color, else the profile's, its own label,
+   * and its own text scale (`todos/config.ts` › `withProfileLooks`). Absent on a list no profile
+   * of this card holds.
    */
   readonly look?: LinkedCalendar;
 }
@@ -1820,7 +1942,7 @@ export interface CalendarEventData {
   /** `confirmed` or `tentative` where the calendar says; Home Assistant's dialog marks the latter. */
   status?: string | null;
   _entityId?: string;
-  _entityLabel?: string | string[];
+  _entityLabel?: WrittenLabel;
   /**
    * The event as Home Assistant returned it, stamped before any repair, splitting or text
    * replacement and carried through to the rendered row.

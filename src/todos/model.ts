@@ -8,7 +8,7 @@
  * acknowledged is done at once, in its counts too, and a cancel or failure restores it.
  */
 
-import { NO_ROSTER } from './assignees';
+import { NO_ROSTER, assigns } from './assignees';
 import { boardFloor } from './board-plan';
 import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
@@ -203,19 +203,22 @@ export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
   // What each list draws in of its own, and, apart, what the palette's slots are taken from: the
   // two differ only on a card with identities (`palette`).
-  const own = input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry));
+  const own = input.lists.map(
+    (list) => list.color ?? linkedColor(list.look ?? list.linked, input.registry),
+  );
   const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
   const roster = input.roster ?? NO_ROSTER;
   const keepsNotes = (id: string) =>
     (Number(hass?.states?.[id]?.attributes?.supported_features) & FEATURE.notes) !== 0;
-  // Assigning is on by itself wherever the card has someone to assign to and a list that keeps
-  // notes; `todos.assignees: false` turns it off (DESIGN §3). Every profile is an assignee, and
-  // every list that keeps notes hands its to-dos out.
-  const assigning =
-    todos.assignees !== false &&
-    roster.people.length > 0 &&
-    input.lists.some((list) => keepsNotes(list.entity));
+  // Assigning is on by itself wherever the card has someone else to give a to-do to and a list
+  // that keeps notes; `todos.assignees: false` turns it off (DESIGN §3). Every profile is an
+  // assignee, and every list that keeps notes hands its to-dos out (`TodoRoster.takesAssignees`).
+  const assigning = assigns(
+    todos,
+    roster,
+    input.lists.map((list) => ({ id: list.entity, notes: keepsNotes(list.entity) })),
+  );
   // Priority follows assigning unless the card sets it.
   const prioritizing = todos.priority ?? assigning;
   const lists = input.lists.map((config, order): ListModel => {
@@ -258,7 +261,7 @@ export function buildModel(input: ModelInput): Model {
       ring: ringColor(color, input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
-      scale: config.linked?.text_scale ?? 1,
+      scale: config.look?.text_scale ?? config.text_scale ?? config.linked?.text_scale ?? 1,
       order,
       status: list?.status ?? 'loading',
       available,
@@ -283,7 +286,7 @@ export function buildModel(input: ModelInput): Model {
       openCount: available ? open.length : 0,
       overdueCount: available ? open.filter((row) => row.due.overdue).length : 0,
       fresh: list?.fresh ?? false,
-      assigns: assigning && has(FEATURE.notes),
+      assigns: assigning && has(FEATURE.notes) && roster.takesAssignees(id),
       prioritizes: prioritizing && has(FEATURE.notes),
     };
   });

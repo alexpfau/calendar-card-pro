@@ -1,92 +1,110 @@
 {
   "chips": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "name": "Anna",
       "color": "#e91e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.anna_work",
+      "id": "profile:anna_work",
       "name": "Anna · Work",
       "color": "#757575",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "#3f51b5",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.family",
+      "id": "profile:family",
       "name": "Family",
       "color": "#43a047",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.maya",
+      "id": "profile:family_2",
+      "name": "Home",
+      "color": "#8d6e63",
+      "face": true,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "profile:maya",
       "name": "Maya",
       "color": "#ff9800",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.household",
+      "id": "profile:household",
       "name": "Household",
       "color": "#8d6e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [
     {
-      "id": "calendar.anna",
+      "id": "profile:anna",
       "label": "Anna",
       "color": "#e91e63"
     },
     {
-      "id": "calendar.anna_work",
+      "id": "profile:anna_work",
       "label": "Anna · Work",
       "color": "#757575"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "label": "Ben",
       "color": "#3f51b5"
     },
     {
-      "id": "calendar.family",
+      "id": "profile:family",
       "label": "Family",
       "color": "#43a047"
     },
     {
-      "id": "calendar.maya",
+      "id": "profile:family_2",
+      "label": "Home",
+      "color": "#8d6e63"
+    },
+    {
+      "id": "profile:maya",
       "label": "Maya",
       "color": "#ff9800"
     },
     {
-      "id": "todo.household",
+      "id": "profile:household",
       "label": "Household",
       "color": "#8d6e63"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
     }
   ],
   "filter": [
-    "calendar.anna",
-    "calendar.anna_work",
-    "calendar.ben",
-    "calendar.family",
-    "calendar.maya",
+    "profile:anna",
+    "profile:anna_work",
+    "profile:ben",
+    "profile:family",
+    "profile:family_2",
+    "profile:maya",
     "todo.anna",
     "todo.ben",
     "todo.maya",
@@ -102,7 +120,7 @@
       ]
     },
     {
-      "key": "calendar.ben",
+      "key": "profile:ben",
       "name": "Ben",
       "accent": "#3f51b5",
       "marks": [
@@ -124,7 +142,7 @@
       ]
     },
     {
-      "key": "calendar.maya",
+      "key": "profile:maya",
       "name": "Maya",
       "accent": "#ff9800",
       "marks": [
@@ -171,7 +189,7 @@
           null
         ]
       ],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     },
@@ -207,7 +225,7 @@
           null
         ]
       ],
-      "lane": "calendar.maya",
+      "lane": "profile:maya",
       "size": null,
       "scale": 1.2
     }
