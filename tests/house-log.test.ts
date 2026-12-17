@@ -121,7 +121,16 @@ describe('the House Log card behaves as its page describes', () => {
   });
 
   it('reads the card off the page: one calendar, the last 30 days, newest first', () => {
-    expect(BLOCKS).toEqual([{ entity: 'calendar.house_log', accent_color: '#8d6e63' }]);
+    // One calendar under one profile, read as the card reads it (backlog item 821): the profile's
+    // color, its own lane, and no avatar before the log's titles.
+    expect(BLOCKS).toEqual([
+      {
+        entity: 'calendar.house_log',
+        accent_color: '#8d6e63',
+        lane: 'profile:house_log',
+        show_avatar: false,
+      },
+    ]);
     expect(CARD).toMatchObject({
       start_date: 'today-29',
       days_to_show: 30,
@@ -238,10 +247,11 @@ describe('the House Log card behaves as its page describes', () => {
     ]);
 
     // Control: without the cap the plants' earlier watering is back.
+    const [log] = perJob.profiles as Array<{ calendars: Array<Record<string, unknown>> }>;
     const uncapped = withOptions(perJob, {
-      entities: (perJob.entities as Array<Record<string, unknown>>).map(
-        ({ compact_events_to_show: _cap, ...block }) => block,
-      ),
+      profiles: [
+        { ...log, calendars: log.calendars.map(({ compact_events_to_show: _cap, ...b }) => b) },
+      ],
     });
     expect(drawn(await mountStory(uncapped, LOG))).toContain(
       'Jun 14 · Plants watered · 7 days ago',
