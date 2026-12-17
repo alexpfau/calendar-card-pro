@@ -51,7 +51,7 @@
     <h2 id="popover-title" class="visually-hidden" tabindex="-1">
       #text "\n            "
       #comment "?lit$#$"
-      #text "Summary"
+      #text "Title"
       #text "\n          "
     #text "\n          "
     <button class="btn reveal">
@@ -60,62 +60,65 @@
       #text "Close"
       #text "\n          "
     #text "\n          "
+    #comment "?lit$#$"
     <div class="group">
-      #text "\n            "
+      #text "\n        "
       <span class="bar">
-      #text "\n            "
+      #text "\n        "
       <div class="stack">
-        #comment "?lit$#$"
-        <textarea class="cell title" rows="1" autofocus="" placeholder="Summary" aria-label="Summary">
-          @value ""
-        #text " "
-        #comment "?lit$#$"
-        <button class="cell time field" aria-expanded="false">
+        #text "\n          "
+        <div class="cell joined">
           #text "\n            "
           #comment "?lit$#$"
-          <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            #text "\n        "
-            #comment "?lit$#$"
-            <path d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z">
-            #text "\n      "
-          <span class="field-label">
-            #comment "?lit$#$"
-            <div class="when">
-              #comment "?lit$#$"
-              #text "Jun 18, 2026  10:00 – 11:00"
-            #text "\n        "
-            #comment "?lit$#$"
-            #text "\n        "
-            #comment "?lit$#$"
-            <div class="sub dim">
-              #comment "?lit$#$"
-              #text "Repeat"
-            #comment "?"
+          <textarea class="cell title" rows="1" autofocus="" placeholder="Title" aria-label="Title">
+            @value ""
           #comment "?lit$#$"
-          <svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            #text "\n    "
-            #comment "?lit$#$"
-            <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
-            #text "\n  "
+          <div class="joined-rule">
+          #text "\n                    "
+          #comment "?lit$#$"
+          <div class="cell notes dim">
+            #text "\n            "
+            <button class="btn reveal" aria-label="Edit: Notes">
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "Edit"
+              #text "\n            "
+            #text "\n            "
+            <span class="lines">
+              #comment "?lit$#$"
+              #text "Notes"
+            #text "\n          "
+          #comment "?"
           #text "\n          "
-      #text "\n          "
-    #text "\n          "
-    #comment "?lit$#$"
-    <div class="cell with-pin field">
+        #text "\n        "
       #text "\n      "
+    #text "\n      "
+    #comment "?lit$#$"
+    <button class="cell time field" aria-expanded="false">
+      #text "\n            "
       #comment "?lit$#$"
       <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         #text "\n        "
         #comment "?lit$#$"
-        <path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z">
+        <path d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z">
         #text "\n      "
-      <input class="plain" placeholder="Location" aria-label="Location">
-        @checked false
-        @value ""
-        @indeterminate false
-      #text "\n      "
+      <span class="field-label">
+        #comment "?lit$#$"
+        <div class="when">
+          #comment "?lit$#$"
+          #text "Jun 18, 2026  10:00 – 11:00"
+        #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
+        #comment "?lit$#$"
+        #comment "?"
       #comment "?lit$#$"
-      #text "\n    "
+      <svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n    "
+        #comment "?lit$#$"
+        <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+        #text "\n  "
+      #text "\n          "
     #text " "
     #comment "?lit$#$"
     <label class="cell calendar popup field">
@@ -164,25 +167,29 @@
       #text "\n    "
     #text " "
     #comment "?lit$#$"
-    <div class="cell notes dim">
-      #text "\n            "
-      <button class="btn reveal" aria-label="Edit: Description">
-        #text "\n              "
+    <div class="cell with-pin field">
+      #text "\n      "
+      #comment "?lit$#$"
+      <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        #text "\n        "
         #comment "?lit$#$"
-        #text "Edit"
-        #text "\n            "
-      #text "\n            "
-      <span class="lines">
-        #comment "?lit$#$"
-        #text "Description"
-      #text "\n          "
-    #text "\n          "
-    #comment "?lit$#$"
+        <path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z">
+        #text "\n      "
+      <input class="plain" placeholder="Location" aria-label="Location">
+        @checked false
+        @value ""
+        @indeterminate false
+      #text "\n      "
+      #comment "?lit$#$"
+      #text "\n    "
+    #comment "?"
     #text " "
     #comment "?lit$#$"
     #text " "
     #comment "?lit$#$"
     #text "\n          "
+    #comment "?lit$#$"
+    #text " "
     #comment "?lit$#$"
     #text "\n        "
   #text "\n        "

@@ -275,7 +275,7 @@ describe('the add form shared with a to-do', () => {
     expect([
       root.querySelector('.cell.notes .reveal')?.getAttribute('aria-label'),
       text(root.querySelector('.cell.notes .lines')),
-    ]).toEqual(['Edit: Description', 'Goggles are in the car']);
+    ]).toEqual(['Edit: Notes', 'Goggles are in the car']);
     expect(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!.value).toBe(
       'Pack the swim bag',
     );
