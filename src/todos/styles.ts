@@ -5226,53 +5226,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --day-anchor-end: calc(12px - var(--calendar-card-lane-gap));
     }
 
-    /* A date that is the day's button, inside its heading: the cell takes the pointer and the
-       hover wash the card gives a date cell holding its button directly (DAYS THAT ADD AN EVENT). */
-    .day-line .date-column:has(> .day-heading > .day-add-button),
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-      cursor: pointer;
-    }
-
-    @media (hover: hover) {
-      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
-        --calendar-card-day-add-wash: var(--calendar-card-wash-hover);
-        background-color: var(--calendar-card-day-add-wash);
-      }
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      @media (hover: hover) {
-        .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
-          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
-          background-color: rgba(128, 128, 128, 0.08);
-        }
-      }
-    }
-
-    /* A pressed day's date takes the card's pressed wash, as it does without the day line. The
-       hover rule above outranks the card's pressed one (DAYS THAT ADD AN EVENT), which left a
-       mouse's press at the hover's strength, so the day line restates it. A lane's date needs
-       nothing: its press is an image laid over the hover. */
-    .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
-    .day-line
-      .day-table[data-add-pressed]
-      td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-      --calendar-card-day-add-wash: var(--calendar-card-wash-pressed);
-      background-color: var(--calendar-card-day-add-wash);
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
-      .day-line
-        .day-table[data-add-pressed]
-        td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
-        background-color: rgba(128, 128, 128, 0.16);
-      }
-    }
-
     /* A to-do's row between events ends their run, as the day's edge does: a tinted
        event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
        bar stays flush with the row, as a joined day's bars are. */
@@ -6588,13 +6541,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       transition-timing-function: linear;
     }
 
-    .day-line .date-column:has(> .day-heading > .day-add-button),
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-      transition-property: background-color, box-shadow;
-      transition-duration: var(--calendar-card-motion-out, 15ms);
-      transition-timing-function: linear;
-    }
-
     @media (hover: hover) {
       .todo-row:hover,
       .todo-row > .todo-body:hover,
@@ -6620,11 +6566,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-card-head button.todo-route:hover::before,
       .todo-fold:hover::before,
       .todo-sb-head .todo-add-to:hover::before {
-        transition-duration: var(--calendar-card-motion-in, 15ms);
-      }
-
-      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
         transition-duration: var(--calendar-card-motion-in, 15ms);
       }
     }
@@ -6653,11 +6594,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-card-head button.todo-route:active::before,
     .todo-fold:active::before,
     .todo-sb-head .todo-add-to:active::before {
-      transition-duration: var(--calendar-card-motion-press, 15ms);
-    }
-
-    .day-line .date-column:has(> .day-heading > .day-add-button):active,
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active {
       transition-duration: var(--calendar-card-motion-press, 15ms);
     }
 
@@ -6695,14 +6631,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
           outline: 1px dashed Highlight;
           outline-offset: -1px;
         }
-
-        /* One line each, as every parser reads a selector the same way then. */
-        /* prettier-ignore */
-        .day-line .date-column:has(> .day-heading > .day-add-button):hover:not(:focus-visible),
-        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover:not(:focus-visible) {
-          outline: 1px dashed Highlight;
-          outline-offset: -1px;
-        }
       }
 
       .todo-row > .todo-body:active:not(:focus-visible),
@@ -6731,13 +6659,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-head .todo-add-to:active:not(:focus-visible),
       .todo-edit-done:active:not(:focus-visible),
       .todo-clear:active:not(:focus-visible) {
-        outline: 3px double Highlight;
-        outline-offset: -3px;
-      }
-
-      /* prettier-ignore */
-      .day-line .date-column:has(> .day-heading > .day-add-button):active:not(:focus-visible),
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active:not(:focus-visible) {
         outline: 3px double Highlight;
         outline-offset: -3px;
       }

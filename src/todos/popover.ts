@@ -32,6 +32,7 @@ import {
   type MoveOperation,
   moveOffer,
   moveText,
+  placeholderTime,
   repeats,
 } from './move';
 import { type Priority, sameAssigneeOrder, sameAssignees } from './notes-line';
@@ -1064,7 +1065,10 @@ export function itemSession(
   const move = (list: ListModel, row: RowModel, target: ListModel, closeIt: () => void) => {
     const uid = row.item.uid;
     const summary = (draft.summary ?? row.item.summary).trim();
-    const gated = dueFrom(draft.due ?? draftOf(row.item.due, new Date()), target);
+    const gated = dueFrom(
+      draft.due ?? draftOf(placeholderTime(row.item.due, target.mask) ?? row.item.due, new Date()),
+      target,
+    );
     if (!uid || !summary) return;
     if (gated === null) {
       touched = true;
@@ -1305,7 +1309,8 @@ export function itemSession(
         // The list the due goes to can take it, as the field `canDue` opens for it would.
         if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
         if (!(to.id === listId ? updates : writable)) return;
-        const current = draft.due ?? draftOf(item.due, new Date(clock.now));
+        const current =
+          draft.due ?? draftOf(placeholderTime(item.due, to.mask) ?? item.due, new Date(clock.now));
         const started = withRequiredTime(current, to, clock.now);
         if (started === current) return;
         draft = { ...draft, due: started };
@@ -1321,8 +1326,10 @@ export function itemSession(
         summary: draft.summary ?? item.summary,
         description: draftedNotes !== undefined ? draftedNotes : notesOf(row),
       };
-      const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
-      const moveDue = target ? dueFrom(dueDraft, target) : undefined;
+      const restored =
+        target && draft.due === undefined ? placeholderTime(item.due, target.mask) : undefined;
+      const dueDraft = draft.due ?? draftOf(restored ?? item.due, new Date(clock.now));
+      const moveDue = target ? (restored ?? dueFrom(dueDraft, target)) : undefined;
       const dirty =
         Object.keys(picked(row, shape)).length > 0 ||
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||

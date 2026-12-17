@@ -4783,16 +4783,9 @@ describe('what the to-do stylesheet keeps', () => {
         .filter((rule) => rule.selector.startsWith('.day-line'))
         .every((rule) => /^\.day-line \.date-column:has\(/.test(rule.selector)),
     ).toBe(true);
-    // A date that is the day's button keeps the cell's pointer and hover wash inside its heading.
-    for (const selector of [
-      '.day-line .date-column:has(> .day-heading > .day-add-button):hover',
-      '.day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover',
-    ]) {
-      expect(
-        all.find((rule) => rule.at === '@media (hover: hover)' && rule.selector === selector)
-          ?.declarations,
-      ).toContain('background-color: var(--calendar-card-day-add-wash)');
-    }
+    // A date that is the day's button inside its heading takes the card's own pointer and wash,
+    // whose :has() reaches the button at any depth (THE DAY'S WASH), so nothing here restates them.
+    expect(all.filter((rule) => rule.selector.includes('.day-add-button'))).toEqual([]);
     // Columns' body opens 12px for a ring on the bar and its focus ring, outranking the 8px a day
     // of to-dos gets without the line: the same selector and one class more.
     const inset = ['margin-inline-start: -12px', 'padding-inline-start: 12px'];
