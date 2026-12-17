@@ -9638,9 +9638,8 @@ export class CalendarCardProEditor extends LitElement {
             )}
           </div>
         </div>
-        ${this._renderStatus(ctx, kinds)} ${this._renderMoveEmptied(ctx)}
-        ${this._renderStartedWith(ctx)} ${this._renderProfilesUpgrade(ctx)} ${body}
-        ${this._renderGrabStatus(ctx, 'profile')}
+        ${this._renderStatusLines(ctx, kinds)} ${this._renderStartedWith(ctx)}
+        ${this._renderProfilesUpgrade(ctx)} ${body} ${this._renderGrabStatus(ctx, 'profile')}
         ${
           rows.length === 0
             ? nothing
@@ -11166,6 +11165,35 @@ export class CalendarCardProEditor extends LitElement {
       this._nav = Navigation.OVERVIEW;
     }
     this._focusSoon([Focus.byFocusKey('move-copy'), Focus.byFocusKey(flow.opener)]);
+  }
+
+  /**
+   * The landing's status line, and beside it the line a Move left for each profile it emptied. In
+   * the status line's one binding, so a card that moved nothing draws exactly what it drew before.
+   *
+   * @param ctx - Schema context
+   * @param kinds - What the status line may say
+   * @returns The lines
+   */
+  private _renderStatusLines(
+    ctx: SchemaCtx,
+    kinds: Parameters<CalendarCardProEditor['_renderStatus']>[1],
+  ): ReturnType<CalendarCardProEditor['_renderStatus']> | TemplateResult {
+    const status = this._renderStatus(ctx, kinds);
+    const emptied = this._renderMoveEmptied(ctx);
+    return emptied === nothing ? status : html`${status} ${emptied}`;
+  }
+
+  /**
+   * Move & Copy and the create dialog, each drawn only while open, in one binding.
+   *
+   * @param ctx - Schema context
+   * @returns The dialogs, or nothing
+   */
+  private _renderDialogs(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const move = this._renderMoveCopy(ctx);
+    const create = this._renderCreateDialog(ctx);
+    return move === nothing && create === nothing ? nothing : html`${move}${create}`;
   }
 
   /**
@@ -15388,7 +15416,7 @@ export class CalendarCardProEditor extends LitElement {
                               : this._renderPage(page!, ctx),
               ),
         )}
-        ${this._renderMoveCopy(ctx)} ${this._renderCreateDialog(ctx)}
+        ${this._renderDialogs(ctx)}
         <div class="live-region" role="status" aria-live="polite">${this._spoken}</div>
       </div>
     `;

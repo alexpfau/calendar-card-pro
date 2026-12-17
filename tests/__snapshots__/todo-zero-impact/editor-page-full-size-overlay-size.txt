@@ -3,7 +3,7 @@
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 62041 e2f447fa8ae9aeeb
+      #adopted 64420 610f5303a153f2ad
       #adopted 4007 b14a753e8eae6065
       #comment ""
       #text "\n      "
@@ -901,6 +901,8 @@
             #text "\n  "
           #text "\n    "
         #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
         #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"

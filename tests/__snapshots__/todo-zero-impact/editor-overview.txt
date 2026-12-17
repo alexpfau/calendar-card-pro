@@ -7,7 +7,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 62041 e2f447fa8ae9aeeb
+      #adopted 64420 610f5303a153f2ad
       #adopted 4007 b14a753e8eae6065
       #comment ""
       #text "\n      "
@@ -754,6 +754,8 @@ dom 3: todo_lists: [{ name }]
           #text "\n    "
         #comment ""
         #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"
         #text "\n      "
@@ -772,7 +774,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 62041 e2f447fa8ae9aeeb
+      #adopted 64420 610f5303a153f2ad
       #adopted 4007 b14a753e8eae6065
       #comment ""
       #text "\n      "
@@ -1525,6 +1527,8 @@ dom 3: todo_lists: [{ name }]
           #text "\n    "
         #comment ""
         #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"
         #text "\n      "
@@ -1543,7 +1547,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 62041 e2f447fa8ae9aeeb
+      #adopted 64420 610f5303a153f2ad
       #adopted 4007 b14a753e8eae6065
       #comment ""
       #text "\n      "
@@ -2295,6 +2299,8 @@ dom 3: todo_lists: [{ name }]
           #comment "?"
           #text "\n    "
         #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
         #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"
