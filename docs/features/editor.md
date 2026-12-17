@@ -668,7 +668,7 @@ undo step, and opens its page.
 | **Name**                  | What the card calls it. As you type, **Found in Home Assistant** offers matching people, calendars and lists, one press each     |
 | **Home Assistant Person** | Gives it their name and picture; it doesn't change who can see the card                                                          |
 | **Avatar**                | **Automatic**, **A Person’s Picture**, **Picture**, **Icon**, **Emoji**, **Letters** or **None**, and the value the choice needs |
-| **Color**                 | **Automatic** or one of Home Assistant's colors                                                                                  |
+| **Color**                 | **Automatic**, which picks the color most unlike every other on the card, or one of Home Assistant's colors                      |
 | **Calendars & Lists**     | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
 
 - **An offer is one press.** **Link Anna** links a person, **Add Groceries** picks a calendar or a
@@ -750,12 +750,12 @@ from a profile's **Move To…** or **Move Them First** with its calendars and li
 with **Select** in [All Calendars & Lists](#all-calendars-lists). Nothing is written until its last
 step, and that step is one undo step.
 
-| Step       | What it asks                                                                                                                                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Action** | **What do you want to do?**: **Move calendars or lists to another profile**, **Show a calendar twice** or **Copy settings between calendars or lists**                                               |
-| **Choose** | What it acts on, from every calendar entry and list under its profile, with a search and the **Show** chips **All**, **Calendars** and **Lists**; to copy settings, the one to copy from             |
-| **Where**  | To move, a profile under **Move them to**, or **New Profile** with a name and a color; to show twice, a profile under **Show it again under**, the same one included; to copy, the ones to copy onto |
-| **Review** | What changes, then **Move**, **Show Twice** or **Copy Settings**                                                                                                                                     |
+| Step       | What it asks                                                                                                                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Action** | **What do you want to do?**: **Move calendars or lists to another profile**, **Show a calendar twice** or **Copy settings between calendars or lists**                                                                        |
+| **Choose** | What it acts on, from every calendar entry and list under its profile, with a search and the **Show** chips **All**, **Calendars** and **Lists**; to copy settings, the one to copy from                                      |
+| **Where**  | To move, a profile under **Move them to**, or **New Profile** with a name and a color, **Automatic** as in Add; to show twice, a profile under **Show it again under**, the same one included; to copy, the ones to copy onto |
+| **Review** | What changes, then **Move**, **Show Twice** or **Copy Settings**                                                                                                                                                              |
 
 A move's review starts with **Who Sees It**. Where a calendar or list leaves a profile with
 conditions for one whose conditions differ, the box turns to a warning, and **Move** waits for
@@ -1105,7 +1105,12 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
   and names it; a calendar Home Assistant holds no color for falls back to the card.
 - **A named swatch** writes Home Assistant's theme variable for that color, such as
   `var(--pink-color)`, so the color follows the theme.
-- **A profile's Color**, in Add and on its page, is **Automatic** or one of the named swatches.
+- **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
+  the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
+  already draws, those it takes from Home Assistant included, leaving out the grays and the palest
+  yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in
+  it; a list Add moves here keeps a color of its own. On the profile's page the choices are
+  **None**, which leaves its chip and avatar neutral gray, or a named swatch.
 
 **→ [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant)**
 — what Follow Home Assistant reads.

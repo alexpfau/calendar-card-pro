@@ -147,7 +147,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "Automatic"
+                    #text "None"
                 #text "\n      "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon color-check">
