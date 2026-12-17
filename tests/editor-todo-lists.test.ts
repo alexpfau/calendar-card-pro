@@ -421,6 +421,9 @@ describe('removing the last list', () => {
         lines.findIndex((line) => line.includes('data-heading="calendars"')),
         lines.findIndex((line) => line.includes('class="live-region"')),
       )
+      // An empty comment is a Lit part's marker, which draws nothing: a part the removal line
+      // stood in may leave one behind among the profile rows.
+      .filter((line) => line.trim() !== '#comment ""')
       .map((line) =>
         line.replace(
           /style="([^"]*)"/,

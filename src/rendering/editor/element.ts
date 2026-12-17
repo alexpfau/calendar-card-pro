@@ -2839,7 +2839,7 @@ export class CalendarCardProEditor extends LitElement {
       this._open(Navigation.OVERVIEW.route, 'pick');
       void this.updateComplete.then(() => {
         const block = this.renderRoot.querySelector<HTMLElement>(
-          '[data-heading="calendars"] > .heading',
+          '[data-heading="calendars"] .profiles-head .heading',
         );
         if (block) {
           Focus.scrollToTopSettled(this, block);
@@ -10206,6 +10206,10 @@ export class CalendarCardProEditor extends LitElement {
     patch: Readonly<Record<string, unknown>>,
     coalesceKey?: string,
   ): void {
+    // Written from its page alone. A change from outside that may hand its id to another profile
+    // closes the page (`setConfig`), so a late change from a form drawn before writes nothing.
+    const route = this._nav.route;
+    if (route.kind !== 'profile' || route.id !== id) return;
     const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     this._commit(
@@ -11004,9 +11008,11 @@ export class CalendarCardProEditor extends LitElement {
                 // One condition typed alone is a list of one, as the card reads it; only an empty
                 // box clears them, and a value no condition reads leaves what is written.
                 const typed = value.visibility;
-                if (typed === undefined || typed === null || typed === '') write(undefined);
-                else if (Array.isArray(typed)) write(typed.length > 0 ? typed : undefined);
-                else if (typeof typed === 'object') write([typed]);
+                if (typed === undefined || typed === null || typed === '') return write(undefined);
+                const list: unknown[] = Array.isArray(typed) ? typed : [typed];
+                // Only what reads as conditions, at every depth, replaces what is written.
+                if (!allConditions(list)) return;
+                write(list.length > 0 ? list : undefined);
               },
             );
           })();
@@ -11476,7 +11482,7 @@ export class CalendarCardProEditor extends LitElement {
                   )?.key;
                   return [
                     ...(key === undefined ? [] : [Focus.byFocusKey(`todo-row:${key}`)]),
-                    '[data-heading="calendars"] > .heading',
+                    '[data-heading="calendars"] .profiles-head .heading',
                   ];
                 },
               ),
@@ -11539,7 +11545,9 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The selectors, best first
    */
   private _hintPlace(where: 'overview' | 'page'): ReadonlyArray<string> {
-    return where === 'overview' ? ['[data-heading="calendars"] > .heading'] : ['.page-title'];
+    return where === 'overview'
+      ? ['[data-heading="calendars"] .profiles-head .heading']
+      : ['.page-title'];
   }
 
   /**

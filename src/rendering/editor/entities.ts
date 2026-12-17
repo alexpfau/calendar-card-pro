@@ -832,12 +832,18 @@ export function fromEntityFormData(
   // text through an unrelated edit.
   if (Array.isArray(entry.label)) {
     const before = asEntityConfig(previous).label;
-    const parts: ReadonlyArray<unknown> = Array.isArray(before) ? before : [];
-    entry.label = entry.label.map((line, at) =>
-      at < parts.length && deepEqual(tagPartToLine(parts[at]), line)
-        ? structuredClone(parts[at])
-        : tagPartFromLine(line),
-    );
+    // Each line the edit left as it was keeps its part as written, matched by what it reads, so a
+    // text part reading `[Work]` stays text however the lines around it move.
+    const unused = (Array.isArray(before) ? before : []).map((part) => ({
+      part,
+      line: tagPartToLine(part),
+    }));
+    entry.label = entry.label.map((line) => {
+      const at = unused.findIndex((each) => deepEqual(each.line, line));
+      if (at < 0) return tagPartFromLine(line);
+      const [{ part }] = unused.splice(at, 1);
+      return structuredClone(part);
+    });
   }
 
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
