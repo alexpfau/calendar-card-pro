@@ -7344,6 +7344,8 @@ export class CalendarCardProEditor extends LitElement {
         return `result:overview:${target.block}`;
       case 'todo-list':
         return `result:todo-list:${target.key}`;
+      case 'profile':
+        return `result:profile:${target.id}`;
       default:
         return `result:${target.id}:${target.key}`;
     }
@@ -7493,6 +7495,16 @@ export class CalendarCardProEditor extends LitElement {
     if (target.kind === 'todo-list') {
       this._leaveResults({ kind: 'todo_list', key: target.key }, focusKey);
       void this._afterMove();
+      return;
+    }
+    if (target.kind === 'profile') {
+      this._leaveResults({ kind: 'profile', id: target.id }, focusKey);
+      // A setting's row lands on its control, as a field's result does.
+      void this._afterMove().then(() => {
+        if (target.focus !== undefined) {
+          Focus.focusFirst(this.renderRoot, [Focus.byFocusKey(target.focus)]);
+        }
+      });
       return;
     }
     if (target.kind === 'page') {

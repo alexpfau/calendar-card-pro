@@ -92,7 +92,9 @@ export type SearchTarget =
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
   | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
   /** A to-do list's page, by its key (spec §18.8). */
-  | { readonly kind: 'todo-list'; readonly key: number };
+  | { readonly kind: 'todo-list'; readonly key: number }
+  /** A profile's page, by its id, and the control on it a setting's row focuses (backlog item 821). */
+  | { readonly kind: 'profile'; readonly id: string; readonly focus?: string };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
@@ -935,6 +937,8 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
   const data = Entities.toEntityFormData(owner.entry as Types.EntityConfig, entities);
   // What the calendar's page leaves out: its profile's own settings (backlog item 821).
   const resting = Profiles.CALENDAR_PROFILE_KEYS;
+  // Its profile leads its trail: "Anna › Work › Which Events".
+  const owned = ownerCrumbs(Profiles.ownerOf(owner.entry), ctx);
   const rows: SearchEntry[] = [];
   for (const group of ENTRY_GROUPS) {
     for (const [id, appearance] of group.fields) {
@@ -952,7 +956,7 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
         // A label's source decides `label`, which its keys list last.
         yamlPath: `entities[${owner.index}].${keyOf(key, [...field.configKeys].reverse())}`,
-        crumbs: group.key ? [name, ctx.t(group.key)] : [name],
+        crumbs: [...owned, ...(group.key ? [name, ctx.t(group.key)] : [name])],
         value: color?.value ?? valueWords(field, Routing.atPath(data, field.dataPath, key), ctx),
         get words() {
           return live ? stateWords(field, plan, ctx, words()) : undefined;
@@ -1182,8 +1186,137 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     for (const owner of ctx.lists ?? [])
       rows.push(listPageRow(owner, ctx), ...listFieldRows(owner, ctx));
   }
+  rows.push(...profileRows(ctx));
   rows.push(...haTabRows(ctx));
   return rows;
+}
+
+/**
+ * The trail a calendar's or a list's results open with: its profile's name where it is under one
+ * the card holds, else the block that lists them.
+ *
+ * @param id - Its profile's id
+ * @param ctx - The index's context
+ * @returns The crumbs
+ */
+function ownerCrumbs(id: string | undefined, ctx: SearchCtx): string[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const profile = id === undefined ? undefined : Profiles.profileOf(config, id);
+  return profile === undefined
+    ? [ctx.t('profiles.all_sources')]
+    : [Profiles.nameOf(profile, config, ctx.hass)];
+}
+
+/**
+ * Profiles in search (backlog item 821): a row for each profile's page, and one for each of its
+ * own settings, which no page of the registry holds.
+ *
+ * @param ctx - The index's context
+ * @returns The rows, in profile order
+ */
+function profileRows(ctx: SearchCtx): SearchEntry[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  return Profiles.profilesOf(config).flatMap((profile, index) => [
+    profilePageRow(profile, ctx),
+    ...profileSettingRows(profile, index, ctx),
+  ]);
+}
+
+/** A profile's settings as its page draws them: its words, the control a row focuses, its key. */
+const PROFILE_SETTINGS: ReadonlyArray<{
+  readonly label: string;
+  readonly focus: string;
+  readonly key: string;
+  readonly aliases?: string;
+}> = [
+  { label: 'profiles.name', focus: 'profile-name', key: 'name' },
+  { label: 'profiles.person', focus: 'profile-person', key: 'person' },
+  { label: 'profiles.avatar', focus: 'profile-avatar-kind', key: 'avatar' },
+  { label: 'profiles.color', focus: 'profile-color', key: 'color' },
+  { label: 'profiles.show_in_legend', focus: 'profile-filter', key: 'show_in_legend' },
+  { label: 'profiles.hidden_by_default', focus: 'profile-filter', key: 'hidden_by_default' },
+  { label: 'profiles.lane', focus: 'profile-lane', key: 'lane' },
+  {
+    label: 'heading.who_sees_it',
+    focus: 'profile-visibility',
+    key: 'visibility',
+    aliases: 'entity.visibility.aliases',
+  },
+];
+
+/**
+ * A row for each of a profile's own settings, opening its page at the control: found by the
+ * setting's words, English as well, its YAML key and the profile's name.
+ *
+ * @param profile - The profile
+ * @param index - Its place among the profiles
+ * @param ctx - The index's context
+ * @returns The rows
+ */
+function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCtx): SearchEntry[] {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const head = Profiles.headOf(config, profile.id);
+  const lookup = EditorLocalize.lookup;
+  return PROFILE_SETTINGS.map((setting) => ({
+    target: { kind: 'profile', id: profile.id, focus: setting.focus },
+    label: ctx.t(setting.label),
+    yamlPath: `profiles[${index}].${setting.key}`,
+    crumbs: [name],
+    status: { kind: 'live' },
+    tier: 1,
+    essential: true,
+    stored: head[setting.key] !== undefined,
+    text: folded([
+      [ctx.t(setting.label), 'label'],
+      [lookup('en', setting.label), 'label'],
+      [setting.key, 'key'],
+      ...(setting.aliases === undefined
+        ? []
+        : ([
+            [lookup(ctx.language, setting.aliases), 'alias'],
+            [lookup('en', setting.aliases), 'alias'],
+          ] as Texts)),
+      [name, 'heading'],
+    ]),
+  }));
+}
+
+/**
+ * A profile's page: found by its name, its Home Assistant person, and the calendars and lists it
+ * holds, under Calendars & Lists.
+ *
+ * @param profile - The profile
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function profilePageRow(profile: Types.Profile, ctx: SearchCtx): SearchEntry {
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const held = [...profile.calendars, ...profile.lists];
+  return {
+    target: { kind: 'profile', id: profile.id },
+    label: name,
+    yamlPath: 'profiles',
+    crumbs: [ctx.t(CALENDARS_BLOCK.titleKey)],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [name, 'label'],
+      [profile.id, 'key'],
+      ...(profile.person === undefined
+        ? []
+        : ([
+            [profile.person, 'key'],
+            [homeAssistantName(profile.person, ctx.hass), 'alias'],
+          ] as Texts)),
+      ...held.flatMap((entity): Texts => [
+        [entity, 'key'],
+        [homeAssistantName(entity, ctx.hass), 'alias'],
+      ]),
+    ]),
+  };
 }
 
 /**
@@ -1259,7 +1392,7 @@ function listFieldRows(
         target: { kind: 'todo-list-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
         yamlPath: `todo_lists[${owner.index}].${keyOf(field.node.name, field.configKeys)}`,
-        crumbs: [ctx.t('todo_lists.title'), name],
+        crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx), name],
         value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
         ...(withheld !== undefined && {
           tag: stored
