@@ -2901,6 +2901,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       grid-template-columns: 20px minmax(0, 1fr) auto;
     }
 
+    /* A switch's row is 24px, so the tile with its date switched off is 44px, as every other field
+       tile is (backlog item 843). */
+    .todo-due.open > .row:has(> .switch) {
+      min-block-size: 24px;
+    }
+
     .todo-due.open > .row > .key {
       text-align: start;
     }
