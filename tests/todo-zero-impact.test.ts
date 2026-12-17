@@ -1551,9 +1551,16 @@ async function recordEditor(
       }
       await editorOverview(editor);
     }
-    for (const row of rows(editor, 'row:')) {
+    // Each profile's page, and each calendar entry's from it, as the landing reaches them.
+    for (const row of rows(editor, 'profile-row:')) {
       await pressEditor(editor, row);
-      take(`calendar ${row.slice('row:'.length)}`);
+      take(`profile ${row.slice('profile-row:'.length)}`);
+      for (const child of rows(editor, 'child:entry:')) {
+        await pressEditor(editor, child);
+        take(`calendar ${child.slice('child:entry:'.length)}`);
+        await editorOverview(editor);
+        await pressEditor(editor, row);
+      }
       await editorOverview(editor);
     }
     // A few edits, as a user makes them, so what the editor writes is recorded too: the title, and

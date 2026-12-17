@@ -98,12 +98,14 @@ export function editorEntityIds(
     // The calendar a list links, which its page names where the card does not show it.
     add(entry.link_calendar);
   }
-  // The persons the people on the card link, whose names and pictures their rows and pages show.
-  const identities = (config as { identities?: unknown }).identities;
-  for (const identity of Array.isArray(identities) ? identities : []) {
-    if (!isConfigBlock(identity)) continue;
-    if (isPersonEntityId(identity.person)) add(identity.person);
-    for (const part of labelParts(identity.label)) if (isPersonEntityId(part)) add(part);
+  // The persons the profiles link, whose names and pictures their rows and pages show: a
+  // profile's `person`, and an avatar naming one. Read from the profiles' own settings, which the
+  // editor holds without their calendars and lists, and nested ones alike.
+  const profiles = (config as { profiles?: unknown }).profiles;
+  for (const profile of Array.isArray(profiles) ? profiles : []) {
+    if (!isConfigBlock(profile)) continue;
+    if (isPersonEntityId(profile.person)) add(profile.person);
+    if (isPersonEntityId(profile.avatar)) add(profile.avatar);
   }
   return ids;
 }

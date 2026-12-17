@@ -29,12 +29,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
 import { AGENDA_GUIDE, HUB_GUIDE, readGuideCard } from './guide-config';
+import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { migrateWeatherFormat } from '../src/config/weather-migration';
 import { fetchEventData, groupEventsByDay } from '../src/utils/events';
 import * as Helpers from '../src/utils/helpers';
 
-const { config: GUIDE_CONFIG, entities: GUIDE_ENTITIES } = readGuideCard(AGENDA_GUIDE);
+const { config: GUIDE_CONFIG } = readGuideCard(AGENDA_GUIDE);
+/**
+ * The card as its runtime reads it (backlog item 821): its profiles flattened into blocks, each
+ * stamped with what it takes from its profile, its avatar among them.
+ */
+const READ = Config.readProfileConfig(GUIDE_CONFIG);
+const GUIDE_ENTITIES = READ.config.entities as Array<Record<string, unknown>>;
 
 /** The page's blocks for one calendar, in the order the page lists them. */
 const blocksOf = (entity: string) => GUIDE_ENTITIES.filter((block) => block.entity === entity);
@@ -143,15 +150,25 @@ interface DrawnRow {
   title: string;
   entity: string;
   label: string;
+  /** The face before it: its profile's avatar as written, unless its calendar hides it. */
+  face: string;
   mergedFrom: string[];
+}
+
+/** The avatar a block's profile draws before its events, as written; '' for none. */
+function faceOf(block: Record<string, unknown> | undefined): string {
+  if (block === undefined || block.show_avatar === false) return '';
+  const profile = READ.profiles.profiles.find((each) => each.id === block._ownerId);
+  return profile?.avatar ?? '';
 }
 
 /** What the card draws, as `title` paired with the block that claimed it. */
 async function drawn(overrides: Partial<Types.Config> = {}): Promise<DrawnRow[]> {
   const config = buildConfig({
-    ...(GUIDE_CONFIG as unknown as Partial<Types.Config>),
+    ...(READ.config as unknown as Partial<Types.Config>),
     ...overrides,
   }) as Types.Config;
+  Config.applyProfiles(config, READ.profiles);
   const result = await fetchEventData(hass(), config, `guide-${instance++}`);
   return groupEventsByDay(result.events, config, false, 'en')
     .flatMap((day) => day.events)
@@ -160,6 +177,7 @@ async function drawn(overrides: Partial<Types.Config> = {}): Promise<DrawnRow[]>
       title: event.summary ?? '',
       entity: event._entityId ?? '',
       label: String(event._entityLabel ?? ''),
+      face: faceOf(event._matchedConfig as Record<string, unknown> | undefined),
       mergedFrom: (event._mergedFrom ?? []).map((m) => m.entityId),
     }));
 }
@@ -210,19 +228,20 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
 
     // The options the page teaches, each on the block that teaches it. A page rewritten to
     // drop one of these is no longer the page this suite is describing.
-    expect(blocksOf('calendar.anna')[0]).toMatchObject({ label: 'person.anna' });
+    // A person's face is the avatar of the profile holding the calendar.
+    expect(faceOf(blocksOf('calendar.anna')[0])).toBe('person.anna');
     expect(blocksOf('calendar.work')[0]).toMatchObject({
       filter_field: 'description',
       allowlist: '#family',
-      label: 'person.ben',
     });
+    expect(faceOf(blocksOf('calendar.work')[0])).toBe('person.ben');
     expect(blocksOf('calendar.work')[1]).toMatchObject({
       filter_field: 'description',
       blocklist: '#family',
       replace_with: 'Busy',
-      label: 'person.ben',
       private: true,
     });
+    expect(faceOf(blocksOf('calendar.work')[1])).toBe('person.ben');
     expect(blocksOf('calendar.family')[0]).toMatchObject({
       allowlist: 'birthday',
       replace_pattern: "🎂 |'s birthday",
@@ -381,7 +400,7 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
 
     // "Both keep the gray and Ben's face, so only the title tells them apart": the marker
     // changes the title and nothing else.
-    expect(rows.map((r) => r.label)).toEqual(Array(3).fill('person.ben'));
+    expect(rows.map((r) => r.face)).toEqual(Array(3).fill('person.ben'));
   });
 
   it("draws a plan on two people's calendars once, as filter_duplicates promises", async () => {

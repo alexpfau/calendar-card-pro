@@ -381,6 +381,9 @@ describe('echoes after a step', () => {
 
 describe('the upgrade on opening', () => {
   const PRE_V5 = { entities: ['calendar.anna'], event_font_size: '18px' };
+  // The upgrade also reads the calendar into a profile of its own, which keeps it drawing as it
+  // drew: with no avatar.
+  const PROFILES = [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }];
   const receipt = (editor: MountedEditor) => $(editor, '[data-upgrade-receipt]');
 
   /**
@@ -409,7 +412,7 @@ describe('the upgrade on opening', () => {
     const { editor, sent } = await opened();
     expect(sent).toHaveLength(1);
     expect(JSON.parse(sent[0]!)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       list: { event_font_size: '18px' },
       config_version: VERSION,
     });
@@ -440,7 +443,7 @@ describe('the upgrade on opening', () => {
 
     await changeField(editor, 'card:title', 'Family');
     expect(last()).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       title: 'Family',
       list: { event_font_size: '18px' },
       config_version: VERSION,
@@ -458,7 +461,7 @@ describe('the upgrade on opening', () => {
     await settle(editor);
 
     expect(last()).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       event_font_size: '18px',
       config_version: VERSION,
     });
@@ -685,50 +688,49 @@ describe('focus after a step', () => {
 });
 
 describe('the line a removal leaves', () => {
-  const ENTRIES = [
-    { entity: 'calendar.anna', label: 'A' },
-    { entity: 'calendar.ben', label: 'B' },
+  const PROFILES = [
+    { id: 'anna', calendars: [{ entity: 'calendar.anna', label: 'A' }] },
+    { id: 'ben', calendars: [{ entity: 'calendar.ben', label: 'B' }] },
   ];
 
   /**
-   * Removes a calendar of one entry as a user does from the overview: its row's ⋮, then Remove on
-   * the strip that opens.
+   * Removes a profile as a user does from the overview: its row's ⋮, then Remove on the strip
+   * that opens.
    *
    * @param editor - The editor, on the overview
-   * @param key - The entry's key
+   * @param id - The profile's id
    */
-  const remove = async (editor: MountedEditor, key: number): Promise<void> => {
-    $(editor, `[data-focus="more:entry:${key}"]`)!.click();
+  const remove = async (editor: MountedEditor, id: string): Promise<void> => {
+    $(editor, `[data-focus="more:profile:${id}"]`)!.click();
     await settle(editor);
-    $(editor, `[data-focus="strip:entry:${key}:remove"]`)!.click();
+    $(editor, `[data-focus="strip:profile:${id}:remove"]`)!.click();
     await settle(editor);
   };
 
-  it('says what went, holds focus on its Undo, and its Undo brings the calendar back', async () => {
-    const { editor, sent, last } = await mount({ config_version: VERSION, entities: ENTRIES });
+  it('says what went, holds focus on its Undo, and its Undo brings the profile back', async () => {
+    const { editor, sent, last } = await mount({ config_version: VERSION, profiles: PROFILES });
     const [anna] = keysOf(editor, 'entry');
-    await remove(editor, anna!);
+    await remove(editor, 'anna');
 
     const line = $(editor, '[data-status-bar]')!;
     expect(line.querySelector('.status-text')!.textContent!.trim()).toMatch(/^Removed /);
     expect(editor.shadowRoot!.activeElement).toBe(line.querySelector('[data-focus="status-undo"]'));
     expect($(editor, '.live-region')!.textContent).toMatch(/Removed .*\./);
-    expect(last().entities).toEqual([ENTRIES[1]]);
+    expect(last().profiles).toEqual([PROFILES[1]]);
 
     (editor.shadowRoot!.activeElement as HTMLElement).click();
     await settle(editor);
     expect(sent[sent.length - 1]).toBe(
-      JSON.stringify({ config_version: VERSION, entities: ENTRIES }),
+      JSON.stringify({ config_version: VERSION, profiles: PROFILES }),
     );
     expect($(editor, '[data-status-bar]')).toBeNull();
     expect(keysOf(editor, 'entry')[0]).toBe(anna);
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, `[data-focus="row:${anna}"]`));
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-focus="profile-row:anna"]'));
   });
 
   it('stays until the next change', async () => {
-    const { editor } = await mount({ config_version: VERSION, entities: ENTRIES });
-    const [anna] = keysOf(editor, 'entry');
-    await remove(editor, anna!);
+    const { editor } = await mount({ config_version: VERSION, profiles: PROFILES });
+    await remove(editor, 'anna');
     expect($(editor, '[data-status-bar]')).not.toBeNull();
     // A change on the overview itself, which never leaves it: Card Displays.
     const columns = $(editor, '[data-focus="view:column"]') as HTMLInputElement;

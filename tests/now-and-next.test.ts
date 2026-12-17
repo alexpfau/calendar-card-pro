@@ -27,10 +27,12 @@ import {
   type StoryEvent,
   type StoryHass,
   dropOption,
+  facesOf,
   listRows,
   mountStory,
   readStoryCard,
   rowTitled,
+  setOnProfiles,
   shadow,
   storyGuide,
   tap,
@@ -138,7 +140,9 @@ describe('the Now & Next card behaves as its page describes', () => {
   it('reads the card off the page, with the options the page teaches', () => {
     // The denominator. A page read as nothing would leave every arm below comparing an empty
     // card with an empty card, so the card is pinned by value before anything runs it.
-    expect(BLOCKS.map((block) => [block.entity, block.label ?? null])).toEqual([
+    // Each face is its profile's avatar (backlog item 821).
+    const faces = facesOf(CARD);
+    expect(BLOCKS.map((block) => [block.entity, faces[String(block.entity)]])).toEqual([
       ['calendar.anna', 'person.anna'],
       ['calendar.ben', 'person.ben'],
       ['calendar.leo', 'person.leo'],
@@ -275,10 +279,8 @@ describe('the Now & Next card behaves as its page describes', () => {
       '/api/image/anna.jpg',
     );
 
-    // Control: the same card with every label taken off draws no face at all.
-    const faceless = withOptions(CARD, {
-      entities: BLOCKS.map(({ entity }) => ({ entity })),
-    });
+    // Control: the same card with every avatar set to none draws no face at all.
+    const faceless = setOnProfiles(CARD, 'avatar', 'none');
     const bare = await mountStory(faceless, WEEK);
     expect(listRows(bare).every((row) => row.labels.length === 0)).toBe(true);
   });

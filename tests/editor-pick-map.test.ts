@@ -330,19 +330,18 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
-      // A chip and its face, the profile's emoji or icon: the chip, never the labels' page.
-      '.legend-chip ⊃ ha-icon.ccp-avatar-mdi',
-      '.legend-chip ⊃ span.legend-chip-label',
-      '.legend-chip ⊃ svg.ccp-avatar-glyph',
-      // The filter's menu: its two buttons, each calendar's row and its Only, and its frame; and
-      // Only's picker, a menu too, its heading, each profile's name and its status line.
+      // Every chip is a profile's, which opens the profile (backlog item 821), its face, the
+      // profile's emoji or icon, included: the chip, never the labels' page.
+      '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
+      '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
+      '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
+      // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
-      '.legend-menu ⊃ input.legend-menu-check',
-      '.legend-menu ⊃ span.legend-menu-label',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
-      // Only, beside the chips of a card of two profiles: its two words, one kept unseen.
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

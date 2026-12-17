@@ -24,7 +24,7 @@ describe('back from the code editor', () => {
   it('writes the upgrade YAML pasted there needs, as it comes back', async () => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
     });
     await settle();
     const reports = reportsOf(editor);
@@ -48,7 +48,8 @@ describe('back from the code editor', () => {
     expect(reports.slice(before)).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        // The calendar becomes a profile of its own, which drew no avatar before.
+        profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }],
         view: 'list',
         list: { event_font_size: '18px', show_past_events: false },
       },
@@ -71,7 +72,7 @@ describe('back from the code editor', () => {
     try {
       const editor = await mountEditor({
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       });
       await settle();
       const root = editor.shadowRoot!.querySelector('.card-config');

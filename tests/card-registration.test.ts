@@ -80,10 +80,11 @@ describe('the By card stub', () => {
       expect(getStubConfig(hass)).toEqual({
         type: 'custom:calendar-card-pro-dev',
         config_version: CURRENT_CONFIG_VERSION,
-        entities: [
-          { entity: 'calendar.soon', accent_color: '#1e88e5' },
-          { entity: 'calendar.later', accent_color: '#f4511e' },
-          { entity: 'calendar.latest', accent_color: '#0b8f6a' },
+        // Each calendar under a profile of its own, in the profile shape (backlog item 821).
+        profiles: [
+          { calendars: [{ entity: 'calendar.soon', color: '#1e88e5' }] },
+          { calendars: [{ entity: 'calendar.later', color: '#f4511e' }] },
+          { calendars: [{ entity: 'calendar.latest', color: '#0b8f6a' }] },
         ],
         days_to_show: 3,
         toolbar: { show: true, refresh: false },
@@ -111,8 +112,8 @@ describe('the By card stub', () => {
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'calendar.anna': { state: 'off' } },
-      }).entities,
-    ).toEqual([{ entity: 'calendar.anna', accent_color: '#1e88e5' }]);
+      }).profiles,
+    ).toEqual([{ calendars: [{ entity: 'calendar.anna', color: '#1e88e5' }] }]);
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
@@ -121,7 +122,7 @@ describe('the By card stub', () => {
       type: 'custom:calendar-card-pro-dev',
       config_version: CURRENT_CONFIG_VERSION,
       days_to_show: 3,
-      entities: [],
+      profiles: [],
       _description:
         'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
     });

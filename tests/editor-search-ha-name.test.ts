@@ -83,7 +83,8 @@ describe('the editor as rendered', () => {
     const rows = resultRows(editor);
     const calendars = new Set(
       rows.flatMap(({ crumbs, ownerKey }) =>
-        ownerKey === undefined ? [] : [crumbs.split(' › ')[0]],
+        // After its profile's crumb, or Calendars & Lists where that would repeat its name.
+        ownerKey === undefined ? [] : [crumbs.split(' › ')[1]],
       ),
     );
 

@@ -21,6 +21,7 @@ import {
   isEmptyVisibility,
   labelTypeOf,
   storedLabel,
+  tagPartToLine,
 } from './entities';
 import type { HaFormSchema } from './ha-form';
 import {
@@ -73,6 +74,8 @@ export const LIST_FIELDS = [
   'color',
   'hide_when_empty',
   'show_in_calendar',
+  'show_avatar',
+  'text_scale',
   'lane',
   'link_calendar',
 ] as const;
@@ -370,13 +373,16 @@ export function listFormData(
     color: text(own.color),
     hide_when_empty: own.hide_when_empty === true,
     show_in_calendar: own.show_in_calendar !== false,
+    show_avatar: own.show_avatar !== false,
+    text_scale: typeof own.text_scale === 'number' ? own.text_scale : undefined,
     lane: text(own.lane) ?? (mode === 'calendar' && held?.keepsLane ? '' : undefined),
     [LANE_MODE_NAME]: mode,
     link_calendar: text(own.link_calendar),
     [LABEL_TYPE]: labelTypeOf(label),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
-    label: label.label,
+    // A tag part on its line as a calendar's page shows it (`entities.ts` › `tagPartToLine`).
+    label: Array.isArray(label.label) ? label.label.map(tagPartToLine) : label.label,
     label_icon_color: text(own.label_icon_color) ?? inherited?.label_icon_color,
     // As written, for the YAML box where Home Assistant's Visibility editor is missing.
     visibility: own.visibility,
@@ -497,6 +503,13 @@ export function writeList(
       else delete own[key];
     } else if (key === 'hide_when_empty') {
       if (value === true) own[key] = true;
+      else delete own[key];
+    } else if (key === 'show_avatar') {
+      if (value === false) own[key] = false;
+      else delete own[key];
+    } else if (key === 'text_scale') {
+      // A scale of 1 is the default: the list's to-dos draw at the day's size.
+      if (typeof value === 'number' && value > 0 && value !== 1) own[key] = value;
       else delete own[key];
     } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
     else delete own[key];

@@ -2696,6 +2696,267 @@ export default css`
     gap: 12px;
   }
 
+  /* --- Profiles (backlog item 821) --------------------------------------------------------
+     The landing's Calendars & Lists: its header with Add and Move & Copy, a profile's row with
+     its avatar and the calendars and lists it holds, a lock after a private one; and the Add
+     dialog, the editor's own, over Home Assistant's. */
+  .profiles-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .profiles-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .profiles-upgrade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 8px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    --mdc-icon-size: 18px;
+  }
+
+  .profiles-upgrade .icon {
+    flex: none;
+    fill: currentcolor;
+  }
+
+  .ccp-avatar.profile-avatar {
+    --ccp-avatar-size: 36px;
+    font-size: 15px;
+  }
+
+  .profile-children {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .profile-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    --mdc-icon-size: 16px;
+  }
+
+  .profile-child .icon,
+  .profile-lock {
+    fill: var(--secondary-text-color);
+  }
+
+  .add-dialog {
+    box-sizing: border-box;
+    inline-size: min(560px, calc(100vw - 32px));
+    max-block-size: calc(100vh - 64px);
+    padding: 0;
+    border: none;
+    border-radius: 16px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+  }
+
+  .add-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .add-dialog-head,
+  .add-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .add-dialog-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .add-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px;
+    overflow: auto;
+  }
+
+  .add-dialog-actions {
+    justify-content: flex-end;
+  }
+
+  .add-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  /* Move & Copy (A9) and All Calendars & Lists: the step header and progress in the dialog's
+     head, radio and checkbox rows grouped under each profile's avatar and name, the review's
+     sections, and the line a move leaves beside a profile it emptied. */
+  .move-dialog-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .move-dialog-head .wizard-head {
+    margin: 0;
+  }
+
+  .move-spacer {
+    flex: 1;
+  }
+
+  .move-finder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-search input,
+  .move-new-name input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+
+  .move-new {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline-start: 32px;
+  }
+
+  .move-new-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .move-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .move-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-group-head .ccp-avatar,
+  .move-choices .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .move-source-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  .move-source-label input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  .move-source.checked {
+    border-radius: 8px;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.08);
+  }
+
+  .move-reason {
+    color: var(--secondary-text-color);
+    font-style: italic;
+  }
+
+  .move-review {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-review-head {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-review-lines {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+
+  .move-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    cursor: pointer;
+  }
+
+  .move-check input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  .create-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .create-offers .hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .create-dialog {
+    inline-size: min(440px, calc(100vw - 32px));
+  }
+
+  .create-warning {
+    color: var(--warning-color, var(--secondary-text-color));
+  }
+
+  .sources-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-block: 4px 8px;
+  }
+
   .people-look-toggle {
     align-self: stretch;
     justify-content: flex-start;
@@ -3473,6 +3734,12 @@ export default css`
   /* A toolbar button's row is not inside a calendar block, so the rule above never reaches it. It
      fills the same way, to the same four classes' worth, and its hover is an outline alone. */
   .button-list .cal-row:has(> .cal-body:active) {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* A profile's page lists its calendars and lists outside a calendar block, so each row's body
+     answers a press for itself, after the hover it outranks. */
+  .profile-child-list .cal-row > .cal-body:active {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 

@@ -723,6 +723,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_in_legend A',
       'calendar:hidden_by_default A',
       'calendar:lane A SLCG',
+      'calendar:show_avatar E',
       'calendar:label_type E',
       'calendar:label_icon_source W',
       'calendar:label_image_source W',
@@ -800,11 +801,13 @@ const APPROVED_MAP: ReadonlyArray<
       'todo_list:link_calendar W',
       'todo_list:lane W',
       'todo_list:color E',
+      'todo_list:show_avatar E',
       'todo_list:label_type E',
       'todo_list:label_icon_source W',
       'todo_list:label_image_source W',
       'todo_list:label W',
       'todo_list:label_icon_color A',
+      'todo_list:text_scale A',
     ],
   ],
   ['To-do List', 'Who Sees It', '', ['todo_list:visibility A']],
@@ -850,8 +853,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then the Second Calendar (backlog item 406).
     // Then a list's Hide When Empty (#1365).
     // Then a calendar's Match Words, how its two word lists match (backlog item 818).
-    expect(BUILT.size).toBe(313);
-    expect(PLACED).toHaveLength(313);
+    // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
+    expect(BUILT.size).toBe(316);
+    expect(PLACED).toHaveLength(316);
   });
 
   it('has no field built but unplaced', () => {

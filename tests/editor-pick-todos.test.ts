@@ -405,9 +405,9 @@ describe('Pick From Preview’s to-do parts', () => {
         // A Grid marker's unseen probe, which its box is read off and no pointer meets: the grid.
         '.grid-container ⊃ span.todo-grid-probe-box',
         '.grid-container ⊃ span.todo-grid-probe-gap',
-        // The chip of a profile of lists alone, its initial and its name: that profile's chip.
-        '.legend-chip ⊃ span.legend-chip-label',
-        '.legend-chip ⊃ svg.ccp-avatar-letters',
+        // A list's chip is its profile's (backlog item 821), its face's letter included.
+        '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
+        '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-letters',
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
@@ -595,7 +595,8 @@ describe('Pick From Preview’s to-do parts', () => {
       expect(
         Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
       ).toEqual({
-        '.legend-chip': [CHORES, SHOPPING],
+        // Calendar Filter's chips and profile rows are profiles' (backlog item 821), opened as
+        // profiles; a list's row in a profile's split is the list's.
         '.legend-menu-row.todo-list': [CHORES, SHOPPING],
         '.todo-row[data-key]': [CHORES, SHOPPING],
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
@@ -612,7 +613,7 @@ describe('Pick From Preview’s to-do parts', () => {
     },
   );
 
-  it('takes a to-do entity among the calendars for a calendar, in the filter’s menu and its chips', async () => {
+  it('takes a to-do entity among the calendars for its profile, in the filter’s menu and its chips', async () => {
     const at = home();
     const filter = {
       page: 'card_header',
@@ -627,29 +628,32 @@ describe('Pick From Preview’s to-do parts', () => {
       editor.remove();
       return page ?? 'overview';
     };
-    // A filter part names its profile, `profile:<id>` from its first source's object id; a list's
-    // row in a profile's split names the list.
+    // A filter part names its profile, `profile:<id>` from its first source's object id, which opens
+    // the profile's page (backlog item 821); a list's row in a profile's split names the list.
     const rows = (card: Card, key: string) => [
       ...card.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${key}"]`),
     ];
 
-    // A card without lists that names a to-do list among its calendars: Chores is a calendar, and
-    // its chip opens that calendar's entry, the first.
+    // A card without lists that names a to-do list among its calendars: Chores is a calendar, whose
+    // profile's row and chip open that profile.
     const calendars = { entities: [CHORES, ANNA], toolbar: { show: true, legend: 'menu' } };
     const plain = await mount(calendars, at);
     expect(rows(plain, 'profile:chores')).toHaveLength(1);
     expect(rows(plain, 'profile:chores')[0].classList.contains('todo-list')).toBe(false);
     const row = partOn(pathOf(rows(plain, 'profile:chores')[0]), plain)!;
-    expect(row.target).toEqual(filter);
-    expect(await pageOf(calendars, row)).toBe('card_header');
+    expect(row.target).toEqual({ profile: true });
+    expect(await pageOf(calendars, row)).toBe('profile:chores');
     const asChips = { ...calendars, toolbar: { show: true, legend: 'chips' } };
     const chips = await mount(asChips, at);
     const chip = chips.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:chores"]')!;
-    expect(partOn(pathOf(chip), chips)!.target).toEqual({ calendar: true });
-    expect(await pageOf(asChips, partOn(pathOf(chip), chips)!)).toBe('entry:0');
+    expect(partOn(pathOf(chip), chips)!.target).toEqual({ profile: true });
+    expect(await pageOf(asChips, partOn(pathOf(chip), chips)!)).toBe('profile:chores');
+    // Control: the filter's own setting is still the one its button opens.
+    const button = plain.shadowRoot!.querySelector('.legend-button')!;
+    expect(partOn(pathOf(button), plain)!.target).toEqual(filter);
 
     // A card with lists that also names a to-do list among its calendars: that one's row is a
-    // calendar's, the filter's, and a profile holding one list alone is drawn as that list.
+    // calendar's profile's, and a list's row in its profile's split is the list's.
     const ERRANDS = 'todo.errands';
     const beside = {
       entities: [ANNA, ERRANDS],
@@ -659,15 +663,16 @@ describe('Pick From Preview’s to-do parts', () => {
     const mixed = await mount(beside, at);
     const [errands] = rows(mixed, 'profile:errands');
     expect(errands.classList.contains('todo-list')).toBe(false);
-    expect(partOn(pathOf(errands), mixed)!.target).toEqual(filter);
-    expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('card_header');
+    expect(partOn(pathOf(errands), mixed)!.target).toEqual({ profile: true });
+    expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('profile:errands');
+    // A profile holding one list alone is drawn as that list's row, which opens the list.
     const [chores] = rows(mixed, CHORES);
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
 
     // Named in both places, Chores is a list, as the card reads it: the upgrade drops its
-    // calendar entry, and the filter offers it once, as its own profile holding that list alone,
-    // drawn as the list, whose row opens the list.
+    // calendar entry, and the filter offers it once, its profile holding that list alone drawn as
+    // the list, whose row opens the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
     const named = [...twice.shadowRoot!.querySelectorAll('.legend-menu-row')].filter(
@@ -676,6 +681,26 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(named).toHaveLength(1);
     expect(named[0].getAttribute('data-calendar')).toBe(CHORES);
     expect(await pageOf(both, partOn(pathOf(named[0]), twice)!)).toBe('todo_list:0');
+
+    // A profile holding a calendar and a list has a split, whose heading row is the profile's, as
+    // its chip is, and whose list's row is the list's.
+    const split = {
+      config_version: 7,
+      profiles: [
+        { id: 'anna', calendars: [ANNA] },
+        { id: 'home', name: 'Home', calendars: [ERRANDS], todo_lists: [CHORES] },
+      ],
+      toolbar: { show: true, legend: 'menu' },
+    };
+    const grouped = await mount(split, at);
+    const head = grouped.shadowRoot!.querySelector('.legend-menu-row[data-person="profile:home"]')!;
+    expect(head).not.toBeNull();
+    expect(partOn(pathOf(head), grouped)!.target).toEqual({ profile: true });
+    expect(await pageOf(split, partOn(pathOf(head), grouped)!)).toBe('profile:home');
+    await press(grouped, '[data-person="profile:home"] ~ .legend-menu-disclose');
+    const [inSplit] = rows(grouped, CHORES);
+    expect(inSplit.classList.contains('todo-list')).toBe(true);
+    expect(await pageOf(split, partOn(pathOf(inSplit), grouped)!)).toBe('todo_list:0');
   });
 
   it('opens no layout’s page on a card of lists alone, its frame on the heading with Card Height', async () => {
@@ -721,16 +746,18 @@ describe('Pick From Preview’s to-do parts', () => {
       'ha-card': 'page › card_header › heading.general',
       '.header-container': 'page › card_header › heading.general',
       '.card-toolbar': 'page › card_header › heading_toolbar',
+      // Every profile is one list and no one else, so its toolbar draws no Calendar Filter, as an
+      // older card of lists drew none (backlog item 821).
       '.todos-button': 'page › card_header › heading_toolbar',
-      '.todo-view': 'overview › todo_lists',
-      '.todo-rail': 'overview › todo_lists',
-      '.todo-tiles': 'overview › todo_lists',
+      '.todo-view': 'overview › calendars',
+      '.todo-rail': 'overview › calendars',
+      '.todo-tiles': 'overview › calendars',
       '.todo-rail-row[data-at^="list:"]': 'todo_list › heading.name_and_look',
-      '.todo-pane-title': 'overview › todo_lists',
-      '.todo-board': 'overview › todo_lists',
+      '.todo-pane-title': 'overview › calendars',
+      '.todo-board': 'overview › calendars',
       '.todo-board-card': 'todo_list › heading.name_and_look',
       '.todo-row[data-key]': 'todo_list › heading.name_and_look',
-      '.todo-status': 'overview › todo_lists',
+      '.todo-status': 'overview › calendars',
     });
   });
 

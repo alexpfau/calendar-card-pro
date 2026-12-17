@@ -47,6 +47,7 @@ import { computeLabel } from '../../src/rendering/editor/localize';
 import { WHOLE_CARD_PAGES, placementOf } from '../../src/rendering/editor/pages';
 import { walkSchema } from '../../src/rendering/editor/panels';
 import { appearanceOf, leavesKeptOut } from '../../src/rendering/editor/plan';
+import { CALENDAR_PROFILE_KEYS, toNested } from '../../src/rendering/editor/profiles';
 import * as Routing from '../../src/rendering/editor/routing';
 import { buildToolbarButtonSchema } from '../../src/rendering/editor/schemas/card';
 import { todoOnly } from '../../src/rendering/editor/todos';
@@ -173,7 +174,14 @@ export function walkShard(url: string): void {
      * @param workspace - Workspace to edit it in
      */
     const draw = async (config: Types.Config, workspace: EditorWorkspace): Promise<void> => {
-      host.setConfig({ ...config, config_version: Config.CURRENT_CONFIG_VERSION });
+      // Written as a current card is: each calendar and list under a profile of its own, a
+      // calendar's own color as its `color` (`profiles.ts` › `toNested`), so no upgrade moves it.
+      host.setConfig(
+        toNested({
+          ...config,
+          config_version: Config.CURRENT_CONFIG_VERSION,
+        } as unknown as Record<string, unknown>) as unknown as Types.Config,
+      );
       if (!host.isConnected) document.body.appendChild(host);
       await host.updateComplete;
 
@@ -304,9 +312,12 @@ export function walkShard(url: string): void {
           ),
         );
         // A calendar's page is built for the card's layouts and the one being edited.
+        // The settings its profile's page holds are left to it (`Profiles.CALENDAR_PROFILE_KEYS`).
         const entries = new Map(
           (config.entities ?? []).flatMap((entry) => [
-            ...entityFieldIndex(entrySchemaAcross(entry, ctx).schema).fields,
+            ...[...entityFieldIndex(entrySchemaAcross(entry, ctx).schema).fields].filter(
+              ([id]) => !CALENDAR_PROFILE_KEYS.has(id.slice('calendar:'.length)),
+            ),
           ]),
         );
         if (state) {
@@ -492,7 +503,14 @@ export function walkShard(url: string): void {
               universeIndex('en', workspace).fields,
               universeIndex('en', 'shared').fields,
             ).keys(),
-          ].filter((id) => appearanceOf(id) !== 'kept'),
+          ]
+            .filter((id) => appearanceOf(id) !== 'kept')
+            // A profile's page holds these, which the walk draws no calendar page for.
+            .filter(
+              (id) =>
+                !id.startsWith('calendar:') ||
+                !CALENDAR_PROFILE_KEYS.has(id.slice('calendar:'.length)),
+            ),
           ...buttonFieldIndex(buildToolbarButtonSchema()).fields.keys(),
         ].map((id) => `${workspace} ${id}`),
       );

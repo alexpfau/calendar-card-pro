@@ -36,7 +36,7 @@ interface Family {
   field: string;
   /** Where it is set: on the card, or in one calendar's form; or a page, a tab, or a block of the
    * overview's own. */
-  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview' | 'todo-list';
+  scope: 'card' | 'calendar' | 'page' | 'ha-tab' | 'overview' | 'todo-list' | 'profile';
   /** Users' words for it, none of which its label, helper or key contains. */
   queries: ReadonlyArray<string>;
   /** Searched on a card with to-do lists, its toolbar shown, which alone builds the setting. */
@@ -55,9 +55,10 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'calendar',
     queries: ['text size', 'bigger text'],
   },
+  // Who Sees It is a profile's (backlog item 821): its words find the profile's own setting.
   'entity.visibility.aliases': {
     field: 'visibility',
-    scope: 'calendar',
+    scope: 'profile',
     queries: ['who sees', 'specific users'],
   },
   // The words for what the switch does, which its label, one adjective, leaves out.
@@ -287,6 +288,7 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     'ha-tab': [],
     overview: [],
     'todo-list': [],
+    profile: [],
   } as Record<Family['scope'], string[]>;
   for (const { entry } of search(searchIndex(config, { workspace: 'list', language }), query)) {
     const { target } = entry;
@@ -295,7 +297,10 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     else if (target.kind === 'overview') found.overview.push(target.block);
     else if (target.kind === 'todo-list') found['todo-list'].push(entry.label);
     else if (target.kind === 'split') continue;
-    else {
+    else if (target.kind === 'profile') {
+      // A profile's own setting, by the key its row writes; its page's row, by its name.
+      if (target.focus !== undefined) found.profile.push(entry.yamlPath.split('.').pop()!);
+    } else {
       found[target.kind === 'field' ? 'card' : 'calendar'].push(parseFieldId(target.id).name);
     }
   }

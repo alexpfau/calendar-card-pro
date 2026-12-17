@@ -249,11 +249,21 @@ describe('Quick Setup’s banner', () => {
 
   it('stays once a calendar is added, and goes on Dismiss', async () => {
     const editor = await mountEditor(FRESH);
-    // Added as a user adds one: Add Calendar, a calendar chosen, Add; Add opens its page.
+    // Added as a user adds one: Add, a calendar chosen in it, Add; Add opens its profile's page.
     await click(editor, '[data-focus="add"]');
-    await changeField(editor, 'add_calendar:pick', 'calendar.anna');
+    $(editor, '[data-add-dialog] [data-focus="add-picker"] ha-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { pick: 'calendar.anna' } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
     await click(editor, '[data-focus="add-confirm"]');
-    expect(lastConfig(editor)?.entities).toEqual(['calendar.anna']);
+    // Home Assistant names no calendar here, so the profile's name, and its id, are the id's.
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'calendar_anna', calendars: ['calendar.anna'] },
+    ]);
     await goOverview(editor);
     expect($(editor, '.quick-setup-banner')).not.toBeNull();
 

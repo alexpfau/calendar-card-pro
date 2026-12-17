@@ -5,7 +5,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 60366 d9c8058003898eef
+      #adopted 64420 610f5303a153f2ad
+      #adopted 3831 614254d4c8cc18af
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -136,6 +137,38 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n      "
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <div class="people-belongs" data-belongs="">
+            #text "\n    "
+            #comment "?lit$#$"
+            <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+              #comment "?lit$#$"
+              <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                  #comment "?lit$#$"
+                  #text "A"
+            #text "\n    "
+            <span class="cal-text">
+              #text "\n      "
+              <span class="cal-title">
+                #comment "?lit$#$"
+                #text "From Anna"
+              #text "\n      "
+              <span class="cal-summary">
+                #comment "?lit$#$"
+                #text "Takes Anna’s avatar, color, chip, lane and who sees it."
+              #text "\n    "
+            #text "\n    "
+            #comment "?lit$#$"
+            <button type="button" class="text-button link-button" data-focus="edit-owner">
+              #text "\n    "
+              #comment "?lit$#$"
+              #comment "?lit$#$"
+              #text "Edit Anna"
+              #text "\n  "
+            #text "\n  "
+          #text " "
+          #comment "?lit$#$"
           #comment ""
           <section class="page-group" data-heading="heading.name_and_look">
             #text "\n    "
@@ -164,7 +197,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Accent Color"
+                      #text "Own Color"
                   #comment "?lit$#$"
                   #comment "?"
                 #text "\n    "
@@ -174,7 +207,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #comment "?lit$#$"
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_accent_color_mode" aria-label="About Accent Color">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_accent_color_mode" aria-label="About Own Color">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -193,14 +226,14 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
-              <div class="field color-field" tabindex="-1" role="group" data-field="calendar:accent_color_mode" aria-label="Accent Color, Default" aria-describedby="help-entry_0_calendar_accent_color_mode">
+              <div class="field color-field" tabindex="-1" role="group" data-field="calendar:accent_color_mode" aria-label="Own Color, Default" aria-describedby="help-entry_0_calendar_accent_color_mode">
                 #text "\n          "
                 #comment "?lit$#$"
                 <div class="color-control">
                   #text "\n    "
                   <div class="color-head">
                     #text "\n      "
-                    <button type="button" class="color-toggle" data-focus="color:entry:0|calendar:accent_color_mode" aria-expanded="false" aria-label="Accent Color, Follow the card">
+                    <button type="button" class="color-toggle" data-focus="color:entry:0|calendar:accent_color_mode" aria-expanded="false" aria-label="Own Color, Same as Its Profile">
                       #text "\n        "
                       #comment "?lit$#$"
                       <span aria-hidden="true" class="color-dot " style="--dot: var(--primary-color, #03a9f4)">
@@ -209,11 +242,11 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                         #text "\n          "
                         <span class="color-name">
                           #comment "?lit$#$"
-                          #text "Accent Color"
+                          #text "Own Color"
                         #text "\n          "
                         <span class="color-value">
                           #comment "?lit$#$"
-                          #text "Follow the card"
+                          #text "Same as Its Profile"
                         #text "\n        "
                       #text "\n        "
                       #comment "?lit$#$"
@@ -302,112 +335,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n            "
             #comment ""
             #comment ""
-            <div class="setting" data-setting="calendar:show_in_legend">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="calendar:show_in_legend" aria-label="Show in Calendar Filter, Default" aria-describedby="help-entry_0_calendar_show_in_legend">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="entity-form" data-hass="steady">
-                      @schema [{"name":"show_in_legend","selector":{"boolean":{}}}]
-                      @data {"show_in_legend":true}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_show_in_legend" aria-label="About Show in Calendar Filter">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-entry_0_calendar_show_in_legend" hidden="">
-                #comment "?lit$#$"
-                #text "Off leaves this calendar out of the calendar filter, so its events always show. Every entry for it shares this."
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="calendar:hidden_by_default">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head switch">
-                #text "\n    "
-                #comment "?lit$#$"
-                <div class="setting-control">
-                  #comment "?lit$#$"
-                  <div class="field" tabindex="-1" role="group" data-field="calendar:hidden_by_default" aria-label="Hidden by Default, Default" aria-describedby="help-entry_0_calendar_hidden_by_default">
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    <ha-form class="entity-form" data-hass="steady">
-                      @schema [{"name":"hidden_by_default","selector":{"boolean":{}}}]
-                      @data {"hidden_by_default":false}
-                    #text "\n      "
-                    #comment "?lit$#$"
-                    #text " "
-                    #comment "?lit$#$"
-                    #text "\n    "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_hidden_by_default" aria-label="About Hidden by Default">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-entry_0_calendar_hidden_by_default" hidden="">
-                #comment "?lit$#$"
-                #text "On hides its events until someone shows them in the calendar filter. Every entry for it shares this."
-              #text "\n            "
-            #comment ""
-            #comment ""
             <div class="setting-gated" tabindex="-1" role="group" data-field="calendar:lane" aria-label="Lane. Appears once Calendar Lanes is on.">
               #text "\n    "
               #comment "?lit$#$"
@@ -419,6 +346,80 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment "?lit$#$"
                 #text "Appears once Calendar Lanes is on."
               #text "\n  "
+            #comment ""
+            #comment ""
+            <div class="setting" data-setting="calendar:show_avatar">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head switch has-facts">
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-control">
+                  #comment "?lit$#$"
+                  <div class="field" tabindex="-1" role="group" data-field="calendar:show_avatar" aria-label="Show Avatar, Set" aria-describedby="help-entry_0_calendar_show_avatar">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <ha-form class="entity-form" data-hass="steady">
+                      @schema [{"name":"show_avatar","selector":{"boolean":{}}}]
+                      @data {"show_avatar":false}
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    #text " "
+                    #comment "?lit$#$"
+                    #text "\n    "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_show_avatar" aria-label="About Show Avatar">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <div class="setting-facts has-actions">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-set setting-state">
+                    #comment "?lit$#$"
+                    #text "Set"
+                  #comment ""
+                  #comment "?lit$#$"
+                  #comment ""
+                  <button type="button" class="text-button line-button" data-focus="reset:calendar:show_avatar" aria-label="Reset Show Avatar" data-reset-keys="show_avatar">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z">
+                      #text "\n  "
+                    <span class="line-text">
+                      #comment "?lit$#$"
+                      #text "Reset"
+                    #text "\n  "
+                  #comment ""
+                  #comment "?lit$#$"
+                  #text "\n  "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-entry_0_calendar_show_avatar" hidden="">
+                #comment "?lit$#$"
+                #text "Its profile’s avatar before each event’s title, ahead of its own label."
+              #text "\n            "
             #comment ""
             #comment ""
             <div class="setting open" data-setting="calendar:label_type">
@@ -458,7 +459,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="entity-form" data-hass="steady">
-                  @schema [{"name":"label_type","selector":{"select":{"mode":"dropdown","options":[{"value":"none","label":"None"},{"value":"text","label":"Text or Emoji"},{"value":"icon","label":"An Icon"},{"value":"image","label":"An Image"},{"value":"parts","label":"Several Parts"}]}}}]
+                  @schema [{"name":"label_type","selector":{"select":{"mode":"dropdown","options":[{"value":"none","label":"None"},{"value":"text","label":"Text or Emoji"},{"value":"tag","label":"A Tag"},{"value":"icon","label":"An Icon"},{"value":"image","label":"An Image"},{"value":"parts","label":"Several Parts"}]}}}]
                   @data {"label_type":"none"}
                 #text "\n      "
                 #comment "?lit$#$"
@@ -502,13 +503,13 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               <div class="setting-head folds">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:color" data-field="calendar:color" aria-expanded="false" aria-label="Event Color, Follow the card">
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:0:calendar:color" data-field="calendar:color" aria-expanded="false" aria-label="Event Title Color, Follow the card">
                   #text "\n            "
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
-                      #text "Event Color"
+                      #text "Event Title Color"
                   #comment "?lit$#$"
                   <bdi class="setting-value">
                     #comment "?lit$#$"
@@ -526,7 +527,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_color" aria-label="About Event Color">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_color" aria-label="About Event Title Color">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -649,65 +650,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text " "
             #comment "?lit$#$"
             #comment "?lit$#$"
-            #comment ""
-            <div class="setting open" data-setting="calendar:visibility">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head">
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-text">
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Conditions"
-                  #comment "?lit$#$"
-                  #comment "?"
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_0_calendar_visibility" aria-label="About Conditions">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="field" tabindex="-1" role="group" data-field="calendar:visibility" aria-label="Conditions, Default" aria-describedby="help-entry_0_calendar_visibility">
-                #text "\n      "
-                #comment "?lit$#$"
-                <ha-form class="entity-form" data-hass="live">
-                  @schema [{"name":"visibility","selector":{"object":{}}}]
-                  @data {}
-                #text "\n      "
-                #comment "?lit$#$"
-                #text " "
-                #comment "?lit$#$"
-                #text "\n    "
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-entry_0_calendar_visibility" hidden="">
-                #comment "?lit$#$"
-                #text "Shows this calendar’s events only while all of these conditions hold. Not applied while you edit the card."
-              #text "\n            "
-            #comment ""
             #comment ""
             <div class="setting" data-setting="calendar:private">
               #text "\n              "
@@ -2279,6 +2221,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?"
             #text "\n  "
           #comment ""
+          #comment "?"
           #text "\n      "
           <div class="page-foot entry-remove">
             #text "\n        "
@@ -2324,6 +2267,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #text "\n    "
         #comment ""
         #text "\n        "
+        #comment "?lit$#$"
+        #text "\n        "
         <div class="live-region" role="status" aria-live="polite">
           #comment "?lit$#$"
         #text "\n      "
@@ -2332,7 +2277,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
     <div inert="" aria-hidden="true">
       #text "\n            "
       <ha-form data-hass="live">
-        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"visibility","selector":{"object":{}}},{"name":"location_icon","selector":{"icon":{}}}]
+        @schema [{"name":"day_spacing","selector":{"text":{"type":"text"}}},{"name":"height_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"auto","label":"Fit content"},{"value":"fixed","label":"Fixed height"},{"value":"maximum","label":"Maximum height"}]}}},{"name":"lanes","selector":{"boolean":{}}},{"name":"days_to_show","selector":{"number":{"min":1,"unit_of_measurement":"«undefined»"}}},{"type":"grid","name":"toolbar","column_min_width":"100%","schema":[]},{"name":"weather_entity","titleKey":"entity","selector":{"entity":{"filter":{"domain":"weather"}}}},{"name":"ha-selector-ui_action {\"action\":\"none\"}","titleKey":"card_tap_action","selector":{"ui_action":{"actions":["expand","refresh","add-event","reset","overlay","back","more-info","toggle","navigate","url","perform-action","assist","none"]}}},{"name":"ha-selector-ui_action {\"action\":\"details\"}","selector":{"ui_action":{"actions":["details","more-info","navigate","url","perform-action","assist","none"]}}},{"name":"location_icon","selector":{"icon":{}}},{"name":"visibility","selector":{"object":{}}}]
         @data {"ha-selector-ui_action {\"action\":\"none\"}":{"action":"none"},"ha-selector-ui_action {\"action\":\"details\"}":{"action":"details"}}
       #text "\n            "
       #comment "?lit$#$"

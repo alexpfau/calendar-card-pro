@@ -14,7 +14,6 @@ Replace the two `calendar.*` ids with your own birthday and holiday calendars. T
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -35,15 +34,24 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-entities:
-  - entity: calendar.birthdays
-    label: 🎂
-    accent_color: '#f06292'
-  - entity: calendar.holidays
-    label: 🎉
-    accent_color: '#26a69a'
 list:
   month_separator_label: true
+config_version: 7
+profiles:
+  - id: birthdays
+    color: '#f06292'
+    avatar: 🎂
+    calendars:
+      - entity: calendar.birthdays
+        label: 🎂
+        show_avatar: false
+  - id: holidays
+    color: '#26a69a'
+    avatar: 🎉
+    calendars:
+      - entity: calendar.holidays
+        label: 🎉
+        show_avatar: false
 ```
 
 The toolbar is there for its magnifier: a search answers _when is Clara's birthday?_ a year back or ahead, beyond the 60 days on screen. Search comes with the date navigation, so the arrows and a swipe page through the days too, and the title becomes a small label over the month. Every other toolbar control is turned off. See [Searching the Card](/features/header-toolbar#searching-the-card).
@@ -62,7 +70,7 @@ The toolbar names the first month, and each month after it opens under a rule wi
 | Event Appearance                 | `show_countdown`, `countdown_exact_days`, `show_single_allday_time: false`, `vertical_line_width: 4px` | How many days away each event still to come is, "in 36 days" rather than "in a month"; no "All day" line under a one-day event, while a holiday of several days still shows when it ends; a bolder bar |
 | Size & Spacing                   | `month_separator_width: 1px`, `day_spacing: 4px`, `event_gap: 4px`                                     | A rule between months; days close together, each event with a bar of its own                                                                                                                           |
 | Days · Size & Spacing            | `show_month: false`, `list` › `month_separator_label: true`                                            | The month's name on each rule, "Aug 2026", in place of the month on every date                                                                                                                         |
-| Calendars › Name & Look          | `label`, `accent_color`                                                                                | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
+| Calendars › Name & Look          | `label`, a profile's `color`                                                                           | A 🎂 or 🎉 before each title, in its calendar's color                                                                                                                                                  |
 | Card & Header › Toolbar          | `toolbar` with `legend`, `add_event`, `refresh` and `view_switcher` off                                | A search for any birthday or holiday a year back or ahead, and the arrows it comes with                                                                                                                |
 | Taps & Refresh · Full Size       | `tap_action: overlay`, `overlay` › `view: month`                                                       | A tap anywhere but on an event opens the card full size, with the birthdays and the breaks on a month                                                                                                  |
 

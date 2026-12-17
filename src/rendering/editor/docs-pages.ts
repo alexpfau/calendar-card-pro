@@ -12,7 +12,7 @@ import type { PageId } from './pages';
 import { DOCS_SITE } from './stories';
 
 /** A page of the editor that has a foot: a section page, a calendar entry, or one under More. */
-export type DocsPage = PageId | 'entry' | 'audit' | 'notices';
+export type DocsPage = PageId | 'entry' | 'audit' | 'notices' | 'profile' | 'older_configurations';
 
 /** Each page's documentation, as a path and anchor on the site. */
 export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
@@ -29,6 +29,8 @@ export const PAGE_DOCS: Readonly<Record<DocsPage, string>> = {
   entry: '/features/core-settings#entity-configuration',
   audit: '/features/editor#stored-settings',
   notices: '/features/editor#options-the-card-ignores',
+  profile: '/features/people',
+  older_configurations: '/features/people#older-configurations',
 };
 
 /**

@@ -18,6 +18,15 @@ import type { PageId } from './pages';
 import type { EditorWorkspace } from './workspace';
 
 /**
+ * The profile a calendar's or a list's page belongs to, by its id, and the `data-focus` key of the
+ * row that opens the page there, as the element reads both from the card: Back from either goes to
+ * that profile's page. `undefined` where none holds it.
+ */
+export type OwnerOf = (
+  route: Route,
+) => { readonly profile: string; readonly focusKey: string } | undefined;
+
+/**
  * A place in the editor. A layout's page lists its topics, and a topic page under a layout carries
  * that layout as its `scope`; Layout Defaults is the `shared` layout. A Whole Card page has none.
  * A calendar's page carries one only where a deep link opened it for an option another layout
@@ -31,12 +40,12 @@ export type Route =
   /** A to-do list's page, by its first entry's key (spec §18.2). */
   | { readonly kind: 'todo_list'; readonly key: number }
   /**
-   * A person's or a shared space's page (backlog item 821), by its `id`, which the editor writes
-   * once and keeps through renames: a page an outside change takes the identity from closes.
+   * A profile's page (backlog item 821), by its `id`, which the editor writes once and keeps
+   * through renames: a page an outside change takes the profile from closes.
    */
-  | { readonly kind: 'identity'; readonly id: string }
-  /** The review of the calendars that look like people (backlog item 822). */
-  | { readonly kind: 'conversion' }
+  | { readonly kind: 'profile'; readonly id: string }
+  /** All Calendars & Lists: every calendar entry and list on the card, under its profile. */
+  | { readonly kind: 'sources' }
   | { readonly kind: 'audit'; readonly group?: string }
   | { readonly kind: 'notices' };
 
@@ -88,8 +97,10 @@ export function routeKey(route: Route): string {
       return route.scope === undefined ? `entry:${route.key}` : `entry:${route.key}@${route.scope}`;
     case 'todo_list':
       return `todo_list:${route.key}`;
-    case 'identity':
-      return `identity:${route.id}`;
+    case 'profile':
+      return `profile:${route.id}`;
+    case 'sources':
+      return 'sources';
     case 'audit':
       return route.group === undefined ? 'audit' : `audit:${route.group}`;
     default:
@@ -124,16 +135,26 @@ export function sameRoute(a: Route, b: Route): boolean {
 /**
  * The place a place belongs to, and the row there that opens it: a layout's topic belongs to the
  * layout's page; a layout's page, a Whole Card page, a calendar's page, Stored Settings and the
- * notices page belong to the overview, and so does a to-do list's page. A page route carries a
- * `scope` only as a layout's topic.
+ * notices page belong to the overview. A calendar's and a to-do list's page belong to their
+ * profile's page where `ownerOf` names one, else to the overview. A page route carries a `scope`
+ * only as a layout's topic.
  *
  * @param route - A place
+ * @param ownerOf - The profile a calendar's or a list's page belongs to
  * @returns The place above it and the `data-focus` key of the row that opens it there, or
  * `undefined` for the overview
  */
 export function parentOf(
   route: Route,
+  ownerOf?: OwnerOf,
 ): { readonly route: Route; readonly focusKey: string } | undefined {
+  // A calendar's and a list's page sit under their profile's, on the row that opens them there.
+  if (route.kind === 'entry' || route.kind === 'todo_list') {
+    const owner = ownerOf?.(route);
+    if (owner !== undefined) {
+      return { route: { kind: 'profile', id: owner.profile }, focusKey: owner.focusKey };
+    }
+  }
   switch (route.kind) {
     case 'overview':
       return undefined;
@@ -147,10 +168,10 @@ export function parentOf(
       return { route: OVERVIEW.route, focusKey: `row:${route.key}` };
     case 'todo_list':
       return { route: OVERVIEW.route, focusKey: `todo-row:${route.key}` };
-    case 'identity':
-      return { route: OVERVIEW.route, focusKey: `identity-row:${route.id}` };
-    case 'conversion':
-      return { route: OVERVIEW.route, focusKey: 'conversion-review' };
+    case 'profile':
+      return { route: OVERVIEW.route, focusKey: `profile-row:${route.id}` };
+    case 'sources':
+      return { route: OVERVIEW.route, focusKey: 'all-sources' };
     case 'audit':
       return { route: OVERVIEW.route, focusKey: 'more:audit' };
     case 'notices':
@@ -165,8 +186,8 @@ export function parentOf(
  * @param route - The place below
  * @returns `true` when Back from `route` passes through `above`
  */
-export function isAbove(above: Route, route: Route): boolean {
-  for (let up = parentOf(route); up !== undefined; up = parentOf(up.route)) {
+export function isAbove(above: Route, route: Route, ownerOf?: OwnerOf): boolean {
+  for (let up = parentOf(route, ownerOf); up !== undefined; up = parentOf(up.route, ownerOf)) {
     if (sameRoute(up.route, above)) return true;
   }
   return false;
@@ -205,6 +226,7 @@ export function go(
   to: Route,
   from: TrailEntry,
   how: 'push' | 'replace' | 'cross-link' = 'push',
+  ownerOf?: OwnerOf,
 ): NavState {
   const fromResults = heldResults(from);
   if (to.kind === 'overview') return OVERVIEW;
@@ -212,7 +234,7 @@ export function go(
   const replaces = how === 'replace' || (how === 'cross-link' && nav.trail.length >= TRAIL_LIMIT);
   if (replaces) {
     const trail = nav.trail.filter(
-      (entry) => !isAbove(entry.route, nav.route) || isAbove(entry.route, to),
+      (entry) => !isAbove(entry.route, nav.route, ownerOf) || isAbove(entry.route, to, ownerOf),
     );
     return { route: to, trail, fromResults: nav.fromResults };
   }
@@ -229,11 +251,14 @@ export function go(
  * @param nav - Where the editor is
  * @returns The new state, and what to restore there, or `undefined` on the overview
  */
-export function back(nav: NavState): { nav: NavState; restore: TrailEntry | undefined } {
-  const up = parentOf(nav.route);
+export function back(
+  nav: NavState,
+  ownerOf?: OwnerOf,
+): { nav: NavState; restore: TrailEntry | undefined } {
+  const up = parentOf(nav.route, ownerOf);
   if (up === undefined) return { nav: OVERVIEW, restore: undefined };
   const saved = [...nav.trail].reverse().find((entry) => sameRoute(entry.route, up.route));
-  const trail = nav.trail.filter((entry) => isAbove(entry.route, up.route));
+  const trail = nav.trail.filter((entry) => isAbove(entry.route, up.route, ownerOf));
   const restore =
     saved === undefined
       ? { route: up.route, focusKey: up.focusKey }
@@ -254,9 +279,11 @@ export function back(nav: NavState): { nav: NavState; restore: TrailEntry | unde
  * @param nav - Where the editor is
  * @returns The place, or `undefined` where the open one was reached by going down
  */
-export function jumpedFrom(nav: NavState): TrailEntry | undefined {
+export function jumpedFrom(nav: NavState, ownerOf?: OwnerOf): TrailEntry | undefined {
   const last = nav.trail[nav.trail.length - 1];
-  if (last === undefined || heldResults(last) || isAbove(last.route, nav.route)) return undefined;
+  if (last === undefined || heldResults(last) || isAbove(last.route, nav.route, ownerOf)) {
+    return undefined;
+  }
   return last;
 }
 
@@ -267,9 +294,12 @@ export function jumpedFrom(nav: NavState): TrailEntry | undefined {
  * @param nav - Where the editor is
  * @returns The new state, and the trail entry to restore scroll, focus and search from
  */
-export function returnTo(nav: NavState): { nav: NavState; restore: TrailEntry | undefined } {
+export function returnTo(
+  nav: NavState,
+  ownerOf?: OwnerOf,
+): { nav: NavState; restore: TrailEntry | undefined } {
   const restore = nav.trail[nav.trail.length - 1];
-  if (restore === undefined) return back(nav);
+  if (restore === undefined) return back(nav, ownerOf);
   const trail = nav.trail.slice(0, -1);
   // The place returned to was reached from the results when the place before it held them.
   return {

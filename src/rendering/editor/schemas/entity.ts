@@ -261,6 +261,7 @@ export function yearPatternModeOf(yearPattern: unknown): string {
 const LABEL_TYPES: ReadonlyArray<LabelType | typeof LABEL_PARTS> = [
   'none',
   'text',
+  'tag',
   'icon',
   'image',
   LABEL_PARTS,
@@ -452,6 +453,8 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // Where this entry's events go while a layout draws lanes, before how they look: an entry's
     // own, unlike the two above, so two entries of one calendar can take a lane each.
     text('lane'),
+    // Before its own label: whether the profile's avatar leads this calendar's titles.
+    bool('show_avatar'),
     labelType(ctx.language),
     labelIconSource(ctx.language),
     labelImageSource(ctx.language),

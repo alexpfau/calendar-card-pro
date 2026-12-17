@@ -15,6 +15,7 @@ import {
   lastConfig,
   mountEditor,
   openPageOf,
+  storedEntries,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
@@ -48,17 +49,20 @@ describe("a calendar's countdowns", () => {
   it('writes each choice to that entry alone, and nothing for Follow the card', async () => {
     const editor = await mountEditor({ entities: [ANNA, BEN] });
     await changeField(editor, 'calendar:show_countdown', 'once_per_day', entry(0));
-    expect(lastConfig(editor)?.entities).toEqual([
+    expect(storedEntries(lastConfig(editor))).toEqual([
       { entity: ANNA, show_countdown: 'once_per_day' },
       BEN,
     ]);
 
     await changeField(editor, 'calendar:show_countdown', 'hide', entry(0));
-    expect(lastConfig(editor)?.entities).toEqual([{ entity: ANNA, show_countdown: false }, BEN]);
+    expect(storedEntries(lastConfig(editor))).toEqual([
+      { entity: ANNA, show_countdown: false },
+      BEN,
+    ]);
     expect(valueOf(editor, 'calendar:show_countdown', entry(0))).toBe('hide');
 
     await changeField(editor, 'calendar:show_countdown', 'inherit', entry(0));
-    const [anna] = lastConfig(editor)?.entities as unknown[];
+    const [anna] = storedEntries(lastConfig(editor));
     expect(typeof anna === 'string' ? {} : anna).not.toHaveProperty('show_countdown');
   });
 
@@ -76,7 +80,7 @@ describe("a calendar's countdowns", () => {
     await changeField(editor, 'calendar:countdown_max_days', 3, entry(0));
     await changeField(editor, 'calendar:show_countdown_allday', 'hide', entry(0));
     await changeField(editor, 'calendar:countdown_exact_days', 'days', entry(0));
-    expect(lastConfig(editor)?.entities).toEqual([
+    expect(storedEntries(lastConfig(editor))).toEqual([
       {
         entity: ANNA,
         show_countdown: true,
@@ -109,6 +113,9 @@ describe('Show Time Left', () => {
     expect(lastConfig(editor)?.list).toEqual({ show_time_left: true });
 
     await changeField(editor, 'calendar:show_time_left', 'hide', entry(1));
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, { entity: BEN, show_time_left: false }]);
+    expect(storedEntries(lastConfig(editor))).toEqual([
+      ANNA,
+      { entity: BEN, show_time_left: false },
+    ]);
   });
 });

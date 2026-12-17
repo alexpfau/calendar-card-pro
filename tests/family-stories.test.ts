@@ -72,7 +72,10 @@ const PALETTE: Record<string, string> = {
   'calendar.trash_pickup': '#b388ff',
 };
 
-/** The faces, as `person.*` labels. Ben's is on his work calendar too, where it appears. */
+/**
+ * The faces, as `person.*` avatars on the profiles holding each calendar (backlog item 821). Ben's
+ * is on his work calendar's profile too, where it appears.
+ */
 const FACES: Record<string, string> = {
   'calendar.anna': 'person.anna',
   'calendar.ben': 'person.ben',
@@ -92,6 +95,26 @@ function valuesBy(blocks: GuideBlock[], key: string): Record<string, string[]> {
     const values = (out[String(block.entity)] ??= []);
     const value = block[key] === undefined ? '(none)' : String(block[key]);
     if (!values.includes(value)) values.push(value);
+  }
+  return out;
+}
+
+/**
+ * Each calendar's face as the card draws it: the avatar of the profile holding it, unless the
+ * calendar sets `show_avatar: false`; every distinct one, so a calendar under two faces shows two.
+ */
+function facesOf(config: Record<string, unknown>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const profile of (config.profiles ?? []) as Array<Record<string, unknown>>) {
+    for (const child of (profile.calendars ?? []) as unknown[]) {
+      const block = (typeof child === 'string' ? { entity: child } : child) as GuideBlock;
+      const face =
+        block.show_avatar === false || profile.avatar === undefined
+          ? '(none)'
+          : String(profile.avatar);
+      const faces = (out[String(block.entity)] ??= []);
+      if (!faces.includes(face)) faces.push(face);
+    }
   }
   return out;
 }
@@ -166,11 +189,12 @@ describe('the two family stories describe one family', () => {
     expect(hub).toContain(
       '`show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall',
     );
-    // "`lane: Home` on the Family and Trash pickup calendars": the household's own lane, and every
-    // other calendar in a lane of its own.
-    expect(
-      CARDS.hub.entities.filter((block) => block.lane !== undefined).map((b) => [b.entity, b.lane]),
-    ).toEqual([
+    // "`lane: Home` on the Family and Trash pickup profiles": the household's own lane, and every
+    // other calendar in its profile's lane of its own (backlog item 821).
+    expect(CARDS.hub.entities.map((b) => [b.entity, b.lane])).toEqual([
+      ['calendar.anna', 'profile:anna'],
+      ['calendar.ben', 'profile:ben'],
+      ['calendar.leo', 'profile:leo'],
       ['calendar.family', 'Home'],
       ['calendar.trash_pickup', 'Home'],
     ]);
@@ -182,8 +206,8 @@ describe('the two family stories describe one family', () => {
   });
 
   it('put the same face on the same calendars on both displays', () => {
-    const hub = valuesBy(CARDS.hub.entities, 'label');
-    const agenda = valuesBy(CARDS.agenda.entities, 'label');
+    const hub = facesOf(CARDS.hub.config);
+    const agenda = facesOf(CARDS.agenda.config);
 
     for (const [calendar, face] of Object.entries(FACES)) {
       if (CALENDARS.hub.includes(calendar)) {
@@ -197,8 +221,13 @@ describe('the two family stories describe one family', () => {
     // a label column. A face on either would claim a person the calendar does not belong to.
     expect(hub['calendar.family']).toEqual(['(none)']);
     expect(hub['calendar.trash_pickup']).toEqual(['(none)']);
+    expect(valuesBy(CARDS.hub.entities, 'label')['calendar.family']).toEqual(['(none)']);
+    expect(valuesBy(CARDS.hub.entities, 'label')['calendar.trash_pickup']).toEqual(['(none)']);
+    const labels = valuesBy(CARDS.agenda.entities, 'label');
     for (const calendar of ['calendar.family', 'calendar.trash_pickup']) {
-      expect(agenda[calendar].some((label) => label.startsWith('person.'))).toBe(false);
+      const shown = [...agenda[calendar], ...labels[calendar]];
+      expect(shown.some((mark) => mark.startsWith('person.'))).toBe(false);
+      expect(labels[calendar].every((label) => label !== '(none)')).toBe(true);
     }
   });
 

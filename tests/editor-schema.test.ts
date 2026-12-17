@@ -10,6 +10,8 @@ import {
   entry,
   formOf,
   formsOf,
+  goEntry,
+  goOverview,
   keysOf,
   mountEditor,
   openPanels,
@@ -1738,22 +1740,22 @@ describe('editor: the chassis', () => {
     expect(dispatched[0].start_date).toBe('-14');
   });
 
-  it('keeps a calendar object through being moved in the calendar list', async () => {
-    const { element, dispatched } = await mount({
-      entities: [{ entity: 'calendar.a', label: 'Home', color: '#0f0' }, 'calendar.b'],
-    });
+  it('keeps a calendar object through its profile being moved on the landing', async () => {
+    const a = {
+      id: 'a',
+      calendars: [{ entity: 'calendar.a', label: 'Home', event_color: '#0f0' }],
+    };
+    const b = { id: 'b', calendars: ['calendar.b'] };
+    const { element, dispatched } = await mount({ profiles: [a, b] } as Partial<Types.Config>);
 
     // Moved as a user moves it: its row's ⋮, then Move Down.
-    const [a] = keysOf(element, 'entry');
-    for (const control of [`more:entry:${a}`, `strip:entry:${a}:down`]) {
+    await goOverview(element);
+    for (const control of ['more:profile:a', 'strip:profile:a:down']) {
       element.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${control}"]`)!.click();
       await element.updateComplete;
     }
 
-    expect(dispatched[0].entities).toEqual([
-      'calendar.b',
-      { entity: 'calendar.a', label: 'Home', color: '#0f0' },
-    ]);
+    expect(dispatched[0].profiles).toEqual([b, a]);
   });
 
   it('does not persist the projected column defaults just by being opened', async () => {
@@ -2267,8 +2269,8 @@ describe('editor: the fields whose stored shape no selector can emit', () => {
  * path to it.
  */
 describe('editor: the calendar list', () => {
-  async function mount(entities: Types.Config['entities']) {
-    const element = await mountEditor({ config_version: CURRENT_CONFIG_VERSION, entities });
+  async function mount(profiles: ReadonlyArray<unknown>) {
+    const element = await mountEditor({ config_version: CURRENT_CONFIG_VERSION, profiles });
     const dispatched: Array<Record<string, unknown>> = [];
     element.addEventListener('config-changed', (event) => {
       const next = { ...((event as CustomEvent).detail.config as Record<string, unknown>) };
@@ -2290,59 +2292,78 @@ describe('editor: the calendar list', () => {
 
   it('shows a per-calendar object as its entity id', async () => {
     const { element } = await mount([
-      'calendar.a',
-      { entity: 'calendar.b', label: 'Work', color: '#f00' },
+      {
+        id: 'home',
+        calendars: ['calendar.a', { entity: 'calendar.b', label: 'Work', color: '#f00' }],
+      },
     ]);
 
+    // On its profile's page, each entry's line names its calendar first.
+    await press(element, 'profile-row:home');
     expect(
-      [...element.shadowRoot!.querySelectorAll('.cal-group')].map((group) =>
-        group.getAttribute('data-calendar'),
+      [...element.shadowRoot!.querySelectorAll('[data-child^="entry:"] .cal-summary')].map(
+        (summary) => summary.textContent?.split(' · ')[0],
       ),
     ).toEqual(['calendar.a', 'calendar.b']);
   });
 
   it('leaves a bare entity id bare rather than promoting it to an object', async () => {
-    const { element, dispatched } = await mount(['calendar.a']);
+    const { element, dispatched } = await mount([{ id: 'home', calendars: ['calendar.a'] }]);
 
-    await press(element, 'add');
-    await changeField(element, 'add_calendar:pick', 'calendar.b');
-    await press(element, 'add-confirm');
+    // Added as a user adds one: Add Here on the profile's page, a calendar picked.
+    await press(element, 'profile-row:home');
+    element.shadowRoot!.querySelector('[data-focus="profile-picker"] ha-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { pick: 'calendar.b' } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await element.updateComplete;
 
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0].entities).toEqual(['calendar.a', 'calendar.b']);
+    expect(dispatched[0].profiles).toEqual([
+      { id: 'home', calendars: ['calendar.a', 'calendar.b'] },
+    ]);
   });
 
   /**
-   * The behavior that makes the list safe to use at all. A write that rebuilt `entities` from
-   * the calendars' ids would replace every per-calendar object with a bare string, silently
-   * deleting the label, color and filters the user configured for it. Removing a calendar and
-   * taking it back, with Undo, is the case a user hits.
+   * The behavior that makes the list safe to use at all. A write that rebuilt the calendars from
+   * their ids would replace every per-calendar object with a bare string, silently deleting the
+   * label, color and filters the user configured for it. Removing a calendar and taking it back,
+   * with Undo, is the case a user hits.
    */
   it('keeps a calendar object through being removed and brought back', async () => {
-    const entry = { entity: 'calendar.b', label: 'Work', color: '#f00' };
-    const { element, dispatched } = await mount(['calendar.a', entry]);
+    const entry = { entity: 'calendar.b', label: 'Work', event_color: '#f00' };
+    const { element, dispatched } = await mount([{ id: 'home', calendars: ['calendar.a', entry] }]);
     const [, b] = keysOf(element, 'entry');
 
-    await press(element, `more:entry:${b}`, `strip:entry:${b}:remove`);
-    expect(dispatched[dispatched.length - 1].entities).toEqual(['calendar.a']);
+    await goEntry(element, b);
+    await press(element, 'more:page', 'strip:page:remove');
+    expect(dispatched[dispatched.length - 1].profiles).toEqual([
+      { id: 'home', calendars: ['calendar.a'] },
+    ]);
 
     await press(element, 'status-undo');
-    expect(dispatched[dispatched.length - 1].entities).toEqual(['calendar.a', entry]);
+    expect(dispatched[dispatched.length - 1].profiles).toEqual([
+      { id: 'home', calendars: ['calendar.a', entry] },
+    ]);
   });
 
   /**
    * Under Filter Duplicates the calendar listed first is the one whose copy of a shared event is
-   * drawn, so the order the list shows is the order it writes. And it writes nothing of its own:
-   * the keys it holds per entry stay in the editor.
+   * drawn, so the order the landing shows is the order it writes. And it writes nothing of its
+   * own: the keys it holds per entry and per profile stay in the editor.
    */
   it('follows the order of the list, because the order decides which copy wins', async () => {
-    const { element, dispatched } = await mount(['calendar.a', 'calendar.b']);
-    const [, b] = keysOf(element, 'entry');
+    const a = { id: 'a', calendars: ['calendar.a'] };
+    const b = { id: 'b', calendars: ['calendar.b'] };
+    const { element, dispatched } = await mount([a, b]);
 
-    await press(element, `more:entry:${b}`, `strip:entry:${b}:top`);
+    await press(element, 'more:profile:b', 'strip:profile:b:top');
 
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0]).toEqual({ entities: ['calendar.b', 'calendar.a'] });
+    expect(dispatched[0]).toEqual({ profiles: [b, a] });
   });
 });
 
@@ -3691,10 +3712,17 @@ describe('editor: per-calendar settings', () => {
    * passes. Checked by dropping it: 2810 unit tests, none of them noticed.
    */
   it('renders the person picker for a calendar labeled with a person, through the chassis', async () => {
+    // Under a profile already: an older card's person or picture label becomes its avatar.
     const element = await mountEditor({
-      entities: [
-        { entity: 'calendar.a', label: 'person.anna' },
-        { entity: 'calendar.b', label: '/local/work.png' },
+      config_version: CURRENT_CONFIG_VERSION,
+      profiles: [
+        {
+          id: 'home',
+          calendars: [
+            { entity: 'calendar.a', label: 'person.anna' },
+            { entity: 'calendar.b', label: '/local/work.png' },
+          ],
+        },
       ],
     });
     // Visits every page, each entry's included, as this reads forms across the editor.
@@ -3720,7 +3748,13 @@ describe('editor: per-calendar settings', () => {
 
   it('stores a label chosen through the shape dropdown, through the chassis', async () => {
     // Every setting the page can draw, so the icon color shows as the shape opens it.
-    const element = await mountEditor({ entities: ['calendar.a'] }, { every: true });
+    const element = await mountEditor(
+      {
+        config_version: CURRENT_CONFIG_VERSION,
+        profiles: [{ id: 'a', calendars: ['calendar.a'] }],
+      },
+      { every: true },
+    );
     // Visits every page, each entry's included, as this reads forms across the editor.
     await openPanels(element);
 
@@ -3736,8 +3770,8 @@ describe('editor: per-calendar settings', () => {
     // The shape is what is stored; nothing is seeded into the picker for the user to
     // clear first. It has to be stored here, because an icon shape with no icon in it
     // is exactly the state reading the value back cannot express.
-    expect(dispatched.slice(-1)[0]!.entities).toEqual([
-      { entity: 'calendar.a', label_type: 'icon' },
+    expect(dispatched.slice(-1)[0]!.profiles).toEqual([
+      { id: 'a', calendars: [{ entity: 'calendar.a', label_type: 'icon' }] },
     ]);
 
     // The picker is now on screen, empty, with the color that only applies to it, once opened.
@@ -3877,6 +3911,7 @@ describe('editor: per-calendar settings', () => {
         'replace_pattern',
         'replace_with',
         'show_countdown',
+        'show_avatar',
         'show_countdown_allday',
         'show_description',
         'show_in_legend',

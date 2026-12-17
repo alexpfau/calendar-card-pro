@@ -22,7 +22,8 @@ const starters = (states?: Record<string, unknown>) => getEntitySuggestion(hass(
 const baseRecipe = {
   type: 'custom:calendar-card-pro-dev',
   config_version: CURRENT_CONFIG_VERSION,
-  entities: [calendar],
+  // The calendar under a profile of its own, which the card names when it reads it.
+  profiles: [{ calendars: [calendar] }],
   grid_options: { columns: 'full', rows: 'auto' },
 };
 const agenda = {
@@ -194,7 +195,7 @@ describe('getEntitySuggestion', () => {
     const a = starters(states);
     const b = starters(states);
     for (const key of [
-      'entities',
+      'profiles',
       'grid_options',
       'toolbar',
       'day_tap_action',

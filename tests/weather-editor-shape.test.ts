@@ -23,7 +23,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const CARD = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+const CARD = {
+  config_version: Config.CURRENT_CONFIG_VERSION,
+  profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+};
 
 /** The receipt the upgrade on opening leaves, as read. */
 function receipt(editor: HTMLElement): string | undefined {

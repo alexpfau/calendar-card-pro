@@ -1,7 +1,11 @@
 /**
- * The calendar list's rows and their action strips: what each row is called, and what each action
- * in a strip writes. Moved here from the per-calendar panels' tests when the panels and the
- * calendar picker retired, each case re-asked of the list that took over their jobs.
+ * The rows that lead to a calendar and its entries, and their action strips: what each row is
+ * called, and what each action in a strip writes. Moved here from the per-calendar panels' tests
+ * when the panels and the calendar picker retired, each case re-asked of the list that took over
+ * their jobs, and again when the card came to hold its calendars under profiles (backlog item
+ * 821): the landing's row is a profile's, named after its first calendar where it has no name of
+ * its own, a calendar's entries are listed on its profile's page, an entry's actions are on its
+ * page's ⋮, and moving or removing a whole unit is its profile row's.
  *
  * Three separate things are pinned here, and each fails in a way the others cannot see.
  *
@@ -23,7 +27,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fakeHass, keysOf, lastConfig, mountEditor } from './helpers/editor-host';
+import { fakeHass, goEntry, keysOf, lastConfig, mountEditor } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as Entities from '../src/rendering/editor/entities';
 import editorStyles from '../src/rendering/editor/styles';
@@ -37,25 +41,50 @@ const FAMILY_STATE = {
   attributes: { friendly_name: 'Calendar card pro - family' },
 };
 
+/** A calendar's profile id: its object id, as the upgrade gives each calendar a profile. */
+const idOf = (calendar: string) => calendar.slice('calendar.'.length);
+
+/** An entry's calendar. */
+const entityOf = (entry: unknown) =>
+  typeof entry === 'string' ? entry : (entry as { entity: string }).entity;
+
 /**
- * Mounts the editor over calendars.
+ * Entries as profiles: one per calendar, in first-occurrence order, each holding every entry of
+ * its calendar in order, its id the calendar's object id.
  *
- * @param entities - Calendars as they would be stored in the card config
+ * @param entries - Calendar entries
+ * @returns The profiles
+ */
+function byCalendar(entries: ReadonlyArray<unknown>): Array<{ id: string; calendars: unknown[] }> {
+  const profiles: Array<{ id: string; calendars: unknown[] }> = [];
+  for (const each of entries) {
+    const id = idOf(entityOf(each));
+    const found = profiles.find((profile) => profile.id === id);
+    if (found) found.calendars.push(each);
+    else profiles.push({ id, calendars: [each] });
+  }
+  return profiles;
+}
+
+/**
+ * Mounts the editor over calendars, each under a profile of its own.
+ *
+ * @param entities - Calendar entries as they would be stored under their profiles
  * @param states - The entities Home Assistant is holding, keyed by entity id
  * @returns The editor
  */
 function mount(entities: ReadonlyArray<unknown>, states: Record<string, unknown> = {}) {
   return mountEditor(
-    { config_version: Config.CURRENT_CONFIG_VERSION, entities },
+    { config_version: Config.CURRENT_CONFIG_VERSION, profiles: byCalendar(entities) },
     { hass: fakeHass({ states }) },
   );
 }
 
 /**
- * What the list names each calendar: its calendar row's title where it has one, else its row's.
+ * What the landing names each profile: its row's title.
  *
  * @param editor - The editor
- * @returns One title per calendar, in list order
+ * @returns One title per profile, in order
  */
 function titles(editor: Editor): Array<string | undefined> {
   return [...editor.shadowRoot!.querySelectorAll('.cal-group')].map(
@@ -64,19 +93,28 @@ function titles(editor: Editor): Array<string | undefined> {
 }
 
 /**
- * Every row's title and summary, calendar rows included, as "title / summary".
+ * Every calendar entry's row on a profile's page, opened from its row on the landing, as
+ * "title / summary".
  *
  * @param editor - The editor
+ * @param id - The profile's id
  * @returns One line per row, in order
  */
-function rows(editor: Editor): string[] {
-  return [...editor.shadowRoot!.querySelectorAll('.cal-row')].map(
+async function rows(editor: Editor, id: string): Promise<string[]> {
+  while (editor.shadowRoot!.querySelector('[data-focus="back-top"]')) {
+    await press(editor, 'back-top');
+  }
+  await press(editor, `profile-row:${id}`);
+  return [...editor.shadowRoot!.querySelectorAll('[data-child^="entry:"]')].map(
     (row) =>
-      `${row.querySelector('.cal-title')?.textContent} / ${
+      `${row.querySelector('.cal-title')?.textContent?.trim()} / ${
         row.querySelector('.cal-summary')?.textContent?.trim() ?? ''
       }`,
   );
 }
+
+/** The profiles the editor last reported. */
+const stored = (editor: Editor) => lastConfig(editor)?.profiles;
 
 /**
  * Presses one of the editor's own controls by its `data-focus` key.
@@ -92,15 +130,32 @@ async function press(editor: Editor, focus: string): Promise<void> {
 }
 
 /**
- * Opens a row's strip and presses one of its actions.
+ * Opens a strip and presses one of its actions: `profile:<id>` a profile row's on the landing,
+ * `entry:<key>` the ⋮ of that entry's page, opened first.
  *
  * @param editor - The editor
- * @param row - The strip's key: `entry:<key>` or `calendar:<entity id>`
+ * @param row - The strip's row
  * @param action - The action's id
  */
 async function act(editor: Editor, row: string, action: string): Promise<void> {
+  if (row.startsWith('entry:')) {
+    await goEntry(editor, Number(row.slice('entry:'.length)));
+    row = 'page';
+  }
   await press(editor, `more:${row}`);
   await press(editor, `strip:${row}:${action}`);
+}
+
+/**
+ * The labels of the strip open.
+ *
+ * @param editor - The editor
+ * @returns Its actions' labels
+ */
+function stripLabels(editor: Editor): Array<string | null> {
+  return [...editor.shadowRoot!.querySelectorAll('.strip .strip-label')].map(
+    (label) => label.textContent,
+  );
 }
 
 /**
@@ -133,8 +188,9 @@ describe('row titles', () => {
     });
 
     expect(titles(editor)).toEqual(['calendar.deleted_last_week']);
-    expect(rows(editor)).toEqual([
-      'calendar.deleted_last_week / Not found in Home Assistant · All events',
+    expect(await rows(editor, 'deleted_last_week')).toEqual([
+      'calendar.deleted_last_week / calendar.deleted_last_week · Not found in Home Assistant · ' +
+        'All events',
     ]);
   });
 
@@ -153,33 +209,48 @@ describe('row titles', () => {
 });
 
 describe('rows of a calendar listed more than once', () => {
-  it('draws one row per calendar listed once, with no calendar row', async () => {
-    const editor = await mount(
-      ['calendar.a', { entity: 'calendar.b', label: 'Work' }],
-      known('calendar.a', 'calendar.b'),
+  it('lists one row per entry on its profile’s page, and no head row for a calendar', async () => {
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: [
+          { id: 'home', calendars: ['calendar.a', { entity: 'calendar.b', label: 'Work' }] },
+        ],
+      },
+      { hass: fakeHass({ states: known('calendar.a', 'calendar.b') }) },
     );
 
-    expect(rows(editor)).toEqual(['calendar.a / All events', 'calendar.b / All events']);
+    expect(await rows(editor, 'home')).toEqual([
+      'calendar.a / calendar.a · All events',
+      'calendar.b / calendar.b · All events',
+    ]);
     expect(editor.shadowRoot!.querySelectorAll('.cal-row-head')).toHaveLength(0);
   });
 
-  it('groups its entries under a calendar row, in first-occurrence order', async () => {
-    const editor = await mount(
-      [
-        { entity: 'calendar.family', event_type: 'all_day' },
-        'calendar.other',
-        { entity: 'calendar.family', event_type: 'timed' },
-      ],
-      known('calendar.family', 'calendar.other'),
+  it('lists its entries in the order written, numbered among its calendar’s', async () => {
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: [
+          {
+            id: 'home',
+            calendars: [
+              { entity: 'calendar.family', event_type: 'all_day' },
+              'calendar.other',
+              { entity: 'calendar.family', event_type: 'timed' },
+            ],
+          },
+        ],
+      },
+      { hass: fakeHass({ states: known('calendar.family', 'calendar.other') }) },
     );
 
-    // The two entries of one calendar need not be adjacent in the YAML; the list draws them
-    // together, where the calendar first appears, as everything downstream reads it.
-    expect(rows(editor)).toEqual([
-      'calendar.family / Entries: 2',
-      '1 · All-day events / ',
-      '2 · Events with a time / ',
-      'calendar.other / All events',
+    // The two entries of one calendar need not be adjacent in the YAML; the page lists the
+    // profile's entries as written, each numbered among its calendar's.
+    expect(await rows(editor, 'home')).toEqual([
+      'calendar.family, entry 1, All-day events / calendar.family · All-day events',
+      'calendar.other / calendar.other · All events',
+      'calendar.family, entry 2, Events with a time / calendar.family · Events with a time',
     ]);
   });
 });
@@ -187,8 +258,9 @@ describe('rows of a calendar listed more than once', () => {
 /**
  * The title is the calendar's name on this card, else Home Assistant's, else its id
  * (backlog item 148's decision table, re-asked of the rows that replaced the panels' heading and
- * secondary line). Each case reads "title" per calendar; a calendar listed twice reads its
- * calendar row's title, which every entry of it shares.
+ * secondary line). Each case reads "title" per calendar, from the row of the profile that holds
+ * it alone and has no name of its own, which takes its first calendar's; a calendar listed twice
+ * reads one title, which every entry of it shares.
  */
 describe("the calendar's own name on its row", () => {
   const FAMILY = FAMILY_STATE.entity_id;
@@ -270,12 +342,17 @@ describe("the calendar's own name on its row", () => {
 
 describe('the strip', () => {
   it('offers a calendar listed once every action, the moves first and Remove last', async () => {
-    const editor = await mount(['calendar.a', 'calendar.b']);
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'home', calendars: ['calendar.a', 'calendar.b'] }],
+    });
     const [key] = keysOf(editor, 'entry');
-    await press(editor, `more:entry:${key}`);
+    await goEntry(editor, key);
+    await press(editor, 'more:page');
 
     const strip = editor.shadowRoot!.querySelector('.strip')!;
-    expect([...strip.querySelectorAll('.strip-label')].map((label) => label.textContent)).toEqual([
+    expect(stripLabels(editor)).toEqual([
+      'Split This Calendar',
       'Move Up',
       'Move Down',
       'Move to Top',
@@ -295,27 +372,58 @@ describe('the strip', () => {
     expect(new Set(icons).size).toBe(icons.length);
   });
 
+  it('offers a profile every action of its own, the moves first and Remove last', async () => {
+    const editor = await mount(['calendar.a', 'calendar.b']);
+    await press(editor, 'more:profile:a');
+
+    const strip = editor.shadowRoot!.querySelector('.strip')!;
+    expect(stripLabels(editor)).toEqual([
+      'Move Up',
+      'Move Down',
+      'Move to Top',
+      'Duplicate',
+      'Copy Settings',
+      'Paste Settings',
+      'Move To…',
+      'Remove',
+    ]);
+    expect(strip.lastElementChild!.classList.contains('destructive')).toBe(true);
+  });
+
   it('draws Remove in the destructive color, in the stylesheet', () => {
     const css = editorStyles.cssText;
     expect(css).toMatch(/\.strip-button\.destructive\s*\{[^}]*color:\s*var\(--error-color/);
   });
 
   it('lists the calendar again, next to the one it came from, with its settings', async () => {
-    const editor = await mount([
-      { entity: 'calendar.family', event_type: 'all_day', accent_color: '#9e9e9e' },
-      'calendar.other',
-    ]);
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [
+        {
+          id: 'home',
+          calendars: [
+            { entity: 'calendar.family', event_type: 'all_day', color: '#9e9e9e' },
+            'calendar.other',
+          ],
+        },
+      ],
+    });
 
     await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'duplicate');
 
-    expect(lastConfig(editor)?.entities).toEqual([
-      { entity: 'calendar.family', event_type: 'all_day', accent_color: '#9e9e9e' },
-      { entity: 'calendar.family', event_type: 'all_day', accent_color: '#9e9e9e' },
-      'calendar.other',
+    expect(stored(editor)).toEqual([
+      {
+        id: 'home',
+        calendars: [
+          { entity: 'calendar.family', event_type: 'all_day', color: '#9e9e9e' },
+          { entity: 'calendar.family', event_type: 'all_day', color: '#9e9e9e' },
+          'calendar.other',
+        ],
+      },
     ]);
   });
 
-  it('gives the new entry a row of its own, under its calendar, numbered', async () => {
+  it('gives the new entry a row of its own, beside its calendar’s, numbered', async () => {
     const editor = await mount([{ entity: 'calendar.family', event_type: 'all_day' }], {
       'calendar.family': {
         entity_id: 'calendar.family',
@@ -325,21 +433,11 @@ describe('the strip', () => {
     });
 
     await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'duplicate');
-    await press(editor, 'back-top');
 
-    expect(rows(editor)).toEqual([
-      'Family / Entries: 2',
-      '1 · All-day events / ',
+    expect(await rows(editor, 'family')).toEqual([
+      'Family, entry 1, All-day events / calendar.family · All-day events',
       // The copy keeps the very events the original does, and its row says so.
-      '2 · All-day events / Same events as entry 1',
-    ]);
-    expect(
-      [...editor.shadowRoot!.querySelectorAll('.cal-body')].map((row) =>
-        row.getAttribute('aria-label'),
-      ),
-    ).toEqual([
-      'Edit Family, entry 1 of 2, All-day events',
-      'Edit Family, entry 2 of 2, All-day events, Same events as entry 1',
+      'Family, entry 2, All-day events / calendar.family · All-day events · Same events as entry 1',
     ]);
   });
 
@@ -351,62 +449,71 @@ describe('the strip', () => {
 
     await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'remove');
 
-    // An entry inside a calendar's group offers Remove This Entry, which takes it alone.
-    expect(lastConfig(editor)?.entities).toEqual([
-      { entity: 'calendar.family', event_type: 'timed' },
+    // An entry of a calendar listed twice offers Remove This Entry, which takes it alone.
+    expect(stored(editor)).toEqual([
+      { id: 'family', calendars: [{ entity: 'calendar.family', event_type: 'timed' }] },
     ]);
   });
 
-  it('removes a calendar with every entry it has from its calendar row', async () => {
+  it('removes a profile with every entry it holds from its row', async () => {
     const editor = await mount([
       { entity: 'calendar.family', event_type: 'all_day' },
       'calendar.other',
       { entity: 'calendar.family', event_type: 'timed' },
     ]);
 
-    await act(editor, 'calendar:calendar.family', 'remove');
+    await act(editor, 'profile:family', 'remove');
 
-    expect(lastConfig(editor)?.entities).toEqual(['calendar.other']);
+    expect(stored(editor)).toEqual([{ id: 'other', calendars: ['calendar.other'] }]);
   });
 
-  it('removes the last calendar, leaving the empty list', async () => {
+  it('removes the last profile, leaving the empty list', async () => {
     const editor = await mount(['calendar.only']);
 
-    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'remove');
+    await act(editor, 'profile:only', 'remove');
 
-    expect(lastConfig(editor)?.entities).toEqual([]);
+    expect(stored(editor)).toEqual([]);
+    expect(editor.shadowRoot!.querySelector('[data-profile]')).toBeNull();
   });
 
-  it('moves a calendar with both its entries, in their order, from its calendar row', async () => {
+  it('moves a profile with both its entries, in their order, from its row', async () => {
     const editor = await mount([
       { entity: 'calendar.family', event_type: 'all_day' },
       'calendar.other',
       { entity: 'calendar.family', event_type: 'timed' },
     ]);
 
-    await act(editor, 'calendar:calendar.family', 'down');
+    await act(editor, 'profile:family', 'down');
 
     // The first entry keeps its priority under Filter Duplicates: nothing reorders the entries
     // of one calendar.
-    expect(lastConfig(editor)?.entities).toEqual([
-      'calendar.other',
-      { entity: 'calendar.family', event_type: 'all_day' },
-      { entity: 'calendar.family', event_type: 'timed' },
+    expect(stored(editor)).toEqual([
+      { id: 'other', calendars: ['calendar.other'] },
+      {
+        id: 'family',
+        calendars: [
+          { entity: 'calendar.family', event_type: 'all_day' },
+          { entity: 'calendar.family', event_type: 'timed' },
+        ],
+      },
     ]);
   });
 
-  it('offers no move inside a calendar’s group, only on its calendar row', async () => {
+  it('offers no move on the page of an entry of a calendar listed twice', async () => {
     const editor = await mount([
       { entity: 'calendar.family', event_type: 'all_day' },
       { entity: 'calendar.family', event_type: 'timed' },
     ]);
-    await press(editor, `more:entry:${keysOf(editor, 'entry')[1]}`);
+    await goEntry(editor, keysOf(editor, 'entry')[1]);
+    await press(editor, 'more:page');
 
-    expect(
-      [...editor.shadowRoot!.querySelectorAll('.strip .strip-label')].map(
-        (label) => label.textContent,
-      ),
-    ).toEqual(['Duplicate', 'Copy Settings', 'Paste Settings', 'Remove This Entry']);
+    expect(stripLabels(editor)).toEqual([
+      'Split This Calendar',
+      'Duplicate',
+      'Copy Settings',
+      'Paste Settings',
+      'Remove This Entry',
+    ]);
   });
 });
 

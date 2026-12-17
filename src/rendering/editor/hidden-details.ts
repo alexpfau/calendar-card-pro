@@ -35,3 +35,19 @@ export function hiddenDetails(raw: Readonly<Record<string, unknown>>): HiddenDet
     return fields.length > 0 ? [{ entry: at, fields }] : [];
   });
 }
+
+/** The format at which the editor had checked a card's calendars for hidden details. */
+const TOLD_AT = 6;
+
+/**
+ * Whether a card was saved by an editor that had told it about hidden details already: version 6
+ * or later. Version 7 (profiles) changed the format again, so a version 6 card is upgraded once
+ * more, and must not hear about hidden details a second time.
+ *
+ * @param raw - The configuration as written
+ * @returns True for a card saved at version 6 or later
+ */
+export function toldBefore(raw: Readonly<Record<string, unknown>>): boolean {
+  const version = raw.config_version;
+  return typeof version === 'number' && version >= TOLD_AT;
+}

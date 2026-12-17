@@ -8,8 +8,10 @@
  * calendar; and a form wrote back everything it held, so one drawn before another write could undo
  * it. Now each entry and button carries a key the editor keeps beside the list, an entry's page and
  * a button's panel are drawn by that key, and a change writes only what moved in the form that sent
- * it, over the owner as it stands when the change arrives (`write-frames.ts`). The calendar list's
+ * it, over the owner as it stands when the change arrives (`write-frames.ts`). A profile row's
  * Remove takes its row, and the strip it was pressed on, with it, so Remove puts focus back itself.
+ * Since the card holds its calendars under profiles (backlog item 821), an entry's own actions are
+ * on its page's ⋮ and a whole profile's on its row's, and every write is the profile shape.
  * A configuration from outside the editor used to hand the keys out by place again, so a page left
  * open across it could show, and a late edit from it write to, another calendar, and a button's row
  * another button. One that changes the calendars at all now gives every entry a new key, and one
@@ -38,11 +40,14 @@ import {
   emitChange,
   entry,
   formOf,
+  goEntry,
+  goOverview,
   keysOf,
   lastConfig,
   mountEditor,
   openPageOf,
   openPanels,
+  storedEntries,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
@@ -50,6 +55,7 @@ import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as Buttons from '../src/rendering/editor/buttons';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import { toWorking } from '../src/rendering/editor/profiles';
 import { buildToolbarButtonSchema } from '../src/rendering/editor/schemas/card';
 import * as WriteFrames from '../src/rendering/editor/write-frames';
 
@@ -65,6 +71,19 @@ const LIGHTS = {
   tap_action: { action: 'toggle' },
 };
 const FAN = { icon: 'mdi:fan', name: 'Fan', entity: 'fan.attic', tap_action: { action: 'toggle' } };
+
+/**
+ * A card whose calendars sit under one profile, Family, in the profile shape the editor writes.
+ *
+ * @param calendars - The profile's calendars, as written
+ * @returns The card's `profiles`
+ */
+function family(calendars: unknown[]): { profiles: unknown[] } {
+  return { profiles: [{ id: 'family', calendars }] };
+}
+
+/** A card with one calendar, Anna's, under the one profile. */
+const ONE = family([ANNA]);
 
 /** The editor's way of writing a field as a control it draws itself does. */
 interface FieldWriter {
@@ -125,9 +144,8 @@ async function press(editor: EditorElement, control: HTMLButtonElement): Promise
 }
 
 /**
- * One button of a calendar row's action strip, the strip opened from the row's ⋮ first where it
- * is closed: `entry:<key>` names an entry's row, `calendar:<entity id>` the head row of a calendar
- * with several entries, and `page` an entry page's own ⋮.
+ * One button of an action strip, the strip opened from its ⋮ first where it is closed:
+ * `profile:<id>` names a profile's row on the overview, and `page` an entry page's own ⋮.
  *
  * @param editor - Editor element
  * @param row - The strip's row
@@ -176,7 +194,7 @@ afterEach(() => {
 
 describe("a card form's change", () => {
   it('lands in the workspace the form was drawn for, however late it arrives', async () => {
-    const { editor, reports } = await mount({ entities: [ANNA], view: 'grid' });
+    const { editor, reports } = await mount({ ...ONE, view: 'grid' });
     await editLayout(editor, 'shared');
     await openPageOf(editor, 'events:event_font_size');
     const shared = formOf(editor, 'events:event_font_size')!;
@@ -187,14 +205,14 @@ describe("a card form's change", () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, entities: [ANNA], view: 'grid', event_font_size: '31px' },
+      { config_version: VERSION, ...ONE, view: 'grid', event_font_size: '31px' },
     ]);
 
     // The control: the form drawn for Grid writes the same field into Grid's own block.
     await changeField(editor, 'events:event_font_size', '33px');
     expect(lastConfig(editor)).toEqual({
       config_version: VERSION,
-      entities: [ANNA],
+      ...ONE,
       view: 'grid',
       event_font_size: '31px',
       time_grid: { event_font_size: '33px' },
@@ -204,19 +222,20 @@ describe("a card form's change", () => {
 
 describe('the entry in the middle', () => {
   it('keeps its own form when the entry above it leaves, and writes to its own calendar', async () => {
-    const { editor, reports } = await mount({
-      entities: [
+    const { editor, reports } = await mount(
+      family([
         { entity: ANNA, label: 'A' },
         { entity: BEN, label: 'B' },
         { entity: LEO, label: 'L' },
-      ],
-    });
+      ]),
+    );
     await openPanels(editor);
     const [anna, ben, leo] = keysOf(editor, 'entry');
     const benForm = formOf(editor, 'calendar:label', entry(1))!;
     const leoForm = formOf(editor, 'calendar:label', entry(2))!;
 
-    await press(editor, await stripAction(editor, `entry:${anna}`, 'remove'));
+    await goEntry(editor, anna);
+    await press(editor, await stripAction(editor, 'page', 'remove'));
 
     // Each page is drawn by its entry's key, and the harness holds the forms on it to that entry's
     // data: the first place's page is Ben's.
@@ -236,37 +255,38 @@ describe('the entry in the middle', () => {
     expect(reports.slice(-2)).toEqual([
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: BEN, label: 'Ben' },
           { entity: LEO, label: 'L' },
-        ],
+        ]),
       },
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: BEN, label: 'Ben' },
           { entity: LEO, label: 'Leo' },
-        ],
+        ]),
       },
     ]);
   });
 
   it('finds the entries after it by key for changes sent before the removal is drawn', async () => {
-    const { editor, reports } = await mount({
-      entities: [
+    const { editor, reports } = await mount(
+      family([
         { entity: ANNA, name: 'A' },
         { entity: BEN, name: 'B' },
         { entity: LEO, name: 'L' },
-      ],
-    });
+      ]),
+    );
     await openPanels(editor);
     const [anna, ben, leo] = keysOf(editor, 'entry');
     const benForm = formOf(editor, 'calendar:name', entry(1))!;
     const leoForm = formOf(editor, 'calendar:name', entry(2))!;
+    await goEntry(editor, anna);
 
     // Both changes arrive before the render the removal asks for, so nothing drawn since hands
     // either form a fresh listener: each finds its entry as the change arrives.
-    (await stripAction(editor, `entry:${anna}`, 'remove')).click();
+    (await stripAction(editor, 'page', 'remove')).click();
     emitChange(benForm, { 'calendar:name': 'Ben' });
     emitChange(leoForm, { 'calendar:name': 'Leo' });
     await editor.updateComplete;
@@ -274,24 +294,24 @@ describe('the entry in the middle', () => {
     expect(reports).toEqual([
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: BEN, name: 'B' },
           { entity: LEO, name: 'L' },
-        ],
+        ]),
       },
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: BEN, name: 'Ben' },
           { entity: LEO, name: 'L' },
-        ],
+        ]),
       },
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: BEN, name: 'Ben' },
           { entity: LEO, name: 'Leo' },
-        ],
+        ]),
       },
     ]);
     expect(keysOf(editor, 'entry')).toEqual([ben, leo]);
@@ -303,7 +323,7 @@ describe('the entry in the middle', () => {
 describe('the button in the middle', () => {
   it('finds the buttons after it by key for changes sent before the removal is drawn', async () => {
     const { editor, reports } = await mount({
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons: [HOME, LIGHTS, FAN] },
     });
     // Card & Header, each button's panel open on it.
@@ -319,7 +339,7 @@ describe('the button in the middle', () => {
 
     const toolbar = (buttons: unknown[]) => ({
       config_version: VERSION,
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons },
     });
     expect(reports).toEqual([
@@ -337,41 +357,82 @@ describe('the button in the middle', () => {
 });
 
 describe('the calendar list', () => {
+  /**
+   * Add Here on a profile's page, as its picker sends a pick: the calendar joins the profile as an
+   * entry of its own.
+   *
+   * @param editor - Editor element
+   * @param id - The profile's id
+   * @param entity - The calendar picked
+   */
+  async function addHere(editor: EditorElement, id: string, entity: string): Promise<void> {
+    await goOverview(editor);
+    const root = editor.shadowRoot!;
+    await press(editor, root.querySelector<HTMLButtonElement>(`[data-focus="profile-row:${id}"]`)!);
+    const picker = root.querySelector('[data-focus="profile-picker"] ha-form');
+    if (picker === null) throw new Error(`No Add Here on the page of ${id}`);
+    picker.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { pick: entity } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+  }
+
   it.each([
     {
-      path: 'Add Calendar adds a calendar, which takes a new key',
-      entities: [ANNA, BEN],
-      act: async (editor: EditorElement) => {
-        await press(editor, editor.shadowRoot!.querySelector('[data-focus="add"]')!);
-        await changeField(editor, 'add_calendar:pick', LEO);
-        await press(editor, editor.shadowRoot!.querySelector('[data-focus="add-confirm"]')!);
-      },
+      path: 'Add Here on a profile’s page adds a calendar, which takes a new key',
+      profiles: [{ id: 'family', calendars: [ANNA, BEN] }],
+      act: async (editor: EditorElement) => addHere(editor, 'family', LEO),
       // Each place after by the place its entry had before, or -1 for a new one.
       from: [0, 1, -1],
     },
     {
-      path: 'Remove on a calendar’s row removes it, its key going with it',
-      entities: [ANNA, BEN, LEO],
-      act: async (editor: EditorElement, keys: number[]) =>
-        press(editor, await stripAction(editor, `entry:${keys[1]}`, 'remove')),
+      path: 'Remove on an entry’s page removes it, its key going with it',
+      profiles: [{ id: 'family', calendars: [ANNA, BEN, LEO] }],
+      act: async (editor: EditorElement, keys: number[]) => {
+        await goEntry(editor, keys[1]);
+        await press(editor, await stripAction(editor, 'page', 'remove'));
+      },
       from: [0, 2],
     },
     {
-      path: 'Move to Top on a calendar’s row reorders calendars, each keeping its own key',
-      entities: [ANNA, BEN, LEO],
-      act: async (editor: EditorElement, keys: number[]) =>
-        press(editor, await stripAction(editor, `entry:${keys[2]}`, 'top')),
+      path: 'Remove on a profile’s row removes it, its entries’ keys going with them',
+      profiles: [
+        { id: 'anna', calendars: [ANNA] },
+        { id: 'ben', calendars: [BEN, { entity: LEO, label: 'L' }] },
+        { id: 'leo', calendars: [LEO] },
+      ],
+      act: async (editor: EditorElement) =>
+        press(editor, await stripAction(editor, 'profile:ben', 'remove')),
+      from: [0, 3],
+    },
+    {
+      path: 'Move to Top on a profile’s row reorders profiles, each entry keeping its own key',
+      profiles: [
+        { id: 'anna', calendars: [ANNA] },
+        { id: 'ben', calendars: [BEN] },
+        { id: 'leo', calendars: [LEO] },
+      ],
+      act: async (editor: EditorElement) =>
+        press(editor, await stripAction(editor, 'profile:leo', 'top')),
       from: [2, 0, 1],
     },
     {
-      path: 'Move Down on a calendar listed twice moves both its entries, each keeping its own key',
-      entities: [ANNA, BEN, { entity: ANNA, event_type: 'all_day' }],
+      path: 'Move Down on a profile with two entries moves both, each keeping its own key',
+      profiles: [
+        { id: 'anna', calendars: [ANNA, { entity: ANNA, event_type: 'all_day' }] },
+        { id: 'ben', calendars: [BEN] },
+      ],
       act: async (editor: EditorElement) =>
-        press(editor, await stripAction(editor, `calendar:${ANNA}`, 'down')),
-      from: [1, 0, 2],
+        press(editor, await stripAction(editor, 'profile:anna', 'down')),
+      from: [2, 0, 1],
     },
   ])('$path, and every entry left writes to its own calendar', async (row) => {
-    const { editor, reports } = await mount({ entities: row.entities });
+    const { editor, reports } = await mount({ profiles: row.profiles });
+    const entities = row.profiles.flatMap((profile) => profile.calendars);
     await openPanels(editor);
     const keys = keysOf(editor, 'entry');
     // Blocklist, a text field in a form of its own: a color is the editor's own control now.
@@ -380,14 +441,15 @@ describe('the calendar list', () => {
     await row.act(editor, keys);
     await openPanels(editor);
     const after = keysOf(editor, 'entry');
-    const listed = lastConfig(editor)?.entities as ReadonlyArray<unknown>;
+    const moved = lastConfig(editor)!;
+    const listed = storedEntries(moved);
 
     expect(after).toHaveLength(row.from.length);
     row.from.forEach((before, at) => {
       if (before < 0) expect(keys).not.toContain(after[at]);
       else {
         expect(after[at], `entry ${at}`).toBe(keys[before]);
-        expect(listed[at], `entry ${at}`).toEqual(row.entities[before]);
+        expect(listed[at], `entry ${at}`).toEqual(entities[before]);
         // The page drawn for the key is that entry's: the harness holds its forms to the entry
         // the key names, and fails where they hold another's.
         expect(formOf(editor, 'calendar:blocklist', entry({ key: after[at] }))).toBeDefined();
@@ -402,17 +464,21 @@ describe('the calendar list', () => {
       emitChange(form, { 'calendar:blocklist': `Dentist ${at}` });
       await editor.updateComplete;
     }
+    let at = 0;
     expect(reports[reports.length - 1]).toEqual({
-      config_version: VERSION,
-      entities: listed.map((stored, at) => ({
-        ...(typeof stored === 'string' ? { entity: stored } : (stored as object)),
-        blocklist: `Dentist ${at}`,
+      ...moved,
+      profiles: (moved.profiles as Array<{ calendars: unknown[] }>).map((profile) => ({
+        ...profile,
+        calendars: profile.calendars.map((stored) => ({
+          ...(typeof stored === 'string' ? { entity: stored } : (stored as object)),
+          blocklist: `Dentist ${at++}`,
+        })),
       })),
     });
   });
 
   it('keeps an entry’s page, its very forms, through a move made from it, and its edits its own', async () => {
-    const { editor, reports } = await mount({ entities: [ANNA, BEN, LEO] });
+    const { editor, reports } = await mount(family([ANNA, BEN, LEO]));
     const [anna, ben, leo] = keysOf(editor, 'entry');
     await openPageOf(editor, 'calendar:color', entry({ key: leo }));
     // Every setting open, so the page draws a form for each.
@@ -425,27 +491,28 @@ describe('the calendar list', () => {
     await press(editor, await stripAction(editor, 'page', 'top'));
 
     expect(keysOf(editor, 'entry')).toEqual([leo, anna, ben]);
-    expect(lastConfig(editor)?.entities).toEqual([LEO, ANNA, BEN]);
+    expect(lastConfig(editor)).toEqual({ config_version: VERSION, ...family([LEO, ANNA, BEN]) });
     expect([...page()]).toEqual(forms);
     expect(formOf(editor, 'calendar:color', entry(0))).toBe(color);
 
     emitChange(color, { 'calendar:color': '#000001' });
     await editor.updateComplete;
+    // An entry's `color` is its events' title color, `event_color` under its profile.
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
-      entities: [{ entity: LEO, color: '#000001' }, ANNA, BEN],
+      ...family([{ entity: LEO, event_color: '#000001' }, ANNA, BEN]),
     });
   });
 });
 
 describe('a form drawn before another write', () => {
   it('writes only what it changed, keeping what the other write moved since', async () => {
-    const { editor, reports } = await mount({
-      entities: [
+    const { editor, reports } = await mount(
+      family([
         { entity: ANNA, name: 'Old', blocklist: 'Dentist' },
         { entity: ANNA, label: 'Second' },
-      ],
-    });
+      ]),
+    );
     await openPanels(editor);
     // Blocklist, a text field in a form of its own: a color is the editor's own control now.
     const first = formOf(editor, 'calendar:blocklist', entry(0))!;
@@ -460,10 +527,10 @@ describe('a form drawn before another write', () => {
 
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
-      entities: [
+      ...family([
         { entity: ANNA, name: 'New', blocklist: 'Gym' },
         { entity: ANNA, name: 'New', label: 'Second' },
-      ],
+      ]),
     });
   });
 
@@ -471,7 +538,7 @@ describe('a form drawn before another write', () => {
     { when: 'before a render hands it what it sent', render: false },
     { when: 'once a render has handed it what it sent', render: true },
   ])('writes a field returned to the value it was drawn with, $when', async ({ render }) => {
-    const { editor, reports } = await mount({ entities: [{ entity: ANNA, name: 'Old' }] });
+    const { editor, reports } = await mount(family([{ entity: ANNA, name: 'Old' }]));
     await openPageOf(editor, 'calendar:name', entry(0));
     const form: FormElement = formOf(editor, 'calendar:name', entry(0))!;
 
@@ -481,18 +548,18 @@ describe('a form drawn before another write', () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, entities: [{ entity: ANNA, name: 'New' }] },
-      { config_version: VERSION, entities: [{ entity: ANNA, name: 'Old' }] },
+      { config_version: VERSION, ...family([{ entity: ANNA, name: 'New' }]) },
+      { config_version: VERSION, ...family([{ entity: ANNA, name: 'Old' }]) },
     ]);
   });
 
   it('writes the value it was drawn with once a render has handed it what another wrote', async () => {
-    const { editor, reports, writer } = await mount({
-      entities: [
+    const { editor, reports, writer } = await mount(
+      family([
         { entity: ANNA, name: 'Old' },
         { entity: ANNA, label: 'Second' },
-      ],
-    });
+      ]),
+    );
     // The first entry's page open, so a render reaches its form: the second entry renames the
     // calendar from outside it, as a control the editor draws itself writes.
     await openPageOf(editor, 'calendar:name', entry(0));
@@ -509,10 +576,10 @@ describe('a form drawn before another write', () => {
 
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
-      entities: [
+      ...family([
         { entity: ANNA, name: 'Old' },
         { entity: ANNA, name: 'Old', label: 'Second' },
-      ],
+      ]),
     });
   });
 
@@ -520,7 +587,7 @@ describe('a form drawn before another write', () => {
     const OLD = { action: 'navigate', navigation_path: '/old' };
     const NEW = { action: 'navigate', navigation_path: '/new' };
     const { editor, reports, writer } = await mount({
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons: [{ ...HOME, tap_action: OLD }] },
     });
     await openPageOf(editor, 'button:name', button(0));
@@ -536,7 +603,7 @@ describe('a form drawn before another write', () => {
 
     const toolbar = (name: string, tapAction: object) => ({
       config_version: VERSION,
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons: [{ ...HOME, name, tap_action: tapAction }] },
     });
     expect(reports).toEqual([toolbar('Hall', OLD), toolbar('Hall', NEW), toolbar('Hallway', NEW)]);
@@ -555,20 +622,20 @@ describe('a control the editor draws itself', () => {
   };
 
   it("writes one calendar's field, keeping everything else the entry holds", async () => {
-    const { editor, reports, writer } = await mount({ entities: [BEN, ANNA_SET] });
+    const { editor, reports, writer } = await mount(family([BEN, ANNA_SET]));
     const [, anna] = keysOf(editor, 'entry');
 
     writer._writeFieldValue({ kind: 'entry', key: anna }, 'calendar:color', '#f00');
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, entities: [BEN, { ...ANNA_SET, color: '#f00' }] },
+      { config_version: VERSION, ...family([BEN, { ...ANNA_SET, event_color: '#f00' }]) },
     ]);
   });
 
   it("writes one button's field, keeping everything else the button holds", async () => {
     const { editor, reports, writer } = await mount({
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons: [HOME, { ...LIGHTS, unknown_option: 'kept' }] },
     });
     // The buttons' keys are made as the Card & Header panel first draws them.
@@ -581,7 +648,7 @@ describe('a control the editor draws itself', () => {
     expect(reports).toEqual([
       {
         config_version: VERSION,
-        entities: [ANNA],
+        ...ONE,
         toolbar: {
           show: true,
           buttons: [HOME, { ...LIGHTS, name: 'Hall lights', unknown_option: 'kept' }],
@@ -591,7 +658,7 @@ describe('a control the editor draws itself', () => {
   });
 
   it("writes a card field through its workspace, where that workspace's form would", async () => {
-    const { editor, reports, writer } = await mount({ entities: [ANNA], view: 'grid' });
+    const { editor, reports, writer } = await mount({ ...ONE, view: 'grid' });
 
     writer._writeFieldValue(WriteFrames.CARD_OWNER, 'events:event_font_size', '18px');
     writer._writeFieldValue(WriteFrames.CARD_OWNER, 'layout:time_grid.start_time', '06:30');
@@ -599,14 +666,14 @@ describe('a control the editor draws itself', () => {
 
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
-      entities: [ANNA],
+      ...ONE,
       view: 'grid',
       time_grid: { event_font_size: '18px', start_time: '06:30' },
     });
   });
 
   it('writes several fields of one owner as one change, one drawn only once another is set', async () => {
-    const { editor, reports, writer } = await mount({ entities: [ANNA_SET] });
+    const { editor, reports, writer } = await mount(family([ANNA_SET]));
     const [anna] = keysOf(editor, 'entry');
     await openPageOf(editor, 'calendar:accent_color_mode', entry(0));
     expect(formOf(editor, 'calendar:accent_color', entry(0))).toBeUndefined();
@@ -618,12 +685,13 @@ describe('a control the editor draws itself', () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, entities: [{ ...ANNA_SET, accent_color: '#e91e63' }] },
+      // An entry's own color, `accent_color`, is `color` under its profile.
+      { config_version: VERSION, ...family([{ ...ANNA_SET, color: '#e91e63' }]) },
     ]);
   });
 
   it('writes nothing for a field its owner has none of, or an owner that has left', async () => {
-    const { editor, reports, writer } = await mount({ entities: [ANNA, BEN] });
+    const { editor, reports, writer } = await mount(family([ANNA, BEN]));
     const [anna] = keysOf(editor, 'entry');
 
     writer._writeFieldValue({ kind: 'entry', key: anna }, 'button:name', 'Hall');
@@ -641,26 +709,29 @@ describe('a control the editor draws itself', () => {
 
 describe('a late change from an owner that has left', () => {
   it('writes nothing for a removed entry', async () => {
-    const { editor, reports } = await mount({
-      entities: [
+    const { editor, reports } = await mount(
+      family([
         { entity: ANNA, label: 'A' },
         { entity: BEN, label: 'B' },
-      ],
-    });
+      ]),
+    );
     await openPanels(editor);
     const [anna] = keysOf(editor, 'entry');
     const annaForm = formOf(editor, 'calendar:label', entry(0))!;
 
-    await press(editor, await stripAction(editor, `entry:${anna}`, 'remove'));
+    await goEntry(editor, anna);
+    await press(editor, await stripAction(editor, 'page', 'remove'));
     emitChange(annaForm, { 'calendar:label': 'Late' });
     await editor.updateComplete;
 
-    expect(reports).toEqual([{ config_version: VERSION, entities: [{ entity: BEN, label: 'B' }] }]);
+    expect(reports).toEqual([
+      { config_version: VERSION, ...family([{ entity: BEN, label: 'B' }]) },
+    ]);
   });
 
   it('writes nothing for a removed button', async () => {
     const { editor, reports } = await mount({
-      entities: [ANNA],
+      ...ONE,
       toolbar: { show: true, buttons: [HOME, LIGHTS] },
     });
     for (const at of [0, 1]) await openPageOf(editor, 'button:name', button(at));
@@ -672,43 +743,43 @@ describe('a late change from an owner that has left', () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: VERSION, entities: [ANNA], toolbar: { show: true, buttons: [LIGHTS] } },
+      { config_version: VERSION, ...ONE, toolbar: { show: true, buttons: [LIGHTS] } },
     ]);
   });
 });
 
-describe("focus after a calendar's Remove", () => {
-  const ENTRIES = [
-    { entity: ANNA, label: 'A' },
-    { entity: BEN, label: 'B' },
-    { entity: LEO, label: 'L' },
+describe("focus after a profile's Remove", () => {
+  const PROFILES = [
+    { id: 'anna', calendars: [{ entity: ANNA, label: 'A' }] },
+    { id: 'ben', calendars: [{ entity: BEN, label: 'B' }] },
+    { id: 'leo', calendars: [{ entity: LEO, label: 'L' }] },
   ];
 
   /**
-   * A calendar's row on the overview, by its entry's key: the control that opens its page.
+   * A profile's row on the overview, by its id: the control that opens its page.
    *
    * @param editor - Editor element
-   * @param key - The entry's key
+   * @param id - The profile's id
    * @returns The row's control
    */
-  function rowOf(editor: EditorElement, key: number): HTMLElement | null {
-    return editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="row:${key}"]`);
+  function rowOf(editor: EditorElement, id: string): HTMLElement | null {
+    return editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="profile-row:${id}"]`);
   }
 
   /**
-   * Presses a calendar's Remove, as a keyboard does: its row's ⋮ focused and pressed, then the
+   * Presses a profile's Remove, as a keyboard does: its row's ⋮ focused and pressed, then the
    * strip's Remove focused and pressed. Waits until focus has moved.
    *
    * @param editor - Editor element
-   * @param key - The entry's key
+   * @param id - The profile's id
    */
-  async function removeWithKeyboard(editor: EditorElement, key: number): Promise<void> {
+  async function removeWithKeyboard(editor: EditorElement, id: string): Promise<void> {
     const more = editor.shadowRoot!.querySelector<HTMLButtonElement>(
-      `[data-focus="more:entry:${key}"]`,
+      `[data-focus="more:profile:${id}"]`,
     )!;
     more.focus();
     await press(editor, more);
-    const remove = await stripAction(editor, `entry:${key}`, 'remove');
+    const remove = await stripAction(editor, `profile:${id}`, 'remove');
     remove.focus();
     expect(editor.shadowRoot!.activeElement).toBe(remove);
     await press(editor, remove);
@@ -751,11 +822,11 @@ describe("focus after a calendar's Remove", () => {
   }
 
   it('puts focus on the Undo of the line the removal leaves', async () => {
-    const { editor } = await mount({ entities: ENTRIES });
+    const { editor } = await mount({ profiles: PROFILES });
     await openPanels(editor);
-    const [anna] = keysOf(editor, 'entry');
+    await goOverview(editor);
 
-    await removeWithKeyboard(editor, anna);
+    await removeWithKeyboard(editor, 'anna');
 
     expect(editor.shadowRoot!.activeElement).toBe(lineUndo(editor));
     expect(
@@ -763,37 +834,36 @@ describe("focus after a calendar's Remove", () => {
     ).toMatch(/^Removed /);
   });
 
-  it('goes to the row of the calendar now in its place once the line closes', async () => {
-    const { editor } = await mount({ entities: ENTRIES });
-    const [anna, ben] = keysOf(editor, 'entry');
+  it('goes to the row of the profile now in its place once the line closes', async () => {
+    const { editor } = await mount({ profiles: PROFILES });
 
-    await removeWithKeyboard(editor, anna);
+    await removeWithKeyboard(editor, 'anna');
     await closeLine(editor);
 
-    expect(editor.shadowRoot!.activeElement).toBe(rowOf(editor, ben));
+    expect(editor.shadowRoot!.activeElement).toBe(rowOf(editor, 'ben'));
   });
 
-  it('goes to the row of the calendar before it, where it was the last', async () => {
-    const { editor } = await mount({ entities: ENTRIES });
+  it('goes to the row of the profile before it, where it was the last', async () => {
+    const { editor } = await mount({ profiles: PROFILES });
     await openPanels(editor);
-    const [, ben, leo] = keysOf(editor, 'entry');
+    await goOverview(editor);
 
-    await removeWithKeyboard(editor, leo);
+    await removeWithKeyboard(editor, 'leo');
     await closeLine(editor);
 
-    expect(editor.shadowRoot!.activeElement).toBe(rowOf(editor, ben));
+    expect(editor.shadowRoot!.activeElement).toBe(rowOf(editor, 'ben'));
   });
 
-  it('goes to Add where no calendar is left', async () => {
-    const { editor } = await mount({ entities: [ANNA] });
+  it('goes to Add where no profile is left', async () => {
+    const { editor } = await mount(ONE);
     await openPanels(editor);
-    const [anna] = keysOf(editor, 'entry');
+    await goOverview(editor);
 
-    await removeWithKeyboard(editor, anna);
+    await removeWithKeyboard(editor, 'family');
     await closeLine(editor);
 
     const focused = editor.shadowRoot!.activeElement as HTMLElement;
-    expect(editor.shadowRoot!.querySelector('.cal-group')).toBeNull();
+    expect(editor.shadowRoot!.querySelector('[data-profile]')).toBeNull();
     expect([focused.getAttribute('data-focus'), focused.textContent?.trim()]).toEqual([
       'add',
       'Add',
@@ -801,10 +871,9 @@ describe("focus after a calendar's Remove", () => {
   });
 
   it('leaves focus where it is when the line closes with focus elsewhere', async () => {
-    const { editor } = await mount({ entities: ENTRIES });
-    const [anna, ben] = keysOf(editor, 'entry');
+    const { editor } = await mount({ profiles: PROFILES });
 
-    await press(editor, await stripAction(editor, `entry:${anna}`, 'remove'));
+    await press(editor, await stripAction(editor, 'profile:anna', 'remove'));
     await new Promise((resolve) => setTimeout(resolve));
     const add = editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add"]')!;
     add.focus();
@@ -814,15 +883,16 @@ describe("focus after a calendar's Remove", () => {
 
     expect(lineUndo(editor)).toBeNull();
     expect(editor.shadowRoot!.activeElement).toBe(add);
-    expect(editor.shadowRoot!.activeElement).not.toBe(rowOf(editor, ben));
+    expect(editor.shadowRoot!.activeElement).not.toBe(rowOf(editor, 'ben'));
   });
 });
 
 describe("the entries' keys", () => {
   it('follow each calendar through Quick Setup, and back through Cancel', async () => {
-    const { editor } = await mount({
-      entities: [ANNA, { entity: BEN, label: 'B' }, { entity: ANNA, event_type: 'all_day' }],
-    });
+    // One profile, so the calendars' order is the order Quick Setup picks.
+    const { editor } = await mount(
+      family([ANNA, { entity: BEN, label: 'B' }, { entity: ANNA, event_type: 'all_day' }]),
+    );
     const [anna, ben, annaAllDay] = keysOf(editor, 'entry');
     const click = async (selector: string) => {
       editor.shadowRoot!.querySelector<HTMLButtonElement>(selector)!.click();
@@ -851,10 +921,14 @@ describe('a configuration from outside the editor', () => {
    */
   const fromOutside = async (
     editor: MountedEditor,
-    entities: unknown[],
+    calendars: unknown[],
     rest: Record<string, unknown> = {},
   ) => {
-    editor.setConfig({ config_version: VERSION, ...rest, entities } as unknown as Types.Config);
+    editor.setConfig({
+      config_version: VERSION,
+      ...rest,
+      ...family(calendars),
+    } as unknown as Types.Config);
     await editor.updateComplete;
   };
 
@@ -918,12 +992,6 @@ describe('a configuration from outside the editor', () => {
       after: [{ entity: BEN, label: 'A' }],
     },
     {
-      when: 'it swaps two entries alike, written two ways',
-      before: [ANNA, { entity: ANNA }, { entity: BEN, label: 'B' }],
-      open: 2,
-      after: [{ entity: ANNA }, ANNA, { entity: BEN, label: 'B' }],
-    },
-    {
       when: 'it swaps what two entries of one calendar hold',
       before: [
         { entity: ANNA, label: 'one' },
@@ -938,7 +1006,7 @@ describe('a configuration from outside the editor', () => {
   ])(
     'gives every entry a new key when $when: the page closes, and a late edit writes nothing',
     async ({ before, open, after }) => {
-      const { editor, reports } = await mount({ entities: before });
+      const { editor, reports } = await mount(family(before));
       const keys = keysOf(editor, 'entry');
       await openPageOf(editor, 'calendar:label', entry({ key: keys[open] }));
       // Every setting open, so an entry with no label still draws its form.
@@ -958,7 +1026,7 @@ describe('a configuration from outside the editor', () => {
   );
 
   it('keeps every key, the page and a setting opened on it, when it changes anything else', async () => {
-    const { editor, reports } = await mount({ entities: [ANNA, { entity: BEN, label: 'B' }] });
+    const { editor, reports } = await mount(family([ANNA, { entity: BEN, label: 'B' }]));
     const keys = keysOf(editor, 'entry');
     await openPageOf(editor, 'calendar:show_description', entry({ key: keys[1] }));
     const opened = () =>
@@ -976,19 +1044,19 @@ describe('a configuration from outside the editor', () => {
     expect(reports[reports.length - 1]).toEqual({
       config_version: VERSION,
       title: 'Elsewhere',
-      entities: [ANNA, { entity: BEN, label: 'Ben' }],
+      ...family([ANNA, { entity: BEN, label: 'Ben' }]),
     });
   });
 
   it('takes nothing for the entry a page was opened for when it puts back what two entries held', async () => {
     const one = { entity: ANNA, label: 'one' };
     const two = { entity: ANNA, label: 'two' };
-    const { editor, reports } = await mount({ entities: [one, two] });
+    const { editor, reports } = await mount(family([one, two]));
     const keys = keysOf(editor, 'entry');
     // The editor swaps what the two hold, each where it stands.
     await changeField(editor, 'calendar:label', 'two', entry({ key: keys[0] }));
     await changeField(editor, 'calendar:label', 'one', entry({ key: keys[1] }));
-    expect(lastConfig(editor)?.entities).toEqual([two, one]);
+    expect(lastConfig(editor)).toEqual({ config_version: VERSION, ...family([two, one]) });
     expect(keysOf(editor, 'entry')).toEqual(keys);
     await openPageOf(editor, 'calendar:label', entry({ key: keys[0] }));
     const first = formOf(editor, 'calendar:label', entry({ key: keys[0] }))!;
@@ -1031,7 +1099,7 @@ describe('a configuration from outside the editor', () => {
     ])(
       'gives every button a new key when $when: its row closes, and a late edit writes nothing',
       async ({ before, after }) => {
-        const { editor, reports } = await mount({ entities: [ANNA], ...toolbar(before) });
+        const { editor, reports } = await mount({ ...ONE, ...toolbar(before) });
         await openPageOf(editor, 'button:name', button(1));
         const keys = keysOf(editor, 'button');
         const form = formOf(editor, 'button:name', button({ key: keys[1] }))!;
@@ -1051,7 +1119,7 @@ describe('a configuration from outside the editor', () => {
     );
 
     it('keeps every key and an open row when it changes the toolbar but not its buttons', async () => {
-      const { editor, reports } = await mount({ entities: [ANNA], ...toolbar([HOME, LIGHTS]) });
+      const { editor, reports } = await mount({ ...ONE, ...toolbar([HOME, LIGHTS]) });
       await openPageOf(editor, 'button:name', button(1));
       const keys = keysOf(editor, 'button');
       const form = formOf(editor, 'button:name', button({ key: keys[1] }))!;
@@ -1063,7 +1131,7 @@ describe('a configuration from outside the editor', () => {
       await late(editor, form, { name: 'Hall lights' });
       expect(reports[reports.length - 1]).toEqual({
         config_version: VERSION,
-        entities: [ANNA],
+        ...ONE,
         ...toolbar([HOME, { ...LIGHTS, name: 'Hall lights' }], { refresh: false }),
       });
     });
@@ -1071,7 +1139,7 @@ describe('a configuration from outside the editor', () => {
     it('takes nothing for the button a row was opened for when it puts back what two buttons held', async () => {
       const one = { ...HOME, name: 'one' };
       const two = { ...HOME, name: 'two' };
-      const { editor, reports } = await mount({ entities: [ANNA], ...toolbar([one, two]) });
+      const { editor, reports } = await mount({ ...ONE, ...toolbar([one, two]) });
       for (const at of [0, 1]) await openPageOf(editor, 'button:name', button(at));
       const keys = keysOf(editor, 'button');
       // The editor swaps what the two hold, each where it stands.
@@ -1092,7 +1160,7 @@ describe('a configuration from outside the editor', () => {
 
     it('reads a late echo of an earlier write as a change from outside, so the row writes nothing', async () => {
       const editor = await mountEditor(
-        { config_version: VERSION, entities: [ANNA], ...toolbar([HOME, LIGHTS]) },
+        { config_version: VERSION, ...ONE, ...toolbar([HOME, LIGHTS]) },
         { every: true },
       );
       const sent: Array<Record<string, unknown>> = [];
@@ -1119,9 +1187,11 @@ describe('a configuration from outside the editor', () => {
 });
 
 describe('a configuration that matches a write the editor sent', () => {
-  /** The YAML the editor holds now. */
+  /** The YAML the editor holds now, in the profile shape it writes. */
   const held = (editor: MountedEditor) =>
     (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig;
+  /** A configuration sent, as the editor holds it once read (`profiles.ts` › `toWorking`). */
+  const asHeld = (config: Record<string, unknown>) => toWorking(config);
 
   /** The page open, by its `data-page`. */
   const openPage = (editor: EditorElement) =>
@@ -1135,10 +1205,10 @@ describe('a configuration that matches a write the editor sent', () => {
     const editor = await mountEditor(
       {
         config_version: VERSION,
-        entities: [
+        ...family([
           { entity: ANNA, label: 'A' },
           { entity: ANNA, label: 'B' },
-        ],
+        ]),
       },
       { every: true },
     );
@@ -1193,11 +1263,11 @@ describe('a configuration that matches a write the editor sent', () => {
     const [first, last] = [...sent];
 
     await deliver(editor, first);
-    expect(held(editor)).toEqual(first);
+    expect(held(editor)).toEqual(asHeld(first));
     await expectOwnersRetired(editor, sent, keys, form);
 
     await deliver(editor, last);
-    expect(held(editor)).toEqual(last);
+    expect(held(editor)).toEqual(asHeld(last));
     await expectOwnersRetired(editor, sent, keys, form);
   });
 
@@ -1206,20 +1276,20 @@ describe('a configuration that matches a write the editor sent', () => {
 
     await deliver(editor, sent[0]);
 
-    expect(held(editor)).toEqual(sent[0]);
+    expect(held(editor)).toEqual(asHeld(sent[0]));
     await expectOwnersRetired(editor, sent, keys, form);
   });
 
   it('takes a write back after a change from outside', async () => {
     const { editor, sent, keys, form } = await writes(2);
     const last = sent[1];
-    await deliver(editor, { config_version: VERSION, entities: [{ entity: ANNA, label: 'A' }] });
+    await deliver(editor, { config_version: VERSION, ...family([{ entity: ANNA, label: 'A' }]) });
     await expectOwnersRetired(editor, sent, keys, form);
 
     // As Home Assistant's own Undo puts the last write back.
     await deliver(editor, last);
 
-    expect(held(editor)).toEqual(last);
+    expect(held(editor)).toEqual(asHeld(last));
     await expectOwnersRetired(editor, sent, keys, form);
   });
 
@@ -1228,7 +1298,7 @@ describe('a configuration that matches a write the editor sent', () => {
 
     for (const config of sent.slice(0, 33)) await deliver(editor, config);
 
-    expect(held(editor)).toEqual(sent[32]);
+    expect(held(editor)).toEqual(asHeld(sent[32]));
     await expectOwnersRetired(editor, sent, keys, form);
   });
 
@@ -1348,7 +1418,7 @@ describe('write-frames.ts', () => {
     const state: WriteFrames.WriteState = {
       config: {
         ...Config.DEFAULT_CONFIG,
-        entities: [ANNA],
+        ...ONE,
         toolbar: { show: true, buttons: [stored] },
       } as Types.Config,
       pending: {},

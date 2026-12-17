@@ -12,7 +12,14 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { goOverview, goPage, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
+import {
+  goOverview,
+  goPage,
+  lastConfig,
+  mountEditor,
+  reportsOf,
+  storedLists,
+} from './helpers/editor-host';
 import { searchIndex } from './helpers/search-index';
 import * as Config from '../src/config/config';
 import { resolveTodoSetup } from '../src/config/todo-config';
@@ -650,7 +657,7 @@ describe('the switcher line on a card with a to-do list', () => {
     });
 
     // In the editor, a press is one step of its history: Undo puts back the YAML as it was, its
-    // malformed entries included.
+    // malformed entries included, though the press wrote the card upgraded into profiles.
     const editor = await mountEditor({ config_version: Config.CURRENT_CONFIG_VERSION, ...raw });
     await goPage(editor, 'card_header');
     const before = reportsOf(editor).length;
@@ -666,7 +673,9 @@ describe('the switcher line on a card with a to-do list', () => {
       'agenda',
       'month',
     ]);
-    expect(lastConfig(editor)?.todo_lists).toEqual(raw.todo_lists);
+    // The upgrade into profiles carries the list and leaves out the entries that drew nothing.
+    expect(storedLists(lastConfig(editor))).toEqual(['todo.chores']);
+    expect(lastConfig(editor)?.todo_lists).toBeUndefined();
     editor.shadowRoot!.querySelector<HTMLElement>('.history-controls [data-focus="undo"]')!.click();
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({ config_version: Config.CURRENT_CONFIG_VERSION, ...raw });

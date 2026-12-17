@@ -186,7 +186,7 @@ Starting from Birthdays & Holidays on two calendars writes this:
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
+config_version: 7
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -207,11 +207,17 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-entities:
-  - entity: calendar.birthdays
-    accent_color: '#f06292'
-  - entity: calendar.holidays
-    accent_color: '#26a69a'
+profiles:
+  - id: birthdays
+    color: '#f06292'
+    calendars:
+      - entity: calendar.birthdays
+        show_avatar: false
+  - id: holidays
+    color: '#26a69a'
+    calendars:
+      - entity: calendar.holidays
+        show_avatar: false
 list:
   month_separator_label: true
 ```

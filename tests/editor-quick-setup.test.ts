@@ -29,6 +29,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import * as Profiles from '../src/rendering/editor/profiles';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
@@ -39,18 +40,45 @@ interface EditorHost extends HTMLElement {
   readonly updateComplete: Promise<unknown>;
 }
 
+// A card the editor wrote (backlog item 821): its calendars under profiles, every id written.
 const OPENING = {
   type: 'custom:calendar-card-pro',
   config_version: Config.CURRENT_CONFIG_VERSION,
   title: 'Our Week',
   show_empty_days: false,
-  entities: [
-    'calendar.anna',
-    { entity: 'calendar.ben', accent_color: '#123456' },
-    { entity: 'calendar.anna', event_type: 'all_day' },
+  profiles: [
+    {
+      id: 'anna',
+      calendars: ['calendar.anna', { entity: 'calendar.anna', event_type: 'all_day' }],
+    },
+    { id: 'ben', color: '#123456', calendars: ['calendar.ben'] },
   ],
   grid_options: { columns: 'full', rows: 'auto' },
 };
+
+/** What a story writes for Anna and Ben: the story's color on Anna, who had none. */
+const STORY_PROFILES = [
+  {
+    id: 'anna',
+    color: '#ff6c92',
+    calendars: ['calendar.anna', { entity: 'calendar.anna', event_type: 'all_day' }],
+  },
+  { id: 'ben', color: '#123456', calendars: ['calendar.ben'] },
+];
+
+/** Quick Setup's result for a card, as the YAML holds it, built as the editor builds it. */
+function storyFor(
+  config: Record<string, unknown>,
+  id: Parameters<typeof QuickSetup.initialAnswers>[1],
+): Record<string, unknown> {
+  const opening = Profiles.open(config).working;
+  return Profiles.toNested(
+    QuickSetup.buildQuickSetupConfig(
+      opening,
+      QuickSetup.initialAnswers(opening, id, PICKER_STATES),
+    ),
+  );
+}
 
 const PICKER_STATES = {
   'calendar.ben': { state: 'off' },
@@ -120,7 +148,7 @@ describe('Quick Setup', () => {
     const fresh = {
       type: 'custom:calendar-card-pro',
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
       days_to_show: 3,
     };
     const { editor } = await mount(fresh);
@@ -136,11 +164,17 @@ describe('Quick Setup', () => {
     expect(dismiss.getAttribute('aria-label')).toBe('Dismiss Quick Setup');
 
     // Kept after adding a calendar: the session started fresh. Added as a user adds one, with
-    // Add Calendar, which opens the new calendar's page; the banner is the overview's.
-    await click(editor, '[data-focus="add"]');
-    await changeField(editor, 'add_calendar:pick', 'calendar.ben');
+    // Add, which opens the new profile's page; the banner is the overview's.
+    (editor as unknown as { _openAdd(opener: string, sources: string[]): void })._openAdd('add', [
+      'calendar.ben',
+    ]);
+    await editor.updateComplete;
     await click(editor, '[data-focus="add-confirm"]');
-    expect(lastConfig(editor)?.entities).toEqual(['calendar.anna', 'calendar.ben']);
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'anna', calendars: ['calendar.anna'] },
+      // Home Assistant names no calendar here, so its id is the name Add shows, slugged.
+      { id: 'calendar_ben', calendars: ['calendar.ben'] },
+    ]);
     await goOverview(editor);
     const kept = root(editor).querySelector<HTMLElement>('.quick-setup-entry');
     expect(kept).not.toBeNull();
@@ -171,7 +205,7 @@ describe('Quick Setup', () => {
     );
 
     // Once the card holds a calendar someone chose, nothing is said.
-    editor.setConfig({ ...fresh, entities: ['calendar.ben'] });
+    editor.setConfig({ ...fresh, profiles: [{ id: 'ben', calendars: ['calendar.ben'] }] });
     await goOverview(editor);
     expect(line()).toBeNull();
   });
@@ -183,13 +217,14 @@ describe('Quick Setup', () => {
     expect(line()?.textContent).toContain('Home Assistant selected the calendars below.');
     await click(editor, '[data-focus="started-with"]');
     await new Promise((resolve) => setTimeout(resolve));
-    expect(root(editor).activeElement?.getAttribute('data-focus')).toMatch(/^row:/);
+    // The first calendar's profile, whose page changes it.
+    expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('profile-row:anna');
 
     editor.setConfig({
       ...fresh,
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#123456' },
-        { entity: 'calendar.ben', accent_color: '#f4511e' },
+      profiles: [
+        { calendars: [{ entity: 'calendar.anna', color: '#123456' }] },
+        { calendars: [{ entity: 'calendar.ben', color: '#f4511e' }] },
       ],
     });
     await editor.updateComplete;
@@ -259,11 +294,7 @@ describe('Quick Setup', () => {
       weather_entity: 'weather.home',
       time_grid: { weather: { position: 'date' } },
       grid_options: { columns: 'full', rows: 'auto' },
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#ff6c92' },
-        { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-        { entity: 'calendar.ben', accent_color: '#123456' },
-      ],
+      profiles: STORY_PROFILES,
     });
     // The echo of its own preview leaves Quick Setup where it was.
     expect(step(editor)).toBe('story');
@@ -286,15 +317,9 @@ describe('Quick Setup', () => {
       'quick_setup:card_title': 'Hall',
       'quick_setup:card_calendars': ['calendar.ben', 'calendar.anna'],
     });
-    // Ben keeps his own color; Anna, with none, takes the story's first, on both her blocks.
-    expect(lastConfig(editor)).toMatchObject({
-      title: 'Hall',
-      entities: [
-        { entity: 'calendar.ben', accent_color: '#123456' },
-        { entity: 'calendar.anna', accent_color: '#ff6c92' },
-        { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-      ],
-    });
+    // Ben keeps his own color; Anna, with none, takes the story's first, on her profile. The
+    // profiles keep their order, which is their chips', whatever order the calendars are picked.
+    expect(lastConfig(editor)).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:weather_entity', 'weather.home');
@@ -318,6 +343,26 @@ describe('Quick Setup', () => {
     // Yes to event details is the default, so Now & Next's Nothing goes and no line replaces it.
     expect(lastConfig(editor)).not.toHaveProperty('event_tap_action');
     expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
+  });
+
+  it('holds after Apply what it sent, before any echo comes back', async () => {
+    // Picked Ben first: the profiles keep their order, so Anna's entries still come first. Apply
+    // adopts the working form of the very payload it sends, so the two cannot drift apart.
+    const { editor, reports } = await mount(OPENING, false);
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="now_and_next"]');
+    await click(editor, '[data-quick-setup-next]');
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben', 'calendar.anna']);
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-apply]');
+    const sent = reports[reports.length - 1];
+    const held = (editor as unknown as { _config: { entities: Array<Record<string, unknown>> } })
+      ._config.entities;
+    const order = (sent.profiles as Array<{ id: string; calendars: unknown[] }>).flatMap(
+      (profile) => profile.calendars.map(() => profile.id),
+    );
+    expect(held.map((entry) => entry._ownerId)).toEqual(order);
+    expect(order).toEqual(['anna', 'anna', 'ben']);
   });
 
   it('cancels back to the card as it was, authorship included', async () => {
@@ -367,10 +412,7 @@ describe('Quick Setup', () => {
 
     // Applied on a card it already made, the story changes nothing, so no status line takes
     // focus.
-    const made = QuickSetup.buildQuickSetupConfig(
-      OPENING,
-      QuickSetup.initialAnswers(OPENING, 'family_hub', PICKER_STATES),
-    );
+    const made = storyFor(OPENING, 'family_hub');
     const again = (await mount(made)).editor;
     await press(again, '[data-quick-setup-open]');
     await press(again, '[data-story="family_hub"]');
@@ -405,12 +447,9 @@ describe('Quick Setup', () => {
     const fresh = {
       type: 'custom:calendar-card-pro',
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
     };
-    const made = QuickSetup.buildQuickSetupConfig(
-      fresh,
-      QuickSetup.initialAnswers(fresh, 'family_hub', PICKER_STATES),
-    );
+    const made = storyFor(fresh, 'family_hub');
     const again = (await mount(fresh)).editor;
     again.setConfig(structuredClone(made));
     await again.updateComplete;
@@ -669,7 +708,7 @@ describe('Quick Setup', () => {
   it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
     const hass = fakeHass({ states: PICKER_STATES });
     const [plain] = Config.getEntitySuggestion(hass, 'calendar.anna')!;
-    expect(plain.config.entities).toEqual(['calendar.anna']);
+    expect(plain.config.profiles).toEqual([{ calendars: ['calendar.anna'] }]);
     const { editor } = await mount(plain.config);
     expect(root(editor).querySelector('[data-started-with]')).toBeNull();
     await click(editor, '[data-quick-setup-open]');
@@ -687,7 +726,7 @@ describe('Quick Setup', () => {
     await changeField(editor, 'card:title', 'Family');
     expect(lastConfig(editor)).toMatchObject({
       title: 'Family',
-      entities: [{ entity: 'calendar.anna', accent_color: '#1e88e5' }],
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', color: '#1e88e5' }] }],
     });
     expect(lastConfig(editor)).not.toHaveProperty(Config.PICKER_CALENDAR_KEY);
   });
