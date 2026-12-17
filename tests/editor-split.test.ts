@@ -794,22 +794,28 @@ describe('Split This Calendar in Stored Settings', () => {
       ._history;
 
     const split = await audit(editor);
-    expect(Object.keys(split).filter((path) => path.startsWith('entities'))).toEqual([
-      'entities[0].days_of_week',
-      'entities[0].event_type',
+    // Ben's two entries, under his profile (backlog item 821); the upgrade's own Show Avatar
+    // lines aside.
+    const ben = (paths: Record<string, string>) =>
+      Object.keys(paths).filter(
+        (path) => path.startsWith('profiles[0].calendars') && !path.endsWith('.show_avatar'),
+      );
+    expect(ben(split)).toEqual([
+      'profiles[0].calendars[0].days_of_week',
+      'profiles[0].calendars[0].event_type',
       // Part 1 keeps Ben's color, which follows the card; part 2 takes a free swatch.
-      'entities[1].days_of_week',
-      'entities[1].event_type',
-      'entities[1].accent_color',
+      'profiles[0].calendars[1].days_of_week',
+      'profiles[0].calendars[1].event_type',
+      'profiles[0].calendars[1].color',
     ]);
-    expect(split['entities[0].event_type']).not.toBe(split['entities[1].event_type']);
+    expect(split['profiles[0].calendars[0].event_type']).not.toBe(
+      split['profiles[0].calendars[1].event_type'],
+    );
 
     // One step: Undo takes the whole split back, and nothing further is left to undo.
     await press(editor, 'undo');
     const undone = await audit(editor);
-    expect(Object.keys(undone).filter((path) => path.startsWith('entities'))).toEqual([
-      'entities[0].days_of_week',
-    ]);
+    expect(ben(undone)).toEqual(['profiles[0].calendars[0].days_of_week']);
     expect(history.undo()).toBeUndefined();
   });
 });

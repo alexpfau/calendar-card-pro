@@ -121,6 +121,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.remove_named': 'Remove {label}',
   'audit.go_to': 'Go to {name}',
   'audit.go_to_list': 'Go to {name}',
+  'audit.profile_note': 'Its calendars and lists follow. Change these on its page.',
   'audit.go_setting': 'Go to Setting',
   'audit.in_layout': '{label} in {layout}',
   'audit.on_calendar': '{label} on {name}',

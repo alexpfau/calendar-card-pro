@@ -63,6 +63,7 @@ import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
+import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -961,7 +962,12 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
         target: { kind: 'entry-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
         // A label's source decides `label`, which its keys list last.
-        yamlPath: `entities[${owner.index}].${keyOf(key, [...field.configKeys].reverse())}`,
+        yamlPath: yamlPathOf(
+          ctx.config as unknown as Readonly<Record<string, unknown>>,
+          'entities',
+          owner.index,
+          keyOf(key, [...field.configKeys].reverse()),
+        ),
         crumbs: [...owned, name, ...(group.key ? [ctx.t(group.key)] : [])],
         value: color?.value ?? valueWords(field, Routing.atPath(data, field.dataPath, key), ctx),
         get words() {
@@ -1404,7 +1410,12 @@ function listFieldRows(
       rows.push({
         target: { kind: 'todo-list-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
-        yamlPath: `todo_lists[${owner.index}].${keyOf(field.node.name, field.configKeys)}`,
+        yamlPath: yamlPathOf(
+          ctx.plan.config as unknown as Readonly<Record<string, unknown>>,
+          'todo_lists',
+          owner.index,
+          keyOf(field.node.name, field.configKeys),
+        ),
         crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx), name],
         value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
         ...(withheld !== undefined && {

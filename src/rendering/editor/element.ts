@@ -15977,6 +15977,23 @@ export class CalendarCardProEditor extends LitElement {
         status(key),
         ...group.lines.map((line) => this._auditRow(line, group, key, ctx)),
       ];
+      if (group.kind === 'profile') {
+        const id = group.profile!;
+        const profile = this._profileList().find((each) => each.id === id);
+        const name = profile === undefined ? id : this._profileName(profile);
+        return AuditView.auditGroup({
+          key,
+          title: name,
+          sub: true,
+          note: t('audit.profile_note'),
+          action: {
+            label: t('audit.go_to', { name }),
+            focus: `audit-profile:${id}`,
+            onPress: () => this._open({ kind: 'profile', id }, `audit-profile:${id}`),
+          },
+          rows,
+        });
+      }
       if (group.kind === 'todo_list') {
         const list = group.key!;
         const name = this._listName(list);
@@ -16062,8 +16079,10 @@ export class CalendarCardProEditor extends LitElement {
         rows,
       });
     };
-    const entries = groups.filter((group) => group.kind === 'entry');
-    const lists = groups.filter((group) => group.kind === 'todo_list');
+    // Each profile's own lines, then its calendars' and lists', in card order (backlog item 821).
+    const held = groups.filter(
+      (group) => group.kind === 'profile' || group.kind === 'entry' || group.kind === 'todo_list',
+    );
     return html`<div class="page audit" data-page="audit">
       ${PageView.pageHead(
         t('more.audit'),
@@ -16085,21 +16104,15 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${groups.length === 0 ? PageView.pageLine(t('audit.none')) : nothing}
       ${groups
-        .filter((group) => !['entry', 'todo_list', 'full_size', 'kept'].includes(group.kind))
+        .filter(
+          (group) => !['profile', 'entry', 'todo_list', 'full_size', 'kept'].includes(group.kind),
+        )
         .map(view)}
       ${
-        entries.length > 0
+        held.length > 0
           ? html`<section class="page-group" data-heading="audit:calendars">
               <h3 class="heading" tabindex="-1">${t('panel.calendars')}</h3>
-              ${entries.map(view)}
-            </section>`
-          : nothing
-      }
-      ${
-        lists.length > 0
-          ? html`<section class="page-group" data-heading="audit:todo_lists">
-              <h3 class="heading" tabindex="-1">${this._string(ctx, 'todo_lists.title')}</h3>
-              ${lists.map(view)}
+              ${held.map(view)}
             </section>`
           : nothing
       }
@@ -16116,6 +16129,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns Its key
    */
   private _auditGroupKey(group: Audit.AuditGroup): string {
+    if (group.kind === 'profile') return `audit:profile:${group.profile ?? ''}`;
     if (group.kind === 'entry') return `audit:entry:${group.key ?? 0}`;
     if (group.kind === 'todo_list') return `audit:todo_list:${group.key ?? 0}`;
     return `audit:${group.kind === 'layout' ? group.workspace : group.kind}`;

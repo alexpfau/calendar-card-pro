@@ -218,9 +218,11 @@ describe('the results', () => {
     );
     await searchFor(editor, 'kids');
     await openResultGroup(editor, 'calendar:label');
-    expect(row(editor, 'calendar:label', 0).meta).toBe('Kids · Set · YAML: entities[0].label');
+    expect(row(editor, 'calendar:label', 0).meta).toBe(
+      'Kids · Set · YAML: profiles[0].calendars[0].label',
+    );
     expect(row(editor, 'calendar:label_type', 0).meta).toBe(
-      'Text or Emoji · Set · YAML: entities[0].label_type',
+      'Text or Emoji · Set · YAML: profiles[0].calendars[0].label_type',
     );
     // Who Sees It is a profile's (backlog item 821): each profile's own row, with its own key.
     await searchFor(editor, 'who sees');
@@ -241,8 +243,8 @@ describe('the results', () => {
     // Each calendar's trail opens with its profile, here one per calendar, named after it.
     expect(resultRows(editor).map(({ crumbs, meta }) => [crumbs, meta])).toEqual([
       ['Calendars & Lists › Which Events', 'Set on Calendars: 1'],
-      ['Anna › Anna › Which Events', 'Not Set · YAML: entities[0].blocklist'],
-      ['Ben › Ben › Which Events', 'Dentist · Set · YAML: entities[1].blocklist'],
+      ['Anna › Anna › Which Events', 'Not Set · YAML: profiles[0].calendars[0].blocklist'],
+      ['Ben › Ben › Which Events', 'Dentist · Set · YAML: profiles[1].calendars[0].blocklist'],
     ]);
   });
 

@@ -27,12 +27,14 @@ import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import type { PageId } from './pages';
 import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
+import { OWNER } from './profiles';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
 import { labelShape, listFormData, listRows } from './todo-list';
 import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
+import { yamlPathOf } from './yaml-paths';
 import * as Config from '../../config/config';
 import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
@@ -72,7 +74,8 @@ export interface AuditGroup {
    * layout uses unless it has its own (All Layouts); then a layout's block, a calendar entry's
    * lines, a to-do list's, the `overlay:` block's (`full_size`), and the lines kept as written.
    */
-  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'todo_list' | 'full_size' | 'kept';
+  readonly kind:
+    'whole' | 'card' | 'layout' | 'profile' | 'entry' | 'todo_list' | 'full_size' | 'kept';
   /**
    * Where its lines are written: All Layouts for the card's, a list's, the full-size card's and the
    * kept lines, the layout a calendar's page opens in for a calendar's.
@@ -80,6 +83,8 @@ export interface AuditGroup {
   readonly workspace: EditorWorkspace;
   /** A calendar entry's key, or a to-do list's, for its group. */
   readonly key?: number;
+  /** A profile's id, for its own group and for the groups of its calendars and lists. */
+  readonly profile?: string;
   readonly lines: ReadonlyArray<AuditLine>;
 }
 
@@ -103,7 +108,7 @@ export interface AuditCtx {
 }
 
 /** Root lines the page does not list: the card's type and version, and its calendar list. */
-const SKIPPED: ReadonlySet<string> = new Set(['type', 'entities', 'config_version']);
+const SKIPPED: ReadonlySet<string> = new Set(['type', 'entities', 'config_version', 'profiles']);
 
 /** Lines the editor owns with no one field, and where they are edited. */
 const OWNED: Readonly<Record<string, PageId | 'overview'>> = {
@@ -348,7 +353,8 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
           (SKIPPED.has(key) ||
             blocks.has(key) ||
             key in Config.DEPRECATED_CONFIG_MAP ||
-            (key === 'todo_lists' && lists !== undefined) ||
+            (key === 'todo_lists' &&
+              (lists !== undefined || (Array.isArray(value) && value.length === 0))) ||
             (key === FULL_SIZE_KEY && fullSize !== undefined)))
       ) {
         continue;
@@ -388,6 +394,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
 
   const entities = Array.isArray(raw.entities) ? raw.entities : [];
   const byOption = ownersIn('calendar');
+  // Each calendar's and list's group, placed under its profile's below.
+  const entryGroups: Array<{ readonly at: number; readonly group: AuditGroup }> = [];
+  const listGroups: Array<{ readonly at: number; readonly group: AuditGroup }> = [];
   // A calendar's lines are judged as its page judges them: in the layout the card opens in, across
   // the card's layouts (`element.ts` › `_entryBase`).
   const onPage = startingView(ctx.config as Types.Config);
@@ -406,15 +415,23 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       entry: ctx.entryKeys[at],
     };
     const lines = Object.entries(entry).flatMap(([key, value]): AuditLine[] => {
-      if (key === 'entity' || !listed(value) || key in Config.DEPRECATED_ENTITY_CONFIG_MAP) {
+      if (
+        key === 'entity' ||
+        key === OWNER ||
+        !listed(value) ||
+        key in Config.DEPRECATED_ENTITY_CONFIG_MAP
+      ) {
         return [];
       }
       const path = ['entities', String(at), key];
-      const text = `entities[${at}].${key}`;
+      const text = yamlPathOf(raw, 'entities', at, key);
       const ids = byOption.get(key);
       return [ids ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
     });
-    groups.push({ kind: 'entry', workspace: onPage, key: ctx.entryKeys[at], lines });
+    entryGroups.push({
+      at,
+      group: { kind: 'entry', workspace: onPage, key: ctx.entryKeys[at], lines },
+    });
   });
 
   // Each list's own entry, as its page edits it: its first entry, which the card reads. A list's
@@ -437,9 +454,9 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         present: todoListFieldIndex('en', labelShape(listFormData(entry, ctx.config))),
       };
       const lines = Object.entries(entry).flatMap(([key, value]): AuditLine[] => {
-        if (key === 'entity' || !listed(value)) return [];
+        if (key === 'entity' || key === OWNER || !listed(value)) return [];
         const path = ['todo_lists', String(at), key];
-        const text = `todo_lists[${at}].${key}`;
+        const text = yamlPathOf(raw, 'todo_lists', at, key);
         const ids = members.get(key);
         if (!ids) return [{ path, text, value }];
         const line = ownedLine(path, text, value, ids, pctx);
@@ -448,9 +465,13 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
           line.field === undefined ? undefined : todoListGate(line.field, ctx.config);
         return [withheld === undefined ? line : { ...line, inactive: withheld }];
       });
-      groups.push({ kind: 'todo_list', workspace: 'shared', key: keys[at], lines });
+      listGroups.push({
+        at,
+        group: { kind: 'todo_list', workspace: 'shared', key: keys[at], lines },
+      });
     });
   }
+  groups.push(...profileGroups(raw, entryGroups, listGroups));
   if (fullSize !== undefined) {
     // The page's own settings, each with its field; the rest as Full-Size Settings lists them,
     // which leaves out exactly those it draws itself (`fullSizeLines`).
@@ -468,6 +489,57 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   }
   groups.push({ kind: 'kept', workspace: 'shared', lines: kept });
   return groups.filter((group) => group.lines.length > 0);
+}
+
+/**
+ * Each profile's group, its own settings (backlog item 821), each followed by its calendars' and
+ * lists' groups in card order; a calendar or list under no profile the card holds after them all.
+ * A profile's own lines have no field: its page edits them, which its group opens.
+ *
+ * @param raw - The configuration as the editor holds it
+ * @param entries - The calendar entries' groups, by their place in `entities`
+ * @param lists - The lists' groups, by their place in `todo_lists`
+ * @returns The groups, in card order
+ */
+function profileGroups(
+  raw: Readonly<Record<string, unknown>>,
+  entries: ReadonlyArray<{ readonly at: number; readonly group: AuditGroup }>,
+  lists: ReadonlyArray<{ readonly at: number; readonly group: AuditGroup }>,
+): AuditGroup[] {
+  const heads = Array.isArray(raw.profiles)
+    ? (raw.profiles as unknown[]).filter(isConfigBlock)
+    : [];
+  const items = (key: 'entities' | 'todo_lists') =>
+    Array.isArray(raw[key]) ? (raw[key] as unknown[]) : [];
+  const ownerAt = (key: 'entities' | 'todo_lists', at: number) => {
+    const item = items(key)[at];
+    return isConfigBlock(item) && typeof item[OWNER] === 'string' ? item[OWNER] : undefined;
+  };
+  const out: AuditGroup[] = [];
+  const placed = new Set<AuditGroup>();
+  heads.forEach((head, index) => {
+    const id = String(head.id);
+    const lines = Object.entries(head).flatMap(([key, value]): AuditLine[] =>
+      key === 'id' || !listed(value)
+        ? []
+        : [{ path: ['profiles', String(index), key], text: `profiles[${index}].${key}`, value }],
+    );
+    if (lines.length > 0) out.push({ kind: 'profile', workspace: 'shared', profile: id, lines });
+    for (const [key, held] of [
+      ['entities', entries],
+      ['todo_lists', lists],
+    ] as const) {
+      for (const { at, group } of held) {
+        if (ownerAt(key, at) !== id || group.lines.length === 0) continue;
+        out.push({ ...group, profile: id });
+        placed.add(group);
+      }
+    }
+  });
+  for (const { group } of [...entries, ...lists]) {
+    if (!placed.has(group)) out.push(group);
+  }
+  return out;
 }
 
 /** One line `overlay:` holds beyond the Full Size page's own settings. */
