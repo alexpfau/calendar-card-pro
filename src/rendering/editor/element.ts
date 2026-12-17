@@ -11000,15 +11000,19 @@ export class CalendarCardProEditor extends LitElement {
     const before: MoveCopyView.ReviewSection[] = [];
     const after: MoveCopyView.ReviewSection[] = [];
     // Who sees it first: what widens asks to be acknowledged, inside the warning that says so.
+    const open = (id: string) =>
+      ((Profiles.headOf(tree.config, id).visibility as unknown[] | undefined) ?? []).length === 0;
     const who = review.from
-      .filter((from) => from.changes.includes('visibility'))
+      // Show Twice keeps the first entry where it is: from a profile everyone sees, nobody who
+      // sees its events now stops or starts seeing them.
+      .filter(
+        (from) =>
+          from.changes.includes('visibility') && !(review.action === 'twice' && open(from.id)),
+      )
       .map((from) => {
         const values = { items: list(from.moved.map(nameOf)), from: profileWords(from.id), to };
         // Leaving a profile everyone sees for one with conditions shows the events to fewer people.
-        const open =
-          (Profiles.headOf(tree.config, from.id).visibility as unknown[] | undefined) ?? [];
-        // Show Twice keeps the first entry where it is, so it narrows nothing.
-        return review.action === 'move' && open.length === 0
+        return open(from.id)
           ? this._string(ctx, 'profiles.flow.review.who_narrow', values)
           : this._string(ctx, 'profiles.flow.review.who_change', values);
       });

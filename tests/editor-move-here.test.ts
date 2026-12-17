@@ -196,7 +196,7 @@ describe('Move & Copy’s review', () => {
     expect(who()).toContain('fewer people');
     await click(editor, '[data-focus="move-cancel"]');
     await through('twice');
-    expect(who()).not.toContain('fewer people');
+    expect(who()).toBe('No change.');
   });
 
   it('marks a pointer as the last input, which hides a moved-to title’s ring', async () => {
