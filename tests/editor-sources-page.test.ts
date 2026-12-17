@@ -235,6 +235,29 @@ describe('the handle', () => {
     expect(lastConfig(editor)).toBeUndefined();
   });
 
+  it('lets go of the question on leaving the page, and offers Copy Settings only with settings', async () => {
+    const editor = await open();
+    const work = handleOf(editor, 'Work');
+    await key(editor, work, ' ');
+    await key(editor, work, 'ArrowDown');
+    await key(editor, work, ' ');
+    expect($(editor, '[data-src-question]')).not.toBeNull();
+    $(editor, '[data-focus="src-head:anna"]')!.click();
+    await editor.updateComplete;
+    expect($(editor, '[data-page="profile:anna"]')).not.toBeNull();
+    // Whatever way it comes back, the question is gone: leaving let go of it.
+    expect((editor as unknown as { _sources: { ask?: unknown } })._sources.ask).toBeUndefined();
+    expect(lastConfig(editor)).toBeUndefined();
+    editor._openAllSources('all-sources');
+    await editor.updateComplete;
+    const row = rowOf(editor, 'Work').dataset.src!;
+    $(editor, `[data-focus="more:src:${row}"]`)!.click();
+    await editor.updateComplete;
+    expect(($(editor, `[data-focus="strip:src:${row}:copy"]`) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
   it('moves up and down among its profile’s from its ⋮', async () => {
     const editor = await open();
     const work = rowOf(editor, 'Work').dataset.src!;

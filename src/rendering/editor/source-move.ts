@@ -328,10 +328,6 @@ export function anchorsOf(
       : movingKeys(tree, source, { profile: item.owner, at: 0, of: 1 }),
   );
   return slots.map((slot) => {
-    const rows = items.filter(
-      (each) => each.owner === slot.profile && !moving.has(MoveCopy.sourceKey(each.source)),
-    );
-    const mine = rows.filter((each) => each.kind === kind);
     const units = unitsOf(tree, slot.profile, kind).filter((unit) =>
       unit.keys.length > 0
         ? unit.keys.some((key) => !moving.has(MoveCopy.sourceKey({ kind: 'entry', key })))
@@ -350,10 +346,20 @@ export function anchorsOf(
       return { after: MoveCopy.sourceKey({ kind: 'entry', key: last }) };
     }
     if (slot.at < units.length) return { before: firstOf(units[slot.at]) };
-    const calendars = rows.filter((each) => each.kind === 'calendar');
-    const last =
-      mine[mine.length - 1] ?? (kind === 'list' ? calendars[calendars.length - 1] : undefined);
-    return last === undefined ? { head: slot.profile } : { after: MoveCopy.sourceKey(last.source) };
+    // The last row as the page draws it: each calendar's entries together, in the order of its
+    // first, so the last unit's last entry, not the card's last item.
+    const lastOf = (list: ReadonlyArray<Unit>): string | undefined => {
+      const unit = list[list.length - 1];
+      if (unit === undefined) return undefined;
+      if (unit.keys.length === 0) return MoveCopy.sourceKey({ kind: 'list', entity: unit.entity });
+      const keys = unit.keys.filter((key) => !moving.has(`entry:${key}`));
+      return keys.length === 0 ? undefined : `entry:${keys[keys.length - 1]}`;
+    };
+    const calendarUnits = unitsOf(tree, slot.profile, 'calendar').filter((unit) =>
+      unit.keys.some((key) => !moving.has(`entry:${key}`)),
+    );
+    const last = lastOf(units) ?? (kind === 'list' ? lastOf(calendarUnits) : undefined);
+    return last === undefined ? { head: slot.profile } : { after: last };
   });
 }
 

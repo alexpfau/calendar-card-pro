@@ -559,6 +559,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether conditions hide from anyone: a list of them, or one written alone, as the card reads it. */
 const conditioned = (value: unknown) => (Array.isArray(value) ? value.length > 0 : isBlock(value));
 
+/** Conditions as a list, one written alone a list of one, as the card reads them. */
+const conditionList = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : isBlock(value) ? [value] : [];
+
 /**
  * A look as a profile's calendars and lists take it, unset values read for what they draw: an unset
  * lane is the profile's own, a lane naming a profile is that profile's, and an unset avatar is drawn
@@ -729,7 +733,10 @@ export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
     );
     // A calendar or list under conditions goes where other conditions, or none, decide who sees
     // it: for Show Twice its first entry stays, but the second shows the same events there.
-    if (conditioned(head.visibility) && !same(head.visibility, targetHead.visibility)) {
+    if (
+      conditioned(head.visibility) &&
+      !same(conditionList(head.visibility), conditionList(targetHead.visibility))
+    ) {
       widens = true;
     }
     const children = Profiles.childrenOf(tree.config, owner);

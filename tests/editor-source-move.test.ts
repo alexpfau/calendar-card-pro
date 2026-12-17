@@ -186,6 +186,28 @@ describe('what a drop changes', () => {
       keys: [1, 2],
     };
     expect(SourceMove.effectOf(lone, entry(1), slot(lone, entry(1), 'tom', 0))?.widens).toBe(true);
+    // The same condition written as a list of one is the same audience: nothing to ask.
+    const alike: Profiles.Tree = {
+      config: Profiles.open({
+        config_version: 7,
+        profiles: [
+          {
+            id: 'mia',
+            visibility: { condition: 'user', users: ['u1'] },
+            calendars: ['calendar.mia'],
+          },
+          {
+            id: 'tom',
+            visibility: [{ condition: 'user', users: ['u1'] }],
+            calendars: ['calendar.tom'],
+          },
+        ],
+      }).working,
+      keys: [1, 2],
+    };
+    expect(SourceMove.effectOf(alike, entry(1), slot(alike, entry(1), 'tom', 0))?.widens).toBe(
+      false,
+    );
   });
 });
 
@@ -214,6 +236,25 @@ describe('where a place is drawn', () => {
     expect(SourceMove.anchorsOf(tree, entry(10), bins)[bins.length - 1]).toEqual({
       after: 'entry:14',
     });
+  });
+
+  it('puts the last place after the last row drawn, a split calendar’s entries together', () => {
+    // Anna is written Bins, Trash, Bins and drawn Bins, Bins, Trash.
+    const tree = card();
+    const into = SourceMove.slotsFor(tree, entry(13)).filter((each) => each.profile === 'anna');
+    expect(SourceMove.anchorsOf(tree, entry(13), into)).toEqual([
+      { before: 'entry:10' },
+      { before: 'entry:11' },
+      { after: 'entry:11' },
+    ]);
+    const lists = SourceMove.slotsFor(tree, list('todo.shop')).filter(
+      (each) => each.profile === 'leo' || each.profile === 'ben',
+    );
+    expect(SourceMove.anchorsOf(tree, list('todo.shop'), lists)).toEqual([
+      { before: 'list:todo.ben' },
+      { after: 'list:todo.ben' },
+      { head: 'leo' },
+    ]);
   });
 
   it('moves a calendar’s entries together in its profile, one entry alone elsewhere', () => {

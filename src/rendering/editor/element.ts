@@ -2309,6 +2309,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param snapshot - What to put back
    */
   private _restore(snapshot: Snapshot): void {
+    this._releaseSources();
     this._adopt(snapshot.raw, structuredClone(snapshot.raw));
     this._authoredRootKeys = new Set(snapshot.authoredRootKeys);
     this._gridResetKeys = new Set(snapshot.gridResetKeys);
@@ -6312,6 +6313,15 @@ export class CalendarCardProEditor extends LitElement {
     this._adding = undefined;
     this._attachNote = undefined;
     this._grab = undefined;
+    this._releaseSources();
+  }
+
+  /** Lets go of what All Calendars & Lists' handles hold: its grab, its drag and its question. */
+  private _releaseSources(): void {
+    this._sourceDrag?.cancel();
+    this._sourceDrag = undefined;
+    const { grab, drag, ask, ...rest } = this._sources;
+    if (grab !== undefined || drag !== undefined || ask !== undefined) this._sources = rest;
   }
 
   /**
@@ -11537,7 +11547,7 @@ export class CalendarCardProEditor extends LitElement {
   private _sourceDrag?: { readonly cancel: () => void };
 
   /** Where each place a pointer drag can drop at stands, read as it lifts. */
-  private _sourcePlaces?: { readonly heights: number[]; readonly box: DOMRect };
+  private _sourcePlaces?: ReturnType<typeof MoveCopyView.placesOf>;
 
   /**
    * The places a source can go, where the card still holds it.
@@ -11820,7 +11830,11 @@ export class CalendarCardProEditor extends LitElement {
     this._moveEmptied = emptied === undefined ? [] : [emptied];
     this._status = { kind: 'story', text: words, at: 0 };
     this._say(words);
-    this._focusSoon([Focus.byFocusKey(`src-handle:${key}`)]);
+    this._focusSoon([
+      Focus.byFocusKey(`src-handle:${key}`),
+      Focus.byFocusKey(`more:src:${key}`),
+      Focus.byFocusKey(`source:${key}`),
+    ]);
   }
 
   /**
@@ -11849,14 +11863,17 @@ export class CalendarCardProEditor extends LitElement {
       scrollContainer(this),
       (y, x) => {
         this._sourcePlaces ??= MoveCopyView.placesOf(list, orders, moving);
-        const { heights, box } = this._sourcePlaces;
+        const { heights, box, heads } = this._sourcePlaces;
         // Away from the list, a release puts it back.
         const away = x < box.left || x > box.right || y < box.top - 24 || y > box.bottom + 24;
+        // The profile under the pointer, whose places alone it can point at.
+        let under = heads[0]?.id;
+        for (const head of heads) if (head.top <= y) under = head.id;
         let at: number | undefined;
         if (!away) {
-          at = 0;
           heights.forEach((height, index) => {
-            if (Math.abs(height - y) < Math.abs(heights[at!] - y)) at = index;
+            if (found.slots[index].profile !== under) return;
+            if (at === undefined || Math.abs(height - y) < Math.abs(heights[at] - y)) at = index;
           });
         }
         if (this._sources.drag?.at !== at) {
@@ -11911,7 +11928,6 @@ export class CalendarCardProEditor extends LitElement {
     };
     const up = step(-1);
     const down = step(1);
-    const opener = `strip:src:${key}:`;
     return [
       {
         id: 'up',
@@ -11936,7 +11952,7 @@ export class CalendarCardProEditor extends LitElement {
         name: this._string(ctx, 'profiles.move_to_named', { name }),
         onPress: () =>
           this._openMoveCopy({
-            opener: `${opener}move`,
+            opener: `more:src:${key}`,
             picked: [source],
             action: 'move',
             step: 'target',
@@ -11951,7 +11967,7 @@ export class CalendarCardProEditor extends LitElement {
               name: this._string(ctx, 'profiles.sources.twice_named', { name }),
               onPress: () =>
                 this._openMoveCopy({
-                  opener: `${opener}twice`,
+                  opener: `more:src:${key}`,
                   picked: [source],
                   action: 'twice',
                   step: 'target',
@@ -11964,15 +11980,35 @@ export class CalendarCardProEditor extends LitElement {
         label: this._string(ctx, 'profiles.flow.apply.copy'),
         icon: mdiContentDuplicate,
         name: this._string(ctx, 'profiles.sources.copy_named', { name }),
+        // As Move & Copy's pick step: a calendar or list with no settings of its own has none to copy.
+        ...(MoveCopy.hasOwnSettings(this._sourceBlock(item))
+          ? {}
+          : { disabled: true, note: this._whyWords(ctx, 'no_settings') }),
         onPress: () =>
           this._openMoveCopy({
-            opener: `${opener}copy`,
+            opener: `more:src:${key}`,
             picked: [source],
             action: 'copy',
             step: 'target',
           }),
       },
     ];
+  }
+
+  /**
+   * A calendar entry's or a list's block as the working form holds it.
+   *
+   * @param item - The item
+   * @returns The block
+   */
+  private _sourceBlock(item: MoveCopy.Item): Readonly<Record<string, unknown>> | undefined {
+    const all = this._rawConfig[item.kind === 'calendar' ? 'entities' : 'todo_lists'];
+    const value = Array.isArray(all) ? all[item.index] : undefined;
+    return typeof value === 'string'
+      ? { entity: value }
+      : typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>)
+        : undefined;
   }
 
   /**
@@ -12057,6 +12093,10 @@ export class CalendarCardProEditor extends LitElement {
         openName: this._string(ctx, 'profiles.edit', { name }),
         order,
         target: slot !== undefined && slot.profile === profile.id && slot.profile !== owner,
+        takes:
+          held !== undefined && slot?.profile === profile.id && slot.profile !== owner
+            ? this._takesWords(held, slot)
+            : undefined,
         color: this._profileColorOf(profile),
         onOpen: () => this._open({ kind: 'profile', id: profile.id }, `src-head:${profile.id}`),
       });

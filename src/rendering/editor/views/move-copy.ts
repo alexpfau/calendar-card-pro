@@ -532,6 +532,8 @@ export interface SourceHead {
   readonly target?: boolean;
   /** Its color, which marks it while a drag points into it; undefined for neutral. */
   readonly color?: string;
+  /** What a row held there takes from it, shown in place of the count: "Takes from Ben: Color". */
+  readonly takes?: string;
   readonly onOpen: () => void;
 }
 
@@ -603,7 +605,7 @@ function sourceHead(head: SourceHead): TemplateResult {
     >
       ${head.avatar}
       <span class="src-head-name">${head.name}</span>
-      <span class="src-head-count">${head.count}</span>
+      <span class="src-head-count">${head.takes ?? head.count}</span>
       ${icon(mdiChevronRight, 'nav-chevron')}
     </button>
   </h3>`;
@@ -863,13 +865,18 @@ export function followDrag(
  * @param list - The `[data-src-list]`
  * @param orders - Each place's `order`
  * @param lifted - The lifted row's `data-src`
- * @returns Each place's height, in the coordinates the drag began in, and the list's box
+ * @returns Each place's height, in the coordinates the drag began in, the list's box, and each
+ *   profile head's top
  */
 export function placesOf(
   list: HTMLElement,
   orders: ReadonlyArray<number>,
   lifted: ReadonlyArray<string>,
-): { readonly heights: number[]; readonly box: DOMRect } {
+): {
+  readonly heights: number[];
+  readonly box: DOMRect;
+  readonly heads: ReadonlyArray<{ readonly id: string; readonly top: number }>;
+} {
   const children = [...list.querySelectorAll<HTMLElement>(':scope > [data-order]')]
     .filter((child) => !lifted.includes(child.dataset.src ?? ''))
     .map((child) => ({
@@ -878,7 +885,11 @@ export function placesOf(
     }))
     .sort((a, b) => a.order - b.order);
   const box = list.getBoundingClientRect();
+  const heads = [...list.querySelectorAll<HTMLElement>(':scope > [data-src-head]')]
+    .map((head) => ({ id: head.dataset.srcHead!, top: head.getBoundingClientRect().top }))
+    .sort((a, b) => a.top - b.top);
   return {
+    heads,
     heights: orders.map(
       (order) => children.find((child) => child.order >= order)?.top ?? box.bottom,
     ),
