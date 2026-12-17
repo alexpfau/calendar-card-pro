@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import * as Profiles from '../src/rendering/editor/profiles';
 import { buildQuickSetupConfig, initialAnswers } from '../src/rendering/editor/quick-setup';
 import { STORIES } from '../src/rendering/editor/stories';
 
@@ -52,10 +53,17 @@ function documentedCard(page: string): Record<string, unknown> {
  * @returns The colors
  */
 function colorsOf(card: Record<string, unknown>): string[] {
-  const colors = (card.entities as Array<Record<string, unknown>>)
-    .map((entry) => entry.accent_color)
-    .filter((color): color is string => typeof color === 'string');
-  return [...new Set(colors)];
+  // A calendar's color is its own where it has one, else its profile's (backlog item 821).
+  const colors = Array.isArray(card.profiles)
+    ? (card.profiles as Array<Record<string, unknown>>).flatMap((profile) =>
+        ((profile.calendars as unknown[] | undefined) ?? []).map((child) =>
+          typeof child === 'object' && child !== null && 'color' in child
+            ? (child as Record<string, unknown>).color
+            : profile.color,
+        ),
+      )
+    : (card.entities as Array<Record<string, unknown>>).map((entry) => entry.accent_color);
+  return [...new Set(colors.filter((color): color is string => typeof color === 'string'))];
 }
 
 /** The Family Hub's colors, which a page with fewer than four of its own continues with. */
@@ -65,12 +73,16 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
   const documented = documentedCard(story.page);
 
   it('is the card its page documents, without its calendars or to-dos', () => {
-    const { type, config_version, entities } = documented;
+    const { type, config_version, entities, profiles } = documented;
 
     expect(type).toBe('custom:calendar-card-pro');
-    // Usage's Your First Card, Simple Agenda's, is the README's quick start, which states none.
-    if (story.id !== 'simple_agenda') expect(config_version).toBe(CURRENT_CONFIG_VERSION);
-    expect(Array.isArray(entities)).toBe(true);
+    // Usage's Your First Card, Simple Agenda's, is the README's quick start, which states none
+    // and lists its calendars flat; every story writes them under profiles.
+    if (story.id === 'simple_agenda') expect(Array.isArray(entities)).toBe(true);
+    else {
+      expect(config_version).toBe(CURRENT_CONFIG_VERSION);
+      expect(Array.isArray(profiles)).toBe(true);
+    }
     expect(story.shell()).toEqual(documentedShell(documented));
   });
 
@@ -108,6 +120,7 @@ function documentedShell(documented: Record<string, unknown>): Record<string, un
   delete shell.type;
   delete shell.config_version;
   delete shell.entities;
+  delete shell.profiles;
   // Quick Setup picks calendars, not to-do lists or their presentation.
   delete shell.todo_lists;
   delete shell.todos;
@@ -156,11 +169,11 @@ describe('the visual editor page’s Quick Setup example', () => {
     expect(block, 'no YAML block after the introduction').not.toBeNull();
     const printed = parse((block as RegExpExecArray)[1]) as Record<string, unknown>;
 
-    const opening = {
+    const opening = Profiles.open({
       type: 'custom:calendar-card-pro',
       entities: ['calendar.birthdays', 'calendar.holidays'],
-    };
+    }).working;
     const answers = initialAnswers(opening, 'birthdays_and_holidays', {});
-    expect(buildQuickSetupConfig(opening, answers)).toEqual(printed);
+    expect(Profiles.toNested(buildQuickSetupConfig(opening, answers))).toEqual(printed);
   });
 });
