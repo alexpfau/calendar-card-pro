@@ -5,7 +5,12 @@
  * every word and every action comes from `element.ts`, what they say from `move-copy.ts`.
  */
 
-import { mdiCalendarBlankOutline, mdiFormatListChecks, mdiSwapHorizontal } from '@mdi/js';
+import {
+  mdiAlertCircleOutline,
+  mdiCalendarBlankOutline,
+  mdiFormatListChecks,
+  mdiSwapHorizontal,
+} from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -217,51 +222,200 @@ export function finder(finder: Finder, name: string): TemplateResult {
   </div>`;
 }
 
+/** A checkbox the review asks for: the acknowledgment. */
+export interface ReviewCheck {
+  readonly key: string;
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onToggle: () => void;
+}
+
 /** A section of the review: its heading and its lines. */
 export interface ReviewSection {
   readonly key: string;
   readonly title: string;
   readonly lines: ReadonlyArray<string | TemplateResult>;
+  /**
+   * How it is drawn: `callout`, a tinted box, as Who Sees It is; `warning`, the same box in the
+   * warning color, as Who Sees It is where more people will see something; `card`, a bordered box,
+   * as Copy settings' targets are; `line`, its heading and its words on one line, as What Stays
+   * is. `card` where unset.
+   */
+  readonly tone?: 'callout' | 'warning' | 'card' | 'line';
+  /** The checkbox it asks for, inside it. */
+  readonly check?: ReviewCheck;
+}
+
+/** One side of a comparison: the profile a calendar or list is under. */
+export interface CompareSide {
+  /** What the column is: "From", "To", "Now", "Also Under". */
+  readonly label: string;
+  readonly avatar: TemplateResult;
+  readonly name: string;
+}
+
+/** One row of a comparison: a look, now and after. */
+export interface CompareRow {
+  readonly key: string;
+  readonly label: string;
+  readonly before: TemplateResult | string;
+  readonly after: TemplateResult | string;
+  /** Whether it differs, which the row says in a word for assistive technology. */
+  readonly changed: boolean;
+}
+
+/** A calendar entry or list a move puts under another profile, compared. */
+export interface Comparison {
+  readonly key: string;
+  readonly kind: 'calendar' | 'list';
+  readonly name: string;
+  /** Its entity id, and for one of several entries of a calendar, its rule. */
+  readonly detail: string;
+  readonly from: CompareSide;
+  readonly to: CompareSide;
+  readonly rows: ReadonlyArray<CompareRow>;
+  /** The word an unchanged row reads as for assistive technology: "No change". */
+  readonly same: string;
 }
 
 /**
- * The review: its sections in order, then the checkboxes it asks for.
+ * A color as the review draws it: a swatch, and its name.
  *
- * @param sections - What changes, in the order of consequence
- * @param checks - The acknowledgment and the label offer, where they apply
+ * @param color - A CSS color, or undefined for none, drawn neutral
+ * @param words - Its name
+ * @returns The value
+ */
+export function colorValue(color: string | undefined, words: string): TemplateResult {
+  return html`<span class="move-compare-value"
+    ><span
+      class="move-swatch${color === undefined ? ' neutral' : ''}"
+      style=${color === undefined ? nothing : `background:${color}`}
+      aria-hidden="true"
+    ></span
+    ><span>${words}</span></span
+  >`;
+}
+
+/**
+ * What goes before a calendar's or a list's titles, as the review draws it: the avatar the card
+ * draws there and the label of its own, with words for assistive technology.
+ *
+ * @param drawn - The avatar and the label, decorative
+ * @param words - What they are, in words
+ * @returns The value
+ */
+export function prefixValue(drawn: TemplateResult, words: string): TemplateResult {
+  return html`<span class="move-compare-value move-prefix"
+    >${drawn}<span class="visually-hidden">${words}</span></span
+  >`;
+}
+
+function compareSide(side: CompareSide, to: boolean): TemplateResult {
+  return html`<th scope="col" class=${to ? 'to' : 'from'}>
+    <span class="move-compare-side">${side.label}</span>
+    <span class="move-compare-who">${side.avatar}<span>${side.name}</span></span>
+  </th>`;
+}
+
+/**
+ * A calendar or list compared: its name, then a table of each look as it is under its profile now
+ * and as it will be under the other, the new side tinted.
+ *
+ * @param card - What it compares
+ * @returns The comparison
+ */
+export function comparison(card: Comparison): TemplateResult {
+  const kindIcon = icon(
+    card.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
+    'people-source-icon',
+  );
+  return html`<section class="move-compare" data-compare=${card.key}>
+    <h4 class="move-compare-head">
+      ${kindIcon}
+      <span class="cal-text">
+        <span class="cal-title">${card.name}</span>
+        <span class="cal-summary">${card.detail}</span>
+      </span>
+    </h4>
+    <table class="move-compare-table">
+      <thead>
+        <tr>
+          <td></td>
+          ${compareSide(card.from, false)} ${compareSide(card.to, true)}
+        </tr>
+      </thead>
+      <tbody>
+        ${card.rows.map(
+          (row) =>
+            html`<tr class=${row.changed ? 'changed' : 'same'} data-look=${row.key}>
+              <th scope="row">${row.label}</th>
+              <td class="from">${row.before}</td>
+              <td class="to">
+                ${row.after}${
+                  row.changed ? nothing : html`<span class="visually-hidden">, ${card.same}</span>`
+                }
+              </td>
+            </tr>`,
+        )}
+      </tbody>
+    </table>
+  </section>`;
+}
+
+function reviewCheck(check: ReviewCheck): TemplateResult {
+  return html`<label class="move-check" data-check=${check.key}>
+    <input
+      type="checkbox"
+      data-focus=${`check:${check.key}`}
+      .checked=${check.checked}
+      @change=${check.onToggle}
+    />
+    <span>${check.label}</span>
+  </label>`;
+}
+
+function reviewSection(section: ReviewSection): TemplateResult {
+  const tone = section.tone ?? 'card';
+  if (tone === 'line') {
+    return html`<p class="move-review-line" data-review=${section.key}>
+      <strong>${section.title}</strong> ${section.lines.map((line) => html`<span>${line}</span> `)}
+    </p>`;
+  }
+  return html`<section
+    class="move-review-section ${tone === 'card' ? 'wizard-card' : `move-callout ${tone}`}"
+    data-review=${section.key}
+  >
+    <h4 class="move-review-head">
+      ${tone === 'warning' ? icon(mdiAlertCircleOutline, 'move-callout-icon') : nothing}
+      <span>${section.title}</span>
+    </h4>
+    ${
+      section.lines.length === 1
+        ? html`<p class="move-review-text">${section.lines[0]}</p>`
+        : html`<ul class="move-review-lines">
+            ${section.lines.map((line) => html`<li>${line}</li>`)}
+          </ul>`
+    }
+    ${section.check === undefined ? nothing : reviewCheck(section.check)}
+  </section>`;
+}
+
+/**
+ * The review, in the order of consequence: what comes before the comparisons (Who Sees It, the
+ * to-dos), each calendar and list compared, then what follows them (What Stays, shared events,
+ * what empties).
+ *
+ * @param review - Its parts
  * @returns The review
  */
-export function review(
-  sections: ReadonlyArray<ReviewSection>,
-  checks: ReadonlyArray<{
-    readonly key: string;
-    readonly label: string;
-    readonly checked: boolean;
-    readonly onToggle: () => void;
-  }>,
-): TemplateResult {
+export function review(review: {
+  readonly before: ReadonlyArray<ReviewSection>;
+  readonly compared: ReadonlyArray<Comparison>;
+  readonly after: ReadonlyArray<ReviewSection>;
+}): TemplateResult {
   return html`<div class="move-review">
-    ${sections.map(
-      (section) =>
-        html`<section class="wizard-card move-review-section" data-review=${section.key}>
-          <h4 class="move-review-head">${section.title}</h4>
-          <ul class="move-review-lines">
-            ${section.lines.map((line) => html`<li>${line}</li>`)}
-          </ul>
-        </section>`,
-    )}
-    ${checks.map(
-      (check) =>
-        html`<label class="move-check" data-check=${check.key}>
-          <input
-            type="checkbox"
-            data-focus=${`check:${check.key}`}
-            .checked=${check.checked}
-            @change=${check.onToggle}
-          />
-          <span>${check.label}</span>
-        </label>`,
-    )}
+    ${review.before.map(reviewSection)} ${review.compared.map(comparison)}
+    ${review.after.map(reviewSection)}
   </div>`;
 }
 

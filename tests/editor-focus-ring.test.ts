@@ -331,6 +331,7 @@ describe('the editor’s focus rings', () => {
       `.icon-button:focus-visible, .audit-edit:focus-visible, .nav-row:focus-visible, .text-button:focus-visible, .link:focus-visible, .field:focus-visible, .heading:focus-visible, .page-title:focus-visible, .wizard-title:focus-visible, .display-choice:has(input:focus-visible), .chip-choice:has(input:focus-visible) | outline: 2px solid ${ring}`,
       '.icon-button:focus-visible, .audit-edit:focus-visible, .nav-row:focus-visible, .text-button:focus-visible, .link:focus-visible, .field:focus-visible, .heading:focus-visible, .page-title:focus-visible, .wizard-title:focus-visible, .display-choice:has(input:focus-visible), .chip-choice:has(input:focus-visible) | outline-offset: 2px',
       '.heading:focus:not(:focus-visible), .page-title:focus:not(:focus-visible), .wizard-title:focus:not(:focus-visible), .field:focus:not(:focus-visible) | outline: none',
+      ':host([pointer]) .heading:focus, :host([pointer]) .page-title:focus, :host([pointer]) .wizard-title:focus, :host([pointer]) .field:focus, :host([pointer]) .add-dialog-head h2:focus | outline: none',
       `.layout-open:focus-visible | outline: 2px solid ${ring}`,
       '.layout-open:focus-visible | outline-offset: -4px',
       '.menu | box-shadow: var(--ha-card-box-shadow, 0 2px 8px rgba(0, 0, 0, 0.2))',
