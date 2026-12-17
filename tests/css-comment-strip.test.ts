@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(325_000);
+    expect(saved).toBeLessThan(330_000);
+    // The notes on the day's wash as a layer fitted to the lines around the day, and on why a
+    // header's layer is not isolated, move it to 330,000 (backlog items 842 and 854). The reading
+    // went to 328,296, taken with stripComments after the last comment was written.
     // The paired List date and marker geometry moved the reading to 324,158 (issue 155).
     // The notes on the now pill reaching into the card's padding rather than widening the axis, and
     // on today's first day starting its line at the pill, move it to 324,000 (backlog item 798).

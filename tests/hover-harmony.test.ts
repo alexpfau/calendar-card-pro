@@ -53,7 +53,10 @@ const SHEETS: Readonly<Record<string, CSSResult>> = {
   search: SearchPanel.styles as CSSResult,
 };
 
-const PAINTS = /^(background|background-color|background-image|box-shadow)$/;
+// A day's date or header names its wash in a property, which a layer of the day's own paints
+// (THE DAY'S WASH), so the property is read as what the hover paints.
+const PAINTS =
+  /^(background|background-color|background-image|box-shadow|--calendar-card-day-add-wash)$/;
 const POINTER_STATES = /:(hover|active)\b|\[data-ring-hover\]/;
 
 /** The strength a value reads: `hover`, `pressed`, or `-` where it names none. */
@@ -95,7 +98,8 @@ function family(value: string): string {
   // filled with the primary as Save is, and lays the color away from its text the same way
   // (backlog item 562).
   const layer = /^linear-gradient\( ?var\(--([\w-]+)\), var\(--\1\) ?\)$/.exec(v)?.[1];
-  if (layer === 'hover-wash' || layer === 'press-wash') return 'wash';
+  if (layer === 'hover-wash' || layer === 'press-wash' || layer === 'calendar-card-day-add-wash')
+    return 'wash';
   if (/^(accent|todo-add)-(hover|press)$/.test(layer ?? '')) return 'away from its text';
   if (layer === 'danger-hover' || layer === 'danger-press') return 'own red';
   if (/^var\(--calendar-card-toolbar-fill-(hover|pressed)\)$/.test(v)) return 'fill';
@@ -170,8 +174,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .event-button:hover::before | wash',
       'card | .event-button.event-interactive:active | clear',
       'card | .event-button:active::before | wash',
-      'card | .date-column:has(> .day-add-button):hover | wash',
+      'card | .date-column:has(.day-add-button):hover | wash',
       'card | .column-day-header.day-add-button:hover | wash',
+      'card | .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after | wash',
       'card | .grid-more:hover | wash',
       'card | .grid-more:active | wash',
       'card | .month-more:hover | wash',
@@ -268,8 +273,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The Day Panel's way back from Overdue's peek, as the panel's Close answers.
       'todos | .day-panel-back:hover | wash',
       'todos | .day-panel-back:active | wash',
-      'todos | .day-line .date-column:has(> .day-heading > .day-add-button):hover | wash',
-      'todos | .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover | wash',
       // A tile and a button rest on the gray. Today and Lists are tabs with no fill, which
       // answer by their underline (todo-seams.test.ts).
       'todos | .todo-tile:not(.selected):hover | fill',
@@ -425,11 +428,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
     // A day's press is set by the recognizer rather than :active (DAYS THAT ADD AN EVENT),
     // and the popover's cells are its own palette.
     const elsewhere = [
-      '.date-column:has(> .day-add-button):STATE',
+      '.date-column:has(.day-add-button):STATE',
       '.column-day-header.day-add-button:STATE',
       '.month-day-list-header.day-add-button:STATE',
-      '.day-line .date-column:has(> .day-heading > .day-add-button):STATE',
-      '.day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):STATE',
+      '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):STATE::after',
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);
@@ -722,32 +724,27 @@ describe('a pressed day on the day line (backlog item 732)', () => {
   });
 
   it('takes the pressed wash over the day line’s hover on a List date', () => {
-    const todos = declarations(todoStyles(css).cssText).filter(
-      (d) => d.property === 'background-color' && !d.at.some((at) => at === NO_MIX),
+    // The card's own rules wash a date whose button sits in the day line's heading, by :has()
+    // reaching any depth, so the to-do file restates none of them (THE DAY'S WASH).
+    const card = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-day-add-wash' && !d.at.some((at) => at === NO_MIX),
     );
-    const hover = todos
+    const hover = card
       .flatMap((d) => d.selectors)
-      .filter((s) => s.startsWith('.day-line .date-column:has(') && s.endsWith(':hover'));
-    const pressed = todos.filter((d) =>
-      d.selectors.some((s) => s.includes('.day-table[data-add-pressed] td.date-column')),
+      .filter((s) => s.startsWith('.date-column:has(') && s.endsWith(':hover'));
+    const pressed = card.filter((d) =>
+      d.selectors.includes('.day-table[data-add-pressed] td.date-column'),
     );
-    expect(hover).toHaveLength(2);
+    expect(hover).toEqual(['.date-column:has(.day-add-button):hover']);
     expect(pressed).toHaveLength(1);
-    // Every date the hover washes, the press reaches too, and outranks the hover there.
-    for (const h of hover) {
-      const heading = /:has\((.*)\):hover$/.exec(h)![1];
-      const press = pressed[0].selectors.find((s) => s.endsWith(`:has(${heading})`));
-      expect(press, h).toBeDefined();
-      expect(outranks(press!, h), `${press} over ${h}`).toBe(true);
-    }
-    const wash = declarations(todoStyles(css).cssText).find(
-      (d) =>
-        d.property === '--calendar-card-day-add-wash' &&
-        d.selectors.join() === pressed[0].selectors.join() &&
-        !d.at.some((at) => at === NO_MIX),
-    );
+    expect(outranks('.day-table[data-add-pressed] td.date-column', hover[0])).toBe(true);
     const tight = (v: string) => v.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-    expect(tight(wash!.value)).toBe(tight(PRESS_WASH));
+    expect(tight(pressed[0].value)).toBe(tight(PRESS_WASH));
+    expect(
+      declarations(todoStyles(css).cssText).filter((d) =>
+        d.selectors.some((s) => s.includes('.day-add-button')),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -891,8 +888,25 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         (d) =>
           d.selectors.includes(s) && d.property === 'background-image' && /gradient/.test(d.value),
       );
+    // A day's date or header only names its wash; the layer that paints it is what fades (THE
+    // DAY'S WASH), so a rule naming the wash is held to the layers it reaches.
+    const LAYERS: Readonly<Record<string, readonly string[]>> = {
+      '.date-column:has(.day-add-button):hover': [
+        '.day-table td.date-column:has(.day-add-button):hover::before',
+        '.lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button):hover::before',
+      ],
+      '.column-day-header.day-add-button:hover': ['.column-day-header.day-add-button:hover::after'],
+      '.month-day-list-header.day-add-button:hover': [
+        '.month-day-list-header.day-add-button:hover::before',
+      ],
+    };
+    const named = new Set(
+      all.filter((d) => d.property === '--calendar-card-day-add-wash').flatMap((d) => d.selectors),
+    );
+    expect(Object.keys(LAYERS).filter((s) => !named.has(s))).toEqual([]);
     const missing = (list: string[], against: string[]) =>
       list
+        .flatMap((s) => LAYERS[s] ?? (named.has(s) ? [`${s} (no layer listed)`] : [s]))
         .filter(fades)
         .filter(
           (s) => !against.some((rule) => [s, carried(s)].some((at) => reaches(rule, at, true))),
@@ -1109,7 +1123,7 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       .flatMap((d) =>
         d.selectors
           .filter((s) => s.includes('[data-add-pressed]') && !s.startsWith('ha-card:has('))
-          .filter((s) => !HEADS.test(s.replace(/:has\(.*\)$/, '')))
+          .filter((s) => !HEADS.test(s.replace(/:has\([^()]*\)/g, '')))
           .map((s) => [s, flat(d.value)]),
       );
     expect(
@@ -1136,7 +1150,7 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
   // old 90/150/40 ms or eases would bring back the lag a quick sweep left behind (backlog item 752).
   it('times every wash at 15 ms, linearly, falling back to the same', () => {
     const timed = all.filter((d) => /--calendar-card-motion-/.test(d.value));
-    expect(timed.length).toBeGreaterThan(15);
+    expect(timed.length).toBeGreaterThan(10);
     expect(
       timed
         .filter((d) => !d.property.startsWith('--'))

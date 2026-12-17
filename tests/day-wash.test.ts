@@ -1,0 +1,242 @@
+/**
+ * The day's wash, fitted to the card's lines (backlog items 842 and 854).
+ *
+ * A day whose date or header is a button (day_tap_action) washes under the pointer and on a
+ * press. The wash is a layer of the day's own, behind its content: the hover and the press only
+ * name it in --calendar-card-day-add-wash, so nothing the day holds moves for it, and the layer
+ * fills the space the lines give the day (THE DAY'S WASH in src/rendering/styles.ts).
+ *
+ * Read from the stylesheet's text, as the other stylesheet tests are: happy-dom matches no
+ * :hover and lays nothing out. What the layers draw was measured in Chromium and WebKit against
+ * the lines they meet; these tests hold the rules that drew it.
+ */
+
+import { css } from 'lit';
+import { describe, expect, it } from 'vitest';
+
+import { type Declaration, declarations } from './helpers/css-declarations';
+import * as Constants from '../src/config/constants';
+import { cardStyles } from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
+
+const ALL = declarations(cardStyles.cssText);
+const NO_MIX = '@supports not (color: color-mix(in srgb, red, blue))';
+const WASH = '--calendar-card-day-add-wash';
+
+/** Each property a selector declares outside at-rules, in source order, the last winning. */
+function block(selector: string, at: readonly string[] = []): Record<string, string> {
+  return Object.fromEntries(
+    ALL.filter((d) => d.selectors.includes(selector) && d.at.join('|') === at.join('|')).map(
+      (d) => [d.property, d.value],
+    ),
+  );
+}
+
+/** Whether two declarations sit in the same rule. */
+const sameRule = (a: Declaration, b: Declaration) =>
+  a.selectors.join(',') === b.selectors.join(',') && a.at.join('|') === b.at.join('|');
+
+describe("the day's wash (backlog items 842 and 854)", () => {
+  it('names the wash on the day and paints nothing there, so nothing the day holds moves', () => {
+    const naming = ALL.filter((d) => d.property === WASH);
+    // A hover and a press for List's date, Columns' and Grid's header and Month's Day List, and
+    // the same again for browsers without color-mix().
+    expect([...new Set(naming.flatMap((d) => d.selectors))].sort()).toEqual(
+      [
+        '.date-column:has(.day-add-button):hover',
+        '.column-day-header.day-add-button:hover',
+        '.day-table[data-add-pressed] td.date-column',
+        '.lane-day[data-add-pressed] > .date-column',
+        '.day-column[data-add-pressed] > .column-day-header',
+        '.grid-day-header[data-add-pressed] > .column-day-header',
+        '.month-day-list-header.day-add-button:hover',
+        '.month-day-list[data-add-pressed] > .month-day-list-header',
+      ].sort(),
+    );
+    const beside = naming.flatMap((d) =>
+      ALL.filter((o) => sameRule(o, d) && o.property !== WASH).map(
+        (o) => `${o.selectors.join(', ')} { ${o.property} }`,
+      ),
+    );
+    expect(beside).toEqual([]);
+    // Only the layers read it.
+    const readers = ALL.filter((d) => d.value.includes(`var(${WASH}`)).flatMap((d) => d.selectors);
+    expect(
+      readers.every((s) => /::(before|after)$/.test(s)),
+      readers.join('\n'),
+    ).toBe(true);
+  });
+
+  it('draws each layout’s layer behind the day’s content, fitted to its lines, pinned by value', () => {
+    const layer = {
+      content: "''",
+      position: 'absolute',
+      'z-index': '-1',
+      'background-color': `var(${WASH}, transparent)`,
+      'pointer-events': 'none',
+      // Its fade, from HOVER MOTION, on the layer rather than the day.
+      'transition-property': 'background-color, box-shadow',
+      'transition-duration': 'var(--calendar-card-motion-out, 15ms)',
+      'transition-timing-function': 'linear',
+    };
+    const list = '.day-table td.date-column:has(.day-add-button)::before';
+    const lanes =
+      '.lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before';
+    const header = '.column-day-header.day-add-button::after';
+    expect(block(list)).toEqual({
+      ...layer,
+      'inset-block': '0',
+      'inset-inline': '8px 10px',
+      'border-radius': 'var(--calendar-card-event-border-radius)',
+    });
+    expect(block(lanes)).toEqual({
+      ...layer,
+      'inset-block':
+        'calc(-1 * var(--calendar-card-day-wash-above)) calc(-1 * var(--calendar-card-day-wash-below))',
+      'inset-inline': '8px calc(-0.5 * (var(--calendar-card-lane-gap) - 1px))',
+    });
+    // A header's layer stays in the header's own stacking: its date's box stands over it at
+    // z-index 2, and an isolated header rasterized unsteadily in Chromium.
+    const headerLayer = Object.fromEntries(
+      Object.entries(layer).filter(([key]) => key !== 'z-index'),
+    );
+    expect(block(header)).toEqual({
+      ...headerLayer,
+      inset: '0 0 calc(var(--calendar-card-column-header-gap, 8px) / 2)',
+      'border-radius': 'var(--calendar-card-event-border-radius)',
+    });
+    expect(block('.grid-day-header > .column-day-header.day-add-button::after')).toEqual({
+      inset: '0',
+      'border-end-start-radius': '0',
+      'border-end-end-radius': '0',
+    });
+    expect(
+      block('.column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after'),
+    ).toEqual({
+      'inset-block': 'calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0',
+      'inset-inline': 'calc(-0.5 * (var(--calendar-card-column-gap) - 1px))',
+      'border-radius': '0',
+    });
+    expect(
+      block(
+        '.column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header.day-add-button::after',
+      ),
+    ).toEqual({
+      'inset-inline-end': '0',
+      'border-start-end-radius': 'var(--calendar-card-lane-band-radius)',
+    });
+    expect(
+      block(
+        '.column-grid.with-lanes:has(> .column-week-number) > .day-column > .column-day-header.day-add-button::after',
+      ),
+    ).toEqual({ 'inset-block-start': '-2px', 'border-start-end-radius': '0' });
+    // Each layer's owner isolates it, so -1 stays behind the day's content and over its ground.
+    for (const owner of [
+      '.day-table td.date-column:has(.day-add-button)',
+      '.lane-matrix > .lane-day > .date-column:has(.day-add-button)',
+    ])
+      expect(block(owner).isolation, owner).toBe('isolate');
+    expect(block('.column-day-header.day-add-button').isolation).toBeUndefined();
+    expect(block('.column-date-content')['z-index']).toBe('2');
+    // A rule under a header stands over the wash, as the lines between lanes do.
+    expect(block('.column-day-header.day-add-button ~ .column-header-separator')).toEqual({
+      position: 'relative',
+    });
+  });
+
+  it('bounds a lane day by the rules around it, as far as each rule keeps from a day', () => {
+    const spacing = 'var(--calendar-card-day-spacing)';
+    const times = (n: number) => (n === 1 ? spacing : `calc(${n} * ${spacing})`);
+    const { WEEK, MONTH } = Constants.UI.SEPARATOR_SPACING;
+    const bound = (selector: string) => {
+      const b = block(selector);
+      return [b['--calendar-card-day-wash-above'], b['--calendar-card-day-wash-below']];
+    };
+    // A day's rule keeps no room above it, the day's own spacing being under the day, and
+    // day_spacing below it; a week's and a month's rule keep their share on both sides.
+    expect(bound('.lane-matrix > .lane-day')).toEqual(['0px', spacing]);
+    expect(bound('.lane-matrix > :is(.separator, .week-separator) + .lane-day')).toEqual([
+      times(WEEK),
+      undefined,
+    ]);
+    expect(bound('.lane-matrix > .month-separator + .lane-day')).toEqual([times(MONTH), undefined]);
+    expect(bound('.lane-matrix > .lane-day:has(+ .week-separator)')).toEqual([
+      undefined,
+      times(1 + WEEK),
+    ]);
+    expect(bound('.lane-matrix > .lane-day:has(+ .month-separator)')).toEqual([
+      undefined,
+      times(1 + MONTH),
+    ]);
+    // With no rule between two days, each takes half the room between them.
+    expect(bound('.lane-matrix > .lane-day + .lane-day')).toEqual([times(0.5), undefined]);
+    expect(bound('.lane-matrix > .lane-day:has(+ .lane-day)')).toEqual([undefined, times(0.5)]);
+  });
+
+  it('washes a date while the lanes scroll, on its own ground, and leaves the ground at rest', () => {
+    const scrolls = ALL.filter((d) =>
+      d.selectors.some(
+        (s) =>
+          s.startsWith('.lane-matrix-scrolls > .lane-day') &&
+          s.includes('.date-column:has(.day-add-button)'),
+      ),
+    );
+    // Hovered or pressed only: a scrolling date's ground is never touched at rest.
+    expect(
+      scrolls.flatMap((d) => d.selectors).filter((s) => !/:hover::|\[data-add-pressed\]/.test(s)),
+    ).toEqual([]);
+    const hovered =
+      '.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after';
+    const pressed =
+      '.lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after';
+    const strip = {
+      'z-index': '-1',
+      'inset-block-start': 'calc(-1 * var(--calendar-card-day-wash-above))',
+      'inset-inline-start': '8px',
+      'inline-size': 'auto',
+      'background-image': `linear-gradient( var(${WASH}), var(${WASH}) )`,
+      'background-size':
+        '100% calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below))',
+      'background-repeat': 'no-repeat',
+      'background-clip': 'padding-box',
+    };
+    expect(block(hovered, ['@media (hover: hover)'])).toEqual(strip);
+    expect(block(pressed)).toEqual(strip);
+    // The tail under the date goes behind its content with the strip, which then paints over it.
+    expect(
+      block('.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::before', [
+        '@media (hover: hover)',
+      ]),
+    ).toEqual({ 'z-index': '-1' });
+  });
+
+  it('stops Month’s Day List wash short of the first row, behind the name', () => {
+    expect(block('.month-day-list-header.day-add-button::before')).toMatchObject({
+      inset: '0 0 4px',
+      'z-index': '-1',
+      'background-color': `var(${WASH}, transparent)`,
+    });
+  });
+
+  it('washes a date in the day line’s heading by the card’s own rules', () => {
+    // :has() reaches the button at any depth, so the to-do file restates none of the day's rules.
+    expect(
+      ALL.filter((d) => d.selectors.some((s) => s.startsWith('.date-column:has(> .day-add'))),
+    ).toEqual([]);
+    expect(
+      declarations(todoStyles(css).cssText).filter((d) =>
+        d.selectors.some((s) => s.includes('.day-add-button')),
+      ),
+    ).toEqual([]);
+    // Without color-mix() the wash is named in gray, as the layer reads it.
+    expect(
+      ALL.filter((d) => d.property === WASH && d.at.includes(NO_MIX)).map((d) => d.value),
+    ).toEqual([
+      'rgba(128, 128, 128, 0.08)',
+      'rgba(128, 128, 128, 0.08)',
+      'rgba(128, 128, 128, 0.16)',
+      'rgba(128, 128, 128, 0.08)',
+      'rgba(128, 128, 128, 0.16)',
+    ]);
+  });
+});
