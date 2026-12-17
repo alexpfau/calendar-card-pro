@@ -29,6 +29,8 @@
   "error": "Fejl: Kalenderenheden blev ikke fundet eller er ikke konfigureret korrekt",
   "loadFailed": "Kunne ikke indlæses:",
   "newEvent": "Ny begivenhed",
+  "eventTitle": "Titel",
+  "eventNotes": "Noter",
   "movedTo": "Flyttet til {time}",
   "undo": "Fortryd",
   "filterTotal": "Kalenderfilter, {count} kalendere",

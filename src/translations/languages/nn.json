@@ -29,6 +29,8 @@
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
   "loadFailed": "Kunne ikkje lastast:",
   "newEvent": "Ny hending",
+  "eventTitle": "Tittel",
+  "eventNotes": "Notat",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",
   "filterTotal": "Kalenderfilter, {count} kalendrar",

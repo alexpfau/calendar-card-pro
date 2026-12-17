@@ -29,6 +29,8 @@
   "error": "Lỗi: Không tìm thấy lịch hoặc cấu hình không đúng",
   "loadFailed": "Không tải được:",
   "newEvent": "Sự kiện mới",
+  "eventTitle": "Tiêu đề",
+  "eventNotes": "Ghi chú",
   "movedTo": "Đã chuyển sang {time}",
   "undo": "Hoàn tác",
   "filterTotal": "Bộ lọc lịch, {count} lịch",

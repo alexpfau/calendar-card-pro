@@ -29,6 +29,8 @@
   "error": "Eroare: Entitatea de calendar nu a fost găsită sau este configurată incorect",
   "loadFailed": "Nu s-a putut încărca:",
   "newEvent": "Eveniment nou",
+  "eventTitle": "Titlu",
+  "eventNotes": "Note",
   "movedTo": "Mutat la {time}",
   "undo": "Anulează",
   "filterTotal": "Filtru calendare, calendare: {count}",

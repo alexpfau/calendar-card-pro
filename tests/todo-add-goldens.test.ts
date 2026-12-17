@@ -12,7 +12,12 @@
  * The records were written on the tree before the shared add landed. One that differs is a stop,
  * not something to update. Never run `vitest -u` on this file, and never delete a record to make it
  * pass. Intentional changes to the dialog contract added `minuteStep` and `unconfirmed` to its
- * parameters. Neither change altered the recorded markup.
+ * parameters. Neither change altered the recorded markup. The event's fields in a to-do's order
+ * (backlog item 827) then changed every record the same way, and nothing else in them: the title
+ * and the notes share one tile beside the bar, named Title and Notes where Home Assistant's
+ * Summary and Description stood, the heading included; the time follows in a tile of its own,
+ * without the dim Repeat an event that does not repeat showed under it; and the location moved
+ * from before the calendar to after it.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

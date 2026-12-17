@@ -91,11 +91,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
       /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
-      /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
-         on it, as the popovers' Save (backlog item 558), so it holds 4.5:1 on any primary.
-         --todo-add-away is the other, which Add's hover and press lay over the fill, away from its
-         text. Worked out from the primary below where the browser can; white where it cannot. */
-      --todo-add-on: #fff;
+      /* Add's text on its fill, the theme's primary color, as the popovers' Save: the theme's
+         --text-primary-color, Home Assistant's text on its primary (white unless a theme names
+         another), and where nothing sets it --todo-add-contrast, black or white, whichever reads
+         better on the fill (backlog item 558).
+         --todo-add-away is the opposite of the text, which Add's hover and press lay over the
+         fill. Worked out below where the browser can; white text and a black wash where it cannot. */
+      --todo-add-contrast: #fff;
+      --todo-add-on: var(--text-primary-color, var(--todo-add-contrast));
       --todo-add-away: #000;
       --todo-add-hover: rgba(0, 0, 0, 0.08);
       --todo-add-press: rgba(0, 0, 0, 0.16);
@@ -264,15 +267,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-surface,
       .todo-panel,
       .todo-cal {
-        --todo-add-on: color(
+        --todo-add-contrast: color(
           from var(--primary-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
             clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
         );
         --todo-add-away: color(
-          from var(--primary-color) xyz-d65
-            calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
-            calc(1 - clamp(0, (0.179 - y) * 100000, 1))
-            calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+          from var(--todo-add-on) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
         );
       }
     }
@@ -281,7 +282,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-surface,
       .todo-panel,
       .todo-cal {
-        --todo-add-on: contrast-color(var(--primary-color));
+        --todo-add-contrast: contrast-color(var(--primary-color));
         --todo-add-away: contrast-color(var(--todo-add-on));
       }
     }
@@ -2728,6 +2729,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-joined-rule {
       margin-inline-start: 14px;
       border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+    }
+
+    /* When a completed to-do was completed, under its title and notes: small and dim, its words
+       starting where the tile's do (the bar, its gap and the tile's padding). The panel's gap above
+       it is drawn in by a few pixels, so the line reads as the tile's. */
+    .todo-done-line {
+      margin-block-start: -3px;
+      padding-inline-start: 29px;
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--dim-text);
     }
 
     /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
