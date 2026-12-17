@@ -331,16 +331,16 @@ named for the profile model:
 ### Older Shapes
 
 A card written before profiles lists its calendars under `entities` and its lists under
-`todo_lists`, at the top level, and v7.2's betas added `identities`. Each still reads: the card
+`todo_lists`, at the top level, and v7.2's development builds added `identities`. Each still reads: the card
 turns them into profiles every time it loads, and the visual editor writes profiles once the card
 is edited and saved. A list's `link_calendar`, `lane` and `visibility`, and `belongs_to` on a
 calendar or a list, are read only there, as their profile's. What the upgrade keeps, and the few
 things it changes on screen, are under
 [Older Configurations](/features/people#older-configurations).
 
-| Option       | Type | Default | Description                                                                             |
-| ------------ | ---- | ------- | --------------------------------------------------------------------------------------- |
-| `identities` | list | -       | v7.2's people and shared spaces, read as profiles with what `belongs_to` put under each |
+| Option       | Type | Default | Description                                                                                        |
+| ------------ | ---- | ------- | -------------------------------------------------------------------------------------------------- |
+| `identities` | list | -       | v7.2 development builds' people and spaces, read as profiles with what `belongs_to` put under each |
 
 **→ [Profiles](/features/people)** — profiles, their chips, lanes, avatars and lists, and assigning to-dos.
 

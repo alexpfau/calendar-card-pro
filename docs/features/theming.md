@@ -383,8 +383,8 @@ events, its now line and its tints with classes of their own:
 
 The `+N` block is a `.grid-event` too, so `.grid-event:not(.grid-event-overflow)` selects real
 events only. While the grid draws lanes, each event's block carries `data-lane` with its lane's
-key, the `lane` its entry names or its calendar's entity ID, so `.grid-event[data-lane="Anna"]`
-selects one lane's events. A banner can span several days, so it sits in the all-day band, in `.grid-allday-row`, rather than in any
+key: `profile:` and the profile's `id` for a profile's own lane, or the name a profile's `lane`
+writes, so `.grid-event[data-lane="profile:anna"]` selects one lane's events. A banner can span several days, so it sits in the all-day band, in `.grid-allday-row`, rather than in any
 day's `.grid-day-body`, and a day selector does not reach it; select it as `.grid-banner`.
 
 `.grid-now-line` is only the part of today's now line between events. Inside the event under
@@ -408,15 +408,16 @@ and a cell for each lane's part of a day:
 | Class               | Element                                                                                                                         | Also carries                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `.lane-header`      | a lane's header: over its column in list view, at the start of its row in column view                                           | `data-lane` with the lane's key; `--calendar-card-lane-accent`, the lane's accent color, which rings its picture |
-| `.lane-label`       | the header's label, its calendar's picture, icon or text                                                                        | —                                                                                                                |
-| `.lane-initial`     | the circle with the lane's initial, in the label's place where its calendars have no label                                      | —                                                                                                                |
+| `.lane-label`       | the header's avatar, `.lane-avatar`, or where its profile shows none, its first calendar's picture, icon or text                | —                                                                                                                |
+| `.lane-initial`     | the circle with the lane's initial, in the label's place where its profile shows no avatar and its calendars have no label      | —                                                                                                                |
 | `.lane-name`        | the header's name                                                                                                               | —                                                                                                                |
 | `.lane-cell`        | one lane's part of a day, holding that lane's events                                                                            | `data-lane` with the lane's key; `.lane-across` for a day's "No events" notice, drawn across every lane          |
 | `.lane-matrix`      | list view's grid of the date column and a column per lane, holding `.lane-heads`, the row of headers, and a `.lane-day` per day | `.lane-matrix-scrolls` while the lanes scroll sideways, when the card carries `.lanes-scroll`                    |
 | `.lane-week-number` | the first week's number in list view, in the row of headers over the dates, holding its `.week-number` pill                     | —                                                                                                                |
 
-A lane's key is the `lane` its entries name, or its calendar's entity ID, so
-`.lane-header[data-lane="Anna"]` and `.lane-cell[data-lane="Anna"]` select one person's lane. A
+A lane's key is `profile:` and the profile's `id` for a profile's own lane, or the name a
+profile's `lane` writes, so `.lane-header[data-lane="profile:anna"]` and
+`.lane-cell[data-lane="profile:anna"]` select one profile's lane. A
 `.lane-day` carries the same `today`, `past-day` and `weekend` classes a list's `.day-table` does.
 In column view the headers stand in the `.column-grid`, which carries `.with-lanes`.
 
@@ -491,14 +492,14 @@ one. To tint the menu and still have the card keep it opaque, set `--ha-card-bac
 
 The controls are painted from six custom properties:
 
-| Custom Property                        | Paints                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip                                                     |
-| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer                                                             |
-| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed                                                           |
-| `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track, and the button beside a person in the filter's menu   |
-| `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track, and the button beside a person in the filter's menu |
-| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                                                                    |
+| Custom Property                        | Paints                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip                                                      |
+| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer                                                              |
+| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed                                                            |
+| `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track, and the button beside a profile in the filter's menu   |
+| `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track, and the button beside a profile in the filter's menu |
+| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                                                                     |
 
 A segment's step is what the fill adds to a button, so a segment under the pointer draws what a
 button beside it draws. The month's button, a menu's rows and the filter's **Show all** and

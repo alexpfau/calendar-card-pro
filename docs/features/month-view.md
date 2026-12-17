@@ -513,8 +513,8 @@ in Wide Month** on Month's Event Appearance, beside the sizes the Day List and t
   set larger stays as compact as its text allows.
 - **`text_scale`** on a calendar multiplies the cell sizes in its days: at `1.5` its lines are
   `18px` where the others are `12px`. Each of its lines gets the room it needs, and what no longer
-  fits goes behind "+N more". A to-do list [linked to the calendar](/features/todos#linking-a-list-to-a-calendar)
-  draws its to-do lines at the same scale, with the same room.
+  fits goes behind "+N more". A to-do list's own
+  [`text_scale`](/features/people#a-profiles-lists) does the same for its to-do lines.
 
 ## 🧰 Month in the View Switcher
 
