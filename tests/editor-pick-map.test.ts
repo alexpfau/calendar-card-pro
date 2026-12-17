@@ -98,9 +98,20 @@ function config(view: Types.EffectiveView): Record<string, unknown> {
     // The list runs into July, a Wednesday, so it draws a plain month rule and its label.
     days_to_show: view === 'list' ? 15 : 5,
     show_empty_days: true,
-    entities: [
-      { entity: 'calendar.anna', label: '🎒' },
-      { entity: 'calendar.ben', label: 'mdi:soccer' },
+    // Each profile's avatar on its chip, and each calendar's own label on its rows, so both are
+    // drawn: an older card's lone label would become the avatar alone (backlog item 845).
+    config_version: 7,
+    profiles: [
+      {
+        id: 'anna',
+        avatar: '🎒',
+        calendars: [{ entity: 'calendar.anna', label: '🎒', show_avatar: false }],
+      },
+      {
+        id: 'ben',
+        avatar: 'mdi:soccer',
+        calendars: [{ entity: 'calendar.ben', label: 'mdi:soccer', show_avatar: false }],
+      },
     ],
     toolbar: {
       show: true,

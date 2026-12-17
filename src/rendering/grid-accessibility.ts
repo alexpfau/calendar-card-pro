@@ -15,7 +15,7 @@ import {
   getCalendarDayDiff,
   resolveTimeFormat24h,
 } from '../utils/format';
-import { drawableLabels, labelWords } from '../utils/label-names';
+import { labelWords } from '../utils/label-names';
 
 function labelNames(
   event: Types.CalendarEventData,
@@ -23,16 +23,18 @@ function labelNames(
   config: Types.Config,
   hass?: Types.Hass | null,
 ): string[] {
-  // The row's one label, where it draws one, is the one part its calendar's label draws.
-  // With `show_labels` off the parts carry none, but the name still says which calendar it is.
+  // With `show_labels` off the parts carry no label run, and the names it kept say which calendar
+  // and profile it is (`presentation.ts` › `namesWhileHidden`).
+  if (config.show_labels === false) return parts.hiddenLabelNames ?? [];
+  // The row's avatars name their profiles, as a picture label named its person; then the row's one
+  // label, where it draws one, is the one part its calendar's label draws.
+  const avatars = parts.avatar ? [parts.avatar, ...(parts.moreAvatars ?? [])] : [];
   const labels: Types.ResolvedLabel[] =
-    config.show_labels === false
-      ? drawableLabels(event, config, hass)
-      : (parts.mergedLabels ??
-        (parts.entityLabel
-          ? EventUtils.resolveLabelParts(event._entityId, config, event, hass)
-          : []));
-  return labelWords(event, labels, config, hass);
+    parts.mergedLabels ??
+    (parts.entityLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
+  return [...avatars.map((each) => each.name), ...labelWords(event, labels, config, hass)].filter(
+    (name, at, all) => name !== '' && all.indexOf(name) === at,
+  );
 }
 
 /**

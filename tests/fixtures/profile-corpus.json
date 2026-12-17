@@ -992,7 +992,7 @@
       }
     ]
   },
-  "emoji label stays the calendar's own, beside the avatar": {
+  "emoji label moves to the avatar": {
     "entities": [
       {
         "entity": "calendar.trash",

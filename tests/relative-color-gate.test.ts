@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import editorStyles from '../src/rendering/editor/styles';
 import { EventPopover } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
@@ -116,13 +117,15 @@ function sourceFiles(dir: string): string[] {
  * Every stylesheet that uses relative colors, by its source, each read by the checks below: the
  * card's, the to-do inks' (spec 17.1), the eager seams' and `todos.js`'s, the popovers' accent
  * (backlog item 558), the event popover's Delete red (backlog item 757), the editor's accent
- * ink (backlog item 596), and a profile avatar's letters and icon (backlog item 821).
+ * ink (backlog item 596), a profile avatar's letters and icon (backlog item 821), and the filter
+ * chips' initials (backlog item 851).
  */
 const SHEETS: Readonly<Record<string, string>> = {
   [join('rendering', 'styles.ts')]: cardStyles.cssText,
   [join('rendering', 'todo-styles.ts')]: todoSeamStyles.cssText,
   [join('todos', 'styles.ts')]: todoStyles(litCss).cssText,
   [join('todos', 'avatar.ts')]: avatarStyles(litCss).cssText,
+  [join('rendering', 'identity-styles.ts')]: identityStyles.cssText,
   [join('rendering', 'popover-shell.ts')]: shellStyles.cssText,
   [join('rendering', 'event-popover.ts')]: (EventPopover.styles as { cssText: string }).cssText,
   [join('rendering', 'editor', 'styles.ts')]: editorStyles.cssText,

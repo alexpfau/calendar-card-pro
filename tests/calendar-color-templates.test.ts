@@ -58,12 +58,21 @@ async function mount(
     title: ACCENT,
     days_to_show: view === 'month' ? 42 : 3,
     accent_color: FALLBACK,
-    entities: [
+    // The calendar's own icon label beside no avatar, as a profile writes it: an older card's
+    // lone icon label would become the profile's avatar instead (backlog item 845).
+    config_version: 7,
+    profiles: [
       {
-        entity: 'calendar.bins',
-        label: 'mdi:delete',
-        accent_color: ACCENT,
-        label_icon_color: ICON,
+        id: 'bins',
+        calendars: [
+          {
+            entity: 'calendar.bins',
+            label: 'mdi:delete',
+            color: ACCENT,
+            label_icon_color: ICON,
+            show_avatar: false,
+          },
+        ],
       },
     ],
   });

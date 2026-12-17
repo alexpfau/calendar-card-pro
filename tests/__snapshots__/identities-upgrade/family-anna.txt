@@ -167,14 +167,8 @@
     {
       "entity": "calendar.family",
       "accent": "#8d6e63",
-      "marks": [
-        [
-          "mdi:home",
-          null,
-          null
-        ]
-      ],
-      "avatar": null,
+      "marks": [],
+      "avatar": "icon mdi:home #8d6e63",
       "lane": "Home",
       "size": null,
       "scale": null
@@ -208,13 +202,8 @@
       "id": "todo.household",
       "name": "Household",
       "color": "#8d6e63",
-      "label": {
-        "members": {
-          "label": "mdi:home"
-        },
-        "entity": "todo.household"
-      },
-      "avatar": null
+      "label": null,
+      "avatar": "icon mdi:home #8d6e63"
     }
   ]
 }

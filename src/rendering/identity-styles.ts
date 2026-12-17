@@ -117,6 +117,38 @@ export const identityStyles: CSSResult = css`
     line-height: 1;
   }
 
+  /* Initials on a chip, which is tinted in the profile's color, would sit on a disc of nearly the
+     same tint. The disc takes a fixed tone of the color instead, deep on a light card and pale on a
+     dark one, and the letters the color itself where it stands far enough from that disc, else
+     the color moved toward the other side, its chroma capped there so a vivid color clipped into
+     sRGB keeps its lightness. Measured on all 19 of Home Assistant's colors and odd ones (pale
+     yellow, navy, near-black, a theme token): at least APCA Lc 69 and 5.8:1. Browsers without
+     relative colors keep the tinted disc, and forced colors their own. */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    @media (forced-colors: none) {
+      .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials,
+      .legend-chip-face:not(.legend-only-mark)
+        > .ccp-avatar.ccp-avatar-picture[data-avatar-failed] {
+        --ccp-chip-dark: var(--calendar-card-avatar-dark, 0);
+        background: oklch(
+          from var(--ccp-avatar-color)
+            calc(0.3 * (1 - var(--ccp-chip-dark)) + 0.94 * var(--ccp-chip-dark))
+            calc(min(c, 0.1) * (1 - var(--ccp-chip-dark)) + min(c, 0.08) * var(--ccp-chip-dark)) h
+        );
+        color: oklch(
+          from var(--ccp-avatar-color)
+            calc(max(l, 0.86) * (1 - var(--ccp-chip-dark)) + min(l, 0.44) * var(--ccp-chip-dark))
+            calc(
+              min(c, 0.1 + clamp(0, (l - 0.86) * 100000, 1)) * (1 - var(--ccp-chip-dark)) +
+                min(c, 0.14 + clamp(0, (0.44 - l) * 100000, 1)) * var(--ccp-chip-dark)
+            )
+            h
+        );
+      }
+    }
+  }
+
   .large-controls .legend-chip.faced {
     padding-inline-start: 4px;
   }

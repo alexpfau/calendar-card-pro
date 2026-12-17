@@ -117,6 +117,30 @@ describe('renderAvatar', () => {
     return host.firstElementChild as HTMLElement;
   };
 
+  it('holds one copy of each picture for the page’s life, whatever draws it again', () => {
+    // Backlog item 850: a view's new <img> elements find the picture held, decoded.
+    const made: string[] = [];
+    const Real = globalThis.Image;
+    const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function (this: unknown) {
+      const image = new Real();
+      Object.defineProperty(image, 'src', {
+        set: (value: string) => made.push(value),
+        get: () => '',
+      });
+      return image;
+    } as unknown as typeof Image);
+    try {
+      const anna = { kind: 'picture' as const, src: '/held/anna.png', letters: 'A' };
+      draw({ shape: anna, color: 'red', name: 'Anna' });
+      draw({ shape: anna, color: 'red', name: 'Anna' }, true);
+      draw({ shape: { ...anna, src: '/held/ben.png' }, color: 'blue', name: 'Ben' });
+      draw({ shape: { kind: 'initials', letters: 'L' }, color: 'red', name: 'Leo' });
+      expect(made).toEqual(['/held/anna.png', '/held/ben.png']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('draws one round box, hidden from assistive technology, in the profile’s color', () => {
     const avatar = draw({ shape: { kind: 'initials', letters: 'AW' }, color: 'red', name: 'A' });
     expect(avatar.className).toBe('ccp-avatar ccp-avatar-initials ccp-avatar-pair');
