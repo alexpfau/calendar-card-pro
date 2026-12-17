@@ -440,8 +440,10 @@ chips and the filter button do nothing.
 
 **Only** shows one profile's calendars and to-dos and hides everything else, so on a shared wall
 tablet each worker sees what is theirs in one press, and the next one switches in one more. It is
-chosen in the calendar filter's menu on a card with [to-do lists](/features/todos) and two or more
-[profiles](/features/people), and needs no option of its own:
+chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
+[to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
+its own. A card of plain lists alone, each profile one list and nothing else, draws no filter and so
+no Only:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -482,7 +484,7 @@ toolbar:
   such as Shifts, and the to-dos nobody took on other lists. A to-do on Maya's list given to Ben
   is under Only Ben, not Only Maya.
 - **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
-- **A profile that holds one list** is shown in the menu as that list, by the list's name: **Only**
+- **A profile that holds one list and nothing else** is shown in the menu as that list, by the list's name: **Only**
   on the café's row shows the café's to-dos nobody took, and any given to the café itself.
 - **With `todos → assignees: false`**, Only shows a profile's own calendars and lists, whatever
   their to-dos' notes say, and **Not assigned** is not offered.

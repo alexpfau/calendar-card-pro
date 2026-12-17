@@ -114,7 +114,7 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 :::
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 What It Adds

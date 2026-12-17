@@ -52,8 +52,8 @@ profiles:
   `time_24h` sets, with two-digit hours where the layout on screen has
   [`time_two_digit_hours`](/features/event-content#time-location-information) on. A to-do at 8:00
   reads **8:00** on its day, in the sidebar, in the To-dos view and in its details alike.
-- In the [visual editor](/features/editor#to-do-lists), a profile's **Add Here** puts a list under
-  it, and each list's page sets its name, color, avatar, label, text size and calendar days.
+- In the [visual editor](/features/editor#to-do-lists), a profile's **Add a calendar or list** puts a
+  list under it, and each list's page sets its name, color, avatar, label, text size and calendar days.
 
 ::: details Home Assistant Versions
 To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 a list
@@ -106,7 +106,7 @@ profiles:
   `show_avatar: false` leaves it out for this list alone, and never hides an assignee's face.
 - `label` takes what a calendar's does: text, a tag, an emoji, an icon such as `mdi:broom`, a
   picture's address, or a list of those, each drawn in turn. `home-assistant` follows the icon Home
-  Assistant holds for the profile's first calendar, or for the list in a profile with none.
+  Assistant holds for the profile's first calendar, else for its first list.
 - A profile that is one list alone, with no calendar, avatar or person of its own and the list's
   name, draws no avatar before it, since its initials would only repeat the list's name.
 - Avatar and label stand in the dot's place in the [sidebar](#the-sidebar)'s headers, on the
@@ -641,10 +641,11 @@ profiles:
 ```
 
 - **One header.** It shows the profile's avatar and name, and opens the profile in the
-  [To-dos view](#the-to-dos-view). Its counts add up its lists', **12+** while one of them is
+  [To-dos view](#the-to-dos-view) where the card offers one. Its counts add up its lists', **12+** while one of them is
   still loading or failed.
-- **One +.** It asks **Which list?**, offering the profile's lists alone, each with its avatar and
-  label, and **Add** waits until one is picked.
+- **One +.** It asks **Which list?**, offering those of the profile's lists that take new to-dos,
+  each with its avatar and label, and **Add** waits until one is picked. Where only one takes them,
+  - opens on it, and where none does, the header draws no +.
 - **One queue.** Dated rows come first, by due, overdue first and oldest first, a date before a
   time. Then each list's undated rows follow in the list's own order, list after list. Each list
   keeps `sidebar_min_rows` of its own rows in view, and **+N more** opens one panel with all the
@@ -1326,8 +1327,9 @@ todos:
 - A list that keeps no notes takes neither. Moving a to-do to one says so before **Save**: **Its
   assignee and priority won't carry over to Groceries.** A move between two lists that keep notes
   carries them.
-- A profile's `id` is what the line names, so renaming a profile in YAML that writes no `id` of its
-  own unassigns its to-dos; see [Adding a Profile](/features/people#adding-a-profile).
+- A profile's `id` is what the line names, so renaming or reordering profiles in YAML that write no
+  `id` of their own can move their to-dos to another profile, or to nobody; see
+  [Adding a Profile](/features/people#adding-a-profile).
 
 Where a to-do lives stays its list's to say; who does it is shown as round faces, each the
 assignee's avatar, up to three and then "+N":
@@ -1353,7 +1355,7 @@ writes that profile's `id` in its place only when someone changes the to-do's **
 
 ::: details When Another App Edits the Notes
 A line of notes added below it in another app is fine: the card reads the last line in that shape
-wherever it stands, and writes it back at the end. Deleting the line there unassigns the to-do and
+wherever it stands, unless that line names a priority the card does not know and an earlier one does, and writes it back at the end. Deleting the line there unassigns the to-do and
 clears its priority. Where the part an edit changes was changed elsewhere in the meantime, the card
 stops rather than overwrite it, and says it was not saved. A change that would make the
 notes longer than the list's integration keeps, 8,192 characters for Google Tasks, is not sent.

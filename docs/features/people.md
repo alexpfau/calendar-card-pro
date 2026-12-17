@@ -78,10 +78,12 @@ profiles:
   and `_`; without a `name`, from its first calendar's or list's entity ID (`calendar.anna_work`
   gives `anna_work`); with neither, `profile`. One that is taken gets `_2`, `_3` and so on, in
   profile order. Written ids are kept first, and a repeated one goes to the profile listed first.
-- So a profile without a written `id` changes its id when its `name` changes in YAML, when its
-  first calendar or list changes while it has no `name`, or when two profiles that would take the
-  same id swap places. To-dos assigned to it are then no longer assigned to anyone. Saving the
-  card from the visual editor writes every id, so they stop moving.
+- So a profile without a written `id` changes its id when its `name` changes in YAML to one that
+  folds differently, when its first calendar or list changes while it has no `name`, or when two
+  profiles that would take the same id swap places. To-dos assigned to it then follow whichever
+  profile holds the old id now, or nobody, and so does a `lane` naming it. Write the ids, or save
+  the card once from the visual editor, which writes every id, before rearranging profiles in
+  YAML.
 - Two profiles may share a name in YAML; the visual editor warns before giving one a name another
   already has.
 - A to-do list sits under one profile on a card: one listed under a second profile is left out
@@ -110,7 +112,7 @@ profiles:
 | Option                   | Type   | Default                                 | Description                                                                                                        |
 | ------------------------ | ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `profiles → avatar`      | string | its person's picture, else its initials | A picture's address, an `mdi:` icon, an emoji, one or two letters, a `person.*` entity, `home-assistant` or `none` |
-| `profiles → avatar_size` | string | `1em`                                   | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
+| `profiles → avatar_size` | string | `1.2em`                                 | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
 
 - **Automatic**, with `avatar` left out, is the linked person's picture, else the profile name's
   initials: one letter for one word and two for several, such as **AW** for Anna Work.
@@ -119,16 +121,19 @@ profiles:
   an emoji sits on a disc filled with the profile's color, the icon white or dark, whichever
   reads, the emoji in its own colors. A profile without a color draws a neutral gray disc.
 - **`home-assistant`** draws the icon Home Assistant holds for the profile's first calendar or
-  list, and **`none`** draws no avatar at all.
+  list. **`none`** draws no avatar before titles or on the chip; a lane's header then shows its
+  first calendar's label or the lane's initial, and a to-do assigned to the profile still shows
+  its initial as the assignee's face.
 - **The color** colors the chip, the lane's header and the avatar, and every calendar's accent
   and every list's dot under it that sets no color of its own. A profile without one keeps
   neutral gray on its own chip and avatar, while its calendars keep the card's accent and its
-  lists the lists' palette. A [template](/features/title-templates#dynamic-calendar-colors) or
-  `home-assistant`, for its first calendar's or list's color in Home Assistant, works as on a
-  calendar.
+  lists the lists' palette. A [template](/features/title-templates#dynamic-calendar-colors) works
+  as on a calendar. `home-assistant` gives each calendar under it its own color in Home Assistant,
+  and the chip its first calendar's or list's.
 - **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
   and in Month's Day List and Day Panel. One-line entries, such as Month's wide lines and Grid's
-  banners, draw it at the line's size, and an avatar under 16 pixels draws one letter.
+  banners, draw it at the line's size and with one letter, as does an `avatar_size` written in
+  pixels under `16px`.
 
 ## 🏷️ Avatars Before a Title
 
@@ -182,7 +187,7 @@ profiles:
     calendars:
       - calendar.anna_work
   - name: Chores
-    lane: false # its to-dos stay in each day's row
+    lane: false # its to-dos stay in the sidebar
     todo_lists:
       - todo.chores
 ```
@@ -195,8 +200,9 @@ profiles:
 - **A lane several profiles share**, by naming one profile's `id` or the same free text, shows
   the named profile's avatar, or the free text alone, and each row keeps its own avatar and label,
   so Ben's rows in a shared lane still read as Ben's.
-- **`lane: false`** keeps the profile's to-dos in each day's row; its calendars keep a lane of
-  their own.
+- **`lane: false`** keeps the profile's lists out of the lanes, and its calendars in a lane of
+  their own. While a layout draws lanes, such a list's to-dos are on no day; they stay in the
+  sidebar and the To-dos view. See [In a Profile's Lane](/features/todos#in-a-profiles-lane).
 
 ## 👯 One Calendar in Two Profiles
 
@@ -315,13 +321,18 @@ changes listed below. The visual editor reads it the same way, says so in a line
 with a link here, and writes `profiles:` with `config_version: 7` once you edit and save the card.
 
 - **One chip, one profile.** A calendar's entries, with the lists `link_calendar` tied to it,
-  become one profile. A list linked to nothing becomes a profile of its own, `lane: false`, and
-  so does each v7.2 `identities` entry, with what `belongs_to` put under it. Entries of one
-  calendar that differ in lane, conditions, chip or color split into a profile each.
-- **Labels stay as they drew.** A picture or a `person.*` label every calendar of a profile drew
-  becomes its avatar. An icon or an emoji becomes the avatar too, and stays each calendar's own
-  label with `show_avatar: false`, so events look as before. Text labels stay where they are, and
-  every calendar or list that drew no picture gets `show_avatar: false`.
+  become one profile. A list linked to nothing becomes a profile of its own, outside the lanes
+  unless it named one, and so does each v7.2 `identities` entry, with what `belongs_to` put under
+  it. Entries and lists of one calendar that differ in lane or conditions, or where one has a
+  color and another none, split into a profile each; where entries disagree on a chip switch, the
+  first one written wins. A linked list that kept its own chip while its calendar was left out of
+  the filter becomes a profile of its own, so the chip stays.
+- **Labels stay as they drew.** A single picture address or `person.*` label that every calendar
+  and list of a profile drew alike, at one size, becomes its avatar. An icon or an emoji drawn
+  that way becomes the avatar too, and stays each calendar's own label with `show_avatar: false`,
+  so events look as before. Text labels, labels of several parts and a picture named by a bare
+  file name stay where they are, and every calendar or list that drew no picture gets
+  `show_avatar: false`.
 - **What `link_calendar` gave a list**, its calendar's color, lane and conditions, is its
   profile's now, and the text size it took from the calendar becomes its own `text_scale`.
 - **Ids** come from each profile's first calendar or list (`calendar.anna` gives `anna`). A
@@ -336,33 +347,45 @@ What changes on screen:
 
 - **Chips draw avatars.** Each chip leads with its profile's avatar: a picture, a person's
   picture, an icon or an emoji its calendar drew as a label, else its initials.
+- **Pictures turn round.** A picture label that became the avatar is drawn in a circle, and a
+  `person.*` label for someone without a picture shows their initials where it showed nothing.
 - **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
   to nothing, rather than in the order `todo_lists` gave them.
 - **Shared lanes name their profiles.** Two calendars that shared a lane by name, such as
   `lane: Anna`, become two profiles in that lane. Its header reads the name alone, and each row
   keeps its own label, where before the header took the first calendar's label and its rows
   dropped it.
-- **The filter's button and Only.** A card with to-do lists and two or more profiles, such as
-  calendars beside a shopping list linked to none of them, draws the filter's button and offers
-  Only in its menu, even where its chips all fit. A card of plain lists alone draws no filter, as
-  before.
+- **The filter's button and Only.** A card whose toolbar shows the calendar filter, with to-do
+  lists and two or more profiles, such as calendars beside a shopping list linked to none of
+  them, draws the filter's button and offers Only in its menu, even where its chips all fit. A
+  card of plain lists alone draws no filter, as before.
+- **Assigned to and Priority.** On a card with two or more profiles, which includes two plain
+  lists, to-dos on lists that keep notes offer **Assigned to** and **Priority** in their details,
+  even where the card draws no filter. `todos → assignees: false` turns both off.
+- **Lists of one calendar group.** Two or more lists linked to one calendar are one profile, so
+  they draw as one block in the sidebar and the To-dos view wherever another profile has a list
+  too.
 - **A list's `label: home-assistant`** reads the icon of its profile's first calendar, where a
   linked list read its own.
 - **Rows name their list** in the sidebar's Today and the To-dos view's sections wherever two lists
   meet, after the title, rather than under it.
-- **Full size.** A list's text size no longer follows a size that `overlay:` gives its calendar:
-  the list keeps its own `text_scale` there.
+- **Full size.** `overlay:` is kept as written, and each calendar its `entities` names is read
+  under the first profile holding that calendar: a `lane`, `show_in_legend` or
+  `hidden_by_default` written there is not read, its conditions add to the profile's, and a list
+  no longer follows a size it gives its calendar, keeping its own `text_scale`. A full-size card
+  can therefore draw its lanes, chips or Who Sees It differently.
 - **Notes lines are hidden.** The `CCP-META/1` line in a to-do's notes, which holds its assignees
-  and priority, is hidden on every card, and kept as it is on every edit.
+  and priority, is hidden on every card, and kept as written on every edit that changes neither.
 - **Device choices move once.** Each device's hidden chips, Only, layout and to-do choices carry
-  over to the profiles the first time the card loads there.
+  over to the profiles the first time the card loads there. An Only whose calendar split into
+  several profiles, or on a card that no longer offers Only, starts over showing everyone.
 
 ::: details Which YAML Edits Change an Id
 
 On an older card, a profile's id comes from its first calendar's or list's entity ID, with `_2`
 and so on where one calendar splits into several profiles. Replacing that calendar or list in
 YAML, or reordering the entries one calendar split into, changes the id, and to-dos assigned to
-that profile are no longer assigned. On a card of profiles, the edits that change an id written
+that profile follow whichever profile holds its old id now, or nobody. On a card of profiles, the edits that change an id written
 nowhere are under [Ids, Names & Lists Listed Twice](#adding-a-profile). Saving from the visual
 editor writes every id once, so they stop moving.
 
@@ -370,8 +393,9 @@ editor writes every id once, so they stop moving.
 
 ::: details Going Back to an Earlier Version
 
-A card saved in this format is not read by earlier versions: v7.1 shows a notice to update the
-card, and v7.0 and older draw an empty card. Update rather than going back; see
+A card saved in this format is not read by earlier versions: v7.1 shows a notice to update
+Calendar Card Pro, and v7.0.0 and older show their error for a calendar that is not found. Update
+rather than going back; see
 [Upgrading & Going Back](/guide/upgrading).
 
 :::

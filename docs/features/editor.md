@@ -724,7 +724,7 @@ At its foot, **Remove Anna** removes the profile and what it holds, as a line ab
 **Removes Anna and 2 calendars from this card. Nothing is deleted in Home Assistant.** **Move Them
 First** beside it opens [Move & Copy](#move-copy) with her calendars and lists chosen.
 
-- **Name** left empty takes its first calendar's name. A name another profile goes by is kept, with
+- **Name** left empty takes its Home Assistant person's name, else its first calendar's or list's. A name another profile goes by is kept, with
   **Ben already goes by this name on the card.** under it.
 - **Avatar** and **Color** are explained under [Name, Color & Avatar](/features/people#name-color-avatar).
   **Picture Size** appears for **Picture** and **A Person’s Picture**.
@@ -760,8 +760,8 @@ step, and that step is one undo step.
 
 A move's review says what each calendar or list takes from its new profile, as in **Chores will use
 Ben’s color and lane.**, and what changes for **Who Sees It**. Where other conditions decide who
-sees the moved events, **Move** waits for **I understand other people may see these events.** to be
-checked. The review also names, for a list, which of its to-dos count as the new profile's under
+sees events that had conditions of their own, **Move** waits for **I understand other people may
+see these events.** to be checked. The review also names, for a list, which of its to-dos count as the new profile's under
 **Only**; for a calendar under several profiles, which profile's color an event they share now
 takes; and a profile the move leaves empty.
 
@@ -794,8 +794,11 @@ one.**, with **What Changed**, which opens
 
 - **Opening writes nothing.** Your first change sends the card in the new format, with every
   calendar and list under `profiles:` and `config_version: 7`, and Home Assistant's **Save** keeps
-  it. **Cancel**, or closing without a change, leaves the YAML as it was.
-- **Undo all the way back** sends the card exactly as it opened, in its older format.
+  it. **Cancel**, or closing without a change, leaves the YAML as it was. A card that also needs
+  the [layout format](#adopting-the-layout-format) or the weather upgrade is sent in the new format
+  as it opens; **Cancel** still leaves its YAML as it was.
+- **Undo all the way back** sends the card exactly as it opened, in its older format, unless the
+  card was upgraded as it opened.
 - **What the upgrade leaves out is named.** An entry that drew nothing on the card, such as one
   naming no calendar, is listed in a second line, **Saving leaves out what drew nothing on this
   card: …**, so you can copy it out of the YAML first.
@@ -971,7 +974,8 @@ It opens with **From Anna**, as a calendar's page does, and **Back** goes to her
   label.
 - **Text Scale** sizes its to-dos on calendar days; 1 is the day's own size.
 - **Label Type** picks the label's shape, and the fields after it follow it, as on a calendar's
-  page: **Icon Source** with **Follow Home Assistant** takes the list's own icon.
+  page: **Icon Source** with **Follow Home Assistant** takes the icon of the profile's first
+  calendar, else its first list.
 - **Show on Calendar Days** on a layout that draws lanes needs a lane, which is the profile's
   **Lane**; where the profile has none, the line under it says so.
 - **Remove**, in the page's ⋮ or at its foot, asks nothing; **Undo** on the line it leaves puts the

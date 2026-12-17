@@ -88,7 +88,7 @@ profiles:
 Grid leaves locations off its blocks by default; the popover a tap opens shows them.
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give each profile its own with **Avatar** on its page, a person's picture, letters, an icon or an emoji. A calendar's own label, from **Label Type** on its page under **Name & Look**, follows the avatar, and **Show Avatar** there leaves the avatar out, as the Family calendar does. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give each profile its own with **Avatar** on its page, a person's picture, letters, an icon or an emoji. A calendar's own label, from **Label Type** on its page under **Name & Look**, follows the avatar, and **Show Avatar** there leaves the avatar out, as the Family calendar does. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 What It Adds

@@ -130,7 +130,7 @@ profiles:
 ```
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Each profile gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Each profile gets a lane of its own; **Lane** with **Share a Lane** puts a profile in another's, headed by that profile. A lane named by text, as Home is here, is written in YAML. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 Across Different Screens

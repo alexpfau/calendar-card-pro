@@ -17,20 +17,24 @@ listed under [Older Configurations](/features/people#older-configurations).
 
 Open an older card in the visual editor and a line on its overview says the card is written in an
 older format, with **What Changed** linking to those changes. The card is upgraded on your first
-edit, and saving writes `profiles:` with `config_version: 7`. Until you save, nothing is written;
-Undo back to where you started gives the card back exactly as it opened.
+edit, and saving writes `profiles:` with `config_version: 7`. Nothing is stored until you press
+**Save**, and Undo back to where you started gives the card back as it opened. A card that also
+needs the editor's [layout](/features/editor#adopting-the-layout-format) or weather upgrade is
+upgraded as it opens, so for that one the way back is the copy described below.
 
 ### Update Rather Than Going Back
 
 A card saved with `config_version: 7` is read only by v7.2 and later. v7.1 draws a notice in its
 place, saying the card was saved with a newer version and asking you to update Calendar Card Pro,
-and v7.0.0 and earlier draw an empty card, because neither reads `profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
+and v7.0.0 and earlier show their error for a calendar that is not found, because neither reads
+`profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
 rather than installing an earlier version.
 
-To keep a way back, copy the card's YAML before you first save it in the editor, from the
-card dialog's **Show code editor**. Pasting that YAML back into an earlier version restores the card as
-it was. A card never saved by the v7.2 editor keeps its old YAML and goes back as any other card
-does; see [Going Back to v6.2](#going-back-to-v62) for how to install another version.
+To keep a way back, copy the card's YAML before you open it in the visual editor, from the card
+dialog's **Show code editor**. Pasting that YAML back into an earlier version restores the card as
+it was; each device's hidden chips and Only, which moved to the profiles once, start over. A card
+never saved by the v7.2 editor keeps its old YAML and goes back as any other card does; see
+[Going Back to v6.2](#going-back-to-v62) for how to install another version.
 
 ## 🚀 Upgrading From v6.2 to v7
 
