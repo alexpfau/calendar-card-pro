@@ -297,9 +297,12 @@ describe('Pick From Preview part map', () => {
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
       '.card-toolbar ⊃ input.toolbar-date-input',
+      // Only's control beside the chips and its words: the toolbar's (backlog item 821).
+      '.card-toolbar ⊃ span.legend-only-word.unseen',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',
+      '.card-toolbar ⊃ svg.legend-only-chevron',
       '.card-toolbar ⊃ svg.toolbar-button-icon',
       '.card-toolbar ⊃ svg.toolbar-button-icon.date-navigation-direction',
       '.card-toolbar ⊃ svg.toolbar-month-icon',
@@ -330,14 +333,19 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
-      '.legend-chip ⊃ span.legend-chip-label',
+      // Every chip is a profile's, which opens the profile (backlog item 821).
+      '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
       // The filter's menu: its two buttons, each calendar's row, and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
-      '.legend-menu ⊃ input.legend-menu-check',
-      '.legend-menu ⊃ span.legend-menu-label',
+      '.legend-menu ⊃ button.legend-menu-only',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
+      '.legend-menu ⊃ span.legend-only-heading',
+      '.legend-menu ⊃ span.legend-only-name',
+      '.legend-menu ⊃ span.legend-only-status',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

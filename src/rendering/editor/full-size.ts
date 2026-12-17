@@ -9,6 +9,7 @@
  * are `audit.ts` › `fullSizeLines`, since Stored Settings already walks a card-shaped block.
  */
 
+import { toNested } from './profiles';
 import { DEFAULT_CONFIG, mergeConfig, toValidNumber } from '../../config/config';
 import { overlayConfig, overlayView, pressActionReaches } from '../../config/overlay';
 import { fullSizeReachable, resolveTodoSetup } from '../../config/todo-config';
@@ -216,7 +217,9 @@ export const fullSizePreview = memoizeLast(
     readonly start?: 'todos';
   } => ({
     view: overlayView(raw as Pick<Types.Config, 'overlay'>),
-    ...withOpenersTodos(raw, overlayConfig(raw)),
+    // The card reads its calendars from `profiles:` nested, as the YAML holds them, and leaves
+    // flat entries beside them out: the editor's working form is nested first (backlog item 821).
+    ...withOpenersTodos(raw, overlayConfig(toNested(raw))),
   }),
 );
 

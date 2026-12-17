@@ -170,6 +170,22 @@ export function todoListOf(element: Element): string | undefined {
   return element.closest<HTMLElement>('.todo-list[data-calendar]')?.dataset.calendar;
 }
 
+/**
+ * The profile a picked part names, as the card names it: a chip or a row of Calendar Filter by
+ * its `data-calendar`, a lane by its `data-lane`, a sidebar block by its `data-block-key`, each
+ * `profile:<id>`.
+ *
+ * @param element - The part
+ * @returns The profile's id, or `undefined`
+ */
+export function profileOf(element: Element): string | undefined {
+  const named =
+    element.closest<HTMLElement>('[data-calendar^="profile:"]')?.dataset.calendar ??
+    element.closest<HTMLElement>('[data-lane^="profile:"]')?.dataset.lane ??
+    element.closest<HTMLElement>('[data-block-key^="profile:"]')?.dataset.blockKey;
+  return named?.slice('profile:'.length);
+}
+
 /** What the picker asks of the editor. */
 export interface PickerHooks {
   /** The words on the outline: "Events › Location · Click to Edit". */

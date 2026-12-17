@@ -2714,6 +2714,12 @@ export class CalendarCardProEditor extends LitElement {
   private _pickName(part: PickView.PickedPart): string {
     const ctx = this._ctx;
     const target = this._pickTarget(part);
+    if ('profile' in target) {
+      const profile = this._profileList().find(
+        (each) => each.id === PickView.profileOf(part.element),
+      );
+      return profile === undefined ? '' : this._profileName(profile);
+    }
     if ('calendar' in target) {
       return this._calendarName(part.element.getAttribute('data-calendar') ?? '');
     }
@@ -2749,6 +2755,17 @@ export class CalendarCardProEditor extends LitElement {
     let route: Navigation.Route;
     let heading: string | undefined;
     let field: FieldId | undefined;
+    if ('profile' in target) {
+      const id = PickView.profileOf(part.element);
+      if (id === undefined || !this._profileList().some((each) => each.id === id)) return;
+      this._open({ kind: 'profile', id }, 'pick');
+      void this.updateComplete.then(() => {
+        const heading = this.renderRoot.querySelector<HTMLElement>('.profile-page .page-title');
+        heading?.focus({ preventScroll: true });
+        this._say(this._string(ctx, 'search.showing', { label }));
+      });
+      return;
+    }
     if ('calendar' in target) {
       const entries = this._config?.entities ?? [];
       const calendar = part.element.getAttribute('data-calendar');
