@@ -170,6 +170,11 @@ export function shortDate(day: Date, language: string, now: number): string {
  * @returns The word
  */
 export function relativeDay(language: string, days: -1 | 0 | 1): string {
+  return upperFirst(relativeWord(language, days), language);
+}
+
+/** "today", "yesterday" or "tomorrow" in the language's own case, as it reads inside a sentence. */
+function relativeWord(language: string, days: -1 | 0 | 1): string {
   let made = relatives.get(language);
   if (!made) {
     try {
@@ -179,7 +184,7 @@ export function relativeDay(language: string, days: -1 | 0 | 1): string {
     }
     relatives.set(language, made);
   }
-  return upperFirst(made.format(days, 'day'), language);
+  return made.format(days, 'day');
 }
 
 /**
@@ -408,6 +413,25 @@ export function dueLong(due: Due, clock: Clock): string {
 export function completedText(at: number, clock: Clock): string {
   const day = new Date(at);
   return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(calendarDay(day))}${clock.separator}${timeText(at, clock)}`;
+}
+
+/**
+ * When a to-do was completed, as the line under its details' title says it: "today, 9:12" or
+ * "yesterday, 18:40" in the language's own words and case, else the day as `completedText`
+ * writes it, "Wed, Nov 25, 08:04".
+ *
+ * @param at - Epoch milliseconds
+ * @param clock - The card's language, hour cycle and moment
+ * @returns The words
+ */
+export function completedWhen(at: number, clock: Clock): string {
+  const key = dayKey(new Date(at));
+  const today = new Date(clock.now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12);
+  const days = key === dayKey(today) ? 0 : key === dayKey(yesterday) ? -1 : undefined;
+  return days === undefined
+    ? completedText(at, clock)
+    : `${relativeWord(clock.language, days)}${clock.separator}${timeText(at, clock)}`;
 }
 
 /**

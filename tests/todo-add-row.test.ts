@@ -1973,16 +1973,20 @@ describe('the (i)', () => {
     );
   });
 
-  it('draws Add in the theme’s primary color, its text black or white as reads better on it', () => {
+  it('draws Add in the theme’s primary color, its text the theme’s text on it, else black or white', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
     // The fill is the primary itself, with no shade of the card's own (backlog item 562).
     expect(sheet).toContain(
       '.todo-add-send { padding-inline: 16px; background: var(--primary-color); color: var(--todo-add-on); }',
     );
     expect(sheet).not.toContain('--todo-add-fill');
-    // White, then black or white from the primary's luminance, then contrast-color(), each tier
-    // where the browser has it; the relative colors behind the crash guard (#731, #742).
-    expect(sheet).toContain('--todo-add-on: #fff; --todo-add-away: #000;');
+    // The theme's text on its primary, as Home Assistant's buttons draw it. Where the theme sets
+    // none: white, then black or white from the primary's luminance, then contrast-color(), each
+    // tier where the browser has it; the relative colors behind the crash guard (#731, #742). The
+    // wash is the opposite of whichever text was taken.
+    expect(sheet).toContain(
+      '--todo-add-contrast: #fff; --todo-add-on: var(--text-primary-color, var(--todo-add-contrast)); --todo-add-away: #000;',
+    );
     const relative = sheet.indexOf(
       '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
     );
@@ -1990,10 +1994,10 @@ describe('the (i)', () => {
     expect(relative).toBeGreaterThan(-1);
     expect(contrast).toBeGreaterThan(relative);
     expect(sheet.slice(relative, contrast)).toContain(
-      '--todo-add-on: color( from var(--primary-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) );',
+      '--todo-add-contrast: color( from var(--primary-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) ); --todo-add-away: color( from var(--todo-add-on) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) );',
     );
     expect(sheet.slice(contrast)).toContain(
-      '--todo-add-on: contrast-color(var(--primary-color)); --todo-add-away: contrast-color(var(--todo-add-on));',
+      '--todo-add-contrast: contrast-color(var(--primary-color)); --todo-add-away: contrast-color(var(--todo-add-on));',
     );
     // A pointer over it and a press lay the color away from its text over the fill.
     expect(sheet).toContain(

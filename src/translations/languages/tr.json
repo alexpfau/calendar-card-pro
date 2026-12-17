@@ -29,6 +29,8 @@
   "error": "Hata: Takvim içeriği bulunamadı veya yanlış yapılandırılmış",
   "loadFailed": "Yüklenemedi:",
   "newEvent": "Yeni etkinlik",
+  "eventTitle": "Başlık",
+  "eventNotes": "Notlar",
   "movedTo": "Yeni saat: {time}",
   "undo": "Geri al",
   "filterTotal": "Takvim filtresi, {count} takvim",

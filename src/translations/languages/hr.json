@@ -29,6 +29,8 @@
   "error": "Greška: Kalendar entitet nije pronađen ili je neispravno postavljen",
   "loadFailed": "Učitavanje nije uspjelo:",
   "newEvent": "Novi događaj",
+  "eventTitle": "Naslov",
+  "eventNotes": "Bilješke",
   "movedTo": "Premješteno na {time}",
   "undo": "Poništi",
   "filterTotal": "Filtar kalendara, kalendari: {count}",

@@ -1305,6 +1305,114 @@ describe('a new event', () => {
   });
 });
 
+describe('its fields, in a to-do’s order', () => {
+  const fresh: Partial<PopoverParams> = {
+    mode: 'new',
+    entry: undefined,
+    display: undefined,
+    times: {
+      allDay: false,
+      start: new Date('2026-11-04T09:00:00Z'),
+      end: new Date('2026-11-04T10:00:00Z'),
+    },
+    canDelete: false,
+    calendars: [BEN, ANNA],
+  };
+  /** The panel's rows and the title tile's parts, each named by its tag and first two classes. */
+  const layout = (root: ShadowRoot) => {
+    const name = (el: Element) =>
+      [el.tagName.toLowerCase(), ...Array.from(el.classList).slice(0, 2)].join('.');
+    return {
+      rows: Array.from(root.querySelector('.panel')!.children)
+        .filter((el) => el.matches('.group, .cell'))
+        .map(name),
+      tile: Array.from(root.querySelector('.group > .stack > .joined')!.children).map(name),
+    };
+  };
+
+  it('draws the title and the notes in one tile, then the time, the calendar and the location', async () => {
+    const { root } = await open({ calendars: [BEN, ANNA] });
+    expect(layout(root)).toEqual({
+      rows: ['div.group', 'button.cell.time', 'label.cell.calendar', 'div.cell.with-pin'],
+      tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
+    });
+    // A new event's form is the same, its notes still empty.
+    document.body.innerHTML = '';
+    const added = await open(fresh);
+    expect(layout(added.root)).toEqual({
+      rows: ['div.group', 'button.cell.time', 'label.cell.calendar', 'div.cell.with-pin'],
+      tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
+    });
+  });
+
+  it('leaves the title alone in its tile where there are no notes to show', async () => {
+    const { root } = await open({
+      canEdit: false,
+      canDelete: false,
+      entry: { ...SWIM, description: '' },
+      display: { title: 'Swim', location: SWIM.location, description: '' },
+    });
+    expect(layout(root).tile).toEqual(['div.cell.title']);
+  });
+
+  it('names its title and notes Title and Notes in the card’s language, not Home Assistant’s', async () => {
+    const strings = {
+      'ui.components.calendar.event.summary': 'Zusammenfassung',
+      'ui.components.calendar.event.description': 'Beschreibung',
+    };
+    const english = await open(fresh, { strings });
+    const title = english.root.querySelector('textarea.title')!;
+    expect([title.getAttribute('placeholder'), title.getAttribute('aria-label')]).toEqual([
+      'Title',
+      'Title',
+    ]);
+    expect(english.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notes');
+    expect(
+      english.root.querySelector('.cell.notes button.reveal')!.getAttribute('aria-label'),
+    ).toBe('Edit: Notes');
+    document.body.innerHTML = '';
+    const german = await open({ ...fresh, language: 'de' }, { strings });
+    expect(german.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe('Titel');
+    expect(german.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notizen');
+  });
+
+  it('says how it repeats under the time, and nothing under one that does not repeat', async () => {
+    const once = await open({});
+    expect(once.root.querySelector('button.cell.time .sub')).toBeNull();
+    document.body.innerHTML = '';
+    const weekly = await open({ entry: WEEKLY });
+    expect(weekly.root.querySelector('button.cell.time .sub')!.textContent!.trim()).not.toBe('');
+  });
+
+  it('insets a tentative event’s badge in its tile on the side its words start, in either direction', async () => {
+    const { root } = await open({
+      canEdit: false,
+      canDelete: false,
+      entry: { ...SWIM, status: 'tentative' },
+    });
+    expect(root.querySelector('.joined > .badge')).not.toBeNull();
+    const badge = declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    )
+      .filter((d) => d.selectors.join() === '.joined > .badge')
+      .map((d) => `${d.property}: ${d.value}`);
+    expect(badge).toEqual(['margin-block: 0 10px', 'margin-inline: 14px 0']);
+  });
+
+  it('folds the open time editor from its range, which points up and saves nothing', async () => {
+    const { root, press, writes } = await open({});
+    await press(root.querySelector('button.cell.time')!);
+    const fold = root.querySelector<HTMLButtonElement>('.cell.time.open button.done')!;
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(fold.querySelector('svg.field-end')).not.toBeNull();
+    await press(fold);
+    expect(root.querySelector('.cell.time.open')).toBeNull();
+    expect(root.querySelector('button.cell.time')!.getAttribute('aria-expanded')).toBe('false');
+    expect(writes()).toEqual([]);
+  });
+});
+
 describe('links', () => {
   const description =
     'Plan: https://swim.example.com/plan and <a href="javascript:alert(1)">this</a>';
@@ -1581,7 +1689,11 @@ describe('a panel taller than the screen', () => {
         { states: POOL_ZONE },
       );
       await vi.waitFor(() => expect(root.querySelector('.map')).not.toBeNull());
-      const rows = () => Array.from(root.querySelector('.panel')!.children);
+      // The notes share the title's tile, so its children are rows of the panel's as well.
+      const rows = () => [
+        ...Array.from(root.querySelector('.panel')!.children),
+        ...Array.from(root.querySelector('.joined')!.children),
+      ];
       const shrinking = () =>
         rows()
           .filter((row) => getComputedStyle(row).flexShrink !== '0')
@@ -1980,7 +2092,7 @@ describe('the keyboard', () => {
     const notes = root.querySelector('.notes')!;
     expect(notes.getAttribute('role')).toBeNull();
     const edit = notes.querySelector<HTMLButtonElement>('button.reveal')!;
-    expect(edit.getAttribute('aria-label')).toBe('Edit: Description');
+    expect(edit.getAttribute('aria-label')).toBe('Edit: Notes');
     edit.click();
     await el.updateComplete;
     expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe('Bring goggles');
@@ -3640,6 +3752,7 @@ describe('the words that step back', () => {
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
       '.key | var(--dim-text)',
+      'button.done | var(--dim-text)',
       '.btn.words.cancel | var(--dim-text)',
     ]);
     expect(last('.grabber::after', 'background')).toBe('var(--dim)');

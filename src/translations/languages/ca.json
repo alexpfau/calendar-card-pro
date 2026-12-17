@@ -37,6 +37,8 @@
   "error": "Error: No s'ha trobat l'entitat del calendari o aquesta està mal configurada",
   "loadFailed": "No s'ha pogut carregar:",
   "newEvent": "Esdeveniment nou",
+  "eventTitle": "Títol",
+  "eventNotes": "Notes",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",
   "filterTotal": "Filtre de calendaris, {count} calendaris",

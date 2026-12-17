@@ -29,6 +29,8 @@
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
   "loadFailed": "Nem sikerült betölteni:",
   "newEvent": "Új esemény",
+  "eventTitle": "Cím",
+  "eventNotes": "Jegyzetek",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",
   "filterTotal": "Naptárszűrő, {count} naptár",

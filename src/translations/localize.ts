@@ -6,8 +6,16 @@ import { DEFAULT_LANGUAGE } from './language-codes';
 import enTranslations from './languages/en.json';
 import * as Types from '../config/types';
 
-/** Includes the notice drawn before the card starts; the to-do kit uses `Types.Translations`. */
-export type CardTranslations = Types.Translations & { futureConfig: string };
+/**
+ * Includes the notice drawn before the card starts, and the event popover's names for its title
+ * and notes fields, where Home Assistant's dialog says Summary and Description. The to-do kit uses
+ * `Types.Translations`, so neither reaches its contract.
+ */
+export type CardTranslations = Types.Translations & {
+  futureConfig: string;
+  eventTitle: string;
+  eventNotes: string;
+};
 
 /**
  * The card's strings in each language it holds right now, by lowercase language code.

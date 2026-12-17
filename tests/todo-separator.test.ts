@@ -12,7 +12,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { useCardTime } from '../src/todos/card-time';
 import { dueState, parseDue } from '../src/todos/due';
 import { useIntlLocales } from '../src/todos/intl-locales';
-import { type Clock, completedText, dueLong, dueText, shortDue } from '../src/todos/text';
+import {
+  type Clock,
+  completedText,
+  completedWhen,
+  dueLong,
+  dueText,
+  shortDue,
+} from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
 import { getTranslations } from '../src/translations/localize';
 import { formatTime, isolateClockReadings } from '../src/utils/format';
@@ -76,5 +83,26 @@ describe('a to-do’s day and time', () => {
     expect(dueText(overdue, dueState(overdue, true, NOW), clock, WORDS)).toBe('OVERDUE, Mon 9');
     const tomorrow = parseDue('2026-11-12T16:30:00');
     expect(dueText(tomorrow, dueState(tomorrow, true, NOW), clock, WORDS)).toBe('Tomorrow, 16:30');
+  });
+});
+
+describe('when a to-do was completed, under its details’ title', () => {
+  const at = (day: number, hour: number, minute: number) =>
+    new Date(2026, 10, day, hour, minute).getTime();
+
+  it('says today or yesterday in the sentence’s own case, else the day', () => {
+    const english = clockOf('en');
+    expect(completedWhen(at(11, 9, 12), english)).toBe('today, 9:12');
+    expect(completedWhen(at(10, 18, 40), english)).toBe('yesterday, 18:40');
+    expect(completedWhen(at(9, 8, 4), english)).toBe(completedText(at(9, 8, 4), english));
+    // The day before yesterday is a day like any other, not "2 days ago".
+    expect(completedWhen(at(9, 8, 4), english)).toMatch(/^Mon, Nov 9, 8:04$/);
+    const german = clockOf('de');
+    expect(completedWhen(at(11, 9, 12), german)).toBe('heute, 9:12');
+    expect(completedWhen(at(10, 18, 40), german)).toBe('gestern, 18:40');
+  });
+
+  it.each(SEPARATORS)('joins the word and the time in %s by %j', (language, separator) => {
+    expect(completedWhen(at(11, 9, 12), clockOf(language)).endsWith(`${separator}9:12`)).toBe(true);
   });
 });

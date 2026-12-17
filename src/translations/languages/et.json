@@ -50,6 +50,8 @@
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
   "loadFailed": "Laadimine ebaõnnestus:",
   "newEvent": "Uus sündmus",
+  "eventTitle": "Pealkiri",
+  "eventNotes": "Märkmed",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",
   "filterTotal": "Kalendrite filter, {count} kalendrit",
