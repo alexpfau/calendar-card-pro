@@ -1376,7 +1376,22 @@ describe('the list fitted to its room', () => {
     ]);
     // An add button's ring, drawn 2px inside its box, and its wash keep 4px off the day's name
     // (backlog item 532), from room of its own: the content clips a box reaching past the weeks.
-    expect(rule('.month-day-list-header.day-add-button')).toEqual(['padding-inline: 6px']);
+    // The wash is a layer of its own, positioned and isolated behind the name, that stops 4px
+    // short of the first row instead of touching it, nothing moving for it (backlog item 854).
+    expect(rule('.month-day-list-header.day-add-button')).toEqual([
+      'padding-inline: 6px',
+      'position: relative',
+      'isolation: isolate',
+    ]);
+    expect(rule('.month-day-list-header.day-add-button::before')).toEqual([
+      "content: ''",
+      'position: absolute',
+      'z-index: -1',
+      'inset: 0 0 4px',
+      'border-radius: inherit',
+      'background-color: var(--calendar-card-day-add-wash, transparent)',
+      'pointer-events: none',
+    ]);
     // The rows' box cuts at its foot as a guard, on every day, so a mark above the first row's
     // line still shows, and scrolls nothing.
     expect(rule('.month-day-list-rows')).toEqual([

@@ -375,6 +375,22 @@ describe('the snapshots an earlier page kept', () => {
     expect(fake.of(CHORES)).toHaveLength(1);
   });
 
+  it('reads a cached placeholder with the list’s current due capabilities', async () => {
+    const due = '2026-11-22T23:59:59Z';
+    await earlierPage([pushed('a', 'Water the plants', { due })]);
+    const timed = page({
+      lists: { [CHORES]: { state: '1', attributes: { supported_features: 103 } } },
+    });
+    const dated = page({
+      lists: { [CHORES]: { state: '1', attributes: { supported_features: 127 } } },
+    });
+    expect(timed.card.list(CHORES)?.items[0]?.due).toEqual({
+      kind: 'datetime',
+      at: Date.parse(due),
+    });
+    expect(dated.card.list(CHORES)?.items[0]?.due).toMatchObject({ kind: 'date', d: 22 });
+  });
+
   it('tells only what changed meanwhile once the subscription delivers', async () => {
     await earlierPage([pushed('a', 'Water the plants'), pushed('b', 'Feed the cat')]);
 

@@ -383,6 +383,9 @@ day its events reach, and hides what its limits leave out until it is unfolded. 
 `show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
 then leaves. The overdue count on today covers every list, including those kept off the days.
 
+On lists that store dates, a due at exactly `23:59:59` in your device's time zone is shown as a
+date without a time because some lists use that timestamp to mean the whole day.
+
 In Grid, a to-do is counted in its day's **+N more** rather than drawn when its time is outside the
 hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do with a
 date alone. Its time decides where it goes; Grid never moves it, and moves an event only into the
