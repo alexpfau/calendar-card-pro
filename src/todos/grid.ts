@@ -29,6 +29,8 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
+import { labelPartsOf } from './label-parts';
+import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
@@ -242,11 +244,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // collapsed marker, which names its first to-do for several, keeps the label rule.
     const who =
       single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
-    const label = who.length
+    // The faces take the avatar's place, and the list's own label follows either.
+    const head = who.length
       ? faces(session, who, 'mark')
       : labeled
-        ? session.label(todo.list)
+        ? (listAvatar(session, todo.list.id, { small: true }) ?? nothing)
         : nothing;
+    const own = labeled ? session.label(todo.list) : nothing;
+    const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const mark = h.rowMark(todo.row);
     const priority = single ? priorityShown(todo.list, todo.row) : undefined;
     const lead =
@@ -257,6 +262,18 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
+
+  /**
+   * Whether a pill leads with what gives way to its title (`utils/month-line-fit.ts` in the card):
+   * its list's avatar, or the faces in its place, and a tag in the list's label.
+   */
+  const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
+    (drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length > 0) ||
+    (labeled &&
+      (listAvatar(session, todo.list.id) !== undefined ||
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
+          (part) => part.tag,
+        )));
 
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
@@ -290,6 +307,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-key=${todo.row.key}
+      data-gives-way=${givesWay(session, todo, input.showLabels) ? '' : nothing}
       @pointerdown=${ringDown}
       @pointermove=${ringHover}
       @pointerleave=${ringHover}

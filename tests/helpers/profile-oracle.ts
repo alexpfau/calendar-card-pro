@@ -255,7 +255,6 @@ const ENTRY_READ_APART: ReadonlySet<string> = new Set([
   'show_avatar',
   '_ownerId',
   '_lookFrom',
-  '_avatarLabel',
 ]);
 
 /**

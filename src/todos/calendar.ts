@@ -21,6 +21,8 @@ import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_CLOCK, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
+import { labelPartsOf } from './label-parts';
+import { listAvatar } from './list-avatar';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
@@ -754,6 +756,7 @@ export function createCalendar(
     label: unknown,
     time?: CalendarDay['time'],
     people?: RowPeople,
+    avatar?: unknown,
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
       press: (ev) => press(day.session, ev, todo.row),
@@ -762,6 +765,7 @@ export function createCalendar(
       },
       prefix,
       label,
+      avatar,
       calendarRow: true,
       people,
     });
@@ -891,8 +895,11 @@ export function createCalendar(
           });
         }
         const label = rows.showLabels ? day.session.label(item.todo.list, omit) : nothing;
+        const avatar = rows.showLabels
+          ? listAvatar(day.session, item.todo.list.id, { lane: rows.lane })
+          : undefined;
         const people = dayPeople(day.session, item.todo, !!rows.lane);
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people)}${at === firstTodo ? edit : nothing}`;
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar)}${at === firstTodo ? edit : nothing}`;
         const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
@@ -972,14 +979,29 @@ export function createCalendar(
    * The status and list label that lead a wide month's line after its ring: an assigned shared
    * to-do's first face, then "+N", in the label's place (decision D11), and its priority's marks.
    */
+  /**
+   * Whether a wide month's line leads with what gives way to its title (`utils/month-line-fit.ts`
+   * in the card): its list's avatar, or the faces in its place, and a tag in the list's label.
+   */
+  const givesWay = (session: Session, todo: DayTodo, showLabels: boolean) =>
+    !!dayPeople(session, todo, false) ||
+    (showLabels &&
+      (listAvatar(session, todo.list.id) !== undefined ||
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
+          (part) => part.tag,
+        )));
+
   const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
     const mark = rowMark(todo.row);
     const who = dayPeople(session, todo, false)?.tokens;
-    const label = who
+    // The faces take the avatar's place, and the list's own label follows either.
+    const head = who
       ? faces(session, who, 'month', 1)
       : showLabels
-        ? session.label(todo.list)
+        ? (listAvatar(session, todo.list.id, { small: true }) ?? nothing)
         : nothing;
+    const own = showLabels ? session.label(todo.list) : nothing;
+    const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const priority = priorityShown(todo.list, todo.row);
     const lead =
       label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
@@ -1153,6 +1175,7 @@ export function createCalendar(
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
+          data-gives-way=${givesWay(session, todo, cell.showLabels) ? '' : nothing}
           @pointerdown=${ringDown}
           @pointermove=${ringHover}
           @pointerleave=${ringHover}

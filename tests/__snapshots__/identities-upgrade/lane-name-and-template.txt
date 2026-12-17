@@ -27,30 +27,23 @@
       "key": "Work",
       "name": "Work",
       "accent": "#e91e63",
-      "marks": [
-        "/api/image/person.anna.png"
-      ]
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63"
     },
     {
       "key": "profile:ben",
       "name": "Ben",
       "accent": "var(--primary-color, #03a9f4)",
-      "marks": [
-        "/api/image/person.ben.png"
-      ]
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png var(--primary-color, #03a9f4)"
     }
   ],
   "entries": [
     {
       "entity": "calendar.anna",
       "accent": "#e91e63",
-      "marks": [
-        [
-          "/api/image/person.anna.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
       "lane": "Work",
       "size": null,
       "scale": null
@@ -58,13 +51,8 @@
     {
       "entity": "calendar.ben",
       "accent": "var(--primary-color, #03a9f4)",
-      "marks": [
-        [
-          "/api/image/person.ben.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png var(--primary-color, #03a9f4)",
       "lane": "profile:ben",
       "size": null,
       "scale": null

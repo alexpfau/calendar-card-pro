@@ -1124,12 +1124,6 @@ export interface EntityConfig {
    */
   _lookFrom?: string;
   /**
-   * The profile's avatar as a label part, where it leads this calendar's titles and today's
-   * label renderer can draw it: a picture, a `person.*`, an icon, an emoji or `home-assistant`.
-   * Stamped with `_ownerId` (`config/avatar-bridge.ts`); the avatar renderer replaces it.
-   */
-  _avatarLabel?: string;
-  /**
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
    * draws each of its parts in order, each read the same way, so a person's picture can carry an
@@ -1506,7 +1500,6 @@ export type ProfileCalendarEntry = Omit<
   | 'visibility'
   | '_ownerId'
   | '_lookFrom'
-  | '_avatarLabel'
 > & {
   /** The calendar's own color; unset, the profile's. */
   color?: string;

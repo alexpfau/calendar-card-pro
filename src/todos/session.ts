@@ -20,6 +20,7 @@ import {
   withProfileLooks,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter, TodoRoster } from './kit';
+import { listAvatar } from './list-avatar';
 import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
@@ -516,14 +517,17 @@ export class Session {
   }
 
   /**
-   * A list's mark where it is named: its label, else its dot in its color.
+   * A list's mark where it is named: its profile's avatar and its label, else its dot in its color.
    *
    * @param list - The list
    * @returns The mark
    */
   mark(list: ListModel): unknown {
     const { html, nothing } = this.kit.lit;
-    const label = this.label(list);
+    // Its profile's avatar leads its own label, where one does (`list-avatar.ts`).
+    const avatar = listAvatar(this, list.id);
+    const own = this.label(list);
+    const label = avatar === undefined ? own : own === nothing ? avatar : html`${avatar}${own}`;
     return label === nothing
       ? html`<span class="todo-dot" style="--calendar-card-todo-ring:${list.color}"></span>`
       : html`<span class="todo-head-label" style="--calendar-card-todo-ring:${list.color}"

@@ -27,13 +27,8 @@
     {
       "entity": "calendar.ben",
       "accent": "purple",
-      "marks": [
-        [
-          "/api/image/person.ben.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png var(--primary-color, #03a9f4)",
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -41,13 +36,8 @@
     {
       "entity": "calendar.leo",
       "accent": "var(--primary-color, #03a9f4)",
-      "marks": [
-        [
-          "/api/image/person.leo.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.leo.png",
       "lane": "profile:leo",
       "size": null,
       "scale": null

@@ -105,6 +105,16 @@
  * one line that moved, in every record whose card draws the button folded, its title left as it
  * was; nothing else in them moved.
  *
+ * Profiles' avatars (backlog item 821) moved three things and nothing else. The profiles'
+ * stylesheet is adopted only by a card that draws an avatar or a tag, so every record whose card
+ * draws neither lost its `#adopted 9112` line. Each chip draws its profile's avatar (DESIGN-FINAL
+ * §5: chips draw the avatar), the neutral disc with the initial in it, where it drew
+ * `.legend-chip-initial`, in `legend-chips`, `legend-chips-folded`, `legend-chips-scrolling` and
+ * `legend-menu-open`, which also carry the new sheet's fingerprint. And `locale` and
+ * `locale.first_weekday` are read two to four times fewer, since the face no longer resolves a
+ * label to find its initial, while `themes.darkMode` is read once more per render of a card that
+ * draws an avatar, which its letters' contrast reads.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

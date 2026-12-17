@@ -14,6 +14,8 @@ import { vi } from 'vitest';
 import { fakeTodoHass } from './todo-fakes';
 import { deliverWidth, settle } from './zero-impact';
 import type * as Types from '../../src/config/types';
+import { entryAvatar, profileAvatar } from '../../src/rendering/avatar';
+import type { AvatarData } from '../../src/todos/avatar';
 import * as EventUtils from '../../src/utils/events';
 
 export type Card = HTMLElement & {
@@ -33,6 +35,7 @@ export interface CardInternals {
     name: string;
     accent: string;
     labels: Array<{ value: string }>;
+    avatar?: { data: AvatarData };
   }>;
   _todos?: {
     chrome?(host: unknown): {
@@ -409,6 +412,61 @@ export const custom = (element: Element): string =>
     .replace(/;?\s*$/, '');
 
 /**
+ * An avatar as the summary keeps it: what it draws, in its color.
+ *
+ * @param data - The avatar, where one is drawn
+ * @returns The avatar, or null
+ */
+function avatarOf(data: AvatarData | undefined): string | null {
+  if (data === undefined) return null;
+  const { shape } = data;
+  const drawn =
+    shape.kind === 'picture'
+      ? shape.src
+      : shape.kind === 'icon'
+        ? shape.icon
+        : shape.kind === 'emoji'
+          ? shape.text
+          : shape.letters;
+  return `${shape.kind} ${drawn}${data.color === undefined ? '' : ` ${data.color}`}`;
+}
+
+/**
+ * The avatar ahead of a list's to-dos (`todos/list-avatar.ts`): its profile's, unless the list
+ * writes `show_avatar: false`, or is that profile alone under its own name with nothing written.
+ *
+ * @param config - The card's configuration
+ * @param id - The list
+ * @param name - The list's name
+ * @param hass - Home Assistant
+ * @returns The avatar, or undefined
+ */
+function listAvatarOf(
+  config: Types.Config,
+  id: string,
+  name: string,
+  hass: Types.Hass | undefined,
+): AvatarData | undefined {
+  const written = (Array.isArray(config.todo_lists) ? config.todo_lists : []).find(
+    (list) =>
+      typeof list === 'object' && list !== null && (list as { entity?: unknown }).entity === id,
+  ) as { show_avatar?: unknown } | undefined;
+  if (written?.show_avatar === false) return undefined;
+  const owner = config._profiles?.lists[id]?.owner;
+  const profile = config._profiles?.profiles.find((each) => each.id === owner);
+  if (profile === undefined) return undefined;
+  const fold = (text: string | undefined) => (text ?? '').trim().toLowerCase();
+  const alone =
+    written?.show_avatar !== true &&
+    profile.calendars.length === 0 &&
+    profile.lists.length <= 1 &&
+    profile.avatar === undefined &&
+    profile.person === undefined &&
+    fold(name) === fold(profile.name ?? name);
+  return alone ? undefined : profileAvatar(profile, config, hass);
+}
+
+/**
  * What a viewer sees of a card's identities, as plain data.
  *
  * @param card - The card
@@ -438,6 +496,7 @@ export function visible(card: Card): unknown {
     name: head.name,
     accent: head.accent,
     marks: head.labels.map((label) => label.value),
+    avatar: avatarOf(head.avatar?.data),
   }));
   const entries = (config.entities as Types.EntityConfig[]).map((entry) => {
     const admitted = { _entityId: entry.entity, _matchedConfig: entry } as Types.CalendarEventData;
@@ -456,6 +515,7 @@ export function visible(card: Card): unknown {
         label.type ?? null,
         label.iconColor ?? null,
       ]),
+      avatar: avatarOf(entryAvatar(entry, config, hass)?.data),
       lane: entry.lane ?? entry.entity,
       size: entry.label_image_size ?? null,
       scale: entry.text_scale ?? null,
@@ -466,6 +526,7 @@ export function visible(card: Card): unknown {
     name: list.name,
     color: list.color,
     label: list.label ?? null,
+    avatar: avatarOf(listAvatarOf(config, list.id, list.name, hass)),
   }));
   return { chips, menu, filter: internals._filterIds, lanes, entries, lists };
 }

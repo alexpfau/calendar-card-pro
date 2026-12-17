@@ -19,13 +19,8 @@
     {
       "entity": "calendar.anna",
       "accent": "#e91e63",
-      "marks": [
-        [
-          "/api/image/person.anna.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
       "lane": "profile:anna",
       "size": null,
       "scale": null
@@ -36,12 +31,8 @@
       "id": "todo.anna",
       "name": "Anna",
       "color": "#e91e63",
-      "label": {
-        "members": {
-          "label": "person.anna"
-        },
-        "entity": "todo.anna"
-      }
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
     }
   ]
 }

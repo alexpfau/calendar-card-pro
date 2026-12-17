@@ -8,6 +8,7 @@
 import type { TemplateResult } from 'lit';
 
 import { ICON_INFO } from './icons';
+import { listAvatarSize } from './list-avatar';
 import { type ListModel, type RowModel, notesOf } from './model';
 import { type RowPeople, faces, priorityMarks, priorityShown, whoWords } from './people';
 import { checkoffText } from './popover';
@@ -34,6 +35,11 @@ export interface RowOptions {
    * (`Session.label`); absent where one list's rows sit under its own header.
    */
   readonly label?: unknown;
+  /**
+   * The list's profile's avatar ahead of that label (`list-avatar.ts`), where one leads the row;
+   * an assigned to-do's faces take its place on a calendar day without lanes.
+   */
+  readonly avatar?: unknown;
   /** Whether the label and title sit beside a calendar day's axis. */
   readonly calendarRow?: boolean;
   /**
@@ -136,7 +142,17 @@ export function rowTemplate(
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
   // On a calendar day an assigned shared to-do's faces take its list's mark (decision D11).
-  const label = at === 'mark' ? faces(session, who, 'mark') : (options.label ?? nothing);
+  // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
+  // The avatar sits in a box of its own, centered on the title's line as a picture label is (570).
+  const avatarLed = at !== 'mark' && options.avatar !== undefined && options.avatar !== nothing;
+  const lead =
+    at === 'mark'
+      ? faces(session, who, 'mark')
+      : avatarLed
+        ? html`<span class="todo-avatar-lead">${options.avatar}</span>`
+        : nothing;
+  const own = options.label ?? nothing;
+  const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
   const info = options.info
     ? html`<button
         type="button"
@@ -178,6 +194,7 @@ export function rowTemplate(
   // them keeps the markup it always had.
   // Keep the label at the row's start even when the title reads the other way.
   const labeled = label !== nothing && !inMeta;
+  const avatarSize = avatarLed && labeled ? listAvatarSize(session, list.id) : undefined;
   const isolateTitle =
     labeled &&
     options.calendarRow &&
@@ -195,6 +212,7 @@ export function rowTemplate(
   const body = html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}
+      style=${avatarSize === undefined ? nothing : `--ccp-avatar-size: ${avatarSize}`}
       >${labeled ? html`${label}${title}` : title}</span
     >
     ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}

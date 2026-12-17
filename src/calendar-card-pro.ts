@@ -32,7 +32,6 @@ import {
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { avatarLabel } from './config/avatar-bridge';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
@@ -59,16 +58,21 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
-import { placeholderAvatar } from './rendering/avatar-placeholder';
+import { drawAvatar, profileAvatar } from './rendering/avatar';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
-import { syncIdentityStyles } from './rendering/identity-styles';
+import {
+  hasIdentityStyles,
+  mayDrawAvatar,
+  needsIdentityStyles,
+  syncIdentityStyles,
+} from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
-import { isCssWideKeyword, renderLabel } from './rendering/leaves';
+import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -119,6 +123,7 @@ import * as Lanes from './utils/lanes';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import * as MonthDay from './utils/month-day';
+import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
 import * as PrivateEvents from './utils/private-events';
@@ -2315,7 +2320,7 @@ class CalendarCardPro extends LitElement {
       return {
         profile,
         name,
-        avatar: placeholderAvatar(profile, name, this.hass, this.effectiveLanguage),
+        avatar: profileAvatar(profile, config!, this.safeHass, this.effectiveLanguage, name),
       };
     });
     // A list's to-dos are handed out where its integration keeps notes, which hold the assignees
@@ -6045,6 +6050,8 @@ class CalendarCardPro extends LitElement {
         this._scheduleWidthMeasurement(width);
       }
 
+      // A Month line's tags and avatar give way to its title as the card narrows.
+      this._fitMonthLineLabels();
       // A resize can change the time body's height, or a day column's width, without any
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
@@ -7887,6 +7894,7 @@ class CalendarCardPro extends LitElement {
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
           const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
+          this._syncPanelIdentityStyles();
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -8055,6 +8063,7 @@ class CalendarCardPro extends LitElement {
       rows: () => {
         const root = this._dayPanel?.root();
         if (root) this._todos?.attachStyles(root);
+        this._syncPanelIdentityStyles();
         return peek.rows() as TemplateResult;
       },
       titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
@@ -8812,14 +8821,6 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
-    // The chips' faces' stylesheet, on a card that draws the filter alone: every card has
-    // profiles, so one without a filter adopts exactly the sheets it always did.
-    if (this.shadowRoot) {
-      syncIdentityStyles(
-        this.shadowRoot,
-        this.config?._profiles !== undefined && this._wantsLegend,
-      );
-    }
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -8987,10 +8988,13 @@ class CalendarCardPro extends LitElement {
 
   updated(changedProps: PropertyValues) {
     if (this._futureConfig) return;
+    // Before the pointer's answers, which rewrite every sheet the root has adopted.
+    this._syncIdentitySheet();
     this._drawPointerFeedback();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
+    this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
       if (changedProps.has('hass') || changedProps.has('config')) {
@@ -15907,7 +15911,6 @@ class CalendarCardPro extends LitElement {
     const look: Types.EntityConfig = {
       entity: from,
       accent_color: profile.color ?? first?.accent_color,
-      label: avatarLabel(profile),
       _lookFrom: from,
     };
     // A profile of lists alone is drawn in its first list's color, as a list's own chip was.
@@ -15923,39 +15926,63 @@ class CalendarCardPro extends LitElement {
       // A profile of lists alone is its lists: its key hides nothing of its own.
       ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
       color,
-      face: this._profileFace(profile, look, name),
+      face: this._profileFace(profile, name),
     };
   }
 
   /**
-   * A profile's face on its chip: its avatar where today's label renderer draws it (a picture, a
-   * person's picture, an icon or an emoji), else its initials; nothing for `avatar: none`. The
-   * avatar lane's renderer replaces this.
+   * The profiles' stylesheet, on a card that draws an avatar or a tag alone: every card has
+   * profiles, so one that draws neither adopts exactly the sheets it always did. Read after each
+   * render, before it paints, so what the render drew decides.
+   */
+  private _syncIdentitySheet(): void {
+    if (!this.shadowRoot) return;
+    // The sheet also holds Only's rules (backlog item 823), drawn whether or not a chip has a face.
+    const wanted =
+      needsIdentityStyles(this.config) ||
+      this._wantsOnly ||
+      this.shadowRoot.querySelector('.ccp-avatar, .label-tag') !== null;
+    syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
+  }
+
+  /**
+   * The profiles' stylesheet in the Day Panel's root too, which draws the card's rows apart from
+   * its shadow root: their avatars and tags (backlog item 821).
+   */
+  private _syncPanelIdentityStyles(): void {
+    const root = this._dayPanel?.root();
+    if (!root) return;
+    // Decided before its rows are drawn, so from what the card can draw rather than from its DOM.
+    const wanted =
+      (this.shadowRoot !== null && hasIdentityStyles(this.shadowRoot)) ||
+      needsIdentityStyles(this.config) ||
+      mayDrawAvatar(this.config);
+    syncIdentityStyles(root, wanted, wanted && this._panelsDark());
+  }
+
+  /**
+   * Gives way on a one-line Month or Grid entry's tags, then its avatar, where its title would keep
+   * fewer than six characters (`utils/month-line-fit.ts`); only where the card draws either.
+   */
+  private _fitMonthLineLabels(): void {
+    const view = this.effectiveView;
+    if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
+    if (!hasIdentityStyles(this.shadowRoot)) {
+      return;
+    }
+    MonthLineFit.fitMonthLineLabels(this.renderRoot);
+  }
+
+  /**
+   * A profile's face on its chip: its avatar (`rendering/avatar.ts`), nothing for `avatar: none`.
    *
    * @param profile - The profile
-   * @param look - Its look, as an entry
    * @param name - Its name as the chip shows it
    * @returns The face, or undefined
    */
-  private _profileFace(
-    profile: Types.Profile,
-    look: Types.EntityConfig,
-    name: string,
-  ): TemplateResult | undefined {
-    if (profile.avatar === 'none') return undefined;
-    const [part] = EventUtils.resolveLabelParts(
-      look.entity,
-      this.effectiveConfig,
-      { _entityId: look.entity, _matchedConfig: look } as Types.CalendarEventData,
-      this.safeHass,
-    ).filter((label) => Helpers.resolveLabelType(label.value, label.type) !== 'none');
-    if (part) {
-      const drawn = renderLabel(part.value, part.iconColor, part.type, '');
-      if (drawn !== nothing) return html`${drawn}`;
-    }
-    const avatar = placeholderAvatar(profile, name, this.hass, this.effectiveLanguage);
-    const letters = avatar?.shape.kind === 'initials' ? avatar.shape.letters : '';
-    return letters ? html`<span class="legend-chip-initial">${letters}</span>` : undefined;
+  private _profileFace(profile: Types.Profile, name: string): TemplateResult | undefined {
+    const data = profileAvatar(profile, this.config, this.safeHass, this.effectiveLanguage, name);
+    return data === undefined ? undefined : drawAvatar(data);
   }
 
   /**

@@ -212,6 +212,11 @@ describe('the rewrite', () => {
       // A toggle's state, pressed on or off, not a press in progress.
       'aria-pressed',
       'aria-selected',
+      // An avatar whose picture failed to load, which shows its letters instead.
+      'data-avatar-failed',
+      // A one-line entry's tags and avatar giving way to its title (utils/month-line-fit.ts).
+      'data-given',
+      'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
       'data-at',
@@ -510,8 +515,11 @@ afterEach(() => {
 });
 
 describe('the card', () => {
+  // Chips draw each profile's avatar, which adopts the profiles' sheet (backlog item 821).
+  const CHIPS = { toolbar: { show: true, search: true, legend: 'chips' } } as Partial<Types.Config>;
+
   it('adopts its stylesheets as written while both answers are on', async () => {
-    const card = await mount({});
+    const card = await mount(CHIPS);
     expect(card.shadowRoot!.adoptedStyleSheets).toEqual([
       cardStyles.styleSheet,
       identityStyles.styleSheet,
@@ -524,7 +532,7 @@ describe('the card', () => {
     ['press_animation', { press_animation: false }, { hover: true, press: false }],
     ['both', { hover_highlight: false, press_animation: false }, { hover: false, press: false }],
   ] as const)('draws no state %s turns off, and again once it is on', async (_name, off, drawn) => {
-    const card = await mount(off);
+    const card = await mount({ ...CHIPS, ...off });
     const root = card.shadowRoot!;
     expect(root.adoptedStyleSheets).toHaveLength(2);
     expect(root.adoptedStyleSheets[0]).not.toBe(cardStyles.styleSheet);

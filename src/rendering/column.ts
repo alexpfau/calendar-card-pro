@@ -124,15 +124,17 @@ function renderColumnEvent(
   eventsTappable = false,
   dayLabelId?: string,
   countdownRepeated = false,
-  laneLabel?: LaneRender.LaneOfEvent['label'],
+  laneOf?: Pick<LaneRender.LaneOfEvent, 'label' | 'avatarProfile'>,
   rows = day.events.length,
   run?: EventRun,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = Presentation.withoutLaneLabel(
     built,
-    laneLabel,
+    laneOf?.label,
     event._matchedConfig?.label_type,
+    laneOf?.avatarProfile,
+    event._matchedConfig?._ownerId,
   );
   const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
@@ -248,7 +250,7 @@ function renderColumnLaneCells(
         eventsTappable,
         describedBy,
         repeated.has(index),
-        ofEvent?.label,
+        ofEvent,
         rows,
         run,
       );
