@@ -159,4 +159,32 @@ describe('writing', () => {
     ]);
     expect(root(editor).querySelector('[data-page="profile:anna_work"]')).not.toBeNull();
   });
+
+  it('holds an Avatar choice until its value is given, then writes the value', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+    });
+    const element = editor as unknown as { updateComplete: Promise<unknown> };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await element.updateComplete;
+    const form = (focus: string) =>
+      root(editor).querySelector<HTMLElement>(`[data-focus="${focus}"] ha-form`);
+    const send = async (focus: string, value: Record<string, unknown>) => {
+      form(focus)!.dispatchEvent(
+        new CustomEvent('value-changed', { detail: { value }, bubbles: true, composed: true }),
+      );
+      await element.updateComplete;
+    };
+    expect(form('profile-avatar')).toBeNull();
+    await send('profile-avatar-kind', { avatar_kind: 'icon' });
+    // Nothing to write yet, and the icon's field is drawn.
+    expect(lastConfig(editor)).toBeUndefined();
+    expect(form('profile-avatar')).not.toBeNull();
+    await send('profile-avatar', { avatar: 'mdi:star' });
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].avatar).toBe(
+      'mdi:star',
+    );
+  });
 });

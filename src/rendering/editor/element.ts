@@ -1269,8 +1269,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   @state() private _openStrip?: string;
 
-  /** The Add dialog, while open (DESIGN §8): what it holds, and the button that opened it. */
-  @state() private _adding?: AddProfile.Draft;
+  /**
+   * The Add dialog, while open (DESIGN §8): what it holds, the button that opened it, and the
+   * Avatar choice made before its value is given.
+   */
+  @state() private _adding?: AddProfile.Draft & { readonly avatarKind?: Profiles.AvatarKind };
 
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
@@ -1781,6 +1784,7 @@ export class CalendarCardProEditor extends LitElement {
       // Chosen or typed against values the YAML may have changed since, as the drafts beside them;
       // a list's Belongs To too, which the YAML's link_calendar or lane says again (`laneModeOf`).
       this._wordModes = new Map();
+      this._avatarKinds = new Map();
       this._wordDrafts = new Map();
       this._laneModes = new Map();
       this._entryNotice = undefined;
@@ -9546,7 +9550,7 @@ export class CalendarCardProEditor extends LitElement {
     const offers = AddProfile.offersFor(draft, config, hass);
     const holder = AddProfile.nameHolder(draft, config, hass);
     const shown = AddProfile.nameOf(draft, hass);
-    const update = (next: AddProfile.Draft) => {
+    const update = (next: AddProfile.Draft & { readonly avatarKind?: Profiles.AvatarKind }) => {
       this._adding = next;
     };
     const offerRow =
@@ -9695,6 +9699,40 @@ export class CalendarCardProEditor extends LitElement {
                 typeof value.person === 'string' && value.person !== '' ? value.person : undefined,
             }),
         )}
+        ${this._renderPeopleField(
+          ctx,
+          'add-avatar-kind',
+          chassis.profileAvatarKind,
+          { avatar_kind: Profiles.avatarKindOf(draft.avatar) },
+          this._string(ctx, 'profiles.avatar_kind'),
+          this._string(ctx, Subforms.AVATAR_HELPER_KEYS[Profiles.avatarKindOf(draft.avatar)]),
+          (value) =>
+            update({
+              ...draft,
+              avatar: Profiles.avatarFor(value.avatar_kind as Profiles.AvatarKind, undefined),
+              avatarKind: value.avatar_kind as Profiles.AvatarKind,
+            }),
+        )}
+        ${(() => {
+          const chosen = draft.avatarKind ?? Profiles.avatarKindOf(draft.avatar);
+          if (!Profiles.AVATAR_VALUE_KINDS.includes(chosen)) return nothing;
+          return this._renderPeopleField(
+            ctx,
+            'add-avatar',
+            Subforms.PROFILE_AVATAR_VALUE[chosen]!,
+            { avatar: draft.avatar ?? '' },
+            this._string(ctx, Subforms.AVATAR_VALUE_KEYS[chosen]!),
+            '',
+            (value) =>
+              update({
+                ...draft,
+                avatar: Profiles.avatarFor(
+                  chosen,
+                  typeof value.avatar === 'string' ? value.avatar.trim() : undefined,
+                ),
+              }),
+          );
+        })()}
         ${this._renderSwatches(ctx, 'add-color', draft.color, undefined, (color) =>
           update({ ...draft, color: color || undefined }),
         )}
@@ -10275,7 +10313,9 @@ export class CalendarCardProEditor extends LitElement {
     const chassis = Subforms.chassisSchemas(ctx.language, config);
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
     const others = this._profileList().filter((each) => each.id !== id);
-    const avatarKind = Profiles.avatarKindOf(head.avatar);
+    // A choice that holds a value draws its field before one is given, as the word lists' modes
+    // are held (`_wordModes`): written, Icon with no icon would read back as Automatic.
+    const avatarKind = this._avatarKinds.get(id) ?? Profiles.avatarKindOf(head.avatar);
     const avatarValue = typeof head.avatar === 'string' ? head.avatar : '';
     const own = html`<section class="page-group" data-heading="profile-own">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.own')}</h3>
@@ -10320,6 +10360,10 @@ export class CalendarCardProEditor extends LitElement {
         (value) => {
           const kind = value.avatar_kind as Profiles.AvatarKind;
           if (kind === avatarKind) return;
+          const kinds = new Map(this._avatarKinds);
+          if (Profiles.AVATAR_VALUE_KINDS.includes(kind)) kinds.set(id, kind);
+          else kinds.delete(id);
+          this._avatarKinds = kinds;
           this._writeProfile(id, this._string(ctx, 'profiles.avatar'), {
             avatar: Profiles.avatarFor(kind, undefined),
           });
@@ -10622,6 +10666,9 @@ export class CalendarCardProEditor extends LitElement {
       }
     </section>`;
   }
+
+  /** Each profile's Avatar choice made before its value is given, by id, for the session. */
+  @state() private _avatarKinds = new Map<string, Profiles.AvatarKind>();
 
   /** The line Add Here left on a profile's page, while it stands. */
   @state() private _attachNote?: {
