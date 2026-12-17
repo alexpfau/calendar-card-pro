@@ -122,6 +122,11 @@
  * tentative badge's inset and text on a filled primary following the theme's
  * `--text-primary-color`. Nothing else moved.
  *
+ * A faced chip's ring, dimmed face and hairline, and an avatar's centered icon and its glyph chosen as
+ * APCA reads the disc, change two fingerprints and nothing else: the profiles' sheet in
+ * `legend-chips`, `legend-chips-scrolling`, `choices-then-reset` and `todo-key-stored`, and the
+ * avatar sheet in every editor record that draws one.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

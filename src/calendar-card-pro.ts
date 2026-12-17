@@ -2294,6 +2294,8 @@ class CalendarCardPro extends LitElement {
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
     readonly hass: Types.Hass | undefined;
+    /** Home Assistant's calendar colors, a new map on every read, which an avatar may draw. */
+    readonly registry: ReadonlyMap<string, string>;
     readonly key: string;
     readonly roster: TodoRoster;
   };
@@ -2310,9 +2312,13 @@ class CalendarCardPro extends LitElement {
   private _todoRoster(): TodoRoster {
     const config = this.config as Types.Config | undefined;
     const memo = this._rosterMemo;
-    // Names, pictures and the lists' features come from `hass`; read once per configuration and
-    // `hass`, so a render reads Home Assistant no more than it did before profiles.
-    if (memo && memo.from === config && memo.hass === this.hass) return memo.roster;
+    const registry = EntityColors.entityColors();
+    // Names, pictures and the lists' features come from `hass`, and a `home-assistant` color from
+    // the registry; read once per configuration, `hass` and registry read, so a render reads Home
+    // Assistant no more than it did before profiles.
+    if (memo && memo.from === config && memo.hass === this.hass && memo.registry === registry) {
+      return memo.roster;
+    }
     const projection = config?._profiles;
     const profiles = projection?.profiles ?? [];
     const named = profiles.map((profile) => {
@@ -2334,7 +2340,7 @@ class CalendarCardPro extends LitElement {
     );
     const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
     if (memo && memo.from === config && memo.key === key) {
-      this._rosterMemo = { ...memo, hass: this.hass };
+      this._rosterMemo = { ...memo, hass: this.hass, registry };
       return memo.roster;
     }
     const many = profiles.length > 1;
@@ -2349,7 +2355,7 @@ class CalendarCardPro extends LitElement {
       takesAssignees: (listId) => many && notes.has(listId),
       ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
-    this._rosterMemo = { from: config, hass: this.hass, key, roster };
+    this._rosterMemo = { from: config, hass: this.hass, registry, key, roster };
     return roster;
   }
 

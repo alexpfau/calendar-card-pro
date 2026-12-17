@@ -90,7 +90,7 @@
   },
   "moving": "Verplaatsen…",
   "movedToList": "Verplaatst naar {list}",
-  "moveDisclosure": "Wordt verplaatst als nieuwe taak. Details die Home Assistant niet toont, zoals subtaken of prioriteit, worden mogelijk niet overgenomen.",
+  "moveDisclosure": "Wordt verplaatst als nieuwe taak. Details die Home Assistant niet toont, zoals subtaken, worden mogelijk niet overgenomen.",
   "moveNotStarted": "Verplaatsen mislukt. Er is niets gewijzigd.",
   "moveNotConfirmed": "{target} heeft geen kopie bevestigd. Er is niets verwijderd uit {source}.",
   "moveTargetConflict": "{target} is tijdens het verplaatsen gewijzigd. Er is niets verwijderd uit {source}.",

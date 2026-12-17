@@ -94,7 +94,7 @@
   },
   "moving": "Se mută…",
   "movedToList": "Mutată în {list}",
-  "moveDisclosure": "Este mutată ca o sarcină nouă. Detaliile pe care Home Assistant nu le afișează, cum ar fi subsarcinile sau prioritatea, s-ar putea să nu fie preluate.",
+  "moveDisclosure": "Este mutată ca o sarcină nouă. Detaliile pe care Home Assistant nu le afișează, cum ar fi subsarcinile, s-ar putea să nu fie preluate.",
   "moveNotStarted": "Nu s-a putut muta. Nu s-a schimbat nimic.",
   "moveNotConfirmed": "{target} nu a confirmat copia. Nu s-a șters nimic din {source}.",
   "moveTargetConflict": "{target} s-a schimbat în timpul mutării. Nu s-a șters nimic din {source}.",

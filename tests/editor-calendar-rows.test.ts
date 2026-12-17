@@ -573,7 +573,7 @@ describe('re-pointing an entry', () => {
       ]),
     );
     const notice =
-      'Anna now reads Family, so it uses that calendar’s name and calendar filter setting.';
+      'Anna now reads Family, so it uses the name that calendar already has under this profile.';
     expect(said(editor)).toBe(notice);
     // Its page stays open, by its key, wherever the entry went.
     const page = editor.shadowRoot!.querySelector('.entry-page')!;
@@ -588,6 +588,21 @@ describe('re-pointing an entry', () => {
       ]),
     );
     expect(editor.shadowRoot!.querySelector('.entry-notice')).toBeNull();
+  });
+
+  it('names the calendar as its own profile does, not as another profile names it', async () => {
+    const editor = await mountProfiles([
+      { id: 'work', calendars: [{ entity: FAMILY, name: 'Our Family' }] },
+      { id: 'home', calendars: [{ entity: ANNA, name: 'Anna' }, FAMILY] },
+    ]);
+    const anna = keysOf(editor, 'entry')[1];
+    await goEntry(editor, anna);
+
+    await changeField(editor, 'entry_calendar:calendar', FAMILY, CHASSIS);
+
+    expect(said(editor)).toBe(
+      'Anna now reads Family, so it uses the name that calendar already has under this profile.',
+    );
   });
 
   it('says only where it went when its new calendar has no entries yet', async () => {

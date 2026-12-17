@@ -424,8 +424,8 @@ export function createCalendar(
   /**
    * A day's to-dos the calendar draws: on a laned layout, a list in no lane drawn is on no day,
    * its panel's included (spec §5, amended), so it adds no day and no "+N more" counts it; the
-   * overdue entry still counts every list. Its lane is the effective one, `link_calendar`'s
-   * included (`Session.laneOf`).
+   * overdue entry still counts every list. Its lane is the effective one, its profile's included
+   * (`Session.laneOf`).
    */
   const drawnOn = (session: Session, calendar: TodoCalendar) => {
     const lanes = calendar.lanes?.length ? calendar.lanes : undefined;

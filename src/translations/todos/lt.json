@@ -94,7 +94,7 @@
   },
   "moving": "Perkeliama…",
   "movedToList": "Perkelta į sąrašą „{list}“",
-  "moveDisclosure": "Užduotis perkeliama kaip nauja. Informacija, kurios Home Assistant nerodo, pavyzdžiui, antrinės užduotys ar prioritetas, gali būti neperkelta.",
+  "moveDisclosure": "Užduotis perkeliama kaip nauja. Informacija, kurios Home Assistant nerodo, pavyzdžiui, antrinės užduotys, gali būti neperkelta.",
   "moveNotStarted": "Nepavyko perkelti. Niekas nepasikeitė.",
   "moveNotConfirmed": "Sąrašas „{target}“ nepatvirtino kopijos. Iš sąrašo „{source}“ nieko neištrinta.",
   "moveTargetConflict": "Sąrašas „{target}“ pasikeitė perkeliant. Iš sąrašo „{source}“ nieko neištrinta.",

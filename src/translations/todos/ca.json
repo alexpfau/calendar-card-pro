@@ -90,7 +90,7 @@
   },
   "moving": "S'està movent…",
   "movedToList": "S'ha mogut a {list}",
-  "moveDisclosure": "Es mou com una tasca nova. Pot ser que els detalls que Home Assistant no mostra, com ara les subtasques o la prioritat, no es conservin.",
+  "moveDisclosure": "Es mou com una tasca nova. Pot ser que els detalls que Home Assistant no mostra, com ara les subtasques, no es conservin.",
   "moveNotStarted": "No s'ha pogut moure. No ha canviat res.",
   "moveNotConfirmed": "{target} no ha confirmat la còpia. No s'ha eliminat res de {source}.",
   "moveTargetConflict": "{target} ha canviat durant el trasllat. No s'ha eliminat res de {source}.",

@@ -90,7 +90,7 @@
   },
   "moving": "Blir flytta…",
   "movedToList": "Flytta til {list}",
-  "moveDisclosure": "Blir flytta som eit nytt gjeremål. Detaljar som Home Assistant ikkje viser, til dømes deloppgåver eller prioritet, blir kanskje ikkje overførte.",
+  "moveDisclosure": "Blir flytta som eit nytt gjeremål. Detaljar som Home Assistant ikkje viser, til dømes deloppgåver, blir kanskje ikkje overførte.",
   "moveNotStarted": "Gjeremålet kunne ikkje flyttast. Ingenting vart endra.",
   "moveNotConfirmed": "{target} har ikkje stadfest nokon kopi. Ingenting vart sletta frå {source}.",
   "moveTargetConflict": "{target} vart endra under flyttinga. Ingenting vart sletta frå {source}.",

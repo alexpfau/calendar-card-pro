@@ -90,7 +90,7 @@
   },
   "moving": "Taşınıyor…",
   "movedToList": "{list} listesine taşındı",
-  "moveDisclosure": "Yeni bir yapılacak olarak taşınır. Alt görevler veya öncelik gibi Home Assistant'ın göstermediği ayrıntılar aktarılmayabilir.",
+  "moveDisclosure": "Yeni bir yapılacak olarak taşınır. Alt görevler gibi Home Assistant'ın göstermediği ayrıntılar aktarılmayabilir.",
   "moveNotStarted": "Taşınamadı. Hiçbir şey değişmedi.",
   "moveNotConfirmed": "{target} listesi kopyayı onaylamadı. {source} listesinden hiçbir şey silinmedi.",
   "moveTargetConflict": "{target} listesi taşıma sırasında değişti. {source} listesinden hiçbir şey silinmedi.",

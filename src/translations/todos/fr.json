@@ -90,7 +90,7 @@
   },
   "moving": "Déplacement en cours…",
   "movedToList": "Déplacée vers {list}",
-  "moveDisclosure": "Le déplacement crée une nouvelle tâche. Les détails que Home Assistant n'affiche pas, comme les sous-tâches ou la priorité, peuvent ne pas être conservés.",
+  "moveDisclosure": "Le déplacement crée une nouvelle tâche. Les détails que Home Assistant n'affiche pas, comme les sous-tâches, peuvent ne pas être conservés.",
   "moveNotStarted": "Impossible de la déplacer. Rien n'a changé.",
   "moveNotConfirmed": "{target} n'a pas confirmé la copie. Rien n'a été supprimé dans {source}.",
   "moveTargetConflict": "{target} a changé pendant le déplacement. Rien n'a été supprimé dans {source}.",

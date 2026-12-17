@@ -121,10 +121,10 @@ export const identityStyles: CSSResult = css`
     block-size: 24px;
   }
 
-  /* A faced chip with lists keeps the 8px ring that says so (todo-styles.ts), and its open, half
-     and gray states, as a badge on the face's lower end edge, on a disc of the card so it reads
-     over a picture; drawn at a list chip's place it stood on the face's initial or icon. The face
-     keeps its own start padding. */
+  /* A faced chip draws no ring for its lists (todo-styles.ts): drawn on the face's rim it covered
+     a picture's edge and pushed into an initial or an icon. Its face says the rest: dimmed while
+     the profile is partly shown, whichever part is hidden, which the chip's aria-checked="mixed"
+     and the menu's mixed checkbox say in words, and gray while hidden. The face keeps its own start padding. */
   .legend-chip.faced.todo-list,
   .legend-chip.faced.person {
     padding-inline-start: 3px;
@@ -132,10 +132,7 @@ export const identityStyles: CSSResult = css`
 
   .legend-chip.faced.todo-list::after,
   .legend-chip.faced.person::after {
-    inset-inline-start: 14px;
-    margin-top: 2px;
-    background-color: var(--card-background-color, #fff);
-    box-shadow: 0 0 0 1px var(--card-background-color, #fff);
+    content: none;
   }
 
   .large-controls .legend-chip.faced.todo-list,
@@ -143,35 +140,45 @@ export const identityStyles: CSSResult = css`
     padding-inline-start: 4px;
   }
 
-  .large-controls .legend-chip.faced.todo-list::after,
-  .large-controls .legend-chip.faced.person::after {
-    inset-inline-start: 20px;
-    margin-top: 4px;
+  /* Read off aria-checked, which counts every member, as hidden-calendar does on a chip with
+     members (legend.ts › chipClass): a profile whose calendars alone are hidden is partly shown
+     too, and one of several lists that are all hidden is hidden. */
+  .legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face {
+    filter: none;
+    opacity: 0.5;
   }
 
-  .legend-chip.faced.person[aria-checked='mixed']::after {
-    background: linear-gradient(
-        to var(--calendar-card-legend-lead),
-        var(--calendar-card-legend-mark) 50%,
-        transparent 50%
-      )
-      border-box var(--card-background-color, #fff);
+  .legend-chip.faced.person[aria-checked='false'] .legend-chip-face {
+    filter: grayscale(1);
+    opacity: 0.6;
   }
 
-  @media (forced-colors: active) {
-    .legend-chip.faced.todo-list::after,
-    .legend-chip.faced.person::after {
-      background-color: Canvas;
-      box-shadow: 0 0 0 1px Canvas;
+  /* A hairline round every face in a chip, above a picture, so its edge meets the chip's tint on a
+     line of the chip's color rather than on its own anti-aliased pixels. */
+  .legend-chip-face > .ccp-avatar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--calendar-card-legend-color);
+    pointer-events: none;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .legend-chip-face > .ccp-avatar::after {
+      box-shadow: inset 0 0 0 1px
+        color-mix(
+          in srgb,
+          var(--calendar-card-legend-color) 55%,
+          var(--card-background-color, #fff)
+        );
     }
+  }
 
-    .legend-chip.faced.person[aria-checked='mixed']::after {
-      background: linear-gradient(
-          to var(--calendar-card-legend-lead),
-          ButtonText 50%,
-          transparent 50%
-        )
-        border-box Canvas;
+  /* Forced colors draw the face's own CanvasText ring (todos/avatar.ts), which this would cover. */
+  @media (forced-colors: active) {
+    .legend-chip-face > .ccp-avatar::after {
+      box-shadow: none;
     }
   }
 

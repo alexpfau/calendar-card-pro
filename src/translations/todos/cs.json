@@ -94,7 +94,7 @@
   },
   "moving": "Přesouvání…",
   "movedToList": "Přesunuto do seznamu {list}",
-  "moveDisclosure": "Úkol se přesune jako nový. Podrobnosti, které Home Assistant nezobrazuje, například podúkoly nebo priorita, se nemusí přenést.",
+  "moveDisclosure": "Úkol se přesune jako nový. Podrobnosti, které Home Assistant nezobrazuje, například podúkoly, se nemusí přenést.",
   "moveNotStarted": "Úkol se nepodařilo přesunout. Nic se nezměnilo.",
   "moveNotConfirmed": "Seznam {target} nepotvrdil kopii. Ze seznamu {source} nebylo nic smazáno.",
   "moveTargetConflict": "Seznam {target} se během přesunu změnil. Ze seznamu {source} nebylo nic smazáno.",

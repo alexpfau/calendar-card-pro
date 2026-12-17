@@ -110,7 +110,7 @@ describe('before Save', () => {
     await pick(SHOPPING);
     expect(lines(root)).toBe(
       "Shopping doesn't keep notes. Shopping doesn't keep dates. Moves it as a new to-do. " +
-        "Details Home Assistant doesn't show, such as subtasks or priority, may not carry over.",
+        "Details Home Assistant doesn't show, such as subtasks, may not carry over.",
     );
     expect(root.querySelector('textarea.notes')).toBeNull();
     expect(root.querySelector('.todo-due-summary')).toBeNull();

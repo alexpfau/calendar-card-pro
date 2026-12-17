@@ -86,7 +86,7 @@
   },
   "moving": "Đang di chuyển…",
   "movedToList": "Đã chuyển sang {list}",
-  "moveDisclosure": "Sẽ chuyển thành một việc cần làm mới. Các chi tiết Home Assistant không hiển thị, như tác vụ con hoặc mức độ ưu tiên, có thể không được chuyển theo.",
+  "moveDisclosure": "Sẽ chuyển thành một việc cần làm mới. Các chi tiết Home Assistant không hiển thị, như tác vụ con, có thể không được chuyển theo.",
   "moveNotStarted": "Không di chuyển được. Không có gì thay đổi.",
   "moveNotConfirmed": "{target} không xác nhận bản sao. Không có gì bị xóa khỏi {source}.",
   "moveTargetConflict": "{target} đã thay đổi trong lúc di chuyển. Không có gì bị xóa khỏi {source}.",

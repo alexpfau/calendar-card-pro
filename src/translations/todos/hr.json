@@ -94,7 +94,7 @@
   },
   "moving": "Premještanje…",
   "movedToList": "Premješteno na popis {list}",
-  "moveDisclosure": "Zadatak se premješta kao novi. Detalji koje Home Assistant ne prikazuje, poput podzadataka ili prioriteta, možda se neće prenijeti.",
+  "moveDisclosure": "Zadatak se premješta kao novi. Detalji koje Home Assistant ne prikazuje, poput podzadataka, možda se neće prenijeti.",
   "moveNotStarted": "Premještanje zadatka nije uspjelo. Ništa se nije promijenilo.",
   "moveNotConfirmed": "Popis {target} nije potvrdio kopiju. S popisa {source} ništa nije izbrisano.",
   "moveTargetConflict": "Popis {target} promijenio se tijekom premještanja. S popisa {source} ništa nije izbrisano.",
