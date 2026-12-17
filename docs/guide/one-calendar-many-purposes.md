@@ -16,7 +16,7 @@ Each all-day event is a filled pill: Leo's daycare closure in his green, collect
 
 ## 📋 Copy the Card
 
-Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` label with a person from your Home Assistant. The lines above `entities:` speak for the whole card; the blocks under it are per calendar, and `todo_lists` and `todos` at the end hold the errands.
+Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` label with a person from your Home Assistant. The lines above `profiles:` speak for the whole card, `todos` among them for the errands; under it, each profile holds a person's or a purpose's calendars, its blocks each picking their own events, and the last holds the errands list.
 
 The blocks rely on how the events are written in the calendars:
 
@@ -28,7 +28,6 @@ Change the patterns in the YAML where your calendars write these differently:
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Family
 days_to_show: 3
 filter_duplicates: true # a plan on several calendars is drawn once, with every face
@@ -54,71 +53,88 @@ list:
   day_separator_width: 1px
   weather:
     position: date
-
-entities:
-  # Anna's own calendar, under her face
-  - entity: calendar.anna
-    label: person.anna
-    accent_color: '#ff6c92'
-
-  # Ben's own calendar, under his face
-  - entity: calendar.ben
-    label: person.ben
-    accent_color: '#03a9f4'
-
-  # Leo's own calendar, under his face
-  - entity: calendar.leo
-    label: person.leo
-    accent_color: '#66bb6a'
-
-  # Ben's work, the half that is fine to share, on any day
-  - entity: calendar.work
-    name: Work
-    filter_field: description
-    allowlist: '#family'
-    label: person.ben
-    accent_color: '#90a4ae'
-
-  # Ben's work, everything else — that he is busy, not what with
-  - entity: calendar.work
-    name: Work
-    filter_field: description
-    blocklist: '#family'
-    replace_with: 'Busy'
-    days_of_week: weekdays
-    label: person.ben
-    accent_color: '#90a4ae'
-    private: true
-
-  # 🎂 Birthdays — the name and the age, nothing else
-  - entity: calendar.family
-    allowlist: 'birthday'
-    replace_pattern: "🎂 |'s birthday"
-    label: 🎂
-    accent_color: '#ffb74d'
-
-  # 👨‍👩‍👦 Everything else on the family calendar — the safety net
-  - entity: calendar.family
-    blocklist: 'birthday'
-    label: 👨‍👩‍👦
-    accent_color: '#ffb74d'
-
-  # 🗑️ Collection day — gone once the truck has been
-  - entity: calendar.trash_pickup
-    replace_pattern: '🗑️ '
-    allday_expires_at: '11:00'
-    show_in_legend: false # for everyone, so the filter never hides it
-    label: 🗑️
-    accent_color: '#b388ff'
-
-# 👜 Errands — what to take or do on the way out
-todo_lists:
-  - entity: todo.errands
-    name: Errands
-    label: 👜
 todos:
   show_completed: false
   view_in: full_size
+config_version: 7
+profiles:
+  # Anna's own calendar, under her face
+  - id: anna
+    color: '#ff6c92'
+    avatar: person.anna
+    calendars:
+      - calendar.anna
+
+  # Ben's own calendar, under his face
+  - id: ben
+    color: '#03a9f4'
+    avatar: person.ben
+    calendars:
+      - calendar.ben
+
+  # Leo's own calendar, under his face
+  - id: leo
+    color: '#66bb6a'
+    avatar: person.leo
+    calendars:
+      - calendar.leo
+
+  # Ben's work, under his face
+  - id: work
+    color: '#90a4ae'
+    avatar: person.ben
+    calendars:
+      # the half that is fine to share, on any day
+      - entity: calendar.work
+        name: Work
+        filter_field: description
+        allowlist: '#family'
+      # everything else — that he is busy, not what with
+      - entity: calendar.work
+        name: Work
+        filter_field: description
+        blocklist: '#family'
+        replace_with: Busy
+        days_of_week: weekdays
+        private: true
+
+  # The family calendar, in its gold
+  - id: family
+    color: '#ffb74d'
+    calendars:
+      # 🎂 Birthdays — the name and the age, nothing else
+      - entity: calendar.family
+        label: 🎂
+        show_avatar: false
+        allowlist: birthday
+        replace_pattern: 🎂 |'s birthday
+      # 👨‍👩‍👦 Everything else on the family calendar — the safety net
+      - entity: calendar.family
+        label: 👨‍👩‍👦
+        show_avatar: false
+        blocklist: birthday
+
+  # 🗑️ Collection day — gone once the truck has been
+  - id: trash_pickup
+    show_in_legend: false # for everyone, so the filter never hides it
+    color: '#b388ff'
+    avatar: 🗑️
+    calendars:
+      - entity: calendar.trash_pickup
+        label: 🗑️
+        show_avatar: false
+        replace_pattern: '🗑️ '
+        allday_expires_at: '11:00'
+
+  # 👜 Errands — what to take or do on the way out
+  - id: errands
+    lane: false
+    avatar: 👜
+    todo_lists:
+      - entity: todo.errands
+        name: Errands
+        label: 👜
+        show_avatar: false
 ```
 
 ## 🗂️ Calendars & Event Blocks
@@ -237,37 +253,44 @@ The lines above `entities:` apply to every block at once, so a box, a color or a
 
 ### Colors From Home Assistant
 
-Home Assistant holds a color for each calendar. To follow it, set `accent_color: home-assistant` at card level and delete the `accent_color` line from every block:
+Home Assistant holds a color for each calendar. To follow it, set `accent_color: home-assistant` at card level and delete the `color` line from every profile:
 
 ```yaml
 accent_color: home-assistant # each calendar's color, as set in Home Assistant
-entities:
-  - entity: calendar.anna
-    label: person.anna # and no accent_color in any block
+profiles:
+  - id: anna
+    avatar: person.anna # and no color in any profile
+    calendars:
+      - calendar.anna
 ```
 
 Both blocks of a split calendar then share its color. A Local Calendar has none until you give it one, and takes your theme's primary color meanwhile; see [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant). Keep `duplicate_accent_color` matching the Family calendar, so shared plans still read as the family's.
 
 ### Larger Faces & a Mark for Work
 
-A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `label_image_size` to each person's blocks, and give both work blocks a label of two parts:
+A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `avatar_size` to each person's profile, and give both work blocks a label of two parts, which stands in for the work profile's face:
 
 ```yaml
-entities:
-  - entity: calendar.anna
-    label: person.anna
-    label_image_size: 1.5em # one and a half times the text's size
-    accent_color: '#ff6c92'
-  # calendar.ben and calendar.leo the same way
-  - entity: calendar.work
-    # filter_field, allowlist and the rest as above
-    label: [person.ben, mdi:briefcase] # Ben, at work
-    label_image_size: 1.5em
-    accent_color: '#90a4ae'
-  # and the Busy block the same way
+profiles:
+  - id: anna
+    color: '#ff6c92'
+    avatar: person.anna
+    avatar_size: 1.5em # one and a half times the text's size
+    calendars:
+      - calendar.anna
+  # ben and leo the same way
+  - id: work
+    color: '#90a4ae'
+    calendars:
+      - entity: calendar.work
+        # filter_field, allowlist and the rest as above
+        label: [person.ben, mdi:briefcase] # Ben, at work
+        label_image_size: 1.5em
+        show_avatar: false
+      # and the Busy block the same way
 ```
 
-[`label_image_size`](/features/core-settings#sizing-a-picture-label) draws each face larger, and a title that wraps keeps its later lines clear of it. A [`label` written as a list](/features/core-settings#combining-a-picture-an-icon-text) draws its parts in order, so both work blocks show Ben's face and a briefcase, while his own plans keep his face alone. The 🎂, 👨‍👩‍👦 and 🗑️ labels keep the size of the text, and a face inside an all-day pill keeps the pill's height.
+`avatar_size` and [`label_image_size`](/features/core-settings#sizing-a-picture-label) draw each face larger, and a title that wraps keeps its later lines clear of it. A [`label` written as a list](/features/core-settings#combining-a-picture-an-icon-text) draws its parts in order, so both work blocks show Ben's face and a briefcase, while his own plans keep his face alone. The 🎂, 👨‍👩‍👦 and 🗑️ labels keep the size of the text, and a face inside an all-day pill keeps the pill's height.
 
 ### Read-Only Events on a Shared Screen
 
