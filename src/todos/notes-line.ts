@@ -107,7 +107,7 @@ function lineOf(text: string): NotesLine | null {
   const line = { pairs };
   // Exactly as written, its spaces included, so a write that changes nothing of it sends it back
   // byte for byte (DESIGN A3).
-  WRITTEN.set(line, text.replace(/\r$/, ''));
+  WRITTEN.set(line, text);
   return line;
 }
 

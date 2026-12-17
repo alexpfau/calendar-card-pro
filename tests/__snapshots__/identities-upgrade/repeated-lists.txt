@@ -24,7 +24,7 @@
       "color": "#3f51b5"
     },
     {
-      "id": "profile:ben_2",
+      "id": "todo.ben",
       "label": "Ben",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
     },

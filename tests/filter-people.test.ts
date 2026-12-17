@@ -201,16 +201,16 @@ describe('a list that belongs to a calendar, in the filter', () => {
       element.getAttribute('role'),
       element.getAttribute('aria-checked') ?? element.getAttribute('aria-pressed'),
     ]);
-    // A profile that is one list alone draws as a person's chip, a checkbox, for now: how such a
-    // profile is drawn is being reworked in another lane (Q3), so its role and classes may change.
+    // A profile that is one list alone draws as that list's chip, pressed or not, as a list's
+    // chip was in v7.2.
     expect(chips).toEqual([
       [P_ANNA, 'A', 'Anna', 'legend-chip faced person', 'checkbox', 'true'],
       // Ben is left out of the filter and Leo is hidden from this viewer, so their lists keep
       // chips of their own, as do a list linked to nobody and one tied by its lane alone.
-      [P_BEN_LIST, 'B', 'Ben', 'legend-chip todo-list faced person', 'checkbox', 'true'],
-      [P_LEO_LIST, 'L', 'Leo', 'legend-chip todo-list faced person', 'checkbox', 'true'],
-      [P_GROCERIES, 'G', 'Groceries', 'legend-chip todo-list faced person', 'checkbox', 'true'],
-      [P_LANE, 'L', 'Lane', 'legend-chip todo-list faced person', 'checkbox', 'true'],
+      [P_BEN_LIST, 'B', 'Ben', 'legend-chip todo-list faced', null, 'true'],
+      [P_LEO_LIST, 'L', 'Leo', 'legend-chip todo-list faced', null, 'true'],
+      [P_GROCERIES, 'G', 'Groceries', 'legend-chip todo-list faced', null, 'true'],
+      [P_LANE, 'L', 'Lane', 'legend-chip todo-list faced', null, 'true'],
     ]);
     // A person's chip is named for the person alone, and its state is its checkedness.
     expect(chip(card, P_ANNA).hasAttribute('aria-pressed')).toBe(false);
@@ -325,8 +325,9 @@ describe('a list that belongs to a calendar, in the filter', () => {
     await press(card, $(card, `.legend-menu-split [data-calendar="${CHORES}"] input`)!);
     expect(dialog(card).open).toBe(true);
     expect(chip(card, P_ANNA).getAttribute('aria-checked')).toBe('mixed');
-    // Chips without a person draw no button, as ever.
-    const plain = await mount({ ...CHIPS, todo_lists: [GROCERIES] });
+    // Chips without a person draw no button, as ever, on a card without lists, which offers no
+    // Only. A card with lists and two or more profiles offers Only, whose button it draws.
+    const plain = await mount({ ...CHIPS, todo_lists: [] });
     expect($(plain, '.legend-chips')).not.toBeNull();
     expect($(plain, '.legend-button')).toBeNull();
   });

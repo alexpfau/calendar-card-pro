@@ -135,10 +135,6 @@ type Summary = {
 function settled(summary: unknown): Summary {
   const read = structuredClone(summary) as Summary;
   read.menu = read.menu.filter((row) => !(row.id === undefined && row.label === 'Not assigned'));
-  // Only also draws the filter's button, whose menu holds Only's choices (RD3 §8), so a converted
-  // card has a menu where the card as written, whose chips all fit, had none: card-wide too, and
-  // the chips above still say what each converted calendar shows.
-  read.menu = [];
   read.filter = [...read.filter].sort();
   return read;
 }

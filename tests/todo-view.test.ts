@@ -195,8 +195,11 @@ const uids = (card: Card, group: string) =>
 /** The classes of the elements after one, in order. */
 function following(element: Element): string[] {
   const after: string[] = [];
-  for (let at = element.nextElementSibling; at; at = at.nextElementSibling)
-    after.push(at.className);
+  for (let at = element.nextElementSibling; at; at = at.nextElementSibling) {
+    // A picker row is named by what it picks, so a swap or a second one shows.
+    const pick = at.getAttribute('data-pick');
+    after.push(pick ? `${at.className} ${pick}` : at.className);
+  }
   return after;
 }
 
@@ -1847,8 +1850,8 @@ describe('+ in the To-dos view', () => {
     // Chores keeps notes, which hold them.
     expect(following(head).slice(0, 4)).toEqual([
       'cell calendar popup field',
-      'todo-pick',
-      'todo-pick',
+      'todo-pick assignees',
+      'todo-pick priority',
       'cell notes todo-grow',
     ]);
     // Cancel waits for a title, as Add does.
@@ -2188,8 +2191,8 @@ describe('the to-do popover', () => {
     expect(following(head).slice(0, 5)).toEqual([
       'cell todo-done-row field',
       'cell calendar popup field',
-      'todo-pick',
-      'todo-pick',
+      'todo-pick assignees',
+      'todo-pick priority',
       'cell notes todo-grow',
     ]);
   });

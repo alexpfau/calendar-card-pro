@@ -355,6 +355,13 @@ describe('Only', () => {
     expect(drawn(card)).toEqual(['Descale the machine', 'Prepare the party']);
     expect(text($(card, '.legend-only-pill-name'))).toBe('Only Maya');
     expect($(card, '.legend-only-clear')!.getAttribute('aria-label')).toBe('Show all');
+    // Show all ends Only: the line goes, and every to-do is drawn again.
+    await press(card, '.legend-only-clear');
+    expect($(card, '.legend-only-line')).toBeNull();
+    expect(drawn(card).length).toBeGreaterThan(2);
+    expect(drawn(card)).toEqual(
+      expect.arrayContaining(['Descale the machine', 'Prepare the party']),
+    );
   });
 
   it('is remembered on the device, and forgotten by Reset', async () => {
@@ -443,6 +450,16 @@ describe('Only', () => {
     await settle([card]);
     await press(card, '.legend-button');
     expect($(card, '.legend-menu-only')).toBeNull();
+  });
+
+  it('is not offered on a card with lists and one profile, Only being that profile', async () => {
+    const { card } = await cafe({
+      profiles: [{ id: 'ben', name: 'Ben', calendars: [ANNA], todo_lists: [ERRANDS, CHORES] }],
+      toolbar: { show: true, legend: 'menu' },
+    });
+    await press(card, '.legend-button');
+    expect($(card, '.legend-menu-only')).toBeNull();
+    expect($(card, '.legend-menu-unassigned')).toBeNull();
   });
 });
 

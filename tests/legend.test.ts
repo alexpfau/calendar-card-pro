@@ -289,12 +289,15 @@ function key(id: string): string {
 }
 
 /**
- * A chip's key read back as the calendar it is, for a calendar written alone.
+ * A chip's key read back as the calendar it is, for a calendar written alone. A calendar's own id
+ * is never a key, so meeting one fails: the chips, the menu, device memory and announcements all
+ * key a calendar by its profile.
  *
  * @param id - A chip's key
  * @returns The calendar's entity id, or the key as it is
  */
 function unkey(id: string | undefined): string | undefined {
+  if (id?.startsWith('calendar.')) throw new Error(`${id} is keyed as a calendar, not a profile`);
   return id?.startsWith('profile:') ? `calendar.${id.slice('profile:'.length)}` : id;
 }
 

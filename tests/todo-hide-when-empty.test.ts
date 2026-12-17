@@ -234,9 +234,9 @@ describe('a list that hides while empty (#1365)', () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     // The filter still lists it, so a manual exclusion stays visible and reversible: its
-    // profile's row, as every list sits under a profile.
+    // row, its profile holding it alone and so drawn as the list.
     await press(card, '.toolbar-start .legend-button');
-    expect($(card, '.legend-menu-row[data-person="profile:groceries"]')).not.toBeNull();
+    expect($(card, `.legend-menu-row[data-calendar="${GROCERIES}"]`)).not.toBeNull();
     $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!.close();
     await settle([card]);
 

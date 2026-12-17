@@ -289,6 +289,10 @@ describe('the one write contract for the notes line (DESIGN A3)', () => {
       'Sink\nCCP-META/1: priority=low  ',
     );
     expect(notesToSend('Tap\nCCP-META/1:', { body: 'Sink' })).toBe('Sink\nCCP-META/1:');
+    // A bare carriage return closing the notes is part of the line as written.
+    const closed = 'Tap\r\nCCP-META/1: priority=low\r';
+    expect(notesToSend(closed, {})).toBe(closed);
+    expect(notesToSend(closed, { body: 'Sink' })).toBe('Sink\nCCP-META/1: priority=low\r');
     // An edit that leaves it with nothing to say drops it.
     expect(notesToSend('Tap\nCCP-META/1: priority=low', { priority: null })).toBe('Tap');
   });

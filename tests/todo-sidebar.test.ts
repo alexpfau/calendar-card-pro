@@ -215,13 +215,14 @@ async function press(card: Card, selector: string): Promise<void> {
 const key = (listId: string, uid: string) => `uid\n${listId}\n${uid}`;
 
 /**
- * The filter's row for a calendar's or a list's profile, which shows and hides it: each sits under
- * a profile of its own here, keyed by its object id, a list's row being a person's, holding it.
+ * The filter's row that shows and hides a calendar or a list: each sits under a profile of its own
+ * here, keyed by its object id. A profile holding one list alone is drawn as that list, by the
+ * list's id.
  */
-const filterRow = (id: string) => {
-  const unit = `profile:${id.slice(id.indexOf('.') + 1)}`;
-  return `.legend-menu-row[data-calendar="${unit}"], .legend-menu-row[data-person="${unit}"]`;
-};
+const filterRow = (id: string) =>
+  id.startsWith('todo.')
+    ? `.legend-menu-row[data-calendar="${id}"]`
+    : `.legend-menu-row[data-calendar="profile:${id.slice(id.indexOf('.') + 1)}"]`;
 
 /** What a block draws, by uid, a placeholder as `(gone uid)`. */
 function drawn(card: Card, block: string): string[] {
