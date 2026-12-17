@@ -47,6 +47,17 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_adding',
     // The line Add Here left on a profile's page.
     '_attachNote',
+    // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
+    // written until Apply, one undo step.
+    '_moveCopy',
+    '_moveCopyStays',
+    // The profiles the last Move emptied, offered Remove and Keep; each is read against the YAML as
+    // it is drawn, so an Undo that fills one again takes its line away.
+    '_moveEmptied',
+    // All Calendars & Lists' search, type chips and selection.
+    '_sources',
+    // The create dialog, while open: nothing on the card changes until its entity joins Add.
+    '_creating',
     // Whether the card was read from an older format, which the landing says; nothing it writes.
     '_profilesUpgrade',
     '_profilesLeftOut',
@@ -129,6 +140,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // A profile's reordering key, by its id, which a restored profile keeps.
     '_profileKeys',
     '_nextProfileKey',
+    // Each Create request's number, so a late answer finds the dialog that asked for it.
+    '_createRequests',
   ],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
@@ -205,6 +218,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_registryChanged',
     '_cancelAdd',
     '_shareUpgraded',
+    '_closeMoveCopy',
+    '_itemWords',
+    '_closeCreate',
   ],
 };
 

@@ -240,11 +240,18 @@ describe('the results', () => {
       resultRows(editor).map(({ crumbs, meta, expanded }) => [crumbs, meta, expanded]),
     ).toEqual([['Calendars & Lists › Which Events', 'Set on Calendars: 1', false]]);
     await openResultGroup(editor, 'calendar:blocklist');
-    // Each calendar's trail opens with its profile, here one per calendar, named after it.
+    // Each calendar's trail opens with its profile, here one per calendar named after it, which
+    // the trail does not say twice.
     expect(resultRows(editor).map(({ crumbs, meta }) => [crumbs, meta])).toEqual([
       ['Calendars & Lists › Which Events', 'Set on Calendars: 1'],
-      ['Anna › Anna › Which Events', 'Not Set · YAML: profiles[0].calendars[0].blocklist'],
-      ['Ben › Ben › Which Events', 'Dentist · Set · YAML: profiles[1].calendars[0].blocklist'],
+      [
+        'Calendars & Lists › Anna › Which Events',
+        'Not Set · YAML: profiles[0].calendars[0].blocklist',
+      ],
+      [
+        'Calendars & Lists › Ben › Which Events',
+        'Dentist · Set · YAML: profiles[1].calendars[0].blocklist',
+      ],
     ]);
   });
 

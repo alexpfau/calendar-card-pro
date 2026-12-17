@@ -328,8 +328,9 @@ describe('lists on the overview and in search', () => {
     await searchFor(editor, 'Show on Calendar Days');
     const rowsFor = (id: string) => resultRows(editor).filter((row) => row.id === id);
     expect(rowsFor('todo_list:show_in_calendar').map((row) => row.crumbs)).toEqual([
-      'To-do Lists › Chores',
-      'To-do Lists › Groceries',
+      // Each list under a profile named after it, which the trail does not say twice.
+      'Calendars & Lists › Chores',
+      'Calendars & Lists › Groceries',
     ]);
     await chooseResult(editor, 'result:todo_list:show_in_calendar:1');
     expect(editor.shadowRoot!.querySelector('[data-page="todo_list:1"]')).not.toBeNull();
@@ -341,7 +342,7 @@ describe('lists on the overview and in search', () => {
     await goOverview(editor);
     await searchFor(editor, 'picture');
     expect(rowsFor('todo_list:label_image_source').map((row) => row.crumbs)).toEqual([
-      'To-do Lists › Groceries',
+      'Calendars & Lists › Groceries',
     ]);
 
     // On a card with lists alone, what needs a calendar is sent to the Calendars & Lists block.
@@ -1079,22 +1080,27 @@ describe('a to-do part picked in the preview', () => {
   const open = (editor: Editor) =>
     editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
 
-  it('opens the page of the list a row, a block, a My Lists row or a filter chip belongs to', async () => {
+  it('opens the page of the list a row, a block or a My Lists row belongs to, and a chip its profile', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
       hass: hass(),
     });
     for (const [attributes, page] of [
       [{ class: 'todo-row', 'data-key': 'uid\ntodo.groceries\nm1' }, 'todo_list:1'],
       [{ class: 'todo-rail-row', 'data-at': 'list:todo.chores' }, 'todo_list:0'],
-      // A filter chip is a profile's (backlog item 821): a list alone is a profile of its own.
-      [{ class: 'legend-chip todo-list', 'data-calendar': 'profile:groceries' }, 'todo_list:1'],
+      // A filter chip is a profile's (backlog item 821), which opens the profile's page, a list
+      // alone in its profile included; the list's own row in the filter's menu opens the list.
+      [
+        { class: 'legend-chip todo-list', 'data-calendar': 'profile:groceries' },
+        'profile:groceries',
+      ],
       [{ class: 'legend-menu-row todo-list', 'data-calendar': 'todo.chores' }, 'todo_list:0'],
       // A part naming a list the card no longer holds opens nothing.
       [{ class: 'todo-group', 'data-group': 'fold:todo.inbox' }, 'overview'],
     ] as const) {
+      // Each from the overview: Back from a list's page goes up to its profile's.
+      await goOverview(editor);
       await pick(editor, part(attributes));
       expect(open(editor), JSON.stringify(attributes)).toBe(page);
-      if (page !== 'overview') await press(editor, 'back-top');
     }
   });
 

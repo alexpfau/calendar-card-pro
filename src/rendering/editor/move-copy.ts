@@ -109,7 +109,7 @@ export function start(opener: string, picked: ReadonlyArray<Source> = [], target
 export function sameSource(a: Source, b: Source): boolean {
   return a.kind === 'entry'
     ? b.kind === 'entry' && a.key === b.key
-    : b.kind === 'list' && a.entity === b.entity;
+    : b.kind !== 'entry' && a.entity === b.entity;
 }
 
 /** A source's string key, for rows and focus. */
@@ -250,7 +250,7 @@ export type Why =
  * @returns The reason it cannot be, or undefined where it can
  */
 export function pickBlocked(flow: Flow, item: Item, tree: Tree): Why | undefined {
-  if (flow.action === 'twice' && item.kind === 'list') return 'list_once';
+  if (flow.action === 'twice' && item.kind !== 'calendar') return 'list_once';
   if (flow.action === 'move' && flow.fixedTarget !== undefined) {
     if (item.owner === flow.fixedTarget) return 'already_there';
   }
@@ -650,7 +650,8 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
     action,
     from,
     widens,
-    lists: action === 'move' ? picked.filter((i) => i.kind === 'list').map((i) => i.entity) : [],
+    lists:
+      action === 'move' ? picked.filter((i) => i.kind !== 'calendar').map((i) => i.entity) : [],
     firstChanges,
     copies: [],
   };
@@ -725,7 +726,7 @@ function applied(flow: Flow, tree: Tree, mint: () => number): Applied {
     const item = itemOf(items, source);
     if (item === undefined) continue;
     if (item.owner !== undefined) owners.add(item.owner);
-    if (source.kind === 'list') {
+    if (source.kind !== 'entry') {
       if (flow.action !== 'move' || item.owner === target) continue;
       next = { config: Profiles.putList(next.config, target, source.entity), keys: next.keys };
       continue;

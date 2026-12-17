@@ -945,7 +945,7 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
   // What the calendar's page leaves out: its profile's own settings (backlog item 821).
   const resting = Profiles.CALENDAR_PROFILE_KEYS;
   // Its profile leads its trail: "Anna › Work › Which Events".
-  const owned = ownerCrumbs(Profiles.ownerOf(owner.entry), ctx);
+  const owned = ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name);
   const rows: SearchEntry[] = [];
   for (const group of ENTRY_GROUPS) {
     for (const [id, appearance] of group.fields) {
@@ -1020,7 +1020,11 @@ function splitRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
     label,
     yamlPath: '',
     crumbs: [
-      ...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx),
+      ...ownerCrumbs(
+        Profiles.ownerOf(owner.entry),
+        ctx,
+        Entities.entityDisplayName(config.entity, ctx.hass),
+      ),
       Entities.entityDisplayName(config.entity, ctx.hass),
       ...(group ? [ctx.t(group)] : []),
     ],
@@ -1208,19 +1212,23 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
 }
 
 /**
- * The trail a calendar's or a list's results open with: its profile's name where it is under one
- * the card holds, else the block that lists them.
+ * The trail a calendar's or a list's row leads with: the profile it is under (backlog item 821),
+ * or Calendars & Lists where that profile is named as the item itself is, which would only say its
+ * name twice; All Calendars & Lists for one under no profile the card holds.
  *
- * @param id - Its profile's id
+ * @param id - The profile's id
  * @param ctx - The index's context
+ * @param itemName - The calendar's or the list's own name
  * @returns The crumbs
  */
-function ownerCrumbs(id: string | undefined, ctx: SearchCtx): string[] {
+function ownerCrumbs(id: string | undefined, ctx: SearchCtx, itemName?: string): string[] {
   const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
   const profile = id === undefined ? undefined : Profiles.profileOf(config, id);
-  return profile === undefined
-    ? [ctx.t('profiles.all_sources')]
-    : [Profiles.nameOf(profile, config, ctx.hass)];
+  if (profile === undefined) return [ctx.t('profiles.all_sources')];
+  const name = Profiles.nameOf(profile, config, ctx.hass);
+  const same = (a: string, b: string) =>
+    a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+  return itemName !== undefined && same(name, itemName) ? [ctx.t('panel.calendars')] : [name];
 }
 
 /**
@@ -1416,7 +1424,7 @@ function listFieldRows(
           owner.index,
           keyOf(field.node.name, field.configKeys),
         ),
-        crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx), name],
+        crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name), name],
         value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
         ...(withheld !== undefined && {
           tag: stored

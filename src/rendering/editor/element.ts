@@ -11381,7 +11381,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderCreateDialog(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const state = this._creating;
     if (state === undefined) return nothing;
-    const list = state.kind === 'list';
+    const list = state.kind !== 'calendar';
     const name = state.name.trim();
     const likely = CreateInHa.likelyEntity(state.kind, name);
     const result = state.result;
