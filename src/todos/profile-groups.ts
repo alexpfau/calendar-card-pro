@@ -188,20 +188,15 @@ export function sourceOf(
 }
 
 /**
- * What the add form opens with where a press names several lists, a profile's header's or its
- * overview's + (backlog item 821): it asks "Which list?" among them, nothing picked until one is.
- * The form's own question is the add form's to draw; until it reads `choices`, it opens on the
- * first of them.
+ * What the add form opens with where a press names a profile's lists, its block's or its
+ * overview's + (backlog item 821): its one list, or "Which list?" among several, nothing picked
+ * and Add waiting until one is (`popover.ts` › `AddSeed.choices`).
  *
  * @param choices - The lists, by id, in order; never empty
  * @returns The seed
  */
 export function whichList(choices: readonly string[]): AddSeed {
-  const seed: AddSeed & { readonly choices?: readonly string[] } = {
-    listId: choices[0],
-    due: NO_DUE,
-    seeded: false,
-    ...(choices.length > 1 && { choices }),
-  };
-  return seed;
+  return choices.length > 1
+    ? { choices, due: NO_DUE, seeded: false }
+    : { listId: choices[0], due: NO_DUE, seeded: false };
 }

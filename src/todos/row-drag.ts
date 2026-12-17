@@ -32,7 +32,7 @@ import {
 import { inFlight } from './row';
 import type { Session } from './session';
 import { fill } from './text';
-import { reorderWrite } from './writes';
+import { notesToSend, reorderWrite } from './writes';
 
 /** Whether a list's drawn group allows a same-list reorder, and which rows can take part. */
 export type RunMode = 'none' | 'undated' | 'all';
@@ -514,7 +514,10 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       return;
     }
     const names = { source: source.name, target: target.name };
-    const { summary, due, description } = row.item;
+    // Its notes as every write sends them (DESIGN A3): the notes line carried whole to a list that
+    // keeps notes; to one that does not, `lossless` has already sent it to its details, which say so.
+    const { summary, due } = row.item;
+    const description = notesToSend(row.item.description, {}, target.keeps.notes);
     const draft: MoveDraft = { summary, due, description };
     // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
     // by the list exactly once, as it was sent.
