@@ -8797,6 +8797,7 @@ class CalendarCardPro extends LitElement {
       this._adoptLanguage();
       return;
     }
+    this._readSourcelessChoices();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
@@ -12578,6 +12579,8 @@ class CalendarCardPro extends LitElement {
     // from here on `config` is the profile shape, with its calendars and lists flattened into the
     // `entities` and `todo_lists` every reader takes.
     const written = config;
+    this._writtenConfig = written;
+    this._sourcelessRead = false;
     const read = Config.readProfileConfig(config as Readonly<Record<string, unknown>>);
     config = read.config as Partial<Types.Config>;
     this._migration = read.migration;
@@ -12784,6 +12787,26 @@ class CalendarCardPro extends LitElement {
     this._storedSidebarWidth =
       widthKey === undefined ? undefined : TodoChoice.readSidebarWidth(widthKey);
     return true;
+  }
+
+  /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
+  private _writtenConfig: unknown;
+
+  /** Whether the chips of the profiles that hold nothing were read for this configuration. */
+  private _sourcelessRead = false;
+
+  /**
+   * Reads this device's choices again once the first `hass` says the card has profiles that hold
+   * nothing, whose chips are drawn only where a list takes assignees, which only `hass` can say
+   * (`_sourcelessPeople`): read in `setConfig`, before it, their stored state and their
+   * `hidden_by_default` were left out, and the next press would have stored the set without them.
+   */
+  private _readSourcelessChoices(): void {
+    if (this._sourcelessRead || !this.hass || this._configFingerprint === null) return;
+    this._sourcelessRead = true;
+    if (this._sourcelessPeople().length === 0) return;
+    this._configFingerprint = null;
+    this._syncDeviceChoice(this._writtenConfig);
   }
 
   /**
