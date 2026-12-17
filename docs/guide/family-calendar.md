@@ -63,8 +63,8 @@ column:
   weather:
     position: date
 time_grid:
-  start_time: 07:00
-  end_time: 22:00
+  start_time: '07:00'
+  end_time: '22:00'
   hour_height: 36px
   weather:
     position: date

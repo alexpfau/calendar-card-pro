@@ -38,8 +38,8 @@ list:
     event:
       show_conditions: false
 time_grid:
-  start_time: 07:00
-  end_time: 21:00
+  start_time: '07:00'
+  end_time: '21:00'
   hour_height: 56px
   slot_minutes: 30
   event_font_size: 13px
