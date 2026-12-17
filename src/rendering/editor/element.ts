@@ -9104,7 +9104,7 @@ export class CalendarCardProEditor extends LitElement {
       return this._calendarColor(value);
     };
     const nested = Profiles.toNested(config as unknown as Record<string, unknown>);
-    return Colors.mostDistinctSwatch(Colors.colorsDrawn(nested, resolve, registry));
+    return Colors.mostDistinctSwatch(Colors.colorsDrawn(nested, resolve));
   }
 
   /**

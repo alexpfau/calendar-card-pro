@@ -31,13 +31,7 @@ import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
 import { flattenProfiles } from '../../config/profiles';
 import type * as Types from '../../config/types';
-import {
-  calendarColors,
-  distance,
-  linkedColor,
-  listColorTokens,
-  parseColor,
-} from '../../todos/colors';
+import { calendarColors, distance, listColorTokens, parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -587,26 +581,28 @@ const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
  * as it draws now, by `resolve`.
  *
  * @param nested - The configuration as written, `profiles:` nested
- * @param resolve - A color as the card draws it for a calendar or list, else undefined
- * @param registry - Home Assistant's color for each calendar, where it has one
+ * @param resolve - A color as the card draws it for a calendar or list (`home-assistant` read from
+ *   Home Assistant's registry for that calendar, a template as it draws now), else undefined
  * @returns The colors, each as `resolve` gave it
  */
 export function colorsDrawn(
   nested: Readonly<Record<string, unknown>>,
   resolve: (value: unknown, entity?: string) => string | undefined,
-  registry?: ReadonlyMap<string, string>,
 ): string[] {
   const flat = flattenProfiles(nested.profiles);
   const card =
     typeof nested.accent_color === 'string' && nested.accent_color.trim() !== ''
       ? nested.accent_color
       : Config.DEFAULT_CONFIG.accent_color;
-  const used: Array<string | undefined> = [resolve(card)];
+  // A calendar whose accent draws nothing readable, as one following Home Assistant with no
+  // registry color, falls back to the card's default.
+  const fallback = Config.DEFAULT_CONFIG.accent_color;
+  const used: Array<string | undefined> = [resolve(card), resolve(nested.duplicate_accent_color)];
   for (const entry of flat.entities) {
-    used.push(
-      resolve(entry.accent_color ?? card, entry.entity),
-      resolve(entry.color, entry.entity),
-    );
+    const from = entry._lookFrom ?? entry.entity;
+    used.push(resolve(entry.accent_color ?? card, from) ?? fallback);
+    // A title in its calendar's accent adds no color of its own.
+    if (entry.color !== ACCENT_TEXT_SENTINEL) used.push(resolve(entry.color, from));
   }
   for (const profile of flat.projection.profiles) {
     used.push(resolve(profile.color, flat.projection.firstSource[profile.id]));
@@ -616,18 +612,23 @@ export function colorsDrawn(
       ? { entity: list }
       : { entity: String(list.entity), color: list.color },
   );
-  const own = lists.map(
-    (list) =>
-      (typeof list.color === 'string' ? list.color : undefined) ??
-      linkedColor(flat.projection.lists[list.entity]?.look, registry),
-  );
+  // What each list draws of its own, its profile's color included, read before the palette is
+  // handed out, as the card reads it (`todos/session.ts`).
+  const own = lists.map((list) => {
+    const look = flat.projection.lists[list.entity]?.look;
+    return typeof list.color === 'string'
+      ? resolve(list.color, list.entity)
+      : look === undefined
+        ? undefined
+        : resolve(look.accent_color, look.lookFrom ?? look.entity);
+  });
   const tokens = listColorTokens(
     own,
     calendarColors({ accent_color: nested.accent_color, entities: flat.entities }),
   );
-  lists.forEach((list, at) => {
+  lists.forEach((_, at) => {
     const token = tokens[at];
-    used.push(token === undefined ? resolve(own[at], list.entity) : swatchValue(token));
+    used.push(token === undefined ? own[at] : swatchValue(token));
   });
   return used.filter((color): color is string => color !== undefined);
 }

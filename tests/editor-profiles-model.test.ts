@@ -351,9 +351,28 @@ describe('the swatch a new profile’s Automatic picks', () => {
     const drawn = Colors.colorsDrawn(
       { accent_color: 'home-assistant', profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] },
       resolve,
-      registry,
     );
     expect(drawn).toEqual(['#f44336']);
     expect(Colors.mostDistinctSwatch(drawn)).not.toBe('var(--red-color)');
+    // Without a registry color, the calendar draws the card's default accent, as the card does.
+    expect(
+      Colors.colorsDrawn(
+        { accent_color: 'home-assistant', profiles: [{ id: 'ben', calendars: ['calendar.ben'] }] },
+        resolve,
+      ),
+    ).toEqual([ACCENT]);
+  });
+
+  it('adds no color for a title in its calendar’s accent', () => {
+    expect(
+      Colors.colorsDrawn(
+        {
+          profiles: [
+            { id: 'anna', calendars: [{ entity: 'calendar.anna', event_color: 'accent' }] },
+          ],
+        },
+        plain,
+      ),
+    ).toEqual([ACCENT, ACCENT]);
   });
 });
