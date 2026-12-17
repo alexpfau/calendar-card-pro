@@ -10834,7 +10834,13 @@ export class CalendarCardProEditor extends LitElement {
         checked: flow.target === profile.id,
         reason:
           why === undefined ? undefined : this._whyWords(ctx, why, this._profileName(profile)),
-        onPick: () => update({ ...flow, target: profile.id, acknowledged: false }),
+        onPick: () =>
+          update({
+            ...flow,
+            target: profile.id,
+            fixedTarget: profile.id === flow.fixedTarget ? flow.fixedTarget : undefined,
+            acknowledged: false,
+          }),
       };
     });
     rows.push({
@@ -10843,7 +10849,12 @@ export class CalendarCardProEditor extends LitElement {
       note: this._string(ctx, 'profiles.flow.new.note'),
       checked: flow.target === MoveCopy.NEW_TARGET,
       onPick: () => {
-        update({ ...flow, target: MoveCopy.NEW_TARGET, acknowledged: false });
+        update({
+          ...flow,
+          target: MoveCopy.NEW_TARGET,
+          fixedTarget: undefined,
+          acknowledged: false,
+        });
         this._focusSoon([Focus.byFocusKey('move-new-name')]);
       },
     });
@@ -11105,8 +11116,11 @@ export class CalendarCardProEditor extends LitElement {
     this._moveEmptied = result.emptied;
     this._status = { kind: 'story', text: words, at: 0 };
     this._say(words);
-    if (this._moveCopyStays) {
-      this._focusSoon([Focus.byFocusKey(flow.opener), Focus.byFocusKey('profile-picker')]);
+    // Move Here's page, while the move still goes to its profile; another chosen on the way, or a
+    // move opened anywhere else, ends on the landing, where its line is.
+    if (this._moveCopyStays && flow.fixedTarget !== undefined && flow.fixedTarget === flow.target) {
+      this._attachNote = undefined;
+      this._focusSoon([Focus.byFocusKey('profile-picker')]);
       return;
     }
     if (this._nav.route.kind !== 'overview') {
@@ -11265,7 +11279,12 @@ export class CalendarCardProEditor extends LitElement {
     readonly icon: string;
     readonly busy: boolean;
     readonly result?: CreateInHa.CreateResult;
+    /** The request running for this dialog, which an icon picked meanwhile keeps. */
+    readonly request?: number;
   };
+
+  /** Numbers each Create request, so a late answer finds the dialog that asked for it. */
+  private _createRequests = 0;
 
   /**
    * Add's two Create offers, off with the reason for someone who is not an administrator.
@@ -11325,14 +11344,15 @@ export class CalendarCardProEditor extends LitElement {
     const state = this._creating;
     const hass = this.hass as unknown as CreateInHa.CreateApi | undefined;
     if (state === undefined || state.busy || hass === undefined || state.name.trim() === '') return;
-    const busy = { ...state, busy: true, result: undefined };
-    this._creating = busy;
+    const request = ++this._createRequests;
+    this._creating = { ...state, busy: true, result: undefined, request };
     const result = await CreateInHa.create(hass, state.kind, state.name, {
       icon: state.icon || undefined,
     });
     // Its dialog closed, or another opened, while Home Assistant worked: nothing of this request
     // touches that one. What Home Assistant made stays made, which is said.
-    if (this._creating !== busy) {
+    const current = this._creating;
+    if (current?.request !== request) {
       if (result.kind === 'created') {
         this._say(this._string(this._ctx, 'profiles.create.created', { name: state.name.trim() }));
       }
@@ -11343,7 +11363,7 @@ export class CalendarCardProEditor extends LitElement {
       this._useCreated(result.entity);
       return;
     }
-    this._creating = { ...state, busy: false, result };
+    this._creating = { ...current, busy: false, result, request: undefined };
   }
 
   /**
@@ -11916,7 +11936,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _moveListHere(id: string, entity: string): void {
     if (Profiles.profileOf(this._rawConfig, id) === undefined) return;
-    this._attachNote = undefined;
+    // The line offering Move Here stays until the move is applied, so Cancel returns to it.
     this._openMoveCopy({
       opener: 'profile-move-here',
       picked: [{ kind: 'list', entity }],
