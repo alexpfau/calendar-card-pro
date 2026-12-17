@@ -89,7 +89,7 @@
       "color": "#ff9800"
     },
     {
-      "id": "profile:household",
+      "id": "todo.household",
       "label": "Household",
       "color": "#8d6e63"
     },

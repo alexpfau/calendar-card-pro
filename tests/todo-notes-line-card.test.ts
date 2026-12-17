@@ -94,15 +94,16 @@ describe('a card with both switches off', () => {
   // otherwise (backlog item 821).
   const OFF = { todos: { sidebar_min_rows: 2, assignees: false, priority: false } };
 
-  it('shows the line as the notes it is, and sends notes as written', async () => {
+  it('still hides the line, and keeps it when its notes are edited', async () => {
     const { at, card } = await onChores(OFF);
-    expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
+    expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
+    expect(card.shadowRoot!.innerHTML).not.toContain('CCP-META');
     await editPlumber(card);
     expect($<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes')!.value).toBe(
-      `Kitchen sink\n${LINE}`,
+      'Kitchen sink',
     );
     await typeAndSave(card, '.todo-add-notes', 'Bathroom');
-    expect(updates(at)).toEqual([{ item: 'p1', description: 'Bathroom' }]);
+    expect(updates(at)).toEqual([{ item: 'p1', description: `Bathroom\n${LINE}` }]);
   });
 });
 
@@ -207,7 +208,10 @@ describe('a card that reads the line', () => {
     });
     expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
     await pick('todo.shopping');
-    expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep notes.");
+    // No notes of its own to lose, only its line: the move says what goes (DESIGN A3).
+    const said = text(root.querySelector('.todo-move-line'));
+    expect(said).toContain("Its assignee and priority won't carry over to Shopping.");
+    expect(said).not.toContain("Shopping doesn't keep notes.");
   });
 });
 
@@ -275,9 +279,9 @@ describe('a café card: people with no calendars, and one shared list', () => {
     ]);
   });
 
-  it('reads none where `assignees: false` turns it off', async () => {
+  it('still hides the line where `assignees: false` turns assigning off', async () => {
     const { card } = await onChores({ ...CAFE, todos: { assignees: false } });
-    expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
+    expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
   });
 
   it('hands over its one profile, and assigns on no list, on a card with one profile', async () => {

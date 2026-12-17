@@ -849,12 +849,12 @@
             <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
-                <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+                <input type="checkbox" class="todo-ring" aria-label="Call the dentist, not assigned" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
                   @checked false
                   @value "on"
                   @indeterminate false
               #text "\n    "
-              <button type="button" class="todo-body" aria-label="Call the dentist" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              <button type="button" class="todo-body" aria-label="Call the dentist, not assigned" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
                 #text "\n      "
                 <span class="todo-text">
                   #comment "?lit$#$"
@@ -966,12 +966,12 @@
             <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
-                <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+                <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
                   @checked true
                   @value "on"
                   @indeterminate false
               #text "\n    "
-              <button type="button" class="todo-body" aria-label="Empty the dishwasher" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              <button type="button" class="todo-body" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
                 #text "\n      "
                 <span class="todo-text">
                   #comment "?lit$#$"
@@ -1162,12 +1162,12 @@
             <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
               #text "\n    "
               <label class="todo-check">
-                <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+                <input type="checkbox" class="todo-ring" aria-label="Take out the recycling, not assigned" aria-describedby="todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
                   @checked false
                   @value "on"
                   @indeterminate false
               #text "\n    "
-              <button type="button" class="todo-body" aria-label="Take out the recycling" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              <button type="button" class="todo-body" aria-label="Take out the recycling, not assigned" aria-describedby="todo-day-rows-2026-06-17-edit todo-day-rows-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
                 #text "\n      "
                 <span class="todo-text">
                   #comment "?lit$#$"
@@ -1417,12 +1417,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Call the dentist" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              <input type="checkbox" class="todo-ring" aria-label="Call the dentist, not assigned" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Call the dentist" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+            <button type="button" class="todo-body" aria-label="Call the dentist, not assigned" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -1468,12 +1468,12 @@
           <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
                 @checked true
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Empty the dishwasher" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+            <button type="button" class="todo-body" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -1524,12 +1524,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Take out the recycling" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              <input type="checkbox" class="todo-ring" aria-label="Take out the recycling, not assigned" aria-describedby="todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Take out the recycling" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+            <button type="button" class="todo-body" aria-label="Take out the recycling, not assigned" aria-describedby="todo-staged-2026-06-17-edit todo-staged-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"

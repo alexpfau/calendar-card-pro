@@ -209,7 +209,7 @@ const listOf = (root: ShadowRoot) => {
   const select = root.querySelector<HTMLSelectElement>('.cell.calendar select');
   return select
     ? { chosen: select.value, offered: [...select.options].map((option) => option.value) }
-    : { chosen: text(root.querySelector('.cell.calendar')), offered: [] };
+    : { chosen: text(root.querySelector('.cell.calendar .field-value')), offered: [] };
 };
 
 const stored = () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY);

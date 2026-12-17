@@ -1301,7 +1301,7 @@ describe('a new event', () => {
   it('names its one calendar without a picker', async () => {
     const { root } = await open({ ...fresh, calendars: [BEN] });
     expect(root.querySelector('select')).toBeNull();
-    expect(root.querySelector('.cell.calendar')?.textContent?.trim()).toBe('Ben');
+    expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
   });
 });
 
@@ -2281,7 +2281,7 @@ describe('moving to another calendar', () => {
   it('offers no picker on an event that may not be changed', async () => {
     const { root } = await open({ calendars: [BEN, ANNA], canEdit: false });
     expect(root.querySelector('.cell.calendar select')).toBeNull();
-    expect(root.querySelector('.cell.calendar')?.textContent?.trim()).toBe('Ben');
+    expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
   });
 
   it('adds the event to the new calendar, then deletes it from its own, and refreshes both', async () => {

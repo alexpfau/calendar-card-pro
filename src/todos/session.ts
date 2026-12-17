@@ -7,7 +7,7 @@
  * overlay's card makes none of its own, so its release flushes nothing.
  */
 
-import { canonicalToken, limitedGate, rosterOf } from './assignees';
+import { limitedGate, rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors } from './colors';
@@ -19,13 +19,13 @@ import {
   resolveTodos,
   withProfileLooks,
 } from './config';
-import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter, TodoRoster } from './kit';
+import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
 import { listAvatar } from './list-avatar';
-import type { ListModel, RowModel } from './model';
+import type { ListModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
+import { rowShown } from './only';
 import type { Reason } from './ops';
-import { canName } from './people';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
 import type { Clock } from './text';
@@ -35,38 +35,7 @@ import type { TodoChoice } from '../utils/todo-choice';
 /** No lists, kept as one set so a model built against it stays current. */
 const NO_LISTS: ReadonlySet<string> = new Set();
 
-/**
- * Whether the people filter shows a row of a list the filter shows (backlog item 823): a to-do
- * nobody is assigned, or one of whose assignees' chips is on; under Only, every to-do of a list
- * that is Only's own, and of every other list those assigned to its person, or those nobody took.
- * Assignees count only where the list assigns here (`ListModel.assigns`).
- *
- * @param list - The row's list
- * @param row - The row
- * @param filter - The people filter
- * @param roster - Whom the card can assign, by whose tokens an assignee is read
- * @param named - Whether the card can name an assignee, as its rows draw them
- * @returns Whether it shows
- */
-export function rowShown(
-  list: ListModel,
-  row: RowModel,
-  filter: TodoPeopleFilter,
-  roster?: TodoRoster,
-  named?: (token: string) => boolean,
-): boolean {
-  const held = list.assigns ? (row.meta?.assignees ?? []) : [];
-  const read = roster ? held.map((token) => canonicalToken(roster, token)) : held;
-  // Someone the card cannot name is left off the row, which then reads as nobody's here too.
-  const assignees = named ? read.filter(named) : read;
-  const only = filter.only;
-  if (only) {
-    if (only.whole.has(list.id)) return true;
-    if (only.assignedTo !== undefined) return assignees.includes(only.assignedTo);
-    return only.unassigned === true && assignees.length === 0;
-  }
-  return assignees.length === 0 || assignees.some((token) => !filter.off.has(token));
-}
+export { rowShown } from './only';
 
 /**
  * The people filter as a key: what decides which rows it shows.
@@ -378,9 +347,7 @@ export class Session {
     const emptied = new Set<string>();
     let changed = false;
     const lists = model.lists.map((list): ListModel => {
-      const rows = list.rows.filter((row) =>
-        rowShown(list, row, filter, model.notesLine?.roster, (token) => canName(this, token)),
-      );
+      const rows = list.rows.filter((row) => rowShown(list, row, filter, model.notesLine?.roster));
       if (rows.length === list.rows.length) return list;
       changed = true;
       if (rows.length === 0) emptied.add(list.id);

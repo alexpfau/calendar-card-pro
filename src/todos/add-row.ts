@@ -826,10 +826,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if (sectionLists.has(rowKey)) book().remembered = list.id;
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     // On a card that reads the notes line, a line typed into new notes stays notes (backlog item 817).
-    const { data, bits } = addData(
-      due,
-      session.model().notesLine && notes ? notesWith(notes, null) : notes || null,
-    );
+    const { data, bits } = addData(due, notes ? notesWith(notes, null) : null);
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -2044,7 +2041,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ...editWrite(
         list.id,
         edit.uid,
-        editedNotes(change, edit.opened.notes || null, !!row.meta),
+        editedNotes(change, edit.opened.notes || null),
         list.mask,
         session.gate(list.id, 'allow_edit'),
         notesLimit(session.host.hass(), list.id),
