@@ -10439,24 +10439,38 @@ export class CalendarCardProEditor extends LitElement {
    * Opens Move & Copy (DESIGN §8, A9): the editor's own modal dialog, nothing written until its
    * last step. Opened from a profile's Move To… or Move Them First, it starts with that profile's
    * calendars and lists picked; from a profile's Move Here, with that profile as where they go;
-   * from All Calendars & Lists' Select, with what was selected.
+   * from All Calendars & Lists' Select, with what was selected. A list's Move Here on a profile's
+   * page opens it at its review, the move already chosen, and stays on that page once it is done.
    *
    * @param options - The control that opened it, the profile whose calendars and lists it starts
-   *   with, a profile it moves to, and what it starts with picked
+   *   with, a profile it moves to, what it starts with picked, the action and step it opens at, and
+   *   whether it stays on the page it was opened from
    */
   private _openMoveCopy(options: {
     readonly opener: string;
     readonly from?: string;
     readonly to?: string;
     readonly picked?: ReadonlyArray<MoveCopy.Source>;
+    readonly action?: MoveCopy.Action;
+    readonly step?: MoveCopy.Step;
+    readonly stay?: boolean;
   }): void {
     const tree = this._moveTree();
     const picked =
       options.picked ?? (options.from === undefined ? [] : MoveCopy.sourcesOf(tree, options.from));
     this._openStrip = undefined;
-    this._moveCopy = MoveCopy.start(options.opener, picked, options.to);
+    const flow = MoveCopy.start(options.opener, picked, options.to);
+    const chosen =
+      options.action === undefined
+        ? flow
+        : MoveCopy.chooseAction(flow, options.action, MoveCopy.itemsOf(tree));
+    this._moveCopy = options.step === undefined ? chosen : { ...chosen, step: options.step };
+    this._moveCopyStays = options.stay === true;
     this._focusSoon([`[data-move-dialog] .move-title`]);
   }
+
+  /** Whether Move & Copy, once applied, leaves the editor on the page it was opened from. */
+  private _moveCopyStays = false;
 
   /** Move & Copy while it is open. */
   @state() private _moveCopy?: MoveCopy.Flow;
@@ -11091,6 +11105,10 @@ export class CalendarCardProEditor extends LitElement {
     this._moveEmptied = result.emptied;
     this._status = { kind: 'story', text: words, at: 0 };
     this._say(words);
+    if (this._moveCopyStays) {
+      this._focusSoon([Focus.byFocusKey(flow.opener), Focus.byFocusKey('profile-picker')]);
+      return;
+    }
     if (this._nav.route.kind !== 'overview') {
       this._nav = Navigation.OVERVIEW;
     }
@@ -11890,28 +11908,23 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Move Here: a list under another profile moves under this one, keeping every setting of its
-   * own, as one undo step.
+   * own, through Move & Copy's review, so a move between profiles that others see differently
+   * asks to be acknowledged (RD3 §5); it opens at the review, and Apply is one undo step.
    *
    * @param id - The profile's id
    * @param entity - The list's entity id
    */
   private _moveListHere(id: string, entity: string): void {
-    const profile = this._profileList().find((each) => each.id === id);
-    if (profile === undefined) return;
-    const listName = TodoList.listName(entity, this.hass ?? undefined);
+    if (Profiles.profileOf(this._rawConfig, id) === undefined) return;
     this._attachNote = undefined;
-    this._commit(
-      this._string(this._ctx, 'history.move', { name: listName }),
-      undefined,
-      () => this._writeYaml((raw) => ({ ...Profiles.putList(raw, id, entity) })),
-      `profile:${id}`,
-    );
-    this._say(
-      this._string(this._ctx, 'profiles.added_here', {
-        name: listName,
-        owner: this._profileName(profile),
-      }),
-    );
+    this._openMoveCopy({
+      opener: 'profile-move-here',
+      picked: [{ kind: 'list', entity }],
+      to: id,
+      action: 'move',
+      step: 'review',
+      stay: true,
+    });
   }
 
   /**
