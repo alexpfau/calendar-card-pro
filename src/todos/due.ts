@@ -2,10 +2,10 @@
  * A to-do's due, read from the one field Home Assistant sends in three shapes (spec §3.2), and
  * what it means at a given moment: overdue, due today, due soon.
  *
- * The test of shape is the presence of `T`, as Home Assistant's own card uses: midnight is a
- * time, not a date. A date-only value is a civil date with no zone, placed on that local day and
- * never parsed with `new Date('YYYY-MM-DD')`, which reads UTC midnight and lands a day early west
- * of Greenwich. A datetime with an offset is an instant; one without is local wall time.
+ * A date-only value is a civil date with no zone, placed on that local day and never parsed
+ * with `new Date('YYYY-MM-DD')`, which reads UTC midnight and lands a day early west of
+ * Greenwich. A datetime with an offset is an instant; one without is local wall time.
+ * Exactly 23:59:59 in the browser's zone is a date-only placeholder; midnight is still a time.
  *
  * Days are counted as civil dates, differenced in UTC from local fields, so a day with a clock
  * change counts once, and a day with no 00:00, as the Azores' spring day has, still starts where
@@ -70,16 +70,27 @@ export function parseDue(value: unknown): Due {
   if (!time) return NO_DUE;
   const [y, m, d, hh, mm, ss] = [1, 2, 3, 4, 5, 6].map((index) => Number(time[index] ?? 0));
   if (!realDate(y, m, d) || hh > 23 || mm > 59 || ss > 59) return NO_DUE;
-  const ms = Number((time[7] ?? '').slice(0, 3).padEnd(3, '0'));
+  const fraction = time[7] ?? '';
+  const ms = Number(fraction.slice(0, 3).padEnd(3, '0'));
   const zone = time[8];
-  if (!zone) return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm, ss, ms).getTime() };
   let offset = 0;
-  if (zone.toUpperCase() !== 'Z') {
+  if (zone && zone.toUpperCase() !== 'Z') {
     const digits = zone.slice(1).replace(':', '');
     offset = (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2) || 0)) * 60_000;
     if (zone[0] === '-') offset = -offset;
   }
-  return { kind: 'datetime', at: Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset };
+  const local = zone
+    ? new Date(Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset)
+    : new Date(y, m - 1, d, hh, mm, ss, ms);
+  if (
+    local.getHours() === 23 &&
+    local.getMinutes() === 59 &&
+    local.getSeconds() === 59 &&
+    !/[1-9]/.test(fraction)
+  ) {
+    return { kind: 'date', y: local.getFullYear(), m: local.getMonth() + 1, d: local.getDate() };
+  }
+  return { kind: 'datetime', at: local.getTime() };
 }
 
 /**

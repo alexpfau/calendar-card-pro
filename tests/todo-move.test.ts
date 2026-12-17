@@ -263,6 +263,20 @@ describe('a move that succeeds', () => {
     expect((await ended(world, moving)).outcome).toBe('moved');
   });
 
+  it('moves an end-of-day placeholder as a date to a list that keeps dates', async () => {
+    const source = pushed('a', 'Water the ferns', { due: '2026-11-22T23:59:59Z' });
+    const world = await setup({ chores: [source] });
+    const moving = move(world);
+    await settle();
+    expect(adds(world.fake).map(data)).toEqual([
+      { item: 'Water the ferns', due_date: '2026-11-22' },
+    ]);
+    await confirmCopy(world, [MILK, pushed('c1', 'Water the ferns', { due: '2026-11-22' })]);
+    await answerRead(world, [source]);
+    await confirmRemoval(world);
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
   it('takes an identical item that was there before the send for what it is, never the copy', async () => {
     const before = pushed('x', 'Water the ferns');
     const world = await setup({ groceries: [MILK, before] });
