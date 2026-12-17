@@ -87,6 +87,21 @@ describe('a profile’s home-assistant color', () => {
     expect(profileAvatar(profile, config, hass, 'en', 'Anna')?.color).toBe(TEAL);
   });
 
+  it('asks for the registry where only the profile follows it, each calendar setting its own', () => {
+    expect(
+      EntityColors.usesEntityColor({
+        entities: [{ entity: 'calendar.anna', accent_color: '#e91e63' }],
+        _profiles: config._profiles,
+      } as unknown as Types.Config),
+    ).toBe(true);
+    expect(
+      EntityColors.usesEntityColor({
+        entities: [{ entity: 'calendar.anna', accent_color: '#e91e63' }],
+        _profiles: { profiles: [{ ...profile, color: '#e91e63' }], lists: {}, firstSource: {} },
+      } as unknown as Types.Config),
+    ).toBe(false);
+  });
+
   it('draws the to-do roster’s avatar again once the registry is read', async () => {
     const card = document.createElement('calendar-card-pro-dev') as HTMLElement & {
       setConfig(config: Record<string, unknown>): void;

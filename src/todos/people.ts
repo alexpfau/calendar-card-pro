@@ -12,7 +12,7 @@
  *
  * Where a to-do lives stays its list's to say (its avatar, label, color, name, header or lane), and
  * who does it is said by its assignees' faces alone, so a to-do nobody the card recognizes was given
- * draws no face anywhere, whichever profile's list it sits on.
+ * draws no assignee's face anywhere, whichever profile's list it sits on.
  *
  * - **Where rows of several lists meet** (the sidebar's Today, the To-dos view's Today, Scheduled
  *   and Completed by date, the Overdue peek): faces at the row's end, up to three, then "+N".

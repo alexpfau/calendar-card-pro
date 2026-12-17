@@ -123,8 +123,8 @@ export const identityStyles: CSSResult = css`
 
   /* A faced chip draws no ring for its lists (todo-styles.ts): drawn on the face's rim it covered
      a picture's edge and pushed into an initial or an icon. Its face says the rest: dimmed while
-     the profile is partly shown, which the chip's aria-checked="mixed" and the menu's mixed
-     checkbox say in words, and gray while hidden. The face keeps its own start padding. */
+     the profile is partly shown, whichever part is hidden, which the chip's aria-checked="mixed"
+     and the menu's mixed checkbox say in words, and gray while hidden. The face keeps its own start padding. */
   .legend-chip.faced.todo-list,
   .legend-chip.faced.person {
     padding-inline-start: 3px;
@@ -140,8 +140,17 @@ export const identityStyles: CSSResult = css`
     padding-inline-start: 4px;
   }
 
+  /* Read off aria-checked, which counts every member, rather than off hidden-calendar, which reads
+     the profile's own key: a profile whose calendars alone are hidden is partly shown too, and one
+     of several lists that are all hidden is hidden. */
   .legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face {
+    filter: none;
     opacity: 0.5;
+  }
+
+  .legend-chip.faced.person[aria-checked='false'] .legend-chip-face {
+    filter: grayscale(1);
+    opacity: 0.6;
   }
 
   /* A hairline round every face in a chip, above a picture, so its edge meets the chip's tint on a

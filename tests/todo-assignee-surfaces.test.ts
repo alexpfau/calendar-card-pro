@@ -716,6 +716,12 @@ describe('a faced chip', () => {
     );
     expect(Number(partly.opacity)).toBeGreaterThan(0);
     expect(Number(partly.opacity)).toBeLessThan(1);
+    // Partly shown whichever part is hidden: never gray, as a chip whose calendars alone are hidden
+    // is drawn hidden-calendar; and gray once every member is hidden, as its checkbox counts them.
+    expect(partly.filter).toBe('none');
+    expect(
+      ruleOf(faces, ".legend-chip.faced.person[aria-checked='false'] .legend-chip-face").filter,
+    ).toBe('grayscale(1)');
   });
 
   it('rims every face with a hairline drawn above a picture, in the chip’s color', () => {

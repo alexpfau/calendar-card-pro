@@ -5487,6 +5487,7 @@ export class CalendarCardProEditor extends LitElement {
           this._config as unknown as Record<string, unknown>,
           this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
         ),
+        entityId,
       ),
     });
   }
@@ -5497,8 +5498,8 @@ export class CalendarCardProEditor extends LitElement {
    * @param profile - The profile
    * @returns The color, or undefined
    */
-  private _profileColorOf(profile: Types.Profile | undefined): string | undefined {
-    return profile?.color === undefined ? undefined : this._calendarColor(profile.color);
+  private _profileColorOf(profile: Types.Profile | undefined, from?: string): string | undefined {
+    return profile === undefined ? undefined : this._profileColor(profile, from);
   }
 
   /**
@@ -10100,19 +10101,21 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A profile's color as its avatar draws it, as the card's `rendering/avatar.ts` ›
-   * `profileColor` reads it: a template resolved, and `home-assistant` Home Assistant's color for
-   * its first calendar, else the card's accent.
+   * A profile's color as the card draws it, as `rendering/avatar.ts` › `profileColor` reads it: a
+   * template resolved, and `home-assistant` Home Assistant's color for a calendar, else the card's
+   * accent. That calendar is its first, for its avatar and its lists; a calendar that takes its
+   * profile's color reads its own.
    *
    * @param profile - The profile
+   * @param from - The calendar `home-assistant` reads; unset, the profile's first
    * @returns A CSS color, or undefined for the neutral gray disc
    */
-  private _profileColor(profile: Types.Profile): string | undefined {
+  private _profileColor(profile: Types.Profile, from?: string): string | undefined {
     const own = profile.color;
     if (own === undefined) return undefined;
     if (!EntityColors.isEntityColorSentinel(own)) return this._calendarColor(own);
     this._registryWanted = true;
-    const first = profile.calendars[0];
+    const first = from ?? profile.calendars[0];
     const registry = first === undefined ? undefined : EntityColors.entityColors().get(first);
     if (registry !== undefined) return registry;
     const card = this._config?.accent_color;
@@ -13168,9 +13171,14 @@ export class CalendarCardProEditor extends LitElement {
       `entry:${key}`,
     );
     if (!done) return;
+    // The name it took, which its profile's other entries give the calendar, rather than one
+    // another profile gives it.
+    const taken = adopted
+      ? Entities.asEntityConfig(this._entryOf(key) ?? entityId).name
+      : undefined;
     const text = interpolate(
       adopted ? this._string(ctx, 'entry.repointed_adopted') : this._string(ctx, 'entry.repointed'),
-      { name, calendar },
+      { name, calendar: typeof taken === 'string' && taken.trim() !== '' ? taken : calendar },
     );
     this._entryNotice = { key, text, warning: false };
     this._say(text);

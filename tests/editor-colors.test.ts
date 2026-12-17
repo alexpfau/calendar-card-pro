@@ -1051,6 +1051,29 @@ describe('Follow Home Assistant', () => {
     });
   });
 
+  it('paints a calendar that takes its profile’s home-assistant color in its own registry color', async () => {
+    const { hass } = registryHass();
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        accent_color: '#123456',
+        profiles: [
+          { id: 'anna', name: 'Anna', color: 'home-assistant', calendars: ['calendar.anna'] },
+        ],
+      },
+      { hass },
+    );
+    const [anna] = keysOf(editor, 'entry');
+    await vi.waitFor(async () => {
+      editor.requestUpdate();
+      const row = (await openEntryColor(editor, anna)).querySelector(
+        '[data-color-row="follow-card"]',
+      );
+      expect(row?.outerHTML).toContain('var(--teal-color)');
+      expect(row?.outerHTML).not.toContain('home-assistant');
+    });
+  });
+
   it('watches the colors again once the editor comes back from the code editor', async () => {
     const { hass, off, subscribeEvents } = registryHass();
     const editor = await following(hass);
