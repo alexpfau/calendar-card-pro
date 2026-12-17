@@ -2392,45 +2392,43 @@ describe('card stylesheet', () => {
       expect(Number(declared(header, 'z-index'))).toBeGreaterThan(0);
       // A sticky box holds only within its column, so the columns reach the row's foot.
       expect(declared('.column-grid[data-pinned] > .day-column', 'align-self')).toBe('stretch');
-      // Ground under the header's content, and its wash laid back over the ground.
+      // Ground under the header's content, and its wash laid back over the ground: the layer every
+      // day-add header paints its wash on (THE DAY'S WASH), pinned or not.
       const card = declared('ha-card', 'background');
       expect(declared(`${header}::before`, 'background-color')).toBe(card);
       expect(declared(`${header}::before`, 'z-index')).toBe('-1');
-      expect(declared(`${header}::after`, 'background-color')).toBe(
+      expect(declared(`${header}::after`, 'background-color')).toBe('');
+      const layer = '.column-day-header.day-add-button::after';
+      expect(declared(layer, 'background-color')).toBe(
         'var(--calendar-card-day-add-wash, transparent)',
       );
+      // Over the ground in the pinned header's stacking, under its date's box at z-index 2.
+      expect(declared(layer, 'z-index')).toBe('');
+      expect(declared('.column-date-content', 'z-index')).toBe('2');
       // The wash fades on the layer that paints it, the header's own being clear (backlog item 732).
-      expect(flat(declared(`${header}::after`, 'transition'))).toBe(
-        'background-color var(--calendar-card-motion-out, 15ms) linear',
-      );
-      const pressRule =
-        '.column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header.day-add-button::after';
-      const hoverRule =
-        '.column-grid[data-pinned] > .day-column > .column-day-header.day-add-button:hover::after';
+      expect(declared(layer, 'transition-duration')).toBe('var(--calendar-card-motion-out, 15ms)');
+      const pressRule = '.day-column[data-add-pressed] > .column-day-header.day-add-button::after';
+      const hoverRule = '.column-day-header.day-add-button:hover::after';
       expect(declared(pressRule, 'transition-duration')).toBe(
         'var(--calendar-card-motion-press, 15ms)',
       );
-      // A press under the pointer takes the press's timing: as specific as the hover, and after it.
+      // A press under the pointer takes the press's timing: more specific than the hover.
       const weight = (selector: string) =>
         selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g)!.length;
-      expect(weight(pressRule)).toBeGreaterThanOrEqual(weight(hoverRule));
-      const flatCss = CSS.replace(/\s+/g, '');
-      const at = (selector: string) => flatCss.indexOf(selector.replace(/\s+/g, ''));
-      expect(at(hoverRule)).toBeGreaterThan(0);
-      expect(at(pressRule)).toBeGreaterThan(at(hoverRule));
+      expect(weight(pressRule)).toBeGreaterThan(weight(hoverRule));
       expect(declared(header, 'background-color')).toBe('transparent');
       const pressed = '.day-column[data-add-pressed] > .column-day-header';
-      expect(declared(pressed, 'background-color')).toBe('var(--calendar-card-day-add-wash)');
+      expect(declared(pressed, 'background-color')).toBe('');
       expect(declared(pressed, '--calendar-card-day-add-wash')).toBe(
         'var(--calendar-card-wash-pressed)',
       );
-      // The hover wash, inside its media query, which the scanner skips; the rule that paints it,
-      // not the one that times its fade (backlog item 732).
+      // The hover, inside its media query, which the scanner skips, names the wash and paints
+      // nothing itself, so nothing the header holds moves or changes but the layer.
       const hover = [...CSS.matchAll(/\.column-day-header\.day-add-button:hover\s*\{([^}]*)\}/g)]
         .map((match) => match[1].replace(/\s+/g, ' '))
-        .find((body) => body.includes('background-color'));
-      expect(hover).toContain('background-color: var(--calendar-card-day-add-wash);');
+        .find((body) => body.includes('--calendar-card-day-add-wash'));
       expect(hover).toContain('--calendar-card-day-add-wash: var(--calendar-card-wash-hover);');
+      expect(hover).not.toContain('background');
 
       const names = '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
       expect(declared(names, 'position')).toBe('sticky');
