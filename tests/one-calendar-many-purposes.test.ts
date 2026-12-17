@@ -150,7 +150,16 @@ interface DrawnRow {
   title: string;
   entity: string;
   label: string;
+  /** The face before it: its profile's avatar as written, unless its calendar hides it. */
+  face: string;
   mergedFrom: string[];
+}
+
+/** The avatar a block's profile draws before its events, as written; '' for none. */
+function faceOf(block: Record<string, unknown> | undefined): string {
+  if (block === undefined || block.show_avatar === false) return '';
+  const profile = READ.profiles.profiles.find((each) => each.id === block._ownerId);
+  return profile?.avatar ?? '';
 }
 
 /** What the card draws, as `title` paired with the block that claimed it. */
@@ -168,6 +177,7 @@ async function drawn(overrides: Partial<Types.Config> = {}): Promise<DrawnRow[]>
       title: event.summary ?? '',
       entity: event._entityId ?? '',
       label: String(event._entityLabel ?? ''),
+      face: faceOf(event._matchedConfig as Record<string, unknown> | undefined),
       mergedFrom: (event._mergedFrom ?? []).map((m) => m.entityId),
     }));
 }
@@ -218,20 +228,20 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
 
     // The options the page teaches, each on the block that teaches it. A page rewritten to
     // drop one of these is no longer the page this suite is describing.
-    // A person's face is the avatar of the profile holding the calendar, which the blocks take.
-    expect(blocksOf('calendar.anna')[0]).toMatchObject({ _avatarLabel: 'person.anna' });
+    // A person's face is the avatar of the profile holding the calendar.
+    expect(faceOf(blocksOf('calendar.anna')[0])).toBe('person.anna');
     expect(blocksOf('calendar.work')[0]).toMatchObject({
       filter_field: 'description',
       allowlist: '#family',
-      _avatarLabel: 'person.ben',
     });
+    expect(faceOf(blocksOf('calendar.work')[0])).toBe('person.ben');
     expect(blocksOf('calendar.work')[1]).toMatchObject({
       filter_field: 'description',
       blocklist: '#family',
       replace_with: 'Busy',
-      _avatarLabel: 'person.ben',
       private: true,
     });
+    expect(faceOf(blocksOf('calendar.work')[1])).toBe('person.ben');
     expect(blocksOf('calendar.family')[0]).toMatchObject({
       allowlist: 'birthday',
       replace_pattern: "🎂 |'s birthday",
@@ -390,7 +400,7 @@ describe('the Hallway Agenda card behaves as the page describes', () => {
 
     // "Both keep the gray and Ben's face, so only the title tells them apart": the marker
     // changes the title and nothing else.
-    expect(rows.map((r) => r.label)).toEqual(Array(3).fill('person.ben'));
+    expect(rows.map((r) => r.face)).toEqual(Array(3).fill('person.ben'));
   });
 
   it("draws a plan on two people's calendars once, as filter_duplicates promises", async () => {

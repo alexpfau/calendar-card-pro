@@ -160,25 +160,25 @@ export function dropFromBlocks(
 }
 
 /**
- * The card with one option taken off the profiles `pick` selects (backlog item 821).
+ * The card with an option set on the profiles `pick` selects, over a copy: `avatar: 'none'` is a
+ * card with no faces, since an unset avatar is Automatic, which draws initials.
  *
  * @param config - The page's card
- * @param key - The option to drop; every selected profile must carry it
- * @param pick - Which profiles; every profile that sets it when omitted
- * @returns A copy without it on those profiles
+ * @param key - The option
+ * @param value - Its value
+ * @param pick - Which profiles; every one when omitted
+ * @returns The changed copy
  */
-export function dropFromProfiles(
+export function setOnProfiles(
   config: Record<string, unknown>,
   key: string,
-  pick: (profile: Record<string, unknown>) => boolean = (profile) => key in profile,
+  value: unknown,
+  pick: (profile: Record<string, unknown>) => boolean = () => true,
 ): Record<string, unknown> {
   const copy = copyOf(config);
   const profiles = ((copy.profiles ?? []) as Array<Record<string, unknown>>).filter(pick);
-  expect(profiles.length, `no profile selected to drop ${key} from`).toBeGreaterThan(0);
-  for (const profile of profiles) {
-    expect(Object.keys(profile), `a selected profile does not set ${key}`).toContain(key);
-    delete profile[key];
-  }
+  expect(profiles.length, `no profile selected to set ${key} on`).toBeGreaterThan(0);
+  for (const profile of profiles) profile[key] = value;
   return copy;
 }
 

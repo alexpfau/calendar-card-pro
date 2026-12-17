@@ -8,7 +8,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 64420 610f5303a153f2ad
-      #adopted 4007 b14a753e8eae6065
+      #adopted 3831 614254d4c8cc18af
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -173,11 +173,12 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar" style="">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "A"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "A"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "
@@ -243,9 +244,10 @@ dom 3: todo_lists: [{ name }]
                     #comment "?lit$#$"
                     <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: #64b5f6">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "B"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "B"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "
@@ -775,7 +777,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 64420 610f5303a153f2ad
-      #adopted 4007 b14a753e8eae6065
+      #adopted 3831 614254d4c8cc18af
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -946,11 +948,12 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar" style="">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "A"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "A"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "
@@ -1016,9 +1019,10 @@ dom 3: todo_lists: [{ name }]
                     #comment "?lit$#$"
                     <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: #64b5f6">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "B"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "B"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "
@@ -1548,7 +1552,7 @@ dom 3: todo_lists: [{ name }]
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 64420 610f5303a153f2ad
-      #adopted 4007 b14a753e8eae6065
+      #adopted 3831 614254d4c8cc18af
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -1719,11 +1723,12 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar" style="">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "A"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "A"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "
@@ -1789,9 +1794,10 @@ dom 3: todo_lists: [{ name }]
                     #comment "?lit$#$"
                     <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: #64b5f6">
                       #comment "?lit$#$"
-                      <span class="ccp-avatar-letters">
-                        #comment "?lit$#$"
-                        #text "B"
+                      <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
+                        <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
+                          #comment "?lit$#$"
+                          #text "B"
                     #text "\n                "
                     <span class="cal-text">
                       #text "\n                  "

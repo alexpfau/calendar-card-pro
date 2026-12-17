@@ -28,11 +28,11 @@ import {
   type StoryEvent,
   type StoryHass,
   dropFromBlocks,
-  dropFromProfiles,
   dropOption,
   facesOf,
   mountStory,
   readStoryCard,
+  setOnProfiles,
   shadow,
   storyGuide,
   styleValue,
@@ -377,9 +377,9 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
       '/api/image/Ben.jpg',
     ]);
 
-    // Control: the work profile's avatar taken off, and its event has no face.
+    // Control: the work profile's avatar set to none, and its event has no face.
     const faceless = await mountStory(
-      dropFromProfiles(CARD, 'avatar', (p) => p.id === 'work'),
+      setOnProfiles(CARD, 'avatar', 'none', (p) => p.id === 'work'),
       DAYS,
     );
     expect(block(faceless, 'Design review').faces).toEqual([]);

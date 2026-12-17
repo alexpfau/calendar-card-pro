@@ -26,13 +26,13 @@ import { spyOnPopovers } from './popover-spy';
 import {
   type StoryEvent,
   type StoryHass,
-  dropFromProfiles,
   dropOption,
   facesOf,
   listRows,
   mountStory,
   readStoryCard,
   rowTitled,
+  setOnProfiles,
   shadow,
   storyGuide,
   tap,
@@ -279,8 +279,8 @@ describe('the Now & Next card behaves as its page describes', () => {
       '/api/image/anna.jpg',
     );
 
-    // Control: the same card with every avatar taken off draws no face at all.
-    const faceless = dropFromProfiles(CARD, 'avatar');
+    // Control: the same card with every avatar set to none draws no face at all.
+    const faceless = setOnProfiles(CARD, 'avatar', 'none');
     const bare = await mountStory(faceless, WEEK);
     expect(listRows(bare).every((row) => row.labels.length === 0)).toBe(true);
   });
