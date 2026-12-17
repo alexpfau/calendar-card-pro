@@ -72,6 +72,7 @@ import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
 import { History, type MigrationState, type Snapshot } from './history';
+import * as Identities from './legacy-identities';
 import * as EditorLocalize from './localize';
 import * as Misplaced from './misplaced';
 import * as Navigation from './navigation';
@@ -174,7 +175,6 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
-import * as Identities from './legacy-identities';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -2737,7 +2737,9 @@ export class CalendarCardProEditor extends LitElement {
     const ctx = this._ctx;
     const target = this._pickTarget(part);
     if ('calendar' in target) {
-      return this._calendarName(part.element.getAttribute('data-calendar') ?? '');
+      const source = this._pickedChipSource(part.element);
+      if (source?.list !== undefined) return TodoList.listName(source.list, this.hass ?? undefined);
+      return this._calendarName(source?.calendar ?? '');
     }
     if ('todoList' in target) {
       const entity = PickView.todoListOf(part.element) ?? '';
@@ -2756,6 +2758,30 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * What a legend chip stands for: its profile's first calendar, else its first list. The chip
+   * names its profile (`data-calendar="profile:<id>"`), read from the YAML the way the card reads
+   * it (`Config.readProfileConfig`), so an older shape names the profile the card drew.
+   *
+   * @param element - The chip
+   * @returns The calendar or the list, or `undefined` for a profile the card does not hold
+   */
+  private _pickedChipSource(
+    element: Element,
+  ): { readonly calendar?: string; readonly list?: string } | undefined {
+    const key = element.getAttribute('data-calendar') ?? '';
+    if (!key.startsWith('profile:')) return undefined;
+    const id = key.slice('profile:'.length);
+    const profile = Config.readProfileConfig(this._rawConfig).profiles.profiles.find(
+      (each) => each.id === id,
+    );
+    if (profile === undefined) return undefined;
+    const calendar = profile.calendars[0];
+    if (calendar !== undefined) return { calendar };
+    const list = profile.lists[0];
+    return list === undefined ? undefined : { list };
+  }
+
+  /**
    * Opens what a part of the preview names, as a search result opens a field: its page, with the
    * heading at the top and the first setting drawn under it marked and focused, or the setting the
    * part is where the map names one and it is drawn. A heading that lives in one layout's scope
@@ -2771,15 +2797,17 @@ export class CalendarCardProEditor extends LitElement {
     let route: Navigation.Route;
     let heading: string | undefined;
     let field: FieldId | undefined;
-    if ('calendar' in target) {
+    // A chip opens its profile's first calendar's entry, else its first list.
+    const chip = 'calendar' in target ? this._pickedChipSource(part.element) : undefined;
+    if ('calendar' in target && chip?.calendar !== undefined) {
       const entries = this._config?.entities ?? [];
-      const calendar = part.element.getAttribute('data-calendar');
-      const at = entries.findIndex((each) => Synthetic.entityIdOf(each) === calendar);
+      const at = entries.findIndex((each) => Synthetic.entityIdOf(each) === chip.calendar);
       if (at < 0) return;
       route = { kind: 'entry', key: this._entryKeysFor(entries.length)[at]! };
       heading = ENTRY_GROUPS[0]!.key;
-    } else if ('todoList' in target) {
-      const entity = PickView.todoListOf(part.element);
+    } else if ('calendar' in target || 'todoList' in target) {
+      const entity = 'calendar' in target ? chip?.list : PickView.todoListOf(part.element);
+      if (entity === undefined) return;
       const key = TodoList.listRows(this._todoListState()).find(
         (row) => row.entity === entity,
       )?.key;

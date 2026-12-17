@@ -349,7 +349,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
                   : whoseRow(session, now, owner, row)
                 : [];
               return rowTemplate(session, owner, row, meta(row), {
-                label: list || people ? undefined : session.label(owner),
+                label: list ? undefined : session.label(owner),
                 labelInMeta: true,
                 people: who.length ? { tokens: who, at: 'end' } : undefined,
                 press: (ev) => spec.press(ev, row),

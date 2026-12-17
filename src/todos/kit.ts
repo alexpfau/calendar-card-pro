@@ -206,6 +206,8 @@ export interface TodoProfile {
   /** Its lists, in order, those Who Sees It hides left out. */
   readonly lists: ReadonlyArray<string>;
   readonly avatar?: AvatarData;
+  /** Its `avatar_size` as written, which a to-do row draws its avatar at as an event row does. */
+  readonly avatarSize?: string;
 }
 
 /**

@@ -29,6 +29,7 @@ import type * as Types from '../src/config/types';
 import { TODO_TARGET_CLASS, startsOnRowLink } from '../src/rendering/activation';
 import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import * as MonthRender from '../src/rendering/month';
 import {
   EVENT_WASH_HOVER,
@@ -942,7 +943,7 @@ describe('◧ and the sidebar', () => {
     document.body.appendChild(card);
     await settle([card]);
     expect(runtime.attachStyles).not.toHaveBeenCalled();
-    $<HTMLInputElement>(card, `.legend-menu-row[data-calendar="${ANNA}"] input`)!.click();
+    $<HTMLInputElement>(card, '.legend-menu-row[data-calendar="profile:anna"] input')!.click();
     await settle([card]);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
@@ -1934,14 +1935,24 @@ describe('the seams’ stylesheet', () => {
     await settle([card]);
     const sheets = card.shadowRoot!.adoptedStyleSheets;
     expect(sheets.filter((sheet) => sheet === todoSeamStyles.styleSheet)).toHaveLength(1);
-    expect(sheets[sheets.length - 1]).toBe(todoSeamStyles.styleSheet);
+    // After every sheet of the card's own; only the chips' faces' sheet follows it, which a card
+    // with a filter adopts once it is drawn, since every chip draws its profile's avatar.
+    expect(sheets.slice(sheets.indexOf(todoSeamStyles.styleSheet!) + 1)).toEqual([
+      identityStyles.styleSheet,
+    ]);
   });
 });
 
 describe('the filter with lists', () => {
   const MENU = { ...LIST_CARD, toolbar: { show: true, legend: 'menu' } };
+  // Every list is under a profile, and is shown and hidden with its profile's row: Chores, with no
+  // calendar, is a profile of its own, whose row is a person's, holding its list.
+  const KEY: Record<string, string> = { [ANNA]: 'profile:anna', [CHORES]: 'profile:chores' };
   const row = (card: Card, id: string) =>
-    $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${id}"]`)!;
+    $<HTMLLabelElement>(
+      card,
+      `.legend-menu-row[data-calendar="${KEY[id]}"], .legend-menu-row[data-person="${KEY[id]}"]`,
+    )!;
   const checked = (card: Card, id: string) =>
     row(card, id).querySelector<HTMLInputElement>('input')!.checked;
   const toggle = async (card: Card, id: string) => {
@@ -1963,25 +1974,29 @@ describe('the filter with lists', () => {
       'var(--primary-color)',
     );
     const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1400);
-    const chip = $(chips, `.legend-chip[data-calendar="${CHORES}"]`);
+    const chip = $(chips, `.legend-chip[data-calendar="${KEY[CHORES]}"]`);
     expect(chip?.classList.contains('todo-list')).toBe(true);
     expect(chip?.getAttribute('aria-description')).toBe('To-do lists');
     expect(
-      $(chips, `.legend-chip[data-calendar="${ANNA}"]`)?.hasAttribute('aria-description'),
+      $(chips, `.legend-chip[data-calendar="${KEY[ANNA]}"]`)?.hasAttribute('aria-description'),
     ).toBe(false);
   });
 
   it('spaces the rows of each section as the menu spaces a card’s without lists', async () => {
     const card = await mount(MENU);
     // The sections hold the rows and the people, so the list's own gap spaced only the two of
-    // them, and the rows inside each touched.
+    // them, and the rows inside each touched. A card of two profiles offers Only, whose button
+    // shares each calendar's row; Chores, a profile of its own, is a person holding its list.
     expect(
       $$(card, '.legend-menu-section').flatMap((section) =>
         [...section.children].map((child) => child.className),
       ),
-    ).toEqual(
-      expect.arrayContaining(['legend-menu-heading', expect.stringMatching(/^legend-menu-row/)]),
-    );
+    ).toEqual([
+      'legend-menu-heading',
+      'legend-menu-only-row',
+      'legend-menu-heading',
+      'legend-menu-person',
+    ]);
     /** A rule's declarations, by its selector. */
     const of = (sheet: string, selector: string) =>
       declarations(sheet)
@@ -2006,13 +2021,13 @@ describe('the filter with lists', () => {
     expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
     expect(legacy()).not.toContain(CHORES);
     await toggle(card, ANNA);
-    expect(legacy()).toContain(ANNA);
+    expect(legacy()).toContain(KEY[ANNA]);
     card.remove();
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
     fresh.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
     expect([...(fresh as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars]).toEqual([
-      ANNA,
+      KEY[ANNA],
       CHORES,
     ]);
     const again = await mount(MENU);

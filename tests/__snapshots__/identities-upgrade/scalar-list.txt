@@ -17,22 +17,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:ben",
-      "label": "Ben",
-      "color": "var(--primary-color, #03a9f4)"
-    },
-    {
-      "id": "profile:shopping",
-      "label": "Shopping",
-      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
-    },
-    {
-      "label": "Not assigned",
-      "color": ""
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:ben",
     "todo.shopping"
