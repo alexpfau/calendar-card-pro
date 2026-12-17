@@ -469,6 +469,47 @@ describe('device memory across the upgrade', () => {
       ]);
     });
 
+    it('starts a profile that holds nothing as this device or its YAML left it, on a saved card', async () => {
+      // Its chip is drawn only where a list takes assignees, which only `hass` can say.
+      const fixture = FIXTURES.cafe;
+      const config = {
+        config_version: 7,
+        toolbar: { show: true, legend: 'chips' },
+        profiles: [
+          { id: 'cafe', calendars: ['calendar.cafe_shifts'], todo_lists: ['todo.cafe'] },
+          { id: 'maya', name: 'Maya' },
+          { id: 'leo', name: 'Leo', hidden_by_default: true },
+        ],
+      };
+      const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...config };
+      localStorage.setItem(
+        VIEW_CHOICE_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          choices: { [configFingerprint(raw)]: { hidden: ['profile:maya'], at: 1 } },
+        }),
+      );
+      const states = (card: Awaited<ReturnType<typeof mount>>) =>
+        (visible(card) as { chips: Array<{ id: string; state: string }> }).chips.map((chip) => [
+          chip.id,
+          chip.state,
+        ]);
+      // What this device chose, which replaces the start the YAML writes, as for every chip; the
+      // profiles that hold nothing lead, as their chips did.
+      expect(states(await mount(config, fixture))).toEqual([
+        ['profile:maya', 'false'],
+        ['profile:leo', 'true'],
+        ['profile:cafe', 'true'],
+      ]);
+      document.body.replaceChildren();
+      localStorage.clear();
+      expect(states(await mount(config, fixture))).toEqual([
+        ['profile:maya', 'true'],
+        ['profile:leo', 'false'],
+        ['profile:cafe', 'true'],
+      ]);
+    });
+
     it('starts with the chips an older card hid on this device, keyed by profile', async () => {
       const fixture = FIXTURES['family-anna'];
       const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };

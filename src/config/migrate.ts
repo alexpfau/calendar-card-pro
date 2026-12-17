@@ -41,12 +41,19 @@
 
 import { PROFILE_ID, flattenProfiles, objectIdOf, profileIds, profileKey } from './profiles';
 import { calendarColors, listColorTokens } from '../todos/colors';
+import { isTodoListId } from '../todos/id';
 
 /** The configuration version the profile shape is. */
 export const PROFILES_CONFIG_VERSION = 7;
 
 /** What a configuration is, by its shape. */
 export type ConfigShape = 'future' | 'current' | 'mixed' | 'flat' | 'old';
+
+/**
+ * Marks a lane the upgrade reads as a calendar's own, the lane v7.1 keyed by the calendar's entity
+ * id: a character no lane written in YAML holds, so no lane's name is ever taken for one.
+ */
+const OWN_LANE = '\u0000';
 
 /** An entity id as the projection reads one on a calendar (`profiles.ts`). */
 const ENTITY_ID = /^[a-z_]+\.[^\s]+$/;
@@ -332,7 +339,7 @@ function migrateWith(
         : isBlock(item) && text(item.entity)
           ? { ...item, entity: text(item.entity)! }
           : undefined;
-    if (!block || !/^todo\.[^\s]+$/.test(block.entity)) {
+    if (!block || !isTodoListId(block.entity)) {
       skipped(item, 'a list naming no to-do list');
       continue;
     }
@@ -380,7 +387,17 @@ function migrateWith(
   // nothing appended moves them; a v7.2 identity whose id one of them already holds takes another,
   // before any unit holds the identity, so each one built below reads the id it will be written with.
   const keptIds = profileIds(kept, reserved).filter((id): id is string => !!id);
-  const used = new Set<string>([...reserved, ...keptIds]);
+  // A lane's name too, where it is a valid id: a profile minted with it would take the lane over,
+  // and the lane would have to be renamed on screen. A calendar's own entity id names no lane.
+  const laneNames = [...entries, ...lists]
+    .map((source) => text(source.lane))
+    .filter(
+      (lane): lane is string =>
+        lane !== undefined &&
+        PROFILE_ID.test(lane) &&
+        !entries.some((entry) => entry.entity === lane && !text(entry.lane)),
+    );
+  const used = new Set<string>([...reserved, ...keptIds, ...laneNames]);
   const aliasOf = new Map<string, string>();
   for (const id of flat.keys()) if (!used.has(id)) used.add(id);
   const mint = (base: string) => {
@@ -448,12 +465,18 @@ function migrateWith(
   // Calendars before list-only units, each in its order of appearance.
   units.sort((a, b) => Number(a.kind === 'list') - Number(b.kind === 'list'));
 
+  // v7.1 keyed a lane by its text, else by the calendar's entity id, and grouped by that key: a key
+  // equal to the entity id of a calendar written with no lane is that calendar's own lane.
+  const laneKeyOf = (entry: Block & { entity: string }) => text(entry.lane) ?? entry.entity;
+  const ownLanes = new Set(entries.filter((entry) => !text(entry.lane)).map((each) => each.entity));
+  const laneOf = (key: string) => (ownLanes.has(key) ? `${OWN_LANE}${key}` : key);
+
   const resolve = (source: Source): Resolved => {
     const block = source.block;
     if (source.kind === 'entry') {
       return {
         color: text(block.accent_color),
-        lane: text(block.lane) ?? `@${block.entity}`,
+        lane: laneOf(text(block.lane) ?? block.entity),
         visibility: bound(conditions(block.visibility), block.entity),
       };
     }
@@ -474,14 +497,21 @@ function migrateWith(
               },
             ];
     }
-    // A list's lane names a lane, or a calendar meaning the lane that calendar draws in.
+    // A list's lane names a lane, or a calendar meaning the lane that calendar draws in, as v7.1's
+    // `listLane` read it; one naming a calendar the card lacks names none.
     let lane: string | false | undefined = text(block.lane);
-    if (lane && /^calendar\./.test(lane)) {
-      const named = entries.find((entry) => text(entry.lane) === lane);
-      const calendar = firstEntryOf(lane);
-      lane = named ? lane : calendar ? (text(calendar.lane) ?? `@${lane}`) : undefined;
+    if (lane) {
+      const written = lane;
+      const calendar = firstEntryOf(written);
+      lane = entries.some((entry) => laneKeyOf(entry) === written)
+        ? laneOf(written)
+        : calendar
+          ? laneOf(laneKeyOf(calendar))
+          : /^calendar\./.test(written)
+            ? undefined
+            : laneOf(written);
     }
-    if (!lane && first) lane = text(first.lane) ?? `@${first.entity}`;
+    if (!lane && first) lane = laneOf(laneKeyOf(first));
     const color =
       text(block.color) ??
       (first ? text(first.accent_color) : undefined) ??
@@ -605,11 +635,11 @@ function migrateWith(
   const ids = new Set(all.map((profile) => text(profile.id)).filter(Boolean));
   for (const profile of out) {
     const lane = profile.lane;
-    if (typeof lane === 'string' && !lane.startsWith('@') && ids.has(lane)) {
+    if (typeof lane === 'string' && !lane.startsWith(OWN_LANE) && ids.has(lane)) {
       profile.lane = `${lane} (lane)`;
     }
   }
-  // `@calendar.x` is the lane a calendar drew in under its own entity id: the first profile
+  // A calendar's own lane (`OWN_LANE`) is the lane it drew in under its entity id: the first profile
   // holding its entries in it draws it as its own lane, and every other source in it shares that
   // profile's lane by naming it.
   const holds = (profile: Block, calendar: string) =>
@@ -619,14 +649,14 @@ function migrateWith(
   const ownerOf = new Map<string, Block>();
   for (const profile of out) {
     const lane = profile.lane;
-    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
-    const calendar = lane.slice(1);
+    if (typeof lane !== 'string' || !lane.startsWith(OWN_LANE)) continue;
+    const calendar = lane.slice(OWN_LANE.length);
     if (!ownerOf.has(calendar) && holds(profile, calendar)) ownerOf.set(calendar, profile);
   }
   for (const profile of out) {
     const lane = profile.lane;
-    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
-    const calendar = lane.slice(1);
+    if (typeof lane !== 'string' || !lane.startsWith(OWN_LANE)) continue;
+    const calendar = lane.slice(OWN_LANE.length);
     const owner = ownerOf.get(calendar) ?? out.find((each) => holds(each, calendar));
     if (owner === undefined || owner === profile) delete profile.lane;
     else profile.lane = owner.id;
@@ -788,7 +818,7 @@ function buildProfile(
       // chip after the list, as its own chip read; another after its calendar's name and number.
       const list = entries.length === 0 ? lists[0] : undefined;
       const base = text(each.sources[0].block.name);
-      const lane = typeof piece.sig.lane === 'string' && !piece.sig.lane.startsWith('@');
+      const lane = typeof piece.sig.lane === 'string' && !piece.sig.lane.startsWith(OWN_LANE);
       const name = list
         ? text(list.block.name)
         : lane
@@ -862,6 +892,16 @@ function buildProfile(
     };
   })();
 
+  // Under a look, the avatar draws ahead of a child's title only where the identity drew a picture
+  // there, its own or its person's; anything else it drew the child carries itself (`lookOwn`).
+  const lookDrewPicture = (() => {
+    if (!look) return false;
+    const flat = each.flat!;
+    const label = flat.label;
+    if (label === undefined) return text(flat.person) !== undefined;
+    return typeof label === 'string' && avatarKind(label, flat.label_type) === 'picture';
+  })();
+
   const carry = (
     from: Block,
     to: Block,
@@ -904,9 +944,8 @@ function buildProfile(
             key,
             why: 'rested under a v7.2 identity with a look',
           });
-      if (lookOwn?.label !== undefined) {
-        Object.assign(child, clone(lookOwn), { show_avatar: false });
-      } else if (lookOwn !== undefined) Object.assign(child, clone(lookOwn));
+      if (lookOwn !== undefined) Object.assign(child, clone(lookOwn));
+      if (!lookDrewPicture) child.show_avatar = false;
     } else {
       // Pictures move to the avatar alone, their height with them; an icon or emoji stays as the
       // calendar's own label too. A label key written with no label drew nothing, and is kept.
@@ -941,11 +980,14 @@ function buildProfile(
     if (!look) {
       if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], false);
       if (agreed !== 'picture') child.show_avatar = false;
-    } else if (lookOwn?.label !== undefined) {
-      // A list draws its label at text height: no picture height.
-      const own = clone(lookOwn);
-      delete own.label_image_size;
-      Object.assign(child, own, { show_avatar: false });
+    } else {
+      if (lookOwn?.label !== undefined) {
+        // A list draws its label at text height: no picture height.
+        const own = clone(lookOwn);
+        delete own.label_image_size;
+        Object.assign(child, own);
+      }
+      if (!lookDrewPicture) child.show_avatar = false;
     }
     carry(block, child, LIST_HANDLED, NEW_LIST_KEYS);
     return Object.keys(child).length === 1 ? block.entity : child;
