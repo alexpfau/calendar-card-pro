@@ -1746,7 +1746,6 @@ export function normalizeEntities(
           show_avatar: typeof item.show_avatar === 'boolean' ? item.show_avatar : undefined,
           _ownerId: typeof item._ownerId === 'string' ? item._ownerId : undefined,
           _lookFrom: typeof item._lookFrom === 'string' ? item._lookFrom : undefined,
-          _avatarLabel: typeof item._avatarLabel === 'string' ? item._avatarLabel : undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,

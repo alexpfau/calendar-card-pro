@@ -71,6 +71,7 @@ import {
   avatarOf,
   groupOf,
   groupsOf,
+  ownMark,
   sourceOf,
   whichList,
 } from './profile-groups';
@@ -1502,7 +1503,7 @@ export function createView(
   const completedName = (list: ListModel) => html`${session.mark(list)}${list.name}`;
 
   /** A list's header on the board: its route, its overdue badge and count, and its +. */
-  const boardHeader = (list: ListModel): TemplateResult => {
+  const boardHeader = (list: ListModel, grouped = false): TemplateResult => {
     const s = strings();
     const tag = listTag(list);
     const route = `${list.name}, ${countText(s.todoCount, host.language(), list.openCount)}${list.overdueCount ? `, ${countText(s.overdueCount, host.language(), list.overdueCount)}` : ''}${tag ? `, ${tag}` : ''}`;
@@ -1515,7 +1516,7 @@ export function createView(
           aria-label=${session.inDirection(route)}
           @click=${() => handoff(`list:${list.id}`)}
         >
-          ${session.mark(list)}
+          ${grouped ? ownMark(session, list) : session.mark(list)}
           <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
           ${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
@@ -1684,7 +1685,7 @@ export function createView(
   };
 
   /** All (spec §7.5): a board of list cards, in configuration order. */
-  const renderAll = (model: Model): TemplateResult => {
+  const renderAll = (model: Model, grouped = false): TemplateResult => {
     const s = strings();
     const orders = model.lists.map((list) => rowDrag.drawnOrder(list, openRows(list, kept)));
     const { columns, counts } = planAll(model, orders);
@@ -1703,7 +1704,7 @@ export function createView(
               aria-label=${list.name}
               data-group=${`board:${list.id}`}
             >
-              ${boardHeader(list)}
+              ${boardHeader(list, grouped)}
               ${
                 state ??
                 (rows.length
@@ -2313,7 +2314,7 @@ export function createView(
         ?autofocus=${inMenu && selected}
         @click=${pick(at)}
       >
-        ${session.mark(list)}
+        ${child ? ownMark(session, list) : session.mark(list)}
         <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
         ${
           failed
@@ -2735,7 +2736,7 @@ export function createView(
               : list
                 ? renderList(model, list)
                 : overview
-                  ? renderAll({ ...model, lists: overview.lists })
+                  ? renderAll({ ...model, lists: overview.lists }, true)
                   : renderAll(model);
       // A list's own pane names it as its rail row does: after its mark, its label or else its dot
       // (backlog item 559). Its rows carry none, so the pane is where the mark stays while the rail
@@ -2754,7 +2755,8 @@ export function createView(
                     class="todo-pane-name todo-pane-profile"
                     dir="auto"
                     >${groupedUnder.name}</span
-                  ><span class="todo-pane-sep" aria-hidden="true">·</span>${session.mark(list)}<span
+                  ><span class="todo-pane-sep" aria-hidden="true">·</span
+                  >${ownMark(session, list)}<span
                     class="todo-pane-name todo-list-heading"
                     style=${`--calendar-card-todo-ring:${list.color}`}
                     dir="auto"

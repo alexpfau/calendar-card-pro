@@ -34,6 +34,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "profile:cafe_shifts",
       "size": null,
       "scale": null
@@ -49,7 +50,8 @@
           "label": "mdi:clipboard-check"
         },
         "entity": "todo.cafe"
-      }
+      },
+      "avatar": null
     }
   ]
 }

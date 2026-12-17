@@ -20,6 +20,7 @@ import type { TemplateResult } from 'lit';
 import { type AvatarData, initialsOf, renderAvatar } from './avatar';
 import { NO_DUE } from './due';
 import type { TodoProfile } from './kit';
+import { listAvatar } from './list-avatar';
 import type { ListModel, Model } from './model';
 import type { AddSeed } from './popover';
 import type { Session } from './session';
@@ -139,19 +140,23 @@ export function avatarOf(
 }
 
 /**
- * Whether a profile's avatar leads one of its lists (backlog item 821): only where the profile is
- * more than that list, holding another list or a name of its own. A one-list profile named after
- * its list, as an older card's list becomes, adds nothing its list does not already say. The
- * shared avatar rule (`listAvatar`) also counts the profile's calendars, which the kit does not
- * hand over; this reads its lists alone until that rule is drawn from here.
+ * A list's own mark, inside a container its profile's avatar already heads (backlog item 821): a
+ * grouped profile's rail row, its overview, a grouped list's pane title after the profile. Its
+ * own label, else its dot in its color; never the profile's avatar again, which `Session.mark`
+ * leads with.
  *
- * @param profile - The profile
- * @param list - Its list
- * @returns Whether it does
+ * @param session - The session
+ * @param list - The list
+ * @returns The mark
  */
-export function avatarLeads(profile: GroupProfile, list: ListModel): boolean {
-  const fold = (name: string) => name.trim().toLocaleLowerCase();
-  return profile.lists.length > 1 || fold(profile.name) !== fold(list.name);
+export function ownMark(session: Session, list: ListModel): unknown {
+  const { html, nothing } = session.kit.lit;
+  const label = session.label(list);
+  return label === nothing
+    ? html`<span class="todo-dot" style="--calendar-card-todo-ring:${list.color}"></span>`
+    : html`<span class="todo-head-label" style="--calendar-card-todo-ring:${list.color}"
+        >${label}</span
+      >`;
 }
 
 /**
@@ -173,10 +178,10 @@ export function sourceOf(
   named = true,
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
-  // The profile's avatar leads only where the profile is more than this list; otherwise the
-  // source reads as it does where no profile is named.
-  const lead = !!profile && avatarLeads(profile, list);
-  const avatar = lead ? avatarOf(session, profile!, 'todo-source-avatar') : nothing;
+  // The profile's avatar leads where profiles meet, by the shared rule (`listAvatar`): not where
+  // the profile is that list alone, nor where the list turns it off.
+  const avatar = (profile && listAvatar(session, list.id)) ?? nothing;
+  const lead = avatar !== nothing;
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
   const label = named ? nothing : session.label(list);

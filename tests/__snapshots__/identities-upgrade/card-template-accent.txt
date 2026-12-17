@@ -28,6 +28,7 @@
       "entity": "calendar.ben",
       "accent": "{{ states(\"input_text.wall_accent\") }}",
       "marks": [],
+      "avatar": "initials B",
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -36,6 +37,7 @@
       "entity": "calendar.leo",
       "accent": "#43a047",
       "marks": [],
+      "avatar": "initials L #43a047",
       "lane": "profile:leo",
       "size": null,
       "scale": null

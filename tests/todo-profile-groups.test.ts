@@ -14,7 +14,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { ListModel, RowModel } from '../src/todos/model';
-import { type GroupProfile, avatarLeads, groupProfiles } from '../src/todos/profile-groups';
+import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
 import {
   floorOf,
   listBlocks,
@@ -105,20 +105,6 @@ const list = (id: string, rows: RowModel[], extra: Partial<ListModel> = {}): Lis
     overdueCount: rows.filter((each) => each.due.overdue).length,
     ...extra,
   }) as unknown as ListModel;
-
-describe("a profile's avatar before its list's source", () => {
-  const named = (name: string) => ({ name }) as ListModel;
-  it('leads only where the profile is more than that list', () => {
-    expect(avatarLeads(profile('anna', ['todo.a1', 'todo.a2']), named('anna'))).toBe(true);
-    expect(avatarLeads({ ...profile('anna', ['todo.a1']), name: 'Anna' }, named('Work'))).toBe(
-      true,
-    );
-    // An older card's list, become a profile of its own named after it.
-    expect(
-      avatarLeads({ ...profile('chores', ['todo.c']), name: 'Chores' }, named(' chores ')),
-    ).toBe(false);
-  });
-});
 
 describe("a profile's queue", () => {
   const work = list('todo.work', [
@@ -238,21 +224,21 @@ const LISTS = {
   [BEN]: { state: '1', attributes: { supported_features: 127, friendly_name: 'Ben' } },
 };
 
-/**
- * Anna's two lists and Ben's one, under identities as v7.2 writes them: shared, so each list keeps
- * its own label, as a profile's lists do.
- */
+/** Anna's calendar and two lists, and Ben's one list, as profiles. */
 const FAMILY = {
   view: 'month',
   toolbar: { show: true },
-  identities: [
-    { id: 'anna', kind: 'shared', name: 'Anna' },
-    { id: 'ben', kind: 'shared', name: 'Ben' },
-  ],
-  todo_lists: [
-    { entity: WORK, belongs_to: 'anna', label: '💼' },
-    { entity: ERRANDS, belongs_to: 'anna' },
-    { entity: BEN, belongs_to: 'ben' },
+  config_version: 7,
+  entities: undefined,
+  profiles: [
+    {
+      id: 'anna',
+      name: 'Anna',
+      color: '#e91e63',
+      calendars: [ANNA],
+      todo_lists: [{ entity: WORK, label: '💼' }, { entity: ERRANDS }],
+    },
+    { id: 'ben', name: 'Ben', color: '#2196f3', todo_lists: [{ entity: BEN }] },
   ],
   todos: { sidebar: 'open', sidebar_mode: 'lists' },
 };
@@ -412,15 +398,21 @@ describe('the sidebar with several lists under one profile', () => {
       `board:${WORK}`,
       `board:${ERRANDS}`,
     ]);
+    // The title carries Anna's avatar; her cards under it carry none of their own.
+    expect($(card, '#todo-pane-title .ccp-avatar')).not.toBeNull();
+    expect($(card, '.todo-board-card .ccp-avatar')).toBeNull();
   });
 
   it('draws a lone profile with two lists flat, naming no source', async () => {
     const card = await mount({
       ...FAMILY,
-      identities: [{ id: 'anna', kind: 'shared', name: 'Anna' }],
-      todo_lists: [
-        { entity: WORK, belongs_to: 'anna' },
-        { entity: ERRANDS, belongs_to: 'anna' },
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [ANNA],
+          todo_lists: [{ entity: WORK }, { entity: ERRANDS }],
+        },
       ],
     });
     expect($$(card, '.todo-sb-scroll > .todo-sb-block').map((b) => b.dataset.blockKey)).toEqual([
@@ -475,6 +467,12 @@ describe('the To-dos view with several lists under one profile', () => {
         (each) => each.dataset.at,
       ),
     ).toEqual([`list:${WORK}`, `list:${ERRANDS}`]);
+    // Anna's avatar heads her group once; her lists under it carry their own marks alone.
+    expect(rail.querySelector('.todo-rail-group-row .ccp-avatar')).not.toBeNull();
+    expect(rail.querySelector('.todo-rail-children .ccp-avatar')).toBeNull();
+    expect(rail.querySelector(`[data-at="list:${WORK}"] .todo-head-label`)?.textContent).toContain(
+      '💼',
+    );
     const fold = rail.querySelector<HTMLElement>('.todo-rail-fold')!;
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     fold.click();

@@ -3039,7 +3039,7 @@ describe('a sidebar block’s peek', () => {
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-peek .todo-row')].map((row) => ({
       title: text(row.querySelector('.todo-title')),
       // The list it names after its title (backlog item 821), then its line.
-      meta: [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+      meta: [text(row.querySelector('.todo-source-name')), text(row.querySelector('.todo-meta'))]
         .filter(Boolean)
         .join(' · '),
     }));
@@ -3501,10 +3501,11 @@ describe('a sidebar block’s peek', () => {
         .style.getPropertyValue('--calendar-card-todo-ring'),
     ).toBe('var(--warning-color, #ffa600)');
     expect(rowsOf(panel)).toHaveLength(5);
-    // Each row's list named after its title, its picture leading the source, as in the sidebar.
+    // Each row's list named after its title, its profile's avatar leading the source, as in the
+    // sidebar: the picture its label held, which is its profile's avatar now (backlog item 821).
     expect(rowsOf(panel)[0].meta).toMatch(/^Chores · /);
     expect(
-      [...root.querySelectorAll('.todo-peek .todo-source > .todo-label img')].map((img) =>
+      [...root.querySelectorAll('.todo-peek .todo-source > .ccp-avatar img')].map((img) =>
         img.getAttribute('src'),
       ),
     ).toEqual(Array(5).fill('/local/anna.png'));

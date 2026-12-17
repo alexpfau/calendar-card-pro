@@ -406,8 +406,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.grid-container ⊃ span.todo-grid-probe-box',
         '.grid-container ⊃ span.todo-grid-probe-gap',
         // The chip of a profile of lists alone, its initial and its name: that profile's chip.
-        '.legend-chip ⊃ span.legend-chip-initial',
         '.legend-chip ⊃ span.legend-chip-label',
+        '.legend-chip ⊃ svg.ccp-avatar-letters',
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',

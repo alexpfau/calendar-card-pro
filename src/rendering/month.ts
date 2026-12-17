@@ -1167,6 +1167,7 @@ function renderLine(
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? '-1' : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
+      data-gives-way=${Leaves.givesWay(parts) ? '' : nothing}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${Activation.COVERED}
     >
