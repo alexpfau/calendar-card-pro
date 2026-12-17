@@ -32,10 +32,11 @@ describe('the Chores & Shopping card behaves as its page describes', () => {
   it('holds the lists alone, with no calendar to ask', () => {
     const { config, entities } = readStoryCard('chores-and-shopping');
     expect(entities).toEqual([]);
-    expect((config.todo_lists as Array<{ entity: string }>).map((l) => l.entity)).toEqual([
-      'todo.shopping',
-      'todo.household',
-    ]);
+    // Each list under a profile of its own (backlog item 821), in the page's order.
+    const lists = (config.profiles as Array<{ todo_lists?: Array<{ entity: string }> }>).flatMap(
+      (profile) => (profile.todo_lists ?? []).map((list) => list.entity),
+    );
+    expect(lists).toEqual(['todo.shopping', 'todo.household']);
   });
 
   it(
