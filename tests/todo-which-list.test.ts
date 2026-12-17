@@ -12,8 +12,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   $,
   ANNA,
-  type Card,
   CHORES,
+  type Card,
   ERRANDS,
   LIST_CARD,
   SHOPPING,
