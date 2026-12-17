@@ -1107,9 +1107,10 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
   `var(--pink-color)`, so the color follows the theme.
 - **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
-  already draws, leaving out the grays and the palest yellows. Add writes that color, and the
-  calendars and lists added with the profile write none, so they draw in it. On the profile's page
-  the choices are **None**, which leaves its chip and avatar neutral gray, or a named swatch.
+  already draws, those it takes from Home Assistant included, leaving out the grays and the palest
+  yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in
+  it; a list Add moves here keeps a color of its own. On the profile's page the choices are
+  **None**, which leaves its chip and avatar neutral gray, or a named swatch.
 
 **→ [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant)**
 — what Follow Home Assistant reads.

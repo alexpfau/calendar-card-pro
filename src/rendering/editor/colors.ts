@@ -29,8 +29,15 @@ import { interpolate } from './strings';
 import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
+import { flattenProfiles } from '../../config/profiles';
 import type * as Types from '../../config/types';
-import { distance, parseColor } from '../../todos/colors';
+import {
+  calendarColors,
+  distance,
+  linkedColor,
+  listColorTokens,
+  parseColor,
+} from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -572,29 +579,57 @@ const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The colors a card's working form writes, as the card draws them: its accent (the default where it
- * writes none), every profile's color, every calendar's own and title color, and every list's own.
+ * The colors a card draws, read as the card reads its profiles (`config/profiles.ts` ›
+ * `flattenProfiles`): every calendar's accent, its own else its profile's else the card's, and its
+ * title color; every profile's color, for its chip and avatar; every list's color, its own else its
+ * profile's else the lists' palette color the card gives it (`todos/model.ts` › `buildModel`); and
+ * the card's accent. A color that follows Home Assistant is read from its registry, and a template
+ * as it draws now, by `resolve`.
  *
- * @param config - The working form (`profiles.ts` › `toWorking`)
- * @returns The colors, as written
+ * @param nested - The configuration as written, `profiles:` nested
+ * @param resolve - A color as the card draws it for a calendar or list, else undefined
+ * @param registry - Home Assistant's color for each calendar, where it has one
+ * @returns The colors, each as `resolve` gave it
  */
-export function colorsOnCard(config: Readonly<Record<string, unknown>>): string[] {
-  const used: string[] = [];
-  const add = (value: unknown) => {
-    if (typeof value === 'string' && value.trim() !== '') used.push(value);
-  };
-  add(config.accent_color ?? Config.DEFAULT_CONFIG.accent_color);
-  for (const key of ['profiles', 'entities', 'todo_lists'] as const) {
-    const items = config[key];
-    if (!Array.isArray(items)) continue;
-    for (const item of items as unknown[]) {
-      if (typeof item !== 'object' || item === null) continue;
-      const block = item as Record<string, unknown>;
-      add(block.color);
-      if (key === 'entities') add(block.accent_color);
-    }
+export function colorsDrawn(
+  nested: Readonly<Record<string, unknown>>,
+  resolve: (value: unknown, entity?: string) => string | undefined,
+  registry?: ReadonlyMap<string, string>,
+): string[] {
+  const flat = flattenProfiles(nested.profiles);
+  const card =
+    typeof nested.accent_color === 'string' && nested.accent_color.trim() !== ''
+      ? nested.accent_color
+      : Config.DEFAULT_CONFIG.accent_color;
+  const used: Array<string | undefined> = [resolve(card)];
+  for (const entry of flat.entities) {
+    used.push(
+      resolve(entry.accent_color ?? card, entry.entity),
+      resolve(entry.color, entry.entity),
+    );
   }
-  return used;
+  for (const profile of flat.projection.profiles) {
+    used.push(resolve(profile.color, flat.projection.firstSource[profile.id]));
+  }
+  const lists = flat.todo_lists.map((list): { entity: string; color?: unknown } =>
+    typeof list === 'string'
+      ? { entity: list }
+      : { entity: String(list.entity), color: list.color },
+  );
+  const own = lists.map(
+    (list) =>
+      (typeof list.color === 'string' ? list.color : undefined) ??
+      linkedColor(flat.projection.lists[list.entity]?.look, registry),
+  );
+  const tokens = listColorTokens(
+    own,
+    calendarColors({ accent_color: nested.accent_color, entities: flat.entities }),
+  );
+  lists.forEach((list, at) => {
+    const token = tokens[at];
+    used.push(token === undefined ? resolve(own[at], list.entity) : swatchValue(token));
+  });
+  return used.filter((color): color is string => color !== undefined);
 }
 
 /**

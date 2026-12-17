@@ -310,25 +310,50 @@ describe('the swatch a new profile’s Automatic picks', () => {
     );
   });
 
-  it('leaves out colors it cannot read, and reads the colors the card writes', () => {
+  it('leaves out colors it cannot read', () => {
     expect(Colors.mostDistinctSwatch([ACCENT, 'home-assistant', '{{ states("x") }}'])).toBe(
       'var(--pink-color)',
     );
-    const config = Profiles.toWorking({
-      config_version: 7,
-      accent_color: '#ff0000',
-      profiles: [
-        {
-          id: 'anna',
-          color: 'var(--teal-color)',
-          calendars: [{ entity: 'calendar.a', color: 'blue' }],
-        },
-        { id: 'ben', todo_lists: [{ entity: 'todo.b', color: '#00ff00' }] },
-      ],
-    });
-    expect(Colors.colorsOnCard(config).sort()).toEqual(
-      ['#ff0000', 'var(--teal-color)', 'blue', '#00ff00'].sort(),
+  });
+
+  // Each color as written, as the card draws it where it is a plain color.
+  const plain = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+  it('counts what each list draws as the card does: its profile’s color, else the palette’s', () => {
+    // Anna's list draws teal, her profile's, so the palette's first color, purple, goes to Ben's.
+    const drawn = Colors.colorsDrawn(
+      {
+        profiles: [
+          {
+            id: 'anna',
+            color: 'var(--teal-color)',
+            calendars: ['calendar.anna'],
+            todo_lists: ['todo.anna'],
+          },
+          { id: 'ben', todo_lists: ['todo.ben'] },
+        ],
+      },
+      plain,
     );
-    expect(Colors.colorsOnCard({})).toEqual(['var(--primary-color, #03a9f4)']);
+    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)', 'var(--purple-color)']));
+    // Worked out by hand in Oklab: farthest from light blue, teal and purple.
+    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--orange-color)');
+  });
+
+  it('reads a color that follows Home Assistant through its registry', () => {
+    const registry = new Map([['calendar.anna', '#f44336']]);
+    const resolve = (value: unknown, entity?: string) =>
+      value === 'home-assistant'
+        ? entity === undefined
+          ? undefined
+          : registry.get(entity)
+        : plain(value);
+    const drawn = Colors.colorsDrawn(
+      { accent_color: 'home-assistant', profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] },
+      resolve,
+      registry,
+    );
+    expect(drawn).toEqual(['#f44336']);
+    expect(Colors.mostDistinctSwatch(drawn)).not.toBe('var(--red-color)');
   });
 });

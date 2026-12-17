@@ -9087,20 +9087,24 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The color a new profile's Automatic picks (DESIGN A21): the swatch most distinct from every
-   * color on the card, the palette colors its lists draw in where neither they nor their profile
-   * write one included.
+   * color the card draws (`colors.ts` › `colorsDrawn`), Home Assistant's colors and templates
+   * read as they draw now.
    *
    * @param config - The working form
    * @returns A swatch's value
    */
   private _automaticProfileColor(config: Readonly<Types.Config>): string {
-    const raw = config as unknown as Record<string, unknown>;
-    const lists = this._listsWithColors(config);
-    const drawn = [...TodoList.automaticColors(config, this._listRegistry(lists), lists)].flatMap(
-      ([entity, token]) =>
-        Profiles.ownerOfList(raw, entity)?.color === undefined ? [Colors.swatchValue(token)] : [],
-    );
-    return Colors.mostDistinctSwatch([...Colors.colorsOnCard(raw), ...drawn]);
+    this._registryWanted = true;
+    const registry = EntityColors.entityColors();
+    const resolve = (value: unknown, entity?: string): string | undefined => {
+      if (typeof value !== 'string' || value.trim() === '') return undefined;
+      if (EntityColors.isEntityColorSentinel(value)) {
+        return entity === undefined ? undefined : registry.get(entity);
+      }
+      return this._calendarColor(value);
+    };
+    const nested = Profiles.toNested(config as unknown as Record<string, unknown>);
+    return Colors.mostDistinctSwatch(Colors.colorsDrawn(nested, resolve, registry));
   }
 
   /**
