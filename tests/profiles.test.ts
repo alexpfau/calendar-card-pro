@@ -1,0 +1,391 @@
+/**
+ * The profiles the card reads (backlog item 821, `config/profiles.ts`): one id allocator, the
+ * projection that flattens the tree into the entries and lists the card's runtime reads, the
+ * filter units and lanes it keys by profile, the roster, and the card's device memory carried
+ * across the upgrade. The upgrade itself is `profiles-migration.test.ts`'s.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FIXTURES, mount, visible } from './helpers/identity-cards';
+import * as Config from '../src/config/config';
+import { migrate, overlayProfiles } from '../src/config/migrate';
+import * as Profiles from '../src/config/profiles';
+import type * as Types from '../src/config/types';
+import { canonicalToken, knownToken } from '../src/todos/assignees';
+import type { TodoRoster } from '../src/todos/kit';
+import {
+  VIEW_CHOICE_STORAGE_KEY,
+  configFingerprint,
+  importChoice,
+  readOnlyChoice,
+  readStoredHiddenCalendars,
+} from '../src/utils/view-choice';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+type Raw = Record<string, unknown>;
+
+/**
+ * A configuration as the card reads it.
+ *
+ * @param raw - As written
+ * @returns As read
+ */
+function read(raw: Raw): Types.Config {
+  const reading = Config.readProfileConfig(raw);
+  const config = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Raw,
+    reading.config,
+  ) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  Config.applyProfiles(config, reading.profiles);
+  return config;
+}
+
+describe('profileIds', () => {
+  it('reserves written ids first, then slugs names, then object ids, numbering clashes', () => {
+    expect(
+      Profiles.profileIds([
+        { name: 'Anna' },
+        { id: 'anna' },
+        { name: 'Zoë Ånström' },
+        { calendars: ['calendar.demo_ben'] },
+        { todo_lists: [{ entity: 'todo.ben' }] },
+        { id: 'anna' },
+        {},
+        { name: '王芳' },
+        { name: '2nd floor' },
+        'not a profile',
+      ]),
+    ).toEqual([
+      'anna_2',
+      'anna',
+      'zoe_anstrom',
+      'demo_ben',
+      'ben',
+      // A repeated written id is derived again, as one never written (A7): nothing else here.
+      'profile',
+      'profile_2',
+      'profile_3',
+      'profile_2nd_floor',
+      undefined,
+    ]);
+  });
+
+  it('keeps clear of ids reserved elsewhere', () => {
+    expect(Profiles.profileIds([{ name: 'Anna' }], ['anna'])).toEqual(['anna_2']);
+  });
+
+  it('marks which ids were written', () => {
+    const [written, derived] = Profiles.readProfiles([{ id: 'anna' }, { name: 'Ben' }]);
+    expect(written.profile).toMatchObject({ id: 'anna', idWritten: true });
+    expect(derived.profile).toMatchObject({ id: 'ben', idWritten: false });
+  });
+});
+
+describe('reading profiles', () => {
+  it('reads each member defensively and keeps a list under the first profile naming it', () => {
+    const [anna, ben] = Profiles.readProfiles([
+      {
+        id: 'anna',
+        name: '  Anna ',
+        person: 'person.anna',
+        color: 42,
+        lane: false,
+        visibility: { condition: 'user', users: ['a'] },
+        show_in_legend: 'no',
+        calendars: ['calendar.anna', { entity: 'calendar.anna', allowlist: 'x' }, { name: 'x' }],
+        todo_lists: 'todo.anna',
+      },
+      { id: 'ben', person: 'not.a.person', todo_lists: ['todo.anna', 'todo.ben'] },
+    ]);
+    expect(anna.profile).toEqual({
+      id: 'anna',
+      idWritten: true,
+      name: 'Anna',
+      person: 'person.anna',
+      lane: false,
+      visibility: [{ condition: 'user', users: ['a'] }],
+      calendars: ['calendar.anna'],
+      lists: ['todo.anna'],
+    });
+    expect(anna.calendars).toHaveLength(2);
+    expect(ben.profile.person).toBeUndefined();
+    expect(ben.profile.lists).toEqual(['todo.ben']);
+  });
+
+  it('names a profile as written, else its person, else its first calendar, list or id', () => {
+    const hass = {
+      states: {
+        'person.anna': { attributes: { friendly_name: 'Anna Person' } },
+        'calendar.ben': { attributes: { friendly_name: 'Ben HA' } },
+      },
+    } as unknown as Types.Hass;
+    const profiles = Profiles.readProfiles([
+      { id: 'a', name: 'Written', person: 'person.anna' },
+      { id: 'b', person: 'person.anna' },
+      { id: 'c', calendars: ['calendar.ben'] },
+      { id: 'd', calendars: ['calendar.nobody'] },
+      { id: 'e' },
+    ]).map(({ profile }) => Profiles.profileName(profile, hass));
+    expect(profiles).toEqual(['Written', 'Anna Person', 'Ben HA', 'calendar.nobody', 'e']);
+  });
+});
+
+describe('the projection', () => {
+  const config = read({
+    lanes: true,
+    profiles: [
+      {
+        id: 'anna',
+        color: '#e91e63',
+        avatar: '/local/anna.png',
+        avatar_size: '28px',
+        visibility: [{ condition: 'user', users: ['anna-uid'] }],
+        calendars: [
+          'calendar.anna',
+          { entity: 'calendar.work', color: '#607d8b', private: true, show_avatar: false },
+        ],
+        todo_lists: [{ entity: 'todo.anna', text_scale: 1.3, label: 'mdi:cart' }],
+      },
+      {
+        id: 'anna_work',
+        lane: 'anna',
+        calendars: [{ entity: 'calendar.desk', event_color: 'red' }],
+      },
+      { id: 'cafe', lane: false, todo_lists: ['todo.cafe'] },
+      { id: 'home', lane: 'Home', calendars: ['calendar.home'], todo_lists: ['todo.home'] },
+    ],
+  });
+  const entry = (entity: string) =>
+    (config.entities as Types.EntityConfig[]).find((each) => each.entity === entity)!;
+
+  it('gives each calendar its profile’s color under its own, its lane, Who Sees It and stamp', () => {
+    expect(entry('calendar.anna')).toMatchObject({
+      accent_color: '#e91e63',
+      lane: 'profile:anna',
+      visibility: [{ condition: 'user', users: ['anna-uid'] }],
+      _ownerId: 'anna',
+      _avatarLabel: '/local/anna.png',
+      label_image_size: '28px',
+    });
+    expect(entry('calendar.work')).toMatchObject({
+      accent_color: '#607d8b',
+      private: true,
+      show_avatar: false,
+    });
+    expect(entry('calendar.work')._avatarLabel).toBeUndefined();
+  });
+
+  it('reads `color` as a calendar’s accent and `event_color` as its title color', () => {
+    expect(entry('calendar.desk')).toMatchObject({ color: 'red', accent_color: undefined });
+  });
+
+  it('shares a lane by another profile’s id or by text, and keeps lists out of a `false` one', () => {
+    expect(entry('calendar.desk').lane).toBe('profile:anna');
+    expect(entry('calendar.home').lane).toBe('Home');
+    const lists = config.todo_lists as Types.TodoListEntry[];
+    expect(lists.find((list) => list.entity === 'todo.cafe')?.lane).toBeUndefined();
+    expect(lists.find((list) => list.entity === 'todo.home')?.lane).toBe('Home');
+  });
+
+  it('gives each list its profile’s look: color, avatar ahead of its own label, its own scale', () => {
+    expect(config._profiles?.lists['todo.anna']).toEqual({
+      owner: 'anna',
+      look: {
+        entity: 'calendar.anna',
+        label: ['/local/anna.png', 'mdi:cart'],
+        accent_color: '#e91e63',
+        text_scale: 1.3,
+      },
+    });
+    expect(config._profiles?.firstSource).toEqual({
+      anna: 'calendar.anna',
+      anna_work: 'calendar.desk',
+      cafe: 'todo.cafe',
+      home: 'calendar.home',
+    });
+  });
+
+  it('keys every unit by its profile, and lists the filter in profile order', () => {
+    expect(Profiles.listedUnits(config.entities)).toEqual([
+      'profile:anna',
+      'profile:anna_work',
+      'profile:home',
+    ]);
+    expect(Profiles.listOwner('todo.cafe', config)).toBe('cafe');
+  });
+
+  it('hides a calendar two profiles share only while both are hidden', () => {
+    const shared = read({
+      profiles: [
+        { id: 'leo', calendars: [{ entity: 'calendar.school', allowlist: '^Leo' }] },
+        { id: 'mia', calendars: [{ entity: 'calendar.school', allowlist: '^Mia' }] },
+      ],
+    });
+    const hidden = (keys: string[]) => [
+      ...Profiles.hiddenEntityIds(shared.entities, new Set(keys)),
+    ];
+    expect(hidden(['profile:leo'])).toEqual([]);
+    expect(hidden(['profile:leo', 'profile:mia'])).toEqual(['calendar.school']);
+  });
+});
+
+describe('the roster', () => {
+  const roster: TodoRoster = {
+    people: [
+      { token: 'anna', profile: 'anna', person: 'person.anna', name: 'Anna' },
+      { token: 'anna_work', profile: 'anna_work', person: 'person.anna', name: 'Anna · Work' },
+      { token: 'ben', profile: 'ben', name: 'Ben' },
+    ],
+    takesAssignees: () => true,
+  };
+
+  it('reads a profile id as it is, and a legacy person.* as the first profile linking it (A1)', () => {
+    expect(canonicalToken(roster, 'anna_work')).toBe('anna_work');
+    expect(canonicalToken(roster, 'person.anna')).toBe('anna');
+    expect(knownToken(roster, 'person.anna')).toBe(true);
+  });
+
+  it('knows no one else, so an unknown token is passed over', () => {
+    expect(knownToken(roster, 'person.leo')).toBe(false);
+    expect(knownToken(roster, 'maya')).toBe(false);
+    expect(canonicalToken(roster, 'person.leo')).toBe('person.leo');
+  });
+
+  it('names every profile once, in order, by its id', () => {
+    const profiles = Profiles.readProfiles([
+      { id: 'anna', person: 'person.anna' },
+      { id: 'anna_work', person: 'person.anna' },
+    ]).map(({ profile }) => profile);
+    expect(Profiles.rosterPeople(profiles).map((person) => person.token)).toEqual([
+      'anna',
+      'anna_work',
+    ]);
+    expect(Profiles.tokenProfile(profiles, 'person.anna')).toBe('anna');
+    expect(Profiles.tokenProfile(profiles, 'person.ben')).toBeUndefined();
+  });
+});
+
+describe('Full Size', () => {
+  it('places overlay.entities under the profile holding each calendar, else a new one (A5)', () => {
+    const card = migrate({
+      entities: [{ entity: 'calendar.anna', accent_color: '#e91e63' }, 'calendar.ben'],
+      todo_lists: [{ entity: 'todo.anna', link_calendar: 'calendar.anna' }],
+    }).config.profiles as Raw[];
+    const full = overlayProfiles(card, [
+      { entity: 'calendar.anna', show_location: true, accent_color: '#000000' },
+      'calendar.zoe',
+    ]);
+    expect(full).toEqual([
+      {
+        id: 'anna',
+        color: '#e91e63',
+        calendars: [
+          { entity: 'calendar.anna', show_avatar: false, show_location: true, color: '#000000' },
+        ],
+        todo_lists: [{ entity: 'todo.anna', show_avatar: false }],
+      },
+      { id: 'ben', calendars: [] },
+      { id: 'zoe', calendars: [{ entity: 'calendar.zoe', show_avatar: false }] },
+    ]);
+  });
+});
+
+describe('device memory across the upgrade', () => {
+  let storage: Map<string, string>;
+  const store = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+    removeItem: (key: string) => void storage.delete(key),
+  };
+
+  beforeEach(() => {
+    storage = new Map();
+  });
+
+  it('maps hidden chips to every successor, and Only to its one successor (A6)', () => {
+    storage.set(
+      VIEW_CHOICE_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        choices: { old: { hidden: ['calendar.family'], only: 'calendar.anna', at: 1 } },
+      }),
+    );
+    expect(
+      importChoice(
+        'old',
+        'new',
+        {
+          'calendar.family': ['profile:family', 'profile:family_2'],
+          'calendar.anna': ['profile:anna'],
+        },
+        store,
+        2,
+      ),
+    ).toBe(true);
+    expect(readStoredHiddenCalendars('new', store)).toEqual([
+      'profile:family',
+      'profile:family_2',
+      'calendar.family',
+    ]);
+    expect(readOnlyChoice('new', store)).toBe('profile:anna');
+  });
+
+  it('clears Only on a chip that split, and never writes over a newer choice', () => {
+    const choices = {
+      old: { only: 'calendar.family', at: 1 },
+      kept: { view: 'grid', at: 1 },
+    };
+    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices }));
+    const split = { 'calendar.family': ['profile:family', 'profile:family_2'] };
+    expect(importChoice('old', 'new', split, store, 2)).toBe(false);
+    expect(readOnlyChoice('new', store)).toBeUndefined();
+    expect(importChoice('old', 'kept', split, store, 2)).toBe(false);
+  });
+
+  describe('on a card', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+    });
+    afterEach(() => {
+      document.body.replaceChildren();
+      localStorage.clear();
+      vi.useRealTimers();
+    });
+
+    it('starts with the chips an older card hid on this device, keyed by profile', async () => {
+      const fixture = FIXTURES['family-anna'];
+      const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };
+      localStorage.setItem(
+        VIEW_CHOICE_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          choices: { [configFingerprint(raw)]: { hidden: ['calendar.family'], at: 1 } },
+        }),
+      );
+      const card = await mount(fixture.config, fixture);
+      const chips = (visible(card) as { chips: Array<{ id: string; state: string }> }).chips;
+      expect(chips.filter((chip) => chip.state === 'false').map((chip) => chip.id)).toEqual([
+        'profile:family',
+        'profile:family_2',
+      ]);
+      const upgraded = configFingerprint(migrate(raw).config);
+      expect(readStoredHiddenCalendars(upgraded)).toEqual([
+        'profile:family',
+        'profile:family_2',
+        'calendar.family',
+      ]);
+    });
+  });
+});

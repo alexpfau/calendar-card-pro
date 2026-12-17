@@ -1,26 +1,26 @@
 {
   "chips": [
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "{{ states(\"input_text.wall_accent\") }}",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.leo",
+      "id": "profile:leo",
       "name": "Leo",
       "color": "#43a047",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.ben",
-    "calendar.leo"
+    "profile:ben",
+    "profile:leo"
   ],
   "lanes": [],
   "entries": [
@@ -28,7 +28,7 @@
       "entity": "calendar.ben",
       "accent": "{{ states(\"input_text.wall_accent\") }}",
       "marks": [],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     },
@@ -36,7 +36,7 @@
       "entity": "calendar.leo",
       "accent": "#43a047",
       "marks": [],
-      "lane": "calendar.leo",
+      "lane": "profile:leo",
       "size": null,
       "scale": null
     }

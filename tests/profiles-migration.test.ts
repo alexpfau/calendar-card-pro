@@ -26,7 +26,6 @@ import {
   holds,
   labelSignature,
   verdicts,
-  viewersOf,
 } from './helpers/profile-oracle';
 import * as Config from '../src/config/config';
 import { migrate, shapeOf } from '../src/config/migrate';
