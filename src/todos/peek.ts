@@ -184,6 +184,8 @@ export interface PeekSpec {
    * (`profile-groups.ts` › `sourceOf`); absent where its list's name is said under its title.
    */
   source?(row: RowModel): unknown;
+  /** Whether that source leads with the owner's avatar, where profiles meet. */
+  readonly ownerInSource?: boolean;
   /** Whether Coming Up reads Tomorrow. */
   readonly tomorrow?: boolean;
   /**
@@ -375,9 +377,9 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               const owner = now.lists.find((each) => each.id === row.listId)!;
               // Who it is for (backlog item 817), as the sidebar draws them.
               const people = drawsPeople(now);
-              // A row naming its source names its owner there, so only assignees show as faces.
+              // A row naming its owner's avatar in its source shows only assignees as faces.
               const who = people
-                ? list || spec.source
+                ? list || spec.ownerInSource
                   ? assigneesShown(session, owner, row)
                   : whoseRow(session, now, owner, row)
                 : [];

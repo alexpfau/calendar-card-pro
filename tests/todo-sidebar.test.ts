@@ -1218,7 +1218,13 @@ describe('the sidebar', () => {
     expect(drawn(card, 'overdue')).toEqual(['w1']);
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
     expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
-    const meta = (block: string) => $$(card, `[data-block-key="${block}"] .todo-meta`).map(text);
+    // Each row names its list after its title (backlog item 821), then what its line says.
+    const meta = (block: string) =>
+      $$(card, `[data-block-key="${block}"] .todo-row`).map((row) =>
+        [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+          .filter(Boolean)
+          .join(' · '),
+      );
     // Its date as the spec writes it in English, weekday first: "Thu 19" (§6.5).
     const thursday = new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'UTC' }).format(
       Date.UTC(2026, 10, 19, 12),
@@ -3026,7 +3032,10 @@ describe('a sidebar block’s peek', () => {
   const rowsOf = (panel: HTMLElement) =>
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>('.todo-peek .todo-row')].map((row) => ({
       title: text(row.querySelector('.todo-title')),
-      meta: text(row.querySelector('.todo-meta')) ?? '',
+      // The list it names after its title (backlog item 821), then its line.
+      meta: [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+        .filter(Boolean)
+        .join(' · '),
     }));
   /** Whether the peek is open: its modal open, and the card holding it as its Day Panel. */
   const isOpen = (card: Card, panel: HTMLElement) =>
@@ -3486,10 +3495,10 @@ describe('a sidebar block’s peek', () => {
         .style.getPropertyValue('--calendar-card-todo-ring'),
     ).toBe('var(--warning-color, #ffa600)');
     expect(rowsOf(panel)).toHaveLength(5);
-    // Each row's list named under its title, its picture leading the line, as in the sidebar.
+    // Each row's list named after its title, its picture leading the source, as in the sidebar.
     expect(rowsOf(panel)[0].meta).toMatch(/^Chores · /);
     expect(
-      [...root.querySelectorAll('.todo-peek .todo-meta > .todo-label img')].map((img) =>
+      [...root.querySelectorAll('.todo-peek .todo-source > .todo-label img')].map((img) =>
         img.getAttribute('src'),
       ),
     ).toEqual(Array(5).fill('/local/anna.png'));

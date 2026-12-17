@@ -1105,7 +1105,10 @@ export function createSidebar(
           lists: (block.lists ?? []).map((list) => list.id),
         },
       }),
-      ...(sourceFor(model, block) && { source: sourceFor(model, block) }),
+      ...(sourceFor(model, block) && {
+        source: sourceFor(model, block),
+        ownerInSource: !block.profile && groupsOf(session).meets,
+      }),
       tomorrow: block.tomorrow,
       press: (ev, row) => press(ev, row, false),
       moving: (opener, ev) => motion.moving(opener, ev),
@@ -1655,7 +1658,8 @@ export function createSidebar(
     // alone; under a list's header, a shared list's assigned rows only, before a one-line row's due.
     // A row naming its source names its owner there, so it shows its assignees alone.
     const people = drawsPeople(model);
-    const whose = labeled && !source;
+    // Where profiles meet, a source names the owner by its avatar; elsewhere her face still does.
+    const whose = labeled && !(source && groupsOf(session).meets);
     const peopleOf = (row: RowModel, of: ListModel): RowPeople | undefined => {
       if (!people) return undefined;
       const tokens = whose ? whoseRow(session, model, of, row) : assigneesShown(session, of, row);
@@ -1760,8 +1764,9 @@ export function createSidebar(
 
   /**
    * What a block's rows name after their titles (backlog item 821, A11): in a profile's block,
-   * each row's list, by its own label; in a Today-mode section where the lists of several
-   * profiles meet, each row's profile's avatar and list. Undefined where the rows name none.
+   * each row's list, by its own label; in a Today-mode section, which gathers the rows of every
+   * list shown, each row's list, after its profile's avatar where the lists of several profiles
+   * meet. Undefined where the rows name none: a list's block, or a section of one list's rows.
    *
    * @param model - The model
    * @param block - The block
@@ -1775,11 +1780,26 @@ export function createSidebar(
   ): ((row: RowModel) => unknown) | undefined => {
     const listOf = (row: RowModel) => model.lists.find((list) => list.id === row.listId)!;
     if (block.profile) return (row) => sourceOf(session, listOf(row), undefined, named);
-    if (block.key.startsWith('list:')) return undefined;
+    if (block.key.startsWith('list:') || !severalShown(model)) return undefined;
     const groups = groupsOf(session);
-    if (!groups.meets) return undefined;
-    return (row) => sourceOf(session, listOf(row), groups.ownerOf.get(row.listId), named);
+    return (row) =>
+      sourceOf(
+        session,
+        listOf(row),
+        groups.meets ? groups.ownerOf.get(row.listId) : undefined,
+        named,
+      );
   };
+
+  /**
+   * Whether Today mode's sections gather the rows of two or more lists, whose rows then name their
+   * list after the title (backlog item 821).
+   *
+   * @param model - The model
+   * @returns Whether they do
+   */
+  const severalShown = (model: Model): boolean =>
+    shownLists(model, new Set(session.screened())).length >= 2;
 
   /** The sources the probes measure: every one a drawn row could name, by its list. */
   let sources: Array<{ key: string; source: unknown }> = [];
@@ -2031,7 +2051,7 @@ export function createSidebar(
       const sourced =
         mode === 'lists'
           ? lists.filter((list) => groupOf(groups, list.id))
-          : groups.meets
+          : lists.length >= 2
             ? lists
             : [];
       sources = sourced.map((list) => ({
@@ -2182,7 +2202,7 @@ export function createSidebar(
                                         row,
                                         block.key,
                                         !!block.tomorrow,
-                                        !groups.meets,
+                                        lists.length < 2,
                                       ),
                                 rowPx,
                                 mode !== 'lists',

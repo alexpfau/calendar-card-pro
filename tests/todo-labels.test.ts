@@ -407,13 +407,14 @@ describe('a labeled list where it is named', () => {
     expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
   });
 
-  it('labels each row in the sidebar’s Today, beside the list’s name under its title', async () => {
+  it('labels each row in the sidebar’s Today, beside the list’s name after its title', async () => {
     const card = await mount({ view: 'grid', todos: { sidebar: 'open', sidebar_mode: 'today' } });
     const row = titleOf(card.shadowRoot!, 'Call the dentist').closest('.todo-row')!;
-    // The label leads the line naming the list, so every title starts on one column (559).
+    // The label leads the source naming the list after the title, so every title starts on one
+    // column (559, backlog item 821).
     expect($(row, '.todo-title .todo-label')).toBeNull();
-    expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
-    expect(text($(row, '.todo-meta'))).toContain('Chores');
+    expect(parts($(row, '.todo-source > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+    expect(text($(row, '.todo-source'))).toContain('Chores');
     const stamps = titleOf(card.shadowRoot!, 'Buy stamps');
     expect($(stamps, '.todo-label')).toBeNull();
   });
@@ -433,7 +434,7 @@ describe('a labeled list where it is named', () => {
       $(root, `.todo-tile[data-at="${destination}"]`)!.click();
       await play(card);
       const row = titleOf(root, 'Call the dentist').closest('.todo-row')!;
-      expect(parts($(row, '.todo-meta > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
+      expect(parts($(row, '.todo-source > .todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
       expect($(row, '.todo-title .todo-label')).toBeNull();
       expect($(titleOf(root, 'Buy stamps').closest('.todo-row')!, '.todo-label')).toBeNull();
     }
@@ -861,7 +862,7 @@ describe('the label’s styles', () => {
     const inMeta = (root: ParentNode, title: string) =>
       !!titleOf(root, title)
         .closest('.todo-row')!
-        .querySelector(':scope .todo-meta > .todo-label') &&
+        .querySelector(':scope .todo-source > .todo-label') &&
       !$(titleOf(root, title), ':scope > .todo-label');
     expect(
       rules

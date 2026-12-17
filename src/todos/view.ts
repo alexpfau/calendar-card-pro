@@ -983,15 +983,19 @@ export function createView(
     // Where the lists of several profiles meet, a row names its profile and list after its title
     // (backlog item 821), so its faces are its assignees alone.
     const groups = groupsOf(session);
-    const sourced = gathered && groups.meets;
+    // Rows gathered from two or more lists name their list after the title (backlog item 821),
+    // after its profile's avatar where profiles meet, which then names the owner.
+    const sourced = gathered && model.lists.length >= 2;
     const people = drawsPeople(model);
     const who = people
-      ? gathered && !sourced
+      ? gathered && !(sourced && groups.meets)
         ? whoseRow(session, model, list, row)
         : assigneesShown(session, list, row)
       : [];
     return rowTemplate(session, list, shownRow(model, row, side), meta, {
-      ...(sourced && { source: sourceOf(session, list, groups.ownerOf.get(list.id)) }),
+      ...(sourced && {
+        source: sourceOf(session, list, groups.meets ? groups.ownerOf.get(list.id) : undefined),
+      }),
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {
         if (motion.moving(anchor, ev)) return;
@@ -1111,8 +1115,8 @@ export function createView(
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
   const listMeta = (model: Model, row: RowModel, due: TemplateResult | string) => {
-    // Its source names the list after its title where profiles meet (backlog item 821).
-    if (groupsOf(session).meets) return due;
+    // Its source names the list after its title where two or more lists meet (backlog item 821).
+    if (model.lists.length >= 2) return due;
     const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
     return due ? html`<bdi dir="auto">${name}</bdi> · ${due}` : html`<bdi dir="auto">${name}</bdi>`;
   };

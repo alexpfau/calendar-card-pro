@@ -173,6 +173,15 @@ const text = (element: Element | null | undefined) =>
 const row = (card: Card, list: string, uid: string) =>
   $(card, `[data-key="${CSS.escape(`uid\n${list}\n${uid}`)}"]`);
 
+/**
+ * A gathered row's list and line: the list it names after its title (backlog item 821), then what
+ * the line under its title says.
+ */
+const lineOf = (element: Element) =>
+  [text(element.querySelector('.todo-source')), text(element.querySelector('.todo-meta'))]
+    .filter(Boolean)
+    .join(' · ');
+
 /** Each section's heading, then its days' small headings, in order. */
 const outline = (card: Card) =>
   $$(card, '.todo-pane-body section.todo-group:not(.todo-clear-menu)').map((section) => [
@@ -187,8 +196,14 @@ describe('a to-do’s notes', () => {
     const notes = vacuum.querySelector('.todo-notes')!;
     // The writer's line breaks are kept: the stylesheet draws them (`pre-line`).
     expect(notes.textContent).toBe(NOTES);
-    expect(notes.previousElementSibling!.classList.contains('todo-title')).toBe(true);
-    expect(notes.nextElementSibling!.classList.contains('todo-meta')).toBe(true);
+    // After the title's line, which names the list after the title (backlog item 821).
+    expect(notes.previousElementSibling!.classList.contains('todo-title-line')).toBe(true);
+    expect(notes.previousElementSibling!.firstElementChild!.classList.contains('todo-title')).toBe(
+      true,
+    );
+    // Its line said its list alone, its day being the heading's, which its source now says: none
+    // follows.
+    expect(notes.nextElementSibling).toBeNull();
     // Read with the row: after its due and list, on both of its controls.
     for (const control of vacuum.querySelectorAll('.todo-ring, .todo-body')) {
       expect(control.getAttribute('aria-describedby')!.split(' ')).toContain(notes.id);
@@ -265,8 +280,8 @@ describe('Scheduled’s sections', () => {
       'scheduled:day:2029-03-01',
     ]);
     // The day is the heading's, so a row says its list and its time.
-    expect(text(row(card, CHORES, 'l2')!.querySelector('.todo-meta'))).toBe('Chores · 9:00');
-    expect(text(row(card, CHORES, 'm1')!.querySelector('.todo-meta'))).toBe('Chores');
+    expect(lineOf(row(card, CHORES, 'l2')!)).toBe('Chores · 9:00');
+    expect(lineOf(row(card, CHORES, 'm1')!)).toBe('Chores');
     expect(text(firstFutureHeading(card.shadowRoot!, Date.parse(NOW)))).toBe('Tuesday Nov 24');
   });
 
@@ -309,14 +324,14 @@ describe('Completed by date', () => {
     ]);
     // Several lists' rows meet, so each names its list, and its time where it has one; those
     // with no time keep the lists' order, then each list's own.
-    expect(text(row(card, CHORES, 'c2')!.querySelector('.todo-meta'))).toBe('Chores · 19:30');
+    expect(lineOf(row(card, CHORES, 'c2')!)).toBe('Chores · 19:30');
     const none = $(card, '[data-group="completed:none"]')!;
     expect(
       [...none.querySelectorAll<HTMLElement>('[data-key]')].map((each) =>
         text(each.querySelector('.todo-title')),
       ),
     ).toEqual(['Sort the photos', 'Butter', 'Coffee']);
-    expect(text(none.querySelector('.todo-meta'))).toBe('Chores');
+    expect(lineOf(none.querySelector('[data-key]')!)).toBe('Chores');
   });
 
   it('keeps seven days back in Previous 7 Days and thirty in Previous 30 Days', async () => {
@@ -423,9 +438,7 @@ describe('Completed by date', () => {
       shopping: [],
     });
     expect(outline(card)).toEqual([['Today Nov 20']]);
-    expect(text(row(card, CHORES, 'f1')!.querySelector('.todo-meta'))).toBe(
-      'Chores · Nov 21, 8:00',
-    );
+    expect(lineOf(row(card, CHORES, 'f1')!)).toBe('Chores · Nov 21, 8:00');
   });
 
   /** Chores with one to-do completed at a time, Shopping's with none, as many providers give. */

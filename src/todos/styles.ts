@@ -1177,8 +1177,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* Where rows of several lists meet, in the To-dos view's Today and Scheduled and the sidebar's
        Today mode, a row's list's label leads the line under its title, beside the list's name,
        so every title starts on the titles' column (backlog item 559): a picture round, an icon in
-       the list's color, at 14px, centered on the line as a title's label is on its own. */
-    .todo-meta > .todo-label {
+       the list's color, at 14px, centered on the line as a title's label is on its own. Where the
+       row names its list after its title (backlog item 821), the label leads that source alike. */
+    .todo-meta > .todo-label,
+    .todo-source > .todo-label {
       display: inline-flex;
       align-items: center;
       margin-inline-end: 4px;
@@ -1188,13 +1190,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @supports (block-size: 1lh) {
-      .todo-meta > .todo-label {
+      .todo-meta > .todo-label,
+      .todo-source > .todo-label {
         block-size: 1lh;
         vertical-align: top;
       }
     }
 
-    .todo-meta > .todo-label .label-image {
+    .todo-meta > .todo-label .label-image,
+    .todo-source > .todo-label .label-image {
       inline-size: 14px;
       block-size: 14px;
       margin: 0;
@@ -1202,12 +1206,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       object-fit: cover;
     }
 
-    .todo-meta > .todo-label .label-icon {
+    .todo-meta > .todo-label .label-icon,
+    .todo-source > .todo-label .label-icon {
       --mdc-icon-size: 14px;
       margin: 0;
     }
 
-    .todo-meta > .todo-label .calendar-label {
+    .todo-meta > .todo-label .calendar-label,
+    .todo-source > .todo-label .calendar-label {
       margin: 0;
     }
 
