@@ -19,9 +19,6 @@
  */
 
 import { entityDisplayName } from './entities';
-import { entityIdOf } from './synthetic';
-import { entityOf, entriesOf, isListId } from './todo-list';
-import { addTodoList } from './todo-yaml';
 import {
   type Ownership,
   hasLook,
@@ -33,6 +30,9 @@ import {
   readOwnership,
   rosterPeople,
 } from './legacy-identities';
+import { entityIdOf } from './synthetic';
+import { entityOf, entriesOf, isListId } from './todo-list';
+import { addTodoList } from './todo-yaml';
 import type * as Types from '../../config/types';
 import { CALENDAR_ID } from '../../todos/id';
 import * as Helpers from '../../utils/helpers';

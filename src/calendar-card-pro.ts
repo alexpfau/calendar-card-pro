@@ -2365,6 +2365,7 @@ class CalendarCardPro extends LitElement {
       ...(profile.color !== undefined && { color: profile.color }),
       lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
       ...(roster.people[index].avatar !== undefined && { avatar: roster.people[index].avatar }),
+      ...(profile.avatar_size !== undefined && { avatarSize: profile.avatar_size }),
     }));
     const key = JSON.stringify(profiles);
     if (this._profilesMemo?.key === key) return this._profilesMemo.profiles;
@@ -3317,7 +3318,11 @@ class CalendarCardPro extends LitElement {
    * profiles, where one of them can be shown alone.
    */
   private get _wantsOnly(): boolean {
-    return this._wantsLegend && (this.config._profiles?.profiles.length ?? 0) > 1;
+    return (
+      this._wantsLegend &&
+      this._todoSetup.lists.length > 0 &&
+      (this.config._profiles?.profiles.length ?? 0) > 1
+    );
   }
 
   /**
@@ -3622,10 +3627,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Adjusts the gone ids to the filter's units where entries are under identities: an identity's
-   * unit is gone once every entry in it is hidden by conditions, and a calendar's own unit once
-   * every entry outside any identity is. Without identities it leaves the set as the calendars
-   * gave it.
+   * Adjusts the gone ids to the filter's units: a profile's unit is gone once every entry in it is
+   * hidden by conditions, and back once one shows.
    */
   private _identitiesGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
     const entities = this.config?.entities;
@@ -5826,6 +5829,7 @@ class CalendarCardPro extends LitElement {
 
   private _startCard(): void {
     Logger.debug('Component connected');
+    this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
@@ -9058,6 +9062,14 @@ class CalendarCardPro extends LitElement {
     if (
       (changedProps.has('editMode') || changedProps.has('preview')) &&
       !this._isBeingEdited &&
+      this._carryPendingChoice()
+    ) {
+      this._reconcileDock();
+      this.requestUpdate();
+    }
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      !this._isBeingEdited &&
       this._configFingerprint !== null
     ) {
       if (this._syncSidebarWidthChoice(this._configFingerprint)) {
@@ -9822,10 +9834,12 @@ class CalendarCardPro extends LitElement {
 
     // An overlay's linked list can follow its opener's calendar's registry color, a calendar its
     // own `entities` may not hold (backlog item 481).
-    const followsLinked = this.overlayFrame?.todos?.lists?.some(
-      ({ linked }) =>
-        EntityColors.isEntityColorSentinel(linked?.accent_color) ||
-        linked?.fallbackAccent !== undefined,
+    const followsLinked = this.overlayFrame?.todos?.lists?.some(({ linked, look }) =>
+      [linked, look].some(
+        (each) =>
+          EntityColors.isEntityColorSentinel(each?.accent_color) ||
+          each?.fallbackAccent !== undefined,
+      ),
     );
     if (EntityColors.usesEntityColor(this.config) || followsLinked) {
       EntityColors.ensureEntityColors(this.hass, this._onEntityColorsChanged);
@@ -12773,6 +12787,27 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * An older card's device choices, carried to its profile shape once it is connected and not
+   * being edited (`_carryPendingChoice`).
+   */
+  private _pendingImport: { rawConfig: unknown; migration: Migrate.Migration } | null = null;
+
+  /**
+   * Carries an older card's device choices to its profile shape, once it is connected and not being
+   * edited, and reads them again from there.
+   *
+   * @returns Whether it carried them
+   */
+  private _carryPendingChoice(): boolean {
+    const pending = this._pendingImport;
+    if (pending === null || !this.isConnected || this._isBeingEdited) return false;
+    // Connected and not edited, the sync carries them itself.
+    this._configFingerprint = null;
+    this._syncDeviceChoice(pending.rawConfig);
+    return true;
+  }
+
+  /**
    * Adopts what this device remembers for a newly set configuration: the view its switcher
    * picked, and the calendars its legend hides.
    *
@@ -12797,8 +12832,14 @@ class CalendarCardPro extends LitElement {
     // Only a card that reads the device's choices carries them, so one that reads none still
     // touches no storage.
     const reads = this._wantsViewSwitcher || this._wantsLegend || this._todoSetup.kind !== 'none';
-    if (migration && migration.config !== rawConfig && !this._isBeingEdited && reads) {
-      this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
+    this._pendingImport = null;
+    if (migration && migration.config !== rawConfig && reads) {
+      // Home Assistant says a card is the editor's preview only after it is configured, and a
+      // preview, configured anew on every keystroke, must never move them: carried once it is
+      // connected and known not to be one (`_startCard`).
+      if (!this.isConnected || this._isBeingEdited) this._pendingImport = { rawConfig, migration };
+      else
+        this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
     }
     this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;
@@ -14030,7 +14071,13 @@ class CalendarCardPro extends LitElement {
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with people or shared spaces draws its filter even with lists alone: its button, as
     // the To-dos body does (backlog items 708, 823).
-    const legend = todoOnly && this.config._profiles === undefined ? undefined : this._legend();
+    // A card of lists alone draws no filter where every profile is one list and no one else, as an
+    // older card of lists drew none: the sidebar's own blocks already show them. A profile that
+    // groups lists, links a person, or holds none (someone to-dos are assigned to) needs one.
+    const plainLists = this.config._profiles?.profiles.every(
+      (profile) => profile.lists.length === 1 && profile.person === undefined,
+    );
+    const legend = todoOnly && plainLists ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -15842,6 +15889,8 @@ class CalendarCardPro extends LitElement {
       name,
       shown: !hidden.has(id),
       ...(parts.length > 0 && { parts }),
+      // A profile of lists alone is its lists: its key hides nothing of its own.
+      ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
       color,
       face: this._profileFace(profile, look, name),
     };

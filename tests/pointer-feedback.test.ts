@@ -212,8 +212,6 @@ describe('the rewrite', () => {
       // A toggle's state, pressed on or off, not a press in progress.
       'aria-pressed',
       'aria-selected',
-      // An avatar whose picture failed to load, which shows its letters instead.
-      'data-avatar-failed',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
       'data-at',

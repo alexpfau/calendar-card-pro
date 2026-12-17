@@ -238,6 +238,17 @@ const styleKeys = new WeakMap<HTMLStyleElement, string>();
 const gated = new WeakSet<ShadowRoot>();
 
 /**
+ * The stylesheet a sheet stands for: the one it is a copy of, or itself, so a sheet a card adopts
+ * and later lets go of is found among the root's sheets whichever answers drew it.
+ *
+ * @param sheet - A stylesheet a root holds
+ * @returns The original
+ */
+export function originalOf(sheet: CSSStyleSheet): CSSStyleSheet {
+  return originals.get(sheet) ?? sheet;
+}
+
+/**
  * Notes the source text of stylesheets a gated root may hold, so a copy is made from what was
  * written rather than from the browser's reading of it. A sheet never noted is copied from its
  * rules as the browser serializes them, which drops only what that browser could not read anyway.

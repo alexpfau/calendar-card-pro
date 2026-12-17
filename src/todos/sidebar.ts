@@ -1702,7 +1702,7 @@ export function createSidebar(
                   meta(slot),
                   {
                     label:
-                      labeled && !people && !source
+                      labeled && !source
                         ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                         : undefined,
                     labelInMeta: true,

@@ -116,8 +116,9 @@ export function writeTodoChoice(
 /**
  * Carries a card's to-do choice, and its sidebar width, from one fingerprint to another once, as
  * `view-choice.ts` › `importChoice` carries the rest (backlog item 821): the lists the filter
- * hides keep their ids and gain their profiles' keys. Nothing is carried where the new one
- * already holds an entry, or the old one holds none, or storage holds what this build cannot read.
+ * hides keep their ids and gain their profiles' keys. The old entry is moved, not copied. Nothing
+ * is carried where the new one already holds an entry, or the old one holds none, or storage holds
+ * what this build cannot read.
  *
  * @param from - The old fingerprint, and the old width key
  * @param to - The new fingerprint, and the new width key
@@ -136,7 +137,10 @@ export function importTodoChoice(
     if (fromKey === toKey) return;
     const entries = readEntries(storage, storageKey);
     const old = entries?.[fromKey];
-    if (!entries || !old || Object.prototype.hasOwnProperty.call(entries, toKey)) return;
+    if (!entries || !old) return;
+    // Moved, not copied, so a Reset made afterwards is never undone by carrying it again.
+    writeChoice(fromKey, null, storage, now, storageKey);
+    if (Object.prototype.hasOwnProperty.call(entries, toKey)) return;
     const entry: Record<string, unknown> = { ...old };
     delete entry.at;
     if (map && Array.isArray(old.hiddenLists)) {

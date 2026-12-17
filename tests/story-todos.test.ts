@@ -99,12 +99,12 @@ it(
     const expected = expect.arrayContaining([
       {
         title: 'Pack the music folder',
-        lane: 'calendar.anna',
+        lane: 'profile:anna',
         day: 'calendar-card-day-2026-06-17',
       },
       {
         title: 'Bring the camera',
-        lane: 'calendar.ben',
+        lane: 'profile:ben',
         day: 'calendar-card-day-2026-06-17',
       },
       { title: 'Water the plants', lane: 'Home', day: 'calendar-card-day-2026-06-17' },

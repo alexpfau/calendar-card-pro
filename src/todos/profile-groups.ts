@@ -173,10 +173,10 @@ export function sourceOf(
   named = true,
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
-  const avatar =
-    profile && avatarLeads(profile, list)
-      ? avatarOf(session, profile, 'todo-source-avatar')
-      : nothing;
+  // The profile's avatar leads only where the profile is more than this list; otherwise the
+  // source reads as it does where no profile is named.
+  const lead = !!profile && avatarLeads(profile, list);
+  const avatar = lead ? avatarOf(session, profile!, 'todo-source-avatar') : nothing;
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
   const label = named ? nothing : session.label(list);
@@ -184,7 +184,7 @@ export function sourceOf(
     label === nothing
       ? html`<bdi class="todo-source-name" dir="auto">${list.name}</bdi>`
       : html`<span class="todo-visually-hidden">${list.name}</span>`;
-  const own = named && !profile ? session.label(list) : nothing;
+  const own = named && !lead ? session.label(list) : nothing;
   return html`<span class="todo-source" style=${`--calendar-card-todo-ring:${list.color}`}
     >${avatar}${own}${label}${name}</span
   >`;

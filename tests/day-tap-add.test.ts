@@ -871,7 +871,8 @@ describe('the calendar a new event starts in', () => {
     ['the add button', (card: Card) => click(root(card).querySelector('.add-event-button')!)],
   ])('skips a calendar the legend hides, from %s', async (_name, press) => {
     const { card, dialogs } = await mount({ ...ADD, ...LEGEND });
-    card._hiddenCalendars = new Set([ANNA]);
+    // The filter hides profiles: Anna's calendar's, named for its object id.
+    card._hiddenCalendars = new Set(['profile:anna']);
     card.requestUpdate();
     await card.updateComplete;
 
@@ -883,7 +884,7 @@ describe('the calendar a new event starts in', () => {
 
   it('takes the first writable calendar when the legend hides every one', async () => {
     const { card, dialogs } = await mount({ ...ADD, ...LEGEND });
-    card._hiddenCalendars = new Set([ANNA, BEN]);
+    card._hiddenCalendars = new Set(['profile:anna', 'profile:ben']);
     card.requestUpdate();
     await card.updateComplete;
 

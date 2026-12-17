@@ -1224,6 +1224,13 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
   });
 
   it('fades chips with the sidebar push but not when a chip is toggled', async () => {
+    // Only's control, which a card of two or more profiles draws before the chips, the width of
+    // its word and chevron, and the three chips beside it, which fit the room it leaves them.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this.matches('.legend-only-control')) return new DOMRect(240, 64, 64, 32);
+      if (this.matches('.legend-chips')) return new DOMRect(312, 64, 260, 32);
+      return rectOf(this);
+    });
     const card = await mount(home(), {
       entities: [ANNA, 'calendar.ben'],
       toolbar: { show: true, legend: 'chips' },
@@ -1231,7 +1238,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     });
     expect($(card, '.toolbar-legend .legend-chip')).not.toBeNull();
     played.length = 0;
-    await pressFrame(card, '.legend-chip[data-calendar="calendar.ben"]');
+    await pressFrame(card, '.legend-chip[data-calendar="profile:ben"]');
     expect(played).toEqual([]);
     await pressFrame(card, '[aria-controls="todo-sidebar"]');
     const leaving = played.find((each) => each.target.matches('.toolbar-legend[data-motion]'));

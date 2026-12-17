@@ -294,7 +294,9 @@ describe('an entry its conditions hide', () => {
     });
 
     expect(titles(card)).toEqual(['Football', 'Holiday']);
-    expect(chipIds(card)).toEqual([ANNA, BEN]);
+    // The two entries disagree on who sees them, so each is a profile of its own: the second's
+    // chip, Anna's calendar's second profile, stays.
+    expect(chipIds(card)).toEqual(['profile:anna_2', 'profile:ben']);
   });
 
   it('keeps hiding it after a new configuration that changes no entry', async () => {
@@ -314,7 +316,7 @@ describe('an entry its conditions hide', () => {
     const card = await mount({}, { preview: true });
 
     expect(titles(card)).toContain('Dentist');
-    expect(chipIds(card)).toEqual([ANNA, BEN, FAMILY]);
+    expect(chipIds(card)).toEqual(['profile:anna', 'profile:ben', 'profile:family']);
   });
 
   it('leaves its events out of the compact limit, which fills from the calendars shown', async () => {
@@ -328,7 +330,7 @@ describe('a calendar every entry of which is hidden', () => {
   it('has no chip in the legend, which cannot show it again', async () => {
     const card = await mount();
 
-    expect(chipIds(card)).toEqual([BEN, FAMILY]);
+    expect(chipIds(card)).toEqual(['profile:ben', 'profile:family']);
   });
 
   it('widens no crammed grid day for its lane', async () => {

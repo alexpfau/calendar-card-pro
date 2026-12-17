@@ -385,7 +385,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
                   : whoseRow(session, now, owner, row)
                 : [];
               return rowTemplate(session, owner, row, meta(row), {
-                label: list || profile || people || spec.source ? undefined : session.label(owner),
+                label: list || profile || spec.source ? undefined : session.label(owner),
                 source: spec.source?.(row),
                 labelInMeta: true,
                 people: who.length ? { tokens: who, at: 'end' } : undefined,

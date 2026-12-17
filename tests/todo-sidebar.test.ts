@@ -214,6 +214,15 @@ async function press(card: Card, selector: string): Promise<void> {
 /** A row's key, as the rows write it. */
 const key = (listId: string, uid: string) => `uid\n${listId}\n${uid}`;
 
+/**
+ * The filter's row for a calendar's or a list's profile, which shows and hides it: each sits under
+ * a profile of its own here, keyed by its object id, a list's row being a person's, holding it.
+ */
+const filterRow = (id: string) => {
+  const unit = `profile:${id.slice(id.indexOf('.') + 1)}`;
+  return `.legend-menu-row[data-calendar="${unit}"], .legend-menu-row[data-person="${unit}"]`;
+};
+
 /** What a block draws, by uid, a placeholder as `(gone uid)`. */
 function drawn(card: Card, block: string): string[] {
   return $$(card, `[data-block-key="${block}"] .todo-rows > *`).map((row) =>
@@ -1404,7 +1413,7 @@ describe('the sidebar', () => {
     await measure(card);
     await press(card, '.legend-button');
     for (const id of ['calendar.ben', CHORES, SHOPPING]) {
-      await press(card, `.legend-menu-row[data-calendar="${id}"] input`);
+      await press(card, `:is(${filterRow(id)}) input`);
     }
     expect(blocks(card)).toEqual([]);
     expect(text($(card, '.todo-sb-hidden p'))).toBe('Every to-do list is hidden by the filter.');
@@ -1413,10 +1422,7 @@ describe('the sidebar', () => {
     await measure(card);
     expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
     expect(choices().flatMap((choice) => (choice.hiddenLists as string[]) ?? [])).toEqual([]);
-    expect($(card, '.legend-menu-row[data-calendar="calendar.ben"] input')).toHaveProperty(
-      'checked',
-      false,
-    );
+    expect($(card, `:is(${filterRow('calendar.ben')}) input`)).toHaveProperty('checked', false);
   });
 
   it('draws its owner’s mode in the editor’s preview, inert, and stores nothing', async () => {
@@ -1758,7 +1764,7 @@ describe('the sidebar under the filter', () => {
   const MENU = { ...CARD, toolbar: { show: true, legend: 'menu', reset: true } };
   const toggle = async (card: Card, id: string) => {
     if (!$(card, '.legend-menu-row')) await press(card, '.legend-button');
-    $(card, `.legend-menu-row[data-calendar="${id}"] input`)!.click();
+    $(card, `:is(${filterRow(id)}) input`)!.click();
     await settle([card]);
   };
 
@@ -2741,7 +2747,7 @@ describe('the filter’s list rows', () => {
     );
     await measure(card);
     await press(card, '.legend-button');
-    const row = $(card, `.legend-menu-row[data-calendar="${CHORES}"]`)!;
+    const row = $(card, filterRow(CHORES))!;
     expect(text(row)).toBe('Chores');
     const ring = $(card, `[data-block-key="list:${CHORES}"] .todo-dot`)!
       .getAttribute('style')!

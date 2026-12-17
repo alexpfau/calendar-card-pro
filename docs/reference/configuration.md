@@ -271,6 +271,31 @@ the card-wide options for that one calendar:
 **→ [Combining a picture, an icon & text](/features/core-settings#combining-a-picture-an-icon-text)** — `label` as a list, and how each part is read.
 **→ [Sizing a picture label](/features/core-settings#sizing-a-picture-label)** — `label_image_size`, and the layouts it applies in.
 
+## 🪪 Profiles
+
+From `config_version: 7` a card's calendars and to-do lists sit under profiles: the people,
+places and things they belong to, each with one chip, lane, color and avatar. An older card's
+`entities`, `todo_lists` and `identities` are read as profiles when it loads.
+
+| Option                           | Type            | Default                                   | Description                                                                                                                              |
+| -------------------------------- | --------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`                       | list            | -                                         | The card's profiles, in order: the order of chips, lanes, Assigned To and which duplicate wins                                           |
+| `profiles → id`                  | string          | from `name`, else its first child         | Lower-case letters, digits and `_`, starting with a letter. Assigned to-dos and a device's hidden chips name it                          |
+| `profiles → name`                | string          | its person's, else its first child's name | The name on its chip, lane and in Assigned To                                                                                            |
+| `profiles → person`              | string          | -                                         | A `person.*` entity, for its name and picture. Changes nothing about who can see the card                                                |
+| `profiles → color`               | string          | -                                         | Its chip, lane and avatar color, and its calendars' and lists' unless they set their own                                                 |
+| `profiles → avatar`              | string          | its person's picture, else initials       | A picture's address, an `mdi:` icon, an emoji, one or two letters, a `person.*` entity, `home-assistant` or `none`                       |
+| `profiles → avatar_size`         | string          | `1em`                                     | The avatar's height where it leads a title                                                                                               |
+| `profiles → lane`                | string or false | its own lane                              | Another profile's `id` to share its lane, a name several profiles share, or `false` for none                                             |
+| `profiles → visibility`          | list            | -                                         | Who sees it: Home Assistant's visibility conditions, for every calendar and list under it                                                |
+| `profiles → show_in_legend`      | boolean         | `true`                                    | Whether the calendar filter lists its chip                                                                                               |
+| `profiles → hidden_by_default`   | boolean         | `false`                                   | Whether the filter starts with its chip hidden                                                                                           |
+| `profiles → calendars`           | list            | -                                         | Its calendars, each an entity id or an entry with every calendar option, `color` its own color and `event_color` its events' title color |
+| `profiles → todo_lists`          | list            | -                                         | Its to-do lists, each an entity id or an entry with the list's options and `text_scale`                                                  |
+| `show_avatar` (calendar or list) | boolean         | `true`                                    | Whether the profile's avatar leads this calendar's or list's titles                                                                      |
+
+**→ [People & Shared Spaces](/features/people)** — profiles, their chips, lanes and avatars.
+
 ## 👥 People & Shared Spaces
 
 The people and shared spaces a card's calendars and lists belong to. A card without `identities`

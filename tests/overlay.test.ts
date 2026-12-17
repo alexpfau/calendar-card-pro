@@ -11,6 +11,7 @@ import { declarations } from './helpers/css-declarations';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
@@ -549,12 +550,16 @@ describe('what comes in and what stays out', () => {
 
   it('starts with the calendars the card’s legend hides, and stores nothing on the device', async () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
-    ViewChoice.writeHiddenCalendars(ViewChoice.configFingerprint(config), [BEN]);
+    // Keyed by the configuration's profile shape, as the card keys it, and by Ben's profile.
+    const fingerprint = ViewChoice.configFingerprint(
+      migrate(config as unknown as Record<string, unknown>).config,
+    );
+    ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
     const stored = localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY);
     const opened = await open(card);
 
-    expect(lastParams().hidden).toEqual([BEN]);
+    expect(lastParams().hidden).toEqual(['profile:ben']);
     expect(opened.shadowRoot!.textContent).not.toContain('Football');
 
     // A layout picked inside is the overlay's alone. Unmeasured, the switcher is collapsed, so the

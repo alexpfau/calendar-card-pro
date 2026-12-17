@@ -17,7 +17,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #comment ""
-      <div class="lane-header" data-lane="calendar.anna" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4)">
+      <div class="lane-header" data-lane="profile:anna" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4)">
         #text "\n    "
         <span class="lane-label" aria-hidden="true">
           #comment "?lit$#$"
@@ -30,7 +30,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div class="lane-header" data-lane="calendar.ben" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4)">
+      <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4)">
         #text "\n    "
         <span class="lane-label" aria-hidden="true">
           #comment "?lit$#$"
@@ -110,7 +110,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #comment ""
-      <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 1 / 2">
+      <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 1 / 2">
         #text "\n    "
         #comment "?lit$#$"
         <table class="day-table">
@@ -203,7 +203,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
+      <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
         #text "\n    "
         #comment "?lit$#$"
         <table class="day-table">
@@ -339,7 +339,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #comment ""
-      <div class="lane-cell" data-lane="calendar.anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 1 / 2">
+      <div class="lane-cell" data-lane="profile:anna" role="group" aria-labelledby="calendar-card-lane-0" style="grid-area: 1 / 2">
         #text "\n    "
         #comment "?lit$#$"
         <table class="day-table">
@@ -568,7 +568,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
+      <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
         #text "\n    "
         #comment "?lit$#$"
         <table class="day-table">
@@ -777,13 +777,13 @@
       #text "\n      "
       #comment "?lit$#$"
       #comment ""
-      <div class="lane-cell" data-lane="calendar.anna" style="grid-area: 1 / 2">
+      <div class="lane-cell" data-lane="profile:anna" style="grid-area: 1 / 2">
         #text "\n    "
         #comment "?lit$#$"
         #text "\n  "
       #comment ""
       #comment ""
-      <div class="lane-cell" data-lane="calendar.ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
+      <div class="lane-cell" data-lane="profile:ben" role="group" aria-labelledby="calendar-card-lane-1" style="grid-area: 1 / 3">
         #text "\n    "
         #comment "?lit$#$"
         <table class="day-table">
