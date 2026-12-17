@@ -3142,11 +3142,220 @@ export default css`
     color: var(--warning-color, var(--secondary-text-color));
   }
 
-  .sources-actions {
+  /* --- All Calendars & Lists ------------------------------------------------
+     One framed list, as the overview's Calendars & Lists block: each profile's head on a tint,
+     its calendars and lists as 44px rows under it, hairlines between (backlog item 852). Heads,
+     rows and the line beside a held row are siblings placed by CSS order, so the keyboard grab
+     shows a row in another profile without taking its handle out of the DOM. */
+  .sources-move-copy {
+    margin-inline-start: auto;
+  }
+
+  .move-search {
+    position: relative;
+  }
+
+  .move-search-icon {
+    position: absolute;
+    inset-inline-start: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--secondary-text-color);
+    pointer-events: none;
+  }
+
+  .move-search:has(.move-search-icon) input {
+    padding-inline-start: 44px;
+  }
+
+  .src-list {
+    gap: 0;
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-card-border-radius, 12px);
+  }
+
+  .src-head {
+    margin: 0;
+    border-bottom: 1px solid var(--divider-color);
+    background: var(--secondary-background-color);
+    font: inherit;
+  }
+
+  .src-head:first-child {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+
+  .src-head-button {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    margin-block: 4px 8px;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 4px 8px 4px 12px;
+    border: none;
+    border-radius: inherit;
+    background: none;
+    color: var(--primary-text-color);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+    text-align: start;
+  }
+
+  .src-head-button:focus-visible {
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -4px;
+  }
+
+  .src-head .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    flex: none;
+    font-size: 12px;
+  }
+
+  .src-head-count {
+    margin-inline-start: auto;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  /* A drag into another profile marks its head with a bar in the focus ring's color. */
+  .src-head.target {
+    box-shadow: inset 4px 0 0 var(--calendar-card-editor-focus-ring);
+  }
+
+  .src-list > .cal-group {
+    gap: 0;
+    border-bottom: 1px solid var(--divider-color);
+  }
+
+  .src-list > :last-child {
+    border-bottom: none;
+  }
+
+  .src-list .cal-row,
+  .src-list .cal-body {
+    min-height: 44px;
+    border: none;
+    border-radius: 0;
+  }
+
+  .src-list .cal-body {
+    padding-block: 4px;
+  }
+
+  .src-list .cal-body:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .src-list .cal-row:has(> .cal-body:hover) {
+      background: var(--secondary-background-color);
+    }
+
+    .src-list .cal-body:hover {
+      background: none;
+    }
+  }
+
+  .src-list > .cal-group.grabbed {
+    border-radius: 8px;
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .src-gap {
+    flex: none;
+    inline-size: 8px;
+  }
+
+  .src-kind {
+    flex: none;
+    color: var(--src-color, var(--secondary-text-color));
+  }
+
+  .src-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .src-list .strip {
+    margin: 0 8px 8px;
+  }
+
+  .src-empty {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider-color);
+    color: var(--secondary-text-color);
+    font-size: 13px;
+  }
+
+  .src-extra > .grab-status,
+  .src-extra > .src-question {
+    margin: 4px 8px;
+  }
+
+  /* Where a pointer drag would drop: a line at no height, so drawing it moves no row. */
+  .src-drop {
+    position: relative;
+    z-index: 2;
+    block-size: 0;
+  }
+
+  .src-drop::before {
+    content: '';
+    position: absolute;
+    inset-inline: 8px;
+    top: -1px;
+    border-top: 2px solid var(--calendar-card-editor-focus-ring);
+  }
+
+  .src-drop-tag {
+    position: absolute;
+    inset-inline-end: 16px;
+    top: 0;
+    transform: translateY(-50%);
+    padding: 0 8px;
+    border: 1px solid var(--calendar-card-editor-focus-ring);
+    border-radius: 10px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .src-question {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--secondary-background-color);
+  }
+
+  .src-question > p {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    --mdc-icon-size: 18px;
+  }
+
+  .src-question > p > svg {
+    flex: none;
+    color: var(--warning-color, var(--secondary-text-color));
+  }
+
+  .src-question-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   .people-look-toggle {

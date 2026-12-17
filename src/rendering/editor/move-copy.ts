@@ -979,8 +979,6 @@ export interface FlowWords {
   readonly why: Readonly<Record<Why, string>>;
   /** The type chips' names. */
   readonly only: Readonly<Record<Flow['only'], string>>;
-  /** All Calendars & Lists' Select, and Done while it selects. */
-  readonly select: { readonly select: string; readonly done: string };
 }
 
 /**
@@ -1036,6 +1034,5 @@ export function flowWords(t: Translate): FlowWords {
       calendar: t('profiles.flow.only.calendar'),
       list: t('profiles.flow.only.list'),
     },
-    select: { select: t('profiles.sources.select'), done: t('profiles.sources.done') },
   };
 }

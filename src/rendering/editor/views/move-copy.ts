@@ -8,16 +8,22 @@
 import {
   mdiAlertCircleOutline,
   mdiCalendarBlankOutline,
+  mdiChevronRight,
+  mdiDragHorizontalVariant,
   mdiFormatListChecks,
+  mdiLockOutline,
+  mdiMagnify,
   mdiSwapHorizontal,
 } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
 
-import { type TextButton, textButton } from './calendars';
+import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
 import { icon } from './icon';
 import { wizardHead, wizardProgress } from './wizard';
+import { edgeSpeed } from '../reorder';
 
 /** A radio row: an action, or a target profile. */
 export interface ChoiceRow {
@@ -192,9 +198,10 @@ export interface Finder {
  * @param name - The chips' radio name
  * @returns The row
  */
-export function finder(finder: Finder, name: string): TemplateResult {
+export function finder(finder: Finder, name: string, after?: TemplateResult): TemplateResult {
   return html`<div class="move-finder">
     <label class="move-search">
+      ${after === undefined ? nothing : icon(mdiMagnify, 'move-search-icon')}
       <span class="visually-hidden">${finder.label}</span>
       <input
         type="search"
@@ -218,6 +225,7 @@ export function finder(finder: Finder, name: string): TemplateResult {
             <span>${chip.label}</span>
           </label>`,
       )}
+      ${after ?? nothing}
     </div>
   </div>`;
 }
@@ -499,4 +507,371 @@ export function moveCopyDialog(dialog: MoveCopyDialog): TemplateResult {
       </button>
     </div>
   </dialog>`;
+}
+
+//-----------------------------------------------------------------------------
+// ALL CALENDARS & LISTS
+//-----------------------------------------------------------------------------
+//
+// One list, profile heads and rows its children, so the keyboard grab previews a row anywhere,
+// across profiles, by CSS `order` alone and the focused handle is never taken out of the DOM
+// (backlog item 852). Every child carries `data-order`, its place, which the pointer drag reads.
+
+/** A profile's head row: its avatar, name and what it holds, opening its page. */
+export interface SourceHead {
+  readonly type: 'head';
+  readonly id: string;
+  readonly name: string;
+  readonly avatar: TemplateResult;
+  /** "2 calendars · 1 list". */
+  readonly count: string;
+  /** "Edit Anna". */
+  readonly openName: string;
+  readonly order: number;
+  /** Whether a drag points into this profile. */
+  readonly target?: boolean;
+  readonly onOpen: () => void;
+}
+
+/** A calendar entry's or list's drag handle. */
+export interface SourceHandle {
+  readonly name: string;
+  readonly tooltip: string;
+  readonly pressed: boolean;
+  readonly onKeydown: (event: KeyboardEvent) => void;
+  readonly onClick: () => void;
+  readonly onPointerdown: (event: PointerEvent) => void;
+  readonly onBlur: () => void;
+}
+
+/** A calendar entry or list as its row draws it. */
+export interface SourceItemRow {
+  readonly type: 'row';
+  /** `entry:<key>` or `list:<entity>`. */
+  readonly key: string;
+  readonly kind: 'calendar' | 'list';
+  readonly name: string;
+  /** A second line where one is needed: which entry of a calendar it is, and its rule. */
+  readonly detail?: string;
+  /** Its profile's color, its kind icon's; undefined for neutral. */
+  readonly color?: string;
+  readonly private?: boolean;
+  readonly order: number;
+  /** Whether the keyboard grab or a question holds it. */
+  readonly held?: boolean;
+  /** Its handle; none while a search narrows the list. */
+  readonly handle?: SourceHandle;
+  readonly more: MoreButton;
+  readonly strip?: TemplateResult;
+  readonly openName: string;
+  readonly onOpen: () => void;
+}
+
+/** A line in the list: a profile that holds nothing. */
+export interface SourceNote {
+  readonly type: 'note';
+  readonly key: string;
+  readonly text: string;
+  readonly order: number;
+}
+
+/** What the list draws. */
+export interface SourceList {
+  readonly entries: ReadonlyArray<SourceHead | SourceItemRow | SourceNote>;
+  /** The drop line, the grab's line or the question, at its place. */
+  readonly extra?: { readonly order: number; readonly content: TemplateResult };
+  readonly dragging: boolean;
+}
+
+const KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListChecks } as const;
+
+function sourceHead(head: SourceHead): TemplateResult {
+  return html`<h3
+    class="src-head${head.target ? ' target' : ''}"
+    style=${styleMap({ order: String(head.order) })}
+    data-order=${head.order}
+    data-src-head=${head.id}
+  >
+    <button
+      type="button"
+      class="src-head-button"
+      data-focus=${`src-head:${head.id}`}
+      aria-label=${head.openName}
+      @click=${head.onOpen}
+    >
+      ${head.avatar}
+      <span class="src-head-name">${head.name}</span>
+      <span class="src-head-count">${head.count}</span>
+      ${icon(mdiChevronRight, 'nav-chevron')}
+    </button>
+  </h3>`;
+}
+
+function sourceHandle(key: string, handle: SourceHandle): TemplateResult {
+  return html`<button
+    type="button"
+    class="drag-handle src-handle"
+    data-focus=${`src-handle:${key}`}
+    aria-label=${handle.name}
+    title=${handle.tooltip}
+    aria-pressed=${handle.pressed ? 'true' : 'false'}
+    @keydown=${handle.onKeydown}
+    @click=${handle.onClick}
+    @pointerdown=${handle.onPointerdown}
+    @blur=${handle.onBlur}
+  >
+    ${icon(mdiDragHorizontalVariant)}
+  </button>`;
+}
+
+function sourceItem(row: SourceItemRow): TemplateResult {
+  return html`<div
+    class="cal-group src-row${row.held ? ' grabbed' : ''}"
+    style=${styleMap({ order: String(row.order), '--src-color': row.color ?? null })}
+    data-order=${row.order}
+    data-src=${row.key}
+    data-source=${row.key}
+  >
+    <div class="cal-row">
+      ${row.handle ? sourceHandle(row.key, row.handle) : html`<span class="src-gap"></span>`}
+      <button
+        type="button"
+        class="cal-body"
+        data-focus=${`source:${row.key}`}
+        aria-label=${row.openName}
+        @click=${row.onOpen}
+      >
+        ${icon(KIND_ICONS[row.kind], `src-kind${row.color === undefined ? ' neutral' : ''}`)}
+        <span class="cal-text">
+          <span class="cal-title src-name"
+            >${row.name}${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
+          >
+          ${row.detail ? html`<span class="cal-summary">${row.detail}</span>` : nothing}
+        </span>
+        ${icon(mdiChevronRight, 'nav-chevron')}
+      </button>
+      ${moreButton(row.more)}
+    </div>
+    ${row.strip ?? nothing}
+  </div>`;
+}
+
+/**
+ * All Calendars & Lists' list: profile heads, each with its calendars and lists under it.
+ *
+ * @param list - What it draws
+ * @returns The list
+ */
+export function sourceList(list: SourceList): TemplateResult {
+  return html`<div class="cal-list src-list${list.dragging ? ' dragging' : ''}" data-src-list>
+    ${repeat(
+      list.entries,
+      (entry) => `${entry.type}:${entry.type === 'head' ? entry.id : entry.key}`,
+      (entry) =>
+        entry.type === 'head'
+          ? sourceHead(entry)
+          : entry.type === 'row'
+            ? sourceItem(entry)
+            : html`<p
+                class="src-empty"
+                style=${styleMap({ order: String(entry.order) })}
+                data-order=${entry.order}
+              >
+                ${entry.text}
+              </p>`,
+    )}
+    ${
+      list.extra
+        ? html`<div
+            class="src-extra"
+            style=${styleMap({ order: String(list.extra.order) })}
+            data-order=${list.extra.order}
+          >
+            ${list.extra.content}
+          </div>`
+        : nothing
+    }
+  </div>`;
+}
+
+/**
+ * Where a pointer drag would drop: a rule between two rows, drawn at no height so drawing it moves
+ * nothing, with what a drop there does.
+ *
+ * @param words - "Under Ben, 2 of 3."
+ * @param color - The profile's color
+ * @returns The line
+ */
+export function dropLine(words: string, color?: string): TemplateResult {
+  return html`<div class="src-drop" style=${styleMap({ '--src-color': color ?? null })}>
+    <span class="src-drop-tag">${words}</span>
+  </div>`;
+}
+
+/** The question a drop that widens who sees something asks first. */
+export interface SourceQuestion {
+  /** What changes: "Who Sees It for Work changes from Ben’s to Anna’s, so…". */
+  readonly text: string;
+  readonly move: string;
+  readonly cancel: string;
+  readonly onMove: () => void;
+  readonly onCancel: () => void;
+}
+
+/**
+ * The question, in the list where the drop would land: what changes, then Cancel and Move.
+ * Escape cancels it and nothing else.
+ *
+ * @param question - What it says and does
+ * @returns The question
+ */
+export function sourceQuestion(question: SourceQuestion): TemplateResult {
+  return html`<div
+    class="src-question"
+    role="group"
+    aria-labelledby="src-question-text"
+    data-src-question
+    @keydown=${(event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      question.onCancel();
+    }}
+  >
+    <p id="src-question-text">${icon(mdiAlertCircleOutline)}<span>${question.text}</span></p>
+    <div class="src-question-actions">
+      ${textButton({ label: question.cancel, focus: 'src-question-cancel', onPress: question.onCancel })}
+      <button
+        type="button"
+        class="text-button filled"
+        data-focus="src-question-move"
+        @click=${question.onMove}
+      >
+        ${question.move}
+      </button>
+    </div>
+  </div>`;
+}
+
+/** How far a pointer travels before a press on a handle becomes a drag, in px. */
+const SLOP = 4;
+
+/**
+ * Follows a pointer pressed on a row's handle: past `SLOP` px the row lifts and follows it by
+ * `transform`, nothing else in the DOM moves, and what scrolls the editor scrolls while the
+ * pointer is near its top or bottom. `onMove` hears where the pointer is, in the coordinates the
+ * drag began in; `pointerup` drops, and a cancel or a lost capture puts the row back.
+ *
+ * @param down - The `pointerdown` on the handle
+ * @param scroller - What scrolls the editor
+ * @param onMove - The pointer's height and left, the scroll since the drag began taken out
+ * @param finish - Runs once the drag ends, where it lifted: whether it dropped
+ * @returns The drag, to cancel; undefined where the press starts none
+ */
+export function followDrag(
+  down: PointerEvent,
+  scroller: Element | undefined,
+  onMove: (y: number, x: number) => void,
+  finish: (dropped: boolean) => void,
+): { readonly cancel: () => void } | undefined {
+  const handle = down.currentTarget as HTMLElement;
+  const row = handle.closest<HTMLElement>('[data-src]');
+  if (!row || !down.isPrimary || (down.pointerType === 'mouse' && down.button !== 0)) {
+    return undefined;
+  }
+  try {
+    handle.setPointerCapture(down.pointerId);
+  } catch {
+    // A pointer the browser no longer tracks: the drag follows it anyway while it can.
+  }
+  const page = scroller === undefined || scroller === document.scrollingElement;
+  const scrolled = (): number => scroller?.scrollTop ?? 0;
+  const start = scrolled();
+  let x = down.clientX;
+  let y = down.clientY;
+  let live = false;
+  let done = false;
+  let frame = 0;
+  const follow = (): void => {
+    // The row hangs just under the pointer, so the line where it would land stays in sight.
+    const by = y + scrolled() - start - down.clientY + row.offsetHeight / 2 + 4;
+    row.style.transform = `translateY(${by}px)`;
+    onMove(y + scrolled() - start, x);
+  };
+  const tick = (): void => {
+    if (!handle.isConnected) return end(false);
+    const bounds = page ? { top: 0, bottom: innerHeight } : scroller!.getBoundingClientRect();
+    const speed = edgeSpeed(y, bounds.top, bounds.bottom);
+    if (speed !== 0 && scroller !== undefined) {
+      scroller.scrollTop += speed;
+      follow();
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const end = (dropped: boolean): void => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(frame);
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', cancel);
+    handle.removeEventListener('lostpointercapture', cancel);
+    row.style.transform = '';
+    row.classList.remove('lifted');
+    if (live) finish(dropped);
+  };
+  const move = (event: PointerEvent): void => {
+    if (event.pointerId !== down.pointerId) return;
+    x = event.clientX;
+    y = event.clientY;
+    if (!live) {
+      if (Math.abs(y - down.clientY) < SLOP) return;
+      live = true;
+      row.classList.add('lifted');
+      frame = requestAnimationFrame(tick);
+    }
+    event.preventDefault();
+    follow();
+  };
+  const up = (event: PointerEvent): void => {
+    if (event.pointerId === down.pointerId) end(true);
+  };
+  const cancel = (event: PointerEvent): void => {
+    if (event.pointerId === down.pointerId) end(false);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', cancel);
+  handle.addEventListener('lostpointercapture', cancel);
+  return { cancel: () => end(false) };
+}
+
+/**
+ * Where each place a drag can drop at stands: the top of the first child of the list drawn at or
+ * after its `order`, the lifted row left out, else the list's bottom. Read once, as a drag lifts.
+ *
+ * @param list - The `[data-src-list]`
+ * @param orders - Each place's `order`
+ * @param lifted - The lifted row's `data-src`
+ * @returns Each place's height, in the coordinates the drag began in, and the list's box
+ */
+export function placesOf(
+  list: HTMLElement,
+  orders: ReadonlyArray<number>,
+  lifted: ReadonlyArray<string>,
+): { readonly heights: number[]; readonly box: DOMRect } {
+  const children = [...list.querySelectorAll<HTMLElement>(':scope > [data-order]')]
+    .filter((child) => !lifted.includes(child.dataset.src ?? ''))
+    .map((child) => ({
+      order: Number(child.dataset.order),
+      top: child.getBoundingClientRect().top,
+    }))
+    .sort((a, b) => a.order - b.order);
+  const box = list.getBoundingClientRect();
+  return {
+    heights: orders.map(
+      (order) => children.find((child) => child.order >= order)?.top ?? box.bottom,
+    ),
+    box,
+  };
 }

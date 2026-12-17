@@ -190,6 +190,9 @@ const FRAMES: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>
   '.setting-target:focus-visible': [],
   '.cal-block .cal-group.grabbed': [['.cal-block .cal-group', 'border-bottom']],
   '.cal-block .cal-body:focus-visible': [['.cal-block .cal-group', 'border-bottom']],
+  // All Calendars & Lists' rows, framed as the overview's block frames its rows.
+  '.src-list .cal-body:focus-visible': [['.src-list > .cal-group', 'border-bottom']],
+  '.src-list > .cal-group.grabbed': [['.src-list > .cal-group', 'border-bottom']],
 };
 
 /** The value that applies: the last declaration of a property under a selector. */
@@ -355,6 +358,13 @@ describe('the editor’s focus rings', () => {
       `.button-row.grabbed | box-shadow: 0 0 0 1px ${ring}`,
       '.cal-block .cal-body:focus-visible | outline-offset: -2px',
       '.cal-list.dragging > .lifted | box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3)',
+      // All Calendars & Lists: a profile's head, the profile a drag points into, its rows.
+      `.src-head-button:focus-visible | outline: 2px solid ${ring}`,
+      '.src-head-button:focus-visible | outline-offset: -4px',
+      `.src-head.target | box-shadow: inset 4px 0 0 ${ring}`,
+      '.src-list .cal-body:focus-visible | outline-offset: -2px',
+      `.src-list > .cal-group.grabbed | outline: 2px solid ${ring}`,
+      '.src-list > .cal-group.grabbed | outline-offset: -2px',
       `.jumped | outline: 2px solid ${ring}`,
       '.jumped | outline-offset: 4px',
       `.color-toggle:focus-visible, .color-row:has(input:focus-visible), .color-swatch:has(input:focus-visible) | outline: 2px solid ${ring}`,

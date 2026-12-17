@@ -747,8 +747,8 @@ First** beside it opens [Move & Copy](#move-copy) with her calendars and lists c
 **Move & Copy** moves calendars and lists to another profile, shows a calendar a second time, or
 copies one calendar's or list's settings onto others. Open it from the head of Calendars & Lists,
 from a profile's **Move To…** or **Move Them First** with its calendars and lists already chosen, or
-with **Select** in [All Calendars & Lists](#all-calendars-lists). Nothing is written until its last
-step, and that step is one undo step.
+from [All Calendars & Lists](#all-calendars-lists), with a row chosen or with the search shown
+there. Nothing is written until its last step, and that step is one undo step.
 
 | Step       | What it asks                                                                                                                                                                                                                  |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -785,9 +785,26 @@ profile the move leaves empty.
 ### All Calendars & Lists
 
 **All Calendars & Lists**, under the profiles' rows, lists every calendar and list on the card under
-the profile it is in, a calendar shown twice once per entry. A search and the **Show** chips narrow
-it, a row opens its page, and Back returns here. **Select** gives each row a checkbox, and
-**Move & Copy 2…** opens [Move & Copy](#move-copy) with the rows checked; **Done** ends selecting.
+the profile it is in, and moves them: drag a row by its ≡ handle to another place in its profile or
+into another profile. A search and the **Show** chips narrow the list, a row opens its page, a
+profile's head opens the profile's page, and Back returns here.
+
+- **A drag writes once, as one undo step**, and the line it leaves says where the row went, with
+  **Undo**. Calendars stay among calendars and lists among lists. In its own profile a calendar
+  shown twice moves with both its entries; into another profile one entry moves, and where that
+  profile shows the same calendar already, it goes after that calendar's entries.
+- **From the keyboard**, Space on a handle picks the row up, ↑ and ↓ walk every place it can go,
+  across profiles, and Space drops it; Escape puts it back. The line under it says where it would
+  land and what it takes from the new profile, such as its color and lane.
+- **A move that lets more people see a calendar or list asks first**, where its new profile has
+  other conditions in **Who Sees It**, or none: **Cancel** (or Escape) puts it back, writing
+  nothing, and **Move** moves it.
+- **A row's ⋮** offers **Move Up** and **Move Down** within its profile, and **Move To…**, **Show
+  Twice** and **Copy Settings**, each opening [Move & Copy](#move-copy) with that row chosen.
+  **Move & Copy** beside the chips opens it with the search and chip shown here, to move several
+  at once.
+- **While a search narrows the list, the handles hide**, since a place among hidden rows can't be
+  shown; clear the search to drag.
 
 ### Upgrading to Profiles
 
