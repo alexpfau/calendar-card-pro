@@ -90,7 +90,7 @@
   },
   "moving": "Flyttar…",
   "movedToList": "Flyttad till {list}",
-  "moveDisclosure": "Flyttas som en ny uppgift. Detaljer som Home Assistant inte visar, till exempel deluppgifter eller prioritet, kanske inte följer med.",
+  "moveDisclosure": "Flyttas som en ny uppgift. Detaljer som Home Assistant inte visar, till exempel deluppgifter, kanske inte följer med.",
   "moveNotStarted": "Uppgiften kunde inte flyttas. Inget ändrades.",
   "moveNotConfirmed": "{target} bekräftade ingen kopia. Inget raderades från {source}.",
   "moveTargetConflict": "{target} ändrades under flytten. Inget raderades från {source}.",

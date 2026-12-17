@@ -200,6 +200,14 @@ describe('a card that reads the line', () => {
     ]);
   });
 
+  it('says nothing of the priority a move to a list that keeps notes carries over', async () => {
+    const { root, pick } = await details('p1', { config: READS, chores: ITEMS });
+    await pick(ERRANDS);
+    const said = [...root.querySelectorAll('.todo-move-line')].map(text).join(' ');
+    expect(said).toContain('Moves it as a new to-do.');
+    expect(said).not.toMatch(/priority|assignee/i);
+  });
+
   it('says the line is lost on a list that keeps no notes, though no notes are drawn', async () => {
     const line = pushed('d1', DUST.summary, { description: LINE });
     const { root, pick } = await details('d1', {

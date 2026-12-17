@@ -187,29 +187,33 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   drag, keyboard focus, fades) are bound only while it scrolls, so chips that fit listen for what
   they always did; `syncStripEdges` sets `data-left` and `data-right` from its position after
   every measurement and scroll, and clears them from chips that fit.
-- **A person's chip is a calendar with its lists.** A list whose `link_calendar` names a calendar
-  the legend lists is one of its `parts`, not a chip of its own; pressing it, or its menu row, hides
-  or shows them together (`_showCalendars`), and each id is stored where it always was. Its split
+- **A profile's chip holds its calendars and lists.** A list under a profile is one of its chip's
+  `parts`, not a chip of its own (`_profileChip`); pressing it, or its menu row, hides or shows them
+  together (`_showCalendars`), and each id is stored where it always was. Its split
   lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
   toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `_hiddenCalendars`, which it never
   changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists only on a card
-  with a written identity (`_wantsOnly`), and `_onlyActive` drops a choice the card no longer
-  offers. While it is on, `_activeHiddenCalendars` is `_onlyHidden`: every unit, list and person
-  but the chip's members (`_chipMembers`), listed or not, so a calendar left out of the filter
-  hides too. `_drawnHidden` gives back the lists that take assignees when Only shows a person or
-  Not assigned, since they are shown in part, and lanes and `TodoHost.hiddenLists` read it.
+  with lists and two or more profiles that is not lists alone (`_wantsOnly`), and `_onlyActive`
+  drops a choice the card no longer offers. While it is on, `_activeHiddenCalendars` is
+  `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
+  the lists under its profile), listed or not, so a calendar left out of the filter hides too.
+  `_drawnHidden` gives back every list when Only shows a profile or Not assigned on a card that
+  assigns (`_onlyReadsLists`), since their rows are then filtered one by one, and lanes and
+  `TodoHost.hiddenLists` read it.
   Its control, picker and the line under the heading are drawn by `legend.ts` (`renderOnlyControl`,
-  `renderOnlyLine`), styled by `identity-styles.ts`, so a card without identities draws and adopts
+  `renderOnlyLine`), styled by `identity-styles.ts`, so a card that offers no Only draws and adopts
   exactly what it did. The control's width is one more deduction in `_legendChipsRoom`.
-- **To-dos follow their people.** `TodoHost.peopleFilter` hands `todos.js` the tokens of the people
-  whose chips are off (a person used twice is off only while every identity of theirs is), and
-  under Only the lists shown whole and the person, or nobody, whose to-dos show from the rest.
-  `Session.filtered()` applies it to the rows (`rowShown`), and `Session.emptied()` names the lists
-  it emptied, which the display leaves out as it does a hidden list. Nothing reads a row's
-  assignees on a list that does not assign. A person who holds nothing gets a chip
+- **To-dos follow their profiles.** `TodoHost.peopleFilter` hands `todos.js` the ids of the
+  profiles whose chips are off (off only while everything the chip holds is), and under Only the
+  profile's own lists (`whole`) and the profile, or Not assigned. `Session.filtered()` applies one
+  predicate to the rows (`todos/only.ts` › `rowShown`): under Only a profile, a to-do assigned to
+  it on any list shown, or one on its own lists that no profile the card recognizes was given;
+  under Not assigned, every to-do no recognized profile was given. `Session.emptied()` names the
+  lists it emptied, which the display leaves out as it does a hidden list. Nothing reads a row's
+  assignees on a list that does not assign. A profile that holds nothing gets a chip
   (`_sourcelessPeople`) on a card whose lists take assignees.
 
 ## 📋 Menus

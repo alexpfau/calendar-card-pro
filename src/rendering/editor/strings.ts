@@ -537,7 +537,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'misplaced.no_effect': 'Has no effect in this layout, here or at the top level.',
   'misplaced.wrong_view': 'Belongs to another layout: {places}.',
   'misplaced.view_only': 'Works only in a layout’s own settings: {places}.',
-  'misplaced.calendar': 'Works only on a calendar: set it on the one it is for, under entities.',
+  'misplaced.calendar': 'Works only on a calendar: set it on the one it is for, under its profile.',
   'misplaced.unknown': 'Not an option of this card. Check its spelling and where it is.',
   'misplaced.move': 'Move to {place}',
   'misplaced.taken': '{place} already sets it.',
@@ -1030,11 +1030,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.name': 'Name',
   'todo_list.name.helper':
     'What the card calls this list. Left empty, it takes Home Assistant’s name.',
-  // Whom a list belongs to (backlog item 504): a calendar it takes its label, color and lane from
-  // where it sets none (backlog item 481), or a lane of its own by name (backlog item 494).
-  'todo_list.lane_mode': 'Belongs To',
+  // A list's lane in v7.1's YAML (backlog item 504), which the profile model reads as its
+  // profile's: a calendar's (backlog item 481) or a lane of its own by name (backlog item 494).
+  'todo_list.lane_mode': 'Lane',
   'todo_list.lane_mode.helper':
-    'A calendar gives the list its label, color and lane where the list has none of its own. Without a fitting calendar, a lane of its own holds the list’s dated to-dos where lanes are drawn.',
+    'A list takes its profile’s lane. Choose it under the profile’s Lane.',
   'todo_list.lane_mode.option.calendar.label': 'A calendar',
   'todo_list.lane_mode.option.own.label': 'A lane of its own',
   'todo_list.lane_mode.option.none.label': 'Neither',
@@ -1052,7 +1052,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.text_scale.helper':
     'How large its to-dos draw on calendar days. 1 is the day’s own size.',
   'todo_list.color.helper':
-    'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
+    'The color of the list’s rings, dots and heading. Automatic takes its profile’s color, or picks one that stands apart from the calendars where the profile has none.',
   // The list's own icon, as a calendar's follows its own; a calendar's other label strings serve
   // a list's fields as they are (`schemas/todo-list.ts` › `LABEL_TITLE_KEYS`).
   'todo_list.label_icon_source': 'Icon Source',
@@ -1208,7 +1208,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entry.duplicated': 'Duplicated {name}.',
   'entry.repointed': '{name} now reads {calendar}.',
   'entry.repointed_adopted':
-    '{name} now reads {calendar}, so it uses that calendar’s name and calendar filter setting.',
+    '{name} now reads {calendar}, so it uses the name that calendar already has under this profile.',
   'entry.remove': 'Remove {name}',
 
   // --- Split This Calendar --------------------------------------------------

@@ -98,7 +98,7 @@
   },
   "moving": "Przenoszenie…",
   "movedToList": "Przeniesiono do listy {list}",
-  "moveDisclosure": "Zadanie zostanie przeniesione jako nowe. Szczegóły, których Home Assistant nie pokazuje, takie jak podzadania czy priorytet, mogą nie zostać zachowane.",
+  "moveDisclosure": "Zadanie zostanie przeniesione jako nowe. Szczegóły, których Home Assistant nie pokazuje, takie jak podzadania, mogą nie zostać zachowane.",
   "moveNotStarted": "Nie udało się przenieść zadania. Nic się nie zmieniło.",
   "moveNotConfirmed": "Lista {target} nie potwierdziła kopii. Z listy {source} nic nie usunięto.",
   "moveTargetConflict": "Lista {target} zmieniła się podczas przenoszenia. Z listy {source} nic nie usunięto.",

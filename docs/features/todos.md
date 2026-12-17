@@ -1584,12 +1584,13 @@ toolbar:
 ```
 
 - A profile of lists alone comes after the profiles with calendars, in the menu under a heading of
-  its own, **To-do lists**. As a chip, it carries a small ring that tells it from a calendar's. One
-  that holds a single list is drawn as that list, by the list's name.
-- **A profile with calendars and lists** has one chip, ringed too. A press hides the profile, its
-  events and its to-dos, and another shows them all again; one partly shown is shown in full. The
-  chip's tint follows its events. Its ring is open while they show in full, half filled ◐ while
-  they are partly shown, whichever part is hidden, and gray while they are hidden.
+  its own, **To-do lists**. As a chip without an avatar, it carries a small ring that tells it from
+  a calendar's. One that holds a single list is drawn as that list, by the list's name.
+- **A profile with calendars and lists** has one chip. A press hides the profile, its events and
+  its to-dos, and another shows them all again; one partly shown is shown in full. The chip's tint
+  follows its events. Its avatar is dimmed while they are partly shown, whichever part is hidden,
+  and gray while they are hidden. A chip without an avatar (`avatar: none`) carries a ring
+  instead: open while they show in full, half filled ◐ while partly shown, and gray while hidden.
 - **One without the other** is in the filter's menu: the button beside a profile opens its
   **Calendar** and each of its lists by name, **To-dos** for a list named as the profile is. It
   opens by itself while the profile is partly shown, and its checkbox carries a dash. On a card

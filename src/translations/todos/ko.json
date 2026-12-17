@@ -86,7 +86,7 @@
   },
   "moving": "이동 중…",
   "movedToList": "{list}(으)로 이동됨",
-  "moveDisclosure": "새 할 일로 만들어 이동합니다. 하위 작업이나 우선순위처럼 Home Assistant에 표시되지 않는 세부 정보는 함께 옮겨지지 않을 수 있습니다.",
+  "moveDisclosure": "새 할 일로 만들어 이동합니다. 하위 작업처럼 Home Assistant에 표시되지 않는 세부 정보는 함께 옮겨지지 않을 수 있습니다.",
   "moveNotStarted": "이동하지 못했습니다. 변경된 내용은 없습니다.",
   "moveNotConfirmed": "{target}에서 사본이 확인되지 않았습니다. {source}에서는 아무것도 삭제되지 않았습니다.",
   "moveTargetConflict": "이동 중에 {target}에 변경 사항이 생겼습니다. {source}에서는 아무것도 삭제되지 않았습니다.",

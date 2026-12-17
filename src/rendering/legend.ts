@@ -292,8 +292,14 @@ function soleList(calendar: LegendCalendar): LegendCalendar | undefined {
  * @returns The class attribute
  */
 function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
+  // A chip with members is hidden once all of them are, as its checkbox counts them: its own key
+  // can stay shown while every list of a profile of lists is hidden, or hide while its lists show.
+  const shown =
+    calendar.parts && !soleList(calendar)
+      ? checkedOf(membersOf(calendar)) !== 'false'
+      : (soleList(calendar) ?? calendar).shown;
   return (
-    ((soleList(calendar) ?? calendar).shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
+    (shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
     (legend.lists?.includes(calendar) || soleList(calendar) ? ' todo-list' : '') +
     (calendar.face ? ' faced' : '') +
     (calendar.parts && !soleList(calendar)

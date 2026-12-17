@@ -90,7 +90,7 @@
   },
   "moving": "Færir…",
   "movedToList": "Fært á {list}",
-  "moveDisclosure": "Verður fært sem nýtt verkefni. Upplýsingar sem Home Assistant sýnir ekki, svo sem undirverkefni eða forgangur, fylgja hugsanlega ekki með.",
+  "moveDisclosure": "Verður fært sem nýtt verkefni. Upplýsingar sem Home Assistant sýnir ekki, svo sem undirverkefni, fylgja hugsanlega ekki með.",
   "moveNotStarted": "Tókst ekki að færa verkefnið. Engu var breytt.",
   "moveNotConfirmed": "{target} staðfesti ekki afrit. Engu var eytt úr {source}.",
   "moveTargetConflict": "{target} breyttist meðan á flutningnum stóð. Engu var eytt úr {source}.",

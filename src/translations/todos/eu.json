@@ -90,7 +90,7 @@
   },
   "moving": "Mugitzen…",
   "movedToList": "Hona mugitu da: {list}",
-  "moveDisclosure": "Egiteko berri gisa mugitzen da. Baliteke Home Assistant-ek erakusten ez dituen xehetasunak, hala nola azpiatazak edo lehentasuna, ez gordetzea.",
+  "moveDisclosure": "Egiteko berri gisa mugitzen da. Baliteke Home Assistant-ek erakusten ez dituen xehetasunak, hala nola azpiatazak, ez gordetzea.",
   "moveNotStarted": "Ezin izan da mugitu. Ez da ezer aldatu.",
   "moveNotConfirmed": "{target} zerrendak ez du kopia berretsi. Ez da ezer ezabatu {source} zerrendatik.",
   "moveTargetConflict": "{target} zerrenda aldatu egin da mugitzean. Ez da ezer ezabatu {source} zerrendatik.",

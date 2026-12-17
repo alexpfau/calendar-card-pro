@@ -236,9 +236,29 @@ describe('a list that belongs to a calendar, in the filter', () => {
       );
       await settle([card]);
       expect(chip(card, P_ANNA).getAttribute('aria-checked')).toBe('mixed');
+      // Drawn as partly shown whichever part is hidden, never as hidden.
+      expect(chip(card, P_ANNA).classList.contains('hidden-calendar')).toBe(false);
       await press(card, chip(card, P_ANNA));
       expect(hidden(card)).toEqual([]);
     }
+  });
+
+  it('draws a profile of several lists hidden once every one of them is', async () => {
+    const card = await mount({
+      ...CHIPS,
+      entities: undefined,
+      todo_lists: undefined,
+      config_version: 7,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: [ANNA] },
+        { id: 'home', name: 'Home', todo_lists: [CHORES, HOMEWORK] },
+      ],
+    });
+    const home = chip(card, 'profile:home');
+    expect(home.classList.contains('hidden-calendar')).toBe(false);
+    await press(card, home);
+    expect(chip(card, 'profile:home').getAttribute('aria-checked')).toBe('false');
+    expect(chip(card, 'profile:home').classList.contains('hidden-calendar')).toBe(true);
   });
 
   it('splits a person in the menu into their calendar and each list, named', async () => {

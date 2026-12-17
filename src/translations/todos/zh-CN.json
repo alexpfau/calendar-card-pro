@@ -86,7 +86,7 @@
   },
   "moving": "正在移动…",
   "movedToList": "已移动到“{list}”",
-  "moveDisclosure": "移动时会创建一个新的待办。Home Assistant 未显示的详情（如子任务或优先级）可能不会一并转移。",
+  "moveDisclosure": "移动时会创建一个新的待办。Home Assistant 未显示的详情（如子任务）可能不会一并转移。",
   "moveNotStarted": "无法移动。未做任何更改。",
   "moveNotConfirmed": "“{target}”未确认副本。未从“{source}”删除任何内容。",
   "moveTargetConflict": "“{target}”在移动期间发生了变化。未从“{source}”删除任何内容。",

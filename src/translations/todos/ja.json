@@ -86,7 +86,7 @@
   },
   "moving": "移動中…",
   "movedToList": "{list}に移動しました",
-  "moveDisclosure": "新しいToDoとして移動します。サブタスクや優先度など、Home Assistantに表示されない詳細は引き継がれない場合があります。",
+  "moveDisclosure": "新しいToDoとして移動します。サブタスクなど、Home Assistantに表示されない詳細は引き継がれない場合があります。",
   "moveNotStarted": "移動できませんでした。何も変更されていません。",
   "moveNotConfirmed": "{target}からコピーの確認が得られませんでした。{source}からは何も削除されていません。",
   "moveTargetConflict": "移動中に{target}が変更されました。{source}からは何も削除されていません。",

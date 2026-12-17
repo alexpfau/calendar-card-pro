@@ -94,7 +94,7 @@
   },
   "moving": "Presúva sa…",
   "movedToList": "Presunuté do zoznamu {list}",
-  "moveDisclosure": "Úloha sa presunie ako nová. Podrobnosti, ktoré Home Assistant nezobrazuje, napríklad podúlohy alebo priorita, sa nemusia preniesť.",
+  "moveDisclosure": "Úloha sa presunie ako nová. Podrobnosti, ktoré Home Assistant nezobrazuje, napríklad podúlohy, sa nemusia preniesť.",
   "moveNotStarted": "Úlohu sa nepodarilo presunúť. Nič sa nezmenilo.",
   "moveNotConfirmed": "Zoznam {target} nepotvrdil kópiu. Zo zoznamu {source} sa nič neodstránilo.",
   "moveTargetConflict": "Zoznam {target} sa počas presunu zmenil. Zo zoznamu {source} sa nič neodstránilo.",
