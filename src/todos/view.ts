@@ -659,7 +659,15 @@ export function createView(
           ...row,
           // Its notes as stored stay, line and all; what it shows is what the edit sent.
           item: { ...row.item, ...shown, ...(row.meta && { description: row.item.description }) },
-          ...(row.meta && { meta: { ...row.meta, notes: shown.description } }),
+          // Whom it is assigned to and its priority too, as the edit sent them (backlog item 847).
+          ...(row.meta && {
+            meta: {
+              ...row.meta,
+              notes: shown.description,
+              ...(shown.assignees && { assignees: shown.assignees }),
+              ...(shown.priority && { priority: shown.priority.to }),
+            },
+          }),
           due: dueState(shown.due, !row.done, model.now),
         }
       : row;
@@ -989,12 +997,14 @@ export function createView(
     // the owner.
     const sourced = gathered && model.lists.length >= 2;
     const people = drawsPeople(model);
+    // Drawn as an edit sent from it shows it, its assignees too (backlog item 847).
+    const drawn = shownRow(model, row, side);
     const who = people
       ? gathered && !(sourced && groups.meets)
-        ? whoseRow(session, model, list, row)
-        : assigneesShown(session, list, row)
+        ? whoseRow(session, model, list, drawn)
+        : assigneesShown(session, list, drawn)
       : [];
-    return rowTemplate(session, list, shownRow(model, row, side), meta, {
+    return rowTemplate(session, list, drawn, meta, {
       ...(sourced && {
         source: sourceOf(session, list, groups.meets ? groups.ownerOf.get(list.id) : undefined),
         sourceInMeta: true,

@@ -801,6 +801,9 @@ describe('the To-dos view', () => {
       'todo-add-field',
       'todo-add-notes',
       'todo-picker',
+      // Priority and Assigned to, each its icon alone until something is picked (backlog item 847).
+      'todo-picker todo-picker-priority todo-picker-bare',
+      'todo-picker todo-picker-assignees todo-picker-bare',
       'todo-add-cancel',
       'todo-add-send',
       'todo-add-info',

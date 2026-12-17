@@ -228,6 +228,8 @@ describe('the rewrite', () => {
       'data-dragging',
       'data-drop',
       'data-drop-over',
+      // The inline editor's pill bar, by the sides that have more pills past them (847).
+      'data-fade',
       'data-grabbed',
       'data-grid-label-cut',
       'data-grid-label-omitted',

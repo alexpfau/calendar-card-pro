@@ -757,6 +757,18 @@ export interface ItemSeed {
    */
   readonly notesFrom?: string | null;
   readonly due?: DueDraft;
+  /** Whom the row assigned it to, every token it goes with (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority the row picked; null for none. */
+  readonly priority?: Priority | null;
+  /**
+   * The assignees and the priority the row opened on, for each it changed: what Save checks the
+   * to-do still holds, as an inline save does.
+   */
+  readonly pickedFrom?: {
+    readonly assignees?: readonly string[];
+    readonly priority?: Priority | undefined;
+  };
 }
 
 /**
@@ -803,7 +815,7 @@ export function itemSession(
   };
   let phase: Phase = 'edit';
   let error = '';
-  const { notesFrom: seededFrom, ...seeded }: ItemSeed = seed ?? {};
+  const { notesFrom: seededFrom, pickedFrom: seededPicks, ...seeded }: ItemSeed = seed ?? {};
   let draft: {
     summary?: string;
     description?: string | null;
@@ -825,7 +837,9 @@ export function itemSession(
    * The people and priority as Assigned to and Priority showed them when each was first picked: what
    * a save checks they still are, so a change made elsewhere meanwhile stops it (backlog item 817).
    */
-  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
+  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {
+    ...seededPicks,
+  };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -1775,6 +1789,10 @@ export interface AddSeed {
   readonly title?: string;
   /** Notes already typed, as an add row's draft carries them. */
   readonly notes?: string;
+  /** Whom an add row's draft assigned it to (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority an add row's draft picked. */
+  readonly priority?: Priority;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
   /**
@@ -1884,8 +1902,8 @@ export function addSession(
   };
   // "Which list?": the lists offered as choices, and none chosen yet (RD8 §3).
   const asks = seed.listId === undefined && !!seed.choices?.length;
-  let assignees: readonly string[] = [];
-  let priority: Priority | undefined;
+  let assignees: readonly string[] = seed.assignees ?? [];
+  let priority: Priority | undefined = seed.priority;
   let title = seed.title ?? '';
   let notes = seed.notes ?? '';
   let due: DueDraft = draftOf(seed.due, new Date());

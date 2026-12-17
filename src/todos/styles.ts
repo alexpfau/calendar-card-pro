@@ -2074,7 +2074,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        outlined: in the primary color while focus is inside it, quieter once focus left a draft. */
     .todo-add-row {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
       align-items: baseline;
       border-radius: 12px;
     }
@@ -2094,6 +2094,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-add-row.open.has-notes > .todo-check,
+    .todo-add-row.open.has-notes > .todo-faces-hold,
     .todo-add-row.open.has-notes > .todo-add-info {
       margin-block-end: -12px;
     }
@@ -2120,9 +2121,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* Last in the Tab order, as it hands the draft on, and drawn at the title's end. */
     .todo-add-row > .todo-add-info {
+      grid-column: -2;
+      grid-row: 1;
+      align-self: start;
+    }
+
+    /* Whom the row holds, before its (i), as a closed row draws them at its end (backlog item
+       847): centered on the title's first line, in a column that takes no room while empty. */
+    .todo-add-row > .todo-faces-hold {
       grid-column: 3;
       grid-row: 1;
       align-self: start;
+      display: inline-flex;
+      align-items: center;
+      block-size: 44px;
+      margin-inline-start: 4px;
     }
 
     /* The title and the notes wrap and grow with their words, then scroll; nothing to drag, and
@@ -2194,12 +2207,61 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-end: 10px;
     }
 
+    /* The pill bar (backlog item 847): one line that never wraps, scrolled sideways where its
+       pills do not fit, with no scrollbar drawn. The side that has more pills past it fades out
+       (data-fade, add-row.ts › markFades), and a pill a key reaches stops clear of the fade. It
+       takes what room the line leaves Cancel and Add, down to a few pills' worth, below which they
+       wrap under it. Its padding, taken back by its margin, keeps the pills' focus rings and a
+       finger's reach inside the box the scrolling clips to. */
     .todo-add-pickers {
-      display: inline-flex;
-      flex-wrap: wrap;
+      display: flex;
+      flex: 1 1 0%;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 6px;
-      min-inline-size: 0;
+      min-inline-size: min(100%, 9em);
+      margin: -4px;
+      padding: 4px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      overscroll-behavior-inline: contain;
+      scroll-padding-inline: 28px;
+      scrollbar-width: none;
+    }
+
+    .todo-add-pickers::-webkit-scrollbar {
+      display: none;
+    }
+
+    .todo-add-pickers > * {
+      flex: none;
+    }
+
+    .todo-add-pickers[data-fade='right'] {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+
+    .todo-add-pickers[data-fade='left'] {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+      mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+    }
+
+    .todo-add-pickers[data-fade='both'] {
+      -webkit-mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 28px,
+        #000 calc(100% - 28px),
+        transparent
+      );
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 28px,
+        #000 calc(100% - 28px),
+        transparent
+      );
     }
 
     .todo-add-actions {
@@ -2210,22 +2272,24 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-start: auto;
     }
 
-    /* A date or time button: its icon, its words and the menu's caret, in the toolbar's gray; a
-       chosen value in the selected fill and the chosen ink. Its native field, while a menu's last
-       row has one open, takes its place in its shape. */
+    /* A pill (backlog item 847): its icon and its words, in the notes' size, in the toolbar's
+       gray; a chosen value in the selected fill and the chosen ink. One with nothing chosen but
+       Add Date is its icon alone, round. Its native field, while a menu's last row has one open,
+       takes its place in its shape. */
     .todo-picker {
       box-sizing: border-box;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      min-block-size: 36px;
-      padding-inline: 10px 6px;
+      justify-content: center;
+      gap: 4px;
+      min-block-size: 28px;
+      padding-inline: 8px 10px;
       border: 1px solid transparent;
-      border-radius: 18px;
+      border-radius: 14px;
       background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
       color: inherit;
       font: inherit;
-      font-size: var(--ha-font-size-m, 14px);
+      font-size: var(--calendar-card-font-size-time, 0.9em);
       font-weight: var(--ha-font-weight-medium, 500);
       line-height: 1.2;
       white-space: nowrap;
@@ -2234,8 +2298,35 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     input.todo-picker {
-      padding-inline: 12px;
+      padding-inline: 10px;
       color-scheme: inherit;
+    }
+
+    .todo-picker-bare {
+      min-inline-size: 28px;
+      padding-inline: 6px;
+    }
+
+    /* An assignee's face stands in for the icon, nearer the pill's rounded end; long names are
+       cut, so a key can bring the whole pill into view, and read in full in its name. */
+    .todo-picker-people {
+      padding-inline-start: 4px;
+    }
+
+    .todo-picker-people .todo-picker-words {
+      max-inline-size: 10em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-picker .todo-faces {
+      --todo-face: 1.45em;
+    }
+
+    /* A priority's marks in its pill take the pill's ink, as its icon would. */
+    .todo-picker > .todo-priority {
+      margin-inline-end: 0;
+      color: inherit;
     }
 
     /* A native field with nothing whole in it, which WebKit fills with a time or today's date in a
@@ -2247,13 +2338,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-picker .todo-icon {
-      inline-size: 18px;
-      block-size: 18px;
+      flex: none;
+      inline-size: 1.2em;
+      block-size: 1.2em;
       color: var(--secondary-text-color);
-    }
-
-    .todo-picker .todo-caret {
-      margin-inline-start: -2px;
     }
 
     .todo-picker.is-set {
@@ -2380,13 +2468,29 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--calendar-card-todo-ring, var(--primary-color));
     }
 
-    /* A finger needs 44 px (spec 4.1). */
+    /* A finger needs 44 px (spec 4.1): Cancel and Add are drawn that tall, and a pill reaches
+       that far past its drawn edge, inside the pill bar's padding. */
     @media (pointer: coarse) {
-      .todo-picker,
       .todo-add-cancel,
       .todo-add-send {
         min-block-size: 44px;
         border-radius: 22px;
+      }
+
+      .todo-picker {
+        position: relative;
+        min-block-size: 36px;
+        border-radius: 18px;
+      }
+
+      .todo-picker-bare {
+        min-inline-size: 38px;
+      }
+
+      .todo-picker::after {
+        content: '';
+        position: absolute;
+        inset: -4px -3px;
       }
     }
 
@@ -2409,6 +2513,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-add-choice.selected .todo-icon {
       color: inherit;
+    }
+
+    /* A priority's marks and a profile's face lead a menu row in the icons' column. */
+    .todo-add-marks {
+      flex: none;
+      inline-size: 22px;
+      text-align: center;
+    }
+
+    .todo-add-marks > .todo-priority {
+      margin-inline-end: 0;
     }
 
     .todo-add-day text {
