@@ -1710,7 +1710,8 @@ export function createSidebar(
                       slot,
                       model.lists.find((list) => list.id === slot.listId)!,
                     ),
-                    ...(source && { source: source(slot) }),
+                    // Today mode's rows name it under the title, after the due.
+                    ...(source && { source: source(slot), sourceInMeta: labeled }),
                     press: (ev) => press(ev, slot),
                     open: (anchor, ev) => {
                       if (motion.moving(anchor, ev)) return;
@@ -2046,22 +2047,14 @@ export function createSidebar(
               ),
             ].filter(Boolean)
           : [];
-      // Every source a row could name, measured apart from the rows (backlog item 821).
+      // Every source a profile's block could name beside a title, measured apart from the rows
+      // (backlog item 821). Today mode names its sources under the title, where they keep their
+      // names, so it measures none.
       const groups = groupsOf(session);
-      const sourced =
-        mode === 'lists'
-          ? lists.filter((list) => groupOf(groups, list.id))
-          : lists.length >= 2
-            ? lists
-            : [];
+      const sourced = mode === 'lists' ? lists.filter((list) => groupOf(groups, list.id)) : [];
       sources = sourced.map((list) => ({
         key: list.id,
-        // As the rows draw it: a profile's avatar only where profiles meet.
-        source: sourceOf(
-          session,
-          list,
-          mode === 'lists' || !groups.meets ? undefined : groups.ownerOf.get(list.id),
-        ),
+        source: sourceOf(session, list, undefined),
       }));
       const named = sourcesNamed();
       // An overdue to-do says its day too in Default, under its title in two lines, and beside it
@@ -2213,7 +2206,7 @@ export function createSidebar(
                                 mode !== 'lists',
                                 mode === 'lists' ? block.list : undefined,
                                 one,
-                                sourceFor(model, block, named),
+                                sourceFor(model, block, mode === 'lists' ? named : true),
                                 block.lists,
                               )
                             : nothing

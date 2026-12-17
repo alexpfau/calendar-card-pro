@@ -1201,6 +1201,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --calendar-card-label-image-size: 14px;
     }
 
+    /* In a source, the label sits one space from the list's name, as "💼 Work" would in text: the
+       source's own gap is that space, so the label adds none of its own. */
+    .todo-source > .todo-label {
+      margin-inline-end: 0;
+    }
+
     @supports (block-size: 1lh) {
       .todo-meta > .todo-label,
       .todo-source > .todo-label {
@@ -1720,8 +1726,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
+    /* The title's line aligns the source by its baseline, and a flex box takes its baseline from
+       its first item: an avatar's bottom edge where one leads, which lifted the source about 3px
+       above the title. A zero-width space in the source's own font gives it the baseline of its
+       text, whatever leads it, a name hidden where the row is narrow included; the name sits on
+       that baseline, and the avatar and the label center on the line it makes. The margin takes
+       back the gap after it. */
+    .todo-source::before {
+      content: '\\200B';
+      align-self: baseline;
+      margin-inline-end: -3px;
+    }
+
     .todo-source-name {
       overflow: hidden;
+      align-self: baseline;
       min-inline-size: 0;
       text-overflow: ellipsis;
     }
@@ -1737,6 +1756,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
       font-size: var(--calendar-card-font-size-time, 0.85em);
       color: var(--secondary-text-color);
+    }
+
+    /* A source under a title follows the due after a middle dot, all on the due's baseline, a
+       space either side of the dot. Where the line runs short, the list's name gives way first,
+       cut with an ellipsis, then the due. The source takes the line's size, which it would
+       otherwise shrink a second time. */
+    .todo-meta.todo-meta-sourced {
+      display: flex;
+      align-items: baseline;
+      column-gap: 0.25em;
+    }
+
+    .todo-meta-due {
+      overflow: hidden;
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      text-overflow: ellipsis;
+    }
+
+    .todo-meta-dot {
+      flex: none;
+    }
+
+    .todo-meta.todo-meta-sourced > .todo-source {
+      font-size: inherit;
+      line-height: inherit;
     }
 
     /* A to-do's notes under its title (backlog item 720), before the line under it: the meta

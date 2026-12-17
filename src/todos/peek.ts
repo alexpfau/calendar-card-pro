@@ -387,6 +387,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               return rowTemplate(session, owner, row, meta(row), {
                 label: list || profile || spec.source ? undefined : session.label(owner),
                 source: spec.source?.(row),
+                // A Today-mode section's rows name it under the title, as the sidebar's do.
+                sourceInMeta: !list && !profile,
                 labelInMeta: true,
                 people: who.length ? { tokens: who, at: 'end' } : undefined,
                 press: (ev) => spec.press(ev, row),

@@ -86,6 +86,13 @@ export interface RowOptions {
    * where its list's header names it.
    */
   readonly source?: unknown;
+  /**
+   * Whether that source leads the line under the title instead, after the due and a middle dot,
+   * or makes that line where the row has no due: in rows of two lines, the To-dos view's and the
+   * sidebar's Today among them, so a title that wraps takes the row's whole width rather than
+   * leaving its source cut short at the end of its first line.
+   */
+  readonly sourceInMeta?: boolean;
 }
 
 /**
@@ -191,9 +198,22 @@ export function rowTemplate(
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
   const tail = info === nothing && end === nothing ? about : html`${end}${info}${about}`;
   const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
-  const metaLine = meta
-    ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`
-    : nothing;
+  const metaText = inMeta ? html`${label}${meta}` : meta;
+  // A source under the title follows the due, or stands alone where the row has none; one beside
+  // the title keeps the line the row always had.
+  const sourceBelow = !!options.sourceInMeta && options.source !== undefined;
+  const metaLine = sourceBelow
+    ? html`<span class="todo-meta todo-meta-sourced"
+        >${
+          meta
+            ? html`<span class="todo-meta-due">${metaText}</span
+                ><span class="todo-meta-dot" aria-hidden="true">·</span>`
+            : nothing
+        }${options.source}</span
+      >`
+    : meta
+      ? html`<span class="todo-meta">${metaText}</span>`
+      : nothing;
   // Before the due beside a one-line row's title, so the dues stay in their column.
   const line = at === 'due' ? html`${faces(session, who, 'due')}${metaLine}` : metaLine;
   // The notes join the line's one binding rather than taking one of their own, so a row without
@@ -215,11 +235,11 @@ export function rowTemplate(
     priority !== undefined || at === 'after'
       ? html`${priority !== undefined ? priorityMarks(session, priority) : nothing}${titleText}${at === 'after' ? faces(session, who, 'after') : nothing}`
       : titleText;
-  // A row naming its source draws it on the title's line, beside the title; one that does not
+  // A row naming its source beside its title draws it on the title's line; one that does not
   // keeps the markup it always had, written as it always was.
   // prettier-ignore
   const body =
-    options.source === undefined
+    options.source === undefined || sourceBelow
       ? html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}

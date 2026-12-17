@@ -996,6 +996,7 @@ export function createView(
     return rowTemplate(session, list, shownRow(model, row, side), meta, {
       ...(sourced && {
         source: sourceOf(session, list, groups.meets ? groups.ownerOf.get(list.id) : undefined),
+        sourceInMeta: true,
       }),
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {
