@@ -32,14 +32,13 @@ import {
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { avatarLabel } from './config/avatar-bridge';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
 import * as Migrate from './config/migrate';
-import * as Profiles from './config/profiles';
-import { avatarLabel } from './config/avatar-bridge';
-import { placeholderAvatar } from './rendering/avatar-placeholder';
 import * as OverlayConfig from './config/overlay';
+import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
 import * as ViewConfig from './config/view';
@@ -60,6 +59,7 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
+import { placeholderAvatar } from './rendering/avatar-placeholder';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -82,7 +82,6 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import { initialsOf } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -93,7 +92,6 @@ import type {
   TodoRuntime,
   TodoSurfaceHandle,
 } from './todos/kit';
-import type { GroupProfile, ProfileHost } from './todos/profile-groups';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
@@ -2027,7 +2025,7 @@ class CalendarCardPro extends LitElement {
    *
    * @returns The host
    */
-  private _makeTodoHost(): TodoHost & ProfileHost {
+  private _makeTodoHost(): TodoHost {
     const ownId = String((todoHosts += 1));
     const opener = () => this.overlayFrame?.todos?.openerCardId;
     const openersDrafts = () => this.overlayFrame?.todos?.draftOwner;
@@ -2283,63 +2281,7 @@ class CalendarCardPro extends LitElement {
   private _todoStatus: string | Text = '';
 
   /** This card as the to-do surfaces reach it. */
-  private readonly _todoHost: TodoHost & ProfileHost = this._makeTodoHost();
-  /** The profiles `_todoProfiles` last built, and what they were built from. */
-  private _profilesMemo?: {
-    readonly from: Types.Config | undefined;
-    readonly names: string;
-    readonly profiles: ReadonlyArray<GroupProfile>;
-  };
-
-  /**
-   * The card's profiles as the sidebar and the To-dos view group their lists by (backlog item
-   * 821): each identity with a list, in order, its lists in the card's order. Provisional: read off
-   * the identities until the profiles model hands its own over through the kit. The same array
-   * while neither the configuration nor a name moved.
-   *
-   * @returns The profiles
-   */
-  private _todoProfiles(): ReadonlyArray<GroupProfile> {
-    const config = this.config as Types.Config | undefined;
-    const projection = config?._identities;
-    if (!projection) return [];
-    const order = this._todoSetup.lists;
-    const built = projection.identities.flatMap((identity): GroupProfile[] => {
-      const lists = order.filter((list) => projection.lists[list]?.owner === identity.id);
-      if (!lists.length) return [];
-      const name = Identities.identityName(identity, this.hass);
-      // A linked person's picture, where Home Assistant holds one; her initials otherwise.
-      const picture = identity.person
-        ? this.hass?.states?.[identity.person]?.attributes?.entity_picture
-        : undefined;
-      return [
-        {
-          id: identity.id,
-          name,
-          ...(identity.color !== undefined && { color: identity.color }),
-          lists,
-          ...(typeof picture === 'string' &&
-            picture !== '' && {
-              avatar: {
-                shape: { kind: 'picture', src: picture, letters: initialsOf(name) || '?' },
-                ...(identity.color !== undefined && { color: identity.color }),
-                name,
-              },
-            }),
-        },
-      ];
-    });
-    const names = built
-      .map((profile) => {
-        const shape = profile.avatar?.shape;
-        return `${profile.id}\u0000${profile.name}\u0000${shape?.kind === 'picture' ? shape.src : ''}`;
-      })
-      .join('\n');
-    const memo = this._profilesMemo;
-    if (memo && memo.from === config && memo.names === names) return memo.profiles;
-    this._profilesMemo = { from: config, names, profiles: built };
-    return built;
-  }
+  private readonly _todoHost: TodoHost = this._makeTodoHost();
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;

@@ -19,30 +19,13 @@ import type { TemplateResult } from 'lit';
 
 import { type AvatarData, initialsOf, renderAvatar } from './avatar';
 import { NO_DUE } from './due';
-import type { TodoHost } from './kit';
+import type { TodoProfile } from './kit';
 import type { ListModel, Model } from './model';
 import type { AddSeed } from './popover';
 import type { Session } from './session';
 
-/** One profile as the card hands it to the to-do surfaces. */
-export interface GroupProfile {
-  /** Its stable id, which a destination and device memory key on. */
-  readonly id: string;
-  /** Its name as the card resolves it. */
-  readonly name: string;
-  /** Its color, where it has one; a profile without one draws neutral chrome. */
-  readonly color?: string;
-  /** Its lists, by entity id, in order, with those Who Sees It hides already left out. */
-  readonly lists: ReadonlyArray<string>;
-  /** Its avatar as the card resolves it; its initials in its color where none is handed over. */
-  readonly avatar?: AvatarData;
-}
-
-/** What a card's host may hand over about its profiles. */
-export interface ProfileHost {
-  /** The card's profiles, in order. */
-  profiles?(): ReadonlyArray<GroupProfile>;
-}
+/** One profile as the card hands it to the to-do surfaces (`TodoHost.profiles`). */
+export type GroupProfile = TodoProfile;
 
 /** How a model's lists group by profile. */
 export interface ProfileGroups {
@@ -106,7 +89,7 @@ const memo = new WeakMap<
  * @returns The groups
  */
 export function groupsOf(session: Session): ProfileGroups {
-  const profiles = (session.host as TodoHost & ProfileHost).profiles?.();
+  const profiles = session.host.profiles?.();
   if (!profiles?.length) return NO_GROUPS;
   const model = session.model();
   const kept = memo.get(profiles);
