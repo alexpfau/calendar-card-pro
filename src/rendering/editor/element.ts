@@ -2262,9 +2262,11 @@ export class CalendarCardProEditor extends LitElement {
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
     const config = structuredClone(snapshot.raw) as Record<string, unknown>;
-    this._lastDispatched = config;
+    // The tree nested again, as every write sends it (`profiles.ts`).
+    const nested = Profiles.toNested(config);
+    this._lastDispatched = nested;
     this.dispatchEvent(
-      new CustomEvent('config-changed', { detail: { config: structuredClone(config) } }),
+      new CustomEvent('config-changed', { detail: { config: structuredClone(nested) } }),
     );
   }
 
