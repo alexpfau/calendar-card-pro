@@ -90,8 +90,12 @@ async function typeAndSave(card: Card, selector: string, value: string) {
 }
 
 describe('a card with both switches off', () => {
+  // Every profile takes assignments, so a card of several lists has assigning on unless it says
+  // otherwise (backlog item 821).
+  const OFF = { todos: { sidebar_min_rows: 2, assignees: false, priority: false } };
+
   it('shows the line as the notes it is, and sends notes as written', async () => {
-    const { at, card } = await onChores();
+    const { at, card } = await onChores(OFF);
     expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
     await editPlumber(card);
     expect($<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes')!.value).toBe(
