@@ -2,7 +2,8 @@
  * How many rows each tile of the To-dos view's All board draws, and in how many columns (backlog
  * item 545). The floor is `todos.all_min_rows`, five unless set (#1352): a tile draws every row of
  * a list that holds at most one more, else the floor and "+N more". Above it a tile draws as many rows as the height its grid row gets holds,
- * each row at its own height, keeping room for "+N more" when it is cut.
+ * each row at its own height, keeping room for "+N more" when it is cut, and for the add row a list
+ * that can add draws after its rows (backlog item 848).
  *
  * One grid row gets the whole room. Several share it max-min fairly, as the sidebar shares its room
  * among lists (`fill.ts`): a grid row that needs less than an even share takes only what it needs,
@@ -35,6 +36,8 @@ const EPSILON = 0.01;
 export interface BoardMetrics {
   /** A tile's header, its padding included. */
   readonly head: number;
+  /** A tile's add row, closed. */
+  readonly add: number;
   /** The "+N more" line under a tile cut short. */
   readonly more: number;
   /** A tile's state line: loading, unavailable, all done. */
@@ -46,6 +49,8 @@ export interface BoardMetrics {
 /** A tile: each of its rows' heights, in drawn order. No rows draws its state line instead. */
 export interface BoardTile {
   readonly rows: readonly number[];
+  /** Whether it draws an add row, after its rows or before its state line. */
+  readonly add?: boolean;
 }
 
 /**
@@ -61,7 +66,8 @@ export function boardFloor(count: number, floor = BOARD_FLOOR): number {
 }
 
 /**
- * A tile's height drawing its first rows, with "+N more" when that is not all of them.
+ * A tile's height drawing its first rows, with its add row where it has one, and "+N more" when
+ * that is not all of them.
  *
  * @param tile - The tile
  * @param count - The rows drawn
@@ -69,8 +75,9 @@ export function boardFloor(count: number, floor = BOARD_FLOOR): number {
  * @returns Its height
  */
 export function tileHeight(tile: BoardTile, count: number, metrics: BoardMetrics): number {
-  if (!tile.rows.length) return metrics.head + metrics.state;
-  let height = metrics.head;
+  const head = metrics.head + (tile.add ? metrics.add : 0);
+  if (!tile.rows.length) return head + metrics.state;
+  let height = head;
   for (let at = 0; at < count; at += 1) height += tile.rows[at];
   return count < tile.rows.length ? height + metrics.more : height;
 }

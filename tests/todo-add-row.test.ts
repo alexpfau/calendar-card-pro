@@ -2762,3 +2762,103 @@ describe('inline add row sets its list’s accent (backlog item 840)', () => {
     expect(overdueStep!.index).toBeGreaterThan(addStep!.index);
   });
 });
+
+describe('where the add row sits (backlog item 848)', () => {
+  /** A group's drawn order: each row's title, each sent copy's, the add row as ADD, "+N more". */
+  const order = (card: Card, group: string) =>
+    [...($(card, `.todo-rows[data-group="${group}"]`)?.children ?? [])].flatMap((each) =>
+      each.classList.contains('todo-add-row')
+        ? ['ADD']
+        : each.classList.contains('todo-pending')
+          ? [...each.querySelectorAll('.todo-title')].map((title) => `sent ${text(title)}`)
+          : each.classList.contains('todo-more')
+            ? ['MORE']
+            : [text(each.querySelector('.todo-title'))],
+    );
+  const many = (count: number, due?: string) =>
+    Array.from({ length: count }, (_, n) =>
+      pushed(`x${n}`, `Task ${String(n).padStart(2, '0')}`, due ? { due } : {}),
+    );
+
+  it('is last on a list’s page, a sent copy above it, which stays put once it lands', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    expect(order(card, `list:${CHORES}`)).toEqual(['Water the plants', 'Dust the shelves', 'ADD']);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'sent Bins in',
+      'ADD',
+    ]);
+    // Home Assistant takes it and sends it back at the list's end: it takes its copy's place,
+    // above the row.
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
+      'ADD',
+    ]);
+    // Typing on: the same row, focused through it all.
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+  });
+
+  it('keeps its row, and focus in it, when a list’s first to-do arrives', async () => {
+    const at = home();
+    const card = await onList(SHOPPING, at);
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect(order(card, `list:${SHOPPING}`)).toEqual(['ADD']);
+    expect(text($(card, '.todo-empty'))).toBe('All done');
+    await open(card);
+    const row = $(card, '.todo-add-row');
+    at.fake.push(SHOPPING, [pushed('m1', 'Milk')]);
+    await settle([card]);
+    expect(order(card, `list:${SHOPPING}`)).toEqual(['Milk', 'ADD']);
+    expect($(card, '.todo-add-row')).toBe(row);
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+  });
+
+  it('stays above "+N more" on a list’s page and in a Today section that pages', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    at.fake.push(CHORES, many(32, '2026-11-20'));
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`).slice(-3)).toEqual(['Task 29', 'ADD', 'MORE']);
+    $(card, '.todo-tile[data-at="today"]')!.click();
+    await settle([card]);
+    expect(order(card, 'today:anyTime').slice(-3)).toEqual(['Task 29', 'ADD', 'MORE']);
+  });
+
+  it('ends each of All’s tiles above its "+N more", where the header draws no +', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    at.fake.push(CHORES, many(8));
+    await settle([card]);
+    $(card, '.todo-tile[data-at="all"]')!.click();
+    await settle([card]);
+    const tile = $(card, `.todo-board-card[data-group="board:${CHORES}"]`)!;
+    expect(order(card, `board:${CHORES}`)).toEqual([
+      'Task 00',
+      'Task 01',
+      'Task 02',
+      'Task 03',
+      'Task 04',
+      'ADD',
+    ]);
+    // The tile's "+N more" follows its rows' group, the add row last in it.
+    expect(tile.querySelector('.todo-rows + .todo-more')).not.toBeNull();
+    expect(tile.querySelector('.todo-add-to')).toBeNull();
+    // A tile's draft is its own: the list's page keeps another.
+    expect(tile.querySelector('.todo-add-row')!.getAttribute('data-row')).toBe(`board:${CHORES}`);
+  });
+});

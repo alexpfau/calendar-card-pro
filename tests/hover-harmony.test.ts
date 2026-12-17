@@ -232,12 +232,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-card-head button.todo-route:hover::before | wash',
       'todos | .todo-fold:hover::before | wash',
       'todos | .todo-sb-head .todo-add-to:hover::before | wash',
-      'todos | .todo-card-head .todo-add-to:hover::before | wash',
       'todos | .todo-sb-head button.todo-route:active::before | wash',
       'todos | .todo-card-head button.todo-route:active::before | wash',
       'todos | .todo-fold:active::before | wash',
       'todos | .todo-sb-head .todo-add-to:active::before | wash',
-      'todos | .todo-card-head .todo-add-to:active::before | wash',
       // A to-do's row on a calendar day washes from the day's content edge, as an event does,
       // not across its check target's overhang before it: the row clears, a layer under it washes.
       // A read-only row is one button: its row's hover washes the same layer, with or without :has().
@@ -1103,7 +1101,6 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.todo-sb-head button.todo-route',
       '.todo-card-head button.todo-route',
       '.todo-sb-head .todo-add-to',
-      '.todo-card-head .todo-add-to',
       // A narrow card's title menu, in the color of the list its pane shows (backlog item 756).
       '.todo-title-menu',
     ].join(', ');

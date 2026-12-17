@@ -2631,13 +2631,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       outline-offset: 2px;
     }
 
-    /* On All's list cards a row's (i) takes the header's + column, 36px wide, so its circle stands
-       right under the +'s, and the faces before it end where the header's count ends (backlog
-       item 846). A list that can't add keeps that column empty after its count, so the count stays
-       over the faces; with no count its name takes the room.
+    /* On All's list cards the header keeps a column 36px wide empty after its count, where a +
+       once was; a list adds in its tile's add row (backlog item 848). A row's (i) takes that
+       column, and the faces before it end where the count ends (backlog item 846); with no count
+       the name takes the room.
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
        and fills the column, so the faces keep their place and a press beside them still lands. */
-    .todo-card-head > .todo-card-heading:last-child > .todo-counts {
+    .todo-card-head .todo-counts {
       margin-inline-end: 36px;
     }
 
@@ -3734,9 +3734,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /*
       A heading's controls paint nothing at rest and show their shape under the pointer and while
       pressed: the title and its chevron, one button, a 26px pill inside its 44px target (on
-      ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
-      44px target, the toolbar's width, which leaves 6px between the last count and the circle
-      without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
+      ::before, so its focus ring can sit just outside it), and the sidebar's + a 24px circle
+      inside a target as wide as its header is tall (All's tiles add in a row of their own, backlog
+      item 848). Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
       which with the title's color and chevron is what tells a touch that they are pressable. Both
       wash as the rows under them do, over nothing, in their list's color where the heading is a
       list's and the theme's accent where it is not (backlog item 754): they rest on nothing, and the
@@ -3783,16 +3783,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       inset-inline: 4px;
     }
 
-    .todo-sb-head .todo-add-to,
-    .todo-card-head .todo-add-to {
+    .todo-sb-head .todo-add-to {
       position: relative;
       isolation: isolate;
       inline-size: 36px;
       -webkit-tap-highlight-color: transparent;
     }
 
-    .todo-sb-head .todo-add-to::before,
-    .todo-card-head .todo-add-to::before {
+    .todo-sb-head .todo-add-to::before {
       content: '';
       position: absolute;
       inset-block: 10px;
@@ -3844,8 +3842,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         background: var(--todo-row-wash-hover);
       }
 
-      .todo-sb-head .todo-add-to:hover::before,
-      .todo-card-head .todo-add-to:hover::before {
+      .todo-sb-head .todo-add-to:hover::before {
         background: var(--todo-row-wash-hover);
       }
     }
@@ -3856,24 +3853,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       background: var(--todo-row-wash-pressed);
     }
 
-    .todo-sb-head .todo-add-to:active::before,
-    .todo-card-head .todo-add-to:active::before {
+    .todo-sb-head .todo-add-to:active::before {
       background: var(--todo-row-wash-pressed);
     }
 
     .todo-sb-head button.todo-route:focus-visible,
     .todo-card-head button.todo-route:focus-visible,
     .todo-fold:focus-visible,
-    .todo-sb-head .todo-add-to:focus-visible,
-    .todo-card-head .todo-add-to:focus-visible {
+    .todo-sb-head .todo-add-to:focus-visible {
       outline: none;
     }
 
     .todo-sb-head button.todo-route:focus-visible::before,
     .todo-card-head button.todo-route:focus-visible::before,
     .todo-fold:focus-visible::before,
-    .todo-sb-head .todo-add-to:focus-visible::before,
-    .todo-card-head .todo-add-to:focus-visible::before {
+    .todo-sb-head .todo-add-to:focus-visible::before {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
@@ -5920,7 +5914,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-head button.todo-route,
     .todo-card-head button.todo-route,
     .todo-sb-head .todo-add-to,
-    .todo-card-head .todo-add-to,
     .todo-title-menu {
       --calendar-card-state-color: var(--calendar-card-todo-ring, var(--ha-ripple-hover-color));
       --calendar-card-wash-hover: color-mix(
@@ -5951,7 +5944,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-head button.todo-route,
       .todo-card-head button.todo-route,
       .todo-sb-head .todo-add-to,
-      .todo-card-head .todo-add-to,
       .todo-title-menu {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
@@ -6331,8 +6323,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-clear:not([disabled]):active::before {
         outline: 1px solid Highlight;
       }
-      .todo-sb-head .todo-add-to:active::before,
-      .todo-card-head .todo-add-to:active::before {
+      .todo-sb-head .todo-add-to:active::before {
         outline: 1px solid Highlight;
       }
       /* A checkbox's disc is dropped too, so its press outlines the disc as the + does. */
@@ -6570,8 +6561,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-head button.todo-route::before,
     .todo-card-head button.todo-route::before,
     .todo-fold::before,
-    .todo-sb-head .todo-add-to::before,
-    .todo-card-head .todo-add-to::before {
+    .todo-sb-head .todo-add-to::before {
       transition-property: background-color, box-shadow;
       transition-duration: var(--calendar-card-motion-out, 15ms);
       transition-timing-function: linear;
@@ -6608,8 +6598,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
       .todo-fold:hover::before,
-      .todo-sb-head .todo-add-to:hover::before,
-      .todo-card-head .todo-add-to:hover::before {
+      .todo-sb-head .todo-add-to:hover::before {
         transition-duration: var(--calendar-card-motion-in, 15ms);
       }
 
@@ -6642,8 +6631,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-sb-head button.todo-route:active::before,
     .todo-card-head button.todo-route:active::before,
     .todo-fold:active::before,
-    .todo-sb-head .todo-add-to:active::before,
-    .todo-card-head .todo-add-to:active::before {
+    .todo-sb-head .todo-add-to:active::before {
       transition-duration: var(--calendar-card-motion-press, 15ms);
     }
 
@@ -6681,7 +6669,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         .todo-card-head button.todo-route:hover:not(:focus-visible),
         .todo-fold:hover:not(:focus-visible),
         .todo-sb-head .todo-add-to:hover:not(:focus-visible),
-        .todo-card-head .todo-add-to:hover:not(:focus-visible),
         .todo-edit-done:hover:not(:focus-visible),
         .todo-clear:hover:not(:focus-visible) {
           outline: 1px dashed Highlight;
@@ -6721,7 +6708,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-card-head button.todo-route:active:not(:focus-visible),
       .todo-fold:active:not(:focus-visible),
       .todo-sb-head .todo-add-to:active:not(:focus-visible),
-      .todo-card-head .todo-add-to:active:not(:focus-visible),
       .todo-edit-done:active:not(:focus-visible),
       .todo-clear:active:not(:focus-visible) {
         outline: 3px double Highlight;

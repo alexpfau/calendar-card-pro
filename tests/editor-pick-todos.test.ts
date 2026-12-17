@@ -411,13 +411,17 @@ describe('Pick From Preview’s to-do parts', () => {
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
+        // A tile's add row, its draft's sent copies included, is its list's (backlog item 848).
+        '.todo-board-card ⊃ div.todo-pending',
         '.todo-board-card ⊃ span.todo-badge',
         '.todo-board-card ⊃ span.todo-count',
         '.todo-board-card ⊃ span.todo-count-sep',
         '.todo-board-card ⊃ span.todo-dot',
         '.todo-board-card ⊃ span.todo-list-name.todo-list-heading',
-        '.todo-board-card ⊃ svg.todo-icon',
+        '.todo-board-card ⊃ span.todo-ring.dotted',
+        '.todo-board-card ⊃ span.todo-visually-hidden',
         '.todo-board-card ⊃ svg.todo-icon.todo-chevron.todo-list-heading',
+        '.todo-board-card ⊃ textarea.todo-add-field',
         // A day's to-do cell: the hidden "Edit item" its details buttons are described by, once a
         // day, which no pointer meets.
         '.todo-cell[data-key] ⊃ span',

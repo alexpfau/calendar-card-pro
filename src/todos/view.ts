@@ -31,7 +31,6 @@ import {
   ICON_CHEVRON,
   ICON_COMPLETED,
   ICON_MENU,
-  ICON_PLUS,
   ICON_SCHEDULED,
   ICON_SORT,
   ICON_TODAY,
@@ -1048,6 +1047,8 @@ export function createView(
    * @param group - The group's key
    * @param meta - The meta line of a row
    * @param side - Open or completed rows
+   * @param add - The group's add row, drawn after the rows drawn and above the line mounting more
+   *   (backlog item 848)
    * @returns The rows, and the line mounting more
    */
   const renderRows = (
@@ -1056,6 +1057,7 @@ export function createView(
     group: string,
     meta: (row: RowModel) => TemplateResult | string,
     side: 'open' | 'done' = 'open',
+    add?: TemplateResult,
   ): TemplateResult => {
     let shown = pages.get(group) ?? PAGE_ROWS;
     if (revealKey !== undefined) {
@@ -1099,7 +1101,7 @@ export function createView(
             side,
             run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
-      )}
+      )}${add ?? nothing}
       ${
         rest > 0
           ? html`<button
@@ -1245,7 +1247,7 @@ export function createView(
     ) =>
       html`<section class="todo-group todo-section" data-section=${key}>
         <h3 class=${heading}>${name}</h3>
-        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${foot ?? nothing}${add ?? nothing}
+        ${rows.length || add ? renderRows(model, rows, `today:${key}`, meta, 'open', add) : nothing}${foot ?? nothing}
       </section>`;
     // Overdue starts folded to its first rows where today holds to-dos of its own, read from
     // Today's rows rather than any count, so the day's sections reach the first screen; open
@@ -1518,7 +1520,11 @@ export function createView(
   /** A Completed group's heading: its list's name, after its mark, its label or else its dot. */
   const completedName = (list: ListModel) => html`${session.mark(list)}${list.name}`;
 
-  /** A list's header on the board: its route, its overdue badge and count, and its +. */
+  /**
+   * A list's header on the board: its route, and its overdue badge and count. A list adds in its
+   * tile's add row (backlog item 848), and the column the header's + took stays empty, so the count
+   * stands over the rows' faces.
+   */
   const boardHeader = (list: ListModel, grouped = false): TemplateResult => {
     const s = strings();
     const tag = listTag(list);
@@ -1538,9 +1544,8 @@ export function createView(
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
         </button>
         ${
-          // Its counts at the inline end beside its +, as the sidebar's headers draw them, a dot
-          // between the two (backlog item 627); the route's label says them, and a zero draws
-          // nothing.
+          // Its counts at the inline end, as the sidebar's headers draw them, a dot between the two
+          // (backlog item 627); the route's label says them, and a zero draws nothing.
           list.overdueCount || (list.available && list.openCount)
             ? html`<span class="todo-counts" aria-hidden="true"
                 >${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}${
@@ -1556,23 +1561,6 @@ export function createView(
             : nothing
         }
       </h3>
-      ${
-        list.can.add
-          ? html`<button
-              type="button"
-              class="todo-add-to"
-              style=${`--calendar-card-todo-ring:${list.color}`}
-              aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
-              @click=${(ev: Event) =>
-                openAdd(
-                  { listId: list.id, due: { kind: 'none' }, seeded: false },
-                  ev.currentTarget as Element,
-                )}
-            >
-              ${svg(ICON_PLUS)}
-            </button>`
-          : nothing
-      }
     </header>`;
   };
 
@@ -1639,6 +1627,7 @@ export function createView(
     const counts = planBoard(
       model.lists.map((list, at) => ({
         rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
+        add: list.can.add,
       })),
       columns,
       fixed ? measured.room : null,
@@ -1655,9 +1644,9 @@ export function createView(
   };
 
   /**
-   * The hidden probes the board is measured by: a tile's header, a row of one, two and three
-   * lines, a "+N more" line and a state line, built of the elements the real ones are and never
-   * planned. A list with a label draws it in its header, so the header probe carries one where any
+   * The hidden probes the board is measured by: a tile's header, a row of one to five lines, a
+   * closed add row, a "+N more" line and a state line, built of the elements the real ones are and
+   * never planned. A list with a label draws it in its header, so the header probe carries one where any
    * list has one: a picture may stand taller than its text.
    *
    * @param model - The model
@@ -1692,6 +1681,10 @@ export function createView(
               </div>`,
           )}
         </div>
+        <div class="todo-add-row" data-measure="board-add">
+          <span class="todo-check"><span class="todo-ring dotted"></span></span>
+          <textarea class="todo-add-field" rows="1" tabindex="-1" placeholder="M"></textarea>
+        </div>
         <button type="button" class="todo-more todo-link" tabindex="-1" data-measure="board-more">
           M ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
         </button>
@@ -1715,6 +1708,11 @@ export function createView(
           (list, at) => {
             const state = listState(list);
             const { rows, more } = boardRows(orders[at], counts[at]);
+            // Its add row after its rows and above "+N more", else before its state line (backlog
+            // item 848).
+            const add = list.can.add
+              ? addRows.render(list, { key: `board:${list.id}` })
+              : undefined;
             return html`<section
               class="todo-board-card"
               aria-label=${list.name}
@@ -1722,10 +1720,16 @@ export function createView(
             >
               ${boardHeader(list, grouped)}
               ${
+                // One pager in every state, so the add row keeps its place, and its focus, when
+                // the tile's first row arrives or its last one goes.
+                add || (!state && rows.length)
+                  ? renderRows(model, state ? [] : rows, `board:${list.id}`, dueMeta, 'open', add)
+                  : nothing
+              }
+              ${
                 state ??
                 (rows.length
-                  ? html`${renderRows(model, rows, `board:${list.id}`, dueMeta)}
-                    ${
+                  ? html`${
                       more
                         ? html`<button
                             type="button"
@@ -2092,13 +2096,16 @@ export function createView(
     if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
       confirming = undefined;
     }
-    return html`${list.can.add ? addRows.render(list) : nothing}
-    ${
-      state ??
-      (open.length
-        ? renderRows(model, open, `list:${list.id}`, dueMeta)
-        : html`<p class="todo-empty">${s.allDone}</p>`)
+    // Its add row after its rows and above "+N more", else before its state line (backlog item
+    // 848), in one pager in every state, so it keeps its place, and its focus, when the first row
+    // arrives or the last one goes.
+    const add = list.can.add ? addRows.render(list) : undefined;
+    return html`${
+      add || (!state && open.length)
+        ? renderRows(model, state ? [] : open, `list:${list.id}`, dueMeta, 'open', add)
+        : nothing
     }
+    ${state ?? (open.length ? nothing : html`<p class="todo-empty">${s.allDone}</p>`)}
     ${
       done.length
         ? html`<section class="todo-group" data-group=${`fold:${list.id}`}>
@@ -2554,11 +2561,12 @@ export function createView(
       probe('board-row3'),
       probe('board-row4'),
       probe('board-row5'),
+      probe('board-add'),
       probe('board-more'),
       probe('board-state'),
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [room, width, head, row1, row2, row3, row4, row5, more, state] = values as number[];
+    const [room, width, head, row1, row2, row3, row4, row5, add, more, state] = values as number[];
     const board = surface.querySelector('.todo-board');
     const style = board ? getComputedStyle(board) : undefined;
     const px = (value: string | undefined) => {
@@ -2574,6 +2582,7 @@ export function createView(
       row3,
       row4,
       row5,
+      add,
       more,
       state,
       gap: px(style?.rowGap),
@@ -2990,7 +2999,11 @@ export function createView(
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
-            group?.closest('section')?.querySelector<HTMLElement>('h3 button, h3') ??
+            // A group's own section's heading; never the pane's, which a list's group, kept for its
+            // add row once its last row left (backlog item 848), sits in directly.
+            group
+              ?.closest('section:not(.todo-pane)')
+              ?.querySelector<HTMLElement>('h3 button, h3') ??
             // The pane's title: in one pane the title menu's button, inside the heading, which a
             // selector list naming both would pass over for the heading; in two, the heading.
             surface.querySelector<HTMLElement>('.todo-title-menu') ??

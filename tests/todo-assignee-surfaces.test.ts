@@ -806,22 +806,22 @@ describe('All’s rows under their header (backlog item 846)', () => {
         each.property === property &&
         (media ? each.at.includes(media) : each.at.length === 0),
     )?.value;
-  const plus = '.todo-card-head .todo-add-to';
+  // The column the header keeps empty after its count, where its + once was (backlog item 848).
+  const column = () => value('.todo-card-head .todo-counts', 'margin-inline-end');
+  const plus = '.todo-sb-head .todo-add-to';
   const info = '.todo-board-card .todo-row > .todo-info';
   const faces = '.todo-board-card .todo-row > .todo-faces-hold';
   const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
 
-  it('puts a row’s (i) in the header +’s column, so the two circles stand one above the other', () => {
-    expect(px(value(plus, 'inline-size'))).toBeGreaterThan(0);
-    expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(value(plus, 'inline-size'));
+  it('puts a row’s (i) in the column the header keeps empty after its count', () => {
+    expect(px(column())).toBeGreaterThan(0);
+    expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(column());
   });
 
-  it('draws the (i)’s hover on a circle the size of the +’s, not on its whole target', () => {
-    // The +'s circle: its 44px height and its width, each less its insets.
-    const circle =
-      px(value(plus, 'inline-size')) - 2 * px(value(`${plus}::before`, 'inset-inline'));
-    expect(44 - 2 * px(value(`${plus}::before`, 'inset-block'))).toBe(circle);
-    expect(value('.todo-info::before', 'inset')).toBe(`calc(50% - ${circle / 2}px)`);
+  it('draws the (i)’s hover on a circle the size of a list header’s +, not on its whole target', () => {
+    // The sidebar's +, the one a list header still draws: a 24px circle centered in its target.
+    expect(value(`${plus}::before`, 'inset')).toBe('calc(50% - 12px)');
+    expect(value('.todo-info::before', 'inset')).toBe(value(`${plus}::before`, 'inset'));
     expect(value('.todo-info::before', 'border-radius')).toBe('50%');
     // Forced colors outline the same circle, never the whole target.
     const outlined = all
@@ -837,11 +837,7 @@ describe('All’s rows under their header (backlog item 846)', () => {
   it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
     // With the (i) drawn the faces end at its column; without it their box fills that column.
     expect(value(faces, 'margin-inline-end')).toBe('0');
-    expect(value(faces, 'padding-inline-end')).toBe(value(plus, 'inline-size'));
+    expect(value(faces, 'padding-inline-end')).toBe(column());
     expect(value(faces, 'padding-inline-end', '@media (hover: hover)')).toBe('0');
-    // A card with no + keeps its column, so its count ends where every card's does.
-    expect(
-      value('.todo-card-head > .todo-card-heading:last-child > .todo-counts', 'margin-inline-end'),
-    ).toBe(value(plus, 'inline-size'));
   });
 });
