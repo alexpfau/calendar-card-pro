@@ -334,10 +334,15 @@ describe('Pick From Preview part map', () => {
       // The filter's menu: its two buttons, each calendar's row, and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
+      // Only's menu, a Calendar Filter menu like the other: its choices are the filter's.
+      '.legend-menu ⊃ button.legend-menu-only',
       '.legend-menu ⊃ input.legend-menu-check',
       '.legend-menu ⊃ span.legend-menu-label',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
+      '.legend-menu ⊃ span.legend-only-heading',
+      '.legend-menu ⊃ span.legend-only-name',
+      '.legend-menu ⊃ span.legend-only-status',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

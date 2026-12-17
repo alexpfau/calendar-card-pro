@@ -188,10 +188,11 @@ describe('the card element fills nested blocks on setConfig', () => {
   });
 
   it('still replaces the calendar list rather than merging it', () => {
-    // The control: the element must not have started deep-merging arrays either.
-    expect(configure({ entities: ['calendar.only'] }).entities).toEqual([
-      { entity: 'calendar.only' },
-    ]);
+    // The control: the element must not have started deep-merging arrays either. The card
+    // reads each calendar through its profile now, so an entry carries every member of
+    // `EntityConfig`; which entries there are is the claim.
+    const entities = configure({ entities: ['calendar.only'] }).entities as Types.EntityConfig[];
+    expect(entities.map((each) => each.entity)).toEqual(['calendar.only']);
   });
 });
 

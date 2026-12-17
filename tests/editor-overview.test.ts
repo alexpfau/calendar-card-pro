@@ -167,10 +167,12 @@ describe('Layouts and the preview', () => {
 
   it('previews the layout To-dos returns to on its page, and says the card opens in To-dos', async () => {
     const editor = await mountEditor({
-      ...THREE,
+      config_version: CURRENT_CONFIG_VERSION,
       view: 'todos',
-      todo_lists: ['todo.chores'],
-      entities: [{ entity: 'calendar.anna', accent_color: '#F06292' }],
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.anna', color: '#F06292' }] },
+        { id: 'chores', todo_lists: ['todo.chores'] },
+      ],
       list: { show_past_events: true },
       toolbar: { show: true, view_switcher_layouts: ['list', 'grid', 'todos'] },
     });
@@ -178,14 +180,25 @@ describe('Layouts and the preview', () => {
       $(editor, `[data-focus^="${prefix}"]`)!.click();
       await editor.updateComplete;
     };
-    // Places that name no layout show the card as it opens, in To-dos: the overview, a calendar's
-    // page and a list's, though each is built in the layout To-dos returns to.
+    // Places that name no layout show the card as it opens, in To-dos: the overview, a profile's
+    // page, a calendar's and a list's, though each is built in the layout To-dos returns to.
     expect([previewed(editor), line(editor)]).toEqual([undefined, undefined]);
-    for (const row of ['row:', 'todo-row:']) {
+    for (const [row, kind] of [
+      ['child:entry:', 'calendar'],
+      ['child:list:', 'list'],
+    ]) {
+      // The calendar's page, and the list's, from the page of the profile holding it.
+      await goOverview(editor);
+      $(editor, `[data-child-kind="${kind}"]`)!
+        .closest('[data-profile]')!
+        .querySelector<HTMLElement>('[data-focus^="profile-row:"]')!
+        .click();
+      await editor.updateComplete;
+      expect([previewed(editor), line(editor)], 'profile').toEqual([undefined, undefined]);
       await open(row);
       expect([previewed(editor), line(editor)], row).toEqual([undefined, undefined]);
-      await press(editor, 'back-top');
     }
+    await goOverview(editor);
     // The card opens in To-dos, so List's page draws List, though To-dos returns to it.
     await press(editor, 'layout:list');
     expect([previewed(editor), line(editor)]).toEqual([
@@ -207,7 +220,14 @@ describe('Layouts and the preview', () => {
     };
     await change('list.show_past_events');
     expect(previewed(editor)).toBe('list');
-    await change('entities[0].accent_color');
+    // Anna's own color, however Stored Settings spells its path.
+    const color = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-audit]')]
+      .map((row) => row.dataset.audit!)
+      .filter((path) =>
+        ['entities[0].accent_color', 'profiles[0].calendars[0].color'].includes(path),
+      );
+    expect(color).toHaveLength(1);
+    await change(color[0]);
     expect(previewed(editor)).toBeUndefined();
   });
 
@@ -306,7 +326,7 @@ describe('Layouts and the preview', () => {
     expect($(grid, compact)).not.toBeNull();
     await goOverview(grid);
     await searchFor(grid, '');
-    expect($(grid, '[data-focus^="row:"]')).not.toBeNull();
+    expect($(grid, '[data-focus^="profile-row:"]')).not.toBeNull();
     expect(previewed(grid)).toBeUndefined();
     await goEntry(grid, keysOf(grid, 'entry')[0]);
     expect($(grid, '.entry-page')).not.toBeNull();

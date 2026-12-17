@@ -30,6 +30,7 @@ import {
   mountEditor,
   openPageOf,
   stateWordOf,
+  storedEntries,
   unfoldAll,
   valueOf,
 } from './helpers/editor-host';
@@ -83,10 +84,10 @@ function drawn(editor: EditorElement, id: string, owner = entry(0)): boolean {
  * The entries a last write left in the configuration.
  *
  * @param editor - Editor element
- * @returns The `entities` list
+ * @returns The calendar entries, in entry spelling
  */
 function entities(editor: EditorElement): unknown[] {
-  return (lastConfig(editor)?.entities as unknown[]) ?? [];
+  return storedEntries(lastConfig(editor));
 }
 
 describe('A calendar with no year pattern', () => {

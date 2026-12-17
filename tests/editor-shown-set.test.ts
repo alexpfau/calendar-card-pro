@@ -63,6 +63,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
 /**
  * Mounts a card and lets it report.
  *
@@ -70,7 +73,11 @@ afterEach(() => {
  * @returns The editor
  */
 async function mount(config: Record<string, unknown> = {}): Promise<MountedEditor> {
-  return mountEditor({ config_version: VERSION, entities: ['calendar.anna'], ...config });
+  return mountEditor({
+    config_version: VERSION,
+    ...('entities' in config ? {} : { profiles: PROFILES }),
+    ...config,
+  });
 }
 
 const $ = <T extends Element = HTMLElement>(editor: MountedEditor, selector: string): T | null =>
@@ -281,7 +288,7 @@ describe('every setting on a fresh card', () => {
   });
 
   it('keeps a changed setting open through its Reset, and folds it on leaving the page', async () => {
-    const card = { config_version: VERSION, entities: ['calendar.anna'], title: 'Family' };
+    const card = { config_version: VERSION, profiles: PROFILES, title: 'Family' };
     const editor = await mountEditor(card);
     await goPage(editor, 'events');
     const id = 'events:time_font_size';
@@ -394,7 +401,7 @@ describe('every setting on a fresh card', () => {
     const editor = await mountEditor(
       {
         config_version: VERSION,
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
         view: 'list',
         toolbar: { show: true },
       },
@@ -417,7 +424,7 @@ describe('every setting on a fresh card', () => {
       const editor = await mountEditor(
         {
           config_version: VERSION,
-          entities: ['calendar.anna'],
+          profiles: PROFILES,
           view: 'month',
           title: 'Family',
           event_font_size: '20px',
@@ -445,19 +452,25 @@ describe('every setting on a fresh card', () => {
   it('names a calendar’s open settings with their facts and describes them by their help alone', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#e57373', label: 'A', show_time: false },
+      // `color` on a calendar under a profile is its own color, the entry's `accent_color`.
+      profiles: [
+        {
+          id: 'anna',
+          calendars: [{ entity: 'calendar.anna', color: '#e57373', label: 'A', show_time: false }],
+        },
       ],
       view: 'list',
     });
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     const counts = await openSettingsSpoken(editor);
-    // A calendar's color, its ordinary forms and Who Sees It, each with facts and with a helper.
-    expect(counts.kinds).toEqual(expect.arrayContaining(['color', 'form', 'calendar:visibility']));
+    // A calendar's color and its ordinary forms, each with facts and with a helper. Who Sees It is
+    // its profile's now, so the calendar's page draws none.
+    expect(counts.kinds).toEqual(expect.arrayContaining(['color', 'form']));
+    expect(counts.kinds).not.toContain('calendar:visibility');
     expect(counts.withFacts).toBeGreaterThan(2);
     expect(counts.withHelp).toBeGreaterThan(2);
     expect(spoken(editor, 'calendar:accent_color_mode')).toEqual({
-      name: 'Accent Color, Set',
+      name: 'Own Color, Set',
       description: $(
         editor,
         '[data-setting="calendar:accent_color_mode"] > .setting-help',
@@ -639,7 +652,7 @@ describe('state words, by where they are drawn', () => {
 
   it('read “Default” on every field Grid defaults differently while Grid stores nothing', async () => {
     const editor = await mountEditor(
-      { config_version: VERSION, entities: ['calendar.anna'], view: 'grid' },
+      { config_version: VERSION, profiles: PROFILES, view: 'grid' },
       { every: true },
     );
     const config = (editor as unknown as { _config: Types.Config })._config;
@@ -741,7 +754,7 @@ describe('Reset and Remove', () => {
   });
 
   it('resets a family from its heading, every member in one step, and keeps them drawn', async () => {
-    const card = { config_version: VERSION, entities: ['calendar.anna'], title: 'Family' };
+    const card = { config_version: VERSION, profiles: PROFILES, title: 'Family' };
     const editor = await mountEditor(card);
     await changeField(editor, 'content:compact_days_to_show', 2);
     await changeField(editor, 'content:compact_events_to_show', 3);
@@ -767,7 +780,7 @@ describe('Reset and Remove', () => {
   it('resets Weekend Colors without the Grid shading under the same heading', async () => {
     const card = {
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       view: 'grid',
       time_grid: { weekend_background_color: '#eeeeee' },
       weekend_day_color: '#ff0000',
@@ -778,7 +791,7 @@ describe('Reset and Remove', () => {
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       view: 'grid',
       time_grid: { weekend_background_color: '#eeeeee' },
     });
@@ -906,7 +919,7 @@ describe('a heading with nothing to edit', () => {
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       show_location: false,
       list: { show_location: true },
     });

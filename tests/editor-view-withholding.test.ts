@@ -12,6 +12,7 @@ import {
   mountEditor,
   openPanels,
   resultRows,
+  storedEntries,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -246,10 +247,37 @@ function reconcile(actual: Field[], expected: Field[]): void {
   expect(actual).toEqual(expected);
 }
 
+/** A calendar's settings that are its profile's now, which the calendar's page withholds. */
+const PROFILE_FIELDS: ReadonlySet<string> = new Set([
+  'show_in_legend',
+  'hidden_by_default',
+  'lane',
+  'visibility',
+]);
+
 async function mount(config: Types.Config, current = true): Promise<CalendarCardProEditor> {
-  const raw = { ...config };
-  if (current) raw.config_version = Config.CURRENT_CONFIG_VERSION;
-  else delete raw.config_version;
+  const raw: Record<string, unknown> = { ...config };
+  if (current) {
+    // A current card stores its calendars under profiles (DESIGN §1): each one under its own, the
+    // entry's own color written as the calendar's `color`, its event color as `event_color`.
+    raw.config_version = Config.CURRENT_CONFIG_VERSION;
+    raw.profiles = (config.entities ?? []).map((each) => {
+      const {
+        accent_color: own,
+        color: events,
+        ...child
+      }: Record<string, unknown> = typeof each === 'string'
+        ? { entity: each }
+        : (each as unknown as Record<string, unknown>);
+      const calendar = {
+        ...child,
+        ...(own === undefined ? {} : { color: own }),
+        ...(events === undefined ? {} : { event_color: events }),
+      };
+      return { id: String(calendar.entity).split('.')[1], calendars: [calendar] };
+    });
+    delete raw.entities;
+  } else delete raw.config_version;
   const editor = await mountEditor(raw, { hass: fakeHass() });
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
@@ -443,8 +471,13 @@ describe('view withholding reconciles both directions', () => {
       const entityForms = formsOf(editor, entry());
       expect(entityForms.length).toBeGreaterThan(0);
       expect(entityForms).toEqual(formsOf(editor, entry(0)));
-      const across = expectedAcross(raw, entryViews(config, view));
-      expect(across.length).toBeGreaterThanOrEqual(expected.length);
+      // Less its profile's own settings, which its profile's page edits (DESIGN §8).
+      const across = expectedAcross(raw, entryViews(config, view)).filter(
+        (field) => !PROFILE_FIELDS.has(field.key),
+      );
+      expect(across.length).toBeGreaterThanOrEqual(
+        expected.filter((field) => !PROFILE_FIELDS.has(field.key)).length,
+      );
       const order = across.map((field) => field.key);
       reconcile(
         entityForms
@@ -654,13 +687,13 @@ describe('withholding is not a search filter or a config edit', () => {
         split_multiday_events: true,
         empty_day_text: 'Grid placeholder',
       });
-      expect(saved.entities).toEqual([
+      expect(storedEntries(saved)).toEqual([
         expect.objectContaining({ compact_events_to_show: 2, split_multiday_events: false }),
       ]);
     }
     // Edited in the Grid workspace, so the count belongs to the grid's block.
     expect(seen[3].time_grid).toMatchObject({ days_to_show: 7 });
-    expect(seen[3].entities).toEqual([expect.objectContaining({ label: 'Ben' })]);
+    expect(storedEntries(seen[3])).toEqual([expect.objectContaining({ label: 'Ben' })]);
     expect(
       formsOf(editor, CARD)
         .flatMap((form) => fields(form.schema))

@@ -20,14 +20,17 @@ import {
   reportsOf,
   searchFor,
   stateWordOf,
+  storedLists,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { overlayConfig } from '../src/config/overlay';
+import { flattenProfiles } from '../src/config/profiles';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
+import { toNested } from '../src/rendering/editor/profiles';
 import { overlayFormBlock, stripOverlayDefaults } from '../src/rendering/editor/value';
 
 const VIEW = 'actions:overlay.view';
@@ -47,7 +50,10 @@ const CARD = { entities: ['calendar.anna'], view: 'list' };
  */
 const LEAN = {
   config_version: Config.CURRENT_CONFIG_VERSION,
-  entities: ['calendar.anna', 'calendar.ben'],
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    { id: 'ben', calendars: ['calendar.ben'] },
+  ],
   view: 'list',
   tap_action: { action: 'overlay' },
   toolbar: {
@@ -506,7 +512,13 @@ describe('the lines leading to Full-Size Settings', () => {
 describe('the preview on Full-Size Settings', () => {
   type Previewing = {
     _previewedScope():
-      | { view: string; config: Record<string, unknown>; fullSize?: true; start?: 'todos' }
+      | {
+          view: string;
+          config: Record<string, unknown>;
+          authored?: Record<string, unknown>;
+          fullSize?: true;
+          start?: 'todos';
+        }
       | undefined;
   };
   const previewed = (editor: Editor) => (editor as unknown as Previewing)._previewedScope();
@@ -517,13 +529,13 @@ describe('the preview on Full-Size Settings', () => {
     const editor = await mountEditor(LEAN);
     expect(previewed(editor)).toBeUndefined();
     await goPage(editor, 'full_size');
-    // Grid, with the toolbar's own defaults over the card's, and no Open Full Size.
-    expect(previewed(editor)).toEqual({
-      view: 'grid',
-      config: overlayConfig(LEAN),
-      authored: LEAN,
-      fullSize: true,
-    });
+    // Grid, with the toolbar's own defaults over the card's, and no Open Full Size: the editor's
+    // working form, which the preview's card is handed nested again (`views/scope-preview.ts`).
+    const shown = previewed(editor)!;
+    expect(shown).toMatchObject({ view: 'grid', fullSize: true });
+    expect(Object.keys(shown).sort()).toEqual(['authored', 'config', 'fullSize', 'view']);
+    expect(toNested(shown.config)).toEqual(overlayConfig(LEAN));
+    expect(toNested(shown.authored!)).toEqual(LEAN);
     expect(line(editor)).toBe(SAYS);
 
     // An edit there reaches the preview at once.
@@ -542,20 +554,24 @@ describe('the preview on Full-Size Settings', () => {
   it('takes the opener’s lists and body, as the full-size card does', async () => {
     const editor = await mountEditor({
       ...LEAN,
-      todo_lists: ['todo.chores'],
+      profiles: [...LEAN.profiles, { id: 'chores', todo_lists: ['todo.chores'] }],
       todos: { view_in: 'full_size' },
       overlay: { todo_lists: [] },
     });
     await goPage(editor, 'full_size');
     const kept = previewed(editor);
-    expect(kept?.config.todo_lists).toEqual(['todo.chores']);
+    expect(storedLists(toNested(kept!.config))).toEqual(['todo.chores']);
     expect(kept?.config.todos).toEqual({ view_in: 'card' });
     expect(kept?.start).toBeUndefined();
     expect(
       (kept?.config.toolbar as { view_switcher_layouts: string[] }).view_switcher_layouts,
     ).toContain('todos');
 
-    const starts = await mountEditor({ ...LEAN, todo_lists: ['todo.chores'], view: 'todos' });
+    const starts = await mountEditor({
+      ...LEAN,
+      profiles: [...LEAN.profiles, { id: 'chores', todo_lists: ['todo.chores'] }],
+      view: 'todos',
+    });
     await goPage(starts, 'full_size');
     expect(previewed(starts)).toMatchObject({ view: 'grid', start: 'todos' });
   });
@@ -570,10 +586,17 @@ describe('the preview on Full-Size Settings', () => {
     await goPage(editor, 'full_size');
     const kept = previewed(editor)!;
     expect(kept.start).toBeUndefined();
-    expect(kept.config.todo_lists).toEqual(['todo.chores']);
+    expect(storedLists(toNested(kept.config))).toEqual(['todo.chores']);
     // The preview's card holds the lists and no calendar, so it draws its to-dos, as the full-size
     // card of a card without calendars does whatever its switcher leaves out.
-    const shown = { ...kept.config, view: kept.view };
+    // Read as the card reads it: its profiles flattened into calendars and lists.
+    const flat = flattenProfiles(kept.config.profiles);
+    const shown = {
+      ...kept.config,
+      entities: flat.entities,
+      todo_lists: flat.todo_lists,
+      view: kept.view,
+    };
     expect(resolveTodoSetup(shown, merged(shown))).toMatchObject({
       kind: 'todo-only',
       reachable: true,

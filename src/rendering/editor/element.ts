@@ -173,6 +173,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
+import * as CardProfiles from '../../config/profiles';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -219,6 +220,11 @@ function conditionsEditorDefined(): boolean {
   const properties = element?.elementProperties;
   return !!properties?.has('hass') && properties.has('conditions');
 }
+
+/** Who Sees It's YAML box on a profile's page, where Home Assistant's editor cannot draw it. */
+const PROFILE_VISIBILITY_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'visibility', selector: { object: {} } },
+];
 
 /** Whether every item, and every item under an `and`, `or` or `not`, is a condition. */
 function allConditions(list: ReadonlyArray<unknown>): boolean {
@@ -1807,7 +1813,19 @@ export class CalendarCardProEditor extends LitElement {
       // The page open may be gone from the card: a calendar entry's that was removed.
       this._nav = Navigation.validate(this._nav, (route) => this._exists(route)).nav;
     }
-    this._banner ??= QuickSetup.isFreshCard(rawConfig);
+    // Judged on the YAML as written: the working form always holds `todo_lists` and `profiles`.
+    // A card of profiles is fresh with one profile of at most one calendar and no list.
+    const written = incoming.profiles;
+    const freshProfiles =
+      written === undefined ||
+      (Array.isArray(written) &&
+        written.length <= 1 &&
+        written.every((profile) => {
+          const head = (profile ?? {}) as Record<string, unknown>;
+          const calendars = Array.isArray(head.calendars) ? head.calendars : [];
+          return calendars.length <= 1 && head.todo_lists === undefined;
+        }));
+    this._banner ??= freshProfiles && QuickSetup.isFreshCard(incoming);
 
     // An echo leaves what was sent as it was sent: recomputed through the minimizing write, a
     // restored deprecated option would drop out of it, and the next echo of the same YAML would
@@ -2371,7 +2389,7 @@ export class CalendarCardProEditor extends LitElement {
     const before = this._nav.route;
     if (!Navigation.sameRoute(route, this._nav.route)) {
       const from = { route: this._nav.route, scrollTop: Focus.scrollPosition(this) };
-      this._nav = Navigation.go(this._nav, route, from);
+      this._nav = Navigation.go(this._nav, route, from, 'push', this._routeOwner);
     }
     // An entry's page the step took away gives way.
     this._nav = Navigation.validate(this._nav, (each) => this._exists(each)).nav;
@@ -2421,7 +2439,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Puts focus on what Undo or Redo restored: a field's wrapper, a calendar entry's row, a
-   * button's row, else the heading of the place shown.
+   * profile's row, a button's row, else the heading of the place shown.
    *
    * @param focusKey - What the step's change was made with
    */
@@ -2435,13 +2453,17 @@ export class CalendarCardProEditor extends LitElement {
     const target =
       kind === 'field'
         ? root.querySelector<HTMLElement>(`[data-field="${CSS.escape(key!)}"]`)
-        : kind === 'entry' || kind === 'button'
+        : kind === 'entry'
           ? root.querySelector<HTMLElement>(
-              Focus.byFocusKey(`${kind === 'entry' ? 'row' : 'button'}:${key}`),
+              `${Focus.byFocusKey(`child:entry:${key}`)}, ${Focus.byFocusKey(`row:${key}`)}`,
             )
-          : kind === 'todo_list'
-            ? root.querySelector<HTMLElement>(Focus.byFocusKey(`todo-row:${key}`))
-            : null;
+          : kind === 'button'
+            ? root.querySelector<HTMLElement>(Focus.byFocusKey(`button:${key}`))
+            : kind === 'profile'
+              ? root.querySelector<HTMLElement>(Focus.byFocusKey(`profile-row:${key}`))
+              : kind === 'todo_list'
+                ? root.querySelector<HTMLElement>(Focus.byFocusKey(`todo-row:${key}`))
+                : null;
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView?.({ block: 'nearest' });
@@ -2783,7 +2805,7 @@ export class CalendarCardProEditor extends LitElement {
       this._open(Navigation.OVERVIEW.route, 'pick');
       void this.updateComplete.then(() => {
         const block = this.renderRoot.querySelector<HTMLElement>(
-          '[data-heading="todo_lists"] > .heading',
+          '[data-heading="calendars"] > .heading',
         );
         if (block) {
           Focus.scrollToTopSettled(this, block);
@@ -3552,6 +3574,28 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The profile a calendar's or a list's page belongs to, and the row on its page that opens it,
+   * so Back from either lands there (`Navigation.parentOf`).
+   */
+  private _routeOwner: Navigation.OwnerOf = (route) => {
+    const config = this._config as unknown as Record<string, unknown> | undefined;
+    if (config === undefined) return undefined;
+    if (route.kind === 'entry') {
+      const entities = Array.isArray(config.entities) ? config.entities : [];
+      const index = this._entryKeysFor(entities.length).indexOf(route.key);
+      const owner = index < 0 ? undefined : Profiles.ownerOfEntry(config, index);
+      return owner && { profile: owner.id, focusKey: `child:entry:${route.key}` };
+    }
+    if (route.kind === 'todo_list') {
+      const entity = TodoList.entityOf(this._todoListEntry(route.key));
+      if (typeof entity !== 'string') return undefined;
+      const owner = Profiles.ownerOfList(config, entity);
+      return owner && { profile: owner.id, focusKey: `child:list:${entity}` };
+    }
+    return undefined;
+  };
+
+  /**
    * An entry, by its key.
    *
    * @param key - The entry's key
@@ -4234,7 +4278,7 @@ export class CalendarCardProEditor extends LitElement {
       return SearchView.returnButton(this._string(ctx, 'search.return'), this._returnBack);
     }
     // A page a link, a pick or Undo jumped to: Back goes up, and this line goes where it was.
-    const jumped = Navigation.jumpedFrom(this._nav);
+    const jumped = Navigation.jumpedFrom(this._nav, this._routeOwner);
     const place =
       jumped === undefined
         ? undefined
@@ -4526,7 +4570,13 @@ export class CalendarCardProEditor extends LitElement {
     const entity = String(TodoList.entityOf(entry) ?? '');
     const notes: Array<{ text: string }> = [];
     // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
-    const laned = TodoList.layoutsNeedingLane(entry, this._config!);
+    // Read as the card reads it: the list carries its profile's lane, beside the card's calendars.
+    const flat = CardProfiles.flattenProfiles(Profiles.toNested(this._rawConfig).profiles);
+    const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
+    const laned = TodoList.layoutsNeedingLane(flatList, {
+      ...this._config!,
+      entities: flat.entities,
+    });
     if (laned.length > 0) {
       notes.push({
         text: this._string(ctx, 'todo_list.show_in_calendar.needs_lane', {
@@ -6193,7 +6243,7 @@ export class CalendarCardProEditor extends LitElement {
       focusKey,
     };
     this._closeDisclosures();
-    this._nav = Navigation.go(this._nav, this._scoped(to), from, how);
+    this._nav = Navigation.go(this._nav, this._scoped(to), from, how, this._routeOwner);
     this._jump = this._resultsLeft = undefined;
     // Leaving the overview by its own rows: Search Settings' page is no longer where Back goes.
     if (from.route.kind === 'overview') this._searchFrom = undefined;
@@ -6243,11 +6293,29 @@ export class CalendarCardProEditor extends LitElement {
       target.kind === 'button-field' ? 'card_header' : target.kind === 'field' && target.page;
     this._closeDisclosures();
     if (target.kind === 'entry-field') {
-      this._nav = Navigation.go(this._nav, this._entryRoute(target.key, scope), from);
+      this._nav = Navigation.go(
+        this._nav,
+        this._entryRoute(target.key, scope),
+        from,
+        'push',
+        this._routeOwner,
+      );
     } else if (target.kind === 'todo-list-field') {
-      this._nav = Navigation.go(this._nav, { kind: 'todo_list', key: target.key }, from);
+      this._nav = Navigation.go(
+        this._nav,
+        { kind: 'todo_list', key: target.key },
+        from,
+        'push',
+        this._routeOwner,
+      );
     } else if (page) {
-      this._nav = Navigation.go(this._nav, this._scoped({ kind: 'page', page }, scope), from);
+      this._nav = Navigation.go(
+        this._nav,
+        this._scoped({ kind: 'page', page }, scope),
+        from,
+        'push',
+        this._routeOwner,
+      );
     } else if (search) {
       this._resultsLeft = from;
     } else {
@@ -6306,7 +6374,7 @@ export class CalendarCardProEditor extends LitElement {
     this._closeDisclosures();
     let restore = this._resultsLeft;
     if (restore === undefined || this._nav.route.kind !== 'overview') {
-      const moved = Navigation.back(this._nav);
+      const moved = Navigation.back(this._nav, this._routeOwner);
       this._nav = moved.nav;
       restore = moved.restore;
     }
@@ -6338,7 +6406,7 @@ export class CalendarCardProEditor extends LitElement {
       return;
     }
     this._closeDisclosures();
-    const moved = Navigation.returnTo(this._nav);
+    const moved = Navigation.returnTo(this._nav, this._routeOwner);
     this._nav = moved.nav;
     this._restoreSearch(moved.restore?.search);
     this._jump = this._resultsLeft = undefined;
@@ -6509,10 +6577,10 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Alt+ArrowUp and Alt+ArrowDown move the calendar of a focused row, or of the entry page open
-   * where it is its calendar's only entry, or a toolbar button from its row's head: wherever the
-   * editor's own controls carry `data-move-calendar` or `data-move-button`, never inside a field's
-   * form or a text field.
+   * Alt+ArrowUp and Alt+ArrowDown move the profile of a focused row on the overview, the calendar
+   * of a focused row, or of the entry page open where it is its calendar's only entry, or a toolbar
+   * button from its row's head: wherever the editor's own controls carry `data-move-profile`,
+   * `data-move-calendar` or `data-move-button`, never inside a field's form or a text field.
    *
    * @param event - A `keydown`
    * @returns Whether it moved a row, the key then taken
@@ -6540,11 +6608,22 @@ export class CalendarCardProEditor extends LitElement {
         each instanceof HTMLElement &&
         (each.dataset.moveCalendar !== undefined ||
           each.dataset.moveButton !== undefined ||
-          each.dataset.moveTodoList !== undefined),
+          each.dataset.moveTodoList !== undefined ||
+          each.dataset.moveProfile !== undefined),
     );
     if (mover === undefined) return false;
     event.preventDefault();
     event.stopPropagation();
+    const profile = mover.dataset.moveProfile;
+    if (profile !== undefined) {
+      const at = this._profileList().findIndex((each) => each.id === profile);
+      const focused = path.find(
+        (each): each is HTMLElement =>
+          each instanceof HTMLElement && each.dataset.focus !== undefined,
+      );
+      this._moveProfile(profile, at + (event.key === 'ArrowUp' ? -1 : 1), focused?.dataset.focus);
+      return true;
+    }
     const list = mover.dataset.moveTodoList;
     if (list !== undefined) {
       const at = TodoList.listRows(this._todoListState()).findIndex((row) => row.entity === list);
@@ -6562,7 +6641,9 @@ export class CalendarCardProEditor extends LitElement {
       return true;
     }
     const entityId = mover.dataset.moveCalendar!;
-    const place = this._calendarPlace(entityId);
+    const place = this._calendarSiblings(entityId).findIndex(
+      (calendar) => calendar.entityId === entityId,
+    );
     const focused = path.find(
       (each): each is HTMLElement =>
         each instanceof HTMLElement && each.dataset.focus !== undefined,
@@ -7689,7 +7770,7 @@ export class CalendarCardProEditor extends LitElement {
       search: { query: this._filter.query, editHere: this._editHere },
     };
     this._closeDisclosures();
-    this._nav = Navigation.go(this._nav, this._scoped(to), from);
+    this._nav = Navigation.go(this._nav, this._scoped(to), from, 'push', this._routeOwner);
     this._jump = this._resultsLeft = undefined;
   }
 
@@ -8923,14 +9004,14 @@ export class CalendarCardProEditor extends LitElement {
     onPage: boolean,
     ctx: SchemaCtx,
   ): CalendarView.StripAction[] {
-    const state = this._listState();
-    const calendars = CalendarList.groups(state);
+    // Moves stay among the calendars of the profile holding it, the order the card is written in.
+    const calendars = this._calendarSiblings(entityId);
     const place = calendars.findIndex((calendar) => calendar.entityId === entityId);
     const total = calendars[place]?.rows.length ?? 0;
     const name = this._calendarName(entityId);
     const focus = `strip:${rowKey}:`;
     const actions: CalendarView.StripAction[] = [];
-    if (entryKey === undefined || total === 1) {
+    if ((entryKey === undefined || total === 1) && calendars.length > 1) {
       const last = place === calendars.length - 1;
       actions.push(
         {
@@ -9431,12 +9512,13 @@ export class CalendarCardProEditor extends LitElement {
   private _renderProfiles(ctx: SchemaCtx): TemplateResult {
     const rows = this._profileRows(ctx);
     const status = this._status;
+    // A calendar's or a list's removal leaves its line among the profiles, where its row was.
     const bar =
-      status?.kind === 'entry'
-        ? { at: status.at, bar: this._renderStatus(ctx, ['entry']) as TemplateResult }
+      status?.kind === 'entry' || status?.kind === 'todo_list'
+        ? { at: status.at, bar: this._renderStatus(ctx, [status.kind]) as TemplateResult }
         : undefined;
+    const kinds: ReadonlyArray<StatusLine['kind']> = ['story'];
     const lists = Todos.todosApply(this._config!);
-    const kinds: ReadonlyArray<StatusLine['kind']> = lists ? ['story'] : ['story', 'todo_list'];
     const body =
       rows.length === 0 && bar === undefined
         ? CalendarView.emptyCalendars(
@@ -9502,7 +9584,11 @@ export class CalendarCardProEditor extends LitElement {
     return html`<p class="profiles-upgrade" data-profiles-upgrade>
         ${icon(mdiInformationOutline)}
         <span>${this._string(ctx, 'profiles.upgrade')}</span>
-        <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
+        <a
+          class="docs-link"
+          href=${docsUrl('older_configurations')}
+          target="_blank"
+          rel="noopener noreferrer"
           >${this._string(ctx, 'profiles.upgrade.link')}</a
         >
       </p>
@@ -10234,7 +10320,17 @@ export class CalendarCardProEditor extends LitElement {
     const removed = this._commit(
       this._string(ctx, 'history.remove', { name }),
       undefined,
-      () => this._writeTree((tree) => Profiles.removeProfile(tree, id)),
+      () =>
+        this._writeTree((tree) => {
+          const next = Profiles.removeProfile(tree, id);
+          // Taking the card's last lists with it undoes what the first list added, as removing
+          // that list would (`TodoYaml.removeTodoList`: the switcher's To-dos, the To-dos view).
+          if (next === undefined || profile.lists.length === 0) return next;
+          return {
+            ...next,
+            config: TodoYaml.removeTodoList(next.config, profile.lists[0], this._listsBefore),
+          };
+        }),
       `profile:${id}`,
     );
     if (!removed) return;
@@ -10441,38 +10537,50 @@ export class CalendarCardProEditor extends LitElement {
       head.lane,
       others.map((each) => each.id),
     );
+    // As on a calendar's page once (`gates.ts` › `show_in_legend`, `hidden_by_default`): the
+    // switches only while the toolbar shows a calendar filter, and Hidden by Default only while the
+    // filter lists this profile, so it can never start hidden with no chip to bring it back.
+    const toolbar = Config.resolveToolbar(ctx.config);
+    const hasFilter = toolbar.show && toolbar.legend !== false;
+    const filterSchema = chassis.peopleFilter.filter(
+      (node) => hasFilter && (node.name !== 'hidden_by_default' || head.show_in_legend !== false),
+    );
     const filter = html`<section class="page-group" data-heading="profile-filter">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.filter')}</h3>
-      ${this._renderPeopleField(
-        ctx,
-        'profile-filter',
-        chassis.peopleFilter,
-        {
-          show_in_legend: head.show_in_legend !== false,
-          hidden_by_default: head.hidden_by_default === true,
-        },
-        (field) =>
-          field === 'show_in_legend'
-            ? this._string(ctx, 'profiles.show_in_legend')
-            : this._string(ctx, 'profiles.hidden_by_default'),
-        (field) =>
-          field === 'show_in_legend'
-            ? this._string(ctx, 'profiles.show_in_legend_hint', { name })
-            : this._string(ctx, 'profiles.hidden_by_default_hint', { name }),
-        (value) => {
-          // Only the switch that moved is written: the other keeps its line as written.
-          const patch: Record<string, unknown> = {};
-          if ((value.show_in_legend !== false) !== (head.show_in_legend !== false)) {
-            patch.show_in_legend = value.show_in_legend === false ? false : undefined;
-          }
-          if ((value.hidden_by_default === true) !== (head.hidden_by_default === true)) {
-            patch.hidden_by_default = value.hidden_by_default === true ? true : undefined;
-          }
-          if (Object.keys(patch).length > 0) {
-            this._writeProfile(id, this._string(ctx, 'profiles.heading.filter'), patch);
-          }
-        },
-      )}
+      ${
+        filterSchema.length === 0
+          ? nothing
+          : this._renderPeopleField(
+              ctx,
+              'profile-filter',
+              filterSchema,
+              {
+                show_in_legend: head.show_in_legend !== false,
+                hidden_by_default: head.hidden_by_default === true,
+              },
+              (field) =>
+                field === 'show_in_legend'
+                  ? this._string(ctx, 'profiles.show_in_legend')
+                  : this._string(ctx, 'profiles.hidden_by_default'),
+              (field) =>
+                field === 'show_in_legend'
+                  ? this._string(ctx, 'profiles.show_in_legend_hint', { name })
+                  : this._string(ctx, 'profiles.hidden_by_default_hint', { name }),
+              (value) => {
+                // Only the switch that moved is written: the other keeps its line as written.
+                const patch: Record<string, unknown> = {};
+                if ((value.show_in_legend !== false) !== (head.show_in_legend !== false)) {
+                  patch.show_in_legend = value.show_in_legend === false ? false : undefined;
+                }
+                if ((value.hidden_by_default === true) !== (head.hidden_by_default === true)) {
+                  patch.hidden_by_default = value.hidden_by_default === true ? true : undefined;
+                }
+                if (Object.keys(patch).length > 0) {
+                  this._writeProfile(id, this._string(ctx, 'profiles.heading.filter'), patch);
+                }
+              },
+            )
+      }
       ${this._renderPeopleField(
         ctx,
         'profile-lane',
@@ -10598,13 +10706,20 @@ export class CalendarCardProEditor extends LitElement {
       ...children.entries.map((index): ProfilesView.ChildRowModel => {
         const entry = state.entities[index];
         const key = state.keys[index];
+        // A copy that keeps the very events an earlier entry keeps says so.
+        const same = CalendarList.sameEventsAs(state, index);
         return {
           key: `entry:${key}`,
           kind: 'calendar',
           name: CalendarList.rowName(state, index, ctx.language, hass),
-          summary: [Synthetic.entityIdOf(entry), ...this._rowParts(entry, ctx)].join(
-            Summary.SUMMARY_SEPARATOR,
-          ),
+          tag: this._newEntries.has(key) ? this._string(ctx, 'split.new') : undefined,
+          summary: [
+            Synthetic.entityIdOf(entry),
+            ...this._rowParts(entry, ctx),
+            ...(same === undefined
+              ? []
+              : [this._string(ctx, 'row.same_events', { position: same })]),
+          ].join(Summary.SUMMARY_SEPARATOR),
           private: Entities.asEntityConfig(entry).private === true,
           onOpen: () => this._open({ kind: 'entry', key }, `child:entry:${key}`),
         };
@@ -10847,7 +10962,7 @@ export class CalendarCardProEditor extends LitElement {
             return this._renderPeopleField(
               ctx,
               'profile-visibility',
-              [{ name: 'visibility', selector: { object: {} } }],
+              PROFILE_VISIBILITY_SCHEMA,
               written === undefined ? {} : { visibility: written },
               this._string(ctx, 'heading.who_sees_it'),
               '',
@@ -11183,9 +11298,11 @@ export class CalendarCardProEditor extends LitElement {
     if (!TodoList.isListId(entity)) return;
     const ctx = this._ctx;
     const name = this._listName(key);
+    // The line stands at the row of the profile holding the list, as a calendar's does.
+    const owner = Profiles.ownerOfList(this._config as unknown as Record<string, unknown>, entity);
     const at = Math.max(
       0,
-      TodoList.listRows(this._todoListState()).findIndex((row) => row.key === key),
+      this._profileList().findIndex((profile) => profile.id === owner?.id),
     );
     const removed = this._commit(
       this._string(ctx, 'history.remove', { name }),
@@ -11325,7 +11442,7 @@ export class CalendarCardProEditor extends LitElement {
                   )?.key;
                   return [
                     ...(key === undefined ? [] : [Focus.byFocusKey(`todo-row:${key}`)]),
-                    '[data-heading="todo_lists"] > .heading',
+                    '[data-heading="calendars"] > .heading',
                   ];
                 },
               ),
@@ -11388,7 +11505,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The selectors, best first
    */
   private _hintPlace(where: 'overview' | 'page'): ReadonlyArray<string> {
-    return where === 'overview' ? ['[data-heading="todo_lists"] > .heading'] : ['.page-title'];
+    return where === 'overview' ? ['[data-heading="calendars"] > .heading'] : ['.page-title'];
   }
 
   /**
@@ -11509,17 +11626,20 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _moveCalendar(entityId: string, to: number, focusKey?: string): void {
     if (!this._config) return;
-    const calendars = CalendarList.groups(this._listState());
+    const calendars = this._calendarSiblings(entityId);
     const from = calendars.findIndex((calendar) => calendar.entityId === entityId);
     if (from < 0 || to < 0 || to >= calendars.length || to === from) return;
     const name = this._calendarName(entityId);
     const first = calendars[from].rows[0].key;
+    // Its place among every calendar, as the list writes it: where its sibling at `to` stands.
+    const all = CalendarList.groups(this._listState());
+    const target = all.findIndex((calendar) => calendar.entityId === calendars[to].entityId);
     const moved = this._commit(
       this._string(this._ctx, 'history.move', { name }),
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        this._writeList(CalendarList.moveCalendar(this._listState(), entityId, to));
+        this._writeList(CalendarList.moveCalendar(this._listState(), entityId, target));
       },
       `entry:${first}`,
     );
@@ -11653,17 +11773,42 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Where a calendar stands among the calendars drawn, for the line its removal leaves.
+   * The calendars of the profile holding a calendar, each with its entries, in the order written:
+   * the calendars it can move among.
+   *
+   * @param entityId - The calendar
+   * @returns Its profile's calendars, or every calendar where none holds it
+   */
+  private _calendarSiblings(entityId: string): ReadonlyArray<CalendarList.CalendarGroup> {
+    const state = this._listState();
+    const all = CalendarList.groups(state);
+    const config = this._config as unknown as Record<string, unknown>;
+    const ownerAt = (key: number) => {
+      const index = state.keys.indexOf(key);
+      return index < 0 ? undefined : Profiles.ownerOfEntry(config, index)?.id;
+    };
+    const mine = all.find((calendar) => calendar.entityId === entityId);
+    const owner = mine === undefined ? undefined : ownerAt(mine.rows[0].key);
+    if (owner === undefined) return all;
+    return all.filter((calendar) => ownerAt(calendar.rows[0].key) === owner);
+  }
+
+  /**
+   * Where the profile holding a calendar stands among the profiles drawn, for the line the
+   * calendar's removal leaves.
    *
    * @param entityId - The calendar
    * @returns Its place, counting from zero
    */
   private _calendarPlace(entityId: string): number {
+    // The overview lists profiles, so the line stands at the row of the profile holding it.
+    const config = this._config as unknown as Record<string, unknown>;
+    const entities = Array.isArray(config.entities) ? config.entities : [];
+    const index = entities.findIndex((entry) => Synthetic.entityIdOf(entry) === entityId);
+    const owner = index < 0 ? undefined : Profiles.ownerOfEntry(config, index);
     return Math.max(
       0,
-      CalendarList.groups(this._listState()).findIndex(
-        (calendar) => calendar.entityId === entityId,
-      ),
+      this._profileList().findIndex((profile) => profile.id === owner?.id),
     );
   }
 
@@ -11815,7 +11960,7 @@ export class CalendarCardProEditor extends LitElement {
       scrollTop: Focus.scrollPosition(this),
     };
     this._closeDisclosures();
-    this._nav = Navigation.go(this._nav, { kind: 'entry', key }, from, 'replace');
+    this._nav = Navigation.go(this._nav, { kind: 'entry', key }, from, 'replace', this._routeOwner);
     this._say(this._string(this._ctx, 'entry.showing', { name: this._entryName(key) }));
     void this._afterMove();
   }
@@ -13563,16 +13708,16 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Puts focus where a removed calendar's row was, once the line its removal left closes with
-   * focus on it: on the row drawn in its place now, else the one before it, else Add Calendar,
-   * else the Calendars heading.
+   * Puts focus where a removed profile's row was, once the line its removal left closes with
+   * focus on it: on the row drawn in its place now, else the one before it, else Add, else the
+   * Calendars & Lists heading.
    *
-   * @param at - The removed calendar's place among the calendars drawn
+   * @param at - The removed profile's place among the profiles drawn
    */
   private async _focusAfterRemove(at: number): Promise<void> {
     await this.updateComplete;
     const root = this.renderRoot;
-    const calendars = root.querySelectorAll('[data-calendar]');
+    const calendars = root.querySelectorAll('[data-profile]');
     const calendar = calendars[Math.min(at, calendars.length - 1)];
     const target = calendar?.querySelector<HTMLElement>('.cal-body, .row-more');
     if (target) target.focus({ preventScroll: true });
@@ -13591,15 +13736,12 @@ export class CalendarCardProEditor extends LitElement {
   private async _focusAfterListRemove(at: number): Promise<void> {
     await this.updateComplete;
     const root = this.renderRoot;
-    const rows = root.querySelectorAll('[data-todo-row]');
+    const rows = root.querySelectorAll('[data-profile]');
     const row = rows[Math.min(at, rows.length - 1)];
     const target = row?.querySelector<HTMLElement>('.cal-body, .row-more');
     if (target) target.focus({ preventScroll: true });
     else {
-      Focus.focusFirst(root, [
-        '[data-heading="todo_lists"] .heading',
-        '[data-heading="calendars"] .heading',
-      ]);
+      Focus.focusFirst(root, ['[data-heading="calendars"] .heading']);
     }
   }
 
@@ -13975,37 +14117,37 @@ export class CalendarCardProEditor extends LitElement {
       this._drawn.push([field.lifted, data]);
     }
     // Every entry's page's forms, wherever the editor is: a form per placed field, as
-    // `_renderEntryPage` draws them, but `visibility` where Home Assistant's Visibility editor
-    // holds the conditions instead.
+    // `_renderEntryPage` draws them, but for the settings its profile's page holds instead.
     const all = this._config!.entities ?? [];
-    const conditionsEditor = conditionsEditorDefined();
-    for (const { entry, key, schema } of this._entrySchemas(ctx)) {
+    const profileOwned = new Set(
+      [...Profiles.CALENDAR_PROFILE_KEYS].map((name) => `calendar:${name}`),
+    );
+    for (const { entry, schema } of this._entrySchemas(ctx)) {
       if (!Filter.hasFields(schema)) continue;
-      const entityId = Synthetic.entityIdOf(entry);
-      const conditions = conditionsEditor
-        ? this._conditionsFor(key, entityId, Entities.asEntityConfig(entry).visibility)
-        : undefined;
       const values = Entities.toEntityFormData(entry, all);
       for (const field of entityFieldIndex(schema).fields.values()) {
-        if (placementOf(field.id) === undefined) continue;
-        if (conditions !== undefined && field.id === `calendar:${VISIBILITY}`) continue;
+        if (placementOf(field.id) === undefined || profileOwned.has(field.id)) continue;
         this._drawn.push([field.lifted, values]);
       }
-      for (const each of conditions ?? []) {
+    }
+    // Each profile's conditions, which its page hands Home Assistant's Visibility editor, or the
+    // YAML box it draws where that editor is missing or cannot show them
+    // (`_renderProfileVisibility`).
+    const conditionsEditor = conditionsEditorDefined();
+    for (const profile of this._profileList()) {
+      const head = Profiles.headOf(this._rawConfig, profile.id);
+      const conditions = this._conditionsFor(`profile:${profile.id}`, profile.id, head.visibility);
+      if (!conditionsEditor || conditions === undefined) {
+        this._drawn.push([
+          PROFILE_VISIBILITY_SCHEMA,
+          head.visibility === undefined ? {} : { visibility: head.visibility },
+        ]);
+        continue;
+      }
+      const entityId = profile.calendars[0] ?? profile.lists[0] ?? '';
+      for (const each of conditions) {
         this._drawnConditions.set(JSON.stringify(each), entityId);
       }
-    }
-    // Each list's conditions too, which its page hands Home Assistant's editor (backlog item 671).
-    if (conditionsEditor) {
-      const lists = this._todoListState();
-      lists.todo_lists.forEach((entry, at) => {
-        if (!Helpers.isConfigBlock(entry)) return;
-        const entityId = String(TodoList.entityOf(entry) ?? '');
-        const key = `list:${lists.keys[at]}`;
-        for (const each of this._conditionsFor(key, entityId, entry.visibility) ?? []) {
-          this._drawnConditions.set(JSON.stringify(each), entityId);
-        }
-      });
     }
     if (Config.resolveToolbar(ctx.config).show) {
       for (const { schema, data: values } of this._buttonSchemas(this._buttonSubform(ctx))) {

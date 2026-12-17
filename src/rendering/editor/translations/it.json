@@ -1440,7 +1440,7 @@
   "profiles.upgrade": "Questa scheda è scritta in un formato precedente. Ha lo stesso aspetto, e Salva scrive quello nuovo.",
   "profiles.upgrade.link": "Cosa è cambiato",
   "profiles.move_to": "Sposta in…",
-  "profiles.move_to_named": "Sposta i calendari o le liste di {name} in un altro profilo",
+  "profiles.move_to_named": "Sposta in…: {name}",
   "profiles.move_first": "Prima spostali",
   "profiles.move_here": "Sposta qui",
   "profiles.removed": "Hai rimosso {name} e {count} da questa scheda.",

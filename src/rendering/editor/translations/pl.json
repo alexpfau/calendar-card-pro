@@ -1441,7 +1441,7 @@
   "profiles.upgrade": "Ta karta jest zapisana w starszym formacie. Wygląda tak samo, a przycisk „Zapisz” zapisze ją w nowym.",
   "profiles.upgrade.link": "Co się zmieniło",
   "profiles.move_to": "Przenieś do…",
-  "profiles.move_to_named": "Przenieś kalendarze lub listy profilu {name} do innego profilu",
+  "profiles.move_to_named": "Przenieś do…: {name}",
   "profiles.move_first": "Najpierw je przenieś",
   "profiles.move_here": "Przenieś tutaj",
   "profiles.removed": "Usunięto z tej karty: {name} i {count}.",

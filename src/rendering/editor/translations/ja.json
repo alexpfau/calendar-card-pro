@@ -1447,7 +1447,7 @@
   "profiles.upgrade": "このカードは古い形式で書かれています。見た目は変わらず、「保存」で新しい形式に書き換えます。",
   "profiles.upgrade.link": "変更点",
   "profiles.move_to": "移動先…",
-  "profiles.move_to_named": "{name}のカレンダーやリストを別のプロファイルに移動",
+  "profiles.move_to_named": "移動先…: {name}",
   "profiles.move_first": "先に移動する",
   "profiles.move_here": "ここに移動",
   "profiles.removed": "{name}と{count}をこのカードから削除しました。",

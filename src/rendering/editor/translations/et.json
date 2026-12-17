@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "See kaart on kirjutatud vanemas vormingus. See näeb välja samasugune ja „Salvesta“ kirjutab uue.",
   "profiles.upgrade.link": "Mis muutus",
   "profiles.move_to": "Teisalda…",
-  "profiles.move_to_named": "Teisalda profiili {name} kalendrid või loendid teise profiili",
+  "profiles.move_to_named": "Teisalda…: {name}",
   "profiles.move_first": "Teisalda need enne",
   "profiles.move_here": "Teisalda siia",
   "profiles.removed": "Sellelt kaardilt eemaldati {name} ja {count}.",

@@ -546,6 +546,9 @@ describe('Pick From Preview’s to-do parts', () => {
         { hass: at.hass },
       );
       const keys = [CHORES, SHOPPING];
+      // A list on a card of v7.1 becomes a profile of its own, named by its object id; a part of
+      // the profile, its chip in Calendar Filter, opens the profile's page, which is that list's.
+      const profiles: Record<string, string> = { chores: CHORES, shopping: SHOPPING };
       const opened = new Map<string, Set<string>>();
       const mismatched: string[] = [];
       for (const part of parts.values()) {
@@ -556,7 +559,10 @@ describe('Pick From Preview’s to-do parts', () => {
         await editor.updateComplete;
         const page =
           editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
-        const list = keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ?? `(${page})`;
+        const list =
+          keys[Number(/^todo_list:(\d+)$/.exec(page)?.[1] ?? NaN)] ??
+          profiles[/^profile:(.+)$/.exec(page)?.[1] ?? ''] ??
+          `(${page})`;
         const selector = entryOf(part.element)!.selector;
         opened.set(selector, new Set([...(opened.get(selector) ?? []), list]));
         // Each part opens its own list, as a viewer reads it off the part.
@@ -602,8 +608,10 @@ describe('Pick From Preview’s to-do parts', () => {
       editor.remove();
       return page ?? 'overview';
     };
+    // The filter offers profiles (`profile:<id>`); each calendar or list of a v7.1 card is one,
+    // named by its object id.
     const rows = (card: Card) => [
-      ...card.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
+      ...card.shadowRoot!.querySelectorAll('.legend-menu-row[data-calendar="profile:chores"]'),
     ];
 
     // A card without lists that names a to-do list among its calendars: Chores is a calendar.
@@ -615,7 +623,7 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(row.target).toEqual(filter);
     expect(await pageOf(calendars, row)).toBe('card_header');
     const chips = await mount({ ...calendars, toolbar: { show: true, legend: 'chips' } }, at);
-    const chip = chips.shadowRoot!.querySelector(`.legend-chip[data-calendar="${CHORES}"]`)!;
+    const chip = chips.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:chores"]')!;
     expect(partOn(pathOf(chip), chips)!.target).toEqual({ calendar: true });
 
     // A card with lists that also names a to-do list among its calendars: that one's row is a
@@ -628,25 +636,23 @@ describe('Pick From Preview’s to-do parts', () => {
     };
     const mixed = await mount(beside, at);
     const errands = mixed.shadowRoot!.querySelector(
-      `.legend-menu-row[data-calendar="${ERRANDS}"]`,
+      '.legend-menu-row[data-calendar="profile:errands"]',
     )!;
     expect(errands.classList.contains('todo-list')).toBe(false);
     expect(partOn(pathOf(errands), mixed)!.target).toEqual(filter);
     expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('card_header');
     const [chores] = rows(mixed);
     expect(chores.classList.contains('todo-list')).toBe(true);
-    expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
+    expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('profile:chores');
 
     // Named in both places, Chores is a list, as the card reads it, and the filter offers it
     // once (`TodoConfig.filterableIds`), opening the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
-    expect(
-      twice.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
-    ).toHaveLength(1);
+    expect(rows(twice)).toHaveLength(1);
     for (const each of rows(twice)) {
       expect(each.classList.contains('todo-list')).toBe(true);
-      expect(await pageOf(both, partOn(pathOf(each), twice)!)).toBe('todo_list:0');
+      expect(await pageOf(both, partOn(pathOf(each), twice)!)).toBe('profile:chores');
     }
   });
 
@@ -689,20 +695,24 @@ describe('Pick From Preview’s to-do parts', () => {
       }
     }
     // Pinned by value: no part opens a page under a layout, whose values this card does not read.
+    // The view's own parts open the overview's Calendars & Lists, which holds the lists; the two
+    // lists are two profiles, so Calendar Filter is drawn, and opens Card & Header's toolbar.
     expect(opened).toEqual({
       'ha-card': 'page › card_header › heading.general',
       '.header-container': 'page › card_header › heading.general',
       '.card-toolbar': 'page › card_header › heading_toolbar',
+      '.legend-button': 'page › card_header › heading_toolbar',
+      '.legend-menu': 'page › card_header › heading_toolbar',
       '.todos-button': 'page › card_header › heading_toolbar',
-      '.todo-view': 'overview › todo_lists',
-      '.todo-rail': 'overview › todo_lists',
-      '.todo-tiles': 'overview › todo_lists',
+      '.todo-view': 'overview › calendars',
+      '.todo-rail': 'overview › calendars',
+      '.todo-tiles': 'overview › calendars',
       '.todo-rail-row[data-at^="list:"]': 'todo_list › heading.name_and_look',
-      '.todo-pane-title': 'overview › todo_lists',
-      '.todo-board': 'overview › todo_lists',
+      '.todo-pane-title': 'overview › calendars',
+      '.todo-board': 'overview › calendars',
       '.todo-board-card': 'todo_list › heading.name_and_look',
       '.todo-row[data-key]': 'todo_list › heading.name_and_look',
-      '.todo-status': 'overview › todo_lists',
+      '.todo-status': 'overview › calendars',
     });
   });
 

@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "Ši kortelė parašyta senesniu formatu. Ji atrodo taip pat, o „Išsaugoti“ įrašo naująjį.",
   "profiles.upgrade.link": "Kas pasikeitė",
   "profiles.move_to": "Perkelti į…",
-  "profiles.move_to_named": "Perkelti „{name}“ kalendorius ar sąrašus į kitą profilį",
+  "profiles.move_to_named": "Perkelti į…: {name}",
   "profiles.move_first": "Pirma perkelkite juos",
   "profiles.move_here": "Perkelti čia",
   "profiles.removed": "Iš šios kortelės pašalinta: „{name}“ ir {count}.",

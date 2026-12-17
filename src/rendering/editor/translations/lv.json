@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "Šī karte ir rakstīta vecākā formātā. Tā izskatās tāpat, un „Saglabāt“ ieraksta jauno.",
   "profiles.upgrade.link": "Kas mainījās",
   "profiles.move_to": "Pārvietot uz…",
-  "profiles.move_to_named": "Pārvietot „{name}“ kalendārus vai sarakstus uz citu profilu",
+  "profiles.move_to_named": "Pārvietot uz…: {name}",
   "profiles.move_first": "Vispirms pārvietojiet tos",
   "profiles.move_here": "Pārvietot šeit",
   "profiles.removed": "No šīs kartes noņemts: „{name}“ un {count}.",

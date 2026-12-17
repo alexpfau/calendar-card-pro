@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "Táto karta je napísaná v staršom formáte. Vyzerá rovnako a „Uložiť“ zapíše nový.",
   "profiles.upgrade.link": "Čo sa zmenilo",
   "profiles.move_to": "Presunúť do…",
-  "profiles.move_to_named": "Presunúť kalendáre alebo zoznamy profilu {name} do iného profilu",
+  "profiles.move_to_named": "Presunúť do…: {name}",
   "profiles.move_first": "Najprv ich presuňte",
   "profiles.move_here": "Presunúť sem",
   "profiles.removed": "Z tejto karty odstránené: {name} a {count}.",

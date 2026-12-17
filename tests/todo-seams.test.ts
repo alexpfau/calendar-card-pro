@@ -942,7 +942,8 @@ describe('◧ and the sidebar', () => {
     document.body.appendChild(card);
     await settle([card]);
     expect(runtime.attachStyles).not.toHaveBeenCalled();
-    $<HTMLInputElement>(card, `.legend-menu-row[data-calendar="${ANNA}"] input`)!.click();
+    // The filter offers profiles (backlog item 821): Anna's calendar is the profile `anna`.
+    $<HTMLInputElement>(card, '.legend-menu-row[data-calendar="profile:anna"] input')!.click();
     await settle([card]);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
@@ -1939,6 +1940,10 @@ describe('the seams’ stylesheet', () => {
 });
 
 describe('the filter with lists', () => {
+  // The filter offers profiles, keyed `profile:<id>` (backlog item 821): a v7.1 card's calendar
+  // and its list each become a profile of their own, named by the object id.
+  const ANNA_KEY = 'profile:anna';
+  const CHORES_KEY = 'profile:chores';
   const MENU = { ...LIST_CARD, toolbar: { show: true, legend: 'menu' } };
   const row = (card: Card, id: string) =>
     $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${id}"]`)!;
@@ -1959,15 +1964,15 @@ describe('the filter with lists', () => {
     ]);
     expect($(card, '.legend-menu-list')!.hasAttribute('role')).toBe(false);
     expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Chores');
-    expect(row(card, CHORES).style.getPropertyValue('--calendar-card-legend-color')).toBe(
+    expect(row(card, CHORES_KEY).style.getPropertyValue('--calendar-card-legend-color')).toBe(
       'var(--primary-color)',
     );
     const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } }, 1400);
-    const chip = $(chips, `.legend-chip[data-calendar="${CHORES}"]`);
+    const chip = $(chips, `.legend-chip[data-calendar="${CHORES_KEY}"]`);
     expect(chip?.classList.contains('todo-list')).toBe(true);
     expect(chip?.getAttribute('aria-description')).toBe('To-do lists');
     expect(
-      $(chips, `.legend-chip[data-calendar="${ANNA}"]`)?.hasAttribute('aria-description'),
+      $(chips, `.legend-chip[data-calendar="${ANNA_KEY}"]`)?.hasAttribute('aria-description'),
     ).toBe(false);
   });
 
@@ -2001,36 +2006,36 @@ describe('the filter with lists', () => {
 
   it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
     const card = await mount(MENU);
-    await toggle(card, CHORES);
-    expect(checked(card, CHORES)).toBe(false);
-    expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
-    expect(legacy()).not.toContain(CHORES);
-    await toggle(card, ANNA);
-    expect(legacy()).toContain(ANNA);
+    await toggle(card, CHORES_KEY);
+    expect(checked(card, CHORES_KEY)).toBe(false);
+    expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES_KEY] })]);
+    expect(legacy()).not.toContain(CHORES_KEY);
+    await toggle(card, ANNA_KEY);
+    expect(legacy()).toContain(ANNA_KEY);
     card.remove();
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
     fresh.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
     expect([...(fresh as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars]).toEqual([
-      ANNA,
-      CHORES,
+      ANNA_KEY,
+      CHORES_KEY,
     ]);
     const again = await mount(MENU);
-    expect([checked(again, CHORES), checked(again, ANNA)]).toEqual([false, false]);
+    expect([checked(again, CHORES_KEY), checked(again, ANNA_KEY)]).toEqual([false, false]);
   });
 
   it('takes up a list another card on the page hides', async () => {
     const [first, second] = [await mount(MENU), await mount(MENU)];
-    await toggle(first, CHORES);
+    await toggle(first, CHORES_KEY);
     await settle([second]);
-    expect(checked(second, CHORES)).toBe(false);
+    expect(checked(second, CHORES_KEY)).toBe(false);
   });
 
   it('takes up another tab’s write to either key, keeping what the other key holds', async () => {
     const card = await mount(MENU);
     const writer = await mount(MENU);
-    await toggle(writer, CHORES);
-    await toggle(writer, ANNA);
+    await toggle(writer, CHORES_KEY);
+    await toggle(writer, ANNA_KEY);
     writer.remove();
     const tab = (key: string) =>
       window.dispatchEvent(
@@ -2045,13 +2050,13 @@ describe('the filter with lists', () => {
     (card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars = new Set();
     card.requestUpdate();
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([true, true]);
     tab(TODO_CHOICE_STORAGE_KEY);
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, false]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([true, false]);
     tab(VIEW_CHOICE_STORAGE_KEY);
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([false, false]);
   });
 
   it('keeps a hidden list storage would not take, as it keeps such a calendar', async () => {
@@ -2066,50 +2071,50 @@ describe('the filter with lists', () => {
       },
       removeItem: (key: string) => real.removeItem(key),
     });
-    await toggle(card, CHORES);
-    await toggle(card, ANNA);
+    await toggle(card, CHORES_KEY);
+    await toggle(card, ANNA_KEY);
     vi.stubGlobal('localStorage', real);
     expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
     // Taken off the page and put back, it reads storage again.
     card.remove();
     document.body.appendChild(card);
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([false, false]);
     // Another card of the configuration heard the change, and keeps it too.
     other.remove();
     document.body.appendChild(other);
     await settle([other]);
-    expect([checked(other, ANNA), checked(other, CHORES)]).toEqual([false, false]);
+    expect([checked(other, ANNA_KEY), checked(other, CHORES_KEY)]).toEqual([false, false]);
   });
 
   it('shows every list again once another tab clears storage', async () => {
     const card = await mount(MENU);
-    await toggle(card, CHORES);
-    await toggle(card, ANNA);
+    await toggle(card, CHORES_KEY);
+    await toggle(card, ANNA_KEY);
     localStorage.clear();
     window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }));
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([true, true]);
   });
 
   it('shows and hides the lists with Show all and Hide all', async () => {
     const card = await mount(MENU);
     $(card, '[data-action="hide-all"]')!.click();
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([false, false]);
     $(card, '[data-action="show-all"]')!.click();
     await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
+    expect([checked(card, ANNA_KEY), checked(card, CHORES_KEY)]).toEqual([true, true]);
   });
 
   it('hands the overlay the lists it hides', async () => {
     const card = await mount(MENU);
-    await toggle(card, CHORES);
+    await toggle(card, CHORES_KEY);
     let detail: { dialogParams?: { hidden: string[]; todos?: TodoConfig.OverlayTodos } } = {};
     card.addEventListener('show-dialog', (ev) => (detail = (ev as CustomEvent).detail));
     (card as unknown as { _openOverlay(): void })._openOverlay();
-    expect(detail.dialogParams?.hidden).toEqual([CHORES]);
-    expect(detail.dialogParams?.todos?.hiddenLists).toEqual([CHORES]);
+    expect(detail.dialogParams?.hidden).toEqual([CHORES_KEY]);
+    expect(detail.dialogParams?.todos?.hiddenLists).toEqual([CHORES_KEY]);
     const inner = document.createElement('calendar-card-pro-dev') as Card & {
       overlayFrame?: unknown;
     };
@@ -2118,7 +2123,7 @@ describe('the filter with lists', () => {
     inner.hass = hass();
     document.body.appendChild(inner);
     await settle([inner]);
-    expect(checked(inner, CHORES)).toBe(false);
+    expect(checked(inner, CHORES_KEY)).toBe(false);
   });
 
   it('forgets every to-do choice on Reset', async () => {
@@ -2134,15 +2139,15 @@ describe('the filter with lists', () => {
     // The filter acts on the calendar, so the To-dos body hides it (spec §7.10): back there first.
     $(card, '[data-view="list"]')!.click();
     await settle([card]);
-    await toggle(card, CHORES);
+    await toggle(card, CHORES_KEY);
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
     const reset = $(card, '.reset-button')!;
     reset.click();
     await settle([card]);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '').not.toContain(CHORES);
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '').not.toContain(CHORES_KEY);
     expect(stored()).toEqual([]);
-    expect(checked(card, CHORES)).toBe(true);
+    expect(checked(card, CHORES_KEY)).toBe(true);
     expect($(card, '.todo-view')).toBeNull();
   });
 });

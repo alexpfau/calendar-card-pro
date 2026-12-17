@@ -1441,7 +1441,7 @@
   "profiles.upgrade": "Diese Karte ist in einem älteren Format geschrieben. Sie sieht gleich aus, und „Speichern“ schreibt das neue.",
   "profiles.upgrade.link": "Was sich geändert hat",
   "profiles.move_to": "Verschieben nach…",
-  "profiles.move_to_named": "Kalender oder Listen von {name} in ein anderes Profil verschieben",
+  "profiles.move_to_named": "Verschieben nach…: {name}",
   "profiles.move_first": "Zuerst verschieben",
   "profiles.move_here": "Hierher verschieben",
   "profiles.removed": "{name} und {count} von dieser Karte entfernt.",

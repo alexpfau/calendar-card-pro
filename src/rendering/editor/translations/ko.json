@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "이 카드는 이전 형식으로 작성되었습니다. 모양은 같으며, ‘저장’하면 새 형식으로 작성됩니다.",
   "profiles.upgrade.link": "변경 사항",
   "profiles.move_to": "이동할 위치…",
-  "profiles.move_to_named": "{name}의 캘린더나 목록을 다른 프로필로 이동",
+  "profiles.move_to_named": "이동할 위치…: {name}",
   "profiles.move_first": "먼저 이동하기",
   "profiles.move_here": "여기로 이동",
   "profiles.removed": "이 카드에서 {name} 및 {count}을(를) 제거했습니다.",

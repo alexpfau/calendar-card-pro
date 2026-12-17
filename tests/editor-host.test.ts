@@ -28,6 +28,7 @@ import {
   openPageOf,
   openPanels,
   resultRows,
+  storedEntries,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -39,14 +40,37 @@ const BACK = { icon: 'mdi:arrow-left', name: 'Back', tap_action: { action: 'back
 const LEFT = { icon: 'mdi:chevron-left', name: 'Left', tap_action: { action: 'back' } };
 
 /**
- * Mounts the editor over calendars, at the current configuration version.
+ * Calendars as a card at the current configuration version holds them: each under a profile of
+ * its own, named for its object id, in order, so entry `i` of the editor is calendar `i` here.
  *
  * @param entities - Calendars as stored
+ * @returns The profiles
+ */
+function profilesFor(entities: ReadonlyArray<unknown>): Array<Record<string, unknown>> {
+  const taken = new Set<string>();
+  return entities.map((each) => {
+    const entity = typeof each === 'string' ? each : (each as { entity: string }).entity;
+    const base = entity.slice(entity.indexOf('.') + 1);
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
+    taken.add(id);
+    return { id, calendars: [each] };
+  });
+}
+
+/**
+ * Mounts the editor over calendars, at the current configuration version.
+ *
+ * @param entities - Calendars as stored, each under a profile of its own
  * @param extra - Further options
  * @returns The editor
  */
 function mount(entities: ReadonlyArray<unknown>, extra: Record<string, unknown> = {}) {
-  return mountEditor({ config_version: Config.CURRENT_CONFIG_VERSION, entities, ...extra });
+  return mountEditor({
+    config_version: Config.CURRENT_CONFIG_VERSION,
+    profiles: profilesFor(entities),
+    ...extra,
+  });
 }
 
 /**
@@ -87,7 +111,10 @@ describe('the owner of a form', () => {
     // Only the first entry's page opens, with its label among its fields.
     expect(formsOf(editor, entry())).toEqual(formsOf(editor, entry(0)));
     expect(formOf(editor, 'calendar:label', entry(0))).toBeDefined();
-    expect(lastConfig(editor)?.entities).toEqual([{ entity: ANNA, label: 'Kids at home' }, ANNA]);
+    expect(storedEntries(lastConfig(editor))).toEqual([
+      { entity: ANNA, label: 'Kids at home' },
+      ANNA,
+    ]);
   });
 
   it.each([
@@ -120,7 +147,7 @@ describe('the owner of a form', () => {
     if (row.write) {
       // The block named takes the change, and no other block moves.
       await changeField(editor, row.field, row.write.value, entry(row.write.index));
-      expect(lastConfig(editor)?.entities).toEqual(row.write.entities);
+      expect(storedEntries(lastConfig(editor))).toEqual(row.write.entities);
     }
   });
 });
@@ -244,7 +271,7 @@ describe('a change', () => {
     expect([seen[0].bubbles, seen[0].composed]).toEqual([true, true]);
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA],
+      profiles: profilesFor([ANNA]),
       toolbar: { show: true },
     });
   });
@@ -255,7 +282,7 @@ describe('a change', () => {
     await changeField(editor, 'events:show_location', false);
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA],
+      profiles: profilesFor([ANNA]),
       // A List card is edited for List, whose own block the part is written in.
       list: { show_location: false },
     });
@@ -267,7 +294,7 @@ describe('a change', () => {
     await changeField(editor, 'events:show_location', false);
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA],
+      profiles: profilesFor([ANNA]),
       list: { show_location: false },
     });
     expect(() =>

@@ -147,7 +147,8 @@ export function offersFor(draft: Draft, config: Raw, hass: States): Offer[] {
     for (const entity of Object.keys(hass.states)) {
       if (!entity.startsWith(prefix)) continue;
       if (draft.sources.includes(entity) || draft.person === entity) continue;
-      if (kind === 'list' && listHolder(config, entity) !== undefined) continue;
+      // A list stands under one profile at most, so one already held is not offered again.
+      if (prefix === 'todo.' && listHolder(config, entity) !== undefined) continue;
       const name = friendly(entity, hass);
       if (startsAWord(name, typed)) offers.push({ entity, kind, name });
     }

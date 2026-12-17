@@ -52,6 +52,24 @@ function todoOnly(extra: Record<string, unknown> = {}): Record<string, unknown> 
   return mixed({ entities: [], ...extra });
 }
 
+/**
+ * {@link todoOnly} as the editor writes it back once it has opened it: upgraded into profiles,
+ * the list a profile of its own with no lane, its titles drawing no avatar as before.
+ */
+function todoOnlyWritten(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    config_version: Config.CURRENT_CONFIG_VERSION,
+    profiles: [
+      {
+        id: 'chores',
+        lane: false,
+        todo_lists: [{ entity: 'todo.chores', show_avatar: false }],
+      },
+    ],
+    ...extra,
+  };
+}
+
 /** Presses one of the editor's own controls, by its `data-focus`. */
 async function press(editor: Editor, focus: string): Promise<void> {
   const control = editor.shadowRoot!.querySelector<HTMLElement>(
@@ -437,7 +455,9 @@ describe('Card Height on a card of lists alone', () => {
       }),
     );
     await editor.updateComplete;
-    expect(lastConfig(editor)).toEqual(todoOnly({ view: 'month', card_max_height: '300px' }));
+    expect(lastConfig(editor)).toEqual(
+      todoOnlyWritten({ view: 'month', card_max_height: '300px' }),
+    );
     expect(drawn(group(editor, 'heading.general'))).toEqual([
       ...card,
       'layout:height_mode',
@@ -495,7 +515,7 @@ describe('Card Height on a card of lists alone', () => {
     );
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual(
-      todoOnly({ view: 'month', month: { card_height: '500px' }, card_height: '300px' }),
+      todoOnlyWritten({ view: 'month', month: { card_height: '500px' }, card_height: '300px' }),
     );
   });
 
@@ -543,7 +563,7 @@ describe('To-do Text on a card of lists alone', () => {
       await editor.updateComplete;
     }
     expect(lastConfig(editor)).toEqual(
-      todoOnly({ view: 'month', event_font_size: '18px', time_two_digit_hours: true }),
+      todoOnlyWritten({ view: 'month', event_font_size: '18px', time_two_digit_hours: true }),
     );
   });
 
