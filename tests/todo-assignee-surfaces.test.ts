@@ -771,3 +771,38 @@ describe('an icon avatar’s glyph', () => {
     }
   });
 });
+
+describe('All’s rows under their header (backlog item 846)', () => {
+  const all = declarations(todoStyles(css).cssText);
+  /** A declaration's value, under `media` where one is named, else outside every at-rule. */
+  const value = (selector: string, property: string, media?: string) =>
+    all.find(
+      (each) =>
+        each.selectors.includes(selector) &&
+        each.property === property &&
+        (media ? each.at.includes(media) : each.at.length === 0),
+    )?.value;
+  const plus = '.todo-card-head .todo-add-to';
+  const info = '.todo-board-card .todo-row > .todo-info';
+  const faces = '.todo-board-card .todo-row > .todo-faces-hold';
+  const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
+
+  it('puts a row’s (i) in the header +’s column, so the two circles stand one above the other', () => {
+    expect(px(value(plus, 'inline-size'))).toBeGreaterThan(0);
+    expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(value(plus, 'inline-size'));
+  });
+
+  it('draws the (i)’s hover on a circle the size of the +’s, not on its whole target', () => {
+    // The +'s circle: its 44px height and its width, each less its insets.
+    const circle =
+      px(value(plus, 'inline-size')) - 2 * px(value(`${plus}::before`, 'inset-inline'));
+    expect(44 - 2 * px(value(`${plus}::before`, 'inset-block'))).toBe(circle);
+    expect(value('.todo-info::before', 'inset')).toBe(`calc(50% - ${circle / 2}px)`);
+    expect(value('.todo-info::before', 'border-radius')).toBe('50%');
+  });
+
+  it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
+    expect(value(faces, 'margin-inline-end', '@media (hover: hover)')).toBe('0');
+    expect(value(faces, 'margin-inline-end')).toBe(value(plus, 'inline-size'));
+  });
+});
