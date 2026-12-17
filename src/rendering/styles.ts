@@ -6450,13 +6450,20 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  /* Without :has() (Safari before 15.4, Chrome before 105) no date cell can find its button, and
-     a pressed date washes its whole cell, as it did before the layer; and Grid's header, which
-     keeps its own layer there (Grid, below), is pressed itself. */
+  /* Without :has() (Safari before 15.4, Chrome before 105, Firefox before 121) no date cell can
+     find its button, and a pressed date washes its whole cell, as it did before the layer: a lane
+     date as an image over its ground, which while the lanes scroll is opaque and set later; and
+     Grid's header, which keeps its own layer there (Grid, below), is pressed itself. */
   @supports not selector(:has(a)) {
-    .day-table[data-add-pressed] td.date-column,
-    .lane-day[data-add-pressed] > .date-column {
+    .day-table[data-add-pressed] td.date-column {
       background-color: var(--calendar-card-day-add-wash);
+    }
+
+    .lane-day[data-add-pressed] > .date-column {
+      background-image: linear-gradient(
+        var(--calendar-card-day-add-wash),
+        var(--calendar-card-day-add-wash)
+      );
     }
 
     .grid-day-header[data-add-pressed] > .column-day-header {
@@ -6560,7 +6567,6 @@ export const cardStyles = css`
         linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
         linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
       background-origin: border-box;
-      background-clip: border-box;
       background-repeat: no-repeat;
       background-size:
         calc(100% - 1px)
@@ -6600,7 +6606,6 @@ export const cardStyles = css`
       linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
       linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
     background-origin: border-box;
-    background-clip: border-box;
     background-repeat: no-repeat;
     background-size:
       calc(100% - 1px)
@@ -6718,27 +6723,32 @@ export const cardStyles = css`
     }
   }
 
-  .column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after {
-    inset-block: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0;
-    inset-inline: calc(-0.5 * (var(--calendar-card-column-gap) - 1px));
-    border-radius: 0;
-  }
+  /* The lanes' bounds take the band's lines, which the last day and a band with week numbers
+     only find with :has(): without it the header keeps the tile above, inside its own box, rather
+     than a wash that would run past the band or over the week's numbers. */
+  @supports selector(:has(a)) {
+    .column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after {
+      inset-block: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0;
+      inset-inline: calc(-0.5 * (var(--calendar-card-column-gap) - 1px));
+      border-radius: 0;
+    }
 
-  .column-grid.with-lanes
-    > .day-column:not(:has(~ .day-column))
-    > .column-day-header.day-add-button::after {
-    inset-inline-end: 0;
-    border-start-end-radius: var(--calendar-card-lane-band-radius);
-  }
+    .column-grid.with-lanes
+      > .day-column:not(:has(~ .day-column))
+      > .column-day-header.day-add-button::after {
+      inset-inline-end: 0;
+      border-start-end-radius: var(--calendar-card-lane-band-radius);
+    }
 
-  /* Week numbers take a row of the band above the headers, which is the week's rather than a
-     day's: the wash starts under it, at the 2px its badges keep below them, and the last day,
-     no longer at the band's top, keeps square corners. */
-  .column-grid.with-lanes:has(> .column-week-number)
-    > .day-column
-    > .column-day-header.day-add-button::after {
-    inset-block-start: -2px;
-    border-start-end-radius: 0;
+    /* Week numbers take a row of the band above the headers, which is the week's rather than a
+       day's: the wash starts under it, at the 2px its badges keep below them, and the last day,
+       no longer at the band's top, keeps square corners. */
+    .column-grid.with-lanes:has(> .column-week-number)
+      > .day-column
+      > .column-day-header.day-add-button::after {
+      inset-block-start: -2px;
+      border-start-end-radius: 0;
+    }
   }
 
   /* A new event the card is adding, while a press draws it and while the popover adds it, is

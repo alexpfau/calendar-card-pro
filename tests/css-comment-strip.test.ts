@@ -283,7 +283,7 @@ describe('stripComments', () => {
     // The notes on the day's wash as a layer fitted to the lines around the day, on why a header's
     // layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip keeping a
     // translucent ground single and its ground in forced colors, and on browsers without :has(),
-    // move it to 331,000 (backlog items 842 and 854). The reading went to 329,861, taken with
+    // move it to 331,000 (backlog items 842 and 854). The reading went to 330,258, taken with
     // stripComments after the last comment was written.
     // The paired List date and marker geometry moved the reading to 324,158 (issue 155).
     // The notes on the now pill reaching into the card's padding rather than widening the axis, and

@@ -118,8 +118,16 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'border-end-start-radius': '0',
       'border-end-end-radius': '0',
     });
+    // The lanes' bounds need :has() to find the band's end and its week row; without it the
+    // header keeps the tile above, inside its own box.
+    const HAS = '@supports selector(:has(a))';
     expect(
       block('.column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after'),
+    ).toEqual({});
+    expect(
+      block('.column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after', [
+        HAS,
+      ]),
     ).toEqual({
       'inset-block': 'calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0',
       'inset-inline': 'calc(-0.5 * (var(--calendar-card-column-gap) - 1px))',
@@ -128,6 +136,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     expect(
       block(
         '.column-grid.with-lanes > .day-column:not(:has(~ .day-column)) > .column-day-header.day-add-button::after',
+        [HAS],
       ),
     ).toEqual({
       'inset-inline-end': '0',
@@ -136,6 +145,7 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     expect(
       block(
         '.column-grid.with-lanes:has(> .column-week-number) > .day-column > .column-day-header.day-add-button::after',
+        [HAS],
       ),
     ).toEqual({ 'inset-block-start': '-2px', 'border-start-end-radius': '0' });
     // Each layer's owner isolates it, so -1 stays behind the day's content and over its ground.
@@ -209,7 +219,6 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       'background-image':
         'linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)), linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)), linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper))',
       'background-origin': 'border-box',
-      'background-clip': 'border-box',
       'background-repeat': 'no-repeat',
       'background-size':
         'calc(100% - 1px) calc( 100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below) ), 1px calc(100% - var(--calendar-card-day-wash-above)), calc(0.5 * (var(--calendar-card-lane-gap) + 1px)) calc(100% - var(--calendar-card-day-wash-above))',
@@ -318,17 +327,16 @@ describe("the day's wash (backlog items 842 and 854)", () => {
     );
     expect(hovers.length).toBeGreaterThan(0);
     expect(hovers.filter((d) => d.selectors.some((sel) => sel.includes(':has(')))).toEqual([]);
-    // And a pressed date washes its whole cell there, as it did before the layer, and Grid's
-    // header, which keeps its own layer there, is pressed itself.
+    // And a pressed date washes its whole cell there, as it did before the layer: a lane date as
+    // an image, over the opaque ground a scrolling lane date sets later at the same weight, which a
+    // color would lose to; and Grid's header, which keeps its own layer there, is pressed itself.
     const fallback = ALL.filter((d) => d.at.includes('@supports not selector(:has(a))'));
     expect(fallback.map((d) => [d.selectors, d.property, d.value])).toEqual([
+      [['.day-table[data-add-pressed] td.date-column'], 'background-color', `var(${WASH})`],
       [
-        [
-          '.day-table[data-add-pressed] td.date-column',
-          '.lane-day[data-add-pressed] > .date-column',
-        ],
-        'background-color',
-        `var(${WASH})`,
+        ['.lane-day[data-add-pressed] > .date-column'],
+        'background-image',
+        `linear-gradient( var(${WASH}), var(${WASH}) )`,
       ],
       [
         ['.grid-day-header[data-add-pressed] > .column-day-header'],
@@ -341,6 +349,13 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         'rgba(128, 128, 128, 0.16)',
       ],
     ]);
+    // The scrolling lane date's ground is a color, so the image lies over it whatever its order.
+    expect(block('.lane-matrix-scrolls > .lane-day > .date-column')['background-color']).toBe(
+      'var(--calendar-card-background-color, var(--card-background-color))',
+    );
+    expect(block('.lane-matrix-scrolls > .lane-day > .date-column')['background-image']).toBe(
+      undefined,
+    );
   });
 
   it('stands Grid’s wash on the line under the dates, from the day’s column box', () => {
