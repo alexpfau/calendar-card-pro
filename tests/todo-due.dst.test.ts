@@ -122,9 +122,13 @@ describe(`due under ${ZONE}`, () => {
     const endOfDay = new Date(next - 1000);
     expect(local(endOfDay.getTime())).toEqual({ date, time: '23:59:59' });
     const dateOnly = parseDue(date);
-    const due = parseDue(endOfDay.toISOString());
+    const due = parseDue(endOfDay.toISOString(), true);
     expect(due).toEqual(dateOnly);
-    expect(parseDue(`${date}T23:59:59`)).toEqual(dateOnly);
+    expect(parseDue(`${date}T23:59:59`, true)).toEqual(due);
+    expect(parseDue(endOfDay.toISOString(), false)).toEqual({
+      kind: 'datetime',
+      at: endOfDay.getTime(),
+    });
     expect(dueState(due, true, next - 1)).toMatchObject({
       dayKey: date,
       dueToday: true,
@@ -144,7 +148,7 @@ describe(`due under ${ZONE}`, () => {
       new Date(at).toISOString().replace('.000Z', '.000001Z'),
       `${date}T23:59:59+12:45`,
     ]) {
-      expect(parseDue(value), value).toEqual({ kind: 'datetime', at: Date.parse(value) });
+      expect(parseDue(value, true), value).toEqual({ kind: 'datetime', at: Date.parse(value) });
     }
   });
 

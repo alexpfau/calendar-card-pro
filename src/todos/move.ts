@@ -39,7 +39,7 @@
  * Assistant itself: an added item's uid, a delete by uid alone, or a move of its own.
  */
 
-import type { Due } from './due';
+import { type Due, placeholderInstant } from './due';
 import type { ListModel, Model, RowModel } from './model';
 import {
   type AddOperation,
@@ -77,6 +77,8 @@ export interface MovePayload extends MoveDraft {
   readonly data: Readonly<Record<string, unknown>>;
   /** The target's feature bits it needs: 1, and each field's. */
   readonly bits: number;
+  /** A restored placeholder must match to the second before the source can be removed. */
+  readonly exactDue?: boolean;
 }
 
 /** How a move ended, or that it is running (spec §12.4). */
@@ -141,9 +143,26 @@ export interface MoveOperation {
 //-----------------------------------------------------------------------------
 
 /**
+ * The original time of a placeholder, restored only when the target requires a time.
+ *
+ * @param due - The source due
+ * @param mask - The target's feature bits
+ * @returns The original datetime when the target needs it
+ */
+export function placeholderTime(
+  due: Due,
+  mask: number,
+): Extract<Due, { kind: 'datetime' }> | undefined {
+  if ((mask & (FEATURE.date | FEATURE.datetime)) !== FEATURE.datetime) return undefined;
+  const at = placeholderInstant(due);
+  return at === undefined ? undefined : { kind: 'datetime', at };
+}
+
+/**
  * The payload a target keeps of a draft (spec §12.2, §12.3 step 3): a timed due becomes its local
- * date on a list that keeps dates but no times; a date-only due cannot go to a list that requires
- * a time; a list keeping neither drops the due, and one without notes drops them.
+ * date on a list that keeps dates but no times; a list requiring time accepts a placeholder's
+ * original instant but not a plain date. A list keeping neither drops the due, and one without
+ * notes drops them.
  *
  * @param draft - The draft
  * @param mask - The target's feature bits now
@@ -153,8 +172,10 @@ export function freezePayload(draft: MoveDraft, mask: number): MovePayload | nul
   const summary = draft.summary.trim();
   if (!summary) return null;
   const has = (bit: number) => (mask & bit) === bit;
+  const restored = placeholderTime(draft.due, mask);
   let due: Due = { kind: 'none' };
-  if (draft.due.kind === 'date') {
+  if (restored) due = restored;
+  else if (draft.due.kind === 'date') {
     if (has(FEATURE.date)) due = draft.due;
     else if (has(FEATURE.datetime)) return null;
   } else if (draft.due.kind === 'datetime') {
@@ -166,7 +187,7 @@ export function freezePayload(draft: MoveDraft, mask: number): MovePayload | nul
   }
   const description = has(FEATURE.notes) && draft.description ? draft.description : null;
   const { data, bits } = addData(due, description);
-  return { summary, due, description, data, bits };
+  return { summary, due, description, data, bits, ...(restored && { exactDue: true }) };
 }
 
 /**
@@ -178,16 +199,21 @@ export function freezePayload(draft: MoveDraft, mask: number): MovePayload | nul
 const normal = (text: string) => text.trim().normalize('NFC');
 
 /**
- * Whether an item's due equals the payload's: the same civil date, or the same instant to the
- * minute, the finest precision the card writes.
+ * Whether an item's due equals the payload's: the same civil date, or the same minute for
+ * ordinary times. A restored placeholder must keep its exact instant.
  *
  * @param a - The item's due
  * @param b - The payload's
+ * @param exact - Whether to compare the original instant exactly
  * @returns Whether they are equal
  */
-function sameDueAsSent(a: Due, b: Due): boolean {
-  if (a.kind === 'datetime' && b.kind === 'datetime') {
-    return Math.floor(a.at / 60_000) === Math.floor(b.at / 60_000);
+function sameDueAsSent(a: Due, b: Due, exact = false): boolean {
+  if (b.kind === 'datetime') {
+    const at = a.kind === 'datetime' ? a.at : placeholderInstant(a);
+    return (
+      at !== undefined &&
+      (exact ? at === b.at : Math.floor(at / 60_000) === Math.floor(b.at / 60_000))
+    );
   }
   return sameDue(a, b);
 }
@@ -200,12 +226,12 @@ function sameDueAsSent(a: Due, b: Due): boolean {
  * @param payload - The payload
  * @returns Whether it is
  */
-export function matchesPayload(item: TodoItem, payload: MoveDraft): boolean {
+export function matchesPayload(item: TodoItem, payload: MovePayload): boolean {
   return (
     item.state === 'open' &&
     !item.noStatus &&
     normal(item.summary) === normal(payload.summary) &&
-    sameDueAsSent(item.due, payload.due) &&
+    sameDueAsSent(item.due, payload.due, payload.exactDue) &&
     item.description === (payload.description || null)
   );
 }
@@ -235,7 +261,8 @@ function unchanged(a: TodoItem, b: TodoItem): boolean {
     a.state === b.state &&
     a.noStatus === b.noStatus &&
     a.description === b.description &&
-    sameDue(a.due, b.due)
+    sameDue(a.due, b.due) &&
+    placeholderInstant(a.due) === placeholderInstant(b.due)
   );
 }
 

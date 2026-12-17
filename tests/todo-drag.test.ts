@@ -36,7 +36,7 @@ import {
   applyMoves,
   canReorder,
   inOrder,
-  lossless,
+  losslessPayload,
   previousFor,
   reorders,
 } from '../src/todos/reorder';
@@ -186,7 +186,7 @@ describe('a drop onto a list moving at once', () => {
       rows
         .slice()
         .sort((x, y) => x.item.summary.localeCompare(y.item.summary))
-        .map((row) => [row.item.summary, lossless(row, target(mask))]);
+        .map((row) => [row.item.summary, !!losslessPayload(row, target(mask))]);
     // Everything.
     expect(keeps(127)).toEqual([
       ['Dated', true],
@@ -1014,6 +1014,36 @@ describe('a pointer', () => {
     const root = element.shadowRoot!;
     expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
+  });
+
+  it('drops a placeholder directly onto a datetime-only list with its original time', async () => {
+    const { at, card, dialogs, draw } = await onTodos(`list:${CHORES}`);
+    const due = '2026-11-22T23:59:59+00:00';
+    const item = pushed('t1', 'Bins out', { due });
+    const source = CHORES_NOW.map((each) => (each === BINS ? item : each));
+    at.fake.push(CHORES, source);
+    await draw();
+    const repairs = $(card, `.todo-rail-row[data-at="list:${REPAIRS}"]`)!;
+    layOut(card, (y) => (y > 400 ? repairs : null));
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(adds(at).map((call) => call.message.service_data)).toEqual([
+      { item: 'Bins out', due_datetime: due },
+    ]);
+    expect(dialogs).toEqual([]);
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(REPAIRS, [pushed('r1', 'Bins out', { due })]);
+    await draw();
+    at.fake.reads[0].resolve({ items: source });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      source.filter((each) => each !== item),
+    );
+    await draw();
+    expect(text($(card, '.todo-status'))).toBe('Moved to Repairs');
   });
 
   it('starts the time a list requires when a date-only to-do is dropped on it, as choosing it does', async () => {

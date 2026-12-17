@@ -19,11 +19,12 @@
 
 import { readTodoCache, removeTodoCache, writeTodoCache } from './cache';
 import { Checkoffs } from './checkoff';
-import { type Due, NO_DUE, nextBoundary, parseDue } from './due';
+import { type Due, NO_DUE, nextBoundary, parseDue, placeholderInstant } from './due';
 import type { TodoKit } from './kit';
 import { REPEATING_PLATFORMS } from './move';
 import { AddLedger, type OpsHost, TodoOps } from './ops';
 import { READS_FROM, atLeast, parseVersion } from './version';
+import { FEATURE } from './writes';
 import type { Hass, HassEntity } from '../config/types';
 
 type Connection = NonNullable<Hass['connection']>;
@@ -212,9 +213,15 @@ const NO_CHANGE: Omit<TodoChange, 'listId'> = Object.freeze({
  * @param listId - The list
  * @param payload - `{ items }` as Home Assistant sent it
  * @param seq - The sequence the items will carry
+ * @param mask - The list's feature bits
  * @returns The items, or null when the payload is malformed
  */
-export function normalizeItems(listId: string, payload: unknown, seq: number): TodoItem[] | null {
+export function normalizeItems(
+  listId: string,
+  payload: unknown,
+  seq: number,
+  mask = 0,
+): TodoItem[] | null {
   const raw = (payload as { items?: unknown } | null)?.items;
   if (!Array.isArray(raw)) return null;
   const counts = new Map<string, number>();
@@ -239,7 +246,7 @@ export function normalizeItems(listId: string, payload: unknown, seq: number): T
         typeof item.description === 'string' && item.description ? item.description : null,
       state: item.status === 'completed' ? 'completed' : 'open',
       noStatus: item.status !== 'completed' && item.status !== 'needs_action',
-      due: item.due == null ? NO_DUE : parseDue(item.due),
+      due: item.due == null ? NO_DUE : parseDue(item.due, (mask & FEATURE.date) !== 0),
       ...(Number.isNaN(completedAt) ? {} : { completedAt }),
       seq,
     };
@@ -260,7 +267,8 @@ function sameContent(a: TodoItem, b: TodoItem): boolean {
     a.state === b.state &&
     a.noStatus === b.noStatus &&
     a.completedAt === b.completedAt &&
-    JSON.stringify(a.due) === JSON.stringify(b.due)
+    JSON.stringify(a.due) === JSON.stringify(b.due) &&
+    placeholderInstant(a.due) === placeholderInstant(b.due)
   );
 }
 
@@ -663,7 +671,12 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     baseline: boolean,
     taken?: () => void,
   ): boolean {
-    const items = normalizeItems(entry.listId, payload, entry.seq + 1);
+    const items = normalizeItems(
+      entry.listId,
+      payload,
+      entry.seq + 1,
+      registry.ops.mask(entry.listId),
+    );
     if (!items) {
       Logger.warn(`Ignored a malformed snapshot of ${entry.listId}`, payload);
       return false;
@@ -823,7 +836,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       // The snapshot an earlier page kept, so the list draws at once; its subscription's first
       // push is a baseline over it, telling only what changed meanwhile (`accept`).
       const kept = readTodoCache(registry.scope, listId);
-      const items = kept && normalizeItems(listId, kept, 0);
+      const items = kept && normalizeItems(listId, kept, 0, registry.ops.mask(listId));
       if (kept && !items) removeTodoCache(registry.scope, listId);
       entry = {
         listId,
@@ -981,7 +994,12 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           ) {
             throw new Error(`A stale read of ${listId}`);
           }
-          const items = normalizeItems(listId, payload, registry.lists.get(listId)?.seq ?? 0);
+          const items = normalizeItems(
+            listId,
+            payload,
+            registry.lists.get(listId)?.seq ?? 0,
+            registry.ops.mask(listId),
+          );
           if (!items) throw new Error(`A malformed list of ${listId}`);
           return items;
         },
