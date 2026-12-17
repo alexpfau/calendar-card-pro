@@ -347,7 +347,8 @@ export function createView(
    * grow above it, now that its row follows its rows (backlog item 848), and `updated` keeps it in
    * view.
    */
-  let typingInView: { readonly field: HTMLElement; readonly whole: boolean } | undefined;
+  let typingInView:
+    { readonly field: HTMLElement; readonly whole: boolean; readonly copies: number } | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -415,11 +416,22 @@ export function createView(
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
 
   /**
-   * The add field holding focus, where it stands whole in the pane, and whether its row does too.
+   * How many sent copies stand above a focused add field's row.
+   *
+   * @param field - The field
+   * @returns The copies
+   */
+  const copiesAbove = (field: Element) =>
+    field.closest('.todo-add-row')?.previousElementSibling?.querySelectorAll('.todo-pending-row')
+      .length ?? 0;
+
+  /**
+   * The add field holding focus, where it stands whole in the pane, whether its row does too, and
+   * how many sent copies stand above it.
    *
    * @returns The field, or undefined
    */
-  const addFieldInView = (): { field: HTMLElement; whole: boolean } | undefined => {
+  const addFieldInView = (): { field: HTMLElement; whole: boolean; copies: number } | undefined => {
     const active = deepActive();
     const body = paneBody();
     if (!active?.classList.contains('todo-add-field') || !body?.contains(active)) return undefined;
@@ -427,7 +439,11 @@ export function createView(
     const inside = (at: DOMRect) => at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
     if (!inside(active.getBoundingClientRect())) return undefined;
     const row = active.closest('.todo-add-row');
-    return { field: active as HTMLElement, whole: !!row && inside(row.getBoundingClientRect()) };
+    return {
+      field: active as HTMLElement,
+      whole: !!row && inside(row.getBoundingClientRect()),
+      copies: copiesAbove(active),
+    };
   };
   const motion = createRowMotion(() => host.inert());
 
@@ -3004,14 +3020,8 @@ export function createView(
       const scroller = paneBody();
       if (typed?.field.isConnected && scroller && typed.field === deepActive()) {
         // A copy sent a moment before may still be opening its room, and would push the row on
-        // after this is measured: while the row has copies, what plays ends first.
-        if (
-          typed.field
-            .closest('.todo-add-row')
-            ?.previousElementSibling?.querySelector('.todo-pending-row')
-        ) {
-          motion.settle();
-        }
+        // after this is measured: on a draw that sends or lands one, what plays ends first.
+        if (copiesAbove(typed.field) !== typed.copies) motion.settle();
         const pane = scroller.getBoundingClientRect();
         const field = typed.field.getBoundingClientRect();
         const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
