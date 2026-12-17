@@ -1273,6 +1273,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
 
+  /** What the upgrade left out because it drew nothing, which the upgrade line names. */
+  @state() private _profilesLeftOut: ReadonlyArray<{
+    readonly source: string;
+    readonly key: string;
+  }> = [];
+
   /**
    * The calendar the keyboard grab holds, and where (`reorder.ts`): session state, outside undo,
    * written only when it drops.
@@ -1744,6 +1750,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
+      this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
     this._migration = this._migrationState(rawConfig);
@@ -9450,12 +9457,27 @@ export class CalendarCardProEditor extends LitElement {
   private _renderProfilesUpgrade(ctx: SchemaCtx): TemplateResult | typeof nothing {
     if (!this._profilesUpgrade) return nothing;
     return html`<p class="profiles-upgrade" data-profiles-upgrade>
-      ${icon(mdiInformationOutline)}
-      <span>${this._string(ctx, 'profiles.upgrade')}</span>
-      <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
-        >${this._string(ctx, 'profiles.upgrade.link')}</a
-      >
-    </p>`;
+        ${icon(mdiInformationOutline)}
+        <span>${this._string(ctx, 'profiles.upgrade')}</span>
+        <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
+          >${this._string(ctx, 'profiles.upgrade.link')}</a
+        >
+      </p>
+      ${
+        this._profilesLeftOut.length === 0
+          ? nothing
+          : html`<p class="profiles-upgrade profiles-left-out" data-profiles-left-out>
+              <span
+                >${this._string(ctx, 'profiles.upgrade.left_out', {
+                  items: EditorLocalize.formatList(
+                    ctx.language,
+                    this._profilesLeftOut.map(({ source, key }) => `${key}: ${source}`),
+                    'conjunction',
+                  ),
+                })}</span
+              >
+            </p>`
+      }`;
   }
 
   /**

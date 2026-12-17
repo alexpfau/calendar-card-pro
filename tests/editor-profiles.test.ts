@@ -56,6 +56,16 @@ describe('opening an older card', () => {
     expect(work.querySelector('.profile-lock')).not.toBeNull();
   });
 
+  it('names what the upgrade leaves out because it drew nothing', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['calendar.family'],
+    });
+    const line = root(editor).querySelector('[data-profiles-left-out]');
+    expect(line?.textContent).toContain('todo_lists: calendar.family');
+  });
+
   it('draws no upgrade line on a card already in the profile shape', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
