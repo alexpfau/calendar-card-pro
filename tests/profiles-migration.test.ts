@@ -343,7 +343,8 @@ describe('the migration-safety review', () => {
     expect(profiles[0].calendars).toEqual(['calendar.anna']);
     expect(new Set(ids).size).toBe(ids.length);
     const moved = profiles.find((profile) => profile.name === 'Anna B')!;
-    expect(moved.calendars).toEqual(['calendar.anna_b']);
+    // It drew nothing ahead of its calendar's titles, so its avatar stays off there.
+    expect(moved.calendars).toEqual([{ entity: 'calendar.anna_b', show_avatar: false }]);
   });
 
   it('keeps a v7.2 identity’s label of several parts on its children, the avatar off', () => {
@@ -366,6 +367,82 @@ describe('the migration-safety review', () => {
     const profiles = migrate(raw).config.profiles as Raw[];
     const list = profiles.find((profile) => (profile.todo_lists as unknown[] | undefined)?.length)!;
     expect(list.hidden_by_default).toBeUndefined();
+  });
+});
+
+describe('lanes across the upgrade', () => {
+  /** Each calendar's and list's lane key as the card reads the upgraded configuration. */
+  const lanes = (raw: Raw) => {
+    const config = Config.readProfileConfig(raw).config as Raw;
+    return {
+      calendars: (config.entities as Raw[]).map((entry) => [entry.entity, entry.lane]),
+      lists: ((config.todo_lists as Raw[] | undefined) ?? []).map((list) => [
+        list.entity,
+        list.lane,
+      ]),
+    };
+  };
+
+  it('keeps a lane named for a calendar in that calendar’s own lane, a list’s too', () => {
+    const read = lanes({
+      entities: ['calendar.a', { entity: 'calendar.b', lane: 'calendar.a' }],
+      todo_lists: [{ entity: 'todo.x', lane: 'calendar.a' }],
+    });
+    const [[, a], [, b]] = read.calendars;
+    expect(b).toBe(a);
+    expect(read.lists[0][1]).toBe(a);
+  });
+
+  it('mints no id a lane is named, so the lane keeps its name', () => {
+    const { config } = migrate({
+      entities: [
+        { entity: 'calendar.kids', lane: 'kids' },
+        { entity: 'calendar.school', lane: 'kids' },
+      ],
+    });
+    const profiles = config.profiles as Raw[];
+    expect(profiles.map((profile) => profile.lane)).toEqual(['kids', 'kids']);
+    expect(profiles.map((profile) => profile.id)).not.toContain('kids');
+  });
+
+  it('keeps a lane whose name starts with @ as written', () => {
+    const profiles = migrate({
+      entities: [
+        { entity: 'calendar.a', lane: '@Home' },
+        { entity: 'calendar.b', lane: '@Home' },
+      ],
+    }).config.profiles as Raw[];
+    expect(profiles.map((profile) => profile.lane)).toEqual(['@Home', '@Home']);
+  });
+});
+
+describe('what the upgrade leaves out', () => {
+  it('drops a list id the card never read, and says so, rather than keep a profile of nothing', () => {
+    const { config, receipt } = migrate({
+      entities: ['calendar.family'],
+      todo_lists: ['todo.shopping', 'todo.Groceries'],
+    });
+    const ids = (config.profiles as Raw[]).map((profile) => profile.id);
+    expect(ids).toEqual(['family', 'shopping']);
+    expect(receipt.dropped).toContainEqual({
+      source: 'todo.Groceries',
+      key: 'entity',
+      why: 'a list naming no to-do list',
+    });
+  });
+
+  it('drops an entry naming no entity, and a list’s entry among the calendars, and says so', () => {
+    const { config, receipt } = migrate({
+      entities: ['nonsense', 'calendar.family', 'todo.chores'],
+      todo_lists: ['todo.chores'],
+    });
+    expect((config.profiles as Raw[]).map((profile) => profile.id)).toEqual(['family', 'chores']);
+    expect(receipt.dropped).toEqual(
+      expect.arrayContaining([
+        { source: 'nonsense', key: 'entity', why: 'an entry naming no entity' },
+        { source: 'todo.chores', key: 'entity', why: 'a list named among the calendars' },
+      ]),
+    );
   });
 });
 
