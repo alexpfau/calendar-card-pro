@@ -816,8 +816,8 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(value(faces, 'padding-inline-end')).toBe(value(plus, 'inline-size'));
     expect(value(faces, 'padding-inline-end', '@media (hover: hover)')).toBe('0');
     // A card with no + keeps its column, so its count ends where every card's does.
-    expect(value('.todo-card-head > .todo-card-heading:last-child', 'padding-inline-end')).toBe(
-      value(plus, 'inline-size'),
-    );
+    expect(
+      value('.todo-card-head > .todo-card-heading:last-child > .todo-counts', 'margin-inline-end'),
+    ).toBe(value(plus, 'inline-size'));
   });
 });

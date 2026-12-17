@@ -2508,11 +2508,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* On All's list cards a row's (i) takes the header's + column, 36px wide, so its circle stands
        right under the +'s, and the faces before it end where the header's count ends (backlog
-       item 846). A list that can't add keeps that column empty, so its count stays over the faces.
+       item 846). A list that can't add keeps that column empty after its count, so the count stays
+       over the faces; with no count its name takes the room.
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
        and fills the column, so the faces keep their place and a press beside them still lands. */
-    .todo-card-head > .todo-card-heading:last-child {
-      padding-inline-end: 36px;
+    .todo-card-head > .todo-card-heading:last-child > .todo-counts {
+      margin-inline-end: 36px;
     }
 
     .todo-board-card .todo-row > .todo-faces-hold {
