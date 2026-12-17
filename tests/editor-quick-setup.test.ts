@@ -345,6 +345,26 @@ describe('Quick Setup', () => {
     expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
   });
 
+  it('holds after Apply what it sent, before any echo comes back', async () => {
+    // Picked Ben first: the profiles keep their order, so Anna's entries still come first. Apply
+    // adopts the working form of the very payload it sends, so the two cannot drift apart.
+    const { editor, reports } = await mount(OPENING, false);
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="now_and_next"]');
+    await click(editor, '[data-quick-setup-next]');
+    await changeField(editor, 'quick_setup:card_calendars', ['calendar.ben', 'calendar.anna']);
+    for (let i = 0; i < 3; i++) await click(editor, '[data-quick-setup-next]');
+    await click(editor, '[data-quick-setup-apply]');
+    const sent = reports[reports.length - 1];
+    const held = (editor as unknown as { _config: { entities: Array<Record<string, unknown>> } })
+      ._config.entities;
+    const order = (sent.profiles as Array<{ id: string; calendars: unknown[] }>).flatMap(
+      (profile) => profile.calendars.map(() => profile.id),
+    );
+    expect(held.map((entry) => entry._ownerId)).toEqual(order);
+    expect(order).toEqual(['anna', 'anna', 'ben']);
+  });
+
   it('cancels back to the card as it was, authorship included', async () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');

@@ -15736,7 +15736,12 @@ export class CalendarCardProEditor extends LitElement {
   private _applyStory(session: QuickSetupSession): void {
     if (session.answers === undefined) return;
 
-    const stored = QuickSetup.buildQuickSetupConfig(session.opening, session.answers);
+    // The working form of exactly what is sent (backlog item 821), so the editor holds the
+    // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
+    const nested = Profiles.toNested(
+      QuickSetup.buildQuickSetupConfig(session.opening, session.answers),
+    );
+    const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
@@ -15751,7 +15756,7 @@ export class CalendarCardProEditor extends LitElement {
     // Always written, even where the last preview sent already is the result: a genuine restore of
     // an earlier preview reads as an echo of it (`Preview.isPreviewEcho`) and leaves Home Assistant
     // holding that one. The write sent as one more is read as the editor's own.
-    this._lastDispatched = Profiles.toNested(stored);
+    this._lastDispatched = nested;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config: this._lastDispatched } }),
     );
