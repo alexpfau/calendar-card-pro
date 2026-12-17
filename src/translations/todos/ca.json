@@ -26,6 +26,7 @@
   "open": "Pendent",
   "noStatus": "Sense estat",
   "addToList": "Afegeix a {list}",
+  "addTodo": "Afegeix una tasca",
   "notes": "Notes",
   "thisWeekend": "Aquest cap de setmana",
   "nextWeek": "La setmana que ve",

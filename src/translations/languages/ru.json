@@ -39,6 +39,7 @@
   "newEvent": "Новое событие",
   "eventTitle": "Название",
   "eventNotes": "Заметки",
+  "addEvent": "Добавить событие",
   "movedTo": "Перенесено на {time}",
   "undo": "Отменить",
   "filterTotal": "Фильтр календарей, календарей: {count}",

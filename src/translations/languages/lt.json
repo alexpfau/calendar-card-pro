@@ -39,6 +39,7 @@
   "newEvent": "Naujas įvykis",
   "eventTitle": "Pavadinimas",
   "eventNotes": "Pastabos",
+  "addEvent": "Pridėti įvykį",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",

@@ -39,6 +39,7 @@
   "newEvent": "Novo evento",
   "eventTitle": "Título",
   "eventNotes": "Notas",
+  "addEvent": "Adicionar evento",
   "movedTo": "Novo horário: {time}",
   "undo": "Desfazer",
   "filterTotal": "Filtro de calendários, {count} calendários",

@@ -1254,8 +1254,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * +'s name (spec §10.1): "Add event", "Add" where it adds a to-do too, "Add item" where it adds
-   * to-dos alone.
+   * +'s name (spec §10.1): "Add event", "Add" where it adds a to-do too, "Add to-do" where it adds
+   * to-dos alone, in `todos.js`'s words, as the form it opens names its title field. Home
+   * Assistant's "Add item" only until `todos.js` is in, which the card's first draw waits for.
    *
    * @param todos - Whether it adds to-dos
    * @returns The name
@@ -1264,7 +1265,9 @@ class CalendarCardPro extends LitElement {
     if (!todos) return AddEvent.addEventLabel(this.safeHass);
     return this._writableCalendars.length > 0
       ? (this._haString('ui.common.add') ?? 'Add')
-      : (this._haString('ui.components.todo.item.add') ?? 'Add item');
+      : (this._todos?.chrome?.(this._todoHost).addText ??
+          this._haString('ui.components.todo.item.add') ??
+          'Add item');
   }
 
   /**
@@ -4587,7 +4590,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * A to-do-only card's +, "Add item": the add form, once a list can take a to-do (spec §8.5).
+   * A to-do-only card's +, "Add to-do": the add form, once a list can take a to-do (spec §8.5).
    *
    * @returns The button, or undefined for none
    */

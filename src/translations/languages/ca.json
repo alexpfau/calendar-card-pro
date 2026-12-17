@@ -39,6 +39,7 @@
   "newEvent": "Esdeveniment nou",
   "eventTitle": "Títol",
   "eventNotes": "Notes",
+  "addEvent": "Afegeix un esdeveniment",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",
   "filterTotal": "Filtre de calendaris, {count} calendaris",

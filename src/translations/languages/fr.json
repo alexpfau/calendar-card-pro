@@ -31,6 +31,7 @@
   "newEvent": "Nouvel événement",
   "eventTitle": "Titre",
   "eventNotes": "Notes",
+  "addEvent": "Ajouter un événement",
   "movedTo": "Déplacé : {time}",
   "undo": "Annuler",
   "filterTotal": "Filtre des calendriers, {count} calendriers",

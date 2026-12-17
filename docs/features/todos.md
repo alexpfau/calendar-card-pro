@@ -822,7 +822,7 @@ view: todos
   from Today and tomorrow from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. It is the toolbar's:
   without a toolbar there is no **+** at the top, and each list adds from the **+** on its card
-  under All, the field on its page and Today's **Add item**.
+  under All, the field on its page and Today's **Add to-do**.
 - With a toolbar, the calendar filter is here too, as its button, and it
   [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
   `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
@@ -842,7 +842,7 @@ view: todos
 
 Today splits the day: **Overdue** for to-dos from earlier days, **Any Time** for those due today
 with no time, then **Morning**, **Afternoon** from 12:00 and **Tonight** from 17:00. Each section
-but Overdue ends with **Add item**, so a to-do lands in the part of the day you add it to.
+but Overdue ends with **Add to-do**, so a to-do lands in the part of the day you add it to.
 
 - Where today holds to-dos of its own, Overdue starts with its first three and **Show N more
   overdue**, so the day's own sections are on the first screen; **Show less** folds it again. It
@@ -855,14 +855,14 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
 - With about 960 px (60rem) of room beside the rail at the default text size, Overdue and Any Time
   share the first column and each part of the day gets one. Narrower, the sections sit in one
   column. Any Time and every part of the day show on every width, empty or not, each with its
-  **Add item**, wherever a list can add to it, so nothing comes or goes as the clock passes
+  **Add to-do**, wherever a list can add to it, so nothing comes or goes as the clock passes
   12:00 and 17:00.
 - If a list can't load, Today names it in both the sidebar and the To-dos view, even when other
   lists still have to-dos to show. The rail leaves the failed list's count blank.
 - Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
   passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
-  the list and the time on **Add item** before it opens. Once a part of the day has no full hour
-  left, its **Add item** asks you to pick a time, which is kept even if it has passed. Any Time's
+  the list and the time on **Add to-do** before it opens. Once a part of the day has no full hour
+  left, its **Add to-do** asks you to pick a time, which is kept even if it has passed. Any Time's
   adds a to-do due today with no time.
 - Open, it shows the list and, in a part of the day, the time. Press the list to choose another; a
   list that can't keep what the section needs is shown with the reason, and can't be chosen. Every
@@ -997,7 +997,7 @@ todos:
 
 ### Adding From a List
 
-A list's page in the To-dos view starts with **Add item**, so a to-do goes on the list in one line
+A list's page in the To-dos view starts with **Add to-do**, so a to-do goes on the list in one line
 with no form to open. Press it and it opens under the title: a **Notes** line, then **Add Date**,
 which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 
@@ -1018,7 +1018,7 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
   time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
   day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.
-- **Add** adds it and closes the field back into **Add item**. **Return** in the title adds it and
+- **Add** adds it and closes the field back into **Add to-do**. **Return** in the title adds it and
   keeps the field open, empty, for the next one. In the notes, **Return** starts a new line and
   **Ctrl+Return** (**⌘+Return** on a Mac) adds, as **Add** does.
 - **Cancel** throws away what you typed and closes the field. **Escape** first clears what was
@@ -1154,7 +1154,7 @@ day_tap_action:
 ```
 
 - **+** is named **Add** where it adds both, **Add event** where no list takes a new to-do, and
-  **Add item** where no calendar takes a new event; then it opens the to-do form alone.
+  **Add to-do** where no calendar takes a new event; then it opens the to-do form alone.
 - With `day_tap_action: add-event`, a pressed day opens the same form, as do the Day List's header
   and the Day Panel's **+**.
 - Switching keeps the title, the notes and a day you chose: the event's start day becomes the

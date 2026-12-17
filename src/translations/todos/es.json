@@ -26,6 +26,7 @@
   "open": "Pendiente",
   "noStatus": "Sin estado",
   "addToList": "Añadir a {list}",
+  "addTodo": "Añadir tarea",
   "notes": "Notas",
   "thisWeekend": "Este fin de semana",
   "nextWeek": "La próxima semana",

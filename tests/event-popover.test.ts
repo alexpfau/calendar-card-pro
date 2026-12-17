@@ -1355,25 +1355,42 @@ describe('its fields, in a to-do’s order', () => {
     expect(layout(root).tile).toEqual(['div.cell.title']);
   });
 
-  it('names its title and notes Title and Notes in the card’s language, not Home Assistant’s', async () => {
+  it('names a new event’s title Add event, an existing one’s Title, and its notes Notes, in the card’s language', async () => {
     const strings = {
       'ui.components.calendar.event.summary': 'Zusammenfassung',
       'ui.components.calendar.event.description': 'Beschreibung',
+      'ui.components.calendar.event.add': 'Ereignis hinzufügen',
     };
     const english = await open(fresh, { strings });
     const title = english.root.querySelector('textarea.title')!;
+    // The field and the dialog it names, as the add form's to-do half says "Add to-do".
     expect([title.getAttribute('placeholder'), title.getAttribute('aria-label')]).toEqual([
-      'Title',
-      'Title',
+      'Add event',
+      'Add event',
     ]);
+    expect(english.root.querySelector('#popover-title')!.textContent!.trim()).toBe('Add event');
     expect(english.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notes');
     expect(
       english.root.querySelector('.cell.notes button.reveal')!.getAttribute('aria-label'),
     ).toBe('Edit: Notes');
     document.body.innerHTML = '';
     const german = await open({ ...fresh, language: 'de' }, { strings });
-    expect(german.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe('Titel');
+    expect(german.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Termin hinzufügen',
+    );
     expect(german.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notizen');
+    document.body.innerHTML = '';
+    // An event that exists, its title emptied, keeps the field's name: it adds nothing.
+    const existing = await open(
+      { display: { title: '', location: SWIM.location, description: SWIM.description } },
+      { strings },
+    );
+    const named = existing.root.querySelector('textarea.title')!;
+    expect([named.getAttribute('placeholder'), named.getAttribute('aria-label')]).toEqual([
+      'Title',
+      'Title',
+    ]);
+    expect(existing.root.querySelector('#popover-title')!.textContent!.trim()).toBe('Title');
   });
 
   it('says how it repeats under the time, and nothing under one that does not repeat', async () => {
@@ -3719,7 +3736,7 @@ describe('lists of choices', () => {
 });
 
 describe('the words that step back', () => {
-  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add item") and a
+  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add to-do") and a
   // tag read in the shell's --dim-text, never in --dim, which a word read 2.5:1 in on a light
   // panel's field. Read from the stylesheet's text: happy-dom computes no translucent ink.
   const sheet = () =>

@@ -31,6 +31,7 @@
   "newEvent": "Novi događaj",
   "eventTitle": "Naslov",
   "eventNotes": "Beleške",
+  "addEvent": "Dodaj događaj",
   "movedTo": "Premešteno na {time}",
   "undo": "Opozovi",
   "filterTotal": "Filter kalendara, kalendari: {count}",

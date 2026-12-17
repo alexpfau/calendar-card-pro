@@ -31,6 +31,7 @@
   "newEvent": "Nová udalosť",
   "eventTitle": "Názov",
   "eventNotes": "Poznámky",
+  "addEvent": "Pridať udalosť",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",

@@ -720,12 +720,12 @@ describe('an add that waits for its title', () => {
 });
 
 describe('a card whose calendars take no new events', () => {
-  it('names + and each day "Add item", opening the to-do form with no switch', async () => {
+  it('names + and each day "Add to-do", opening the to-do form with no switch', async () => {
     const at = home(false);
     const card = await mount({ ...LIST_CARD, day_tap_action: { action: 'add-event' } }, at);
-    expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Add item');
+    expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Add to-do');
     const days = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
-    expect(days[0].getAttribute('aria-label')).toBe('Add item');
+    expect(days[0].getAttribute('aria-label')).toBe('Add to-do');
     days[0].click();
     await settle([card]);
     const params = last().dialogParams;
@@ -737,6 +737,20 @@ describe('a card whose calendars take no new events', () => {
     expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
       '2026-11-20',
     );
+    // The form says what + said: its title field, its heading and the dialog all read Add to-do.
+    const title = root.querySelector('textarea.title')!;
+    expect([title.getAttribute('placeholder'), title.getAttribute('aria-label')]).toEqual([
+      'Add to-do',
+      'Add to-do',
+    ]);
+    expect(root.querySelector('#popover-title')!.textContent!.trim()).toBe('Add to-do');
+    expect(root.querySelector('dialog')!.getAttribute('aria-label')).toBe('Add to-do');
+  });
+
+  it('names + in the card’s language, in the words its form uses', async () => {
+    const at = home(false);
+    const card = await mount({ ...LIST_CARD, language: 'de' }, at);
+    expect($(card, '.add-event-button')?.getAttribute('aria-label')).toBe('Aufgabe hinzufügen');
   });
 
   it('draws neither while the card is edited', async () => {

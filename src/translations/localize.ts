@@ -8,13 +8,15 @@ import * as Types from '../config/types';
 
 /**
  * Includes the notice drawn before the card starts, and the event popover's names for its title
- * and notes fields, where Home Assistant's dialog says Summary and Description. The to-do kit uses
- * `Types.Translations`, so neither reaches its contract.
+ * and notes fields, where Home Assistant's dialog says Summary and Description, and "Add event"
+ * where a new event's title is empty. The to-do kit uses `Types.Translations`, so none of them
+ * reaches its contract.
  */
 export type CardTranslations = Types.Translations & {
   futureConfig: string;
   eventTitle: string;
   eventNotes: string;
+  addEvent: string;
 };
 
 /**

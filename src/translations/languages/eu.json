@@ -39,6 +39,7 @@
   "newEvent": "Gertaera berria",
   "eventTitle": "Izenburua",
   "eventNotes": "Oharrak",
+  "addEvent": "Gehitu gertaera",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",

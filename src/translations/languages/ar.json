@@ -44,6 +44,7 @@
   "newEvent": "حدث جديد",
   "eventTitle": "العنوان",
   "eventNotes": "ملاحظات",
+  "addEvent": "إضافة حدث",
   "movedTo": "نُقل إلى {time}",
   "undo": "تراجع",
   "filterTotal": "عامل تصفية التقويمات، عدد التقويمات: {count}",

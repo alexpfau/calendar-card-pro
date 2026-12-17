@@ -31,6 +31,7 @@
   "newEvent": "Nov dogodek",
   "eventTitle": "Naslov",
   "eventNotes": "Opombe",
+  "addEvent": "Dodaj dogodek",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",
   "filterTotal": "Filter koledarjev, koledarji: {count}",
