@@ -177,6 +177,28 @@ const scaleOf = (value: unknown): number | undefined => {
 const PICTURE = /^(\/|https?:\/\/|data:image\/)/i;
 const PERSON = /^person\.[a-z0-9_]+$/;
 const ICON = /^[a-z][a-z0-9-]*:[a-z0-9-]+$/;
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+type GraphemeSegmenter = { segment(text: string): Iterable<unknown> };
+const Segmenter = (
+  Intl as unknown as {
+    Segmenter?: new (locales?: string, options?: { granularity: 'grapheme' }) => GraphemeSegmenter;
+  }
+).Segmenter;
+const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/**
+ * Whether a label is one emoji, a flag or a joined family included: one grapheme, and an emoji. A
+ * symbol such as `€` or `•`, and a run of several emoji, read as text, and stay labels.
+ *
+ * @param part - The label
+ * @returns True for one emoji
+ */
+function isOneEmoji(part: string): boolean {
+  if (!EMOJI.test(part)) return false;
+  return GRAPHEMES ? Array.from(GRAPHEMES.segment(part)).length === 1 : [...part].length <= 2;
+}
+
 /**
  * How a label part would draw as an avatar: a picture, an icon or emoji, or not at all. An emoji is
  * judged as the avatar judges it (`rendering/avatar-shape.ts` › `isGlyphLabel`), so a label leaves
@@ -188,7 +210,7 @@ function avatarKind(part: string, type: unknown): 'picture' | 'glyph' | undefine
   if (PICTURE.test(part) || PERSON.test(part)) return type === 'icon' ? undefined : 'picture';
   if (type === 'image') return undefined;
   if (ICON.test(part) || part === 'home-assistant') return 'glyph';
-  return isGlyphLabel(part) ? 'glyph' : undefined;
+  return isGlyphLabel(part) && isOneEmoji(part) ? 'glyph' : undefined;
 }
 
 /**

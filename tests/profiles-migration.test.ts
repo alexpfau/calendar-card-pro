@@ -312,6 +312,12 @@ describe('migrate()', () => {
       avatar: 'home-assistant',
       calendars: [{ entity: 'calendar.a', label: 'home-assistant', show_avatar: false }],
     });
+    // A symbol and a run of emoji read as text: they stay the calendar's label.
+    for (const text of ['€', '10€', '•', '→', '🎂🎉🎈🎁🎊🥳']) {
+      expect(upgrade(text).calendars, text).toEqual([
+        { entity: 'calendar.a', label: text, show_avatar: false },
+      ]);
+    }
     // An emoji joined to a word would draw only its initial: it stays the calendar's label.
     const joined = upgrade('🎉Go');
     expect(joined.avatar).toBeUndefined();
