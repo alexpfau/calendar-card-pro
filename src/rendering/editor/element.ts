@@ -11881,12 +11881,17 @@ export class CalendarCardProEditor extends LitElement {
     this._sourceDrag = MoveCopyView.followDrag(
       event,
       scrollContainer(this),
-      (y, x, release) => {
+      (y, x, release, view) => {
         this._sourcePlaces ??= MoveCopyView.placesOf(list, orders, moving);
         const { heights, box, heads } = this._sourcePlaces;
-        // Away from the list, a release puts it back; the pointer may stray a little while moving.
+        // Away from the list, or from what of it shows, a release puts it back; the pointer may
+        // stray a little while moving.
         const slack = release ? 0 : 24;
-        const away = x < box.left || x > box.right || y < box.top - slack || y > box.bottom + slack;
+        const away =
+          x < box.left ||
+          x > box.right ||
+          y < Math.max(box.top, release ? view.top : -Infinity) - slack ||
+          y > Math.min(box.bottom, release ? view.bottom : Infinity) + slack;
         // The profile under the pointer, whose places alone it can point at.
         let under = heads[0]?.id;
         for (const head of heads) if (head.top <= y) under = head.id;
@@ -11897,9 +11902,10 @@ export class CalendarCardProEditor extends LitElement {
             if (at === undefined || Math.abs(height - y) < Math.abs(heights[at] - y)) at = index;
           });
         }
-        // A release writes only the place last shown: one it would choose afresh is let go.
+        // A release writes only the place last shown, and only where its line is in sight.
+        const unseen = at !== undefined && (heights[at] < view.top || heights[at] > view.bottom);
         if (release) {
-          if (at !== this._sources.drag?.at) {
+          if (at !== this._sources.drag?.at || unseen) {
             this._sources = { ...this._sources, drag: { source } };
           }
           return;
