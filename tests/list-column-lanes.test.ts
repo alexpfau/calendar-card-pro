@@ -851,4 +851,33 @@ describe('the lines a layout drawing lanes rules them with', () => {
     expect(grid.getPropertyValue('--calendar-card-column-gap')).toBe('');
     expect(grid.getPropertyValue('--calendar-card-lane-separator-width')).toBe('');
   });
+
+  it('folds countdowns into the time text in list lanes like Columns, and keeps plain lists trailing', async () => {
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['default', { show_countdown: true }],
+      ['compact', { show_countdown: true, list: { compact_events_to_show: 3 } }],
+      ['rtl', { show_countdown: true }],
+    ];
+    for (const [label, extra] of cases) {
+      const { card } = await mount(extra);
+      if (label === 'rtl') {
+        card.setAttribute('dir', 'rtl');
+        await card.updateComplete;
+      }
+      const folded = $$(card, '.lane-matrix .time-text > .time-countdown > .time-countdown-words');
+      expect(folded.length, label).toBeGreaterThan(0);
+      expect($$(card, '.lane-matrix .time > .time-countdown'), label).toEqual([]);
+      document.body.replaceChildren();
+    }
+
+    // List without lanes and lanes_fallback: 'list' keep the trailing countdown.
+    const plain = await mount({ lanes: false, show_countdown: true });
+    expect($$(plain.card, '.time > .time-countdown').length).toBeGreaterThan(0);
+    expect($$(plain.card, '.time-text > .time-countdown')).toEqual([]);
+    document.body.replaceChildren();
+
+    const fallback = await mount({ show_countdown: true, list: { lanes_fallback: 'list' } }, 260);
+    expect($$(fallback.card, '.time > .time-countdown').length).toBeGreaterThan(0);
+    expect($$(fallback.card, '.time-text > .time-countdown')).toEqual([]);
+  });
 });

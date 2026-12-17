@@ -924,7 +924,9 @@ It follows the same local calendar dates as the day headers:
   Once the event has ended it [counts up](#counting-up-from-past-events). While it runs,
   [`show_time_left`](#time-left-on-a-running-event) can say how long it has left.
 
-In list view it ends the time row, or takes a line of its own where the time leaves it no room.
+In list view it ends the time row, or takes a line of its own where the time leaves it no room
+(with [lanes](/features/lanes#lines-between-lanes) on, it follows the time after a dot as in
+column view).
 In grid view it trails the time on a timed block tall enough to show one, and all-day banners
 carry none. Column view places it as described under
 [Progress Bar & Countdown](/features/column-view#progress-bar-countdown).

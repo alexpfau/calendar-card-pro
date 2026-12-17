@@ -4677,12 +4677,18 @@ export const cardStyles = css`
      sets, which sat the words a pixel below the time before them. Columns keep the same
      phrase together below the title. */
   .time-beside-title .summary-row .title-aside .time-text > .time-countdown > .time-countdown-words,
-  .column-events .time-text > .time-countdown > .time-countdown-words {
+  .column-events .time-text > .time-countdown > .time-countdown-words,
+  .lane-matrix .time-text > .time-countdown > .time-countdown-words {
     display: inline-block;
     vertical-align: baseline;
   }
 
   .column-events
+    .event-content:not(.time-beside-title)
+    .time-text
+    > .time-countdown
+    > .time-countdown-words,
+  .lane-matrix
     .event-content:not(.time-beside-title)
     .time-text
     > .time-countdown
@@ -6887,14 +6893,16 @@ export const cardStyles = css`
      separator being orphaned at the end of a line, and the word joiner in the folded
      separator's own content does that job properly. Scoped to the column, so the list
      view keeps its single line. */
-  .column-events .time {
+  .column-events .time,
+  .lane-matrix .time {
     justify-content: flex-start;
     box-sizing: border-box;
     column-gap: 4px;
     padding-inline-start: calc(var(--calendar-card-icon-size-time, 14px) + 4px);
   }
 
-  .column-events .time-actual {
+  .column-events .time-actual,
+  .lane-matrix .time-actual {
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
   }
 
@@ -6902,11 +6910,21 @@ export const cardStyles = css`
      own, and it stops holding the row at its own width. .time-actual is a flex item at
      min-width: auto, so an unhyphenated "tomorrow" otherwise stood out of an 80px column. The
      time and its dot still hold the row, so the dot never has to be broken off it. */
-  .column-events .time-countdown {
+  .column-events .time-countdown,
+  .lane-matrix .time-countdown {
     margin-inline-start: 0;
     text-align: start;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* List lanes use td.event inside .lane-matrix, so when show_time is false the trailing-countdown
+     rule (specificity 0,4,1) must be overridden at higher specificity (backlog item 841). */
+  .lane-matrix td.event .time-location > .time > .time-countdown {
+    flex-shrink: 1;
+    margin-inline-end: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   /* Generated, not baked into the strings: the countdown is translated into 35 languages
@@ -6924,7 +6942,8 @@ export const cardStyles = css`
      spaces as one word, and only where all of it allows hyphenation, so the countdown's
      first word, behind the zero-width space, also stops the word before the dot hyphenating
      there ("Ganztägig" before "morgen"). */
-  .column-events .time-countdown::before {
+  .column-events .time-countdown::before,
+  .lane-matrix .time-countdown::before {
     content: '·';
     margin-inline-end: 4px;
     overflow-wrap: normal;
@@ -6952,21 +6971,27 @@ export const cardStyles = css`
      set the width the time's box could not go below, side by side: on a 240px list card the
      title kept a few pixels and the pill was cut short anyway. */
   .column-events .time-actual:has(> .allday-badge + .time-text),
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text),
   .time-beside-title .time-actual:has(> .allday-badge + .time-text) {
     flex-wrap: wrap;
     margin-inline-start: 0;
   }
 
-  .column-events .time-actual:has(> .allday-badge + .time-text) > ha-icon {
+  .column-events .time-actual:has(> .allday-badge + .time-text) > ha-icon,
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text) > ha-icon {
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
   }
 
   .column-events .time-actual:has(> .allday-badge + .time-text) > .allday-badge,
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text) > .allday-badge,
   .time-beside-title .time-actual:has(> .allday-badge + .time-text) > .allday-badge {
     max-width: calc(100% - 5px);
   }
 
   .column-events
+    .time-actual:has(> .allday-badge + .time-text > .time-countdown:first-child)
+    > .allday-badge,
+  .lane-matrix
     .time-actual:has(> .allday-badge + .time-text > .time-countdown:first-child)
     > .allday-badge,
   .time-beside-title
@@ -6977,6 +7002,8 @@ export const cardStyles = css`
 
   .column-events .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .column-events .time-actual .allday-badge + .time-text > .time-countdown:first-child,
+  .lane-matrix .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
+  .lane-matrix .time-actual .allday-badge + .time-text > .time-countdown:first-child,
   .time-beside-title .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .time-beside-title .time-actual .allday-badge + .time-text > .time-countdown:first-child {
     display: contents;
