@@ -183,6 +183,32 @@ describe('a profile’s avatar on its to-dos', () => {
     expect(plants?.querySelector('.ccp-avatar')).toBeNull();
   });
 
+  it('draws no avatar for a profile that is its one list under the list’s own name', async () => {
+    const rows = async (profile: Record<string, unknown>) => {
+      const { root } = await mount(
+        { view: 'list', days_to_show: 1, profiles: [profile, PROFILES[1]] },
+        { 'todo.anna': [pushed('a2', 'Water plants', { due: '2026-06-17' })] },
+      );
+      await vi.waitFor(() => expect(root.querySelector('.todo-cell .todo-title')).not.toBeNull());
+      const avatar = root.querySelector('.todo-cell .ccp-avatar');
+      document.body.replaceChildren();
+      return avatar;
+    };
+    const list = { entity: 'todo.anna', name: 'Chores' };
+    // An older card's list, read as a profile of its own: its name is the list's.
+    expect(await rows({ id: 'chores', name: ' chores ', todo_lists: [list] })).toBeNull();
+    // A profile of its own name, or one that holds a calendar too, leads its list's rows.
+    expect(await rows({ id: 'anna', name: 'Anna', todo_lists: [list] })).not.toBeNull();
+    expect(
+      await rows({
+        id: 'chores',
+        name: 'Chores',
+        calendars: ['calendar.anna'],
+        todo_lists: [list],
+      }),
+    ).not.toBeNull();
+  });
+
   it('keeps a completed to-do’s avatar and label', async () => {
     const { root } = await mount(
       {

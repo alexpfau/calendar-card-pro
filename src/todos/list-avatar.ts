@@ -1,15 +1,39 @@
 /**
  * The avatar ahead of a to-do on calendar days and in the Month's lines (backlog item 821): its
  * list's profile's, as the card resolved it (`TodoHost.profiles`, `rendering/avatar.ts`), unless
- * the list turns it off with `show_avatar: false`. A lane one profile has alone carries it in its
- * header, so its rows leave it out; in a lane several profiles share, each row keeps its own.
+ * the list turns it off with `show_avatar: false`, or its profile is that list alone under its own
+ * name. A lane one profile has alone carries it in its header, so its rows leave it out; in a lane
+ * several profiles share, each row keeps its own.
  */
 
 import type { TemplateResult } from 'lit';
 
 import { renderAvatar } from './avatar';
+import type { TodoProfile } from './kit';
 import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
+
+/** A name as two names are compared: trimmed, in one case. */
+const fold = (name: string) => name.trim().toLocaleLowerCase();
+
+/**
+ * Whether a profile is its list and nothing more: it holds no calendar and no other list, and goes
+ * by the list's own name, as an older card's list read as a profile of its own does. Its avatar
+ * would only repeat the list's name, so none leads its rows.
+ *
+ * @param session - The surface's session
+ * @param profile - The list's profile
+ * @param listId - The list
+ * @returns True where the profile stands for the list alone
+ */
+function standsForList(session: Session, profile: TodoProfile, listId: string): boolean {
+  const own = session.host.config()._profiles?.profiles.find((each) => each.id === profile.id);
+  if ((own?.calendars.length ?? 0) > 0 || (own?.lists.length ?? profile.lists.length) > 1) {
+    return false;
+  }
+  const list = session.model().lists.find((each) => each.id === listId);
+  return list !== undefined && fold(list.name) === fold(profile.name);
+}
 
 /**
  * A list's profile's avatar, as a to-do's row draws it ahead of its title.
@@ -29,6 +53,7 @@ export function listAvatar(
   }
   const profile = session.host.profiles?.().find((each) => each.lists.includes(listId));
   if (profile?.avatar === undefined) return undefined;
+  if (standsForList(session, profile, listId)) return undefined;
   if (
     options.lane !== undefined &&
     options.lane === `profile:${profile.id}` &&
