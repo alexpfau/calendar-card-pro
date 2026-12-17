@@ -45,12 +45,12 @@
       "color": "var(--primary-color, #03a9f4)"
     },
     {
-      "id": "profile:homework",
+      "id": "todo.homework",
       "label": "Homework",
       "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))"
     },
     {
-      "id": "profile:shopping",
+      "id": "todo.shopping",
       "label": "Shopping",
       "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))"
     },
@@ -72,13 +72,8 @@
     {
       "entity": "calendar.anna",
       "accent": "#e91e63",
-      "marks": [
-        [
-          "/api/image/person.anna.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
       "lane": "profile:anna",
       "size": null,
       "scale": 1.2
@@ -93,6 +88,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -101,6 +97,7 @@
       "entity": "calendar.school",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
+      "avatar": null,
       "lane": "profile:school",
       "size": null,
       "scale": null
@@ -111,12 +108,8 @@
       "id": "todo.anna",
       "name": "Anna",
       "color": "#e91e63",
-      "label": {
-        "members": {
-          "label": "person.anna"
-        },
-        "entity": "calendar.anna"
-      }
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
     },
     {
       "id": "todo.ben",
@@ -127,19 +120,22 @@
           "label": "mdi:soccer"
         },
         "entity": "calendar.ben"
-      }
+      },
+      "avatar": null
     },
     {
       "id": "todo.homework",
       "name": "Homework",
       "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))",
-      "label": null
+      "label": null,
+      "avatar": null
     },
     {
       "id": "todo.shopping",
       "name": "Shopping",
       "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))",
-      "label": null
+      "label": null,
+      "avatar": null
     }
   ]
 }

@@ -179,9 +179,20 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
     ]);
     await vi.waitFor(
       () => {
-        // A text label, such as the hallway's 👜, leads the title it stands in.
+        // A text label, such as the hallway's 👜, leads the title it stands in, and so does a
+        // profile's avatar (backlog item 821), here its initials: the test's Home Assistant holds no
+        // picture for the person a linked list's label names.
         const drawn = [...root.querySelectorAll('.todo-cell .todo-title')].map((t) =>
-          (text(t) ?? '').replace(/^\P{L}+/u, ''),
+          [...t.childNodes]
+            .filter((node) =>
+              node instanceof Element
+                ? !node.matches('.todo-avatar-lead')
+                : node.nodeType === Node.TEXT_NODE,
+            )
+            .map((node) => node.textContent ?? '')
+            .join('')
+            .trim()
+            .replace(/^\P{L}+/u, ''),
         );
         expect([...drawn].sort()).toEqual([...expected].sort());
       },

@@ -1935,24 +1935,24 @@ describe('the seams’ stylesheet', () => {
     await settle([card]);
     const sheets = card.shadowRoot!.adoptedStyleSheets;
     expect(sheets.filter((sheet) => sheet === todoSeamStyles.styleSheet)).toHaveLength(1);
-    // After every sheet of the card's own; only the chips' faces' sheet follows it, which a card
-    // with a filter adopts once it is drawn, since every chip draws its profile's avatar.
-    expect(sheets.slice(sheets.indexOf(todoSeamStyles.styleSheet!) + 1)).toEqual([
-      identityStyles.styleSheet,
-    ]);
+    expect(sheets[sheets.length - 1]).toBe(todoSeamStyles.styleSheet);
+    // A card drawing avatars, as every chip does, adopts the profiles' sheet right after the
+    // card's own and ahead of the seams', so the seams' rules still win a tie (backlog item 821).
+    const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } });
+    const drawn = chips.shadowRoot!.adoptedStyleSheets;
+    expect(drawn[drawn.length - 1]).toBe(todoSeamStyles.styleSheet);
+    expect(drawn.indexOf(identityStyles.styleSheet!)).toBe(1);
   });
 });
 
 describe('the filter with lists', () => {
   const MENU = { ...LIST_CARD, toolbar: { show: true, legend: 'menu' } };
-  // Every list is under a profile, and is shown and hidden with its profile's row: Chores, with no
-  // calendar, is a profile of its own, whose row is a person's, holding its list.
+  // Every list is under a profile, and chips are keyed by it. Chores, with no calendar, is a
+  // profile of its own holding one list, so the menu draws it as that list, by the list's id.
   const KEY: Record<string, string> = { [ANNA]: 'profile:anna', [CHORES]: 'profile:chores' };
+  const MENU_KEY: Record<string, string> = { [ANNA]: 'profile:anna', [CHORES]: CHORES };
   const row = (card: Card, id: string) =>
-    $<HTMLLabelElement>(
-      card,
-      `.legend-menu-row[data-calendar="${KEY[id]}"], .legend-menu-row[data-person="${KEY[id]}"]`,
-    )!;
+    $<HTMLLabelElement>(card, `.legend-menu-row[data-calendar="${MENU_KEY[id]}"]`)!;
   const checked = (card: Card, id: string) =>
     row(card, id).querySelector<HTMLInputElement>('input')!.checked;
   const toggle = async (card: Card, id: string) => {
@@ -1986,7 +1986,7 @@ describe('the filter with lists', () => {
     const card = await mount(MENU);
     // The sections hold the rows and the people, so the list's own gap spaced only the two of
     // them, and the rows inside each touched. A card of two profiles offers Only, whose button
-    // shares each calendar's row; Chores, a profile of its own, is a person holding its list.
+    // shares each row; Chores, a profile holding one list alone, is drawn as that list.
     expect(
       $$(card, '.legend-menu-section').flatMap((section) =>
         [...section.children].map((child) => child.className),
@@ -1995,7 +1995,7 @@ describe('the filter with lists', () => {
       'legend-menu-heading',
       'legend-menu-only-row',
       'legend-menu-heading',
-      'legend-menu-person',
+      'legend-menu-only-row',
     ]);
     /** A rule's declarations, by its selector. */
     const of = (sheet: string, selector: string) =>

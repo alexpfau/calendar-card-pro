@@ -195,8 +195,11 @@ const uids = (card: Card, group: string) =>
 /** The classes of the elements after one, in order. */
 function following(element: Element): string[] {
   const after: string[] = [];
-  for (let at = element.nextElementSibling; at; at = at.nextElementSibling)
-    after.push(at.className);
+  for (let at = element.nextElementSibling; at; at = at.nextElementSibling) {
+    // A picker row is named by what it picks, so a swap or a second one shows.
+    const pick = at.getAttribute('data-pick');
+    after.push(pick ? `${at.className} ${pick}` : at.className);
+  }
   return after;
 }
 
@@ -897,9 +900,9 @@ describe('the To-dos view', () => {
     await press(card, '.toolbar-start .legend-button');
     const dialog = $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!;
     expect(dialog.open).toBe(true);
-    // A list's profile's row is a person's, holding the list.
+    // A profile holding one list alone is drawn as that list, by the list's id.
     const check = dialog.querySelector<HTMLInputElement>(
-      `.legend-menu-row:is([data-calendar="${unit(id)}"], [data-person="${unit(id)}"]) .legend-menu-check`,
+      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
     )!;
     check.click();
     await settle([card]);
@@ -1074,7 +1077,7 @@ describe('the To-dos view', () => {
     expect(root.querySelector('.cell.calendar select')).toBeNull();
   });
 
-  it('draws the filter as its button alone in the To-dos view, its room kept in the calendar (708)', async () => {
+  it('draws the filter as its button alone in the To-dos view, where the calendar draws it too (708)', async () => {
     const card = await mount(CHIPS_CARD, home(), 1400);
     const start = () =>
       [...$(card, '.toolbar-start')!.children]
@@ -1088,38 +1091,34 @@ describe('the To-dos view', () => {
                 ? 'add'
                 : child.localName,
         );
-    // The calendar draws the chips and keeps the button's room at the start group's end.
+    // A card with lists and two or more profiles offers Only, whose choices live in the filter's
+    // menu (RD3 §8): the calendar draws the chips and the filter's button, before +, so it keeps
+    // no room for the button.
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
-    expect($(card, '.toolbar-start .legend-button')).toBeNull();
     const calendar = start();
-    expect(calendar.filter((kind) => kind === 'room')).toHaveLength(1);
-    expect(calendar[calendar.length - 1]).toBe('room');
+    expect(calendar.filter((kind) => kind === 'filter')).toHaveLength(1);
+    expect(calendar).not.toContain('room');
+    expect(calendar.indexOf('filter')).toBe(calendar.indexOf('add') - 1);
 
-    // The To-dos view draws the button in that room's place and no chips, so the start group
-    // holds as many controls as the calendar's, in the same places, and the plan is one.
-    const order = (kinds: string[]) => kinds.filter((kind) => kind !== 'room' && kind !== 'filter');
+    // The To-dos view draws no chips, and its start group is the calendar's, in the same places.
     await press(card, '[data-view="todos"]');
     expect($(card, '.legend-chip')).toBeNull();
     expect($(card, '.toolbar-heading')?.classList.contains('chips-shown') ?? false).toBe(false);
-    const todos = start();
-    expect(todos.filter((kind) => kind === 'filter')).toHaveLength(1);
-    expect(todos).toHaveLength(calendar.length);
-    expect(order(todos)).toEqual(order(calendar));
-    expect(todos.indexOf('filter')).toBe(calendar.indexOf('room'));
+    expect(start()).toEqual(calendar);
 
-    // Back on the calendar, the chips again.
+    // Back on the calendar, the chips again, beside the same button.
     await press(card, '[data-view="list"]');
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
-    expect($(card, '.toolbar-start .legend-button')).toBeNull();
+    expect(start()).toEqual(calendar);
   });
 
-  it('keeps focus on the filter’s button when the To-dos view draws it in another place (708)', async () => {
+  it('keeps focus on the filter’s button when the calendar’s chips fold (708)', async () => {
     const card = await mount(CHIPS_CARD, home(), 1400);
     await press(card, '[data-view="todos"]');
     const before = $(card, '.toolbar-start .legend-button')!;
     before.focus();
-    // The calendar's chips fold, as a change of its calendars can make them: the button leaves
-    // the room at the group's end for the filter's own place, before +, and is drawn anew.
+    // The calendar's chips fold, as a change of its calendars can make them. The button already
+    // has its own place, before +, so it stays there and keeps focus.
     const internal = card as unknown as {
       _legend(): unknown;
       _legendSignature(items: unknown): string;
@@ -1134,18 +1133,8 @@ describe('the To-dos view', () => {
     internal.requestUpdate();
     await settle([card]);
     const after = $(card, '.toolbar-start .legend-button')!;
-    expect(after).not.toBe(before);
+    expect(after).toBe(before);
     expect(card.shadowRoot!.activeElement).toBe(after);
-  });
-
-  it('tries the switcher’s words again when the filter’s room comes or goes (708)', async () => {
-    // The room is a control of the action row, as the button it keeps a place for is.
-    const card = await mount(CHIPS_CARD, home(), 1400);
-    const signature = (controls: Record<string, unknown>) =>
-      (
-        card as unknown as { _toolbarLabelSignature(controls: unknown): string }
-      )._toolbarLabelSignature(controls);
-    expect(signature({ filterSlot: true })).not.toBe(signature({}));
   });
 
   it('names each tile in the card’s language, and breaks a name too long for its tile (707)', async () => {
@@ -1245,7 +1234,7 @@ describe('the To-dos view', () => {
     await press(card, '.toolbar-start .add-event-button');
     const after = await popover(card, at);
     expect(after.querySelector('select')).toBeNull();
-    expect(text(after.querySelector('.cell.calendar'))).toBe('Shopping');
+    expect(text(after.querySelector('.cell.calendar .field-value'))).toBe('Shopping');
   });
 
   it('draws one pane or two for the body’s height in the next frame, never inside the observer’s delivery', async () => {
@@ -1847,7 +1836,14 @@ describe('+ in the To-dos view', () => {
     const head = form.querySelector('.group.todo-pop-head')!;
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
     expect(head.querySelector('.todo-check, .todo-ring')).toBeNull();
-    expect(following(head).slice(0, 2)).toEqual(['cell calendar popup', 'cell notes todo-grow']);
+    // Whom it is for and its priority come next, as the card's profiles are its assignees and
+    // Chores keeps notes, which hold them.
+    expect(following(head).slice(0, 4)).toEqual([
+      'cell calendar popup field',
+      'todo-pick assignees',
+      'todo-pick priority',
+      'cell notes todo-grow',
+    ]);
     // Cancel waits for a title, as Add does.
     expect(form.querySelector('.foot')).toBeNull();
     const title = form.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
@@ -2176,17 +2172,17 @@ describe('the to-do popover', () => {
       [...head.querySelector('.stack')!.children].map(
         (each) => `${each.tagName} ${each.className}`,
       ),
-    ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary']);
+    ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary field']);
     expect(head.querySelector('input, .todo-check')).toBeNull();
     // Then completion, the list and the notes, in the event's order of calendar and description.
     // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
     // Whom it is for and its priority come between, as the card's profiles are its assignees and
     // Chores keeps notes, which hold them.
     expect(following(head).slice(0, 5)).toEqual([
-      'cell todo-done-row',
-      'cell calendar popup',
-      'cell todo-pick',
-      'cell todo-pick todo-priority-pick',
+      'cell todo-done-row field',
+      'cell calendar popup field',
+      'todo-pick assignees',
+      'todo-pick priority',
       'cell notes todo-grow',
     ]);
   });
@@ -2363,7 +2359,8 @@ describe('the to-do popover', () => {
     const as = (time: string, alone = time) => [
       [`Tomorrow, ${time}`],
       alone,
-      `To-do, Bins in, ${time}, Chores`,
+      // Nobody has it, and the card offers Assigned To, so it says so (DESIGN §3).
+      `To-do, Bins in, not assigned, ${time}, Chores`,
       `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
       `Due date, Tomorrow, ${time}`,
     ];
@@ -2632,9 +2629,13 @@ describe('the to-do popover', () => {
       .filter((d) => d.at.length === 0 && d.selectors.some((x) => x.startsWith('.todo-due.open >')))
       .map((d) => [d.selectors.join(), d.property, d.value]);
     expect(rows).toEqual([
-      ['.todo-due.open > .row', 'grid-template-columns', 'minmax(0, 1fr) auto'],
+      // Its icon first, as every field row's (backlog item 827).
+      ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
+      ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
+      ['.todo-due.open > .row > .fields', 'justify-self', 'start'],
+      ['.todo-due.open > .row > .fields', 'justify-content', 'flex-start'],
     ]);
   });
 
@@ -3714,38 +3715,41 @@ describe('the To-dos view’s groups', () => {
   };
 
   it('keeps a Scheduled group, its rows and their pictures, as an earlier group leaves', async () => {
-    const at = home();
-    const card = await mount(LABELED, at);
-    await press(card, '[data-view="todos"]');
-    await press(card, '.todo-tile[data-at="scheduled"]');
-    const row = () => $(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"]`)!;
-    const before = {
-      row: row(),
-      section: row().closest('section')!,
-      picture: row().querySelector('.todo-label img')!,
-    };
-    expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
-    const sections = () => $$(card, '.todo-pane section.todo-group');
-    // An earlier day's to-do under Overdue (backlog item 559), today's under Today, each near day
-    // with its date beside it (backlog item 720).
-    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual([
-      'Overdue',
-      'Today Nov 20',
-      'Tuesday Nov 24',
-    ]);
-    const place = sections().indexOf(before.section);
-    expect(place).toBe(2);
-    // Overdue and Today leave: their to-dos are gone.
-    at.fake.push(
-      CHORES,
-      CHORE_ITEMS.filter((item) => item.uid !== 'w1' && item.uid !== 'b1'),
-    );
-    await settle([card]);
-    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Tuesday Nov 24']);
-    expect(sections().indexOf(row().closest('section')!)).toBe(0);
-    expect(row().closest('section')).toBe(before.section);
-    expect(row()).toBe(before.row);
-    expect(row().querySelector('.todo-label img')).toBe(before.picture);
+    {
+      const at = home();
+      const card = await mount(LABELED, at);
+      await press(card, '[data-view="todos"]');
+      await press(card, '.todo-tile[data-at="scheduled"]');
+      const row = () => $(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"]`)!;
+      const before = {
+        row: row(),
+        section: row().closest('section')!,
+        // Its profile's avatar, the picture its label held, leads its source (backlog item 821).
+        picture: row().querySelector('.todo-source .ccp-avatar img')!,
+      };
+      expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
+      const sections = () => $$(card, '.todo-pane section.todo-group');
+      // An earlier day's to-do under Overdue (backlog item 559), today's under Today, each near day
+      // with its date beside it (backlog item 720).
+      expect(sections().map((each) => text(each.querySelector('h3')))).toEqual([
+        'Overdue',
+        'Today Nov 20',
+        'Tuesday Nov 24',
+      ]);
+      const place = sections().indexOf(before.section);
+      expect(place).toBe(2);
+      // Overdue and Today leave: their to-dos are gone.
+      at.fake.push(
+        CHORES,
+        CHORE_ITEMS.filter((item) => item.uid !== 'w1' && item.uid !== 'b1'),
+      );
+      await settle([card]);
+      expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Tuesday Nov 24']);
+      expect(sections().indexOf(row().closest('section')!)).toBe(0);
+      expect(row().closest('section')).toBe(before.section);
+      expect(row()).toBe(before.row);
+      expect(row().querySelector('.todo-source .ccp-avatar img')).toBe(before.picture);
+    }
   });
 
   it('keeps a list’s Completed group and its picture as an earlier list’s group leaves', async () => {
@@ -3757,7 +3761,7 @@ describe('the To-dos view’s groups', () => {
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-tile[data-at="completed"]');
     const group = () => $(card, `[data-group="completed:${SHOPPING}"]`);
-    const picture = () => group()?.querySelector('.todo-group-heading .todo-label img');
+    const picture = () => group()?.querySelector('.todo-group-heading .todo-head-label img');
     const before = { group: group()!, picture: picture()! };
     expect(before.picture.getAttribute('src')).toBe('/local/ben.png');
     expect($(card, `[data-group="completed:${CHORES}"]`)).not.toBeNull();

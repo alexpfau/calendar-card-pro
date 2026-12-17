@@ -22,6 +22,7 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
+import { type AvatarData, renderAvatar } from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -50,7 +51,8 @@ export interface RowPeople {
 /** A person as a face draws them. */
 interface Face {
   readonly name: string;
-  readonly picture?: string;
+  /** Its profile's avatar, as the card resolves it (`rendering/avatar.ts`). */
+  readonly avatar?: AvatarData;
   /** Someone the card cannot name, drawn as "?". */
   readonly unknown?: boolean;
 }
@@ -139,9 +141,7 @@ function faceOf(session: Session, token: string): Face {
   const canonical = roster ? canonicalToken(roster, token) : token;
   const person: RosterPerson | undefined = roster?.people.find((each) => each.token === canonical);
   if (person === undefined) return { name: session.strings().unknownPerson, unknown: true };
-  const shape = person.avatar?.shape;
-  const picture = shape?.kind === 'picture' ? shape.src : undefined;
-  return { name: person.name, ...(picture && { picture }) };
+  return { name: person.name, ...(person.avatar !== undefined && { avatar: person.avatar }) };
 }
 
 /**
@@ -184,22 +184,29 @@ export function peopleNames(session: Session, tokens: readonly string[]): string
 
 /**
  * The words a row's name adds for its people and priority: ", assigned to Anna and Ben, high
- * priority". Empty where it has neither.
+ * priority", or ", not assigned" for a to-do nobody the card recognizes was given, on a card that
+ * offers Assigned To, a list that keeps no notes included (DESIGN §3, A4), so the words say it
+ * where no face can.
+ * Empty where it has neither.
  *
  * @param session - The surface's session
  * @param tokens - Its people
  * @param priority - Its priority, where drawn
+ * @param list - Its list, where a to-do nobody took is said to be not assigned
  * @returns The words, each led by a comma
  */
 export function whoWords(
   session: Session,
   tokens: readonly string[],
   priority: Priority | undefined,
+  list?: ListModel,
 ): string {
   const s = session.strings();
   const people = tokens.length
     ? `, ${fill(s.assignedToNames, { names: peopleNames(session, tokens) })}`
-    : '';
+    : list && session.model().notesLine?.offersAssignees
+      ? `, ${s.notAssignedWords}`
+      : '';
   const level =
     priority === undefined
       ? ''
@@ -232,7 +239,7 @@ export function priorityMarks(session: Session, priority: Priority): TemplateRes
 }
 
 /**
- * People's faces, overlapping: a picture, else an initial on a neutral disc, up to `most`, then
+ * People's faces, overlapping: each profile's avatar, else an initial on a neutral disc, up to `most`, then
  * "+N" in the next one's place. Hidden from assistive technology, which reads the row's name.
  *
  * @param session - The surface's session
@@ -256,8 +263,12 @@ export function faces(
     aria-hidden="true"
     >${shown.map((token) => {
       const face = faceOf(session, token);
-      return face.picture
-        ? html`<span class="todo-face">${session.kit.picture(face.picture, { alt: '' })}</span>`
+      // The profile's own avatar, the one its chip and its events draw, as the face itself.
+      return face.avatar
+        ? renderAvatar({ html, picture: session.kit.picture }, face.avatar, {
+            className: 'todo-face',
+            small: at === 'mark' || at === 'month',
+          })
         : html`<span class="todo-face todo-face-initial"
             ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
           >`;

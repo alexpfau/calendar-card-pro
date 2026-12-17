@@ -5,12 +5,14 @@
  */
 
 import * as AccentText from './accent-text';
+import { entryAvatar } from './avatar';
 import type { EventContentParts } from './leaves';
 import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as EventActions from '../interaction/event-actions';
+import type { AvatarData } from '../todos/avatar';
 import { getNowString } from '../translations/dayjs';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
@@ -438,7 +440,25 @@ export function withoutLaneLabel(
   presentation: EventPresentation,
   label: { readonly value: string; readonly type: Helpers.LabelType } | undefined,
   labelType: unknown,
+  avatarProfile?: string,
+  ownerId?: string,
 ): EventPresentation {
+  // A lane one profile has heads itself with its avatar, which its rows then leave out; a row of
+  // another profile in a lane it shares keeps its own (backlog item 821).
+  if (avatarProfile !== undefined && presentation.contentParts.avatar !== undefined) {
+    if (avatarProfile !== ownerId) return presentation;
+    // The header's profile goes; another profile that holds the row too keeps its face.
+    const contentParts = { ...presentation.contentParts };
+    const [next, ...rest] = contentParts.moreAvatars ?? [];
+    delete contentParts.avatar;
+    delete contentParts.avatarSize;
+    delete contentParts.moreAvatars;
+    if (next !== undefined) {
+      contentParts.avatar = next;
+      if (rest.length > 0) contentParts.moreAvatars = rest;
+    }
+    return { ...presentation, contentParts };
+  }
   const own = presentation.contentParts.entityLabel;
   if (
     label === undefined ||
@@ -447,9 +467,60 @@ export function withoutLaneLabel(
   ) {
     return presentation;
   }
+  // A lone tag is drawn through the merged labels (`resolveMergedLabels`), so it goes from there too.
+  const merged = presentation.contentParts.mergedLabels;
+  const lone =
+    merged?.length === 1 && merged[0].value === label.value && merged[0].type === label.type;
   return {
     ...presentation,
-    contentParts: { ...presentation.contentParts, entityLabel: undefined, entityLabelAlt: '' },
+    contentParts: {
+      ...presentation.contentParts,
+      entityLabel: undefined,
+      entityLabelAlt: '',
+      ...(lone && { mergedLabels: undefined }),
+    },
+  };
+}
+
+/**
+ * The avatar ahead of an event: its profile's (`rendering/avatar.ts` › `entryAvatar`), as a part
+ * to spread into the content, so a row without one carries no key at all.
+ *
+ * @param event - The event
+ * @param config - Card configuration
+ * @param language - The card's language
+ * @param hass - Home Assistant
+ * @returns `{ avatar, avatarSize }`, or nothing
+ */
+function avatarOf(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): { avatar: AvatarData; avatarSize?: string; moreAvatars?: AvatarData[] } | undefined {
+  if (event._isEmptyDay) return undefined;
+  // A row several calendars hold draws each one's profile once, its own first, as its merged
+  // labels name each calendar; each calendar's own `show_avatar` still decides.
+  const entries = [
+    event._matchedConfig,
+    ...(event._mergedFrom ?? []).map((calendar) => calendar.config),
+  ];
+  const seen = new Set<string>();
+  const drawn: Array<{ data: AvatarData; size?: string }> = [];
+  for (const entry of entries) {
+    const owner = entry?._ownerId;
+    if (owner !== undefined && seen.has(owner)) continue;
+    if (owner !== undefined) seen.add(owner);
+    const avatar = entryAvatar(entry, config, hass, language);
+    if (avatar !== undefined) drawn.push(avatar);
+    if (event._mergedFrom === undefined || event._mergedFrom.length < 2) break;
+  }
+  const [first, ...more] = drawn;
+  if (first === undefined) return undefined;
+  return {
+    avatar: first.data,
+    ...(first.size !== undefined && { avatarSize: first.size }),
+    ...(more.length > 0 && { moreAvatars: more.map((each) => each.data) }),
   };
 }
 
@@ -683,6 +754,8 @@ export function buildEventPresentation(
       ? EventUtils.resolveLabelAlt(event._entityId, config, event, hass)
       : undefined,
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
+    // Hidden with the labels: `show_labels: false` takes the whole run ahead of a title away.
+    ...(labelsShown && avatarOf(event, config, language, hass)),
     hiddenLabelNames: labelsShown ? undefined : hiddenLabelNames(event, config, hass),
     shouldShowTime,
     countdownStr,

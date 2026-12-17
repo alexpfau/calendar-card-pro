@@ -26,7 +26,7 @@ import { itemSession } from './popover';
 import { rowTemplate, whenEnded } from './row';
 import { findRow } from './row-drag';
 import type { Session } from './session';
-import { todayBlocks } from './sidebar-model';
+import { profileTotals, todayBlocks } from './sidebar-model';
 import { countText, dueDay, dueText, laidOut, relativeDay, timeText, weekdayDay } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -51,10 +51,22 @@ export const sectionRoute = (key: string): string => (key === 'coming' ? 'schedu
 export interface PeekWords {
   /** A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow. */
   sectionWord(key: string, tomorrow: boolean): string;
-  /** A header's counts: the overdue count in its ink, then the total; none for a zero. */
-  countsOf(overdue: number, count: number): unknown;
-  /** The line under a Today-mode row's title: its list, and what its heading does not say. */
-  todayMeta(model: Model, row: RowModel, key: string, tomorrow: boolean): TemplateResult;
+  /**
+   * A header's counts: the overdue count in its ink, then the total, with a "+" where it leaves out
+   * a list still loading or one that failed; none for a zero.
+   */
+  countsOf(overdue: number, count: number, partial?: boolean): unknown;
+  /**
+   * The line under a Today-mode row's title: its list, unless its source names it after the title
+   * (`named` false), and what its heading does not say.
+   */
+  todayMeta(
+    model: Model,
+    row: RowModel,
+    key: string,
+    tomorrow: boolean,
+    named?: boolean,
+  ): TemplateResult | string;
 }
 
 /**
@@ -97,16 +109,17 @@ export function peekWords(session: Session): PeekWords {
    *
    * @param overdue - Its overdue to-dos
    * @param count - Its open to-dos
+   * @param partial - Whether it leaves out a list still loading or one that failed
    * @returns The counts
    */
-  const countsOf = (overdue: number, count: number) =>
-    overdue || count
+  const countsOf = (overdue: number, count: number, partial = false) =>
+    overdue || count || partial
       ? html`<span class="todo-counts" aria-hidden="true"
           >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
             overdue && count
               ? html`<span class="todo-count-sep" aria-hidden="true">·</span>`
               : nothing
-          }${count ? html`<span class="todo-count">${count}</span>` : nothing}</span
+          }${count || partial ? html`<span class="todo-count">${partial ? `${count}+` : count}</span>` : nothing}</span
         >`
       : nothing;
 
@@ -118,9 +131,10 @@ export function peekWords(session: Session): PeekWords {
    * @param row - The row
    * @param key - Its section
    * @param tomorrow - Whether Coming Up reads Tomorrow
+   * @param named - Whether it names the list, which a source after the title does otherwise
    * @returns The line
    */
-  const todayMeta = (model: Model, row: RowModel, key: string, tomorrow: boolean) => {
+  const todayMeta = (model: Model, row: RowModel, key: string, tomorrow: boolean, named = true) => {
     const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
     const due = row.item.due;
     const clock = session.clock();
@@ -142,6 +156,7 @@ export function peekWords(session: Session): PeekWords {
     } else {
       word = html`<bdi>${laidOut(dueText(due, row.due, clock, strings()))}</bdi>`;
     }
+    if (!named) return word;
     return word
       ? html`<bdi dir="auto">${name}</bdi> · ${word}`
       : html`<bdi dir="auto">${name}</bdi>`;
@@ -158,6 +173,19 @@ export interface PeekSpec {
   readonly keys: readonly string[];
   /** The list, for a list's block. */
   readonly list?: ListModel;
+  /** The profile, for a profile's block (backlog item 821): its id, its name and its lists. */
+  readonly profile?: {
+    readonly id: string;
+    readonly name: string;
+    readonly lists: readonly string[];
+  };
+  /**
+   * The source a row names after its title, where rows of several lists share the block's queue
+   * (`profile-groups.ts` › `sourceOf`); absent where its list's name is said under its title.
+   */
+  source?(row: RowModel): unknown;
+  /** Whether that source leads with the owner's avatar, where profiles meet. */
+  readonly ownerInSource?: boolean;
   /** Whether Coming Up reads Tomorrow. */
   readonly tomorrow?: boolean;
   /**
@@ -198,7 +226,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   const { html, nothing, repeat } = kit.lit;
   const strings = () => session.strings();
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
-  const { key, keys, list, tomorrow = false } = spec;
+  const { key, keys, list, profile, tomorrow = false } = spec;
   /** The list each of its rows was last seen on, so a row whose list leaves the model is known. */
   const listOf = new Map<string, string>();
   let stopModality: (() => void) | undefined;
@@ -261,7 +289,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   const currentRows = (model: Model) => keys.map((each) => findRow(model, each));
   const route = spec.route;
   return {
-    title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
+    title: () =>
+      live()?.name ?? (list ? list.name : profile ? profile.name : sectionWord(key, tomorrow)),
     // As its header names it, in the heading ink the to-do stylesheet mixes on the panel's title
     // from `ring`: a list's from its color, Today's from the primary, Overdue's from the warning
     // color, which a theme's overdue color overrides; Coming Up in the panel's own.
@@ -282,19 +311,24 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       const language = host.language();
       const now = session.shown();
       const at = live();
-      const overdue = at ? at.overdueCount : 0;
-      const count = at
-        ? at.available
-          ? at.openCount
-          : 0
-        : key === 'overdue'
-          ? currentRows(now).filter((row) => !leftPeek(row)).length
-          : (todayBlocks(now.lists, now.now).find((each) => each.key === key)?.count ?? 0);
+      const totals = profile
+        ? profileTotals(now.lists.filter((each) => profile.lists.includes(each.id)))
+        : undefined;
+      const overdue = at ? at.overdueCount : (totals?.overdue ?? 0);
+      const count = totals
+        ? totals.count
+        : at
+          ? at.available
+            ? at.openCount
+            : 0
+          : key === 'overdue'
+            ? currentRows(now).filter((row) => !leftPeek(row)).length
+            : (todayBlocks(now.lists, now.now).find((each) => each.key === key)?.count ?? 0);
       const said = [
         countText(s.todoCount, language, count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
       ].filter(Boolean);
-      return html`${countsOf(overdue, count)}<span class="todo-visually-hidden"
+      return html`${countsOf(overdue, count, totals?.partial)}<span class="todo-visually-hidden"
           >${session.inDirection(said.join(', '))}</span
         >`;
     },
@@ -324,13 +358,13 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       const clock = session.clock();
       queueMicrotask(handOn);
       const meta = (row: RowModel) =>
-        list
+        list || profile
           ? row.item.due.kind === 'none'
             ? ''
             : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
                 >${laidOut(dueText(row.item.due, row.due, clock, strings()))}</bdi
               >`
-          : todayMeta(now, row, key, tomorrow);
+          : todayMeta(now, row, key, tomorrow, !spec.source);
       return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>
         <span hidden id="todo-peek-edit"
           >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
@@ -343,13 +377,16 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               const owner = now.lists.find((each) => each.id === row.listId)!;
               // Who it is for (backlog item 817), as the sidebar draws them.
               const people = drawsPeople(now);
+              // Under a list's or a profile's header, or naming its owner's avatar in its source, a
+              // row shows only its assignees as faces.
               const who = people
-                ? list
+                ? list || profile || spec.ownerInSource
                   ? assigneesShown(session, owner, row)
                   : whoseRow(session, now, owner, row)
                 : [];
               return rowTemplate(session, owner, row, meta(row), {
-                label: list ? undefined : session.label(owner),
+                label: list || profile || spec.source ? undefined : session.label(owner),
+                source: spec.source?.(row),
                 labelInMeta: true,
                 people: who.length ? { tokens: who, at: 'end' } : undefined,
                 press: (ev) => spec.press(ev, row),
@@ -377,7 +414,12 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       </div>`;
     },
     ...(route && {
-      route: () => (list ? route(`list:${list.id}`) : route(sectionRoute(key), key)),
+      route: () =>
+        list
+          ? route(`list:${list.id}`)
+          : profile
+            ? route(`profile:${profile.id}`)
+            : route(sectionRoute(key), key),
     }),
     closed: () => {
       stopModality?.();

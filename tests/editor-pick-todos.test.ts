@@ -406,8 +406,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.grid-container ⊃ span.todo-grid-probe-box',
         '.grid-container ⊃ span.todo-grid-probe-gap',
         // A list's chip is its profile's (backlog item 821), its face's letter included.
-        '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-initial',
         '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
+        '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-letters',
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
@@ -465,6 +465,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-rail-row[data-at^="list:"] ⊃ span.todo-list-name.todo-list-heading',
         '.todo-row[data-key] ⊃ bdi',
         '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
+        // The list a row of several lists names after its title (backlog item 821): the row.
+        '.todo-row[data-key] ⊃ bdi.todo-source-name',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
         // On All's list cards, its notes' first lines, and the notes whole for a screen reader
@@ -494,6 +496,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
+        // The sources the sidebar's unseen probes measure, which no pointer meets (backlog item 821).
+        '.todo-sidebar ⊃ bdi.todo-source-name',
         '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
         '.todo-sidebar ⊃ span',
@@ -661,39 +665,42 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(errands.classList.contains('todo-list')).toBe(false);
     expect(partOn(pathOf(errands), mixed)!.target).toEqual({ profile: true });
     expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('profile:errands');
-    await press(mixed, '[data-person="profile:chores"] ~ .legend-menu-disclose');
-    // The row heading Chores' split is the profile's, as its chip is.
-    const head = mixed.shadowRoot!.querySelector('.legend-menu-row[data-person="profile:chores"]')!;
-    expect(partOn(pathOf(head), mixed)!.target).toEqual({ profile: true });
-    expect(await pageOf(beside, partOn(pathOf(head), mixed)!)).toBe('profile:chores');
+    // A profile holding one list alone is drawn as that list's row, which opens the list.
     const [chores] = rows(mixed, CHORES);
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
 
     // Named in both places, Chores is a list, as the card reads it: the upgrade drops its
-    // calendar entry, and the filter offers it once, as its own profile, whose row opens the
-    // profile as every profile's does, and whose list's row in its split opens the list.
+    // calendar entry, and the filter offers it once, its profile holding that list alone drawn as
+    // the list, whose row opens the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
     const named = [...twice.shadowRoot!.querySelectorAll('.legend-menu-row')].filter(
       (each) => each.textContent?.trim() === 'Chores',
     );
     expect(named).toHaveLength(1);
-    expect(named[0].getAttribute('data-person')).toBe('profile:chores');
-    await press(twice, '[data-person="profile:chores"] ~ .legend-menu-disclose');
-    const [list] = rows(twice, CHORES);
-    expect(await pageOf(both, partOn(pathOf(list), twice)!)).toBe('todo_list:0');
+    expect(named[0].getAttribute('data-calendar')).toBe(CHORES);
+    expect(await pageOf(both, partOn(pathOf(named[0]), twice)!)).toBe('todo_list:0');
 
-    // Only, beside the chips of a card with lists and more than one profile, and its words: the
-    // filter's, which `editor-pick-map.test.ts` cannot draw on its card of calendars alone.
-    const onlyAt = { ...beside, toolbar: { show: true, legend: 'chips' } };
-    const withOnly = await mount(onlyAt, at);
-    const only = withOnly.shadowRoot!.querySelector('.legend-only-control');
-    expect(only).not.toBeNull();
-    for (const each of [only!, ...only!.querySelectorAll('.legend-only-word, svg')]) {
-      expect(partOn(pathOf(each), withOnly)!.target).toEqual(filter);
-    }
-    expect(await pageOf(onlyAt, partOn(pathOf(only!), withOnly)!)).toBe('card_header');
+    // A profile holding a calendar and a list has a split, whose heading row is the profile's, as
+    // its chip is, and whose list's row is the list's.
+    const split = {
+      config_version: 7,
+      profiles: [
+        { id: 'anna', calendars: [ANNA] },
+        { id: 'home', name: 'Home', calendars: [ERRANDS], todo_lists: [CHORES] },
+      ],
+      toolbar: { show: true, legend: 'menu' },
+    };
+    const grouped = await mount(split, at);
+    const head = grouped.shadowRoot!.querySelector('.legend-menu-row[data-person="profile:home"]')!;
+    expect(head).not.toBeNull();
+    expect(partOn(pathOf(head), grouped)!.target).toEqual({ profile: true });
+    expect(await pageOf(split, partOn(pathOf(head), grouped)!)).toBe('profile:home');
+    await press(grouped, '[data-person="profile:home"] ~ .legend-menu-disclose');
+    const [inSplit] = rows(grouped, CHORES);
+    expect(inSplit.classList.contains('todo-list')).toBe(true);
+    expect(await pageOf(split, partOn(pathOf(inSplit), grouped)!)).toBe('todo_list:0');
   });
 
   it('opens no layout’s page on a card of lists alone, its frame on the heading with Card Height', async () => {

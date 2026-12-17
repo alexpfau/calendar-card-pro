@@ -31,7 +31,6 @@ import {
 import { buildConfig } from './fixtures';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
 import { LEGEND_CHANGED_EVENT } from '../src/rendering/legend';
@@ -69,11 +68,6 @@ const NOW = new Date(Date.UTC(2026, 5, 17, 10, 0));
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const FAMILY = 'calendar.family';
-
-/** The filter's key for each calendar's profile, named for the calendar's object id. */
-const ANNA_KEY = 'profile:anna';
-const BEN_KEY = 'profile:ben';
-const FAMILY_KEY = 'profile:family';
 
 /** What each calendar holds. Team lunch is in Anna's and Ben's alike: one event, twice. */
 const HELD: Record<string, Types.CalendarEventData[]> = {
@@ -219,14 +213,6 @@ function configFor(overrides: Partial<Types.Config> = {}): Types.Config {
 }
 
 /**
- * The fingerprint a card keys its device's choices by: its configuration's profile shape's. A
- * choice written under the configuration as given is carried over to it on the first load.
- */
-function profileFingerprint(config: Types.Config = configFor()): string {
-  return configFingerprint(migrate(config as unknown as Record<string, unknown>).config);
-}
-
-/**
  * Let the load, and the renders after it, finish. Several rounds, because a load commits on
  * one turn and the card renders the commit on the next.
  */
@@ -291,8 +277,44 @@ function chips(card: CardUnderTest): HTMLButtonElement[] {
   return Array.from(root(card).querySelectorAll<HTMLButtonElement>('.legend-chip'));
 }
 
+/**
+ * The key a calendar's chip is drawn and hidden under (backlog item 821): a calendar written alone
+ * is a profile of its own, keyed by its object id, as the upgrade names it; any other key as it is.
+ *
+ * @param id - A calendar's entity id, or a key
+ * @returns Its chip's key
+ */
+function key(id: string): string {
+  return id.startsWith('calendar.') ? `profile:${id.slice('calendar.'.length)}` : id;
+}
+
+/**
+ * A chip's key read back as the calendar it is, for a calendar written alone. A calendar's own id
+ * is never a key, so meeting one fails: the chips, the menu, device memory and announcements all
+ * key a calendar by its profile.
+ *
+ * @param id - A chip's key
+ * @returns The calendar's entity id, or the key as it is
+ */
+function unkey(id: string | undefined): string | undefined {
+  if (id?.startsWith('calendar.')) throw new Error(`${id} is keyed as a calendar, not a profile`);
+  return id?.startsWith('profile:') ? `calendar.${id.slice('profile:'.length)}` : id;
+}
+
+/**
+ * The calendars a card hides on this device, as it remembers them: under the configuration it
+ * reads, which an older card's is through its upgrade, read back as calendars.
+ *
+ * @param card - The card
+ * @returns Entity ids
+ */
+function remembered(card: CardUnderTest): Array<string | undefined> {
+  const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
+  return readHiddenCalendars(fingerprint).map(unkey);
+}
+
 function chip(card: CardUnderTest, id: string): HTMLButtonElement {
-  return root(card).querySelector<HTMLButtonElement>(`.legend-chip[data-calendar="${id}"]`)!;
+  return root(card).querySelector<HTMLButtonElement>(`.legend-chip[data-calendar="${key(id)}"]`)!;
 }
 
 /** Each chip as drawn: its name, whether it is pressed, and its color. */
@@ -606,10 +628,10 @@ describe('the calendar legend', () => {
       'Home',
     ]);
     // Still one chip per calendar, keyed by its id, however it is named.
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([
-      ANNA_KEY,
-      BEN_KEY,
-      FAMILY_KEY,
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([
+      ANNA,
+      BEN,
+      FAMILY,
     ]);
   });
 
@@ -676,7 +698,7 @@ describe('the calendar legend', () => {
     const requests = callApi.mock.calls.length;
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
 
-    await press(card, BEN_KEY);
+    await press(card, BEN);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Team lunch']);
     expect(describeChips(card).map(({ pressed, hidden }) => [pressed, hidden])).toEqual([
       ['true', false],
@@ -684,7 +706,7 @@ describe('the calendar legend', () => {
       ['true', false],
     ]);
 
-    await press(card, BEN_KEY);
+    await press(card, BEN);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
     expect(callApi.mock.calls.length).toBe(requests);
   });
@@ -694,8 +716,8 @@ describe('the calendar legend', () => {
     const fired: Event[] = [];
     card.addEventListener('hass-action', (ev) => fired.push(ev));
 
-    tapWithPointer(chip(card, BEN_KEY));
-    chip(card, BEN_KEY).click();
+    tapWithPointer(chip(card, BEN));
+    chip(card, BEN).click();
     tapWithPointer(root(card).querySelector('.toolbar-legend')!);
     root(card)
       .querySelector('.toolbar-legend')!
@@ -779,7 +801,7 @@ describe('a hidden calendar', () => {
     expect(lunch()[0]._entityId).toBe(ANNA);
     expect(lunch()[0]._mergedFrom).toHaveLength(2);
 
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
 
     expect(lunch()).toHaveLength(1);
     expect(lunch()[0]._entityId).toBe(BEN);
@@ -803,7 +825,7 @@ describe('a hidden calendar', () => {
     };
 
     expect(permissions()).toEqual({ canEdit: false, canDelete: false });
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
     expect(permissions().canDelete).toBe(true);
   });
 
@@ -811,7 +833,7 @@ describe('a hidden calendar', () => {
     const card = await mount({ compact_events_to_show: 2 });
     expect(titles(card)).toEqual(['Recycling', 'Dentist']);
 
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
     expect(titles(card)).toEqual(['Recycling', 'Football']);
   });
 
@@ -821,8 +843,8 @@ describe('a hidden calendar', () => {
     expect(text()).toContain('Football');
     expect(text()).toContain('Recycling');
 
-    await press(card, BEN_KEY);
-    await press(card, FAMILY_KEY);
+    await press(card, BEN);
+    await press(card, FAMILY);
 
     expect(text()).not.toContain('Football');
     expect(text()).not.toContain('Recycling');
@@ -832,7 +854,7 @@ describe('a hidden calendar', () => {
   it('keeps the card and its chips while hide_when_empty would hide it', async () => {
     const card = await mount({ hide_when_empty: true });
 
-    for (const id of [ANNA_KEY, BEN_KEY, FAMILY_KEY]) await press(card, id);
+    for (const id of [ANNA, BEN, FAMILY]) await press(card, id);
 
     // Only the empty day's placeholder is left.
     expect(titles(card)).toEqual(['✓ No events']);
@@ -856,7 +878,7 @@ describe('a hidden calendar', () => {
 
     expect(titles(card)).toContain('Football');
     expect(describeChips(card).every(({ pressed }) => pressed === 'true')).toBe(true);
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
     expect(titles(card)).toContain('Dentist');
     expect(readHiddenCalendars(configFingerprint(configFor()))).toEqual([BEN]);
 
@@ -866,7 +888,7 @@ describe('a hidden calendar', () => {
     await settle(card);
     expect(card.events).toBe(events);
     expect(titles(card)).not.toContain('Football');
-    expect(chip(card, BEN_KEY).getAttribute('aria-pressed')).toBe('false');
+    expect(chip(card, BEN).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('fetches nothing, and keeps a page that is still loading dimmed', async () => {
@@ -883,7 +905,7 @@ describe('a hidden calendar', () => {
     const requests = callApi.mock.calls.length;
     expect(root(card).querySelector('.content-container')!.classList).toContain('page-pending');
 
-    await press(card, BEN_KEY);
+    await press(card, BEN);
 
     expect(callApi.mock.calls.length).toBe(requests);
     expect(root(card).querySelector('.content-container')!.classList).toContain('page-pending');
@@ -897,13 +919,13 @@ describe('a hidden calendar', () => {
 describe('the hidden calendars a device remembers', () => {
   it('survive a reload of the same configuration, and not an edit', async () => {
     const first = await mount();
-    await press(first, BEN_KEY);
-    expect(readHiddenCalendars(profileFingerprint())).toEqual([BEN_KEY]);
+    await press(first, BEN);
+    expect(remembered(first)).toEqual([BEN]);
 
     document.body.innerHTML = '';
     const reloaded = await mount();
     expect(titles(reloaded)).not.toContain('Football');
-    expect(chip(reloaded, BEN_KEY).getAttribute('aria-pressed')).toBe('false');
+    expect(chip(reloaded, BEN).getAttribute('aria-pressed')).toBe('false');
 
     document.body.innerHTML = '';
     const edited = await mount({ title: 'Family' });
@@ -912,16 +934,17 @@ describe('the hidden calendars a device remembers', () => {
 
   it('are remembered without a view switcher, and beside a view the switcher chose', async () => {
     writeViewChoice(configFingerprint(configFor()), 'grid');
-    const fingerprint = profileFingerprint();
     const card = await mount();
+    // The view choice moves to the configuration the card reads, through its upgrade.
+    const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
 
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
 
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([ANNA_KEY]);
-    await press(card, ANNA_KEY);
+    expect(remembered(card)).toEqual([ANNA]);
+    await press(card, ANNA);
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(remembered(card)).toEqual([]);
   });
 
   it('leave out any calendar the configuration no longer shows', async () => {
@@ -941,22 +964,22 @@ describe('the hidden calendars a device remembers', () => {
     const first = await mount();
     const second = await mount();
 
-    await press(first, BEN_KEY);
-    expect(chip(second, BEN_KEY).getAttribute('aria-pressed')).toBe('false');
+    await press(first, BEN);
+    expect(chip(second, BEN).getAttribute('aria-pressed')).toBe('false');
     expect(titles(second)).not.toContain('Football');
 
-    await press(second, ANNA_KEY);
-    expect(readHiddenCalendars(profileFingerprint())).toEqual([BEN_KEY, ANNA_KEY]);
-    expect(chip(first, ANNA_KEY).getAttribute('aria-pressed')).toBe('false');
+    await press(second, ANNA);
+    expect(remembered(second)).toEqual([BEN, ANNA]);
+    expect(chip(first, ANNA).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('are not taken up from a card with another configuration', async () => {
     const first = await mount();
     const other = await mount({ title: 'Family' });
 
-    await press(first, BEN_KEY);
+    await press(first, BEN);
 
-    expect(chip(other, BEN_KEY).getAttribute('aria-pressed')).toBe('true');
+    expect(chip(other, BEN).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('are not read for a card without the legend', async () => {
@@ -991,25 +1014,25 @@ describe('a calendar left out of the legend', () => {
   };
 
   const menuRows = (card: CardUnderTest) =>
-    Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map(
-      (row) => row.dataset.calendar,
+    Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map((row) =>
+      unkey(row.dataset.calendar),
     );
 
   it('has no chip, and its events show as before', async () => {
     const card = await mount(BEN_OUT);
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA_KEY, FAMILY_KEY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([ANNA, FAMILY]);
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
 
     // The control: the calendars still listed still hide.
-    await press(card, ANNA_KEY);
+    await press(card, ANNA);
     expect(titles(card)).toEqual(['Recycling', 'Football', 'Team lunch']);
   });
 
   it('has no row in the menu', async () => {
     const card = await mount({ ...BEN_OUT, toolbar: { ...LEGEND_ONLY, legend: 'menu' } });
 
-    expect(menuRows(card)).toEqual([ANNA_KEY, FAMILY_KEY]);
+    expect(menuRows(card)).toEqual([ANNA, FAMILY]);
   });
 
   it('is left out, or kept, by the first block of the calendar that says which', async () => {
@@ -1025,24 +1048,30 @@ describe('a calendar left out of the legend', () => {
       ],
     });
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([BEN_KEY, FAMILY_KEY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([BEN, FAMILY]);
   });
 
   it('shows its events where a device still remembers it as hidden', async () => {
     // Remembered from before it was left out, or announced by another card: a calendar with no
     // chip has no way back, so nothing may hide it. Anna, still listed, stays hidden.
     const config = configFor({ ...BEN_OUT, toolbar: { ...LEGEND_ONLY, legend: 'menu' } });
-    writeHiddenCalendars(configFingerprint(config), [BEN, ANNA]);
-    const fingerprint = profileFingerprint(config);
+    const fingerprint = configFingerprint(config);
+    writeHiddenCalendars(fingerprint, [BEN, ANNA]);
     const card = await mount({}, { config });
 
     expect(titles(card)).toEqual(['Recycling', 'Football', 'Team lunch']);
-    expect(menuRows(card)).toEqual([ANNA_KEY, FAMILY_KEY]);
+    expect(menuRows(card)).toEqual([ANNA, FAMILY]);
     expect(legendButton(card)!.classList).toContain('filtered');
 
     window.dispatchEvent(
       new CustomEvent(LEGEND_CHANGED_EVENT, {
-        detail: { fingerprint, hidden: [BEN_KEY], stored: true, source: {} },
+        // The card's own key for the migrated configuration, and Ben's profile key.
+        detail: {
+          fingerprint: (card as unknown as { _configFingerprint: string })._configFingerprint,
+          hidden: [key(BEN)],
+          stored: true,
+          source: {},
+        },
       }),
     );
     await settle(card);
@@ -1055,7 +1084,7 @@ describe('a calendar left out of the legend', () => {
   it('is left out while the card is being edited too', async () => {
     const card = await mount(BEN_OUT, { flag: 'preview' });
 
-    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA_KEY, FAMILY_KEY]);
+    expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([ANNA, FAMILY]);
   });
 
   it.each(['chips', 'menu'] as const)(
@@ -1332,8 +1361,8 @@ describe('chips too wide for the heading row', () => {
     });
     const card = await mount({ title: 'Family' });
 
-    expect(chip(card, BEN_KEY).getAttribute('title')).toBe('Ben');
-    expect(chip(card, ANNA_KEY).hasAttribute('title')).toBe(false);
+    expect(chip(card, BEN).getAttribute('title')).toBe('Ben');
+    expect(chip(card, ANNA).hasAttribute('title')).toBe(false);
   });
 
   it('fold on a card narrowed below them a frame after the resize', async () => {
@@ -1363,7 +1392,7 @@ describe('chips too wide for the heading row', () => {
     await settle(card);
 
     expect(legendButton(card)).toBeNull();
-    expect(chip(card, BEN_KEY).querySelector('.legend-chip-label')!.textContent!.trim()).toBe(
+    expect(chip(card, BEN).querySelector('.legend-chip-label')!.textContent!.trim()).toBe(
       'Benjamin',
     );
   });
@@ -1562,7 +1591,13 @@ describe('the chips of a card with people, at tablet width', () => {
       ...PEOPLE,
       { id: 'cafe', kind: 'shared', name: 'Café', label: 'mdi:coffee-maker', color: '#8d6e63' },
     ],
-    entities: [{ entity: FAMILY, name: 'Shifts & Bookings', accent_color: '#ffb300' }],
+    // A profile holding nothing draws no chip, so each person holds a calendar.
+    entities: [
+      { entity: ANNA, belongs_to: 'maya' },
+      { entity: BEN, belongs_to: 'ben' },
+      { entity: LEO, belongs_to: 'leo' },
+      { entity: FAMILY, name: 'Shifts & Bookings', accent_color: '#ffb300' },
+    ],
     todo_lists: [{ entity: 'todo.cafe', name: 'Café', belongs_to: 'cafe' }],
   };
 
@@ -1602,19 +1637,7 @@ describe('the chips of a card with people, at tablet width', () => {
       laneMargin: -4,
       only: 79,
     });
-    // Both lists keep notes (bit 64), so they take assignees, and the people who hold nothing
-    // have chips for them.
-    const lists = Object.fromEntries(
-      ['todo.cafe', 'todo.household'].map((id) => [
-        id,
-        { entity_id: id, state: '0', attributes: { supported_features: 64 } },
-      ]),
-    );
-    const base = hass();
-    return mount(
-      { title: 'Café & Shop', toolbar: TOOLBAR, ...config },
-      { hass: { ...base, states: { ...(base.states as object), ...lists } } },
-    );
+    return mount({ title: 'Café & Shop', toolbar: TOOLBAR, ...config });
   }
 
   const lane = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.toolbar-legend');
@@ -1623,13 +1646,14 @@ describe('the chips of a card with people, at tablet width', () => {
     ['a café’s', CAFE, 5],
     ['a family’s', FAMILY_OF_MANY, 5],
   ] as const) {
-    it(`scroll in a strip on ${shape} card, Only's control before them`, async () => {
+    it(`scroll in a strip on ${shape} card, the filter's button beside them`, async () => {
       const card = await mountAt(config);
 
       // Charging the strip both fades as well asked for 237px of its 219px, and drew no chips.
       expect(lane(card)!.className).toBe('toolbar-legend scrolls');
       expect(chips(card)).toHaveLength(count);
-      expect(headingRow(card).querySelector(':scope > .legend-only-control')).not.toBeNull();
+      // Only is chosen in the filter's menu, never from the strip (RD3 §8).
+      expect(headingRow(card).querySelector('.legend-only-control')).toBeNull();
       expect(legendButton(card)).not.toBeNull();
     });
   }
@@ -1664,7 +1688,7 @@ describe("the menu the legend's button opens", () => {
     root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
   const row = (card: CardUnderTest, id: string) =>
     root(card).querySelector<HTMLInputElement>(
-      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
     )!;
 
   async function open(card: CardUnderTest): Promise<void> {
@@ -1717,13 +1741,13 @@ describe("the menu the legend's button opens", () => {
     await open(card);
 
     const rows = Array.from(root(card).querySelectorAll('.legend-menu-row')).map((element) => [
-      (element as HTMLElement).dataset.calendar,
+      unkey((element as HTMLElement).dataset.calendar),
       element.textContent!.trim(),
     ]);
     expect(rows).toEqual([
-      [ANNA_KEY, 'Anna at work'],
-      [BEN_KEY, 'Ben'],
-      [FAMILY_KEY, 'Home'],
+      [ANNA, 'Anna at work'],
+      [BEN, 'Ben'],
+      [FAMILY, 'Home'],
     ]);
   });
 
@@ -1732,11 +1756,11 @@ describe("the menu the legend's button opens", () => {
     await open(card);
     const node = dialog(card);
 
-    row(card, BEN_KEY).click();
+    row(card, BEN).click();
     await settle(card);
 
     expect(titles(card)).not.toContain('Football');
-    expect(row(card, BEN_KEY).checked).toBe(false);
+    expect(row(card, BEN).checked).toBe(false);
     expect(dialog(card)).toBe(node);
     expect(node.open).toBe(true);
     expect(button(card).classList).toContain('filtered');
@@ -1995,7 +2019,7 @@ describe("the menu the legend's button opens", () => {
     expect(card.hidden).toBe(false);
     await open(card);
 
-    row(card, BEN_KEY).click();
+    row(card, BEN).click();
     await settle(card);
 
     expect(card.hidden).toBe(true);
@@ -2339,7 +2363,7 @@ describe("the menu's Show all and Hide all", () => {
     root(card).querySelector<HTMLButtonElement>(`.legend-menu-action[data-action="${which}"]`)!;
   const check = (card: CardUnderTest, id: string) =>
     root(card).querySelector<HTMLInputElement>(
-      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
     )!;
 
   /** Each button as drawn: its words, and whether it is on offer. */
@@ -2357,7 +2381,7 @@ describe("the menu's Show all and Hide all", () => {
   /** Each calendar's row, by id, and whether its box is ticked. */
   function rows(card: CardUnderTest): Array<[string, boolean]> {
     return Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map((row) => [
-      row.dataset.calendar!,
+      unkey(row.dataset.calendar)!,
       row.querySelector<HTMLInputElement>('.legend-menu-check')!.checked,
     ]);
   }
@@ -2375,7 +2399,10 @@ describe("the menu's Show all and Hide all", () => {
   /** Every change the card announces to the others on the page, from now on. */
   function recordAnnouncements(): Array<{ hidden: ReadonlyArray<string> }> {
     const heard: Array<{ hidden: ReadonlyArray<string> }> = [];
-    const listener = (ev: Event) => heard.push((ev as CustomEvent).detail);
+    const listener = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail as { hidden: ReadonlyArray<string> };
+      heard.push({ ...detail, hidden: detail.hidden.map((id) => unkey(id)!) });
+    };
     window.addEventListener(LEGEND_CHANGED_EVENT, listener);
     onTestFinished(() => window.removeEventListener(LEGEND_CHANGED_EVENT, listener));
     return heard;
@@ -2423,15 +2450,13 @@ describe("the menu's Show all and Hide all", () => {
 
     expect(titles(card)).toEqual(EMPTIED);
     expect(rows(card)).toEqual([
-      [ANNA_KEY, false],
-      [BEN_KEY, false],
-      [FAMILY_KEY, false],
+      [ANNA, false],
+      [BEN, false],
+      [FAMILY, false],
     ]);
     expect(callApi.mock.calls.length).toBe(requests);
-    expect(
-      readHiddenCalendars(profileFingerprint(configFor({ title: 'Family', toolbar: MENU }))),
-    ).toEqual([ANNA_KEY, BEN_KEY, FAMILY_KEY]);
-    expect(heard.map(({ hidden }) => hidden)).toEqual([[ANNA_KEY, BEN_KEY, FAMILY_KEY]]);
+    expect(remembered(card)).toEqual([ANNA, BEN, FAMILY]);
+    expect(heard.map(({ hidden }) => hidden)).toEqual([[ANNA, BEN, FAMILY]]);
     expect(dialog(card)).toBe(node);
     expect(node.open).toBe(true);
     expect(legendButton(card)!.classList).toContain('filtered');
@@ -2439,9 +2464,8 @@ describe("the menu's Show all and Hide all", () => {
   });
 
   it('show every calendar again with Show all, and remember that too', async () => {
-    const config = configFor({ title: 'Family', toolbar: MENU });
-    writeHiddenCalendars(configFingerprint(config), [BEN, FAMILY]);
-    const fingerprint = profileFingerprint(config);
+    const fingerprint = configFingerprint(configFor({ title: 'Family', toolbar: MENU }));
+    writeHiddenCalendars(fingerprint, [BEN, FAMILY]);
     const card = await mountMenu();
     await open(card);
     expect(titles(card)).toEqual(['Dentist', 'Team lunch']);
@@ -2453,7 +2477,7 @@ describe("the menu's Show all and Hide all", () => {
     expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch']);
     expect(rows(card).every(([, checked]) => checked)).toBe(true);
     expect(callApi.mock.calls.length).toBe(requests);
-    expect(readHiddenCalendars(fingerprint)).toEqual([]);
+    expect(remembered(card)).toEqual([]);
     expect(heard.map(({ hidden }) => hidden)).toEqual([[]]);
     expect(dialog(card).open).toBe(true);
     expect(legendButton(card)!.classList).not.toContain('filtered');
@@ -2466,14 +2490,14 @@ describe("the menu's Show all and Hide all", () => {
     await open(card);
 
     await pressAction(card, 'hide-all');
-    check(card, BEN_KEY).click();
+    check(card, BEN).click();
     await settle(card);
 
     expect(titles(card)).toEqual(['Football', 'Team lunch']);
     expect(rows(card)).toEqual([
-      [ANNA_KEY, false],
-      [BEN_KEY, true],
-      [FAMILY_KEY, false],
+      [ANNA, false],
+      [BEN, true],
+      [FAMILY, false],
     ]);
     // With one calendar shown, both buttons are on offer again.
     expect(describeActions(card).map(({ unavailable }) => unavailable)).toEqual([false, false]);
@@ -2499,14 +2523,10 @@ describe("the menu's Show all and Hide all", () => {
     // Ben's events stay; Hide all is spent once every calendar the menu lists is hidden.
     expect(titles(card)).toEqual(['Football', 'Team lunch']);
     expect(rows(card)).toEqual([
-      [ANNA_KEY, false],
-      [FAMILY_KEY, false],
+      [ANNA, false],
+      [FAMILY, false],
     ]);
-    expect(
-      readHiddenCalendars(
-        profileFingerprint(configFor({ title: 'Family', toolbar: MENU, ...BEN_OUT })),
-      ),
-    ).toEqual([ANNA_KEY, FAMILY_KEY]);
+    expect(remembered(card)).toEqual([ANNA, FAMILY]);
     expect(describeActions(card).map(({ unavailable }) => unavailable)).toEqual([false, true]);
 
     await pressAction(card, 'show-all');
@@ -2544,7 +2564,7 @@ describe("the menu's Show all and Hide all", () => {
     await pressAction(card, 'hide-all');
     expect(autofocused(card)).toEqual(['show-all']);
 
-    check(card, BEN_KEY).click();
+    check(card, BEN).click();
     await settle(card);
     expect(autofocused(card)).toEqual(['show-all']);
   });
@@ -2615,16 +2635,12 @@ describe("the menu's Show all and Hide all", () => {
     it('are never among the chips themselves', async () => {
       const card = await mount({ title: 'Family', toolbar: CHIPS });
 
-      expect(chips(card).map((button) => button.dataset.calendar)).toEqual([
-        ANNA_KEY,
-        BEN_KEY,
-        FAMILY_KEY,
+      expect(chips(card).map((button) => unkey(button.dataset.calendar))).toEqual([
+        ANNA,
+        BEN,
+        FAMILY,
       ]);
-      // Only's own picker has a Show all of its own, which is not the filter's.
-      const actions = Array.from(root(card).querySelectorAll('.legend-menu-action')).filter(
-        (button) => !button.closest('.legend-only-control'),
-      );
-      expect(actions).toEqual([]);
+      expect(root(card).querySelector('.legend-menu-action')).toBeNull();
       expect(root(card).querySelector('.legend-menu-actions')).toBeNull();
       expect(root(card).querySelector('.toolbar-legend')!.textContent).not.toMatch(
         /Show all|Hide all/,

@@ -332,9 +332,9 @@ describe('Pick From Preview part map', () => {
       '.legend-button ⊃ svg.toolbar-button-icon',
       // Every chip is a profile's, which opens the profile (backlog item 821), its face, the
       // profile's emoji or icon, included: the chip, never the labels' page.
-      '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.label-icon',
-      '.legend-chip[data-calendar^="profile:"] ⊃ span.calendar-label.label-emoji',
+      '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
       '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
+      '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
       // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',

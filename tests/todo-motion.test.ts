@@ -831,14 +831,19 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="all"]');
     const header = $(card, '.todo-board-card .todo-card-head')!;
-    expect(header.querySelector('img.label-image')).not.toBeNull();
+    expect(header.querySelector('img.label-image, img.ccp-avatar-img')).not.toBeNull();
     expectArrival($(card, '.todo-pane'));
     expect(played[0].target.contains(header)).toBe(true);
     expect($(card, '[data-motion], [data-switch-exit]')).toBeNull();
 
     played.length = 0;
     await press(card, '.todo-board-card .todo-route');
-    expect($(card, '.todo-pane-title img.label-image')?.getAttribute('decoding')).toBe('sync');
+    expect(
+      $(
+        card,
+        '.todo-pane-title img.label-image, .todo-pane-title img.ccp-avatar-img',
+      )?.getAttribute('decoding'),
+    ).toBe('sync');
     expectArrival($(card, '.todo-pane'));
     played.length = 0;
     await press(card, '.todo-rail [data-at="completed"]');

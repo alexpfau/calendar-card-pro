@@ -24,7 +24,7 @@
       "color": "#3f51b5"
     },
     {
-      "id": "profile:ben_2",
+      "id": "todo.ben",
       "label": "Ben",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
     },
@@ -43,13 +43,8 @@
     {
       "entity": "calendar.ben",
       "accent": "#3f51b5",
-      "marks": [
-        [
-          "/api/image/person.ben.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png #3f51b5",
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -60,18 +55,15 @@
       "id": "todo.ben_school",
       "name": "School",
       "color": "#3f51b5",
-      "label": {
-        "members": {
-          "label": "person.ben"
-        },
-        "entity": "calendar.ben"
-      }
+      "label": null,
+      "avatar": "picture /api/image/person.ben.png #3f51b5"
     },
     {
       "id": "todo.ben",
       "name": "Ben",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
-      "label": null
+      "label": null,
+      "avatar": null
     }
   ]
 }

@@ -166,7 +166,8 @@ describe('a list under visibility conditions (671)', () => {
 
     await signIn(card, at, 'u-ben');
     expect(board(card)).toEqual(['Chores', 'Shopping']);
-    expect(menuRows(card)).toEqual(['profile:anna', 'profile:chores', 'profile:shopping']);
+    // A profile holding one list alone is drawn in the menu as that list, by the list's id.
+    expect(menuRows(card)).toEqual(['profile:anna', CHORES, SHOPPING]);
   });
 
   it('follows the conditions of the calendar it belongs to, which its own replace', async () => {

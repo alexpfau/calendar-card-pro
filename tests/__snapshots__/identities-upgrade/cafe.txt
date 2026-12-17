@@ -17,7 +17,22 @@
       "state": "true"
     }
   ],
-  "menu": [],
+  "menu": [
+    {
+      "id": "profile:cafe_shifts",
+      "label": "Shifts",
+      "color": "#6d4c41"
+    },
+    {
+      "id": "todo.cafe",
+      "label": "Café",
+      "color": "#6d4c41"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
   "filter": [
     "profile:cafe_shifts",
     "todo.cafe"
@@ -34,6 +49,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "profile:cafe_shifts",
       "size": null,
       "scale": null
@@ -49,7 +65,8 @@
           "label": "mdi:clipboard-check"
         },
         "entity": "todo.cafe"
-      }
+      },
+      "avatar": null
     }
   ]
 }

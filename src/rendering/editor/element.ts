@@ -182,7 +182,7 @@ import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
-import { placeholderAvatar } from '../../rendering/avatar-placeholder';
+import { resolveAvatar } from '../../rendering/avatar-shape';
 import { avatarStyles, initialsOf } from '../../todos/avatar';
 import { linkedColor } from '../../todos/colors';
 import * as TodoConfig from '../../todos/config';
@@ -10081,7 +10081,21 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _profileAvatar(profile: Types.Profile): TemplateResult {
     const name = this._profileName(profile);
-    const data = placeholderAvatar(profile, name, this.hass ?? undefined, this._ctx.language);
+    // As the card resolves it (`rendering/avatar-shape.ts`), its color as written: the card's
+    // color resolution reads its event code, which the editor's bundle leaves out.
+    const first = profile.calendars[0] ?? profile.lists[0];
+    const color = profile.color;
+    const data = resolveAvatar(
+      {
+        name,
+        ...(profile.person !== undefined && { person: profile.person }),
+        ...(color !== undefined && { color }),
+        ...(profile.avatar !== undefined && { avatar: profile.avatar }),
+        ...(first !== undefined && { iconSource: first }),
+      },
+      this.hass ?? undefined,
+      this._ctx.language,
+    );
     return ProfilesView.avatar(data, initialsOf(name, this._ctx.language));
   }
 

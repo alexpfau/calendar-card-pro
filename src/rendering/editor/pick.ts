@@ -80,14 +80,13 @@ export function fullSizeTarget(target: PickTarget): PickTarget {
  * the card's size, and anywhere else on the card Card & Header.
  */
 export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  // A profile's chip and its row in the filter's menu, a face on either included, whose emoji or
-  // icon would otherwise open the labels below: the profile's page, before a calendar's.
+  // A profile's chip and its row in the filter's menu, its face included: the profile's page,
+  // before a calendar's.
   [
-    '.legend-chip[data-calendar^="profile:"], .legend-menu-row[data-calendar^="profile:"], ' +
-      '[data-calendar^="profile:"] .calendar-label, [data-calendar^="profile:"] .label-icon',
+    '.legend-chip[data-calendar^="profile:"], .legend-menu-row[data-calendar^="profile:"]',
     { profile: true },
   ],
-  ['.legend-chip, .legend-chip .calendar-label, .legend-chip .label-icon', { calendar: true }],
+  ['.legend-chip', { calendar: true }],
   ['.custom-button', { page: 'card_header', heading: 'toolbar.buttons.heading' }],
   ['.card-header', { page: 'card_header', heading: 'heading.general' }],
   // The switcher opens Layouts in Switcher, under the Controls that hold its on and off, in
@@ -296,12 +295,6 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // A profile's own row heading its split in the filter's menu, named by `data-person`: the
   // profile's page, as its chip's.
   ['.legend-menu-row[data-person^="profile:"]', { profile: true }],
-  // Only beside the chips, which a card offers only with lists: the Calendar Filter chip, as the
-  // rest of the filter.
-  [
-    '.legend-only-control',
-    { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.legend' },
-  ],
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],

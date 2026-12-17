@@ -11,11 +11,14 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
+import { drawAvatar, profileAvatar } from './avatar';
 import * as Leaves from './leaves';
 import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import type { AvatarData } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
+import { laneIsOnly, laneOwners } from '../todos/lane-owners';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
@@ -49,6 +52,16 @@ export interface LaneHead {
 
   /** The accent color of the lane's first entry, which rings its label. */
   readonly accent: string;
+
+  /**
+   * The avatar of the profile the lane is keyed by, which the header draws in place of a label,
+   * and, where the lane holds that profile alone, its id, whose rows then leave their avatar to the
+   * header (backlog item 821). Absent for a lane named by text.
+   */
+  readonly avatar?: { readonly data: AvatarData; readonly profile?: string };
+
+  /** A lane named by text that profiles' calendars or lists share: its header draws its name alone. */
+  readonly bare?: boolean;
 }
 
 /**
@@ -80,6 +93,81 @@ function identityLaneName(
 }
 
 /**
+ * Whether a profile draws its avatar ahead of none of its calendars and lists, every one of them
+ * writing `show_avatar: false`, as an older card's migrate does for each that drew none
+ * (`config/migrate.ts`). Its lane's header then keeps the label or initial it drew before.
+ *
+ * @param profile - The profile's id
+ * @param config - Configuration resolved for the layout
+ * @returns True where the profile has a calendar or list and each turns its avatar off
+ */
+function avatarOffEverywhere(profile: string, config: Types.Config): boolean {
+  const flags: Array<boolean | undefined> = [];
+  for (const entry of Array.isArray(config.entities) ? config.entities : []) {
+    if (typeof entry !== 'string' && entry._ownerId === profile) flags.push(entry.show_avatar);
+  }
+  for (const list of Array.isArray(config.todo_lists) ? config.todo_lists : []) {
+    if (typeof list !== 'object' || list === null) continue;
+    const { entity, show_avatar } = list as { entity?: unknown; show_avatar?: unknown };
+    if (typeof entity === 'string' && config._profiles?.lists[entity]?.owner === profile) {
+      flags.push(show_avatar === false ? false : undefined);
+    }
+  }
+  return flags.length > 0 && flags.every((flag) => flag === false);
+}
+
+/**
+ * The one profile a lane named in free text holds, which heads it as its own lane does (A12): a
+ * lane that one profile has carries its avatar, and only a lane several share is named alone.
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @returns The profile, where exactly one holds the lane
+ */
+function soleHolder(key: string, config: Types.Config): Types.Profile | undefined {
+  if (Profiles.isProfileUnit(key)) return undefined;
+  const owners = [...laneOwners(config, key)];
+  return owners.length === 1
+    ? config._profiles?.profiles.find((profile) => profile.id === owners[0])
+    : undefined;
+}
+
+/**
+ * Whether a lane named in free text is shared, so its header names it alone (A12).
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @returns True where two or more profiles hold it
+ */
+function sharedByName(key: string, config: Types.Config): boolean {
+  return !Profiles.isProfileUnit(key) && laneOwners(config, key).size > 1;
+}
+
+/**
+ * The avatar a lane's header draws: the profile the lane is keyed by, its own or the one other
+ * profiles share it with (backlog item 821, A12). Its rows leave theirs to the header only where
+ * the lane holds that one profile alone; in a lane several profiles share, each row keeps its own.
+ * A lane named by text draws no avatar.
+ *
+ * @param lane - The lane
+ * @param config - Configuration resolved for the layout
+ * @param hass - Home Assistant, for a person's picture
+ * @returns The avatar, and the profile whose rows leave theirs out, or undefined
+ */
+function laneAvatar(
+  lane: Lanes.Lane,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+): LaneHead['avatar'] {
+  const profile = Profiles.profileOfKey(lane.key, config) ?? soleHolder(lane.key, config);
+  if (profile === undefined || avatarOffEverywhere(profile.id, config)) return undefined;
+  const data = profileAvatar(profile, config, hass, config.language);
+  if (data === undefined) return undefined;
+  const alone = laneIsOnly(config, lane.key, profile.id);
+  return { data, ...(alone && { profile: profile.id }) };
+}
+
+/**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
  * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
@@ -107,12 +195,18 @@ export function laneHeads(
         if (list?.label) labels = todoListLabelParts(list.label.members, list.label.entity, hass);
         if (labels.length > 0) break;
       }
+      const accent = drawn[0]?.color ?? LIST_LANE_ACCENT;
+      const avatar = laneAvatar(lane, config, hass);
+      // Named by text and shared, as a lane of calendars below: its name alone (A12).
+      const bare = sharedByName(lane.key, config);
       return {
         key: lane.key,
         entityIds: lane.entityIds,
         name: identityLaneName(lane.key, config, hass) ?? lane.key,
-        labels,
-        accent: drawn[0]?.color ?? LIST_LANE_ACCENT,
+        labels: bare ? [] : labels,
+        accent,
+        ...(avatar !== undefined && { avatar }),
+        ...(bare && { bare }),
       };
     }
     const first = lane.entries[0];
@@ -125,21 +219,27 @@ export function laneHeads(
       if (labels.length > 0) break;
     }
 
+    const accent = EventUtils.getEntityAccentColorWithOpacity(
+      first.entity,
+      config,
+      undefined,
+      admittedBy(first),
+      registryColors,
+      hass,
+    );
+    const avatar = laneAvatar(lane, config, hass);
+    // A lane named by text that several profiles share: none of their marks speaks for the others.
+    const bare = named && sharedByName(lane.key, config);
     return {
       key: lane.key,
       entityIds: lane.entityIds,
       name:
         identityLaneName(lane.key, config, hass) ??
         (named ? lane.key : calendarName(first.entity, config, hass)),
-      labels,
-      accent: EventUtils.getEntityAccentColorWithOpacity(
-        first.entity,
-        config,
-        undefined,
-        admittedBy(first),
-        registryColors,
-        hass,
-      ),
+      labels: bare ? [] : labels,
+      accent,
+      ...(avatar !== undefined && { avatar }),
+      ...(bare && { bare }),
     };
   });
 }
@@ -217,6 +317,9 @@ export interface LaneOfEvent {
    * drawing the same value another way, as text where the header draws an icon.
    */
   readonly label?: { readonly value: string; readonly type: Helpers.LabelType };
+
+  /** The profile whose avatar the header draws, whose rows here leave theirs out. */
+  readonly avatarProfile?: string;
 }
 
 /**
@@ -231,9 +334,10 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
   return {
     id: laneHeaderId(index),
     label:
-      head.labels.length === 1
+      head.avatar === undefined && head.labels.length === 1
         ? { value: only.value, type: Helpers.resolveLabelType(only.value, only.type) }
         : undefined,
+    ...(head.avatar?.profile !== undefined && { avatarProfile: head.avatar.profile }),
   };
 }
 
@@ -266,7 +370,7 @@ export function renderLaneHeader(
   gridRow?: number,
   slot?: DaySlot,
 ): TemplateResult {
-  const labels = head.labels.flatMap((label) => {
+  const labels = (head.avatar === undefined ? head.labels : []).flatMap((label) => {
     const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '');
     return drawn === nothing ? [] : [drawn];
   });
@@ -282,7 +386,13 @@ export function renderLaneHeader(
   >
     <span class="lane-label" aria-hidden="true"
       >${
-        labels.length > 0 ? labels : html`<span class="lane-initial">${initialOf(head.name)}</span>`
+        head.avatar !== undefined
+          ? drawAvatar(head.avatar.data, { className: 'lane-avatar' })
+          : labels.length > 0
+            ? labels
+            : head.bare
+              ? nothing
+              : html`<span class="lane-initial">${initialOf(head.name)}</span>`
       }</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
   </div>`;

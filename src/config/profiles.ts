@@ -22,7 +22,6 @@
  * locale into `editor.js`, which `check:bundle` refuses. Types only.
  */
 
-import { avatarLabel } from './avatar-bridge';
 import type * as Types from './types';
 import { isTodoListId } from '../todos/id';
 import { type WrittenLabel, readLabel } from '../todos/label-parts';
@@ -64,7 +63,6 @@ const NOT_ON_A_CALENDAR: ReadonlySet<string> = new Set([
   'link_calendar',
   '_ownerId',
   '_lookFrom',
-  '_avatarLabel',
   '_visibility',
 ]);
 
@@ -453,8 +451,6 @@ export function flattenProfiles(
           entry[key] = each;
         }
       }
-      const showAvatar = child.show_avatar !== false;
-      const prefix = showAvatar ? avatarLabel(profile, child.label_type) : undefined;
       Object.assign(entry, {
         accent_color: text(child.color) ?? profile.color,
         color: text(child.event_color),
@@ -468,12 +464,7 @@ export function flattenProfiles(
           : profile.visibility,
         show_avatar: typeof child.show_avatar === 'boolean' ? child.show_avatar : undefined,
         _ownerId: profile.id,
-        _avatarLabel: prefix,
       });
-      // A picture the avatar draws through today's label keeps the avatar's height.
-      if (prefix !== undefined && entry.label_image_size === undefined && profile.avatar_size) {
-        entry.label_image_size = profile.avatar_size;
-      }
       entities.push(entry as unknown as Types.EntityConfig);
     }
     for (const child of children) {
@@ -488,11 +479,6 @@ export function flattenProfiles(
         typeof child.text_scale === 'number' && child.text_scale > 0 && child.text_scale !== 1
           ? child.text_scale
           : undefined;
-      const showAvatar = child.show_avatar !== false;
-      const prefix = showAvatar ? avatarLabel(profile, child.label_type) : undefined;
-      // The avatar ahead of the list's own label, through the bridge (`config/avatar-bridge.ts`).
-      const drawn: WrittenLabel | undefined =
-        prefix === undefined ? label : label === undefined ? prefix : [prefix, ...[label].flat()];
       todoLists.push({
         entity: child.entity,
         ...(text(child.name) !== undefined && { name: text(child.name) }),
@@ -517,7 +503,7 @@ export function flattenProfiles(
         owner: profile.id,
         look: {
           entity: first ?? child.entity,
-          ...(drawn !== undefined && drawn.length > 0 && { label: drawn }),
+          ...(label !== undefined && label.length > 0 && { label }),
           ...(labelType !== undefined && { label_type: labelType }),
           ...(iconColor !== undefined && { label_icon_color: iconColor }),
           ...(color !== undefined && { accent_color: color }),
