@@ -135,6 +135,9 @@
  * and gives every field tile one height, and the shared cells' sheet in `day-panel-open`, which
  * drops the select laid over a row. The read-only Dentist event draws no choice.
  *
+ * Aligning List lanes' countdown with Columns (backlog item 841) changes only the card's
+ * stylesheet fingerprint; these fixtures leave `show_countdown` off.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

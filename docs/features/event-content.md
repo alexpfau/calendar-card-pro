@@ -924,7 +924,9 @@ It follows the same local calendar dates as the day headers:
   Once the event has ended it [counts up](#counting-up-from-past-events). While it runs,
   [`show_time_left`](#time-left-on-a-running-event) can say how long it has left.
 
-In list view it ends the time row, or takes a line of its own where the time leaves it no room.
+In list view it ends the time row, or takes a line of its own where the time leaves it no room
+(with [lanes](/features/lanes#lines-between-lanes) on, it follows the time after a dot as in
+column view).
 In grid view it trails the time on a timed block tall enough to show one, and all-day banners
 carry none. Column view places it as described under
 [Progress Bar & Countdown](/features/column-view#progress-bar-countdown).
@@ -1472,12 +1474,12 @@ progress_bar_width: '80px'
 - `progress_bar_width` has no shipped default in list and column view. Left unset, the bar
   sizes itself to where it is drawn:
 
-| Layout                                                      | Where the bar is drawn | Width when unset         |
-| ----------------------------------------------------------- | ---------------------- | ------------------------ |
-| List                                                        | On the time row        | `60px`                   |
-| List, with [`time_position: title`](#time-beside-the-title) | On a row of its own    | 80% of the event's width |
-| [Column](/features/column-view#progress-bar-countdown)      | On a row of its own    | 80% of the column width  |
-| Grid                                                        | Across the block       | `100%`                   |
+| Layout                                                                                          | Where the bar is drawn | Width when unset         |
+| ----------------------------------------------------------------------------------------------- | ---------------------- | ------------------------ |
+| List                                                                                            | On the time row        | `60px`                   |
+| List, with [`lanes: true`](/features/lanes) or [`time_position: title`](#time-beside-the-title) | On a row of its own    | 80% of the event's width |
+| [Column](/features/column-view#progress-bar-countdown)                                          | On a row of its own    | 80% of the column width  |
+| Grid                                                                                            | Across the block       | `100%`                   |
 
 A top-level `progress_bar_width` replaces the list and column widths alike, and a
 [column exception](/features/column-view#overriding-options-in-column-view) gives the two views

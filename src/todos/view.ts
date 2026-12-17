@@ -1069,6 +1069,9 @@ export function createView(
     const owner = model.lists.find(
       (list) => group === `list:${list.id}` || group === `board:${list.id}`,
     );
+    const moreOwner =
+      owner ??
+      model.lists.find((list) => group === `fold:${list.id}` || group === `completed:${list.id}`);
     const run =
       owner && side === 'open'
         ? drawn.filter((row) => inRun(row, owner.id, runMode(owner, group))).length
@@ -1092,6 +1095,7 @@ export function createView(
           ? html`<button
               type="button"
               class="todo-more"
+              style=${moreOwner ? `--calendar-card-todo-ring:${moreOwner.color}` : nothing}
               @click=${(ev: Event) => {
                 // Its last page: the line goes, and focus on it moves to the first row it brought.
                 if (rest <= PAGE_ROWS && deepActive() === ev.currentTarget) {
@@ -1716,6 +1720,7 @@ export function createView(
                         ? html`<button
                             type="button"
                             class="todo-more todo-link"
+                            style=${`--calendar-card-todo-ring:${list.color}`}
                             @click=${() => handoff(`list:${list.id}`)}
                           >
                             ${session.inDirection(fill(session.t().moreEvents, { count: more }))}

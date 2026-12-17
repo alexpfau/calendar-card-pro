@@ -1612,6 +1612,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
         data-row=${rowKey}
+        style="--calendar-card-todo-ring:${list.ring}"
         @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
         @focusin=${() => {
           if (state.open || quietFocus || host.inert()) return;

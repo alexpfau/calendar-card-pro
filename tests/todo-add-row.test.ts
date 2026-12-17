@@ -2711,3 +2711,38 @@ describe('Today in sections (backlog item 546)', () => {
     });
   });
 });
+
+describe('inline add row sets its list’s accent (backlog item 840)', () => {
+  it('sets --calendar-card-todo-ring on .todo-add-row and colors its pickers via .todo-add-row rules', async () => {
+    const card = await onList(CHORES, home());
+    const row = $(card, '.todo-add-row')!;
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+    await open(card);
+    // Date picker at rest and when set lives inside the .todo-add-row carrying --calendar-card-todo-ring.
+    expect(picker(card, 'date')?.closest('.todo-add-row')).toBe(row);
+    const sheet = declarations(todoStyles(css).cssText);
+    expect(
+      sheet.some(
+        (decl) =>
+          decl.at.length === 0 &&
+          decl.selectors.includes('.todo-add-row .todo-picker') &&
+          decl.property === '--calendar-card-toolbar-step-hover' &&
+          decl.value === 'var(--calendar-card-wash-hover)',
+      ),
+    ).toBe(true);
+    // Overdue pickers still win over .todo-add-row .todo-picker.
+    const overdueStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-picker.todo-overdue') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    const addStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-add-row .todo-picker') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    expect(overdueStep!.index).toBeGreaterThan(addStep!.index);
+  });
+});

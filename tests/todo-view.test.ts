@@ -4032,3 +4032,96 @@ describe('the rail’s tiles by arrow (backlog item 648)', () => {
     expect(card.shadowRoot!.activeElement).toBe(tiles()[1]);
   });
 });
+
+describe('list-accented row (i) and "+N more" (backlog items 838 and 839)', () => {
+  it('draws row (i) icons in --calendar-card-todo-ring instead of plain primary blue', async () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    const infoColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 &&
+        each.selectors.includes('.todo-info .todo-icon') &&
+        each.property === 'color',
+    );
+    expect(infoColors.map((each) => each.value)).toEqual([
+      'var(--calendar-card-todo-ring, var(--primary-color))',
+    ]);
+    const addInfoColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 &&
+        each.selectors.includes('.todo-add-info .todo-icon') &&
+        each.property === 'color',
+    );
+    expect(addInfoColors.map((each) => each.value)).toEqual([
+      'var(--calendar-card-todo-ring, var(--primary-color))',
+    ]);
+
+    // Checkable and read-only rows both supply --calendar-card-todo-ring on .todo-row.
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [pushed('c1', 'Mop floor')]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    const row = $(card, `[data-group="board:${CHORES}"] .todo-row`)!;
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+    expect(row.querySelector('.todo-info .todo-icon')).not.toBeNull();
+  });
+
+  it('draws "+N more" in its list’s accent on All, List and Completed, and leaves Today neutral', async () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    const moreColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 && each.selectors.includes('.todo-more') && each.property === 'color',
+    );
+    expect(moreColors.map((each) => each.value)).toEqual(['var(--todo-heading-ink)']);
+    expect(
+      sheet.some(
+        (each) =>
+          each.at.length === 0 &&
+          each.property === '--todo-heading-ink' &&
+          each.selectors.includes('.todo-more'),
+      ),
+    ).toBe(true);
+    expect(
+      sheet.some(
+        (each) =>
+          each.at.length === 0 &&
+          each.property === '--calendar-card-state-color' &&
+          each.selectors.includes('.todo-more'),
+      ),
+    ).toBe(true);
+
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const many = Array.from({ length: 35 }, (_, n) =>
+      pushed(`c${n}`, `Chore ${n}`, { due: '2026-11-20' }),
+    );
+    const doneMany = Array.from({ length: 35 }, (_, n) =>
+      pushed(`d${n}`, `Done ${n}`, { status: 'completed' }),
+    );
+    at.fake.push(CHORES, [...many, ...doneMany]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+
+    // All board card "+N more" carries the list's color.
+    const boardMore = $(card, `[data-group="board:${CHORES}"] > .todo-more`)!;
+    expect(boardMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // List page open and Completed fold "+N more" both carry the list's color.
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const listMore = $(card, `[data-group="list:${CHORES}"] > .todo-more`)!;
+    expect(listMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+    await press(card, '.todo-fold');
+    const foldMore = $(card, `[data-group="fold:${CHORES}"] > .todo-more`)!;
+    expect(foldMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // Completed by list "+N more" carries the list's color.
+    await press(card, '.todo-tile[data-at="completed"]');
+    const completedMore = $(card, `[data-group="completed:${CHORES}"] > .todo-more`)!;
+    expect(completedMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // Today's Any Time "+N more" mixes lists and carries no list color.
+    await press(card, '.todo-tile[data-at="today"]');
+    const todayMore = $(card, '[data-group="today:anyTime"] > .todo-more')!;
+    expect(todayMore.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
+  });
+});

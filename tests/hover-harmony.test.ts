@@ -1088,8 +1088,13 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     // every checkbox), else the card's accent.
     const items = [
       '.todo-row',
-      // An open edit row, whose ⓘ and date and time buttons answer in the list's color (item 758).
-      '.todo-edit-row',
+      // An inline add or edit row, whose ⓘ and date, time and list buttons answer in the list's
+      // color (backlog items 758 and 840).
+      '.todo-add-row',
+      // "+N more" on a list's card or page (backlog item 839) and in the sidebar's Lists mode, and
+      // the Overdue fold toggle below.
+      '.todo-more',
+      'button.todo-sb-more',
       '.todo-line',
       '.todo-grid-pill',
       '.todo-grid-marker',
