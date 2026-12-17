@@ -70,7 +70,7 @@
   "reasonNotOnCard": "لم تعد قائمتها على هذه البطاقة.",
   "reasonUnknown": "لم يُذكر سبب.",
   "descriptionNotKept": "القائمة {list} لا تحتفظ بالملاحظات.",
-  "lineNotKept": "لن ينتقل الشخص المُسندة إليه ولا أولويتها إلى القائمة {list}.",
+  "lineNotKept": "لن ينتقل الإسناد ولا الأولوية إلى القائمة {list}.",
   "timeNotKept": "القائمة {list} لا تحتفظ بالأوقات.",
   "dateNotKept": "القائمة {list} لا تحتفظ بالتواريخ.",
   "clearProgress": "تمت إزالة {done} من {total}",

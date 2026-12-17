@@ -61,7 +61,7 @@
   "reasonNotOnCard": "Jeho seznam už na této kartě není.",
   "reasonUnknown": "Nebyl uveden žádný důvod.",
   "descriptionNotKept": "{list} neukládá poznámky.",
-  "lineNotKept": "Přiřazená osoba a priorita se do seznamu {list} nepřenesou.",
+  "lineNotKept": "Přiřazení a priorita se do seznamu {list} nepřenesou.",
   "timeNotKept": "{list} neukládá čas.",
   "dateNotKept": "{list} neukládá datum.",
   "clearProgress": "Odebráno {done} z {total}",

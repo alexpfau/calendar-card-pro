@@ -186,6 +186,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The menu gains the one dropdown every popover choice opens and its look, and a menu its
   // alignment to its button's end (backlog item 843).
   66: ['51d23441765bda94'],
+  // A choice may take several options, its menu staying open between them, an option that closes
+  // it, and a tooltip on its button: Assigned to takes any number of profiles (backlog item 849).
+  67: ['6a00763c252f43d8'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

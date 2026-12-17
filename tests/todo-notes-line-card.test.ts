@@ -218,7 +218,7 @@ describe('a card that reads the line', () => {
     await pick('todo.shopping');
     // No notes of its own to lose, only its line: the move says what goes (DESIGN A3).
     const said = text(root.querySelector('.todo-move-line'));
-    expect(said).toContain("Its assignee and priority won't carry over to Shopping.");
+    expect(said).toContain("Assigned to and Priority won't carry over to Shopping.");
     expect(said).not.toContain("Shopping doesn't keep notes.");
   });
 });

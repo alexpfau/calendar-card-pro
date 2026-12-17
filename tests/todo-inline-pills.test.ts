@@ -108,7 +108,10 @@ const pills = (row: Element) =>
 /** A Priority or Assigned to pill, the card's dropdown (`kit.menu.choice`). */
 const pickPill = (row: Element, which: string) => choiceAt(row, `.todo-picker-${which}`)!;
 
-/** Picks an option of a Priority or Assigned to pill's menu, by its words, as a press does. */
+/**
+ * Picks an option of a Priority or Assigned to pill's menu, by its words, as a press does, then
+ * closes Assigned to's, which stays open for more (backlog item 849), with Escape.
+ */
 async function choose(card: Card, row: Element, which: string, words: string) {
   pickPill(row, which).trigger.click();
   await settle([card]);
@@ -118,6 +121,18 @@ async function choose(card: Card, row: Element, which: string, words: string) {
   expect(option, words).toBeDefined();
   option!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
   await settle([card]);
+  const after = pickPill(row, which);
+  if (after.menu.open) {
+    after.menu.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await settle([card]);
+  }
 }
 
 /** A menu's options' words, in order. */
@@ -210,7 +225,7 @@ describe('a to-do edited in place', () => {
     expect(writes(at, 'update_item')).toEqual([
       { item: 'y1', description: 'Double A\nCCP-META/1: assignee=person.ben,zoe; priority=low' },
     ]);
-    // A pick replaces whom it is assigned to with that one; the token it does not know stays.
+    // A pick adds someone to a to-do nobody had.
     row = await edit(card, 'd1');
     await choose(card, row, 'assignees', 'Maya');
     expect(pills(row)[2]).toEqual(['assignees', 'Maya']);
@@ -226,11 +241,33 @@ describe('a to-do edited in place', () => {
     });
   });
 
-  it('keeps the tokens it does not know as someone is picked, and writes nothing picked back', async () => {
+  it('adds someone after whom it held, in the order picked, the tokens it does not know kept', async () => {
     const { at, card } = await onChores();
     const row = await edit(card, 'y1');
     await choose(card, row, 'assignees', 'Anna');
     await choose(card, row, 'priority', 'High');
+    $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    expect(writes(at, 'update_item')).toEqual([
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=ben,anna,zoe; priority=high' },
+    ]);
+  });
+
+  it('shows several as their faces, every name in its name and tooltip, and takes one off', async () => {
+    const { at, card } = await onChores();
+    const row = await edit(card, 'y1');
+    await choose(card, row, 'assignees', 'Anna');
+    let pill = pickPill(row, 'assignees').trigger;
+    expect(pill.querySelector('.todo-picker-words')).toBeNull();
+    expect(pill.querySelector('.todo-faces-stack')!.children).toHaveLength(2);
+    expect(pill.getAttribute('aria-label')).toBe('Assigned to, Ben and Anna');
+    expect(pill.getAttribute('title')).toBe('Assigned to, Ben and Anna');
+    await choose(card, row, 'assignees', 'Ben');
+    pill = pickPill(row, 'assignees').trigger;
+    expect(pills(row)[2]).toEqual(['assignees', 'Anna']);
+    expect(pill.hasAttribute('title')).toBe(false);
     $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
     );
@@ -260,13 +297,15 @@ describe('a to-do edited in place', () => {
       text($(card, `[data-key="${CSS.escape(key(CHORES, 'y1'))}"] .todo-line-status`)),
     ).toMatch(/^Not saved/);
     row = await edit(card, 'y1');
-    expect(pills(row)[2]).toEqual(['assignees', 'Anna']);
+    expect(pickPill(row, 'assignees').trigger.getAttribute('aria-label')).toBe(
+      'Assigned to, Ben and Anna',
+    );
     $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
     );
     await settle([card]);
     expect(writes(at, 'update_item')).toEqual([
-      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=anna,zoe,kai; priority=high' },
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=ben,anna,zoe,kai; priority=high' },
     ]);
   });
 

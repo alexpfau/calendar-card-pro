@@ -2499,7 +2499,6 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
       '.todo-tile:not(.selected)',
       '.todo-rail-row:not(.selected)',
       '.todo-card-head button.todo-route',
-      '.todo-card-head .todo-add-to',
       '.todo-fold',
       '.todo-more',
       '.todo-button:not([disabled])',

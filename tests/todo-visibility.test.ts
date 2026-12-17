@@ -415,7 +415,13 @@ describe('a list under visibility conditions (671)', () => {
     );
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-tile[data-at="all"]');
-    await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
+    // A list adds in its tile's add row; its (i) carries the draft to the form (backlog item 848).
+    const row = `[data-group="board:${CHORES}"] .todo-add-row`;
+    $(card, `${row} .todo-add-field`)!.dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    await press(card, `${row} .todo-add-info`);
     const request = requests[requests.length - 1];
     const dialog = document.createElement(request.dialogTag) as Card & {
       showDialog(params: unknown): void;

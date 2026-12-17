@@ -2762,3 +2762,180 @@ describe('inline add row sets its list’s accent (backlog item 840)', () => {
     expect(overdueStep!.index).toBeGreaterThan(addStep!.index);
   });
 });
+
+describe('where the add row sits (backlog item 848)', () => {
+  /** A group's drawn order: each row's title, each sent copy's, the add row as ADD, "+N more". */
+  const order = (card: Card, group: string) =>
+    [...($(card, `.todo-rows[data-group="${group}"]`)?.children ?? [])].flatMap((each) =>
+      each.classList.contains('todo-add-row')
+        ? ['ADD']
+        : each.classList.contains('todo-pending')
+          ? [...each.querySelectorAll('.todo-title')].map((title) => `sent ${text(title)}`)
+          : each.classList.contains('todo-more')
+            ? ['MORE']
+            : [text(each.querySelector('.todo-title'))],
+    );
+  const many = (count: number, due?: string) =>
+    Array.from({ length: count }, (_, n) =>
+      pushed(`x${n}`, `Task ${String(n).padStart(2, '0')}`, due ? { due } : {}),
+    );
+
+  it('is last on a list’s page, a sent copy above it, which stays put once it lands', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    expect(order(card, `list:${CHORES}`)).toEqual(['Water the plants', 'Dust the shelves', 'ADD']);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'sent Bins in',
+      'ADD',
+    ]);
+    // Home Assistant takes it and sends it back at the list's end: it takes its copy's place,
+    // above the row.
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`)).toEqual([
+      'Water the plants',
+      'Dust the shelves',
+      'Bins in',
+      'ADD',
+    ]);
+    // Typing on: the same row, focused through it all.
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+  });
+
+  it('keeps a field typed in in view as what it sends lands above it, and scrolls no further', async () => {
+    const at = home();
+    const card = await onList(CHORES, at, { card_height: '600px' });
+    await open(card);
+    const body = $(card, '.todo-pane-body')!;
+    const row = $(card, '.todo-add-row')!;
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    // The field stands whole in the pane until a sent copy above it pushes it 40 px past its end.
+    vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
+      () =>
+        (row.previousElementSibling?.querySelector('.todo-pending-row')
+          ? { top: 500, bottom: 540 }
+          : { top: 460, bottom: 500 }) as DOMRect,
+    );
+    body.scrollTop = 0;
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect($$(card, '.todo-pending-row')).toHaveLength(1);
+    expect(body.scrollTop).toBe(40);
+    // Scrolled away from it, the pane is left where the viewer put it.
+    vi.spyOn(field(card), 'getBoundingClientRect').mockReturnValue({
+      top: 900,
+      bottom: 1000,
+    } as DOMRect);
+    await type(card, field(card), 'Milk');
+    await key(card, field(card), 'Enter');
+    expect(body.scrollTop).toBe(40);
+  });
+
+  it('keeps a whole add row whole as what it sends lands above it', async () => {
+    const at = home();
+    const card = await onList(CHORES, at, { card_height: '600px' });
+    await open(card);
+    const body = $(card, '.todo-pane-body')!;
+    const row = $(card, '.todo-add-row')!;
+    const moved = () => !!row.previousElementSibling?.querySelector('.todo-pending-row');
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    // The field stays in the pane after the send; the row's buttons under it go 40 px past.
+    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
+      () => (moved() ? { top: 440, bottom: 540 } : { top: 400, bottom: 500 }) as DOMRect,
+    );
+    vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
+      () => (moved() ? { top: 440, bottom: 480 } : { top: 400, bottom: 440 }) as DOMRect,
+    );
+    body.scrollTop = 0;
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect(body.scrollTop).toBe(40);
+  });
+
+  it('keeps a typed field in view as a copy above it lands and goes, near the pane’s top', async () => {
+    const at = home();
+    const card = await onList(CHORES, at, { card_height: '600px' });
+    await open(card);
+    const body = $(card, '.todo-pane-body')!;
+    const row = $(card, '.todo-add-row')!;
+    const sent = () => !!row.previousElementSibling?.querySelector('.todo-pending-row');
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    // Near the pane's top while its copy stands above it; 44 px higher, past the top, once it goes.
+    vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
+      () => (sent() ? { top: 10, bottom: 50 } : { top: -34, bottom: 6 }) as DOMRect,
+    );
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect(sent()).toBe(true);
+    body.scrollTop = 100;
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(sent()).toBe(false);
+    expect(body.scrollTop).toBe(66);
+  });
+
+  it('keeps its row, and focus in it, when a list’s first to-do arrives', async () => {
+    const at = home();
+    const card = await onList(SHOPPING, at);
+    at.fake.push(SHOPPING, []);
+    await settle([card]);
+    expect(order(card, `list:${SHOPPING}`)).toEqual(['ADD']);
+    expect(text($(card, '.todo-empty'))).toBe('All done');
+    await open(card);
+    const row = $(card, '.todo-add-row');
+    at.fake.push(SHOPPING, [pushed('m1', 'Milk')]);
+    await settle([card]);
+    expect(order(card, `list:${SHOPPING}`)).toEqual(['Milk', 'ADD']);
+    expect($(card, '.todo-add-row')).toBe(row);
+    expect(card.shadowRoot!.activeElement).toBe(field(card));
+  });
+
+  it('stays above "+N more" on a list’s page and in a Today section that pages', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    at.fake.push(CHORES, many(32, '2026-11-20'));
+    await settle([card]);
+    expect(order(card, `list:${CHORES}`).slice(-3)).toEqual(['Task 29', 'ADD', 'MORE']);
+    $(card, '.todo-tile[data-at="today"]')!.click();
+    await settle([card]);
+    expect(order(card, 'today:anyTime').slice(-3)).toEqual(['Task 29', 'ADD', 'MORE']);
+  });
+
+  it('ends each of All’s tiles above its "+N more", where the header draws no +', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    at.fake.push(CHORES, many(8));
+    await settle([card]);
+    $(card, '.todo-tile[data-at="all"]')!.click();
+    await settle([card]);
+    const tile = $(card, `.todo-board-card[data-group="board:${CHORES}"]`)!;
+    expect(order(card, `board:${CHORES}`)).toEqual([
+      'Task 00',
+      'Task 01',
+      'Task 02',
+      'Task 03',
+      'Task 04',
+      'ADD',
+    ]);
+    // The tile's "+N more" follows its rows' group, the add row last in it.
+    expect(tile.querySelector('.todo-rows + .todo-more')).not.toBeNull();
+    expect(tile.querySelector('.todo-add-to')).toBeNull();
+    // A tile's draft is its own: the list's page keeps another.
+    expect(tile.querySelector('.todo-add-row')!.getAttribute('data-row')).toBe(`board:${CHORES}`);
+  });
+});

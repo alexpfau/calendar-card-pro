@@ -36,7 +36,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken, limitedGate, notesLimit } from './assignees';
+import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -52,9 +52,9 @@ import {
 } from './icons';
 import { type ListModel, type RowModel, notesOf } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
-import { type Priority, sameAssignees } from './notes-line';
+import { type Priority, sameAssigneeOrder } from './notes-line';
 import type { AddOperation, Operation } from './ops';
-import { drawsPeople, faces, personTile, priorityMarks } from './people';
+import { drawsPeople, faces, peopleNames, personTile, priorityMarks } from './people';
 import {
   type AddSeed,
   type DueDraft,
@@ -114,8 +114,8 @@ interface Draft {
   /** Whether the viewer chose its time, which a time passing never makes stale. */
   readonly timeChosen?: boolean;
   /**
-   * Who it is assigned to, as picked in its Assigned to pill (backlog item 847): the profile picked,
-   * or none; undefined where nothing was picked, which leaves an edited to-do's as they were. The
+   * Who it is assigned to, as picked in its Assigned to pill (backlog items 847, 849): the profiles
+   * picked, in the order they were, or none; undefined where nothing was picked, which leaves an edited to-do's as they were. The
    * tokens the card does not know are added from the to-do's line as it stands when the pick is
    * written (`assigneesTo`), so one that arrived meanwhile is kept too.
    */
@@ -1350,8 +1350,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
 
   /**
    * What a row's Priority and Assigned to pills show and offer (backlog item 847), as the details'
-   * Assigned to and Priority do (DESIGN §3, A2): whom it holds that the card recognizes, once each
-   * in the order the line names them; its priority; and which of the two its list offers here.
+   * Assigned to and Priority do (DESIGN §3, backlog item 849): whom it holds that the card
+   * recognizes, once each in the order the line names them; its priority; and which of the two its
+   * list offers here.
    *
    * @param list - The row's list
    * @param draft - What the row holds
@@ -1368,9 +1369,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
-   * Whom an edit gives a to-do: the profile picked, then every token the card does not know from
-   * its line as the row holds it, which no pick ever drops (DESIGN §3, A2); undefined where nothing
-   * was picked.
+   * Whom an edit gives a to-do: the profiles picked, in the order they were picked, then every token
+   * the card does not know from its line as the row holds it, which no pick ever drops (DESIGN §3,
+   * backlog item 849); undefined where nothing was picked.
    *
    * @param picked - The draft's pick
    * @param held - The to-do's assignees as its line names them
@@ -1407,8 +1408,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * card's one dropdown (`kit.menu.choice`, backlog item 843): its icon alone while nothing is
    * picked, and its value once something is, the priority's marks or an assignee's face standing
    * in for its icon. Priority offers None, a line, then Low, Medium and High; Assigned to None, a
-   * line, then every profile with its face and name in the card's order. Assigned to is one
-   * choice: a pick replaces whom the to-do is assigned to with that one, and None clears it.
+   * line, then every profile with its face and name in the card's order. Assigned to takes any
+   * number (backlog item 849): a press adds or takes off a profile, the menu staying open and the
+   * order they were picked in kept, and None takes everyone off; one shows her face and name, several
+   * their faces, every name in the pill's name and tooltip.
    *
    * @param rowKey - The row
    * @param picks - What they show
@@ -1455,14 +1458,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
                   label: `${s.priority}, ${words[level - 1]}`,
                 },
         });
-    const names = picks.people.map((token) => personTile(session, token).name).join(', ');
+    const names = picks.people.length ? peopleNames(session, picks.people) : '';
     const assigned = !picks.offersAssignees
       ? nothing
       : kit.menu.choice({
           id: `${id}-assignees`,
           name: s.assignedTo,
           options: [
-            { key: '', label: s.assigneeNone, selected: picks.people.length === 0 },
+            { key: '', label: s.assigneeNone, selected: picks.people.length === 0, closes: true },
             ...picks.tokens.map((token, at) => {
               const tile = personTile(session, token);
               return {
@@ -1474,16 +1477,23 @@ export function createAddRows(parts: AddRowParts): AddRows {
               };
             }),
           ],
-          pick: (key) => write(rowKey, { assignees: key ? [key] : [] }),
+          multiple: true,
+          pick: (key) => write(rowKey, { assignees: key ? toggleAssignee(picks.people, key) : [] }),
           trigger: picks.people.length
             ? {
                 className: pill('assignees', true, 'todo-picker-people'),
-                content: html`${faces(session, picks.people, 'tile', 3)}<span
-                    class="todo-picker-words"
-                    dir="auto"
-                    >${names}</span
-                  >`,
+                content:
+                  picks.people.length > 1
+                    ? faces(session, picks.people, 'tile', 3)
+                    : html`${faces(session, picks.people, 'tile', 3)}<span
+                          class="todo-picker-words"
+                          dir="auto"
+                          >${names}</span
+                        >`,
                 label: session.inDirection(`${s.assignedTo}, ${names}`),
+                ...(picks.people.length > 1 && {
+                  title: session.inDirection(`${s.assignedTo}, ${names}`),
+                }),
               }
             : {
                 className: pill('assignees', false),
@@ -1894,7 +1904,53 @@ export function createAddRows(parts: AddRowParts): AddRows {
         : relativeDay(host.language(), 0);
     const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
     const picks = picksOf(list, draft);
-    return html`<div
+    // A draft's sent copies stand above its row, where the to-dos they become are drawn as the
+    // row is last in its block (backlog item 848), so none moves across the row when it lands.
+    return html`<div class="todo-pending">
+        ${(pending.get(rowKey) ?? []).map((entry) => {
+          const meta = pendingMeta(list, entry);
+          const ring = html`<span class="todo-check"
+            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
+          ></span>`;
+          return entry.failed !== undefined
+            ? html`<button
+                type="button"
+                class="todo-row todo-pending-row todo-failed"
+                @click=${() => {
+                  // Taken back into an empty field only: one holding another to-do keeps it, and
+                  // the refused one stays until there is room for it, so neither is lost.
+                  if (!holds(rowKey)) {
+                    pending.set(
+                      rowKey,
+                      (pending.get(rowKey) ?? []).filter((each) => each !== entry),
+                    );
+                    const { title, notes, due, listId, timeChosen, assignees, priority } = entry;
+                    write(rowKey, { title, notes, due, listId, timeChosen, assignees, priority });
+                    state.open = true;
+                    fillFields(rowKey);
+                  }
+                  host.requestUpdate();
+                  focusLater(rowKey);
+                }}
+              >
+                ${ring}
+                <span class="todo-text">
+                  <span class="todo-title" dir="auto">${entry.title}</span>
+                  <span class="todo-line-status">${meta.text}</span>
+                </span>
+              </button>`
+            : html`<div
+                class=${meta.overdue ? 'todo-row todo-pending-row todo-overdue' : 'todo-row todo-pending-row'}
+              >
+                ${ring}
+                <span class="todo-text">
+                  <span class="todo-title" dir="auto">${entry.title}</span>
+                  <span class="todo-meta">${meta.text}</span>
+                </span>
+              </div>`;
+        })}
+      </div>
+      <div
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
         data-row=${rowKey}
@@ -2060,50 +2116,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing} `
             : nothing
         }
-      </div>
-      <div class="todo-pending">
-        ${(pending.get(rowKey) ?? []).map((entry) => {
-          const meta = pendingMeta(list, entry);
-          const ring = html`<span class="todo-check"
-            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
-          ></span>`;
-          return entry.failed !== undefined
-            ? html`<button
-                type="button"
-                class="todo-row todo-pending-row todo-failed"
-                @click=${() => {
-                  // Taken back into an empty field only: one holding another to-do keeps it, and
-                  // the refused one stays until there is room for it, so neither is lost.
-                  if (!holds(rowKey)) {
-                    pending.set(
-                      rowKey,
-                      (pending.get(rowKey) ?? []).filter((each) => each !== entry),
-                    );
-                    const { title, notes, due, listId, timeChosen, assignees, priority } = entry;
-                    write(rowKey, { title, notes, due, listId, timeChosen, assignees, priority });
-                    state.open = true;
-                    fillFields(rowKey);
-                  }
-                  host.requestUpdate();
-                  focusLater(rowKey);
-                }}
-              >
-                ${ring}
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-line-status">${meta.text}</span>
-                </span>
-              </button>`
-            : html`<div
-                class=${meta.overdue ? 'todo-row todo-pending-row todo-overdue' : 'todo-row todo-pending-row'}
-              >
-                ${ring}
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-meta">${meta.text}</span>
-                </span>
-              </div>`;
-        })}
       </div>`;
   };
 
@@ -2318,7 +2330,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const { held } = edit;
     const to = assigneesTo(draft.assignees, held.assignees);
     const assigned =
-      to !== undefined && !!list.assigns && !row.meta?.newer && !sameAssignees(to, held.assignees);
+      to !== undefined &&
+      !!list.assigns &&
+      !row.meta?.newer &&
+      !sameAssigneeOrder(to, held.assignees);
     const level = draft.priority === undefined ? held.priority : (draft.priority ?? undefined);
     const prioritized =
       draft.priority !== undefined &&
@@ -2388,7 +2403,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // Each from what the row opened on, which the details' Save checks the to-do still holds.
     const pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
     const to = assigneesTo(draft.assignees, edit.held.assignees);
-    if (to !== undefined && !sameAssignees(to, edit.held.assignees)) {
+    if (to !== undefined && !sameAssigneeOrder(to, edit.held.assignees)) {
       seed.assignees = to;
       pickedFrom.assignees = edit.held.assignees;
     }

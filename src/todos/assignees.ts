@@ -53,6 +53,19 @@ export function knownToken(roster: TodoRoster, token: string): boolean {
 }
 
 /**
+ * Whom a to-do is assigned to once one profile in Assigned to is pressed (backlog item 849): taken
+ * off where it was held, else added after the others, so the line keeps the order people were
+ * picked in.
+ *
+ * @param held - The profiles it holds, by the roster's tokens, in the line's order
+ * @param token - The profile pressed
+ * @returns The profiles it holds now
+ */
+export function toggleAssignee(held: readonly string[], token: string): string[] {
+  return held.includes(token) ? held.filter((each) => each !== token) : [...held, token];
+}
+
+/**
  * Whether a card assigns to-dos (decision D12): on by itself once it has two or more profiles and
  * a list that keeps notes; `todos.assignees: false` turns it off.
  *

@@ -64,7 +64,7 @@
   "reasonNotOnCard": "Её списка больше нет на этой карточке.",
   "reasonUnknown": "Причина не указана.",
   "descriptionNotKept": "Список «{list}» не хранит заметки.",
-  "lineNotKept": "Исполнитель и приоритет не перенесутся в список «{list}».",
+  "lineNotKept": "Назначение и приоритет не перенесутся в список «{list}».",
   "timeNotKept": "Список «{list}» не хранит время.",
   "dateNotKept": "Список «{list}» не хранит даты.",
   "clearProgress": "Удалено {done} из {total}",

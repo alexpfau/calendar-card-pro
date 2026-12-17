@@ -58,7 +58,7 @@
   "reasonNotOnCard": "Listen er ikke lenger på dette kortet.",
   "reasonUnknown": "Ingen grunn ble oppgitt.",
   "descriptionNotKept": "{list} lagrer ikke notater.",
-  "lineNotKept": "Tildelt person og prioritet blir ikke overført til {list}.",
+  "lineNotKept": "Tildelingen og prioriteten blir ikke overført til {list}.",
   "timeNotKept": "{list} lagrer ikke klokkeslett.",
   "dateNotKept": "{list} lagrer ikke datoer.",
   "clearProgress": "Fjernet {done} av {total}",

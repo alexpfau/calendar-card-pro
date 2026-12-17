@@ -133,6 +133,9 @@ export function attachDrag(
     }
     const run = g.source.run;
     if (!run) return undefined;
+    // A list's add row and the copies it sent sit in its group after the rows (backlog item 848):
+    // neither is a place to drop.
+    if (under?.closest?.('.todo-add-row, .todo-pending')) return undefined;
     const box = run.container.getBoundingClientRect();
     const first = run.rows[0].getBoundingClientRect();
     const last = run.rows[run.rows.length - 1].getBoundingClientRect();

@@ -58,7 +58,7 @@
   "reasonNotOnCard": "Selle loendit pole enam sellel kaardil.",
   "reasonUnknown": "Põhjust ei antud.",
   "descriptionNotKept": "Loend „{list}“ ei säilita märkmeid.",
-  "lineNotKept": "Määratud isik ja prioriteet ei kandu üle loendisse „{list}“.",
+  "lineNotKept": "Määramine ja prioriteet ei kandu üle loendisse „{list}“.",
   "timeNotKept": "Loend „{list}“ ei säilita kellaaegu.",
   "dateNotKept": "Loend „{list}“ ei säilita kuupäevi.",
   "clearProgress": "Eemaldatud {done} / {total}",
