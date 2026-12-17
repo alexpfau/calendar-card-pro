@@ -331,6 +331,14 @@ describe('the migration-safety review', () => {
     }
   });
 
+  it('binds a state condition written without `condition` to what it guarded', () => {
+    const [profile] = migrate({
+      entities: [{ entity: 'calendar.a', visibility: [{ state_not: 'on' }] }],
+      todo_lists: [{ entity: 'todo.x', link_calendar: 'calendar.a' }],
+    }).config.profiles as Raw[];
+    expect(profile.visibility).toEqual([{ state_not: 'on', entity: 'calendar.a' }]);
+  });
+
   it('keeps a kept profile’s id when a v7.2 identity asks for it too, by aliasing the identity', () => {
     const raw = {
       profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
@@ -403,6 +411,39 @@ describe('lanes across the upgrade', () => {
     const profiles = config.profiles as Raw[];
     expect(profiles.map((profile) => profile.lane)).toEqual(['kids', 'kids']);
     expect(profiles.map((profile) => profile.id)).not.toContain('kids');
+  });
+
+  it('gives a list whose lane names a calendar the card lacks no lane, its link’s included', () => {
+    const read = lanes({
+      entities: [{ entity: 'calendar.a', lane: 'Home' }],
+      todo_lists: [
+        { entity: 'todo.x', link_calendar: 'calendar.a', lane: 'calendar.missing' },
+        { entity: 'todo.y', lane: 'calendar.Family plans' },
+      ],
+    });
+    expect(read.lists).toEqual([
+      ['todo.x', undefined],
+      ['todo.y', 'calendar.Family plans'],
+    ]);
+  });
+
+  it('keeps a v7.2 identity split by Who Sees It in one lane', () => {
+    const profiles = migrate({
+      lanes: true,
+      identities: [{ id: 'work', kind: 'shared', name: 'Work', label: 'mdi:briefcase' }],
+      entities: [
+        { entity: 'calendar.a', belongs_to: 'work' },
+        {
+          entity: 'calendar.b',
+          belongs_to: 'work',
+          visibility: [{ condition: 'user', users: ['u1'] }],
+        },
+      ],
+    }).config.profiles as Raw[];
+    expect(profiles).toHaveLength(2);
+    expect(profiles[1].lane).toBe('work');
+    const read = lanes({ config_version: 7, profiles });
+    expect(read.calendars[1][1]).toBe(read.calendars[0][1]);
   });
 
   it('keeps a lane whose name starts with @ as written', () => {
