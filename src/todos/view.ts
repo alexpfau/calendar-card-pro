@@ -273,6 +273,8 @@ export function createView(
         readonly lists: string;
         readonly columns: number;
         readonly counts: ReadonlyMap<string, number>;
+        /** Each tile's add row as the plan counted it, undefined where closed and alone. */
+        readonly adds: ReadonlyMap<string, number | undefined>;
       }
     | undefined;
   /** The sizes the board's observer last reported, by what each element measures. */
@@ -341,10 +343,11 @@ export function createView(
    */
   let pagingFocus: { control: HTMLElement; group?: string } | undefined;
   /**
-   * The add row whose field had focus and stood whole in the pane as a draw began: its sent copies
-   * grow above it, now that it follows its rows (backlog item 848), and `updated` keeps it in view.
+   * The add field that had focus and stood whole in the pane as a draw began: a draft's sent copies
+   * grow above it, now that its row follows its rows (backlog item 848), and `updated` keeps it in
+   * view.
    */
-  let typingInView: HTMLElement | undefined;
+  let typingInView: { readonly field: HTMLElement; readonly whole: boolean } | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -412,19 +415,19 @@ export function createView(
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
 
   /**
-   * The add row holding focus, where it stands whole in the pane.
+   * The add field holding focus, where it stands whole in the pane, and whether its row does too.
    *
-   * @returns The row, or undefined
+   * @returns The field, or undefined
    */
-  const addRowInView = (): HTMLElement | undefined => {
+  const addFieldInView = (): { field: HTMLElement; whole: boolean } | undefined => {
     const active = deepActive();
     const body = paneBody();
     if (!active?.classList.contains('todo-add-field') || !body?.contains(active)) return undefined;
-    const row = active.closest<HTMLElement>('.todo-add-row');
-    if (!row) return undefined;
-    const at = row.getBoundingClientRect();
     const pane = body.getBoundingClientRect();
-    return at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1 ? row : undefined;
+    const inside = (at: DOMRect) => at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
+    if (!inside(active.getBoundingClientRect())) return undefined;
+    const row = active.closest('.todo-add-row');
+    return { field: active as HTMLElement, whole: !!row && inside(row.getBoundingClientRect()) };
   };
   const motion = createRowMotion(() => host.inert());
 
@@ -862,7 +865,7 @@ export function createView(
     // Whatever the press chose, All included: the plan held until then is made anew after.
     quiet = setTimeout(() => {
       quiet = undefined;
-      if (destination === 'all') host.requestUpdate();
+      if (destination === 'all' || overviewOf(session.shown(), destination)) host.requestUpdate();
     }, FOLD_IDLE_MS);
     clearTimeout(idle);
     if (!kept.size) return;
@@ -1617,21 +1620,42 @@ export function createView(
    * measures a closed row alone. Read off the last frame, which a plan made after the viewer's
    * hold ends has settled.
    *
-   * @param list - The tile's list
+   * Layout sizes, as the probes' are, never a transform's: the Full Size overlay scales in.
+   *
+   * @param listId - The tile's list
    * @returns Its height, its sent copies' and an open row's margin included; undefined where closed
    *   and alone
    */
-  const drawnAddHeight = (list: ListModel): number | undefined => {
+  const drawnAddHeight = (listId: string): number | undefined => {
     const row = root()?.querySelector<HTMLElement>(
-      `.todo-add-row[data-row="${CSS.escape(`board:${list.id}`)}"]`,
+      `.todo-add-row[data-row="${CSS.escape(`board:${listId}`)}"]`,
     );
     if (!row) return undefined;
-    const sent = row.previousElementSibling?.classList.contains('todo-pending')
-      ? row.previousElementSibling.getBoundingClientRect().height
-      : 0;
+    const copies = row.previousElementSibling;
+    const sent =
+      copies instanceof HTMLElement && copies.classList.contains('todo-pending')
+        ? copies.offsetHeight
+        : 0;
     if (!row.classList.contains('open') && !sent) return undefined;
     const margin = Number.parseFloat(getComputedStyle(row).marginBlockEnd) || 0;
-    return row.getBoundingClientRect().height + margin + sent;
+    return row.offsetHeight + margin + sent;
+  };
+
+  /**
+   * Plans the board again where a tile's add row is drawn at another height than its plan counted,
+   * as when an add Home Assistant confirmed took its sent copy away, once the plan may change.
+   */
+  const replanAdds = () => {
+    const plan = boardPlan;
+    // Only while the board it planned is drawn and measured, where the next draw plans it anew.
+    if (!plan || !boardReadings || !root()?.querySelector('.todo-board') || boardHeld()) return;
+    for (const [listId, counted] of plan.adds) {
+      const drawn = drawnAddHeight(listId);
+      if (Math.abs((drawn ?? 0) - (counted ?? 0)) > 1) {
+        host.requestUpdate();
+        return;
+      }
+    }
   };
 
   /**
@@ -1668,12 +1692,13 @@ export function createView(
     // The card's answer for this draw: the flex basis it writes is not committed until after it.
     const fixed = host.fillsHeight();
     const columns = boardColumns(model.lists.length, measured.width, measured.columnGap, fixed);
+    const tiles = model.lists.map((list, at) => ({
+      rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
+      add: list.can.add,
+      addHeight: list.can.add ? drawnAddHeight(list.id) : undefined,
+    }));
     const counts = planBoard(
-      model.lists.map((list, at) => ({
-        rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
-        add: list.can.add,
-        addHeight: list.can.add ? drawnAddHeight(list) : undefined,
-      })),
+      tiles,
       columns,
       fixed ? measured.room : null,
       measured,
@@ -1684,6 +1709,7 @@ export function createView(
       lists,
       columns,
       counts: new Map(model.lists.map((list, at) => [list.id, counts[at]])),
+      adds: new Map(tiles.map((tile, at) => [model.lists[at].id, tile.addHeight])),
     };
     return { columns, counts };
   };
@@ -2731,7 +2757,7 @@ export function createView(
       // So may a paging control holding focus, a "+N more" or Overdue's fold toggle, once a push
       // leaves nothing to page. `updated` hands it on.
       pagingFocus = undefined;
-      typingInView = addRowInView();
+      typingInView = addFieldInView();
       const active = deepActive();
       if (active && root()?.contains(active) && active.classList.contains('todo-more')) {
         const group = active.closest<HTMLElement>('[data-group], [data-section]');
@@ -2967,15 +2993,28 @@ export function createView(
       cancelRedraw();
       rowDrag.updated();
       addRows.updated();
-      // A field typed in stays in view as what it sent lands above it: the pane scrolls by what
-      // the row now stands past its end, and no further.
+      // A field typed in stays in view as what it sent lands above it, its row whole where it was
+      // whole: the pane scrolls by what they now stand past its end, never so far that the field
+      // leaves at its top, in one step with the copy's room, which then does not glide open under
+      // a field held still.
       const typed = typingInView;
       typingInView = undefined;
       const scroller = paneBody();
-      if (typed?.isConnected && scroller && typed.contains(deepActive())) {
-        const past = typed.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
-        if (past > 1) scroller.scrollTop += past;
+      if (typed?.field.isConnected && scroller && typed.field === deepActive()) {
+        const pane = scroller.getBoundingClientRect();
+        const field = typed.field.getBoundingClientRect();
+        const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
+        const needed = field.bottom - pane.bottom;
+        const past = Math.max(
+          needed,
+          typed.whole ? Math.min(row.bottom - pane.bottom, field.top - pane.top) : needed,
+        );
+        if (past > 1) {
+          motion.skip();
+          scroller.scrollTop += past;
+        }
       }
+      replanAdds();
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());

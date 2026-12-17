@@ -139,10 +139,9 @@ export function attachDrag(
     // Only where the run can be seen: rows scrolled out of the pane are not somewhere to drop.
     const pane = surface.querySelector(hooks.scroller)?.getBoundingClientRect();
     const top = Math.max(Math.min(box.top, first.top) - first.height / 2, pane?.top ?? -Infinity);
-    const bottom = Math.min(
-      Math.max(box.bottom, last.bottom) + last.height / 2,
-      pane?.bottom ?? Infinity,
-    );
+    // It ends half a row past the run's last row, not at its group's end, which holds the add row
+    // and "+N more" after the rows (backlog item 848): neither is a place to drop.
+    const bottom = Math.min(last.bottom + last.height / 2, pane?.bottom ?? Infinity);
     if (g.x < box.left || g.x > box.right || g.y < top || g.y > bottom) return undefined;
     const middles = run.rows
       .filter((row) => row !== g.row)

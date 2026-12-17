@@ -3536,8 +3536,7 @@ describe('All on a card with room (backlog item 545)', () => {
   });
 
   /** Twelve dated chores and ten undated groceries: both lists hold more than the floor. */
-  async function many(config: Record<string, unknown>): Promise<Card> {
-    const at = home();
+  async function many(config: Record<string, unknown>, at = home()): Promise<Card> {
     const card = await mount(config, at);
     at.fake.push(
       CHORES,
@@ -3610,12 +3609,50 @@ describe('All on a card with room (backlog item 545)', () => {
     await settle([card]);
     const open = $(card, `[data-group="board:${CHORES}"] .todo-add-row`)!;
     expect(open.classList.contains('open')).toBe(true);
-    vi.spyOn(open, 'getBoundingClientRect').mockReturnValue({ height: 140 } as DOMRect);
+    Object.defineProperty(open, 'offsetHeight', { configurable: true, get: () => 140 });
     await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS + 100);
     await settle([card]);
-    // 600 px less the header, the open row and "+N more": seven chores; the groceries unchanged.
+    // 600 px less the header, the open row, its margin and "+N more": seven chores; the groceries
+    // unchanged.
     expect(drawn(card)[0]).toBeLessThan(9);
     expect(drawn(card)).toEqual([7, 10]);
+  });
+
+  it('plans a tile again once a sent copy above its add row lands, with no other push (848)', async () => {
+    const at = home();
+    const card = await many({ ...LIST_CARD, view: 'todos', card_height: '700px' }, at);
+    await measure(card);
+    expect(drawn(card)).toEqual([9, 10]);
+    const field = $<HTMLTextAreaElement>(card, `[data-group="board:${CHORES}"] .todo-add-field`)!;
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await settle([card]);
+    field.value = 'Bins in';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle([card]);
+    // Its sent copy, 100 px of it while there, stands above the row.
+    const copies = $(card, `[data-group="board:${CHORES}"] .todo-pending`)!;
+    expect(copies.children).toHaveLength(1);
+    Object.defineProperty(copies, 'offsetHeight', {
+      configurable: true,
+      get: () => copies.children.length * 100,
+    });
+    await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS + 100);
+    await settle([card]);
+    // 600 px less the header, the copy and "+N more": eight chores.
+    expect(drawn(card)).toEqual([8, 10]);
+    // Home Assistant takes it: the copy goes, and the plan follows in the same breath.
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      ...Array.from({ length: 12 }, (_, n) =>
+        pushed(`c${n}`, `Chore ${n}`, { due: `2026-11-${String(21 + n).padStart(2, '0')}` }),
+      ),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    await settle([card]);
+    expect(copies.children).toHaveLength(0);
+    expect(drawn(card)).toEqual([9, 10]);
   });
 
   it('keeps the floor on a card whose height is its content', async () => {
