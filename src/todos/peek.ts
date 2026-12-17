@@ -377,9 +377,10 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               const owner = now.lists.find((each) => each.id === row.listId)!;
               // Who it is for (backlog item 817), as the sidebar draws them.
               const people = drawsPeople(now);
-              // A row naming its owner's avatar in its source shows only assignees as faces.
+              // Under a list's or a profile's header, or naming its owner's avatar in its source, a
+              // row shows only its assignees as faces.
               const who = people
-                ? list || spec.ownerInSource
+                ? list || profile || spec.ownerInSource
                   ? assigneesShown(session, owner, row)
                   : whoseRow(session, now, owner, row)
                 : [];
