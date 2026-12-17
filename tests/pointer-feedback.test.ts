@@ -222,6 +222,8 @@ describe('the rewrite', () => {
       'data-at',
       'data-block-key',
       'data-can-add',
+      // How many avatars overlap in a list avatar's place, for a wrapped title's indent (849).
+      'data-count',
       'data-custom',
       'data-docks',
       'data-drag',
