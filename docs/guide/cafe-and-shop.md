@@ -48,7 +48,6 @@ is for; see [What Each List Can Do](/features/todos#what-each-list-can-do).
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Café & Shop
 view: column
 days_to_show: 5
@@ -56,44 +55,45 @@ toolbar:
   show: true
   legend: chips
   reset: true
-identities:
-  - id: maya
-    kind: person
-    name: Maya
-    person: person.maya
-    color: '#e91e63'
-  - id: ben
-    kind: person
-    name: Ben
-    label: mdi:coffee
-    color: '#3f51b5'
-  - id: leo
-    kind: person
-    name: Leo
-    color: '#00897b'
-  - id: cafe
-    kind: shared
-    name: Café
-    label: mdi:coffee-maker
-    color: '#8d6e63'
-  - id: shop
-    kind: shared
-    name: Shop
-    label: mdi:storefront
-    color: '#607d8b'
-entities:
-  - entity: calendar.shifts_bookings
-    name: Shifts & Bookings
-    accent_color: '#ffb300'
-todo_lists:
-  - entity: todo.cafe
-    belongs_to: cafe
-  - entity: todo.shop
-    belongs_to: shop
 column:
   lanes: true
 list:
   days_to_show: 3
+config_version: 7
+profiles:
+  - id: maya
+    name: Maya
+    person: person.maya
+    color: '#e91e63'
+  - id: ben
+    name: Ben
+    color: '#3f51b5'
+    avatar: mdi:coffee
+  - id: leo
+    name: Leo
+    color: '#00897b'
+  - id: shifts_bookings
+    color: '#ffb300'
+    calendars:
+      - entity: calendar.shifts_bookings
+        show_avatar: false
+        name: Shifts & Bookings
+  - id: cafe
+    name: Café
+    color: '#8d6e63'
+    avatar: mdi:coffee-maker
+    todo_lists:
+      - entity: todo.cafe
+        label: mdi:coffee-maker
+        show_avatar: false
+  - id: shop
+    name: Shop
+    color: '#607d8b'
+    avatar: mdi:storefront
+    todo_lists:
+      - entity: todo.shop
+        label: mdi:storefront
+        show_avatar: false
 ```
 
 ::: tip Build It in the Editor
@@ -108,9 +108,9 @@ each, and pick its list under **Calendars & Lists**. Add the shifts calendar on 
 
 | Editor                            | YAML                                   | What it adds                                                                    |
 | --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
-| People & Shared Spaces › a person | `identities`, `kind: person`           | Maya, Ben and Leo, who hold no calendar or list but can be handed jobs          |
-| People & Shared Spaces › a space  | `kind: shared`, `color`, `label`       | The café and the shop, each with its own color, icon, lane and chip             |
-| To-do Lists › each list           | `belongs_to`                           | Each business's list under its space, so its jobs can go to anyone on the staff |
+| People & Shared Spaces › a person | `profiles`, `name`, `person`           | Maya, Ben and Leo, who hold no calendar or list but can be handed jobs          |
+| People & Shared Spaces › a space  | `profiles`, `color`, `avatar`          | The café and the shop, each with its own color, icon, lane and chip             |
+| To-do Lists › each list           | a profile's `todo_lists`               | Each business's list under its space, so its jobs can go to anyone on the staff |
 | To-dos                            | nothing: it comes on with assigning    | Low, medium or high on any job, shown as one to three marks before its title    |
 | A layout's page › Calendar Lanes  | `column: lanes: true`                  | A lane each for the shifts, the café and the shop across the week               |
 | Card & Header › Toolbar           | `show: true`, `legend: chips`, `reset` | The chips, **Only** before them, and Reset for whoever picks up the tablet next |

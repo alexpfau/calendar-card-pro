@@ -14,7 +14,6 @@ Replace `calendar.house_log` with your log's calendar. The card is built for a c
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: House Log
 start_date: today-29
 days_to_show: 30
@@ -23,11 +22,15 @@ past_event_opacity: 100
 show_countdown: true
 show_time: false
 time_position: title
-entities:
-  - entity: calendar.house_log
-    accent_color: '#8d6e63'
 list:
   event_order: latest_first
+config_version: 7
+profiles:
+  - id: house_log
+    color: '#8d6e63'
+    calendars:
+      - entity: calendar.house_log
+        show_avatar: false
 ```
 
 Each entry reads its title, then how long ago it was at the end of the title's line; a long title wraps. A tap opens the entry, where its title can be corrected or the entry deleted if the calendar's [integration allows it](/features/actions#what-each-integration-allows), as a Local Calendar does.

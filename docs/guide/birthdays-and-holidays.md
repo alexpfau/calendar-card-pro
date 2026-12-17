@@ -14,7 +14,6 @@ Replace the two `calendar.*` ids with your own birthday and holiday calendars. T
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Coming Up
 days_to_show: 60
 show_countdown: true
@@ -35,15 +34,24 @@ toolbar:
   view_switcher: false
 overlay:
   view: month
-entities:
-  - entity: calendar.birthdays
-    label: 🎂
-    accent_color: '#f06292'
-  - entity: calendar.holidays
-    label: 🎉
-    accent_color: '#26a69a'
 list:
   month_separator_label: true
+config_version: 7
+profiles:
+  - id: birthdays
+    color: '#f06292'
+    avatar: 🎂
+    calendars:
+      - entity: calendar.birthdays
+        label: 🎂
+        show_avatar: false
+  - id: holidays
+    color: '#26a69a'
+    avatar: 🎉
+    calendars:
+      - entity: calendar.holidays
+        label: 🎉
+        show_avatar: false
 ```
 
 The toolbar is there for its magnifier: a search answers _when is Clara's birthday?_ a year back or ahead, beyond the 60 days on screen. Search comes with the date navigation, so the arrows and a swipe page through the days too, and the title becomes a small label over the month. Every other toolbar control is turned off. See [Searching the Card](/features/header-toolbar#searching-the-card).

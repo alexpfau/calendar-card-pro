@@ -28,7 +28,6 @@ Replace the `calendar.*` ids with your own calendars, each `name` with what its 
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Family
 days_to_show: 3
 event_gap: 4px
@@ -49,43 +48,65 @@ overlay:
     legend: chips
     add_event: true
     search: true
-entities:
-  - entity: calendar.anna
-    name: Anna
-    label: person.anna
-    accent_color: '#ff6c92'
-  - entity: calendar.ben
-    name: Ben
-    label: person.ben
-    accent_color: '#03a9f4'
-  - entity: calendar.leo
-    name: Leo
-    label: person.leo
-    accent_color: '#66bb6a'
-  - entity: calendar.family
-    name: Family
-    accent_color: '#ffb74d'
-  - entity: calendar.trash_pickup
-    name: Trash pickup
-    accent_color: '#b388ff'
-todo_lists:
-  - entity: todo.anna
-    link_calendar: calendar.anna
-  - entity: todo.ben
-    link_calendar: calendar.ben
-  - entity: todo.household
-    name: Household
-    label: mdi:home
-  - entity: todo.shopping
-    name: Shopping
-    label: mdi:cart
-    show_in_calendar: false
 todos:
   show_completed: false
 month:
   event_gap: 4px
   start: week
   weeks: 4
+config_version: 7
+profiles:
+  - id: anna
+    color: '#ff6c92'
+    avatar: person.anna
+    calendars:
+      - entity: calendar.anna
+        name: Anna
+    todo_lists:
+      - todo.anna
+  - id: ben
+    color: '#03a9f4'
+    avatar: person.ben
+    calendars:
+      - entity: calendar.ben
+        name: Ben
+    todo_lists:
+      - todo.ben
+  - id: leo
+    color: '#66bb6a'
+    avatar: person.leo
+    calendars:
+      - entity: calendar.leo
+        name: Leo
+  - id: family
+    color: '#ffb74d'
+    calendars:
+      - entity: calendar.family
+        show_avatar: false
+        name: Family
+  - id: trash_pickup
+    color: '#b388ff'
+    calendars:
+      - entity: calendar.trash_pickup
+        show_avatar: false
+        name: Trash pickup
+  - id: household
+    lane: false
+    avatar: mdi:home
+    todo_lists:
+      - entity: todo.household
+        name: Household
+        label: mdi:home
+        show_avatar: false
+  - id: shopping
+    lane: false
+    avatar: mdi:cart
+    todo_lists:
+      - entity: todo.shopping
+        name: Shopping
+        label: mdi:cart
+        show_avatar: false
+        show_in_calendar: false
 ```
 
 ::: tip Leave Edit Mode to Try It

@@ -14,7 +14,6 @@ Replace the `calendar.*` ids, the `person.*` labels, `weather.home` and the `tod
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Today & Tomorrow
 view: grid
 days_to_show: 2
@@ -29,30 +28,6 @@ toolbar:
   overlay: true
 day_tap_action:
   action: add-event
-entities:
-  - entity: calendar.anna
-    label: person.anna
-    accent_color: '#ff6c92'
-  - entity: calendar.ben
-    label: person.ben
-    accent_color: '#03a9f4'
-  - entity: calendar.leo
-    label: person.leo
-    accent_color: '#66bb6a'
-  - entity: calendar.work
-    label: person.ben
-    accent_color: '#90a4ae'
-    show_weather: false
-  - entity: calendar.family
-    accent_color: '#ffb74d'
-todo_lists:
-  - entity: todo.anna
-    link_calendar: calendar.anna
-  - entity: todo.ben
-    link_calendar: calendar.ben
-  - entity: todo.household
-    name: Household
-    link_calendar: calendar.family
 todos:
   sidebar: closed
   view_in: full_size
@@ -72,6 +47,42 @@ time_grid:
     position: both
     event:
       show_conditions: false
+config_version: 7
+profiles:
+  - id: anna
+    color: '#ff6c92'
+    avatar: person.anna
+    calendars:
+      - calendar.anna
+    todo_lists:
+      - todo.anna
+  - id: ben
+    color: '#03a9f4'
+    avatar: person.ben
+    calendars:
+      - calendar.ben
+    todo_lists:
+      - todo.ben
+  - id: leo
+    color: '#66bb6a'
+    avatar: person.leo
+    calendars:
+      - calendar.leo
+  - id: work
+    color: '#90a4ae'
+    avatar: person.ben
+    calendars:
+      - entity: calendar.work
+        show_weather: false
+  - id: family
+    color: '#ffb74d'
+    calendars:
+      - entity: calendar.family
+        show_avatar: false
+    todo_lists:
+      - entity: todo.household
+        name: Household
+        show_avatar: false
 ```
 
 Grid leaves locations off its blocks by default; the popover a tap opens shows them.
