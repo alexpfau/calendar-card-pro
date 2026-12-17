@@ -4,6 +4,7 @@ import { FROZEN_NOW } from './fixtures';
 import { parseGuideCard } from './guide-config';
 import { pushed } from './helpers/todo-fakes';
 import { mountStory, readStoryCard, shadow, text, withOptions } from './story-card';
+import * as Config from '../src/config/config';
 
 // The Family Hub proposal's four lists, with explicit display options to exercise the parser.
 const YAML = `
@@ -152,9 +153,9 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
     const { config } = readStoryCard(page);
-    const lists = (config.todo_lists as Array<Record<string, unknown>>).map((l) =>
-      String(l.entity),
-    );
+    // Its lists under their profiles, read in the order the card reads them (backlog item 821).
+    const read = Config.readProfileConfig(config).config;
+    const lists = (read.todo_lists as Array<Record<string, unknown>>).map((l) => String(l.entity));
     expect(lists, `${page} prints its lists`).toEqual(STORIES_WITH_LISTS[page].lists);
     const todoItems = Object.fromEntries(
       lists.map((id) => [

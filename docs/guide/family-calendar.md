@@ -130,7 +130,7 @@ profiles:
 ```
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Each calendar gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there. Quick Setup adds no to-do lists: add yours with **Add**, and set **Belongs To** on each list's page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Each profile gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
 :::
 
 ## 🧭 Across Different Screens
@@ -292,19 +292,21 @@ time_grid:
 Ben's work calendar can go on the wall too, so the family sees when he is out but not what the meeting is:
 
 ```yaml
-entities:
-  # calendar.anna, calendar.ben and calendar.leo as above
-  - entity: calendar.work
-    name: Work
-    label: person.ben
+profiles:
+  # anna, ben and leo as above
+  - id: work
+    color: '#90a4ae'
     lane: Ben # in Ben's row and column, beside his own plans
-    accent_color: '#90a4ae'
-    private: true # when Ben is at work, not what the meeting is or where
-    replace_with: Work # and Work in place of Private
-  # calendar.family and calendar.trash_pickup as above
+    avatar: person.ben
+    calendars:
+      - entity: calendar.work
+        name: Work
+        private: true # when Ben is at work, not what the meeting is or where
+        replace_with: Work # and Work in place of Private
+  # family, trash_pickup and the lists as above
 ```
 
-[`private: true`](/features/core-settings#keeping-a-calendar-private) keeps everything a work event says off the wall and the phones: its title, its location and its description, on the card and in the [event popover](/features/actions#event-details) a tap opens, where each reads Private behind a lock and nobody can edit or delete the event. Its time stays, and Ben's face says whose it is. [`replace_with: Work`](/features/filtering#hiding-what-an-event-is-about) puts _Work_ in place of Private in the title, which says why he is out. Give `calendar.ben` the same `lane: Ben`, and the work calendar joins Ben's own plans in his row in Columns and his column in the wall's List, rather than taking a lane of its own; see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars).
+[`private: true`](/features/core-settings#keeping-a-calendar-private) keeps everything a work event says off the wall and the phones: its title, its location and its description, on the card and in the [event popover](/features/actions#event-details) a tap opens, where each reads Private behind a lock and nobody can edit or delete the event. Its time stays, and Ben's face says whose it is. [`replace_with: Work`](/features/filtering#hiding-what-an-event-is-about) puts _Work_ in place of Private in the title, which says why he is out. Give Ben's profile the same `lane: Ben`, and the work calendar joins Ben's own plans in his row in Columns and his column in the wall's List, rather than taking a lane of its own; see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars).
 
 To let some work events keep their real title, such as a late finish the family plans around, split the calendar into two blocks on a marker, as the Hallway Agenda's [Busy & Nothing Else](/guide/one-calendar-many-purposes#busy-nothing-else) does. The two blocks work in the grid unchanged.
 

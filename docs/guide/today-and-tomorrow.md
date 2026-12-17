@@ -98,7 +98,7 @@ Grid leaves locations off its blocks by default; the popover a tap opens shows t
 | Layouts · Grid › Which Events › Date Range               | `view: grid`, `days_to_show: 2`                                                                                          | Two days on one hour axis                                                                                                                                                                                                   |
 | Which Events › Hours · Size & Spacing · Event Appearance | `start_time` / `end_time`, `hour_height: 56px`, `slot_minutes: 30`, `event_font_size: 13px`, `show_progress_bar`         | 07:00 to 21:00, ruled every half hour, readable across a kitchen; a bar on the running event                                                                                                                                |
 | Which Events · Calendars                                 | `filter_duplicates`, `duplicate_accent_color`, labels and colors                                                         | A face and color per person; shared plans once, in gold                                                                                                                                                                     |
-| To-do Lists                                              | `todo_lists`, `link_calendar`                                                                                            | Each person's to-dos at their time among the blocks where no event is drawn there, else in the day's **+N more**, with their face, and one with a date alone above the hours; the household's in the Family calendar's gold |
+| To-do Lists                                              | a profile's `todo_lists`                                                                                                 | Each person's to-dos at their time among the blocks where no event is drawn there, else in the day's **+N more**, with their face, and one with a date alone above the hours; the household's in the Family calendar's gold |
 | To-dos                                                   | `sidebar: closed`, `view_in: full_size`, `show_completed: false`                                                         | The two days keep the card's width, the lists' own view waits for full size, and a to-do checked off leaves the day                                                                                                         |
 | Weather                                                  | `weather_entity`, `time_grid → weather`: `position: both`, `event.show_conditions: false`; `show_weather: false` on Work | The day's forecast over each column; the hour's icon and temperature in each timed event with room, but not beside Ben's meetings                                                                                           |
 | Card & Header › Toolbar                                  | `legend: false`, `view_switcher: false`, `overlay: true`                                                                 | Add, for an event or a to-do, refresh, paging by arrow or swipe, the date picker and search; no filter or layout switch; Open Full Size for the whole week                                                                  |
@@ -112,22 +112,30 @@ On a tablet, [lanes](/features/lanes#a-slice-per-lane-in-grid-view) give each pe
 
 A slice each for Anna, Ben, Leo and the Family calendar, with Ben's work in his own slice.
 
-Add `lanes: true` to the card's `time_grid:` block, and give Ben's two calendars the same `lane`, so his work joins his own plans in one slice:
+Add `lanes: true` to the card's `time_grid:` block, and give Ben's profile and the work profile the same `lane`, so his work joins his own plans in one slice:
 
 ```yaml
 time_grid:
   lanes: true # beside the time_grid lines above
-entities:
-  - entity: calendar.ben
-    label: person.ben
+profiles:
+  # anna as above
+  - id: ben
+    color: '#03a9f4'
     lane: Ben
-    accent_color: '#03a9f4'
-  - entity: calendar.work
-    label: person.ben
+    avatar: person.ben
+    calendars:
+      - calendar.ben
+    todo_lists:
+      - todo.ben
+  # leo as above
+  - id: work
+    color: '#90a4ae'
     lane: Ben
-    accent_color: '#90a4ae'
-    show_weather: false
-  # calendar.anna, calendar.leo and calendar.family as above
+    avatar: person.ben
+    calendars:
+      - entity: calendar.work
+        show_weather: false
+  # family as above
 ```
 
 - **To-dos with a time** stand in the slice of the calendar their list links to, so the household's are in the Family calendar's; one with a date alone stays above the hours, which the slices share, and one with no room is counted in the day's **+N more**. A slice is narrow, so a to-do's title is cut short there; a tap opens it whole.
