@@ -757,7 +757,9 @@ describe('a faced chip', () => {
   it('sets initials on a fixed tone of the color, the letters the color moved only as needed', () => {
     // Backlog item 851, rule R: deep disc on a light card, pale on a dark one.
     const chip = declarations(faces).filter((each) =>
-      each.selectors.includes('.legend-chip-face > .ccp-avatar.ccp-avatar-initials'),
+      each.selectors.includes(
+        '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials',
+      ),
     );
     const at = chip.map((each) => each.at.join(' | '));
     expect(new Set(at)).toEqual(
@@ -776,7 +778,7 @@ describe('a faced chip', () => {
     expect(
       declarations(faces).some((each) =>
         each.selectors.includes(
-          '.legend-chip-face > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
+          '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
         ),
       ),
     ).toBe(true);

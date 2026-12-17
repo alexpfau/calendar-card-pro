@@ -197,12 +197,14 @@ describe('a list drawing lanes', () => {
     expect(head.querySelector('.lane-initial, .ccp-avatar')).toBeNull();
     expect(text(head.querySelector('.lane-name'))).toBe('Anna');
     const anna = $$(card, '.lane-day.today > .lane-cell')[0];
-    const labelOf = (title: string) =>
+    // Each row keeps its own: the emoji its calendar drew, now its profile's avatar (backlog
+    // item 845).
+    const avatarOf = (title: string) =>
       Array.from(anna.querySelectorAll('.event'))
         .find((event) => text(event.querySelector('.event-title')) === title)!
-        .querySelector('.calendar-label');
-    expect(text(labelOf('Dentist'))).toBe('🎒');
-    expect(text(labelOf('Standup'))).toBe('💼');
+        .querySelector('.ccp-avatar.ccp-avatar-emoji');
+    expect(text(avatarOf('Dentist'))).toBe('🎒');
+    expect(text(avatarOf('Standup'))).toBe('💼');
     // Ben has no label: an older card's calendar draws no avatar (show_avatar: false, from its
     // migrate), so his header draws his initial as it did.
     expect(text($$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial'))).toBe(

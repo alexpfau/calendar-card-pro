@@ -3686,8 +3686,13 @@ describe('editor: per-calendar settings', () => {
    * element rather than only through `entitySchemaFor`.
    */
   it('narrows each calendar to its own label shape, through the chassis', async () => {
+    // Under a profile already: an older card's lone icon label becomes its avatar (backlog item
+    // 845).
     const element = await mountEditor({
-      entities: [{ entity: 'calendar.a', label: 'mdi:home' }, 'calendar.b'],
+      config_version: CURRENT_CONFIG_VERSION,
+      profiles: [
+        { id: 'home', calendars: [{ entity: 'calendar.a', label: 'mdi:home' }, 'calendar.b'] },
+      ],
     });
     // Visits every page, each entry's included, as this reads forms across the editor.
     await openPanels(element);
@@ -3845,7 +3850,10 @@ describe('editor: per-calendar settings', () => {
    */
   it('keeps the icon picker and its color on screen while the icon is cleared', async () => {
     const element = await mountEditor(
-      { entities: [{ entity: 'calendar.a', label: 'mdi:home' }] },
+      {
+        config_version: CURRENT_CONFIG_VERSION,
+        profiles: [{ id: 'home', calendars: [{ entity: 'calendar.a', label: 'mdi:home' }] }],
+      },
       // Every setting the page can draw, so the icon color stays drawn as the icon is cleared.
       { every: true },
     );

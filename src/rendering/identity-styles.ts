@@ -127,8 +127,9 @@ export const identityStyles: CSSResult = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     @media (forced-colors: none) {
-      .legend-chip-face > .ccp-avatar.ccp-avatar-initials,
-      .legend-chip-face > .ccp-avatar.ccp-avatar-picture[data-avatar-failed] {
+      .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials,
+      .legend-chip-face:not(.legend-only-mark)
+        > .ccp-avatar.ccp-avatar-picture[data-avatar-failed] {
         --ccp-chip-dark: var(--calendar-card-avatar-dark, 0);
         background: oklch(
           from var(--ccp-avatar-color)

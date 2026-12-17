@@ -42,6 +42,7 @@
 import { PROFILE_ID, flattenProfiles, objectIdOf, profileIds, profileKey } from './profiles';
 import { calendarColors, listColorTokens } from '../todos/colors';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
+import { isGlyphLabel } from '../utils/helpers';
 
 /** The configuration version the profile shape is. */
 export const PROFILES_CONFIG_VERSION = 7;
@@ -176,16 +177,29 @@ const scaleOf = (value: unknown): number | undefined => {
 const PICTURE = /^(\/|https?:\/\/|data:image\/)/i;
 const PERSON = /^person\.[a-z0-9_]+$/;
 const ICON = /^[a-z][a-z0-9-]*:[a-z0-9-]+$/;
-const PICTOGRAPH = /\p{Extended_Pictographic}/u;
-
-/** How a label part would draw as an avatar: a picture, an icon or emoji, or not at all. */
+/**
+ * How a label part would draw as an avatar: a picture, an icon or emoji, or not at all. An emoji is
+ * judged as the avatar judges it (`rendering/avatar-shape.ts` › `isGlyphLabel`), so a label leaves
+ * its calendars only for an avatar that draws it: `🎉Go` stays a label, where the avatar would
+ * draw its initial, and a flag or a joined family moves.
+ */
 function avatarKind(part: string, type: unknown): 'picture' | 'glyph' | undefined {
   if (type === 'text' || type === 'none' || type === 'tag') return undefined;
   if (PICTURE.test(part) || PERSON.test(part)) return type === 'icon' ? undefined : 'picture';
   if (type === 'image') return undefined;
   if (ICON.test(part) || part === 'home-assistant') return 'glyph';
-  return PICTOGRAPH.test(part) && [...part].length <= 4 ? 'glyph' : undefined;
+  return isGlyphLabel(part) ? 'glyph' : undefined;
 }
+
+/**
+ * Whether a label that became the avatar leaves the children's labels: all but `home-assistant`,
+ * which with no icon in Home Assistant drew nothing, where an avatar draws initials, and the
+ * upgrade cannot ask which. It stays each child's label beside the avatar, `show_avatar: false`.
+ *
+ * @param part - The label
+ * @returns True where the avatar draws it alone
+ */
+const avatarAlone = (part: unknown): boolean => part !== 'home-assistant';
 
 /** Calendar-entry keys a profile holds in the new shape. */
 const ENTRY_PROFILE_KEYS = ['lane', 'visibility', 'show_in_legend', 'hidden_by_default'];
@@ -874,6 +888,8 @@ function buildProfile(
     !first.list
       ? avatarKind((first.parts as string[])[0], first.label_type)
       : undefined;
+  // What the avatar draws alone leaves the children; anything else stays their label.
+  const childLabels = agreed === undefined || !avatarAlone((first!.parts as string[])[0]);
   if (agreed !== undefined) {
     profile.avatar = (first.parts as string[])[0];
     const size = sized[0]?.label_image_size;
@@ -890,7 +906,7 @@ function buildProfile(
     const scalar = typeof label === 'string' ? avatarKind(label, flat.label_type) : undefined;
     // A picture, a person's, an icon or an emoji is the avatar alone; a tint written beside it,
     // inert there, stays as written on each child.
-    if (label === undefined || scalar !== undefined) {
+    if (label === undefined || (scalar !== undefined && avatarAlone(label))) {
       return text(flat.label_icon_color)
         ? { label_icon_color: text(flat.label_icon_color) }
         : undefined;
@@ -912,7 +928,11 @@ function buildProfile(
     const flat = each.flat!;
     const label = flat.label;
     if (label === undefined) return text(flat.person) !== undefined;
-    return typeof label === 'string' && avatarKind(label, flat.label_type) !== undefined;
+    return (
+      typeof label === 'string' &&
+      avatarKind(label, flat.label_type) !== undefined &&
+      avatarAlone(label)
+    );
   })();
 
   const carry = (
@@ -962,7 +982,7 @@ function buildProfile(
     } else {
       // What moved to the avatar, a picture with its height, an icon or an emoji, leaves the
       // calendar's label. A label key written with no label drew nothing, and is kept.
-      if (agreed === undefined) {
+      if (childLabels) {
         writeLabel(child, labels[sources.indexOf(source)], true);
         for (const key of LABEL_KEYS)
           if (block[key] !== undefined) child[key] ??= clone(block[key]);
@@ -991,8 +1011,8 @@ function buildProfile(
     const scale = source.firstEntry ? scaleOf(source.firstEntry.text_scale) : undefined;
     if (scale !== undefined) child.text_scale = scale;
     if (!look) {
-      if (agreed === undefined) writeLabel(child, labels[sources.indexOf(source)], false);
-      if (agreed === undefined) child.show_avatar = false;
+      if (childLabels) writeLabel(child, labels[sources.indexOf(source)], false);
+      if (childLabels) child.show_avatar = false;
     } else {
       if (lookOwn?.label !== undefined) {
         // A list draws its label at text height: no picture height.

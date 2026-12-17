@@ -333,9 +333,10 @@ with a link here, and writes `profiles:` with `config_version: 7` once you edit 
   the filter becomes a profile of its own, so the chip stays.
 - **Labels become avatars.** A single picture address, `person.*`, icon or emoji label that every
   calendar and list of a profile drew alike, its calendars' pictures at one size, becomes its
-  avatar and leaves their labels. Text labels, labels of several parts and a picture named by a
-  bare file name stay where they are, and every calendar or list whose label did not become the
-  avatar gets `show_avatar: false`.
+  avatar and leaves their labels. `home-assistant` becomes the avatar too and stays each one's
+  label, since it draws nothing where Home Assistant holds no icon. Text labels, an emoji joined to
+  words, labels of several parts and a picture named by a bare file name stay where they are, and
+  every calendar or list that keeps its label gets `show_avatar: false`.
 - **What `link_calendar` gave a list**, its calendar's color, lane and conditions, is its
   profile's now, and the text size it took from the calendar becomes its own `text_scale`.
 - **Ids** come from each profile's first calendar or list (`calendar.anna` gives `anna`). A

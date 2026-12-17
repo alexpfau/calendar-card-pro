@@ -300,6 +300,24 @@ describe('migrate()', () => {
     ]);
   });
 
+  it('moves an emoji only where the avatar draws it as one', () => {
+    const upgrade = (label: string) =>
+      (migrate({ entities: [{ entity: 'calendar.a', label }] }).config.profiles as Raw[])[0];
+    // A flag and a joined family draw whole on the avatar.
+    for (const glyph of ['🇺🇸', '👨‍👩‍👧‍👦']) {
+      expect(upgrade(glyph), glyph).toMatchObject({ avatar: glyph, calendars: ['calendar.a'] });
+    }
+    // home-assistant becomes the avatar and stays the label too: with no icon it drew nothing.
+    expect(upgrade('home-assistant')).toMatchObject({
+      avatar: 'home-assistant',
+      calendars: [{ entity: 'calendar.a', label: 'home-assistant', show_avatar: false }],
+    });
+    // An emoji joined to a word would draw only its initial: it stays the calendar's label.
+    const joined = upgrade('🎉Go');
+    expect(joined.avatar).toBeUndefined();
+    expect(joined.calendars).toEqual([{ entity: 'calendar.a', label: '🎉Go', show_avatar: false }]);
+  });
+
   it('never spreads a calendar’s emoji to its sibling', () => {
     const profiles = migrate(CARDS['a calendar emoji never spreads to its sibling']).config
       .profiles as Raw[];
