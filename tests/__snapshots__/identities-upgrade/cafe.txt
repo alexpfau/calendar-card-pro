@@ -42,14 +42,8 @@
     {
       "entity": "calendar.cafe_shifts",
       "accent": "#6d4c41",
-      "marks": [
-        [
-          "mdi:coffee",
-          null,
-          null
-        ]
-      ],
-      "avatar": null,
+      "marks": [],
+      "avatar": "icon mdi:coffee #6d4c41",
       "lane": "profile:cafe_shifts",
       "size": null,
       "scale": null
@@ -60,13 +54,8 @@
       "id": "todo.cafe",
       "name": "Café",
       "color": "#6d4c41",
-      "label": {
-        "members": {
-          "label": "mdi:clipboard-check"
-        },
-        "entity": "todo.cafe"
-      },
-      "avatar": null
+      "label": null,
+      "avatar": "icon mdi:clipboard-check #6d4c41"
     }
   ]
 }

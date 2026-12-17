@@ -79,8 +79,15 @@ describe('a folded value', () => {
     const editor = await mountEditor(
       {
         type: 'custom:calendar-card-pro',
-        config_version: 6,
-        entities: [{ entity: 'calendar.anna', label: 'mdi:home-heart' }],
+        // A calendar's own icon label: an older card's lone one becomes the profile's avatar
+        // (backlog item 845).
+        config_version: 7,
+        profiles: [
+          {
+            id: 'anna',
+            calendars: [{ entity: 'calendar.anna', label: 'mdi:home-heart', show_avatar: false }],
+          },
+        ],
         filter_duplicates: true,
         show_progress_bar: true,
         weather_entity: 'weather.home',

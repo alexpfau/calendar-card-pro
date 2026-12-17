@@ -283,23 +283,45 @@ describe('migrate()', () => {
     expect(profiles[1]).toMatchObject({ lane: false, todo_lists: [{ entity: 'todo.ben' }] });
   });
 
-  it('moves a picture to the avatar alone, and keeps an emoji as the calendar’s own too', () => {
+  it('moves a picture or an emoji to the avatar alone, leaving the calendar’s label', () => {
     const picture = migrate(CARDS['picture label moves to the avatar, its size with it']).config
       .profiles as Raw[];
     expect(picture[0]).toMatchObject({ avatar: '/local/anna.png', avatar_size: '24px' });
     expect(picture[0].calendars).toEqual(['calendar.anna']);
-    const emoji = migrate(CARDS["emoji label stays the calendar's own, beside the avatar"]).config
-      .profiles as Raw[];
+    const emoji = migrate(CARDS['emoji label moves to the avatar']).config.profiles as Raw[];
     expect(emoji[0]).toMatchObject({ avatar: '🗑️' });
+    // The avatar's circle draws where the emoji drew; nothing keeps it beside the avatar.
     expect(emoji[0].calendars).toEqual([
       {
         entity: 'calendar.trash',
         event_color: 'var(--pink-color)',
-        label: '🗑️',
-        show_avatar: false,
         allday_expires_at: '10:00',
       },
     ]);
+  });
+
+  it('moves an emoji only where the avatar draws it as one', () => {
+    const upgrade = (label: string) =>
+      (migrate({ entities: [{ entity: 'calendar.a', label }] }).config.profiles as Raw[])[0];
+    // A flag and a joined family draw whole on the avatar.
+    for (const glyph of ['🇺🇸', '👨‍👩‍👧‍👦']) {
+      expect(upgrade(glyph), glyph).toMatchObject({ avatar: glyph, calendars: ['calendar.a'] });
+    }
+    // home-assistant becomes the avatar and stays the label too: with no icon it drew nothing.
+    expect(upgrade('home-assistant')).toMatchObject({
+      avatar: 'home-assistant',
+      calendars: [{ entity: 'calendar.a', label: 'home-assistant', show_avatar: false }],
+    });
+    // A symbol and a run of emoji read as text: they stay the calendar's label.
+    for (const text of ['€', '10€', '•', '→', '🎂🎉🎈🎁🎊🥳']) {
+      expect(upgrade(text).calendars, text).toEqual([
+        { entity: 'calendar.a', label: text, show_avatar: false },
+      ]);
+    }
+    // An emoji joined to a word would draw only its initial: it stays the calendar's label.
+    const joined = upgrade('🎉Go');
+    expect(joined.avatar).toBeUndefined();
+    expect(joined.calendars).toEqual([{ entity: 'calendar.a', label: '🎉Go', show_avatar: false }]);
   });
 
   it('never spreads a calendar’s emoji to its sibling', () => {
@@ -327,8 +349,9 @@ describe('migrate()', () => {
     const { config, receipt } = migrate(
       CARDS['duck 7b: an old entry with an unknown show_mark: false'],
     );
+    expect((config.profiles as Raw[])[0]).toMatchObject({ avatar: 'mdi:star' });
     expect((config.profiles as Raw[])[0].calendars).toEqual([
-      { entity: 'calendar.a', label: 'mdi:star', show_avatar: false, show_mark: false },
+      { entity: 'calendar.a', show_mark: false },
     ]);
     const raw = { entities: [{ entity: 'calendar.a', show_avatar: true, event_color: 'red' }] };
     const after = migrate(raw);
@@ -481,6 +504,27 @@ describe('lanes across the upgrade', () => {
     expect(read.lists).toEqual([
       ['todo.x', undefined],
       ['todo.y', 'calendar.Family plans'],
+    ]);
+  });
+
+  it('draws a v7.2 identity’s icon as its avatar, not as its calendars’ and lists’ labels', () => {
+    const [profile] = migrate({
+      identities: [{ id: 'work', kind: 'shared', name: 'Work', label: 'mdi:briefcase' }],
+      entities: [{ entity: 'calendar.a', belongs_to: 'work' }],
+      todo_lists: [{ entity: 'todo.a', belongs_to: 'work' }],
+    }).config.profiles as Raw[];
+    expect(profile).toMatchObject({ id: 'work', avatar: 'mdi:briefcase' });
+    expect(profile.calendars).toEqual(['calendar.a']);
+    expect(profile.todo_lists).toEqual(['todo.a']);
+  });
+
+  it('keeps a v7.2 identity’s label of words as its children’s own, the avatar off', () => {
+    const [profile] = migrate({
+      identities: [{ id: 'work', kind: 'shared', name: 'Work', label: 'Office' }],
+      entities: [{ entity: 'calendar.a', belongs_to: 'work' }],
+    }).config.profiles as Raw[];
+    expect(profile.calendars).toEqual([
+      { entity: 'calendar.a', label: 'Office', show_avatar: false },
     ]);
   });
 

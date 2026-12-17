@@ -87,7 +87,7 @@ const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme'
  * @param text - The text
  * @returns Its graphemes, in order
  */
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   return GRAPHEMES ? Array.from(GRAPHEMES.segment(text), (each) => each.segment) : Array.from(text);
 }
 
@@ -194,6 +194,7 @@ export function renderAvatar(
     drawn,
     count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
   );
+  if (shape.kind === 'picture') holdPicture(shape.src);
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {
@@ -218,6 +219,53 @@ export function renderAvatar(
   return style === ''
     ? html`<span class=${classes} aria-hidden="true">${inner}</span>`
     : html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
+}
+
+/** Avatar pictures held, by address, most recently drawn last (backlog item 850). */
+const held = new Map<string, HTMLImageElement>();
+
+/** Addresses that failed to load, so a draw does not ask for them again. */
+const failed = new Set<string>();
+
+/** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
+const MOST_HELD = 32;
+
+/**
+ * Holds one decoded copy of an avatar's picture (backlog item 850). Each view draws its own
+ * `<img>` elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else
+ * held the picture, Safari could let it go from memory meanwhile, and the new elements then
+ * painted blank until it loaded and decoded again, for seconds with a dashboard's other pictures in
+ * memory. A held image keeps the picture in the browser's memory cache, decoded, so every new
+ * element finds it ready.
+ *
+ * Only a picture that loads stays held, so the addresses an editor's field passes through while
+ * someone types one never take a place. The `MOST_HELD` most recently drawn are kept; drawing one
+ * again keeps it, and the one drawn longest ago gives up its place. Not held in a page without
+ * `Image`.
+ *
+ * @param src - The picture's address
+ */
+export function holdPicture(src: string): void {
+  const kept = held.get(src);
+  if (kept !== undefined) {
+    held.delete(src);
+    held.set(src, kept);
+    return;
+  }
+  if (typeof Image === 'undefined' || failed.has(src)) return;
+  // Not an <img> drawn: an image no element shows, which holds the picture in memory.
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = src;
+  held.set(src, image);
+  if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
+  const release = () => {
+    if (held.get(src) === image) held.delete(src);
+    failed.add(src);
+    if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
+  };
+  if (typeof image.decode === 'function') image.decode().catch(release);
+  else image.addEventListener('error', release, { once: true });
 }
 
 /**

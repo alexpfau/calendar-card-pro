@@ -787,11 +787,12 @@ describe('List', () => {
     expect(text(own.querySelector('.lane-name'))).toBe('Household');
     expect(text(own.querySelector('.lane-label'))).toBe('');
     expect(own.style.getPropertyValue('--calendar-card-lane-accent')).toBe('#8d6e63');
-    // Both lists' to-dos in it, the chores' keeping their 🧹.
+    // Both lists' to-dos in it, the chores' keeping their 🧹, their profile's avatar now (backlog
+    // item 845).
     expect(rowsOf(laneCell(card, '2026-06-17', 'Household')!)).toContain('○ 🧹Call the dentist');
-    expect(text(laneCell(card, '2026-06-17', 'Household')!.querySelector('.todo-label'))).toBe(
-      '🧹',
-    );
+    expect(
+      text(laneCell(card, '2026-06-17', 'Household')!.querySelector('.ccp-avatar-emoji')),
+    ).toBe('🧹');
     expect(rowsOf(laneCell(card, '2026-06-20', 'Household')!)).toEqual(['○ Bread']);
     expect(acrossOf(card, '2026-06-20')).toBeNull();
   });

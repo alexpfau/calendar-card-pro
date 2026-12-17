@@ -112,6 +112,23 @@ describe('a profile’s avatar ahead of its calendars’ events', () => {
     expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('BW');
   });
 
+  it('names its profile to assistive technology in Grid, and while show_labels hides it', async () => {
+    // An avatar took the place of a picture or icon label that named the calendar.
+    const grid = await mount({ view: 'grid', days_to_show: 1 });
+    const block = [...grid.root.querySelectorAll('[aria-label]')].find((each) =>
+      each.getAttribute('aria-label')?.includes('Gym'),
+    );
+    expect(block?.getAttribute('aria-label')?.replace(/[\u2068\u2069]/g, '')).toMatch(
+      /^Ben Work, Gym/,
+    );
+    const hidden = await mount({ view: 'list', days_to_show: 1, show_labels: false });
+    const summary = summaryOf(hidden.root, 'Gym')!;
+    expect(summary.querySelector('.ccp-avatar')).toBeNull();
+    expect(summary.closest('.event-content')!.querySelector('.label-name')?.textContent).toContain(
+      'Ben Work',
+    );
+  });
+
   it('draws one letter on a Month line', async () => {
     const { root } = await mount({ view: 'month' });
     const gym = [...root.querySelectorAll('.month-line')].find((line) =>

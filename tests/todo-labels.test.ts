@@ -245,16 +245,18 @@ const parts = (label: Element | null | undefined) =>
   label
     ? [
         ...label.querySelectorAll(
-          '.label-image, .label-icon, .calendar-label, .ccp-avatar-img, .ccp-avatar-initials > *',
+          '.label-image, .label-icon, .calendar-label, .ccp-avatar-img, .ccp-avatar-initials > *, .ccp-avatar-emoji',
         ),
       ].map((part) =>
         part.classList.contains('label-image') || part.classList.contains('ccp-avatar-img')
           ? `img:${part.getAttribute('src')}`
-          : part.classList.contains('ccp-avatar-letters') && part.closest('.ccp-avatar-initials')
-            ? `letters:${text(part)}`
-            : part.classList.contains('label-icon')
-              ? `icon:${part.getAttribute('icon')}`
-              : text(part),
+          : part.classList.contains('ccp-avatar-emoji')
+            ? `emoji:${text(part)}`
+            : part.classList.contains('ccp-avatar-letters') && part.closest('.ccp-avatar-initials')
+              ? `letters:${text(part)}`
+              : part.classList.contains('label-icon')
+                ? `icon:${part.getAttribute('icon')}`
+                : text(part),
       )
     : [];
 
@@ -272,9 +274,11 @@ const lead = (row: Element | null | undefined) => {
           ':scope > .ccp-avatar, :scope > .todo-avatar-lead > .ccp-avatar, :scope > .todo-label',
         ),
       ].flatMap((each) =>
-        each.classList.contains('ccp-avatar') && !each.querySelector('.ccp-avatar-img')
-          ? [`letters:${text(each)}`]
-          : parts(each),
+        each.classList.contains('ccp-avatar-emoji')
+          ? [`emoji:${text(each)}`]
+          : each.classList.contains('ccp-avatar') && !each.querySelector('.ccp-avatar-img')
+            ? [`letters:${text(each)}`]
+            : parts(each),
       )
     : [];
 };
@@ -577,7 +581,8 @@ describe('a labeled list’s to-dos on calendar days', () => {
         );
       const shown = await mount(setup);
       const visible = itemsOf(shown.shadowRoot!);
-      expect(visible.map((item) => lead(item))).toEqual([[`img:${ANNA_PICTURE}`], ['🛒']]);
+      // Shopping's 🛒 is its profile's avatar now (backlog item 845).
+      expect(visible.map((item) => lead(item))).toEqual([[`img:${ANNA_PICTURE}`], ['emoji:🛒']]);
       shown.remove();
       const card = await mount({ ...setup, [block]: { show_labels: false } });
       const root = card.shadowRoot!;
@@ -652,7 +657,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
       // The lists read as profiles of their own in Anna's lane, which several profiles share, so
       // each row keeps its own avatar (backlog item 821, A12).
       expect(lead(titleOf(root, 'Call the dentist'))).toEqual([`img:${ANNA_PICTURE}`]);
-      expect(lead(titleOf(root, 'Buy stamps'))).toEqual(['🛒']);
+      expect(lead(titleOf(root, 'Buy stamps'))).toEqual(['emoji:🛒']);
       card.remove();
     }
   });

@@ -525,6 +525,30 @@ function avatarOf(
 }
 
 /**
+ * The names a row keeps for a screen reader while `show_labels: false` hides its label run: its
+ * avatars' profiles first, which an upgraded card's moved labels became, then its labels' own.
+ *
+ * @param event - The row's event
+ * @param config - Card configuration
+ * @param language - The card's language
+ * @param hass - Home Assistant instance
+ * @returns The names, or undefined where there are none
+ */
+function namesWhileHidden(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): string[] | undefined {
+  const avatars = avatarOf(event, config, language, hass);
+  const names = [
+    ...(avatars ? [avatars.avatar, ...(avatars.moreAvatars ?? [])].map((each) => each.name) : []),
+    ...(hiddenLabelNames(event, config, hass) ?? []),
+  ].filter((name, at, all) => name !== '' && all.indexOf(name) === at);
+  return names.length ? names : undefined;
+}
+
+/**
  * Compute the view-independent presentation of a single event.
  *
  * @param event - Event data to describe
@@ -756,7 +780,7 @@ export function buildEventPresentation(
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
     // Hidden with the labels: `show_labels: false` takes the whole run ahead of a title away.
     ...(labelsShown && avatarOf(event, config, language, hass)),
-    hiddenLabelNames: labelsShown ? undefined : hiddenLabelNames(event, config, hass),
+    hiddenLabelNames: labelsShown ? undefined : namesWhileHidden(event, config, language, hass),
     shouldShowTime,
     countdownStr,
     dayCounter,

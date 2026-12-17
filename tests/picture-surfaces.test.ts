@@ -137,8 +137,12 @@ describe('the source draws every picture through renderPicture', () => {
         picturesElsewhere(readFileSync(file, 'utf8')).map(
           (line) => `${relative(SRC, file)}: ${line}`,
         ),
-      );
-    expect(found).toEqual([]);
+      )
+      .map((line) => line.replace(/: line \d+: /, ': '));
+    // One image the card makes and never draws: the copy `holdPicture` keeps of an avatar's picture
+    // so a view's new <img> elements find it in memory (backlog item 850). It is never painted, so
+    // the decoding rule does not reach it.
+    expect(found).toEqual(['todos/avatar.ts: const image = new Image();']);
   });
 });
 
