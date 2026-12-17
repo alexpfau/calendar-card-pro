@@ -9,7 +9,7 @@
  */
 
 import type { ListModel, RowModel } from './model';
-import { freezePayload } from './move';
+import { type MovePayload, freezePayload } from './move';
 import { FEATURE, sameDue } from './writes';
 
 /**
@@ -150,14 +150,16 @@ export function inOrder(
  *
  * @param row - The row dropped
  * @param target - The list it was dropped on
- * @returns Whether nothing would be lost
+ * @returns The payload if nothing would be lost, otherwise null
  */
-export function lossless(row: RowModel, target: ListModel): boolean {
+export function losslessPayload(row: RowModel, target: ListModel): MovePayload | null {
   const { summary, due, description } = row.item;
   const payload = freezePayload({ summary, due, description }, target.mask);
-  return (
-    payload !== null && sameDue(payload.due, due) && payload.description === (description || null)
-  );
+  return payload &&
+    (payload.exactDue || sameDue(payload.due, due)) &&
+    payload.description === (description || null)
+    ? payload
+    : null;
 }
 
 /** A row held by the keyboard: its key, where it was picked up and where it is now in its run. */
