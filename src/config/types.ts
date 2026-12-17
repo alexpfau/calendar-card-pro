@@ -1550,6 +1550,11 @@ export interface Profile {
   readonly calendars: ReadonlyArray<string>;
   /** Its lists' entity ids, in order; a list sits under one profile on a card. */
   readonly lists: ReadonlyArray<string>;
+  /**
+   * Full Size only (A5): the calendar its card reads its `home-assistant` color and icon from, where
+   * `overlay.entities` names none of its calendars (`migrate.ts` › `overlayProfiles`). Never written.
+   */
+  readonly _source?: string;
 }
 
 /** What one to-do list takes from the profile it is under. */

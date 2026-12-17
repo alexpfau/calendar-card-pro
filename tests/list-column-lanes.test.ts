@@ -38,6 +38,8 @@ interface Card extends HTMLElement {
 const ANNA = 'calendar.anna';
 const ANNA_WORK = 'calendar.anna_work';
 const BEN = 'calendar.ben';
+/** Ben's lane, his profile's: a lane no entry names is its profile's. */
+const BEN_LANE = 'profile:ben';
 const state = (id: string, name: string) => ({
   entity_id: id,
   state: 'off',
@@ -161,7 +163,7 @@ describe('a list drawing lanes', () => {
     // The date, then a cell per lane in the lanes' order, each placed in its own column.
     const cells = Array.from(first.querySelectorAll<HTMLElement>(':scope > .lane-cell'));
     expect(first.firstElementChild?.classList.contains('date-column')).toBe(true);
-    expect(cells.map((cell) => cell.dataset.lane)).toEqual(['Anna', BEN]);
+    expect(cells.map((cell) => cell.dataset.lane)).toEqual(['Anna', BEN_LANE]);
     expect(cells.map((cell) => cell.style.getPropertyValue('grid-area'))).toEqual([
       '1 / 2',
       '1 / 3',
@@ -201,9 +203,11 @@ describe('a list drawing lanes', () => {
         .querySelector('.calendar-label');
     expect(text(labelOf('Dentist'))).toBe('🎒');
     expect(text(labelOf('Standup'))).toBe('💼');
-    // Ben has no label: his lane is his alone, so his header draws his avatar, his initial.
-    const ben = $$(card, '.lane-heads > .lane-header')[1];
-    expect(text(ben.querySelector('.ccp-avatar-letters'))).toBe('B');
+    // Ben has no label: an older card's calendar draws no avatar (show_avatar: false, from its
+    // migrate), so his header draws his initial as it did.
+    expect(text($$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial'))).toBe(
+      'B',
+    );
   });
 
   it('lays a day’s notice across the empty lanes, which a press reaches through it', async () => {
@@ -222,7 +226,7 @@ describe('a list drawing lanes', () => {
       ),
     ).toEqual([
       ['Anna', '1 / 2', 0],
-      [BEN, '1 / 3', 0],
+      [BEN_LANE, '1 / 3', 0],
     ]);
   });
 
@@ -678,7 +682,7 @@ describe('columns drawing lanes', () => {
       cells.map((cell) => [cell.dataset.lane, cell.style.getPropertyValue('grid-area')]),
     ).toEqual([
       ['Anna', '2 / 1'],
-      [BEN, '3 / 1'],
+      [BEN_LANE, '3 / 1'],
     ]);
     expect(titles(cells[0])).toEqual(['Standup', 'Dentist', 'Dinner']);
     expect(titles(cells[1])).toEqual(['Football', 'Dinner']);
@@ -752,7 +756,7 @@ describe('columns drawing lanes', () => {
       day_tap_action: { action: 'add-event' },
     });
     const tomorrow = $$(card, '.column-grid > .day-column')[1];
-    const ben = tomorrow.querySelector(`.lane-cell[data-lane="${BEN}"]`)!;
+    const ben = tomorrow.querySelector(`.lane-cell[data-lane="${BEN_LANE}"]`)!;
 
     pointer(ben, 'pointerdown');
     pointer(ben, 'pointerup');

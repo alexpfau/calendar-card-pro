@@ -3719,8 +3719,7 @@ export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveVi
   // Columns' lanes are rows, which take none of a day's width (`dayColumnViewOverheadPx`).
   const lanes = view === 'grid' ? laneFit(config, view) : null;
   if (lanes) return Math.max(dayWidth, lanes.count * lanes.width);
-  // Columns' days start later by a to-do ring's room where they draw lanes, so their events keep
-  // the width `min_day_width` promises them.
+  // The gutter and any extra room for a to-do's ring do not spend `min_day_width`.
   return view === 'column' && laneFit(config, view)
     ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
     : dayWidth;
@@ -3769,8 +3768,7 @@ export function laneFit(
   const effective = resolveEffectiveConfig(config, view);
   const count = Lanes.laneUniverse(effective, view).length;
   if (count === 0) return null;
-  // A list's lane is as wide again as its start's room for a to-do's ring, so its events keep the
-  // width `min_lane_width` promises them.
+  // List leaves the gutter and any extra room for a to-do's ring outside `min_lane_width`.
   const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
   return { count, width: effective.min_lane_width + room };
 }
@@ -3801,10 +3799,10 @@ export function columnRuleWidths(config: Types.Config): string[] {
  * or without the day line less the 5px its check cell's middle stands past the bar.
  *
  * Events keep `max((gap - rule) / 2, 8 - (rule - 1) / 2)` from the line before a lane, as they keep
- * it from the line after, the line standing in the middle of the gap, so the lane starts later only
- * by what the ring needs beyond that to keep `LANE_RING_CLEARANCE_PX` from the line: nothing at the
- * default size in a tinted event or without the day line, and 0.55px in an untinted one. A wider
- * line, and a bigger ring, take their share.
+ * it from the line after, the line standing in the middle of the gap. A lane holding to-dos adds
+ * 4px for their wash and whatever the ring needs beyond that base event gap to keep
+ * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default ring size in a tinted event or
+ * without the day line, and 0.55px in an untinted one. Wider rules and larger rings can need more.
  *
  * The to-do stylesheet sets the room itself, from the same sizes as lengths
  * (`--calendar-card-lane-start-room`), and a scrolling List's tracks take that value directly. This
@@ -3835,7 +3833,7 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
         );
   const gap = view === 'list' ? UI.LANE_GAP : parsePx(config.day_spacing, DEFAULT_DAY_GAP_PX);
   const away = Math.max((gap - rule) / 2, LANE_EVENT_GAP_PX - (rule - 1) / 2);
-  return Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
+  return LANE_TODO_WASH_INSET_PX + Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
 }
 
 /**
@@ -3863,6 +3861,9 @@ const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
 
 /** What an event keeps from the line on either side of its lane. */
 const LANE_EVENT_GAP_PX = 8;
+
+/** Additional room for the to-do wash in a List or Columns lane. */
+const LANE_TODO_WASH_INSET_PX = 4;
 
 /** What a to-do's ring keeps from the line before its lane at the least. */
 const LANE_RING_CLEARANCE_PX = 1.5;

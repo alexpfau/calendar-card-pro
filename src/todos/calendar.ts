@@ -2,7 +2,7 @@
  * To-dos on the calendar's days (spec §4): the days a card's to-dos stand on, composed into its
  * drawn days, and the leaves every layout draws them with. A row of List, Columns, the Day List
  * and the Day Panel is the to-do surfaces' row (`row.ts`) with its two targets; a wide month day's
- * to-dos are dense lines on the tracks its events leave free, with its date-row mark; a narrow
+ * to-dos are dense lines on the tracks its events leave free or yield, with its date-row mark; a narrow
  * month day's are segments of its capsule, in their lists' colors. Events are the layout's own throughout: the
  * leaves place the rows it hands them, and never draw one.
  *
@@ -43,6 +43,7 @@ import {
   budgetDays,
   composeDays,
   dayKey,
+  freeTracks,
   mergeDay,
   overdueCount,
   overdueRows,
@@ -1325,6 +1326,24 @@ export function createCalendar(
         day.entryPlace,
         linesOf(cell),
       ).keep;
+    },
+    monthPromotes: (todos, cell, firstStart) => {
+      const day = todos as CalendarDay;
+      const first = day.todos[0];
+      if (
+        !first ||
+        (day.entryPlace && !day.sidebarOpen) ||
+        // The provider state keeps the line in place throughout a reversible check-off.
+        first.row.item.state !== 'open' ||
+        linesOf(cell)(first) !== 1
+      )
+        return false;
+      const due = first.row.item.due;
+      return (
+        due.kind === 'datetime' &&
+        Math.floor(due.at / 60000) < Math.floor(firstStart / 60000) &&
+        freeTracks(room(cell)).length === 0
+      );
     },
     narrow: (todos, events) => {
       const day = todos as CalendarDay;

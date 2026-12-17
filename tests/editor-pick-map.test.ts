@@ -330,14 +330,25 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
+      // A chip and its face, the profile's emoji or icon: the chip, never the labels' page.
+      '.legend-chip ⊃ ha-icon.label-icon',
+      '.legend-chip ⊃ span.calendar-label.label-emoji',
       '.legend-chip ⊃ span.legend-chip-label',
-      // The filter's menu: its two buttons, each calendar's row, and its frame.
+      // The filter's menu: its two buttons, each calendar's row and its Only, and its frame; and
+      // Only's picker, a menu too, its heading, each profile's name and its status line.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
+      '.legend-menu ⊃ button.legend-menu-only',
       '.legend-menu ⊃ input.legend-menu-check',
       '.legend-menu ⊃ span.legend-menu-label',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
+      '.legend-menu ⊃ span.legend-only-heading',
+      '.legend-menu ⊃ span.legend-only-name',
+      '.legend-menu ⊃ span.legend-only-status',
+      // Only, beside the chips of a card of two profiles: its two words, one kept unseen.
+      '.legend-only-control ⊃ span.legend-only-word.unseen',
+      '.legend-only-control ⊃ svg.legend-only-chevron',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',
@@ -410,7 +421,7 @@ describe('Pick From Preview part map', () => {
       ),
     ).toEqual([
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
-      '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
+      '.legend-button, .legend-menu, .legend-chips, .legend-only-control, .legend-menu .calendar-label, .legend-menu .label-icon card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',

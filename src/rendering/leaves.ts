@@ -977,6 +977,7 @@ function renderEventTitle(
   hass?: Types.Hass | null,
   aside?: TemplateResult,
   avatar?: TemplateResult,
+  avatarSize?: string,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
   const showEmptyDayCheckmark = isEmptyDay && !event._isCustomEmptyText;
@@ -1206,9 +1207,17 @@ function renderEventTitle(
   const labelImageSize = hasCalendarLabel
     ? EventUtils.getEntitySetting(event._entityId, 'label_image_size', config, event)
     : undefined;
-  const summaryStyle = labelImageSize
-    ? `--calendar-card-label-image-size: ${labelImageSize}`
-    : nothing;
+  // The profile's `avatar_size` the same way, on the summary, so the avatar and the title's hanging
+  // indent after it read one size (identity-styles.ts).
+  const summaryStyle =
+    labelImageSize || avatarSize
+      ? [
+          labelImageSize && `--calendar-card-label-image-size: ${labelImageSize}`,
+          avatarSize && `--ccp-avatar-size: ${avatarSize}`,
+        ]
+          .filter(Boolean)
+          .join('; ')
+      : nothing;
 
   // 🚨 No whitespace between the last label and the title, and none inside the title before
   // its text, wherever a label is drawn. Lit keeps both as text nodes, and inline layout
@@ -1707,11 +1716,9 @@ export function renderEventContent(
   const avatarEl =
     avatar === undefined
       ? undefined
-      : drawAvatar(avatar, {
-          small: smallAvatar,
-          className: 'row-avatar',
-          ...(avatarSize !== undefined && !smallAvatar && { size: avatarSize }),
-        });
+      : drawAvatar(avatar, { small: smallAvatar, className: 'row-avatar' });
+  // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
+  const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 
   // The row's own words, in their language's direction where the dashboard runs the other way.
   const own = (text: string): string => TextDirection.inLanguageDirection(text, languageMark);
@@ -1895,6 +1902,7 @@ export function renderEventContent(
           hass,
           aside,
           avatarEl,
+          rowAvatarSize,
         ),
       hiddenLabelNames,
       shouldShowTime,
@@ -1918,7 +1926,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl))}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl, rowAvatarSize))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime

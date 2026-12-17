@@ -148,13 +148,6 @@ export interface ModelInput {
   readonly mixes?: boolean;
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
-  /**
-   * Each list's own color as the palette's slots are taken from, where it differs from what the
-   * list draws: on a card with identities, read off the calendars as written, so putting one under
-   * an identity never gives another list another palette color (rule P, `config/identities.ts`).
-   * A list still draws its own color as it reads now, an identity's look through its link included.
-   */
-  readonly palette?: ReadonlyArray<string | undefined>;
   /** Whom the card can assign to-dos to; no one where it does not say. */
   readonly roster?: TodoRoster;
 }
@@ -194,12 +187,12 @@ export function metaOf(description: string | null): RowMeta {
  */
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
-  // What each list draws in of its own, and, apart, what the palette's slots are taken from: the
-  // two differ only on a card with identities (`palette`).
+  // What each list draws in of its own, its profile's color included, which the palette keeps
+  // clear of; a list with neither takes the next palette color.
   const own = input.lists.map(
     (list) => list.color ?? linkedColor(list.look ?? list.linked, input.registry),
   );
-  const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
+  const colors = listColors(own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
   const roster = input.roster ?? NO_ROSTER;
   const keepsNotes = (id: string) =>

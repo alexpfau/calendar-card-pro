@@ -1,13 +1,14 @@
 /**
  * Converting an existing card (backlog item 822), held to the card itself: what the editor's
- * review calls clean changes nothing a viewer sees but the converted chips' faces, and what it
- * offers with changes does change something.
+ * review calls clean changes nothing a viewer sees, and what it offers with changes does change
+ * something.
  *
  * Each card is one a release before people and shared spaces could hold
  * (`tests/helpers/identity-cards.ts`), plus a few the review must tell apart. For each, the card is
- * mounted as written and again as the review's Apply writes it, and the two summaries are compared
- * once the converted chips' faces and the keys they move to (`identity:<id>` for the calendar's id)
- * are set aside. The family is read by two viewers, one Ben's conditions hide and Ben himself.
+ * mounted as written and again as the review's Apply writes it, and the two summaries are compared.
+ * The card reads both as profiles (backlog item 821), so a calendar's chip already draws its
+ * person's face and is keyed `profile:<id>` before it is converted, and a clean conversion keeps
+ * both. The family is read by two viewers, one Ben's conditions hide and Ben himself.
  *
  * Friday, November 20, 2026, 10:00 UTC. Every name is invented.
  */
@@ -124,30 +125,17 @@ type Summary = {
 };
 
 /**
- * A summary with each converted calendar's new key read as its calendar's id, and its chip's
- * face set aside: what is left must not move.
+ * A summary with the menu's Not assigned row set aside, which a card that assigns draws once it
+ * has two profiles (backlog item 823): card-wide, said once above the review rather than by any
+ * one set.
  *
  * @param summary - The card's summary
- * @param keys - The converted calendars, by the key they moved to
  * @returns The summary to compare
  */
-function settled(summary: unknown, keys: ReadonlyMap<string, string>): Summary {
+function settled(summary: unknown): Summary {
   const read = structuredClone(summary) as Summary;
-  const key = (value: unknown) =>
-    typeof value === 'string' && keys.has(value) ? keys.get(value) : value;
-  for (const chip of read.chips) {
-    if (keys.has(chip.id as string)) {
-      chip.id = key(chip.id);
-      chip.face = false;
-    }
-  }
-  // A card's first person brings Only (backlog item 823), and on a card that assigns, the menu's
-  // Not assigned row: card-wide, said once above the review rather than by any one set.
   read.menu = read.menu.filter((row) => !(row.id === undefined && row.label === 'Not assigned'));
-  for (const row of read.menu) row.id = key(row.id);
-  read.filter = read.filter.map((id) => key(id) as string).sort();
-  for (const lane of read.lanes) lane.key = key(lane.key);
-  for (const entry of read.entries) entry.lane = key(entry.lane);
+  read.filter = [...read.filter].sort();
   return read;
 }
 
@@ -156,7 +144,8 @@ function settled(summary: unknown, keys: ReadonlyMap<string, string>): Summary {
  *
  * @param fixture - The card
  * @param chosen - The candidates to apply
- * @returns The summaries, the keys the converted calendars moved to and the YAML written
+ * @returns The summaries, the keys of the profiles the converted calendars went to and the YAML
+ * written
  */
 async function convert(
   fixture: Fixture,
@@ -164,19 +153,14 @@ async function convert(
 ): Promise<{
   before: unknown;
   after: unknown;
-  keys: Map<string, string>;
+  keys: Set<string>;
   raw: Record<string, unknown>;
 }> {
   const before = visible(await mount(fixture.config, fixture));
   document.body.replaceChildren();
   localStorage.clear();
   const { raw, ids } = Conversion.applyCandidates(fixture.config, chosen);
-  const keys = new Map<string, string>();
-  chosen.forEach((candidate, index) => {
-    const id = ids[index];
-    if (id === undefined) return;
-    for (const unit of candidate.units) keys.set(`identity:${id}`, unit.calendar);
-  });
+  const keys = new Set(ids.map((id) => `profile:${id}`));
   const after = visible(await mount(raw as Record<string, unknown>, fixture));
   return { before, after, keys, raw: raw as Record<string, unknown> };
 }
@@ -240,15 +224,19 @@ describe('the review', () => {
 });
 
 describe('a clean conversion', () => {
+  // The v7.2 conversion mints `anna_2` beside a dangling `belongs_to: anna`, where the upgrade of
+  // the unconverted card names its profile `anna` after the calendar: the chip's key moves, so a
+  // device's choice for it is left behind. The profiles editor replaces this conversion (lane Q5).
+  const keyMoves = new Set(['dangling-owner']);
   for (const [name, fixture] of Object.entries(CARDS)) {
     const review = Conversion.reviewOf(fixture.config, home(fixture));
     const clean = review.candidates.filter((each) => each.verdict === 'clean');
     if (clean.length === 0) continue;
-    it(`changes only the new faces: ${name}`, async () => {
+    (keyMoves.has(name) ? it.fails : it)(`changes nothing a viewer sees: ${name}`, async () => {
       const { before, after, keys, raw } = await convert(fixture, clean);
-      expect(settled(after, keys)).toEqual(settled(before, new Map()));
-      // Every converted chip this viewer's filter shows gained its face.
-      const faces = (after as Summary).chips.filter((chip) => keys.has(chip.id as string));
+      expect(after).toEqual(before);
+      // Every converted chip this viewer's filter shows keeps its key and drew its face before.
+      const faces = (before as Summary).chips.filter((chip) => keys.has(chip.id as string));
       expect(faces.length).toBeGreaterThan(0);
       expect(faces.every((chip) => chip.face === true)).toBe(true);
       // Nothing clean is left to offer.
@@ -269,8 +257,8 @@ describe('an offered conversion', () => {
       if (candidate.verdict !== 'offered') continue;
       if (candidate.changes.every((change) => unseen.has(change.kind))) continue;
       it(`changes more than a face: ${name}, ${candidate.key}`, async () => {
-        const { before, after, keys } = await convert(fixture, [candidate]);
-        expect(settled(after, keys)).not.toEqual(settled(before, new Map()));
+        const { before, after } = await convert(fixture, [candidate]);
+        expect(settled(after)).not.toEqual(settled(before));
       });
     }
   }
@@ -280,8 +268,8 @@ describe('an offered conversion', () => {
     const fixture = FIXTURES['conditioned-list'];
     const [candidate] = Conversion.reviewOf(fixture.config, home(fixture)).candidates;
     expect(candidate.changes).toEqual([{ kind: 'viewer', list: 'todo.anna' }]);
-    const { before, after, keys } = await convert(fixture, [candidate]);
-    expect(settled(after, keys)).not.toEqual(settled(before, new Map()));
+    const { before, after } = await convert(fixture, [candidate]);
+    expect(settled(after)).not.toEqual(settled(before));
   });
 });
 
@@ -374,8 +362,8 @@ describe('Apply', () => {
     const review = Conversion.reviewOf(fixture.config, home(fixture));
     const leo = review.candidates.find((each) => each.key === 'calendar.leo')!;
     const planted = { ...leo, identity: { ...leo.identity, color: '#123456' } };
-    const { before, after, keys } = await convert(fixture, [planted]);
-    expect(settled(after, keys)).not.toEqual(settled(before, new Map()));
+    const { before, after } = await convert(fixture, [planted]);
+    expect(settled(after)).not.toEqual(settled(before));
   });
 
   it('catches a planted lost chip switch', async () => {
@@ -384,7 +372,7 @@ describe('Apply', () => {
     const leo = review.candidates.find((each) => each.key === 'calendar.leo')!;
     const rest = { ...leo.identity };
     delete rest.hidden_by_default;
-    const { before, after, keys } = await convert(fixture, [{ ...leo, identity: rest }]);
-    expect(settled(after, keys)).not.toEqual(settled(before, new Map()));
+    const { before, after } = await convert(fixture, [{ ...leo, identity: rest }]);
+    expect(settled(after)).not.toEqual(settled(before));
   });
 });

@@ -37,8 +37,12 @@ export const PROFILE_ID = /^[a-z][a-z0-9_]*$/;
 /** A Home Assistant person's entity id, as `utils/person-pictures.ts` reads one. */
 const PERSON_ID = /^person\.[a-z0-9_]+$/;
 
-/** A calendar's entity id. */
-const CALENDAR_ENTITY = /^calendar\.[^\s]+$/;
+/**
+ * An entity id a calendar child may name: any `domain.object`, as an entry of `entities` always
+ * could, so one that is no calendar reaches the card's own check and its notice
+ * (`utils/events.ts`), as it did before profiles.
+ */
+const CALENDAR_ENTITY = /^[a-z_]+\.[^\s]+$/;
 
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
 const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image', 'tag'];
@@ -59,6 +63,7 @@ const NOT_ON_A_CALENDAR: ReadonlySet<string> = new Set([
   'link_calendar',
   '_ownerId',
   '_lookFrom',
+  '_visibility',
 ]);
 
 /**
@@ -266,6 +271,7 @@ export function readProfiles(
         }),
         calendars: [...new Set(calendars.map((child) => child.entity))],
         lists: lists.map((child) => child.entity),
+        ...(text(item._source) !== undefined && { _source: text(item._source) }),
       },
       calendars,
       lists,
@@ -367,7 +373,7 @@ export function profileName(
 
 /**
  * {@link profileName}, a child's name read from the card's own entries and lists: the first
- * non-blank `name` written on a calendar's entries, or a list's.
+ * non-blank `name` written on the profile's own entries of the calendar, else on any, or a list's.
  *
  * @param profile - The profile
  * @param config - The card's configuration, its entries normalized
@@ -380,10 +386,15 @@ export function profileNameOn(
   hass?: Pick<Types.Hass, 'states'> | null,
 ): string {
   return profileName(profile, hass, (entity) => {
-    for (const entry of config.entities ?? []) {
-      if (typeof entry !== 'string' && entry.entity === entity && text(entry.name)) {
-        return text(entry.name);
-      }
+    // Its own entries first: two profiles holding one calendar may each name it.
+    const entries = (config.entities ?? []).filter(
+      (entry): entry is Types.EntityConfig => typeof entry !== 'string' && entry.entity === entity,
+    );
+    for (const entry of [
+      ...entries.filter((each) => each._ownerId === profile.id),
+      ...entries.filter((each) => each._ownerId !== profile.id),
+    ]) {
+      if (text(entry.name)) return text(entry.name);
     }
     const lists = Array.isArray(config.todo_lists) ? config.todo_lists : [];
     for (const list of lists) {
@@ -431,7 +442,7 @@ export function flattenProfiles(
   const firstSource: Record<string, string> = {};
   for (const { profile, calendars, lists: children } of read) {
     const lane = profileLane(profile, byId);
-    const first = profile.calendars[0] ?? profile.lists[0];
+    const first = profile.calendars[0] ?? profile._source ?? profile.lists[0];
     if (first !== undefined) firstSource[profile.id] = first;
     for (const child of calendars) {
       const entry: Record<string, unknown> = {};
@@ -446,7 +457,11 @@ export function flattenProfiles(
         lane: lane.key,
         show_in_legend: profile.show_in_legend,
         hidden_by_default: profile.hidden_by_default,
-        visibility: profile.visibility,
+        // A Full-Size calendar's own conditions hold beside its profile's (`migrate.ts` ›
+        // `overlayProfiles`); a card's own YAML never writes them.
+        visibility: Array.isArray(child._visibility)
+          ? [...(profile.visibility ?? []), ...(child._visibility as VisibilityCondition[])]
+          : profile.visibility,
         show_avatar: typeof child.show_avatar === 'boolean' ? child.show_avatar : undefined,
         _ownerId: profile.id,
       });

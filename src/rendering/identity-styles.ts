@@ -8,7 +8,7 @@
 
 import { type CSSResult, css } from 'lit';
 
-import { originalSheet } from './pointer-feedback';
+import { originalOf } from './pointer-feedback';
 import type * as Types from '../config/types';
 import { avatarStyles } from '../todos/avatar';
 import * as Helpers from '../utils/helpers';
@@ -73,8 +73,10 @@ export const identityStyles: CSSResult = css`
      so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
      own indent and a scrolling title's below still win. */
   .summary:where(:has(> .ccp-avatar.row-avatar)) {
-    text-indent: calc(-1 * (1.2em + 4px));
-    padding-inline-start: calc(1.2em + 4px + var(--calendar-card-summary-inline-room, 0px));
+    text-indent: calc(-1 * (var(--ccp-avatar-size, 1.2em) + 4px));
+    padding-inline-start: calc(
+      var(--ccp-avatar-size, 1.2em) + 4px + var(--calendar-card-summary-inline-room, 0px)
+    );
   }
 
   .summary.summary-scroll:where(:has(> .ccp-avatar.row-avatar)) {
@@ -373,6 +375,35 @@ export const identityStyles: CSSResult = css`
     }
   }
 
+  /* A press washes Only's controls as it washes the menu's rows (styles.ts › .legend-menu-row):
+     every card with two or more profiles draws them now (backlog item 821). */
+  .legend-only:active,
+  .legend-only-choice:not(.chosen):active,
+  .legend-menu-only:active,
+  .legend-only-clear:active {
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+    background: var(--calendar-card-wash-pressed);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .legend-only:active,
+    .legend-only-choice:not(.chosen):active,
+    .legend-menu-only:active,
+    .legend-only-clear:active {
+      background: rgba(128, 128, 128, 0.16);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .legend-only:active:not(:focus-visible),
+    .legend-only-choice:active:not(:focus-visible),
+    .legend-menu-only:active:not(:focus-visible),
+    .legend-only-clear:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
   .legend-only-name {
     flex: 1 1 auto;
     min-width: 0;
@@ -616,10 +647,9 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
   }
   if (!adopted.delete(root)) return;
   host?.style?.removeProperty(DARK_PROPERTY);
+  // The root may hold the pointer answers' copy of it (`pointer-feedback.ts`), not the sheet.
   if (sheet) {
-    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
-      (each) => originalSheet(each) !== sheet,
-    );
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => originalOf(each) !== sheet);
   }
   root.querySelector('style[data-identities]')?.remove();
 }

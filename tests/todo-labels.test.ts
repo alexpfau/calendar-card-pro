@@ -653,7 +653,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
       todo_lists: [{ entity: CHORES, label: PERSON_ANNA, lane: BEN }, SHOPPING],
     });
     const title = titleOf(card.shadowRoot!, 'Call the dentist');
-    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe(BEN);
+    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe('profile:ben');
     expect(lead(title)).toEqual([`img:${ANNA_PICTURE}`]);
   });
 
@@ -903,8 +903,6 @@ describe('the label’s styles', () => {
       !!$(titleOf(root, title), ':scope > .todo-label, :scope > .todo-avatar-lead')?.matches(
         [...LABELS, AVATAR].join(', '),
       );
-    const wordsReached = (root: ParentNode, title: string) =>
-      !!$(titleOf(root, title), ':scope > .todo-label')?.matches(LABELS.join(', '));
     const inMeta = (root: ParentNode, title: string) =>
       !!titleOf(root, title)
         .closest('.todo-row')!
@@ -928,13 +926,11 @@ describe('the label’s styles', () => {
       view: 'list',
       todo_lists: [{ entity: CHORES, label: [PERSON_ANNA, 'Chores'] }, SHOPPING],
     });
-    // The person moves to the avatar, centered in its box; the words stay on the baseline.
-    expect(lead(titleOf(worded.shadowRoot!, 'Call the dentist'))).toEqual([
+    expect(parts($(titleOf(worded.shadowRoot!, 'Call the dentist'), '.todo-label'))).toEqual([
       `img:${ANNA_PICTURE}`,
       'Chores',
     ]);
-    expect(reached(worded.shadowRoot!, 'Call the dentist')).toBe(true);
-    expect(wordsReached(worded.shadowRoot!, 'Call the dentist')).toBe(false);
+    expect(reached(worded.shadowRoot!, 'Call the dentist')).toBe(false);
     worded.remove();
     const sidebar = await mount({
       view: 'grid',
@@ -1117,7 +1113,8 @@ describe('a list linked to a calendar', () => {
     });
     const root = card.shadowRoot!;
     const cell = titleOf(root, 'Call the dentist').closest<HTMLElement>('.lane-cell')!;
-    expect(cell.dataset.lane).toBe(ANNA);
+    // The list sits under the calendar's profile, whose lane it is.
+    expect(cell.dataset.lane).toBe('profile:anna');
     expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
   });
 

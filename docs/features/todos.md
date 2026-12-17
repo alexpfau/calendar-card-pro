@@ -310,7 +310,9 @@ todos:
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
   **+N more**, which names events and to-dos apart; a day whose events fill its lines exactly gives
-  its last line to **+N more**, counting the event it held with the to-dos. While a check-off or a
+  its last line to **+N more**, counting the event it held with the to-dos. In Wide Month, the
+  [first timed to-do can take the first timed line](/features/month-view#bars-lines) if it's due
+  earlier and no line is free. While a check-off or a
   reopen can still be taken back, no line moves: the overdue count keeps its line, empty, when its
   last to-do is checked off, and one a reopen brings back is shown after the date, until Home
   Assistant has the change. Narrower, each to-do adds a segment in its list's color to the bar under its day's

@@ -73,3 +73,16 @@ export function listAvatar(
     },
   );
 }
+
+/**
+ * The `avatar_size` a list's profile writes, which its to-do rows draw their avatar at, as an
+ * event row does: set on the row's title, so the avatar and the title's hanging indent read one
+ * size.
+ *
+ * @param session - The surface's session
+ * @param listId - The to-do's list
+ * @returns The size as written, or undefined at the text's own
+ */
+export function listAvatarSize(session: Session, listId: string): string | undefined {
+  return session.host.profiles?.().find((each) => each.lists.includes(listId))?.avatarSize;
+}

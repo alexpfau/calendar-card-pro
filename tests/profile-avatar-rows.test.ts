@@ -183,6 +183,40 @@ describe('a profile’s avatar on its to-dos', () => {
     expect(plants?.querySelector('.ccp-avatar')).toBeNull();
   });
 
+  it('draws a row’s avatar at the profile’s avatar_size, the title hanging after it', async () => {
+    const sized = PROFILES.map((profile) =>
+      profile.id === 'anna'
+        ? { ...profile, avatar_size: '1.5em', todo_lists: [{ entity: 'todo.anna' }] }
+        : profile,
+    );
+    const { root } = await mount(
+      { view: 'list', days_to_show: 1, profiles: sized },
+      { 'todo.anna': [pushed('a2', 'Water plants', { due: '2026-06-17' })] },
+    );
+    // On the summary, not the avatar, so the hanging indent reads the size the avatar is drawn at.
+    const summary = summaryOf(root, 'Dentist')!;
+    expect(summary.getAttribute('style')).toBe('--ccp-avatar-size: 1.5em');
+    expect(summary.querySelector('.ccp-avatar')!.getAttribute('style')).not.toContain('size');
+    expect(summaryOf(root, 'Gym')!.hasAttribute('style')).toBe(false);
+    await vi.waitFor(() => expect(root.querySelector('.todo-cell .todo-title')).not.toBeNull());
+    const title = root.querySelector<HTMLElement>('.todo-cell .todo-title')!;
+    expect(title.querySelector(':scope > .todo-avatar-lead > .ccp-avatar')).not.toBeNull();
+    expect(title.getAttribute('style')).toBe('--ccp-avatar-size: 1.5em');
+  });
+
+  it('keeps a Month line’s avatar at the line’s own size, whatever avatar_size says', async () => {
+    const sized = PROFILES.map((profile) =>
+      profile.id === 'anna' ? { ...profile, avatar_size: '30px' } : profile,
+    );
+    const { root } = await mount({ view: 'month', profiles: sized });
+    const avatar = [...root.querySelectorAll('.month-line')]
+      .find((each) => each.textContent?.includes('Dentist'))
+      ?.querySelector('.ccp-avatar');
+    expect(avatar).not.toBeNull();
+    expect(avatar!.getAttribute('style') ?? '').not.toContain('size');
+    expect(avatar!.closest('[style*="--ccp-avatar-size"]')).toBeNull();
+  });
+
   it('draws no avatar for a profile that is its one list under the list’s own name', async () => {
     const rows = async (profile: Record<string, unknown>) => {
       const { root } = await mount(

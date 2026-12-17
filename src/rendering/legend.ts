@@ -245,8 +245,8 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
 
 /**
  * Whether the filter's button is drawn: while the legend is folded, and beside the chips while they
- * scroll or while a person's chip is among them, so every calendar, and a person's split in the
- * menu, is reachable at every width.
+ * scroll or while a chip with a split is among them, so every calendar, and a profile's split in the
+ * menu, is reachable at every width. A profile that is one list alone has none.
  *
  * @param legend - Legend description from the card
  * @returns True to draw the button
@@ -255,7 +255,11 @@ export function drawsFilterButton(legend: CalendarLegend): boolean {
   return (
     legend.folded ||
     legend.scrolls === true ||
-    [...legend.calendars, ...(legend.lists ?? [])].some((calendar) => calendar.parts !== undefined)
+    [...legend.calendars, ...(legend.lists ?? [])].some(
+      // A chip that is one list alone has no split to reach.
+      (calendar) =>
+        calendar.parts !== undefined && !(calendar.bare === true && calendar.parts.length === 1),
+    )
   );
 }
 

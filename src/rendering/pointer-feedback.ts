@@ -231,22 +231,23 @@ const copies = new WeakMap<CSSStyleSheet, Map<string, CSSStyleSheet>>();
 /** The stylesheet each copy was made from. */
 const originals = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
 
-/**
- * The stylesheet an adopted one stands for: itself, or the one it is a copy of, drawn without the
- * pointer's states, so a sheet taken off a root is found in either form.
- *
- * @param sheet - An adopted stylesheet
- * @returns The stylesheet as written
- */
-export function originalSheet(sheet: CSSStyleSheet): CSSStyleSheet {
-  return originals.get(sheet) ?? sheet;
-}
 /** Each `<style>` element's own text, where constructable stylesheets are missing. */
 const styleTexts = new WeakMap<HTMLStyleElement, string>();
 /** The answers each `<style>` element was last drawn with (`keyOf`), so it is rewritten once. */
 const styleKeys = new WeakMap<HTMLStyleElement, string>();
 /** The roots holding a copy, which are the only ones a card with both answers has to look at. */
 const gated = new WeakSet<ShadowRoot>();
+
+/**
+ * The stylesheet a sheet stands for: the one it is a copy of, or itself, so a sheet a card adopts
+ * and later lets go of is found among the root's sheets whichever answers drew it.
+ *
+ * @param sheet - A stylesheet a root holds
+ * @returns The original
+ */
+export function originalOf(sheet: CSSStyleSheet): CSSStyleSheet {
+  return originals.get(sheet) ?? sheet;
+}
 
 /**
  * Notes the source text of stylesheets a gated root may hold, so a copy is made from what was

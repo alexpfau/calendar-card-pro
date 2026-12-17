@@ -63,56 +63,30 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n        "
                   #comment "?lit$#$"
                   #comment ""
-                  <div class="legend-menu-only-row">
-                    #text "\n            "
-                    #comment "?lit$#$"
-                    <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna">
-                      #text "\n              "
-                      <input type="checkbox" class="legend-menu-check">
-                        @checked true
-                        @value "on"
-                        @indeterminate false
-                      #text "\n              "
-                      <span class="legend-menu-label">
-                        #comment "?lit$#$"
-                        #text "Anna"
-                      #text "\n            "
-                    #comment "?lit$#$"
-                    <button type="button" class="legend-menu-only" aria-label="Show only Anna" aria-pressed="false">
-                      #text "\n          "
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna">
+                    #text "\n              "
+                    <input type="checkbox" class="legend-menu-check">
+                      @checked true
+                      @value "on"
+                      @indeterminate false
+                    #text "\n              "
+                    <span class="legend-menu-label">
                       #comment "?lit$#$"
-                      #text "Only"
-                      #text "\n        "
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <div class="legend-menu-only-row">
+                      #text "Anna"
                     #text "\n            "
-                    #comment "?lit$#$"
-                    <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
-                      #text "\n              "
-                      <input type="checkbox" class="legend-menu-check">
-                        @checked true
-                        @value "on"
-                        @indeterminate false
-                      #text "\n              "
-                      <span class="legend-menu-label">
-                        #comment "?lit$#$"
-                        #text "Ben"
-                      #text "\n            "
-                    #comment "?lit$#$"
-                    <button type="button" class="legend-menu-only" aria-label="Show only Ben" aria-pressed="false">
-                      #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
+                    #text "\n              "
+                    <input type="checkbox" class="legend-menu-check">
+                      @checked true
+                      @value "on"
+                      @indeterminate false
+                    #text "\n              "
+                    <span class="legend-menu-label">
                       #comment "?lit$#$"
-                      #text "Only"
-                      #text "\n        "
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  #comment ""
-                  #comment ""
-                  <span class="legend-only-status" role="status">
-                    #comment "?lit$#$"
+                      #text "Ben"
+                    #text "\n            "
                   #comment ""
                   #text "\n      "
                 #text "\n      "
@@ -208,9 +182,9 @@ todos: policy and lock: dom 1, activity 1
             #text "\n  "
           #comment "?lit$#$"
           <div class="card-toolbar toolbar-heading">
-            #text "\n        "
+            #text "\n    "
             <div class="toolbar-identity">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               <div class="card-header-placeholder">
               #comment "?lit$#$"
@@ -544,13 +518,12 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                   #text "Jun 17 – 19"
                 #text "\n  "
-              #text "\n        "
-            #text "\n        "
+              #text "\n    "
+            #text "\n    "
             #comment "?lit$#$"
-            #comment "?lit$#$"
-            #text "\n        "
+            #text "\n    "
             <div class="toolbar-heading-end">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -581,13 +554,10 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n        "
-            #text "\n      "
-          #text "\n      "
-          #comment "?lit$#$"
-          #comment "?"
+              #text "\n    "
+            #text "\n  "
           #comment "?"
           #text "\n      "
         #text "\n\n      "
@@ -1339,56 +1309,30 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n        "
                   #comment "?lit$#$"
                   #comment ""
-                  <div class="legend-menu-only-row">
-                    #text "\n            "
-                    #comment "?lit$#$"
-                    <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna">
-                      #text "\n              "
-                      <input type="checkbox" class="legend-menu-check">
-                        @checked true
-                        @value "on"
-                        @indeterminate false
-                      #text "\n              "
-                      <span class="legend-menu-label">
-                        #comment "?lit$#$"
-                        #text "Anna"
-                      #text "\n            "
-                    #comment "?lit$#$"
-                    <button type="button" class="legend-menu-only" aria-label="Show only Anna" aria-pressed="false">
-                      #text "\n          "
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:anna">
+                    #text "\n              "
+                    <input type="checkbox" class="legend-menu-check">
+                      @checked true
+                      @value "on"
+                      @indeterminate false
+                    #text "\n              "
+                    <span class="legend-menu-label">
                       #comment "?lit$#$"
-                      #text "Only"
-                      #text "\n        "
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  <div class="legend-menu-only-row">
+                      #text "Anna"
                     #text "\n            "
-                    #comment "?lit$#$"
-                    <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
-                      #text "\n              "
-                      <input type="checkbox" class="legend-menu-check">
-                        @checked true
-                        @value "on"
-                        @indeterminate false
-                      #text "\n              "
-                      <span class="legend-menu-label">
-                        #comment "?lit$#$"
-                        #text "Ben"
-                      #text "\n            "
-                    #comment "?lit$#$"
-                    <button type="button" class="legend-menu-only" aria-label="Show only Ben" aria-pressed="false">
-                      #text "\n          "
+                  #comment ""
+                  #comment ""
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
+                    #text "\n              "
+                    <input type="checkbox" class="legend-menu-check">
+                      @checked true
+                      @value "on"
+                      @indeterminate false
+                    #text "\n              "
+                    <span class="legend-menu-label">
                       #comment "?lit$#$"
-                      #text "Only"
-                      #text "\n        "
-                    #text "\n          "
-                  #comment ""
-                  #comment ""
-                  #comment ""
-                  #comment ""
-                  <span class="legend-only-status" role="status">
-                    #comment "?lit$#$"
+                      #text "Ben"
+                    #text "\n            "
                   #comment ""
                   #text "\n      "
                 #text "\n      "
@@ -1484,9 +1428,9 @@ todos: policy and lock: dom 1, activity 1
             #text "\n  "
           #comment "?lit$#$"
           <div class="card-toolbar toolbar-heading">
-            #text "\n        "
+            #text "\n    "
             <div class="toolbar-identity">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               <div class="card-header-placeholder">
               #comment "?lit$#$"
@@ -1820,13 +1764,12 @@ todos: policy and lock: dom 1, activity 1
                   #comment "?lit$#$"
                   #text "Jun 17 – 19"
                 #text "\n  "
-              #text "\n        "
-            #text "\n        "
+              #text "\n    "
+            #text "\n    "
             #comment "?lit$#$"
-            #comment "?lit$#$"
-            #text "\n        "
+            #text "\n    "
             <div class="toolbar-heading-end">
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
               <div class="date-navigation" role="group" aria-labelledby="toolbar-range-text">
                 #text "\n    "
@@ -1857,13 +1800,10 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n      "
                   #text "\n    "
                 #text "\n  "
-              #text "\n          "
+              #text "\n      "
               #comment "?lit$#$"
-              #text "\n        "
-            #text "\n      "
-          #text "\n      "
-          #comment "?lit$#$"
-          #comment "?"
+              #text "\n    "
+            #text "\n  "
           #comment "?"
           #text "\n      "
         #text "\n\n      "
@@ -2710,8 +2650,8 @@ todos: policy and lock: dom 1, activity 1
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
+    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",
@@ -2818,8 +2758,8 @@ todos: policy and lock: dom 1, activity 1
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
-    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
+    "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "setItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER {\"events\":[{\"summary\":\"Standup\",\"start\":{\"dateTime\":\"2026-06-17T08:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T08:15:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Dentist\",\"start\":{\"dateTime\":\"2026-06-17T15:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T16:00:00Z\"},\"location\":\"Main Street 1\",\"_entityId\":\"calendar.anna\"},{\"summary\":\"Review\",\"start\":{\"dateTime\":\"2026-06-18T09:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T10:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Lunch with David\",\"start\":{\"dateTime\":\"2026-06-18T12:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T13:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Book club\",\"start\":{\"dateTime\":\"2026-06-18T19:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T21:00:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Haircut\",\"start\":{\"dateTime\":\"2026-06-24T11:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-24T11:30:00Z\"},\"_entityId\":\"calendar.anna\"},{\"summary\":\"Football\",\"start\":{\"dateTime\":\"2026-06-17T18:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-17T19:30:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Swimming\",\"start\":{\"dateTime\":\"2026-06-18T16:00:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T17:00:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Piano\",\"start\":{\"dateTime\":\"2026-06-18T17:30:00Z\"},\"end\":{\"dateTime\":\"2026-06-18T18:15:00Z\"},\"_entityId\":\"calendar.ben\"},{\"summary\":\"Camp\",\"start\":{\"date\":\"2026-06-19\"},\"end\":{\"date\":\"2026-06-22\"},\"_entityId\":\"calendar.ben\"}],\"timestamp\":1781690400000,\"window\":{\"start\":\"2026-06-01T00:00:00.000Z\",\"end\":\"2026-07-13T00:00:00.000Z\"},\"lastSuccess\":{\"calendar.anna\":1781690400000,\"calendar.ben\":1781690400000}}",

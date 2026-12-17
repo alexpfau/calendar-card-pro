@@ -14,6 +14,7 @@ import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
 import type { TodoRoster } from '../src/todos/kit';
+import { TODO_CHOICE_STORAGE_KEY, importTodoChoice } from '../src/utils/todo-choice';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
@@ -292,10 +293,44 @@ describe('Full Size', () => {
           { entity: 'calendar.anna', show_avatar: false, show_location: true, color: '#000000' },
         ],
         todo_lists: [{ entity: 'todo.anna', show_avatar: false }],
+        _source: 'calendar.anna',
       },
-      { id: 'ben', calendars: [] },
+      // Named by no item, it draws no calendar here, and keeps the look its card's calendar gave.
+      { id: 'ben', calendars: [], _source: 'calendar.ben' },
       { id: 'zoe', calendars: [{ entity: 'calendar.zoe', show_avatar: false }] },
     ]);
+  });
+
+  it('keeps who sees a Full Size calendar, beside its profile’s own', () => {
+    const card = migrate({ entities: ['calendar.anna'] }).config.profiles as Raw[];
+    const users = [{ condition: 'user', users: ['u1'] }];
+    const full = overlayProfiles(card, [{ entity: 'calendar.anna', visibility: users }]);
+    const config = Config.readProfileConfig({ config_version: 7, profiles: full }).config;
+    const entry = (config.entities as Types.EntityConfig[])[0];
+    expect(entry.visibility).toEqual(users);
+  });
+
+  it('keeps the ids it minted from one reading of a card to the next', () => {
+    const card = migrate({ entities: ['calendar.anna'] }).config.profiles as Raw[];
+    const once = overlayProfiles(card, ['calendar.zoe']);
+    expect(overlayProfiles(card, ['calendar.zoe'])).toEqual(once);
+    expect(once.every((profile) => typeof profile.id === 'string')).toBe(true);
+  });
+});
+
+describe('a calendar two profiles share', () => {
+  it('names each profile from the name written on its own entry', () => {
+    const config = read({
+      config_version: 7,
+      profiles: [
+        { id: 'anna', calendars: [{ entity: 'calendar.family', name: 'Anna’s family' }] },
+        { id: 'ben', calendars: [{ entity: 'calendar.family', name: 'Ben’s family' }] },
+      ],
+    });
+    const names = config._profiles!.profiles.map((profile) =>
+      Profiles.profileNameOn(profile, config),
+    );
+    expect(names).toEqual(['Anna’s family', 'Ben’s family']);
   });
 });
 
@@ -348,7 +383,60 @@ describe('device memory across the upgrade', () => {
     const split = { 'calendar.family': ['profile:family', 'profile:family_2'] };
     expect(importChoice('old', 'new', split, store, 2)).toBe(false);
     expect(readOnlyChoice('new', store)).toBeUndefined();
+    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices }));
     expect(importChoice('old', 'kept', split, store, 2)).toBe(false);
+    expect(
+      (JSON.parse(storage.get(VIEW_CHOICE_STORAGE_KEY)!) as { choices: Raw }).choices.kept,
+    ).toEqual({ view: 'grid', at: 1 });
+  });
+
+  it('moves the old choice, so a Reset made after the upgrade is never undone', () => {
+    storage.set(
+      VIEW_CHOICE_STORAGE_KEY,
+      JSON.stringify({ version: 1, choices: { old: { hidden: ['calendar.anna'], at: 1 } } }),
+    );
+    const successors = { 'calendar.anna': ['profile:anna'] };
+    expect(importChoice('old', 'new', successors, store, 2)).toBe(true);
+    const stored = JSON.parse(storage.get(VIEW_CHOICE_STORAGE_KEY)!) as {
+      choices: Record<string, unknown>;
+    };
+    expect(Object.keys(stored.choices)).toEqual(['new']);
+    // The Reset: this device forgets the card's choice.
+    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices: {} }));
+    expect(importChoice('old', 'new', successors, store, 3)).toBe(false);
+    expect(readStoredHiddenCalendars('new', store)).toEqual([]);
+  });
+
+  it('maps Only on a list whose chip was its own to the profile it became (A6)', () => {
+    const raw = {
+      toolbar: { legend: 'chips' },
+      entities: [{ entity: 'calendar.a', show_in_legend: false }],
+      todo_lists: [{ entity: 'todo.a', link_calendar: 'calendar.a', name: 'Errands' }],
+    };
+    const { receipt, config } = migrate(raw);
+    const list = (config.profiles as Raw[]).find((profile) => profile.name === 'Errands')!;
+    expect(receipt.successors['todo.a']).toEqual([`profile:${list.id as string}`]);
+    storage.set(
+      VIEW_CHOICE_STORAGE_KEY,
+      JSON.stringify({ version: 1, choices: { old: { only: 'todo.a', at: 1 } } }),
+    );
+    expect(importChoice('old', 'new', receipt.successors, store, 2)).toBe(true);
+    expect(readOnlyChoice('new', store)).toBe(`profile:${list.id as string}`);
+  });
+
+  it('carries a list the filter hid to the profile it is under, its own id kept', () => {
+    storage.set(
+      TODO_CHOICE_STORAGE_KEY,
+      JSON.stringify({ version: 1, choices: { old: { hiddenLists: ['todo.shopping'], at: 1 } } }),
+    );
+    const { receipt } = migrate({ entities: ['calendar.ben'], todo_lists: 'todo.shopping' });
+    expect(receipt.successors['todo.shopping']).toEqual(['profile:shopping']);
+    importTodoChoice({ fingerprint: 'old' }, { fingerprint: 'new' }, receipt.successors, store, 2);
+    const stored = JSON.parse(storage.get(TODO_CHOICE_STORAGE_KEY)!) as {
+      choices: Record<string, { hiddenLists?: string[] }>;
+    };
+    expect(Object.keys(stored.choices)).toEqual(['new']);
+    expect(stored.choices.new.hiddenLists).toEqual(['profile:shopping', 'todo.shopping']);
   });
 
   describe('on a card', () => {
@@ -361,6 +449,24 @@ describe('device memory across the upgrade', () => {
       document.body.replaceChildren();
       localStorage.clear();
       vi.useRealTimers();
+    });
+
+    it('starts with a list an older card hid on this device still hidden, its chip off', async () => {
+      const fixture = FIXTURES['scalar-list'];
+      const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };
+      localStorage.setItem(
+        TODO_CHOICE_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          choices: { [configFingerprint(raw)]: { hiddenLists: ['todo.shopping'], at: 1 } },
+        }),
+      );
+      const card = await mount(fixture.config, fixture);
+      const chips = (visible(card) as { chips: Array<{ id: string; state: string }> }).chips;
+      expect(chips.map((chip) => [chip.id, chip.state])).toEqual([
+        ['profile:ben', 'true'],
+        ['profile:shopping', 'false'],
+      ]);
     });
 
     it('starts with the chips an older card hid on this device, keyed by profile', async () => {

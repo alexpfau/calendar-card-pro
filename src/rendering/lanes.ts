@@ -76,7 +76,7 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
- * The name of an identity's lane: the identity's (`config/identities.ts`).
+ * The name of a profile's lane: the profile's (`config/profiles.ts` › `profileNameOn`).
  *
  * @param key - The lane's key
  * @param config - Configuration resolved for the layout
@@ -90,6 +90,30 @@ function identityLaneName(
 ): string | undefined {
   const profile = Profiles.profileOfKey(key, config);
   return profile && Profiles.profileNameOn(profile, config, hass);
+}
+
+/**
+ * Whether a profile draws its avatar ahead of none of its calendars and lists, every one of them
+ * writing `show_avatar: false`, as an older card's migrate does for each that drew none
+ * (`config/migrate.ts`). Its lane's header then keeps the label or initial it drew before.
+ *
+ * @param profile - The profile's id
+ * @param config - Configuration resolved for the layout
+ * @returns True where the profile has a calendar or list and each turns its avatar off
+ */
+function avatarOffEverywhere(profile: string, config: Types.Config): boolean {
+  const flags: Array<boolean | undefined> = [];
+  for (const entry of Array.isArray(config.entities) ? config.entities : []) {
+    if (typeof entry !== 'string' && entry._ownerId === profile) flags.push(entry.show_avatar);
+  }
+  for (const list of Array.isArray(config.todo_lists) ? config.todo_lists : []) {
+    if (typeof list !== 'object' || list === null) continue;
+    const { entity, show_avatar } = list as { entity?: unknown; show_avatar?: unknown };
+    if (typeof entity === 'string' && config._profiles?.lists[entity]?.owner === profile) {
+      flags.push(show_avatar === false ? false : undefined);
+    }
+  }
+  return flags.length > 0 && flags.every((flag) => flag === false);
 }
 
 /**
@@ -109,7 +133,7 @@ function laneAvatar(
   hass?: Types.Hass | null,
 ): LaneHead['avatar'] {
   const profile = Profiles.profileOfKey(lane.key, config);
-  if (profile === undefined) return undefined;
+  if (profile === undefined || avatarOffEverywhere(profile.id, config)) return undefined;
   const data = profileAvatar(profile, config, hass, config.language);
   if (data === undefined) return undefined;
   const alone = laneIsOnly(config, lane.key, profile.id);

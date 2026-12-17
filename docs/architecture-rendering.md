@@ -264,8 +264,9 @@ arrives, takes the renderer's own path, untouched.
   An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
   count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
   button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
-- **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
-  leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
+- **Month.** After laying out events, `monthWeeks` may free the first timed track for an earlier
+  timed to-do, without taking any track from a bar or a continuing line. To-dos take the free
+  tracks (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
   date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
   List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one

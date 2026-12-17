@@ -295,6 +295,69 @@ interface MonthWeek {
   /** Each day's grouped events, or none. */
   readonly days: ReadonlyArray<Types.EventsByDay | undefined>;
   readonly layout: MonthLayout.MonthWeekLayout;
+  /** Where a to-do takes the first timed line, its track by column. */
+  readonly promoted?: ReadonlyMap<number, number>;
+}
+
+/** Free the first timed track for an earlier to-do, without moving bars or continuations. */
+function promoteMonthTodos(
+  layout: MonthLayout.MonthWeekLayout,
+  grouped: MonthWeek['days'],
+  capacity: number,
+  linesAt: (scale: number) => number,
+): Pick<MonthWeek, 'layout' | 'promoted'> {
+  let placements: MonthLayout.MonthPlacement[] | undefined;
+  let days: MonthLayout.MonthDayLayout[] | undefined;
+  let promoted: Map<number, number> | undefined;
+  for (const [column, group] of grouped.entries()) {
+    const todos = group?.todos;
+    const leaves = todoLeaves(todos);
+    const day = layout.days[column];
+    if (!leaves || !day.more) continue;
+
+    const timed = layout.placements
+      .flatMap((placement, index) =>
+        placement.visible &&
+        placement.item.kind === 'line' &&
+        placement.item.placement.columnIndex === column
+          ? [{ placement, index }]
+          : [],
+      )
+      .sort((a, b) => a.placement.line - b.placement.line);
+    const first = timed[0]?.placement;
+    const start = first?.item.event.start.dateTime;
+    if (
+      !first ||
+      !start ||
+      !timed.every(
+        ({ placement }, offset) =>
+          placement.lines === 1 &&
+          placement.line === first.line + offset &&
+          !placement.item.placement.continuesBefore &&
+          !placement.item.placement.continuesAfter,
+      ) ||
+      !leaves.monthPromotes(todos, { column, capacity, layout, linesAt }, Date.parse(start))
+    )
+      continue;
+
+    placements ??= [...layout.placements];
+    days ??= [...layout.days];
+    promoted ??= new Map();
+    promoted.set(column, first.line);
+    const last = timed[timed.length - 1];
+    for (const { placement, index } of timed) {
+      placements[index] =
+        index === last.index
+          ? { ...placement, visible: false }
+          : { ...placement, line: placement.line + 1 };
+    }
+    const hidden = new Set(day.hidden).add(last.placement.item);
+    days[column] = {
+      ...day,
+      hidden: layout.placements.flatMap(({ item }) => (hidden.has(item) ? [item] : [])),
+    };
+  }
+  return placements && days ? { layout: { placements, days }, promoted } : { layout };
 }
 
 /**
@@ -342,14 +405,9 @@ export function monthWeeks(
           : [],
       ),
     );
-    return {
-      starts,
-      days: grouped,
-      layout:
-        keep.size > 0
-          ? MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf, keep)
-          : layout,
-    };
+    const settled =
+      keep.size > 0 ? MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf, keep) : layout;
+    return { starts, days: grouped, ...promoteMonthTodos(settled, grouped, lines, linesAt) };
   });
 }
 
@@ -1222,7 +1280,7 @@ function renderWeek(
   const tinted = tintedDays(week.starts, weekend, config);
   const weekNumber = monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
-  // A day's to-dos, on the tracks its events leave free (spec §4.5); the events laid out first.
+  // A day's to-dos, on the tracks its events leave free or yield to its first timed to-do.
   const todos = week.starts.map((date, column) => {
     const day = week.days[column]?.todos;
     return todoLeaves(day)?.month(day, {
@@ -1244,14 +1302,22 @@ function renderWeek(
       more,
     });
   });
-  // What each day's cell owns: the bars and lines starting on it, then its "+N more".
-  const owns = week.starts.map((start, column) => [
-    ...visible
+  // A promoted to-do is read where it sits: after any bars and before the first timed event.
+  const owns = week.starts.map((start, column) => {
+    const todoIds = todos[column]?.owns ?? [];
+    const at = week.promoted?.get(column);
+    const ids = visible
       .filter(({ item }) => item.placement.columnIndex === column)
-      .map(({ line }) => monthItemId(start, line)),
-    ...(week.layout.days[column].more ? [monthItemId(start, 'more')] : []),
-    ...(todos[column]?.owns ?? []),
-  ]);
+      .map(({ line }) => monthItemId(start, line));
+    const [promoted, ...otherTodoIds] = at === undefined ? [] : todoIds;
+    if (promoted !== undefined && at !== undefined) {
+      const before = ids.indexOf(monthItemId(start, at + 1));
+      ids.splice(before === -1 ? ids.length : before, 0, promoted);
+    }
+    if (week.layout.days[column].more) ids.push(monthItemId(start, 'more'));
+    ids.push(...(promoted === undefined ? todoIds : otherTodoIds));
+    return ids;
+  });
 
   return html`
     <div

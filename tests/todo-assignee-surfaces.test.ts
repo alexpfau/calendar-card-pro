@@ -12,6 +12,7 @@ import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
+  ANNA,
   CHORES,
   CHORE_ITEMS,
   type Card,
@@ -59,6 +60,14 @@ const PEOPLE = {
     { entity: ERRANDS, belongs_to: 'ben' },
   ],
 };
+
+/**
+ * Everyone the details offer, in profile order: Anna and Maya, whom nothing belongs to, lead, as
+ * their chips did; then the calendar Anna, no one's on this v7.2 card and so a profile of its own,
+ * whose name Home Assistant gives; then Household and Ben, in their lists' places. Every profile is
+ * an assignee.
+ */
+const EVERYONE = ['Anna', 'Maya', 'Anna', 'Household', 'Ben'];
 
 const RECYCLING = pushed('r1', 'Take out recycling', {
   due: '2026-11-20',
@@ -178,16 +187,13 @@ describe('someone the notes name whom the card does not know', () => {
     const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
     expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
       'Nobody',
-      'Anna',
-      'Ben',
-      'Maya',
+      ...EVERYONE,
       'Unknown',
       'Unknown',
     ]);
-    expect(tiles.slice(4).map((tile) => text(tile.querySelector('.todo-face')))).toEqual([
-      '?',
-      '?',
-    ]);
+    expect(
+      tiles.slice(EVERYONE.length + 1).map((tile) => text(tile.querySelector('.todo-face'))),
+    ).toEqual(['?', '?']);
     expect(root.querySelector('img[src^="https://example.com"]')).toBeNull();
   });
 });
@@ -222,24 +228,30 @@ describe('a person assigned by her identity’s id', () => {
     const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
     expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
       'Nobody',
-      'Anna',
-      'Ben',
-      'Maya',
+      ...EVERYONE,
     ]);
-    expect(tiles[3].getAttribute('aria-pressed')).toBe('true');
+    expect(tiles[EVERYONE.indexOf('Maya') + 1].getAttribute('aria-pressed')).toBe('true');
   });
 });
 
-describe('a person’s list', () => {
-  it('draws no faces under its own header, and her face where lists meet', async () => {
+describe('a list under one person', () => {
+  it('draws whom its to-dos are assigned to, under its own header and where lists meet', async () => {
+    // Errands is Ben's, and Charge the drill is assigned to Anna: an assignment says who, on
+    // every list, whoever the list is under.
     const page = await onDestination(`list:${ERRANDS}`);
-    expect(row(page.card, ERRANDS, 'e1')?.querySelector('.todo-faces')).toBeNull();
+    expect(facesOf(row(page.card, ERRANDS, 'e1')?.querySelector('.todo-faces-end'))).toEqual([
+      ANNA_PICTURE,
+    ]);
     document.body.replaceChildren();
     const { card } = await onDestination('today');
-    // Hers by her list, whatever an assignment made elsewhere says (model A).
-    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([BEN_PICTURE]);
-    // Where faces say who, the line under the title names the list alone.
-    expect(row(card, ERRANDS, 'e1')?.querySelector('.todo-meta .todo-label')).toBeNull();
+    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
+    // Where lists meet, a row names its list beside the faces that say who: its label first, as
+    // the line names a source list (backlog item 821, design §7).
+    expect(
+      row(card, ERRANDS, 'e1')
+        ?.querySelector('.todo-meta .todo-label .label-image')
+        ?.getAttribute('src'),
+    ).toBe('/api/image/serve/ben/512x512');
     expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
@@ -313,7 +325,16 @@ describe('a card without people', () => {
   });
 
   it('takes no priority unless it sets one, since it assigns nothing', async () => {
-    const unset = await onDestination(`list:${CHORES}`, { todos: { sidebar_min_rows: 2 } });
+    // One profile holding everything: a card assigns only where it has two or more.
+    const alone = {
+      entities: [],
+      todo_lists: [],
+      profiles: [{ id: 'home', calendars: [ANNA], todo_lists: [CHORES, ERRANDS] }],
+    };
+    const unset = await onDestination(`list:${CHORES}`, {
+      ...alone,
+      todos: { sidebar_min_rows: 2 },
+    });
     expect(unset.card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
     // Its notes line is notes like any other.
     expect(text(row(unset.card, CHORES, 'y1')?.querySelector('.todo-notes'))).toContain(
@@ -321,6 +342,7 @@ describe('a card without people', () => {
     );
     document.body.replaceChildren();
     const set = await onDestination(`list:${CHORES}`, {
+      ...alone,
       todos: { sidebar_min_rows: 2, priority: true },
     });
     expect(text(row(set.card, CHORES, 'y1')?.querySelector('.todo-title .todo-priority'))).toBe(
@@ -346,7 +368,7 @@ describe('the details', () => {
     const tiles = [...root.querySelectorAll('.todo-pick .todo-tile')].map((tile) =>
       text(tile.querySelector('.todo-tile-name')),
     );
-    expect(tiles).toEqual(['Nobody', 'Anna', 'Ben', 'Maya', 'None', 'Low', 'Medium', 'High']);
+    expect(tiles).toEqual(['Nobody', ...EVERYONE, 'None', 'Low', 'Medium', 'High']);
     expect(button('Ben')?.getAttribute('aria-pressed')).toBe('true');
     expect(button('Nobody')?.getAttribute('aria-pressed')).toBe('false');
     tile('Maya').click();
@@ -355,7 +377,8 @@ describe('the details', () => {
     expect(button('Medium')?.getAttribute('aria-checked')).toBe('true');
     await press('Save');
     expect(updates(at)).toEqual([
-      { item: 'r1', description: 'CCP-META/1: assignee=person.ben,maya; priority=medium' },
+      // Ben's legacy `person.ben` is written back as his profile's id, the token every pick takes.
+      { item: 'r1', description: 'CCP-META/1: assignee=ben,maya; priority=medium' },
     ]);
   });
 
@@ -383,12 +406,22 @@ describe('the details', () => {
     expect(updates(at)).toEqual([{ item: 'r1', description: null }]);
   });
 
-  it('offer no Assigned to on a person’s list, which is hers alone', async () => {
+  it('offer Assigned to on a list under one person, as on every list that keeps notes', async () => {
     const { root } = await details('r1', {
       config: { ...config, todo_lists: [{ entity: CHORES, belongs_to: 'ben' }] },
       chores: CHORES_NOW,
     });
-    expect(root.querySelector('.todo-pick:not(.todo-priority-pick)')).toBeNull();
+    const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
+    // Household holds nothing here, so it leads with Anna and Maya; Ben holds Chores.
+    expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
+      'Nobody',
+      'Anna',
+      'Maya',
+      'Household',
+      'Anna',
+      'Ben',
+    ]);
+    expect(tiles[5].getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('.todo-priority-pick')).not.toBeNull();
   });
 });

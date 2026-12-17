@@ -137,10 +137,16 @@ async function press(card: Card, selector: string): Promise<void> {
 /** The sidebar's list blocks, by list. */
 const blocks = (card: Card) =>
   $$(card, '.todo-sb-block[data-block-key^="list:"]').map((block) => block.dataset.blockKey);
-/** The filter's chips, by what each hides. */
+/** The filter's chips, by what each hides: a profile, each calendar and list sitting under one. */
 const chips = (card: Card) => $$(card, '.legend-chip').map((chip) => chip.dataset.calendar);
-/** The filter menu's rows, by what each hides: the To-dos view's form of the filter (708). */
-const menuRows = (card: Card) => $$(card, '.legend-menu-row').map((row) => row.dataset.calendar);
+/**
+ * The filter menu's rows, by what each hides: the To-dos view's form of the filter (708). A list's
+ * profile's row is a person's, holding the list.
+ */
+const menuRows = (card: Card) =>
+  $$(card, '.legend-menu-row:is([data-calendar], [data-person])').map(
+    (row) => row.dataset.calendar ?? row.dataset.person,
+  );
 /** The To-dos view's board, by list name. */
 const board = (card: Card) =>
   $$(card, '.todo-board-card').map((list) => list.getAttribute('aria-label'));
@@ -153,14 +159,14 @@ describe('a list under visibility conditions (671)', () => {
       at,
     );
     expect(blocks(card)).toEqual([`list:${CHORES}`]);
-    expect(chips(card)).toEqual([ANNA, CHORES]);
+    expect(chips(card)).toEqual(['profile:anna', 'profile:chores']);
     await press(card, '[data-view="todos"]');
     expect(board(card)).toEqual(['Chores']);
     expect($$(card, '.todo-rail-row').map((row) => row.dataset.at)).toEqual([`list:${CHORES}`]);
 
     await signIn(card, at, 'u-ben');
     expect(board(card)).toEqual(['Chores', 'Shopping']);
-    expect(menuRows(card)).toEqual([ANNA, CHORES, SHOPPING]);
+    expect(menuRows(card)).toEqual(['profile:anna', 'profile:chores', 'profile:shopping']);
   });
 
   it('follows the conditions of the calendar it belongs to, which its own replace', async () => {
@@ -195,7 +201,7 @@ describe('a list under visibility conditions (671)', () => {
     expect($(card, '.todo-sidebar')).toBeNull();
     expect($(card, '.todos-button')).toBeNull();
     expect($(card, '[data-view="todos"]')).toBeNull();
-    expect(chips(card)).toEqual([ANNA]);
+    expect(chips(card)).toEqual(['profile:anna']);
 
     await signIn(card, at, 'u-ben');
     expect($(card, '.todo-sidebar')).not.toBeNull();

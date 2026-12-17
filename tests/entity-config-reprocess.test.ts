@@ -54,13 +54,20 @@ interface CardUnderTest extends HTMLElement {
  * one cannot notice an option that never joined it: `it.each` simply runs one fewer case
  * and the file stays green. Two options were added in 4.1 and this list did not fail when
  * they were missing from it.
+ *
+ * Each card is read as profiles (backlog item 821), and two options are read in one shape only,
+ * named by the fourth column (`written`): `belongs_to` puts an entry under a v7.2 identity, so it
+ * moves the entry between two identities; `show_avatar` is a profile child's, so it is written
+ * under a profile. Written in the v7.1 shape, neither reads (the test after the table).
  */
-const PER_CALENDAR_OPTIONS: ReadonlyArray<[string, unknown, unknown]> = [
+type Shape = 'identities' | 'profile';
+const PER_CALENDAR_OPTIONS: ReadonlyArray<[string, unknown, unknown, Shape?]> = [
   ['name', 'Anna', 'Ben'],
   ['show_in_legend', true, false],
   ['hidden_by_default', false, true],
   ['lane', 'Anna', 'Ben'],
-  ['belongs_to', 'anna', 'ben'],
+  ['belongs_to', 'anna', 'ben', 'identities'],
+  ['show_avatar', true, false, 'profile'],
   ['label', 'Old label', 'New label'],
   ['label_type', 'text', 'icon'],
   ['color', 'red', 'blue'],
@@ -123,6 +130,27 @@ function entityConfigKeys(): string[] {
  * At module scope rather than inside one `describe`, because both the per-calendar and
  * the card-level suites exercise the same decision and must not drift apart.
  */
+/** Two v7.2 identities an entry can belong to. */
+const IDENTITIES = [
+  { id: 'anna', name: 'Anna' },
+  { id: 'ben', name: 'Ben' },
+];
+
+/**
+ * A card with one entry, `calendar.test`, carrying one option, in the shape that reads it.
+ *
+ * @param option - The option
+ * @param value - Its value
+ * @param shape - The shape the option is read in, else v7.1's `entities`
+ * @returns The configuration's calendars, to spread into it
+ */
+function written(option: string, value: unknown, shape?: Shape): Record<string, unknown> {
+  const entry = { entity: 'calendar.test', [option]: value };
+  if (shape === 'profile') return { config_version: 7, profiles: [{ calendars: [entry] }] };
+  if (shape === 'identities') return { identities: IDENTITIES, entities: [entry] };
+  return { entities: [entry] };
+}
+
 function reconfigure(
   first: Record<string, unknown>,
   second: Record<string, unknown>,
@@ -165,11 +193,8 @@ describe('per-calendar configuration changes reprocess cached events', () => {
 
   it.each(PER_CALENDAR_OPTIONS)(
     'reprocesses without refetching when %s changes',
-    (option, before, after) => {
-      const spy = reconfigure(
-        { entities: [{ entity: 'calendar.test', [option as string]: before }] },
-        { entities: [{ entity: 'calendar.test', [option as string]: after }] },
-      );
+    (option, before, after, shape) => {
+      const spy = reconfigure(written(option, before, shape), written(option, after, shape));
 
       expect(spy).toHaveBeenCalledTimes(1);
       // `reprocess` is the whole point: the raw payload is still valid, only the
@@ -178,6 +203,20 @@ describe('per-calendar configuration changes reprocess cached events', () => {
       expect(spy).toHaveBeenCalledWith('reprocess');
     },
   );
+
+  it('does no work for a belongs_to naming no identity, or a show_avatar in the v7.1 shape', () => {
+    // The card reads `belongs_to` only through the upgrade, which puts an entry under the v7.2
+    // identity it names; naming none, it puts the entry under a profile of its own either way.
+    // And the upgrade drops a `show_avatar` from the v7.1 shape, which never read it, rather than
+    // let it wake up (`config/migrate.ts` › `NEW_KEYS`).
+    for (const [option, before, after] of [
+      ['belongs_to', 'anna', 'ben'],
+      ['show_avatar', true, false],
+    ] as const) {
+      const spy = reconfigure(written(option, before), written(option, after));
+      expect(spy, option).not.toHaveBeenCalled();
+    }
+  });
 
   it('still forces a refetch when the entity itself changes', () => {
     // The control for the branch above. If the classification collapsed back into one

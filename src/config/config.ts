@@ -1827,7 +1827,8 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
   // A configuration the card already read, handed back whole, carries its flattened children
   // beside its profiles: they are the profiles', and read again from them.
   if (Object.prototype.hasOwnProperty.call(raw, '_profiles')) {
-    const { entities: _entities, todo_lists: _lists, _profiles, ...rest } = raw;
+    const rest: Record<string, unknown> = { ...raw };
+    for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
     raw = rest;
   }
   const migration = Migrate.migrate(raw);

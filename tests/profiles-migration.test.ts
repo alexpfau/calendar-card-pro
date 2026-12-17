@@ -41,6 +41,56 @@ const CARDS = corpus as Record<string, Raw>;
 const RECORD = record as unknown as Record<string, DrawnCard>;
 
 /**
+ * The profile's avatar ahead of a calendar's or list's own label, as one part the way a v7.2
+ * label held it, where the card draws one (`rendering/avatar.ts`, `todos/list-avatar.ts`): the
+ * picture, person, icon or emoji written, else the person linked, else its initials. A list that is
+ * its profile alone, under the list's own name, draws none.
+ *
+ * @param config - The card as it reads its configuration
+ * @param owner - The profile's id
+ * @param show - The child's `show_avatar`
+ * @param list - The list's name, for a list
+ * @returns The part and its profile's `avatar_size`, or undefined where none leads
+ */
+function avatarPart(
+  config: Types.Config,
+  owner: string | undefined,
+  show: unknown,
+  list?: string,
+): { part: string; size?: unknown } | undefined {
+  if (show === false || owner === undefined) return undefined;
+  const profile = config._profiles?.profiles.find((each) => each.id === owner);
+  if (profile === undefined || profile.avatar === 'none') return undefined;
+  const source = profile.avatar ?? profile.person;
+  const fold = (text: unknown) =>
+    String(text ?? '')
+      .trim()
+      .toLowerCase();
+  if (
+    list !== undefined &&
+    source === undefined &&
+    profile.calendars.length === 0 &&
+    profile.lists.length <= 1 &&
+    fold(list) === fold(Profiles.profileNameOn(profile, config, undefined))
+  ) {
+    return undefined;
+  }
+  return { part: source ?? `initials:${owner}`, size: profile.avatar_size };
+}
+
+/**
+ * The parts drawn ahead of a title: the avatar's, then the label's own.
+ *
+ * @param avatar - The avatar's part, where one leads
+ * @param own - The label as drawn
+ * @returns The parts
+ */
+function withAvatar(avatar: { part: string } | undefined, own: unknown): unknown[] {
+  const parts = Helpers.labelParts(own as Types.EntityConfig['label']);
+  return avatar === undefined ? parts : [avatar.part, ...parts];
+}
+
+/**
  * What this card draws for a configuration in the profile shape, as the oracle reads it.
  *
  * @param profiled - A configuration in the profile shape
@@ -65,13 +115,14 @@ function readProfiled(profiled: Raw, viewers: ReadonlyArray<string>): DrawnCard 
     const label = EventUtils.getEntityLabel(entry.entity, config, {
       _matchedConfig: entry,
     } as Types.CalendarEventData);
+    const avatar = avatarPart(config, entry._ownerId, entry.show_avatar);
     return {
       key: `${entry.entity}#${n}`,
       label: labelSignature(
-        Helpers.labelParts(label),
+        withAvatar(avatar, label),
         entry.label_type,
         entry.label_icon_color,
-        entry.label_image_size,
+        entry.label_image_size ?? avatar?.size,
         entry._lookFrom ?? entry.entity,
       ),
       accent: entry.accent_color ?? null,
@@ -86,16 +137,26 @@ function readProfiled(profiled: Raw, viewers: ReadonlyArray<string>): DrawnCard 
       visible: verdicts(viewers, (viewer) => holds(entry.visibility, viewer)),
     };
   });
-  const resolved = withProfileLooks(normalizeTodoLists(config.todo_lists), config._profiles?.lists);
+  const resolved = withProfileLooks(
+    normalizeTodoLists(config.todo_lists),
+    config._profiles?.lists,
+    config.accent_color,
+  );
   const registry = new Map<string, string>();
   const own = resolved.map((list) => list.color ?? linkedColor(list.look ?? list.linked, registry));
   const colors = listColors(own, calendarColors(config), true);
   const drawnLists = resolved.map((list, at) => {
     const drawn = listLabel(list);
+    const avatar = avatarPart(
+      config,
+      Profiles.listOwner(list.entity, config),
+      list.show_avatar,
+      list.name ?? list.entity,
+    );
     return {
       key: list.entity,
       label: labelSignature(
-        Helpers.labelParts(drawn?.label.label),
+        withAvatar(avatar, drawn?.label.label),
         drawn?.label.label_type,
         drawn?.label.label_icon_color,
         undefined,
@@ -300,6 +361,68 @@ describe('migrate()', () => {
         todo_lists: ['todo.anna'],
       },
     ]);
+  });
+});
+
+describe('the migration-safety review', () => {
+  it('binds an entity-less state condition to the calendar or list it guarded', () => {
+    const raw = {
+      entities: [
+        {
+          entity: 'calendar.anna',
+          visibility: [{ condition: 'state', state: 'on' }],
+        },
+      ],
+      todo_lists: [{ entity: 'todo.anna', link_calendar: 'calendar.anna' }],
+    };
+    const profile = (migrate(raw).config.profiles as Raw[])[0];
+    const conditions = JSON.stringify(profile);
+    expect(conditions).not.toMatch(/"condition":"state","state":"on"\}/);
+    expect(conditions).toContain('"entity":"calendar.anna"');
+    const lists = profile.todo_lists as Raw[];
+    for (const list of lists) {
+      if (typeof list === 'string') continue;
+      for (const each of (list.visibility as Raw[] | undefined) ?? []) {
+        expect(each.entity).toBeDefined();
+      }
+    }
+  });
+
+  it('keeps a kept profile’s id when a v7.2 identity asks for it too, by aliasing the identity', () => {
+    const raw = {
+      profiles: [{ id: 'anna', calendars: ['calendar.anna'] }],
+      identities: [{ id: 'anna', kind: 'shared', name: 'Anna B', color: '#3f51b5' }],
+      entities: [{ entity: 'calendar.anna_b', belongs_to: 'anna' }],
+    };
+    const profiles = migrate(raw).config.profiles as Raw[];
+    const ids = profiles.map((profile) => profile.id);
+    expect(ids[0]).toBe('anna');
+    expect(profiles[0].calendars).toEqual(['calendar.anna']);
+    expect(new Set(ids).size).toBe(ids.length);
+    const moved = profiles.find((profile) => profile.name === 'Anna B')!;
+    expect(moved.calendars).toEqual(['calendar.anna_b']);
+  });
+
+  it('keeps a v7.2 identity’s label of several parts on its children, the avatar off', () => {
+    const raw = {
+      identities: [
+        { id: 'anna', kind: 'shared', name: 'Anna', color: '#e91e63', label: ['🎂', 'Anna'] },
+      ],
+      entities: [{ entity: 'calendar.anna', belongs_to: 'anna' }],
+      todo_lists: [{ entity: 'todo.anna', belongs_to: 'anna' }],
+    };
+    const profile = (migrate(raw).config.profiles as Raw[])[0];
+    const calendars = profile.calendars as Raw[];
+    expect(calendars[0]).toMatchObject({ label: ['🎂', 'Anna'], show_avatar: false });
+    const lists = profile.todo_lists as Raw[];
+    expect(lists[0]).toMatchObject({ label: ['🎂', 'Anna'], show_avatar: false });
+  });
+
+  it('starts a list split off a calendar the filter left out shown, its chip its own (A6)', () => {
+    const raw = CARDS["a calendar left out of the filter keeps its linked list's chip (A6)"];
+    const profiles = migrate(raw).config.profiles as Raw[];
+    const list = profiles.find((profile) => (profile.todo_lists as unknown[] | undefined)?.length)!;
+    expect(list.hidden_by_default).toBeUndefined();
   });
 });
 
