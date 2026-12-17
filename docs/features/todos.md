@@ -1001,8 +1001,8 @@ todos:
 
 ### Adding From a List
 
-**Add to-do** is the last line of a list's page in the To-dos view, and of its card under All, so a
-to-do goes on the list in one line with no form to open. Where the list shows **+N more**, **Add
+**Add to-do** follows the to-dos shown on a list's page in the To-dos view, and on its card under
+All, so a to-do goes on the list in one line with no form to open. Where the list shows **+N more**, **Add
 to-do** stays above it, right after the to-dos shown; a list with none shows it above **All done**. Press it and it opens under the title: a **Notes** line, then a line of
 pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add** at its end.
 
@@ -1683,7 +1683,7 @@ profiles:
       - todo.groceries
 ```
 
-Without a toolbar, each list adds from the **+** on its card and the field on its page, and the
+Without a toolbar, each list adds from **Add to-do** on its card under All and on its page, and the
 card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
 magnifier [searches the lists](#searching-to-dos).
 

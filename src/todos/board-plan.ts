@@ -51,6 +51,11 @@ export interface BoardTile {
   readonly rows: readonly number[];
   /** Whether it draws an add row, after its rows or before its state line. */
   readonly add?: boolean;
+  /**
+   * The add row's height as drawn, where it differs from a closed one's: open, holding a draft, or
+   * with sent copies above it.
+   */
+  readonly addHeight?: number;
 }
 
 /**
@@ -75,7 +80,7 @@ export function boardFloor(count: number, floor = BOARD_FLOOR): number {
  * @returns Its height
  */
 export function tileHeight(tile: BoardTile, count: number, metrics: BoardMetrics): number {
-  const head = metrics.head + (tile.add ? metrics.add : 0);
+  const head = metrics.head + (tile.add ? (tile.addHeight ?? metrics.add) : 0);
   if (!tile.rows.length) return head + metrics.state;
   let height = head;
   for (let at = 0; at < count; at += 1) height += tile.rows[at];

@@ -2812,6 +2812,32 @@ describe('where the add row sits (backlog item 848)', () => {
     expect(card.shadowRoot!.activeElement).toBe(field(card));
   });
 
+  it('keeps a field typed in in view as what it sends lands above it, and scrolls no further', async () => {
+    const at = home();
+    const card = await onList(CHORES, at, { card_height: '600px' });
+    await open(card);
+    const body = $(card, '.todo-pane-body')!;
+    const row = $(card, '.todo-add-row')!;
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    // The row stands whole in the pane until a sent copy above it pushes it 40 px past its end.
+    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
+      () =>
+        (row.previousElementSibling?.querySelector('.todo-pending-row')
+          ? { top: 440, bottom: 540 }
+          : { top: 400, bottom: 500 }) as DOMRect,
+    );
+    body.scrollTop = 0;
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect($$(card, '.todo-pending-row')).toHaveLength(1);
+    expect(body.scrollTop).toBe(40);
+    // Scrolled away from it, the pane is left where the viewer put it.
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ top: 900, bottom: 1000 } as DOMRect);
+    await type(card, field(card), 'Milk');
+    await key(card, field(card), 'Enter');
+    expect(body.scrollTop).toBe(40);
+  });
+
   it('keeps its row, and focus in it, when a list’s first to-do arrives', async () => {
     const at = home();
     const card = await onList(SHOPPING, at);

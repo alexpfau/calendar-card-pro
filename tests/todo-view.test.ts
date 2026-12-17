@@ -3595,6 +3595,29 @@ describe('All on a card with room (backlog item 545)', () => {
     expect(probes.hasAttribute('inert')).toBe(true);
   });
 
+  it('plans a tile holding a draft with its add row as drawn, once the hold ends (848)', async () => {
+    const card = await many({ ...LIST_CARD, view: 'todos', card_height: '700px' });
+    await measure(card);
+    expect(drawn(card)).toEqual([9, 10]);
+    const row = $(card, `[data-group="board:${CHORES}"] .todo-add-row`)!;
+    const field = row.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    field.value = 'Bins in';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    // Left with its title kept, it stays open: 140 px of it where a closed row took 40.
+    field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+    await settle([card]);
+    const open = $(card, `[data-group="board:${CHORES}"] .todo-add-row`)!;
+    expect(open.classList.contains('open')).toBe(true);
+    vi.spyOn(open, 'getBoundingClientRect').mockReturnValue({ height: 140 } as DOMRect);
+    await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS + 100);
+    await settle([card]);
+    // 600 px less the header, the open row and "+N more": seven chores; the groceries unchanged.
+    expect(drawn(card)[0]).toBeLessThan(9);
+    expect(drawn(card)).toEqual([7, 10]);
+  });
+
   it('keeps the floor on a card whose height is its content', async () => {
     const card = await many({
       entities: [],

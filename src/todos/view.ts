@@ -340,6 +340,11 @@ export function createView(
    * where a redraw takes it away, focus goes to the group's heading, else the pane's title.
    */
   let pagingFocus: { control: HTMLElement; group?: string } | undefined;
+  /**
+   * The add row whose field had focus and stood whole in the pane as a draw began: its sent copies
+   * grow above it, now that it follows its rows (backlog item 848), and `updated` keeps it in view.
+   */
+  let typingInView: HTMLElement | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -405,6 +410,22 @@ export function createView(
   };
   /** The pane's scroller, whose rows leave and arrive in place (backlog item 459). */
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
+
+  /**
+   * The add row holding focus, where it stands whole in the pane.
+   *
+   * @returns The row, or undefined
+   */
+  const addRowInView = (): HTMLElement | undefined => {
+    const active = deepActive();
+    const body = paneBody();
+    if (!active?.classList.contains('todo-add-field') || !body?.contains(active)) return undefined;
+    const row = active.closest<HTMLElement>('.todo-add-row');
+    if (!row) return undefined;
+    const at = row.getBoundingClientRect();
+    const pane = body.getBoundingClientRect();
+    return at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1 ? row : undefined;
+  };
   const motion = createRowMotion(() => host.inert());
 
   const railFits = () =>
@@ -1591,6 +1612,29 @@ export function createView(
   };
 
   /**
+   * A tile's add row as last drawn, where it is drawn otherwise than closed: open, holding a draft
+   * it keeps open after focus leaves, or with sent copies above it (backlog item 848). The probe
+   * measures a closed row alone. Read off the last frame, which a plan made after the viewer's
+   * hold ends has settled.
+   *
+   * @param list - The tile's list
+   * @returns Its height, its sent copies' and an open row's margin included; undefined where closed
+   *   and alone
+   */
+  const drawnAddHeight = (list: ListModel): number | undefined => {
+    const row = root()?.querySelector<HTMLElement>(
+      `.todo-add-row[data-row="${CSS.escape(`board:${list.id}`)}"]`,
+    );
+    if (!row) return undefined;
+    const sent = row.previousElementSibling?.classList.contains('todo-pending')
+      ? row.previousElementSibling.getBoundingClientRect().height
+      : 0;
+    if (!row.classList.contains('open') && !sent) return undefined;
+    const margin = Number.parseFloat(getComputedStyle(row).marginBlockEnd) || 0;
+    return row.getBoundingClientRect().height + margin + sent;
+  };
+
+  /**
    * The board's columns and each tile's rows (backlog item 545, `board-plan.ts`): the floor until
    * the board is measured; then the plan, held while the viewer works in the pane, and made anew
    * when the lists change, the hold ends, or the width can no longer keep its columns.
@@ -1628,6 +1672,7 @@ export function createView(
       model.lists.map((list, at) => ({
         rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
         add: list.can.add,
+        addHeight: list.can.add ? drawnAddHeight(list) : undefined,
       })),
       columns,
       fixed ? measured.room : null,
@@ -2686,6 +2731,7 @@ export function createView(
       // So may a paging control holding focus, a "+N more" or Overdue's fold toggle, once a push
       // leaves nothing to page. `updated` hands it on.
       pagingFocus = undefined;
+      typingInView = addRowInView();
       const active = deepActive();
       if (active && root()?.contains(active) && active.classList.contains('todo-more')) {
         const group = active.closest<HTMLElement>('[data-group], [data-section]');
@@ -2921,6 +2967,15 @@ export function createView(
       cancelRedraw();
       rowDrag.updated();
       addRows.updated();
+      // A field typed in stays in view as what it sent lands above it: the pane scrolls by what
+      // the row now stands past its end, and no further.
+      const typed = typingInView;
+      typingInView = undefined;
+      const scroller = paneBody();
+      if (typed?.isConnected && scroller && typed.contains(deepActive())) {
+        const past = typed.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+        if (past > 1) scroller.scrollTop += past;
+      }
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());

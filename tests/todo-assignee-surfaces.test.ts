@@ -816,19 +816,25 @@ describe('All’s rows under their header (backlog item 846)', () => {
   it('puts a row’s (i) in the column the header keeps empty after its count', () => {
     expect(px(column())).toBeGreaterThan(0);
     expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(column());
+    // A tile's open add row draws its (i) there too (backlog item 848).
+    expect(value('.todo-board-card .todo-add-row > .todo-add-info', 'inline-size')).toBe(column());
   });
 
   it('draws the (i)’s hover on a circle the size of a list header’s +, not on its whole target', () => {
     // The sidebar's +, the one a list header still draws: a 24px circle centered in its target.
     expect(value(`${plus}::before`, 'inset')).toBe('calc(50% - 12px)');
     expect(value('.todo-info::before', 'inset')).toBe(value(`${plus}::before`, 'inset'));
+    // A draft's (i) the same (backlog item 848).
+    expect(value('.todo-add-info::before', 'inset')).toBe(value('.todo-info::before', 'inset'));
     expect(value('.todo-info::before', 'border-radius')).toBe('50%');
     // Forced colors outline the same circle, never the whole target.
     const outlined = all
       .filter((each) => each.at.some((at) => at.includes('forced-colors')))
       .flatMap((each) => each.selectors)
-      .filter((selector) => selector.startsWith('.todo-info:'));
+      .filter((selector) => /^\.todo-(add-)?info:/.test(selector));
     expect([...new Set(outlined)].sort()).toEqual([
+      '.todo-add-info:active:not(:focus-visible)::before',
+      '.todo-add-info:hover:not(:focus-visible)::before',
       '.todo-info:active:not(:focus-visible)::before',
       '.todo-info:hover:not(:focus-visible)::before',
     ]);

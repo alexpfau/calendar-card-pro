@@ -276,7 +276,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "todos | .todo-add-choice[aria-disabled='true']:hover | clear",
       'todos | .todo-rail-row:not(.selected):hover | wash',
       'todos | .todo-info:hover::before | wash',
-      'todos | .todo-add-info:hover | wash',
+      'todos | .todo-add-info:hover::before | wash',
       'todos | button.todo-sb-more:hover | wash',
       'todos | .todo-more:hover | wash',
       // A dense line stands still while its ring is under the mouse, so only the disc answers.
@@ -293,7 +293,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "todos | .todo-add-choice[aria-disabled='true']:active | clear",
       'todos | .todo-rail-row:not(.selected):active | wash',
       'todos | .todo-info:active::before | wash',
-      'todos | .todo-add-info:active | wash',
+      'todos | .todo-add-info:active::before | wash',
       'todos | button.todo-sb-more:active | wash',
       'todos | .todo-more:active | wash',
       // The confirming button is a solid red pill, so it darkens by black over it: white text

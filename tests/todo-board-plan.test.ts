@@ -80,6 +80,11 @@ describe('a tile', () => {
     // now needs cost two.
     const six = tile(6);
     expect(fitRows(adds(six), tileHeight(six, 6, METRICS), METRICS)).toBe(4);
+    // An add row drawn open, holding a draft, counts as drawn rather than as a closed one.
+    expect(tileHeight({ ...adds(tile(2)), addHeight: 130 }, 2, METRICS)).toBeCloseTo(
+      56 + 130 + 2 * TWO,
+    );
+    expect(tileHeight({ ...tile(2), addHeight: 130 }, 2, METRICS)).toBeCloseTo(56 + 2 * TWO);
   });
 });
 
