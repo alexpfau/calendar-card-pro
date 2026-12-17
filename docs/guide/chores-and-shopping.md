@@ -40,16 +40,16 @@ profiles:
 ```
 
 ::: tip Build It in the Editor
-Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, add the lists with **Add**, then remove the card's calendars: the To-do Lists block moves to the top. Each list's page sets its name, label and color. See [To-do Lists](/features/editor#to-do-lists).
+Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, make a profile for each list with **Add** under **Calendars & Lists**, then remove the card's calendars. A profile's page sets its color and avatar, and its list's page the list's name and label. See [Adding a Profile](/features/people#adding-a-profile).
 :::
 
 ## 🧭 What It Adds
 
-| Editor                  | YAML                                | What it adds                                                                           |
-| ----------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
-| To-do Lists             | profiles holding `todo_lists` alone | A card of the lists alone: it is its To-dos view                                       |
-| To-do Lists › each list | `name`, `label`, `color`            | Each list named, with a cart or a house in its color, so the two never read as one     |
-| Card & Header › Toolbar | `show: true`                        | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
+| Editor                        | YAML                                               | What it adds                                                                           |
+| ----------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Calendars & Lists             | profiles holding `todo_lists` alone                | A card of the lists alone: it is its To-dos view                                       |
+| Calendars & Lists › each list | a list's `name` and `label`, its profile's `color` | Each list named, with a cart or a house in its color, so the two never read as one     |
+| Card & Header › Toolbar       | `show: true`                                       | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
 
 A card with lists and no calendars is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 
@@ -62,17 +62,21 @@ A card with lists and no calendars is the [To-dos view](/features/todos#the-to-d
 
 ## 🔀 Adapt It
 
-- **A list each.** Add each person's list with their face and color, and the card holds everyone's chores beside the household's:
+- **A list each.** Add a profile for each person, with their face and color and their list, and the card holds everyone's chores beside the household's:
 
   ```yaml
-  todo_lists:
-    # todo.shopping and todo.household as above
-    - entity: todo.anna
-      label: person.anna
+  profiles:
+    # shopping and household as above
+    - id: anna
       color: '#ff6c92'
-    - entity: todo.ben
-      label: person.ben
+      avatar: person.anna
+      todo_lists:
+        - todo.anna
+    - id: ben
       color: '#03a9f4'
+      avatar: person.ben
+      todo_lists:
+        - todo.ben
   ```
 
   Four lists make All longer, so on a phone open a list from the menu under the title rather than scrolling.

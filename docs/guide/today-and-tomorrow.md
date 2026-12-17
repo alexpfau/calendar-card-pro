@@ -10,7 +10,7 @@ A phone, a dashboard section and an 800px portrait tablet, with a bar filling on
 
 ## 📋 Copy the Card
 
-Replace the `calendar.*` ids, the `person.*` labels, `weather.home` and the `todo.*` lists with your own, and set `start_time` and `end_time` to your own day. They are hard bounds for a block in the hours: an event wholly outside them is not drawn at all, and one that runs past them is cut off at the edge. A timed event that lasts a full day or longer and runs into a second date is a [banner above the hours](/features/grid-view#long-timed-events-as-banners) instead, whatever its times.
+Replace the `calendar.*` ids, the `person.*` avatars, `weather.home` and the `todo.*` lists with your own, and set `start_time` and `end_time` to your own day. They are hard bounds for a block in the hours: an event wholly outside them is not drawn at all, and one that runs past them is cut off at the edge. A timed event that lasts a full day or longer and runs into a second date is a [banner above the hours](/features/grid-view#long-timed-events-as-banners) instead, whatever its times.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -88,7 +88,7 @@ profiles:
 Grid leaves locations off its blocks by default; the popover a tap opens shows them.
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give your calendars their own with **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add**.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give each profile its own with **Avatar** on its page, a person's picture, letters, an icon or an emoji. A calendar's own label, from **Label Type** on its page under **Name & Look**, follows the avatar, and **Show Avatar** there leaves the avatar out, as the Family calendar does. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
 :::
 
 ## 🧭 What It Adds
@@ -97,7 +97,7 @@ Grid leaves locations off its blocks by default; the popover a tap opens shows t
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Layouts · Grid › Which Events › Date Range               | `view: grid`, `days_to_show: 2`                                                                                          | Two days on one hour axis                                                                                                                                                                                                   |
 | Which Events › Hours · Size & Spacing · Event Appearance | `start_time` / `end_time`, `hour_height: 56px`, `slot_minutes: 30`, `event_font_size: 13px`, `show_progress_bar`         | 07:00 to 21:00, ruled every half hour, readable across a kitchen; a bar on the running event                                                                                                                                |
-| Which Events · Calendars                                 | `filter_duplicates`, `duplicate_accent_color`, labels and colors                                                         | A face and color per person; shared plans once, in gold                                                                                                                                                                     |
+| Which Events · Calendars                                 | `filter_duplicates`, `duplicate_accent_color`, avatars and colors                                                        | A face and color per person; shared plans once, in gold                                                                                                                                                                     |
 | To-do Lists                                              | a profile's `todo_lists`                                                                                                 | Each person's to-dos at their time among the blocks where no event is drawn there, else in the day's **+N more**, with their face, and one with a date alone above the hours; the household's in the Family calendar's gold |
 | To-dos                                                   | `sidebar: closed`, `view_in: full_size`, `show_completed: false`                                                         | The two days keep the card's width, the lists' own view waits for full size, and a to-do checked off leaves the day                                                                                                         |
 | Weather                                                  | `weather_entity`, `time_grid → weather`: `position: both`, `event.show_conditions: false`; `show_weather: false` on Work | The day's forecast over each column; the hour's icon and temperature in each timed event with room, but not beside Ben's meetings                                                                                           |
@@ -138,7 +138,7 @@ profiles:
   # family as above
 ```
 
-- **To-dos with a time** stand in the slice of the calendar their list links to, so the household's are in the Family calendar's; one with a date alone stays above the hours, which the slices share, and one with no room is counted in the day's **+N more**. A slice is narrow, so a to-do's title is cut short there; a tap opens it whole.
+- **To-dos with a time** stand in their profile's slice, so the household's are in the Family profile's; one with a date alone stays above the hours, which the slices share, and one with no room is counted in the day's **+N more**. A slice is narrow, so a to-do's title is cut short there; a tap opens it whole.
 - **Shared plans** stand in each person's slice, in that person's color, rather than once in gold; see [Shared Events](/features/lanes#shared-events).
 - **Grid draws no header** over a slice, so each event's face says whose slice it is.
 - **The Family calendar keeps a slice** of its own, empty on a day without timed plans. A calendar that holds only all-day events, such as a holiday calendar, gives up its slice with [`event_type: all_day`](/features/filtering#separating-all-day-from-timed-events).
