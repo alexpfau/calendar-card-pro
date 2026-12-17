@@ -193,6 +193,10 @@ const uids = (card: Card, group: string) =>
   $$(card, `[data-group="${group}"] [data-key]`).map((row) => row.dataset.key!.split('\n')[2]);
 
 /** The classes of the elements after one, in order. */
+/** An element's children, each as its tag and class. */
+const children = (element: Element | null | undefined): string[] =>
+  [...(element?.children ?? [])].map((each) => `${each.tagName} ${each.className}`);
+
 function following(element: Element): string[] {
   const after: string[] = [];
   for (let at = element.nextElementSibling; at; at = at.nextElementSibling) {
@@ -1832,17 +1836,24 @@ describe('+ in the To-dos view', () => {
     const form = await popover(card, at);
     expect(form.querySelector('.todo-add-switch')).toBeNull();
     expect(form.querySelector('textarea.cell.title')).not.toBeNull();
-    // Headed as the item's details and an event's form: the list's bar, no ring.
+    // Headed as the item's details: the list's bar beside the title and the notes in one tile, a
+    // hairline between them, and no ring.
     const head = form.querySelector('.group.todo-pop-head')!;
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
+    expect(children(head.querySelector('.stack'))).toEqual(['DIV cell todo-joined']);
+    expect(children(head.querySelector('.todo-joined'))).toEqual([
+      'TEXTAREA cell title todo-grow',
+      'DIV todo-joined-rule',
+      'TEXTAREA cell notes todo-grow',
+    ]);
     expect(head.querySelector('.todo-check, .todo-ring')).toBeNull();
-    // Whom it is for and its priority come next, as the card's profiles are its assignees and
-    // Chores keeps notes, which hold them.
-    expect(following(head).slice(0, 4)).toEqual([
+    // Then the date and time, the list, its priority and whom it is for, each a tile of its own,
+    // as Reminders orders them; the card's profiles are its assignees and Chores keeps notes.
+    expect(following(head)).toEqual([
+      'cell todo-due open',
       'cell calendar popup field',
-      'todo-pick assignees',
       'todo-pick priority',
-      'cell notes todo-grow',
+      'todo-pick assignees',
     ]);
     // Cancel waits for a title, as Add does.
     expect(form.querySelector('.foot')).toBeNull();
@@ -2164,27 +2175,34 @@ describe('the to-do popover', () => {
     return { at, card, root: await popover(card, at) };
   }
 
-  it('heads it as an event’s: the list’s bar beside the title and the due, and no ring there', async () => {
+  it('orders it as Reminders does: title and notes in one tile, then the due, list, priority and whom', async () => {
     const { root } = await details();
+    // The list's bar beside one tile: the ring and the title on its first line, a hairline, the
+    // notes.
     const head = root.querySelector('.group.todo-pop-head')!;
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
-    expect(
-      [...head.querySelector('.stack')!.children].map(
-        (each) => `${each.tagName} ${each.className}`,
-      ),
-    ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary field']);
-    expect(head.querySelector('input, .todo-check')).toBeNull();
-    // Then completion, the list and the notes, in the event's order of calendar and description.
-    // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
-    // Whom it is for and its priority come between, as the card's profiles are its assignees and
-    // Chores keeps notes, which hold them.
-    expect(following(head).slice(0, 5)).toEqual([
-      'cell todo-done-row field',
-      'cell calendar popup field',
-      'todo-pick assignees',
-      'todo-pick priority',
-      'cell notes todo-grow',
+    expect(children(head.querySelector('.stack'))).toEqual(['DIV cell todo-joined']);
+    expect(children(head.querySelector('.todo-joined'))).toEqual([
+      'DIV todo-joined-head',
+      'DIV todo-joined-rule',
+      'TEXTAREA cell notes todo-grow',
     ]);
+    expect(children(head.querySelector('.todo-joined-head'))).toEqual([
+      'LABEL todo-check',
+      'TEXTAREA cell title todo-grow',
+    ]);
+    // Completed is the ring, named so.
+    const ring = head.querySelector('.todo-joined-head input[type="checkbox"].todo-ring')!;
+    expect(ring.getAttribute('aria-label')).toBe('Completed');
+    // Then the due, the list, its priority and whom it is for, each a tile of its own. The list is
+    // a picker, as an event's calendar is, since this to-do can move (spec §12.1).
+    expect(following(head).slice(0, 4)).toEqual([
+      'cell todo-due-summary field',
+      'cell calendar popup field',
+      'todo-pick priority',
+      'todo-pick assignees',
+    ]);
+    expect(root.querySelector('.todo-done-row')).toBeNull();
   });
 
   it('keeps Today in Details when the due time has passed', async () => {
@@ -2236,9 +2254,9 @@ describe('the to-do popover', () => {
     ]);
   });
 
-  it('checks the to-do off from its Completed row, the whole row the target', async () => {
+  it('checks the to-do off from the ring beside its title, its whole check cell the target', async () => {
     const { at, card, root } = await details();
-    const done = root.querySelector<HTMLLabelElement>('label.todo-done-row')!;
+    const done = root.querySelector<HTMLLabelElement>('.todo-joined-head > label.todo-check')!;
     const box = done.querySelector<HTMLInputElement>('input[type="checkbox"].todo-ring')!;
     // Backlog item 513: its ring is the one the row it was opened from draws, which holds 3:1 on
     // the popover's cell as on the card (`todo-colors.test.ts`).
@@ -2249,10 +2267,9 @@ describe('the to-do popover', () => {
     expect(onCard).toBe(ringColor(onCard));
     expect(onCard).toMatch(/^color-mix\(/);
     expect(box.style.getPropertyValue('--calendar-card-todo-ring')).toBe(onCard);
-    expect([text(done), box.checked]).toEqual(['Completed', false]);
-    // Its words name it, as a label names its control.
+    expect([box.getAttribute('aria-label'), box.checked]).toEqual(['Completed', false]);
     expect(box.closest('label')).toBe(done);
-    done.querySelector('span')!.click();
+    done.click();
     await settle([card]);
     expect(box.checked).toBe(true);
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
@@ -2281,7 +2298,7 @@ describe('the to-do popover', () => {
     expect([oneLine(box), box.value]).toEqual(['Bins out', 'Bins out']);
   });
 
-  it('says when a completed to-do was completed, in the row that reopens it', async () => {
+  it('says when a completed to-do was completed, in the name of the ring that reopens it', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     at.fake.push(CHORES, [
@@ -2295,15 +2312,17 @@ describe('the to-do popover', () => {
     await press(card, '.todo-rail [data-at="completed"]');
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
     const root = await popover(card, at);
-    const done = root.querySelector('label.todo-done-row')!;
-    expect(text(done)).toMatch(/^Completed .*19, 8:04$/);
+    const done = root.querySelector('.todo-joined-head > label.todo-check')!;
+    expect(done.querySelector('input')!.getAttribute('aria-label')).toMatch(
+      /^Completed .*19, 8:04$/,
+    );
     expect(done.querySelector<HTMLInputElement>('input')!.checked).toBe(true);
     expect(root.querySelector('.todo-status-line')).toBeNull();
   });
 
-  it('names the reopening checkbox plainly, its words drawn laid out', async () => {
-    // An Arabic 12-hour reading after Arabic words is drawn in an isolate; the checkbox's name is
-    // announced, so it holds the words without the isolate.
+  it('names the reopening checkbox plainly', async () => {
+    // An Arabic 12-hour reading after Arabic words is drawn in an isolate where it is drawn; the
+    // checkbox's name is announced, so it holds the words without the isolate.
     const at = home();
     const card = await mount({ ...LIST_CARD, language: 'ar', time_24h: false }, at);
     at.fake.push(CHORES, [
@@ -2317,13 +2336,10 @@ describe('the to-do popover', () => {
     await press(card, '.todo-rail [data-at="completed"]');
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
     const root = await popover(card, at);
-    const done = root.querySelector('label.todo-done-row')!;
-    const drawn = done.querySelector('span')!.textContent!;
+    const done = root.querySelector('.todo-joined-head > label.todo-check')!;
     const name = done.querySelector('input')!.getAttribute('aria-label')!;
-    expect(drawn).toMatch(/\u20688:04\u00a0ص\u2069/);
     expect(name).toMatch(/8:04 ص/);
     expect(name).not.toMatch(/[\u2066-\u2069\u200e\u200f]/);
-    expect(done.querySelector('span')!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('writes a to-do’s time as the layout on screen writes an event’s, on every surface (backlog item 594)', async () => {
@@ -2646,7 +2662,9 @@ describe('the to-do popover', () => {
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const element = await shown(card, at);
-    element.shadowRoot!.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+    element
+      .shadowRoot!.querySelector<HTMLInputElement>('.todo-joined-head input.todo-ring')!
+      .click();
     await settle([element, card]);
     element.remove();
     await settle([card]);
@@ -2659,7 +2677,7 @@ describe('the to-do popover', () => {
 
   it('says in the popover when its check-off is refused, and in the card once it closed', async () => {
     const { at, card, root } = await details();
-    root.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+    root.querySelector<HTMLInputElement>('.todo-joined-head input.todo-ring')!.click();
     await settle([card]);
     await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
     at.fake.calls[0].reject({ code: 'service_validation_error', message: 'No such item' });
@@ -2670,7 +2688,7 @@ describe('the to-do popover', () => {
     await settle([card]);
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-info`);
     const again = await popover(card, at);
-    again.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+    again.querySelector<HTMLInputElement>('.todo-joined-head input.todo-ring')!.click();
     await settle([card]);
     (again.host as HTMLElement).remove();
     await settle([card]);
@@ -2747,7 +2765,7 @@ describe('the to-do popover', () => {
     async (action) => {
       const { at, card, root } = await details();
       // A check-off held on the item: Save finds it busy.
-      root.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+      root.querySelector<HTMLInputElement>('.todo-joined-head input.todo-ring')!.click();
       await settle([card]);
       const previousStatus = text($(card, '.todo-status'));
       if (action === 'Save') {

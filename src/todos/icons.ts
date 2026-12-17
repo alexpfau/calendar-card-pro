@@ -76,9 +76,6 @@ export const ICON_PRIORITY =
 export const ICON_DUE =
   'M12 12H17V17H12V12M19 3H18V1H16V3H8V1H6V3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M19 5V7H5V5H19M5 19V9H19V19H5Z';
 
-/** A field row's check (mdi check-circle-outline), before Completed. */
-export const ICON_DONE = ICON_COMPLETED;
-
 /** A field row's pop-up chevron (mdi unfold-more-horizontal), at the end of a row that opens a choice. */
 export const ICON_UPDOWN =
   'M12,18.17L8.83,15L7.42,16.41L12,21L16.59,16.41L15.17,15M12,5.83L15.17,9L16.58,7.59L12,3L7.41,7.59L8.83,9L12,5.83Z';

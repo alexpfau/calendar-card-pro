@@ -2896,7 +2896,6 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     // A ring standing among its words' boxes, a narrow Columns row's drawn ring among them: on
     // their baseline, its bottom edge its own, moved down by the same amount.
     for (const ring of [
-      '.todo-done-row > .todo-ring',
       '.todo-line-ring',
       '.todo-cell .todo-body::before',
     ]) {
@@ -2923,7 +2922,6 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       '.todo-cell .todo-body > .todo-text',
       '.todo-add-row > .todo-check',
       '.todo-add-field',
-      '.todo-done-row > span:not(.todo-ring)',
       '.todo-line > .month-line-title',
       '.todo-grid-pill > .todo-grid-title',
       '.todo-grid-marker > .todo-grid-title',
