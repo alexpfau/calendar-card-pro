@@ -10991,7 +10991,7 @@ export class CalendarCardProEditor extends LitElement {
     profileWords: (id: string) => string,
     update: (next: MoveCopy.Flow) => void,
   ): TemplateResult {
-    const review = MoveCopy.reviewOf(flow, tree);
+    const review = MoveCopy.reviewOf(flow, tree, this.hass ?? undefined);
     const list = (names: ReadonlyArray<string>) =>
       EditorLocalize.formatList(ctx.language, names, 'conjunction');
     if (review.action === 'copy') return this._renderCopyReview(ctx, flow, review, items);
@@ -11007,7 +11007,8 @@ export class CalendarCardProEditor extends LitElement {
         // Leaving a profile everyone sees for one with conditions shows the events to fewer people.
         const open =
           (Profiles.headOf(tree.config, from.id).visibility as unknown[] | undefined) ?? [];
-        return open.length === 0
+        // Show Twice keeps the first entry where it is, so it narrows nothing.
+        return review.action === 'move' && open.length === 0
           ? this._string(ctx, 'profiles.flow.review.who_narrow', values)
           : this._string(ctx, 'profiles.flow.review.who_change', values);
       });
@@ -11130,7 +11131,8 @@ export class CalendarCardProEditor extends LitElement {
     const label = Entities.resolvedLabel(block as unknown as Types.EntityConfig, hass);
     const prefixOf = (id: string, at: Record<string, unknown>) => {
       const profile = Profiles.profileOf(at, id);
-      const shown = profile !== undefined && MoveCopy.drawsAvatar(block, Profiles.headOf(at, id));
+      const shown =
+        profile !== undefined && MoveCopy.drawsAvatar(block, at, id, compared.kind, hass);
       const words = [
         shown
           ? t('profiles.flow.review.avatar_of', { name: this._profileName(profile, at) })

@@ -22,8 +22,8 @@
  */
 
 import { OWNER, type Tree, entityOf, mintId, ownerOf, profilesOf } from './profiles';
-import { PROFILE_PREFIX, isProfileUnit, profileLane } from '../../config/profiles';
 import * as Profiles from './profiles';
+import { PROFILE_PREFIX, isProfileUnit, profileLane } from '../../config/profiles';
 import type * as Types from '../../config/types';
 
 type Block = Record<string, unknown>;
@@ -580,16 +580,48 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 
+/** Home Assistant, as far as names are read from it. */
+type Names = Pick<Types.Hass, 'states'> | null | undefined;
+
+/** A name as two names are compared: trimmed, in one case (`todos/list-avatar.ts`). */
+const fold = (name: string) => name.trim().toLocaleLowerCase();
+
+/** A list's name as the card draws it: written on it, else Home Assistant's, else its entity id. */
+function listName(block: Readonly<Block>, hass: Names): string {
+  if (typeof block.name === 'string' && block.name.trim() !== '') return block.name;
+  const entity = String(block.entity ?? '');
+  const friendly = hass?.states?.[entity]?.attributes?.friendly_name;
+  return typeof friendly === 'string' && friendly.trim() !== '' ? friendly : entity;
+}
+
 /**
- * Whether a calendar's or a list's titles carry its profile's avatar: not with Show Avatar off,
- * nor under a profile whose avatar is None.
+ * Whether a calendar's or a list's titles carry its profile's avatar, as the card draws them: not
+ * with Show Avatar off, nor under a profile whose avatar is None, nor, for a list Show Avatar does
+ * not turn on, under a profile that is that list alone under its name, with no avatar or person
+ * written (`todos/list-avatar.ts` › `standsForList`).
  *
  * @param block - The calendar's or the list's block
- * @param head - Its profile's own keys
+ * @param config - The working form it is read in
+ * @param id - The profile it is under there
+ * @param kind - A calendar or a list
+ * @param hass - Home Assistant, for the names compared
  * @returns Whether the avatar is drawn
  */
-export function drawsAvatar(block: Readonly<Block>, head: Readonly<Block>): boolean {
-  return block.show_avatar !== false && head.avatar !== 'none';
+export function drawsAvatar(
+  block: Readonly<Block>,
+  config: Raw,
+  id: string,
+  kind: Item['kind'],
+  hass?: Names,
+): boolean {
+  if (block.show_avatar === false || Profiles.headOf(config, id).avatar === 'none') return false;
+  if (kind === 'calendar' || block.show_avatar === true) return true;
+  const profile = profilesOf(config).find((each) => each.id === id);
+  if (profile === undefined || profile.calendars.length > 0 || profile.lists.length > 1) {
+    return true;
+  }
+  if (profile.avatar !== undefined || profile.person !== undefined) return true;
+  return fold(listName(block, hass)) !== fold(Profiles.nameOf(profile, config, hass));
 }
 
 /**
@@ -611,7 +643,8 @@ export function laneOf(
   const profile = profiles.find((each) => each.id === id);
   if (profile === undefined) return { profile: id };
   const lane = profileLane(profile, new Map(profiles.map((each) => [each.id, each])));
-  if (kind === 'list' && !lane.lists) return false;
+  // A profile written `lane: false` draws its calendars in its own lane and its lists in none.
+  if (kind !== 'calendar' && !lane.lists) return false;
   return isProfileUnit(lane.key)
     ? { profile: lane.key.slice(PROFILE_PREFIX.length) }
     : { text: lane.key };
@@ -628,7 +661,7 @@ const chipOf = (id: string, head: Readonly<Block>): unknown =>
  * @param tree - The working form and its keys
  * @returns The review
  */
-export function reviewOf(flow: Flow, tree: Tree): Review {
+export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
   const items = itemsOf(tree);
   const action = flow.action ?? 'move';
   const empty: Review = {
@@ -747,8 +780,8 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       // An avatar it never draws, with Show Avatar off or under a profile drawing none, is no
       // change, whichever profile it is under.
       if (look === 'avatar') {
-        const before = drawsAvatar(block, head);
-        const now = drawsAvatar(block, landedHead);
+        const before = drawsAvatar(block, tree.config, owner, item.kind, hass);
+        const now = drawsAvatar(block, after.config, landed, item.kind, hass);
         if (!before && !now) return false;
         if (before !== now) return true;
       }

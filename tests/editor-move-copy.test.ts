@@ -285,6 +285,33 @@ describe('the review', () => {
     expect(MoveCopy.laneOf(review.after.config, 'b', 'calendar')).toEqual({ profile: 'd' });
   });
 
+  it('counts a list that is its profile alone as drawing no avatar, as the card does', () => {
+    const lists = Profiles.open({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        {
+          id: 'groceries',
+          name: 'Groceries',
+          todo_lists: [{ entity: 'todo.g', name: 'Groceries' }],
+        },
+        { id: 'anna', name: 'Anna', calendars: ['calendar.a'] },
+      ],
+    }).working;
+    const tree = { config: lists, keys: [1] };
+    const block = { entity: 'todo.g', name: 'Groceries' };
+    expect(MoveCopy.drawsAvatar(block, tree.config, 'groceries', 'list')).toBe(false);
+    expect(
+      MoveCopy.drawsAvatar({ ...block, show_avatar: true }, tree.config, 'groceries', 'list'),
+    ).toBe(true);
+    const review = MoveCopy.reviewOf(
+      at(MoveCopy.start('x', [list('todo.g')]), { action: 'move', target: 'anna' }),
+      tree,
+    );
+    expect(review.items[0].changes).toContain('avatar');
+    expect(MoveCopy.drawsAvatar(block, review.after.config, 'anna', 'list')).toBe(true);
+  });
+
   it('compares a calendar shown twice under its own profile', () => {
     const tree = card();
     const flow = at(MoveCopy.start('x', [entry(12)]), { action: 'twice', target: 'work' });

@@ -180,6 +180,25 @@ describe('Move & Copy’s review', () => {
     expect(rows[1][2]).toEqual(['Automatic', 'Automatic, no change']);
   });
 
+  it('says a move out of a profile everyone sees narrows, and Show Twice narrows nothing', async () => {
+    const editor = await mountEditor(CARD);
+    const who = () => $(editor, '[data-review="who"] .move-review-text')!.textContent!;
+    const through = async (action: string) => {
+      await click(editor, '[data-focus="move-copy"]');
+      await click(editor, `[data-focus="move-action:${action}"]`);
+      await click(editor, '[data-focus="move-next"]');
+      await click(editor, '[data-group="ben"] [data-source^="entry:"] input');
+      await click(editor, '[data-focus="move-next"]');
+      await click(editor, '[data-focus="move-target:anna"]');
+      await click(editor, '[data-focus="move-next"]');
+    };
+    await through('move');
+    expect(who()).toContain('fewer people');
+    await click(editor, '[data-focus="move-cancel"]');
+    await through('twice');
+    expect(who()).not.toContain('fewer people');
+  });
+
   it('marks a pointer as the last input, which hides a moved-to title’s ring', async () => {
     const editor = await mountEditor(CARD);
     const inside = $(editor, '[data-focus="move-copy"]')!;
