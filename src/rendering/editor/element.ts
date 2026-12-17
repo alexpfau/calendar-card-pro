@@ -11177,8 +11177,8 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderStatusLines(
     ctx: SchemaCtx,
-    kinds: Parameters<CalendarCardProEditor['_renderStatus']>[1],
-  ): ReturnType<CalendarCardProEditor['_renderStatus']> | TemplateResult {
+    kinds: ReadonlyArray<StatusLine['kind']>,
+  ): TemplateResult | typeof nothing {
     const status = this._renderStatus(ctx, kinds);
     const emptied = this._renderMoveEmptied(ctx);
     return emptied === nothing ? status : html`${status} ${emptied}`;
