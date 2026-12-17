@@ -657,8 +657,8 @@ function checkCopyableExamples(docs) {
           topLevel.set(key[1], lineNumber);
         }
       });
-      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`. Since
-      // v7 both sit under `profiles:` (backlog item 821), which an older shape's keys stand in for.
+      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`, and a
+      // card of profiles (`config_version: 7`) holds both under `profiles:`.
       const profiles = sequenceAt(block, 'profiles');
       const entities = profiles === undefined ? sequenceAt(block, 'entities') : undefined;
       const lists =

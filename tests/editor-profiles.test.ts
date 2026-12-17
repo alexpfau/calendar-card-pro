@@ -234,10 +234,19 @@ describe('writing', () => {
     root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:work"]')!.click();
     await element.updateComplete;
     expect(root(editor).querySelector('[data-page="profile:work"]')).not.toBeNull();
+    const form = root(editor).querySelector<HTMLElement>('[data-focus="profile-name"] ha-form');
+    expect(form).not.toBeNull();
     // Reversed in YAML: `work` is now the other profile's id.
     element.setConfig({ ...card, profiles: [card.profiles[1], card.profiles[0]] });
     await element.updateComplete;
     expect(root(editor).querySelector('[data-page^="profile:"]')).toBeNull();
+    // A change the page's form sends late reaches neither profile.
+    const sent = lastConfig(editor);
+    form?.dispatchEvent(
+      new CustomEvent('value-changed', { detail: { value: { name: 'Late' } }, bubbles: true }),
+    );
+    await element.updateComplete;
+    expect(lastConfig(editor)).toBe(sent);
   });
 
   it('sends the YAML exactly as it opened on an Undo back to it', async () => {

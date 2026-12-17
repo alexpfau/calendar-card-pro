@@ -285,11 +285,10 @@ describe('Pick From Preview part map', () => {
     }
     // The denominator: eleven renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
-    // Each selector of a group on its own, so one gone stale beside a live one still fails. Only is
-    // drawn only on a card with lists, which `editor-pick-todos.test.ts` draws and picks.
+    // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
       PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
-        (each) => !matched.has(each) && each !== '.legend-only-control',
+        (each) => !matched.has(each),
       ),
     ).toEqual([]);
     expect([...new Set(unmapped)]).toEqual([]);
@@ -415,7 +414,7 @@ describe('Pick From Preview part map', () => {
       ),
     ).toEqual([
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
-      '.legend-button, .legend-menu, .legend-chips, .legend-only-control card:toolbar.legend',
+      '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',

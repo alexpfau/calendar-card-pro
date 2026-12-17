@@ -416,18 +416,23 @@ describe('removing the last list', () => {
   const overview = (editor: Editor): string => {
     expect(editor.isConnected).toBe(true);
     const lines = serializeDocument().split('\n');
-    return lines
-      .slice(
-        lines.findIndex((line) => line.includes('data-heading="calendars"')),
-        lines.findIndex((line) => line.includes('class="live-region"')),
-      )
-      .map((line) =>
-        line.replace(
-          /style="([^"]*)"/,
-          (_, css: string) => `style="${css.replace(/:\s*/g, ': ')}"`,
-        ),
-      )
-      .join('\n');
+    return (
+      lines
+        .slice(
+          lines.findIndex((line) => line.includes('data-heading="calendars"')),
+          lines.findIndex((line) => line.includes('class="live-region"')),
+        )
+        // An empty comment is a Lit part's marker, which draws nothing: a part the removal line
+        // stood in may leave one behind among the profile rows.
+        .filter((line) => line.trim() !== '#comment ""')
+        .map((line) =>
+          line.replace(
+            /style="([^"]*)"/,
+            (_, css: string) => `style="${css.replace(/:\s*/g, ': ')}"`,
+          ),
+        )
+        .join('\n')
+    );
   };
 
   it('returns the editor to the one a card without lists draws, in one step', async () => {

@@ -227,6 +227,10 @@ describe('the label and paste of a calendar', () => {
     ).toMatchObject({
       label: ['💼', '[Work]'],
     });
+    // Deleting a line before it leaves it text: a part is matched by what it reads, not by place.
+    expect(
+      Entities.fromEntityFormData('calendar.work', { ...data, label: ['[Work]'] }, previous),
+    ).toMatchObject({ label: ['[Work]'] });
     const tagged = { entity: 'calendar.work', label: ['💼', { tag: 'Work' }] } as never;
     const shown = Entities.toEntityFormData(tagged);
     expect(shown.label).toEqual(['💼', '[Work]']);
