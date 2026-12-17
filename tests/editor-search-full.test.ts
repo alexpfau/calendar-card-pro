@@ -524,7 +524,7 @@ describe('one field of several calendars', () => {
     await searchFor(editor, 'color');
     const folded = row(editor, 'calendar:color');
     expect(folded).toMatchObject({
-      crumbs: 'Calendars › Name & Look',
+      crumbs: 'Calendars & Lists › Name & Look',
       meta: 'Set on Calendars: 6',
       expanded: false,
     });
@@ -536,7 +536,7 @@ describe('one field of several calendars', () => {
     await openResultGroup(editor, 'calendar:color');
     const rows = resultRows(editor).filter(({ id }) => id === 'calendar:color');
     expect(rows.map(({ label, meta }) => [label, meta])).toEqual([
-      ['Event Color', 'Set on Calendars: 6'],
+      ['Event Title Color', 'Set on Calendars: 6'],
       ['Anna', '#e91e63 · Set'],
       ['Ben', '#2196f3 · Set'],
       ['Leo', '#4caf50 · Set'],
@@ -901,7 +901,7 @@ describe('the controls the stack below added', () => {
     await searchFor(editor, 'split this');
     expect(row(editor, 'calendar:split')).toMatchObject({
       label: 'Split This Calendar',
-      crumbs: 'Calendars › Which Events',
+      crumbs: 'Calendars & Lists › Which Events',
       meta: 'Entries: 2',
       expanded: false,
     });
@@ -919,13 +919,13 @@ describe('the controls the stack below added', () => {
     for (const query of ['calendars', 'drag', 'move']) {
       await searchFor(editor, query);
       expect(row(editor, 'overview:calendars'), query).toMatchObject({
-        label: 'Calendars',
+        label: 'Calendars & Lists',
         meta: 'Entries: 2',
       });
     }
     await chooseResult(editor, 'result:overview:calendars');
     await editor.updateComplete;
-    expect(editor.shadowRoot!.activeElement?.textContent?.trim()).toBe('Calendars');
+    expect(editor.shadowRoot!.activeElement?.textContent?.trim()).toBe('Calendars & Lists');
     expect($(editor, '[data-focus="return"]')).not.toBeNull();
   });
 

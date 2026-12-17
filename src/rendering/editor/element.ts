@@ -7373,7 +7373,9 @@ export class CalendarCardProEditor extends LitElement {
       case 'todo-list':
         return `result:todo-list:${target.key}`;
       case 'profile':
-        return `result:profile:${target.id}`;
+        return target.setting === undefined
+          ? `result:profile:${target.id}`
+          : `result:profile-${target.setting}:${target.id}`;
       default:
         return `result:${target.id}:${target.key}`;
     }
@@ -7459,7 +7461,9 @@ export class CalendarCardProEditor extends LitElement {
         key,
         label: first.entry.label,
         marks: Search.highlight(first.entry.label, query),
-        crumbs: [this._string(ctx, 'panel.calendars'), ...first.entry.crumbs.slice(1)],
+        // Each calendar's trail opens with its profile and its own name (`search.ts`), which a
+        // row for them all leaves to the rows it opens to.
+        crumbs: [this._string(ctx, 'panel.calendars'), ...first.entry.crumbs.slice(2)],
         meta:
           first.entry.target.kind === 'split'
             ? t('calendars.entries', { count: item.hits.length })
@@ -7480,7 +7484,7 @@ export class CalendarCardProEditor extends LitElement {
             const subKey = this._resultKey(entry.target);
             return {
               key: subKey,
-              label: entry.crumbs[0],
+              label: entry.crumbs[1] ?? entry.crumbs[0],
               crumbs: entry.crumbs,
               meta: this._resultMeta(entry, ctx),
               tag: entry.tag,
@@ -7557,7 +7561,10 @@ export class CalendarCardProEditor extends LitElement {
         const place =
           target.kind === 'split'
             ? root.querySelector<HTMLElement>(Focus.byFocusKey('split-row'))
-            : root.querySelector<HTMLElement>(`[data-heading="${target.block}"] > .heading`);
+            : root.querySelector<HTMLElement>(
+                // Calendars & Lists holds its heading in a row with Add and Move & Copy.
+                `[data-heading="${target.block}"] > .heading, [data-heading="${target.block}"] > .profiles-head > .heading`,
+              );
         if (place) {
           Focus.scrollToTopSettled(this, place);
           place.focus({ preventScroll: true });

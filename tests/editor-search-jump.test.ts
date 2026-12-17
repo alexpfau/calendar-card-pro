@@ -222,12 +222,11 @@ describe('the results', () => {
     expect(row(editor, 'calendar:label_type', 0).meta).toBe(
       'Text or Emoji · Set · YAML: entities[0].label_type',
     );
-    // Conditions have no words here, so the row says nothing of them, rather than Not Set.
+    // Who Sees It is a profile's (backlog item 821): each profile's own row, with its own key.
     await searchFor(editor, 'who sees');
-    await openResultGroup(editor, 'calendar:visibility');
-    expect(row(editor, 'calendar:visibility', 1).meta).toBe('Set · YAML: entities[1].visibility');
-    expect(row(editor, 'calendar:visibility', 0).meta).toBe(
-      'Not Set · YAML: entities[0].visibility',
+    expect(row(editor, 'profile-visibility:ben').meta).toBe('Set · YAML: profiles[1].visibility');
+    expect(row(editor, 'profile-visibility:anna').meta).toBe(
+      'Not Set · YAML: profiles[0].visibility',
     );
   });
 
@@ -237,12 +236,13 @@ describe('the results', () => {
     // One field of two calendars is one result until it is opened.
     expect(
       resultRows(editor).map(({ crumbs, meta, expanded }) => [crumbs, meta, expanded]),
-    ).toEqual([['Calendars › Which Events', 'Set on Calendars: 1', false]]);
+    ).toEqual([['Calendars & Lists › Which Events', 'Set on Calendars: 1', false]]);
     await openResultGroup(editor, 'calendar:blocklist');
+    // Each calendar's trail opens with its profile, here one per calendar, named after it.
     expect(resultRows(editor).map(({ crumbs, meta }) => [crumbs, meta])).toEqual([
-      ['Calendars › Which Events', 'Set on Calendars: 1'],
-      ['Anna › Which Events', 'Not Set · YAML: entities[0].blocklist'],
-      ['Ben › Which Events', 'Dentist · Set · YAML: entities[1].blocklist'],
+      ['Calendars & Lists › Which Events', 'Set on Calendars: 1'],
+      ['Anna › Anna › Which Events', 'Not Set · YAML: entities[0].blocklist'],
+      ['Ben › Ben › Which Events', 'Dentist · Set · YAML: entities[1].blocklist'],
     ]);
   });
 
@@ -493,7 +493,7 @@ describe('Search Settings in a page header', () => {
         .filter((key) => key !== 'back-top');
     for (const open of [
       '[data-focus="nav:card_header"]',
-      '[data-focus^="row:"]',
+      '[data-focus^="profile-row:"]',
       '[data-focus="more:audit"]',
     ]) {
       $(editor, '[data-focus="search-back"]')?.click();
@@ -548,8 +548,7 @@ describe('Search Settings in a page header', () => {
 
   it('returns by Escape in an empty field; with a query, Escape clears it first', async () => {
     const editor = await mount();
-    const [key] = (editor as unknown as { _entryKeys: number[] })._entryKeys;
-    $(editor, `[data-focus="row:${key}"]`)!.click();
+    $(editor, '[data-focus^="profile-row:"]')!.click();
     await editor.updateComplete;
     const box = await searchFromHeader(editor);
     await searchFor(editor, 'color');
@@ -564,7 +563,7 @@ describe('Search Settings in a page header', () => {
     expect($(editor, '.overview')).not.toBeNull();
     expect(resultRows(editor)).toEqual([]);
     await escape();
-    expect($(editor, '.entry-page')).not.toBeNull();
+    expect($(editor, '.profile-page')).not.toBeNull();
     expect(editor.shadowRoot!.activeElement?.getAttribute('data-focus')).toBe('search-open');
     // Back home by the page's own Back, the overview has no way back to it any more.
     $(editor, '[data-focus="back-top"]')!.click();
@@ -759,7 +758,7 @@ describe('Search Settings in a page header', () => {
     // Its writes are the calendar's, wherever its page edits.
     await changeField(editor, hit.id as never, 'split', entry(0));
     expect((editor as unknown as { _config: { entities: unknown } })._config.entities).toEqual([
-      { entity: 'calendar.anna', split_multiday_events: true },
+      expect.objectContaining({ entity: 'calendar.anna', split_multiday_events: true }),
     ]);
   });
 

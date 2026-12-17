@@ -94,7 +94,13 @@ export type SearchTarget =
   /** A to-do list's page, by its key (spec §18.8). */
   | { readonly kind: 'todo-list'; readonly key: number }
   /** A profile's page, by its id, and the control on it a setting's row focuses (backlog item 821). */
-  | { readonly kind: 'profile'; readonly id: string; readonly focus?: string };
+  | {
+      readonly kind: 'profile';
+      readonly id: string;
+      /** For one of its own settings: the setting's key, and the control its row focuses. */
+      readonly setting?: string;
+      readonly focus?: string;
+    };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
@@ -956,7 +962,7 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
         // A label's source decides `label`, which its keys list last.
         yamlPath: `entities[${owner.index}].${keyOf(key, [...field.configKeys].reverse())}`,
-        crumbs: [...owned, ...(group.key ? [name, ctx.t(group.key)] : [name])],
+        crumbs: [...owned, name, ...(group.key ? [ctx.t(group.key)] : [])],
         value: color?.value ?? valueWords(field, Routing.atPath(data, field.dataPath, key), ctx),
         get words() {
           return live ? stateWords(field, plan, ctx, words()) : undefined;
@@ -1007,7 +1013,11 @@ function splitRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
     target: { kind: 'split', key: owner.key },
     label,
     yamlPath: '',
-    crumbs: [Entities.entityDisplayName(config.entity, ctx.hass), ...(group ? [ctx.t(group)] : [])],
+    crumbs: [
+      ...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx),
+      Entities.entityDisplayName(config.entity, ctx.hass),
+      ...(group ? [ctx.t(group)] : []),
+    ],
     status: { kind: 'info' },
     tier: 1,
     essential: true,
@@ -1259,10 +1269,13 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
   const head = Profiles.headOf(config, profile.id);
   const lookup = EditorLocalize.lookup;
   return PROFILE_SETTINGS.map((setting) => ({
-    target: { kind: 'profile', id: profile.id, focus: setting.focus },
+    target: { kind: 'profile', id: profile.id, setting: setting.key, focus: setting.focus },
     label: ctx.t(setting.label),
     yamlPath: `profiles[${index}].${setting.key}`,
     crumbs: [name],
+    // Its value where it is words, as a field's row names it; whether it is set, always.
+    value: typeof head[setting.key] === 'string' ? (head[setting.key] as string) : undefined,
+    words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
     status: { kind: 'live' },
     tier: 1,
     essential: true,
