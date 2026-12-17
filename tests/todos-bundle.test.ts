@@ -169,6 +169,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Every profile is in the roster, by its id, with its avatar; the card hands over its profiles
   // with the lists under each, and each one's avatar size (backlog item 821).
   63: ['19418c6bf91f5cc0'],
+  // The to-do strings gain the details' List row, Which list?, an assignee's None, not assigned
+  // in a row's words, and the warning a move loses its assignee and priority (DESIGN §3, §4).
+  64: ['728cd379be72b834'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

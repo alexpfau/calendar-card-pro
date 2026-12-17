@@ -3302,9 +3302,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less the lists Only
-   * reads assigned to-dos from, which are shown in part (`_onlyReadsLists`). The same set where Only
-   * reads none, and the same object while neither moved.
+   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less every list while
+   * Only reads assignments (`_onlyReadsLists`): its rule decides each to-do (`todos/only.ts`, DESIGN
+   * A4), a list that keeps no notes included, whose to-dos are nobody's and so its own profile's.
+   * The same set where Only reads none, and the same object while neither moved.
    */
   private get _drawnHidden(): ReadonlySet<string> {
     const hidden = this._activeHiddenCalendars;
@@ -3312,24 +3313,39 @@ class CalendarCardPro extends LitElement {
     if (only === null || !this._onlyReadsLists(only)) return hidden;
     const memo = this._drawnHiddenMemo;
     if (memo?.hidden === hidden && memo.only === only) return memo.drawn;
-    const drawn = new Set(
-      [...hidden].filter(
-        (id) => !this._todoSetup.lists.includes(id) || !this._todoRoster().takesAssignees(id),
-      ),
-    );
+    const drawn = new Set([...hidden].filter((id) => !this._todoSetup.lists.includes(id)));
     this._drawnHiddenMemo = { hidden, only, drawn };
     return drawn;
   }
 
   /**
-   * Whether the card offers Only (backlog items 823, 821): on a card with a legend and two or more
-   * profiles, where one of them can be shown alone.
+   * Whether the card offers Only (backlog items 823, 821): on a card with a legend, to-do lists and
+   * two or more profiles, where it shows what chips cannot (Assigned To, Not assigned). A card of
+   * calendars alone keeps its strip and menu as they were, and so does a card of plain lists, which
+   * draws no filter to choose Only in (`_plainListsCard`).
    */
   private get _wantsOnly(): boolean {
     return (
       this._wantsLegend &&
       this._todoSetup.lists.length > 0 &&
-      (this.config._profiles?.profiles.length ?? 0) > 1
+      (this.config._profiles?.profiles.length ?? 0) > 1 &&
+      !this._plainListsCard
+    );
+  }
+
+  /**
+   * Whether the card is lists alone, each profile one list and no one else: what an older card of
+   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
+   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
+   * are assigned to) needs one.
+   */
+  private get _plainListsCard(): boolean {
+    return (
+      this._todoSetup.kind === 'todo-only' &&
+      (this.config._profiles?.profiles.every(
+        (profile) => profile.lists.length === 1 && profile.person === undefined,
+      ) ??
+        false)
     );
   }
 
@@ -4644,20 +4660,6 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
     );
-  }
-
-  /**
-   * Whether the calendar body keeps the filter button's room (`filterSlot`): it draws the filter
-   * as chips alone, and the card's To-dos view, which draws its button in their place (backlog
-   * item 708), is reachable. So one fold plan serves both bodies and a switch moves nothing.
-   *
-   * @param legend - The legend this render draws
-   * @returns True to keep the room
-   */
-  private _keepsFilterRoom(legend: Legend.CalendarLegend | undefined): boolean {
-    if (!legend || Legend.drawsFilterButton(legend)) return false;
-    const setup = this._viewerSetup;
-    return setup.kind === 'mixed' && setup.reachable;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
@@ -8827,9 +8829,6 @@ class CalendarCardPro extends LitElement {
     // start group coming back into the row, or editing starting.
     if (Menu.hasOpenMenu(this.renderRoot, 'legend') && !this._legendMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'legend');
-    }
-    if (Menu.hasOpenMenu(this.renderRoot, 'only') && !this._onlyMenuMayStayOpen()) {
-      Menu.closeMenus(this.renderRoot, 'only');
     }
     if (Menu.hasOpenMenu(this.renderRoot, 'overflow') && !this._startMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'overflow');
@@ -14105,14 +14104,8 @@ class CalendarCardPro extends LitElement {
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with people or shared spaces draws its filter even with lists alone: its button, as
-    // the To-dos body does (backlog items 708, 823).
-    // A card of lists alone draws no filter where every profile is one list and no one else, as an
-    // older card of lists drew none: the sidebar's own blocks already show them. A profile that
-    // groups lists, links a person, or holds none (someone to-dos are assigned to) needs one.
-    const plainLists = this.config._profiles?.profiles.every(
-      (profile) => profile.lists.length === 1 && profile.person === undefined,
-    );
-    const legend = todoOnly && plainLists ? undefined : this._legend();
+    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
+    const legend = this._plainListsCard ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -14132,7 +14125,6 @@ class CalendarCardPro extends LitElement {
       customButtons: this._customButtons(),
     };
     if (!controls.addEvent && this._keepsTodoAddRoom) controls.addSlot = true;
-    if (this._keepsFilterRoom(legend)) controls.filterSlot = true;
     // Last, because which of the start group's controls fold, and whether the switcher
     // collapses, depends on all the row holds.
     this._toolbarRow = this._actionRow(controls);
@@ -14235,9 +14227,7 @@ class CalendarCardPro extends LitElement {
       controls.search ? 'search' : '',
       controls.overlay ? 'overlay' : '',
       controls.close ? 'close' : '',
-      (controls.legend && Legend.drawsFilterButton(controls.legend)) || controls.filterSlot
-        ? 'filter'
-        : '',
+      controls.legend && Legend.drawsFilterButton(controls.legend) ? 'filter' : '',
       `buttons:${controls.customButtons?.length ?? 0}`,
     ].join('\u0000');
   }
@@ -16043,18 +16033,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether an open Only picker still has its control after the coming render: the chips drawn in
-   * the calendar's heading row, on a card that offers Only (backlog item 823).
-   *
-   * @returns False when the control is going
-   */
-  private _onlyMenuMayStayOpen(): boolean {
-    if (!this._wantsOnly || this._isBeingEdited || this.hidden || this._showsTodos) return false;
-    const legend = this._legend();
-    return legend !== undefined && !legend.folded;
-  }
-
-  /**
    * Hides a calendar's events on this device, or shows them again, and remembers it there.
    *
    * Nothing is fetched: hidden calendars stay loaded, so this only redraws.
@@ -16403,17 +16381,8 @@ class CalendarCardPro extends LitElement {
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? px(getComputedStyle(monthBox).marginInlineStart) : 0;
-    // Only's control before the chips, with the gap after it, which its margin holds to the row's
-    // narrower gap in both forms, so the room reads the same either way (backlog item 823).
-    const only = row.querySelector<HTMLElement>(':scope > .legend-only-control');
-    const onlyRoom = only
-      ? only.getBoundingClientRect().width +
-        px(rowStyle.columnGap) +
-        px(getComputedStyle(only).marginInlineEnd)
-      : 0;
     return (
       rowWidth -
-      onlyRoom -
       px(rowStyle.paddingLeft) -
       px(rowStyle.paddingRight) -
       (month + monthMargin) -

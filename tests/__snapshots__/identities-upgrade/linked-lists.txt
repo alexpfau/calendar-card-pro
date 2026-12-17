@@ -45,12 +45,12 @@
       "color": "var(--primary-color, #03a9f4)"
     },
     {
-      "id": "profile:homework",
+      "id": "todo.homework",
       "label": "Homework",
       "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))"
     },
     {
-      "id": "profile:shopping",
+      "id": "todo.shopping",
       "label": "Shopping",
       "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))"
     },

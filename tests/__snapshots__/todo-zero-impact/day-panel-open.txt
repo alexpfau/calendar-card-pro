@@ -1606,7 +1606,7 @@ todos: policy and lock: dom 1, activity 1
   <calendar-card-pro-dev-day>
     #shadow-root
       #adopted 6696 0fed502b85bbf24b
-      #adopted 1034 30595643cc585f8c
+      #adopted 2016 6fd4186ad107da17
       #adopted 161140 d1cee10751990f34
       #adopted 2814 079ab50c7b00f21f
       #comment ""

@@ -265,9 +265,8 @@ describe('the profiles’ sheet', () => {
       ITEMS,
     );
     const root = shadow(card);
-    await vi.waitFor(() =>
-      expect(root.querySelector('.legend-only-control, .legend-only')).not.toBeNull(),
-    );
+    // Only is chosen in the filter's menu, each row ending in its Only (RD3 §8).
+    await vi.waitFor(() => expect(root.querySelector('.legend-menu-only')).not.toBeNull());
     expect(root.querySelector('.ccp-avatar')).toBeNull();
     expect(
       root.adoptedStyleSheets.some(

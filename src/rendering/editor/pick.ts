@@ -278,12 +278,6 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // domain, since a `todo.*` entity can be a calendar entry too, whose row is a calendar's. A chip
   // names its profile, whatever it holds, so it is decided as a calendar's chip is.
   ['.legend-menu-row.todo-list', { todoList: true }],
-  // Only beside the chips, which a card offers only with lists: the Calendar Filter chip, as the
-  // rest of the filter.
-  [
-    '.legend-only-control',
-    { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.legend' },
-  ],
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],

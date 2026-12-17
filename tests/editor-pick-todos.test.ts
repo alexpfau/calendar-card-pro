@@ -649,7 +649,7 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(await pageOf(asChips, partOn(pathOf(chip), chips)!)).toBe('entry:0');
 
     // A card with lists that also names a to-do list among its calendars: that one's row is a
-    // calendar's, the filter's, and a list's row in its profile's split is the list's.
+    // calendar's, the filter's, and a profile holding one list alone is drawn as that list.
     const ERRANDS = 'todo.errands';
     const beside = {
       entities: [ANNA, ERRANDS],
@@ -661,24 +661,21 @@ describe('Pick From Preview’s to-do parts', () => {
     expect(errands.classList.contains('todo-list')).toBe(false);
     expect(partOn(pathOf(errands), mixed)!.target).toEqual(filter);
     expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('card_header');
-    await press(mixed, '[data-person="profile:chores"] ~ .legend-menu-disclose');
     const [chores] = rows(mixed, CHORES);
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
 
     // Named in both places, Chores is a list, as the card reads it: the upgrade drops its
-    // calendar entry, and the filter offers it once, as its own profile, whose row opens the
-    // filter as every profile's does, and whose list's row in its split opens the list.
+    // calendar entry, and the filter offers it once, as its own profile holding that list alone,
+    // drawn as the list, whose row opens the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
     const named = [...twice.shadowRoot!.querySelectorAll('.legend-menu-row')].filter(
       (each) => each.textContent?.trim() === 'Chores',
     );
     expect(named).toHaveLength(1);
-    expect(named[0].getAttribute('data-person')).toBe('profile:chores');
-    await press(twice, '[data-person="profile:chores"] ~ .legend-menu-disclose');
-    const [list] = rows(twice, CHORES);
-    expect(await pageOf(both, partOn(pathOf(list), twice)!)).toBe('todo_list:0');
+    expect(named[0].getAttribute('data-calendar')).toBe(CHORES);
+    expect(await pageOf(both, partOn(pathOf(named[0]), twice)!)).toBe('todo_list:0');
   });
 
   it('opens no layout’s page on a card of lists alone, its frame on the heading with Card Height', async () => {

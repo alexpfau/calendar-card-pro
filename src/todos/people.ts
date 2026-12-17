@@ -184,22 +184,29 @@ export function peopleNames(session: Session, tokens: readonly string[]): string
 
 /**
  * The words a row's name adds for its people and priority: ", assigned to Anna and Ben, high
- * priority". Empty where it has neither.
+ * priority", or ", not assigned" for a to-do nobody the card recognizes was given, on a card that
+ * offers Assigned To, a list that keeps no notes included (DESIGN §3, A4), so the words say it
+ * where no face can.
+ * Empty where it has neither.
  *
  * @param session - The surface's session
  * @param tokens - Its people
  * @param priority - Its priority, where drawn
+ * @param list - Its list, where a to-do nobody took is said to be not assigned
  * @returns The words, each led by a comma
  */
 export function whoWords(
   session: Session,
   tokens: readonly string[],
   priority: Priority | undefined,
+  list?: ListModel,
 ): string {
   const s = session.strings();
   const people = tokens.length
     ? `, ${fill(s.assignedToNames, { names: peopleNames(session, tokens) })}`
-    : '';
+    : list && session.model().notesLine?.offersAssignees
+      ? `, ${s.notAssignedWords}`
+      : '';
   const level =
     priority === undefined
       ? ''
