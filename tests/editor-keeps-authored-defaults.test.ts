@@ -68,6 +68,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
+/**
+ * {@link PROFILES} as the profile upgrade writes a calendar a card from before profiles held: the
+ * calendar drew no avatar there, so it is told not to draw one.
+ */
+const UPGRADED_PROFILES = [
+  { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+];
+
 /**
  * A v4 card whose `event_font_size` asks the upgrade question, and which spells out a
  * default in every place the editor minimizes: the top level, a calendar action, `column:`,
@@ -93,9 +104,9 @@ const V4_CARD = {
  */
 const LAYOUT_WEATHER = { position: 'date', date: { show_high_temp: true } };
 
-/** Everything in {@link V4_CARD} that neither answer moves. */
+/** Everything in {@link V4_CARD} that neither answer moves, its calendar under a profile. */
 const UNMOVED = {
-  entities: ['calendar.anna'],
+  profiles: UPGRADED_PROFILES,
   view: 'list',
   title: 'Family',
   show_month: true,
@@ -157,8 +168,7 @@ describe('the upgrade on opening', () => {
 
 describe('adopting a layered card on its first edit', () => {
   it('keeps `time_grid:` lines equal to their default or to what they inherit', async () => {
-    const card = {
-      entities: ['calendar.anna'],
+    const layered = {
       view: 'grid',
       show_month: true,
       time_grid: {
@@ -168,13 +178,18 @@ describe('adopting a layered card on its first edit', () => {
         event_font_size: '12px',
       },
     };
-    const { editor, reports } = await mount(card);
+    const { editor, reports } = await mount({ entities: ['calendar.anna'], ...layered });
     expect(reports).toEqual([]);
 
     await changeField(editor, 'card:title', 'Grid');
 
     expect(reports).toEqual([
-      { ...card, title: 'Grid', config_version: Config.CURRENT_CONFIG_VERSION },
+      {
+        ...layered,
+        profiles: UPGRADED_PROFILES,
+        title: 'Grid',
+        config_version: Config.CURRENT_CONFIG_VERSION,
+      },
     ]);
   });
 });
@@ -193,13 +208,18 @@ describe('a calendar’s own lines', () => {
       replace_pattern: 'Dr\\. ',
       replace_field: 'title',
     };
-    const card = { config_version: Config.CURRENT_CONFIG_VERSION, entities: [anna] };
+    const card = {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', calendars: [anna] }],
+    };
     const editor = await mountEditor(structuredClone(card));
     const reports = reportsOf(editor);
 
     await changeField(editor, 'calendar:name', 'Anna', entry(0));
 
-    expect(reports.slice(-1)).toEqual([{ ...card, entities: [{ ...anna, name: 'Anna' }] }]);
+    expect(reports.slice(-1)).toEqual([
+      { ...card, profiles: [{ id: 'anna', calendars: [{ ...anna, name: 'Anna' }] }] },
+    ]);
   });
 });
 
@@ -207,7 +227,7 @@ describe('what an edit still removes', () => {
   it('minimizes an option the edit itself returns to its default', async () => {
     const { editor, reports } = await mount({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       show_month: true,
     });
 
@@ -221,14 +241,14 @@ describe('what an edit still removes', () => {
     await changeField(editor, 'day_header:show_month', true);
     expect(reports.slice(-1)[0]).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
     });
   });
 
   it('still prunes options the card no longer reads, unchanged or not', async () => {
     const { editor, reports } = await mount({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       row_spacing: '5px',
       show_month: true,
     });
@@ -238,7 +258,7 @@ describe('what an edit still removes', () => {
     expect(reports).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
         show_month: true,
         title: 'Pruned',
       },
@@ -249,7 +269,7 @@ describe('what an edit still removes', () => {
 describe('a kept view value is the view’s own', () => {
   const card = {
     config_version: Config.CURRENT_CONFIG_VERSION,
-    entities: ['calendar.anna'],
+    profiles: PROFILES,
     view: 'grid',
     time_grid: { days_to_show: 3 },
   };
@@ -265,7 +285,7 @@ describe('a kept view value is the view’s own', () => {
     await editor.updateComplete;
 
     expect(reports).toEqual([
-      { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'], view: 'grid' },
+      { config_version: Config.CURRENT_CONFIG_VERSION, profiles: PROFILES, view: 'grid' },
     ]);
     expect(await resetButton(editor, 'days_to_show')).toBeNull();
     expect(valueSource(merged(reports[0]), 'grid', 'days_to_show')).toBe('inherited');

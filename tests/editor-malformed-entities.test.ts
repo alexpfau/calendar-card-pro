@@ -28,14 +28,19 @@
  * on their first unrelated edit.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { changeField, lastConfig, mountEditor } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import * as Value from '../src/rendering/editor/value';
 
 const TAG = 'calendar-card-pro-editor-malformed-test';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 if (!customElements.get(TAG)) {
   customElements.define(TAG, class extends CalendarCardProEditor {});
@@ -99,21 +104,23 @@ describe('editor robustness against a malformed entities value', () => {
     }
   });
 
-  it('preserves a bare-string calendar rather than expanding it to an object', () => {
+  it('preserves a bare-string calendar rather than expanding it to an object', async () => {
     // The guard fixes array-ness only. Running the card's `normalizeEntities` here
     // instead would expand `calendar.personal` into `{entity: 'calendar.personal'}`,
     // and because the editor stores what it holds, that rewrites the user's compact
     // list into objects on the first unrelated edit. Watched failing: reaching for the
-    // normalizer turned `editor-filter` and `editor-schema` round-trip cases red.
-    const element = document.createElement(TAG) as CalendarCardProEditor;
-    element.hass = { states: {}, locale: { language: 'en' } } as unknown as Types.Hass;
-    element.setConfig({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.personal'],
-    } as unknown as Types.Config);
+    // normalizer turned `editor-filter` and `editor-schema` round-trip cases red. The
+    // editor holds each calendar as an object while it works (`profiles.ts` › `toWorking`),
+    // so the claim is about what it writes back.
+    const profiles = [{ id: 'personal', calendars: ['calendar.personal'] }];
+    const editor = await mountEditor({ config_version: Config.CURRENT_CONFIG_VERSION, profiles });
 
-    const held = (element as unknown as { _config: Types.Config })._config;
-    expect(held.entities).toEqual(['calendar.personal']);
+    await changeField(editor, 'card:title', 'Family');
+    expect(lastConfig(editor)).toEqual({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles,
+      title: 'Family',
+    });
   });
 
   it('leaves a well-formed entities list untouched', () => {

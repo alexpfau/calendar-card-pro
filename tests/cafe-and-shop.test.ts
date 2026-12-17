@@ -67,16 +67,30 @@ const drawn = (root: ShadowRoot) =>
 describe('the Café & Shop card behaves as its page describes', () => {
   it('holds three people with nothing under them and two shared lists', () => {
     const { config, entities } = readStoryCard('cafe-and-shop');
-    const identities = config.identities as Array<Record<string, unknown>>;
-    expect(identities.filter((each) => each.kind === 'person').map((each) => each.name)).toEqual([
+    // Every one a profile (backlog item 821): the staff holding nothing, the shifts calendar in a
+    // profile of its own, and each business's list under its profile.
+    const profiles = config.profiles as Array<Record<string, unknown>>;
+    const holds = (profile: Record<string, unknown>) => [
+      ...((profile.calendars ?? []) as unknown[]),
+      ...((profile.todo_lists ?? []) as unknown[]),
+    ];
+    expect(profiles.filter((each) => holds(each).length === 0).map((each) => each.name)).toEqual([
       'Maya',
       'Ben',
       'Leo',
     ]);
-    expect(entities.map((entity) => entity.belongs_to)).toEqual([undefined]);
+    expect(entities.map((entity) => entity.entity)).toEqual(['calendar.shifts_bookings']);
     expect(
-      (config.todo_lists as Array<Record<string, unknown>>).map((list) => list.belongs_to),
-    ).toEqual(['cafe', 'shop']);
+      profiles
+        .filter((each) => Array.isArray(each.todo_lists))
+        .map((each) => [
+          each.id,
+          (each.todo_lists as Array<Record<string, unknown>>).map((list) => list.entity),
+        ]),
+    ).toEqual([
+      ['cafe', ['todo.cafe']],
+      ['shop', ['todo.shop']],
+    ]);
   });
 
   it(

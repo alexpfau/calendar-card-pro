@@ -69,8 +69,9 @@ describe('configVersionState', () => {
     [{}, { kind: 'legacy' }],
     [{ config_version: 4 }, { kind: 'legacy', version: 4 }],
     [{ config_version: 5 }, { kind: 'legacy', version: 5 }],
-    [{ config_version: CURRENT_CONFIG_VERSION }, { kind: 'current', version: 6 }],
-    [{ config_version: 7 }, { kind: 'future', version: 7 }],
+    [{ config_version: 6 }, { kind: 'legacy', version: 6 }],
+    [{ config_version: CURRENT_CONFIG_VERSION }, { kind: 'current', version: 7 }],
+    [{ config_version: 8 }, { kind: 'future', version: 8 }],
   ])('classifies %j', (config, expected) => {
     expect(configVersionState(config)).toEqual(expected);
   });

@@ -80,7 +80,14 @@ describe('the Documentation link', () => {
 
   it('has an address for every section page, a calendar entry and the pages under More', () => {
     expect(Object.keys(PAGE_DOCS).sort()).toEqual(
-      [...PAGES.map((page) => page.id), 'entry', 'audit', 'notices'].sort(),
+      [
+        ...PAGES.map((page) => page.id),
+        'entry',
+        'audit',
+        'notices',
+        'profile',
+        'older_configurations',
+      ].sort(),
     );
   });
 

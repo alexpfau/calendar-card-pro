@@ -14,19 +14,29 @@ Replace each `todo.*` with a to-do list of your own. Both lists here are Local T
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: Chores & Shopping
 toolbar:
   show: true
-todo_lists:
-  - entity: todo.shopping
-    name: Shopping
-    label: mdi:cart
+config_version: 7
+profiles:
+  - id: shopping
     color: '#26a69a'
-  - entity: todo.household
-    name: Household
-    label: mdi:home
+    lane: false
+    avatar: mdi:cart
+    todo_lists:
+      - entity: todo.shopping
+        name: Shopping
+        label: mdi:cart
+        show_avatar: false
+  - id: household
     color: '#8d6e63'
+    lane: false
+    avatar: mdi:home
+    todo_lists:
+      - entity: todo.household
+        name: Household
+        label: mdi:home
+        show_avatar: false
 ```
 
 ::: tip Build It in the Editor
@@ -35,13 +45,13 @@ Quick Setup builds a card on calendars, so it does not offer this one. In the vi
 
 ## 🧭 What It Adds
 
-| Editor                  | YAML                        | What it adds                                                                           |
-| ----------------------- | --------------------------- | -------------------------------------------------------------------------------------- |
-| To-do Lists             | `todo_lists`, no `entities` | A card of the lists alone: it is its To-dos view                                       |
-| To-do Lists › each list | `name`, `label`, `color`    | Each list named, with a cart or a house in its color, so the two never read as one     |
-| Card & Header › Toolbar | `show: true`                | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
+| Editor                  | YAML                                | What it adds                                                                           |
+| ----------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
+| To-do Lists             | profiles holding `todo_lists` alone | A card of the lists alone: it is its To-dos view                                       |
+| To-do Lists › each list | `name`, `label`, `color`            | Each list named, with a cart or a house in its color, so the two never read as one     |
+| Card & Header › Toolbar | `show: true`                        | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
 
-A card with lists and no `entities` is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
+A card with lists and no calendars is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 
 - **On the kitchen tablet**, a rail beside the to-dos holds **Today**, **Scheduled** and **All**, each with its count, then **Completed**, and every list under **My Lists**; the first button on the toolbar shows or hides it. On a phone, or a card too small for the rail, it is a menu under the title.
 - **All** shows every list as a card of its next to-dos, the shopping first. The card opens there the first time, and after that where it was left, on each device.

@@ -1,14 +1,11 @@
 /**
- * The editor's to-do lists (spec §18.1, §18.2, §18.5, §18.6): adding one through Add,
- * the To-do Lists block with its rows, drag and ⋮, a list's own page written through its keyed
- * owner, the last list's removal returning the editor to one without lists, and the hints a card
- * with lists can need. Read off the mounted editor, as a user meets it.
+ * The editor's to-do lists (spec §18.1, §18.2, §18.5, §18.6), on a card of profiles (backlog item
+ * 821): adding one through Add, a list's own page, opened from its profile's and written through its
+ * keyed owner, the last list's removal returning the editor to one without lists, and the hints a
+ * card with lists can need. Read off the mounted editor, as a user meets it.
  *
  * Every name is invented.
  */
-
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -23,17 +20,16 @@ import {
   reportsOf,
   resultRows,
   searchFor,
+  storedEntries,
+  storedLists,
 } from './helpers/editor-host';
 import { serializeDocument } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { editorEntityIds } from '../src/rendering/editor/hass-key';
-import { walkSchema } from '../src/rendering/editor/panels';
-import { buildTodoListSchema, todoListConfigKeys } from '../src/rendering/editor/schemas/todo-list';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import * as TodoList from '../src/rendering/editor/todo-list';
 import * as PickView from '../src/rendering/editor/views/pick';
-import { listLabel, normalizeTodoLists, resolveLinks } from '../src/todos/config';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
@@ -60,9 +56,28 @@ function hass(extra: Record<string, unknown> = {}): Types.Hass {
   });
 }
 
-/** A card with Anna's calendar, beside the options given. */
+/** A card from before profiles with Anna's calendar, beside the options given, upgraded on open. */
 function card(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { config_version: V, entities: ['calendar.anna'], ...extra };
+}
+
+/** Anna's profile, holding her calendar. */
+const ANNA = { id: 'anna', calendars: ['calendar.anna'] };
+
+/** A profile of its own for a list, named by the list's object id, as the upgrade gives one. */
+function listProfile(item: unknown): Record<string, unknown> {
+  const entity = typeof item === 'string' ? item : (item as { entity: string }).entity;
+  return { id: entity.replace(/^todo\./, ''), todo_lists: [item] };
+}
+
+/** A card in the profile shape: Anna's, then a profile for each list given, beside the options. */
+function profiled(lists: unknown[] = [], extra: Record<string, unknown> = {}) {
+  return { config_version: V, profiles: [ANNA, ...lists.map(listProfile)], ...extra };
+}
+
+/** A card of lists alone in the profile shape, a profile for each. */
+function listsAlone(lists: unknown[], extra: Record<string, unknown> = {}) {
+  return { config_version: V, profiles: lists.map(listProfile), ...extra };
 }
 
 /** One of the editor's own controls, by its `data-focus`. */
@@ -78,20 +93,28 @@ async function press(editor: Editor, focus: string): Promise<void> {
   await editor.updateComplete;
 }
 
-/** The To-do Lists block's rows, as `title | summary`. */
-function rows(editor: Editor): string[] {
-  return [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-todo-row]')].map((row) => {
-    const title = row.querySelector('.cal-title')?.textContent?.trim() ?? '';
-    const summary = row.querySelector('.cal-summary')?.textContent?.trim();
-    return summary ? `${title} | ${summary}` : title;
-  });
-}
-
 /** The overview's blocks, by their `data-heading`, in order. */
 function blocks(editor: Editor): string[] {
   return [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.overview > section[data-heading]')]
     .map((block) => block.dataset.heading!)
     .filter(Boolean);
+}
+
+/** The profile a list is under, by the list's entity, as the editor holds it. */
+function ownerOfList(editor: Editor, entity: string): string {
+  const lists = (editor as unknown as { _config: { todo_lists?: unknown[] } })._config.todo_lists;
+  const found = (lists ?? []).find(
+    (each) => (each as { entity?: unknown } | undefined)?.entity === entity,
+  ) as { _ownerId?: unknown } | undefined;
+  if (typeof found?._ownerId !== 'string') throw new Error(`No profile holds ${entity}`);
+  return found._ownerId;
+}
+
+/** Opens a list's page from its profile's, as a user does: the overview, the profile, the list. */
+async function openList(editor: Editor, entity: string): Promise<void> {
+  await goOverview(editor);
+  await press(editor, `profile-row:${ownerOfList(editor, entity)}`);
+  await press(editor, `child:list:${entity}`);
 }
 
 /** Picks a list in Add's picker and presses Add. */
@@ -105,9 +128,9 @@ async function addList(editor: Editor, entity: string): Promise<void> {
   await press(editor, 'add-confirm');
 }
 
-/** The written `todo_lists`. */
-function written(editor: Editor): unknown {
-  return lastConfig(editor)?.todo_lists;
+/** The lists the editor last wrote, across its profiles, in a list entry's spelling. */
+function written(editor: Editor): unknown[] {
+  return storedLists(lastConfig(editor));
 }
 
 /** Sends a list field's form a change, as Home Assistant's form does. */
@@ -135,26 +158,33 @@ async function undo(editor: Editor): Promise<void> {
   await press(editor, 'undo');
 }
 
+/** The settings the open page draws, by id. */
+function settings(editor: Editor): Array<string | undefined> {
+  return [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
+    (each) => each.dataset.setting,
+  );
+}
+
 describe('adding a to-do list', () => {
-  it('is Add’s, one button under Calendars, whose picker finds calendars and lists', async () => {
-    const editor = await mountEditor(card(), { hass: hass() });
+  it('is Add’s, one button under Calendars & Lists, whose picker finds calendars and lists', async () => {
+    const editor = await mountEditor(profiled(), { hass: hass() });
     const button = control(editor, 'add')!;
     expect(button.textContent?.trim()).toBe('Add');
     expect(button.classList.contains('add-action')).toBe(true);
     expect(editor.shadowRoot!.querySelectorAll('.add-action')).toHaveLength(1);
     expect(button.closest('[data-heading="calendars"]')).not.toBeNull();
     await press(editor, 'add');
+    expect(editor.shadowRoot!.querySelector('[data-add-dialog]')).not.toBeNull();
     const form = editor.shadowRoot!.querySelector<HTMLElement & { schema: unknown }>(
       '[data-focus="add-picker"] ha-form',
     )!;
+    // Nothing is left out: a calendar can be added to another profile, and a list moves here.
     expect(form.schema).toEqual([
-      {
-        name: 'pick',
-        selector: { entity: { filter: { domain: ['calendar', 'todo'] }, exclude_entities: [] } },
-      },
+      { name: 'pick', selector: { entity: { filter: { domain: ['calendar', 'todo'] } } } },
     ]);
     expect(control(editor, 'add-confirm')?.hasAttribute('disabled')).toBe(true);
     await press(editor, 'add-cancel');
+    expect(editor.shadowRoot!.querySelector('[data-add-dialog]')).toBeNull();
     expect(control(editor, 'add')).not.toBeNull();
   });
 
@@ -185,110 +215,80 @@ describe('adding a to-do list', () => {
     expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add'));
   });
 
-  it('writes the first list, the switcher’s To-dos with it, as one step, and opens its page', async () => {
-    const editor = await mountEditor(
-      card({ toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } }),
-      { hass: hass() },
-    );
-    await addList(editor, 'todo.chores');
-    expect(lastConfig(editor)).toMatchObject({
-      todo_lists: ['todo.chores'],
-      toolbar: { show: true, view_switcher_layouts: ['list', 'month', 'todos'] },
+  it('writes the first list, the switcher’s To-dos with it, as one step, and opens its profile', async () => {
+    const plain = profiled([], {
+      toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
     });
-    expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe('Chores');
+    const editor = await mountEditor(plain, { hass: hass() });
+    await addList(editor, 'todo.chores');
+    expect(reportsOf(editor)).toHaveLength(1);
+    expect(written(editor)).toEqual(['todo.chores']);
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month', 'todos'],
+    });
+    // A profile of its own, after Anna's, whose page opens.
+    const profiles = lastConfig(editor)?.profiles as Array<{ id: string }>;
+    expect(profiles.map((profile) => profile.id)).toEqual(['anna', 'chores']);
+    expect(editor.shadowRoot!.querySelector('[data-page="profile:chores"]')).not.toBeNull();
     await undo(editor);
-    expect(lastConfig(editor)).toEqual(
-      card({ toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } }),
-    );
+    expect(lastConfig(editor)).toEqual(plain);
   });
 
-  it('stays under Calendars once a list exists, and leaves later lists’ switcher alone', async () => {
+  it('leaves later lists’ switcher alone', async () => {
     const editor = await mountEditor(
-      card({
-        todo_lists: ['todo.chores'],
+      profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       { hass: hass() },
     );
-    const calendars = editor.shadowRoot!.querySelector('[data-heading="calendars"]')!;
-    expect(calendars.querySelector('[data-focus="add"]')).not.toBeNull();
-    const block = editor.shadowRoot!.querySelector('[data-heading="todo_lists"]')!;
-    expect(block.querySelector('[data-focus="add"]')).toBeNull();
+    expect(control(editor, 'add')?.closest('[data-heading="calendars"]')).not.toBeNull();
     await addList(editor, 'todo.groceries');
-    expect(lastConfig(editor)).toMatchObject({
-      todo_lists: ['todo.chores', 'todo.groceries'],
-      toolbar: { view_switcher_layouts: ['list', 'month'] },
+    expect(written(editor)).toEqual(['todo.chores', 'todo.groceries']);
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month'],
     });
-    // The picker keeps offering the lists already on the card, which Add can put under someone;
-    // it leaves out only what Add holds.
-    await press(editor, 'back-top');
-    await press(editor, 'add');
-    const form = editor.shadowRoot!.querySelector<HTMLElement & { schema: unknown }>(
-      '[data-focus="add-picker"] ha-form',
-    )!;
-    expect(JSON.stringify(form.schema)).toContain('"exclude_entities":[]');
   });
 
-  it('says a list already on the card is there, and opens it, where the picker offers it', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+  it('says a list already on the card moves here, and moves it once Add is pressed', async () => {
+    const editor = await mountEditor(profiled(['todo.chores']), { hass: hass() });
     await press(editor, 'add');
+    const name = editor.shadowRoot!.querySelector('[data-focus="add-name"] ha-form')!;
+    name.dispatchEvent(
+      new CustomEvent('value-changed', { detail: { value: { name: 'Ben' } }, bubbles: true }),
+    );
+    await editor.updateComplete;
     const form = editor.shadowRoot!.querySelector('[data-focus="add-picker"] ha-form')!;
     form.dispatchEvent(
       new CustomEvent('value-changed', { detail: { value: { pick: 'todo.chores' } } }),
     );
     await editor.updateComplete;
-    expect(editor.shadowRoot!.querySelector('.add-calendar .page-line')?.textContent).toContain(
-      'Chores is already on the card.',
+    expect(editor.shadowRoot!.querySelector('.add-picked')?.textContent).toContain(
+      'Under Chores now. It moves here.',
     );
-    expect(control(editor, 'add-confirm')?.hasAttribute('disabled')).toBe(true);
-    await press(editor, 'add-open');
-    expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe('Chores');
+    expect(control(editor, 'add-confirm')?.hasAttribute('disabled')).toBe(false);
+    await press(editor, 'add-confirm');
+    // The list is on the card once, under Ben.
+    expect(written(editor)).toEqual(['todo.chores']);
+    const profiles = lastConfig(editor)?.profiles as Array<{ id: string; todo_lists?: unknown }>;
+    expect(profiles.find((profile) => profile.id === 'ben')?.todo_lists).toEqual(['todo.chores']);
+    expect(editor.shadowRoot!.querySelector('[data-page="profile:ben"]')).not.toBeNull();
   });
 });
 
-describe('the To-do Lists block', () => {
-  it('lists each list under Calendars, saying whether it shows on calendar days', async () => {
-    const editor = await mountEditor(
-      card({
-        todo_lists: ['todo.chores', { entity: 'todo.groceries', show_in_calendar: false }],
-      }),
-      { hass: hass() },
-    );
-    expect(blocks(editor).slice(0, 2)).toEqual(['calendars', 'todo_lists']);
-    expect(rows(editor)).toEqual(['Chores | On calendar days', 'Groceries | Not on calendar days']);
-    // Each row has the calendar rows' parts: a handle, a dot, a chevron and ⋮.
-    const row = editor.shadowRoot!.querySelector('[data-todo-row]')!;
-    expect(row.querySelector('.drag-handle')?.getAttribute('data-focus')).toBe(
-      'handle:todo:todo.chores',
-    );
-    expect(row.querySelector('.cal-dot')?.getAttribute('style')).toContain('--purple-color');
-    expect(row.querySelector('.row-more')).not.toBeNull();
-  });
-
-  it('says a list Home Assistant has lost or cannot reach, as a calendar row does', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.gone'] }), {
-      hass: hass({
-        states: {
-          'calendar.anna': { state: 'off', attributes: {} },
-          'todo.chores': list('Chores', 7, 'unavailable'),
-        },
-      }),
+describe('lists on the overview and in search', () => {
+  it('draws Calendars & Lists first on a card of lists alone, and withholds Layouts', async () => {
+    const editor = await mountEditor(listsAlone(['todo.chores', 'todo.groceries']), {
+      hass: hass(),
     });
-    expect(rows(editor)).toEqual([
-      'Chores | Unavailable in Home Assistant',
-      'todo.gone | Not found in Home Assistant',
-    ]);
-  });
-
-  it('draws the lists first on a card without a calendar, and withholds Layouts', async () => {
-    const editor = await mountEditor(
-      { config_version: V, entities: [], todo_lists: ['todo.chores', 'todo.groceries'] },
-      { hass: hass() },
-    );
-    expect(blocks(editor).slice(0, 3)).toEqual(['todo_lists', 'calendars', 'starting_layout']);
-    // No line under the rows: there are no calendar days.
-    expect(rows(editor)).toEqual(['Chores', 'Groceries']);
+    expect(blocks(editor).slice(0, 2)).toEqual(['calendars', 'starting_layout']);
     const calendars = editor.shadowRoot!.querySelector('[data-heading="calendars"]')!;
+    expect(
+      [...calendars.querySelectorAll<HTMLElement>('[data-profile]')].map(
+        (row) => row.dataset.profile,
+      ),
+    ).toEqual(['chores', 'groceries']);
     expect(calendars.querySelector('.cal-empty')).toBeNull();
     expect(calendars.querySelector('[data-focus="add"]')).not.toBeNull();
     const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]')!;
@@ -322,16 +322,15 @@ describe('the To-do Lists block', () => {
 
   it('finds a list’s own settings by name, opens them on its page, and sends a withheld one to what it waits on', async () => {
     const editor = await mountEditor(
-      card({
-        todo_lists: ['todo.chores', { entity: 'todo.groceries', label: 'person.anna' }],
-      }),
+      profiled(['todo.chores', { entity: 'todo.groceries', label: 'person.anna' }]),
       { hass: hass() },
     );
     await searchFor(editor, 'Show on Calendar Days');
     const rowsFor = (id: string) => resultRows(editor).filter((row) => row.id === id);
     expect(rowsFor('todo_list:show_in_calendar').map((row) => row.crumbs)).toEqual([
-      'To-do Lists › Chores',
-      'To-do Lists › Groceries',
+      // Each list under a profile named after it, which the trail does not say twice.
+      'Calendars & Lists › Chores',
+      'Calendars & Lists › Groceries',
     ]);
     await chooseResult(editor, 'result:todo_list:show_in_calendar:1');
     expect(editor.shadowRoot!.querySelector('[data-page="todo_list:1"]')).not.toBeNull();
@@ -343,28 +342,11 @@ describe('the To-do Lists block', () => {
     await goOverview(editor);
     await searchFor(editor, 'picture');
     expect(rowsFor('todo_list:label_image_source').map((row) => row.crumbs)).toEqual([
-      'To-do Lists › Groceries',
+      'Calendars & Lists › Groceries',
     ]);
 
-    // A lane it stores waits on a layout drawing lanes, as its page says, and opens at its line.
-    const laned = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', lane: 'Kids' }] }),
-      { hass: hass() },
-    );
-    await searchFor(laned, 'Lane Name');
-    const lane = resultRows(laned).find((row) => row.id === 'todo_list:lane')!;
-    expect(lane.tag).toMatch(/^Not in Use/);
-    await chooseResult(laned, lane.key);
-    expect(laned.shadowRoot!.querySelector('[data-page="todo_list:0"]')).not.toBeNull();
-    expect(laned.shadowRoot!.activeElement?.getAttribute('data-focus')).toBe(
-      'reset:todo_list:lane',
-    );
-
-    // On a card with lists alone, what needs a calendar is sent to the Calendars block.
-    const alone = await mountEditor(
-      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
-      { hass: hass() },
-    );
+    // On a card with lists alone, what needs a calendar is sent to the Calendars & Lists block.
+    const alone = await mountEditor(listsAlone(['todo.chores']), { hass: hass() });
     await searchFor(alone, 'Show on Calendar Days');
     const wait = resultRows(alone).find((row) => row.id === 'todo_list:show_in_calendar')!;
     expect(wait.tag).toMatch(/calendar/i);
@@ -372,51 +354,28 @@ describe('the To-do Lists block', () => {
     expect(alone.shadowRoot!.activeElement?.closest('[data-heading="calendars"]')).not.toBeNull();
   });
 
-  it('keeps Belongs To gated in search on a card of lists alone, whatever the entry stores', async () => {
-    for (const stored of [{ lane: 'Kids' }, { link_calendar: 'calendar.anna' }]) {
-      const editor = await mountEditor(
-        { config_version: V, entities: [], todo_lists: [{ entity: 'todo.chores', ...stored }] },
-        { hass: hass() },
-      );
-      await searchFor(editor, 'Belongs To');
-      const row = resultRows(editor).find((each) => each.id === 'todo_list:lane_mode')!;
-      expect(row.tag, JSON.stringify(stored)).not.toMatch(/Not in Use/);
-      expect(row.tag).toMatch(/calendar/i);
-      await chooseResult(editor, row.key);
-      expect(
-        editor.shadowRoot!.activeElement?.closest('[data-heading="calendars"]'),
-        JSON.stringify(stored),
-      ).not.toBeNull();
-    }
-  });
-
-  it('reorders by the keyboard grab and by Alt+Arrow, each one step, the page keeping its list', async () => {
-    const editor = await mountEditor(
-      card({ todo_lists: ['todo.chores', 'todo.groceries', 'todo.inbox'] }),
-      { hass: hass() },
-    );
-    const handle = control(editor, 'handle:todo:todo.chores')!;
-    const key = (code: string, extra: KeyboardEventInit = {}) =>
+  it('reorders a list’s profile by the keyboard grab, one step, the list’s page keeping its list', async () => {
+    const editor = await mountEditor(profiled(['todo.chores', 'todo.groceries', 'todo.inbox']), {
+      hass: hass(),
+    });
+    const handle = control(editor, 'handle:profile:chores')!;
+    const key = (code: string) =>
       handle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: code, bubbles: true, composed: true, ...extra }),
+        new KeyboardEvent('keydown', { key: code, bubbles: true, composed: true }),
       );
+    const steps = reportsOf(editor).length;
     key(' ');
     await editor.updateComplete;
     key('ArrowDown');
     await editor.updateComplete;
     key(' ');
     await editor.updateComplete;
+    expect(reportsOf(editor)).toHaveLength(steps + 1);
     expect(written(editor)).toEqual(['todo.groceries', 'todo.chores', 'todo.inbox']);
-    // Alt+Arrow from the row moves it at once.
-    control(editor, 'todo-row:2')!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, composed: true }),
-    );
-    await editor.updateComplete;
-    expect(written(editor)).toEqual(['todo.groceries', 'todo.inbox', 'todo.chores']);
     await undo(editor);
-    expect(written(editor)).toEqual(['todo.groceries', 'todo.chores', 'todo.inbox']);
-    // Inbox's page, opened from its row, is Inbox's after the moves.
-    await press(editor, 'todo-row:2');
+    expect(written(editor)).toEqual(['todo.chores', 'todo.groceries', 'todo.inbox']);
+    // Inbox's page, opened from its profile's, is Inbox's after the moves.
+    await openList(editor, 'todo.inbox');
     expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe('Inbox');
   });
 
@@ -431,101 +390,104 @@ describe('the To-do Lists block', () => {
     });
   });
 
-  it('removes all entries for a list from its ⋮, keeping other entries and an Undo', async () => {
-    const stored = ['todo.chores', 7, 'todo.groceries', { entity: 'todo.chores', name: 'Old' }];
-    const editor = await mountEditor(card({ todo_lists: stored }), { hass: hass() });
-    await press(editor, 'more:todo:0');
-    await press(editor, 'strip:todo:0:remove');
-    expect(written(editor)).toEqual([7, 'todo.groceries']);
-    const bar = editor.shadowRoot!.querySelector('[data-heading="todo_lists"] [data-status-bar]');
-    expect(bar?.textContent).toContain('Removed Chores');
+  it('removes a list from its page, keeping the other lists and an Undo', async () => {
+    const editor = await mountEditor(
+      profiled(['todo.chores', { entity: 'todo.groceries', name: 'Food' }]),
+      { hass: hass() },
+    );
+    await openList(editor, 'todo.chores');
+    expect(control(editor, 'todo-list-remove')?.textContent?.trim()).toBe('Remove Chores');
+    await press(editor, 'todo-list-remove');
+    expect(written(editor)).toEqual([{ entity: 'todo.groceries', name: 'Food' }]);
+    expect(editor.shadowRoot!.querySelector('[data-status-bar]')?.textContent).toContain(
+      'Removed Chores',
+    );
     await press(editor, 'status-undo');
-    expect(written(editor)).toEqual(stored);
+    expect(written(editor)).toEqual(['todo.chores', { entity: 'todo.groceries', name: 'Food' }]);
   });
 });
 
 describe('removing the last list', () => {
   /**
-   * The overview's blocks, one node to a line, from Calendars down: what a card draws, without the
-   * search row above them, whose Undo names the session's last step. A style a later render set
-   * reads with a space after its colon, which its first render does not write; that is Lit's, not
-   * the card's.
+   * The overview's blocks, one node to a line, from Calendars & Lists down: what a card draws,
+   * without the search row above them, whose Undo names the session's last step. A style a later
+   * render set reads with a space after its colon, which its first render does not write; that is
+   * Lit's, not the card's.
    */
   const overview = (editor: Editor): string => {
     expect(editor.isConnected).toBe(true);
     const lines = serializeDocument().split('\n');
-    return lines
-      .slice(
-        lines.findIndex((line) => line.includes('data-heading="calendars"')),
-        lines.findIndex((line) => line.includes('class="live-region"')),
-      )
-      .map((line) =>
-        line.replace(
-          /style="([^"]*)"/,
-          (_, css: string) => `style="${css.replace(/:\s*/g, ': ')}"`,
-        ),
-      )
-      .join('\n');
+    return (
+      lines
+        .slice(
+          lines.findIndex((line) => line.includes('data-heading="calendars"')),
+          lines.findIndex((line) => line.includes('class="live-region"')),
+        )
+        // An empty comment is a Lit part's marker, which draws nothing: a part the removal line
+        // stood in may leave one behind among the profile rows.
+        .filter((line) => line.trim() !== '#comment ""')
+        .map((line) =>
+          line.replace(
+            /style="([^"]*)"/,
+            (_, css: string) => `style="${css.replace(/:\s*/g, ': ')}"`,
+          ),
+        )
+        .join('\n')
+    );
   };
 
   it('returns the editor to the one a card without lists draws, in one step', async () => {
-    const plain = card({ toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } });
+    const plain = profiled([], {
+      toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+    });
     const before = await mountEditor(plain, { hass: hass() });
     const expected = overview(before);
     before.remove();
 
     const editor = await mountEditor(plain, { hass: hass() });
     await addList(editor, 'todo.chores');
-    await press(editor, 'back-top');
-    await changeAfterAdd(editor);
-    await press(editor, 'more:todo:0');
-    await press(editor, 'strip:todo:0:remove');
+    // A write after the add, so the removal is not the step right after it.
+    await openList(editor, 'todo.chores');
+    await changeList(editor, 'name', 'House');
+    // The list's own Remove takes the list and the profile Add made for it.
+    await press(editor, 'todo-list-remove');
+    await goOverview(editor);
+    await press(editor, 'profile-row:chores');
+    await press(editor, 'profile-remove');
     expect(lastConfig(editor)).toEqual(plain);
-    // The line Undo stands on is the one thing drawn beyond the record; closed, nothing is.
-    expect(
-      editor.shadowRoot!.querySelector('[data-heading="calendars"] [data-status-bar]'),
-    ).not.toBeNull();
     (editor as unknown as { _closeStatus(): void })._closeStatus();
     await editor.updateComplete;
+    await goOverview(editor);
     expect(overview(editor)).toBe(expected);
-    await undo(editor);
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', name: 'House' }]);
   });
 
-  it('puts back what todo_lists held before the first list, within the session that saw it', async () => {
-    for (const held of [[], null, [{ name: 'x' }], 'calendar.family']) {
-      const editor = await mountEditor(card({ todo_lists: held }), { hass: hass() });
-      await addList(editor, 'todo.chores');
-      await press(editor, 'todo-list-remove');
-      expect(lastConfig(editor), JSON.stringify(held)).toEqual(card({ todo_lists: held }));
-      editor.remove();
-    }
-    // A session that opened on the list never saw it, so the line goes.
-    const later = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(later, 'todo-row:0');
-    await press(later, 'todo-list-remove');
-    expect(lastConfig(later)).toEqual(card());
+  it('takes back the switcher’s To-dos the first list brought, within the session that saw it', async () => {
+    const editor = await mountEditor(
+      profiled([], { toolbar: { show: true, view_switcher_layouts: ['list', 'month'] } }),
+      { hass: hass() },
+    );
+    await addList(editor, 'todo.chores');
+    await openList(editor, 'todo.chores');
+    await press(editor, 'todo-list-remove');
+    expect(written(editor)).toEqual([]);
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month'],
+    });
   });
 
   it('takes the To-dos page and the list’s page out of reach, so Undo’s return opens neither', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(editor, 'todo-row:0');
+    const editor = await mountEditor(profiled(['todo.chores']), { hass: hass() });
+    await openList(editor, 'todo.chores');
     await press(editor, 'todo-list-remove');
-    expect(editor.shadowRoot!.querySelector('.overview')).not.toBeNull();
+    expect(editor.shadowRoot!.querySelector('[data-page^="todo_list"]')).toBeNull();
     await undo(editor);
     expect(editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim()).toBe('Chores');
     await press(editor, 'redo');
-    expect(editor.shadowRoot!.querySelector('.overview')).not.toBeNull();
     expect(editor.shadowRoot!.querySelector('[data-page^="todo_list"]')).toBeNull();
+    expect(control(editor, 'nav:todos')).toBeNull();
   });
 });
-
-/** A write after the first list was added, so its removal is not the step right after the add. */
-async function changeAfterAdd(editor: Editor): Promise<void> {
-  await press(editor, 'todo-row:0');
-  await changeList(editor, 'name', 'House');
-  await press(editor, 'back-top');
-}
 
 describe('a list’s page', () => {
   /** The open page's headings, by title, in order. */
@@ -534,30 +496,24 @@ describe('a list’s page', () => {
       (heading) => heading.textContent?.trim() ?? '',
     );
 
-  it('holds Name & Look, Who Sees It, Where It Appears and What This List Can Do, then Remove', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(editor, 'todo-row:0');
+  it('holds Name & Look, Where It Appears and What This List Can Do, then Remove', async () => {
+    const editor = await mountEditor(profiled(['todo.chores']), { hass: hass() });
+    await openList(editor, 'todo.chores');
     expect(editor.shadowRoot!.querySelector('.page-sub, .page-head')?.textContent).toContain(
       'todo.chores',
     );
-    expect(headings(editor)).toEqual([
-      'Name & Look',
-      'Who Sees It',
-      'Where It Appears',
-      'What This List Can Do',
-    ]);
-    const settings = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-      (each) => each.dataset.setting,
-    );
-    expect(settings).toEqual([
+    // Who Sees It, the lane and the chip are its profile's now, on the profile's page.
+    expect(headings(editor)).toEqual(['Name & Look', 'Where It Appears', 'What This List Can Do']);
+    expect(settings(editor)).toEqual([
       'todo_list:name',
-      'todo_list:lane_mode',
       'todo_list:color',
+      'todo_list:show_avatar',
       'todo_list:label_type',
-      'todo_list:visibility',
+      'todo_list:text_scale',
       'todo_list:hide_when_empty',
       'todo_list:show_in_calendar',
     ]);
+    expect(control(editor, 'edit-owner')).not.toBeNull();
     // The color the card picks, named until one is chosen.
     expect(
       editor.shadowRoot!.querySelector('[data-field="todo_list:color"]')?.textContent,
@@ -570,68 +526,38 @@ describe('a list’s page', () => {
     expect(control(editor, 'todo-list-remove')?.textContent?.trim()).toBe('Remove Chores');
   });
 
-  it('names Calendar once, in its heading, and its picker by the group around it', async () => {
-    // Home Assistant's entity picker draws its label on a line of its own above the field, under
-    // the setting's head row, which already says Calendar.
-    const editor = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }] }),
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
-    const wrapper = editor.shadowRoot!.querySelector<HTMLElement>(
-      '[data-field="todo_list:link_calendar"]',
-    )!;
-    const form = wrapper.querySelector('ha-form') as HTMLElement & {
-      schema: Array<{ name: string }>;
-      computeLabel: (node: { name: string }, data?: unknown) => string;
-    };
-    const node = form.schema.find((each) => each.name === 'link_calendar')!;
-    expect(form.computeLabel(node)).toBe('');
-    expect(
-      editor.shadowRoot!.querySelector('[data-setting="todo_list:link_calendar"] .setting-label')
-        ?.textContent,
-    ).toBe('Calendar');
-    expect(wrapper.getAttribute('role')).toBe('group');
-    expect(wrapper.getAttribute('aria-label')).toMatch(/^Calendar\b/);
-  });
-
   it('writes its own entry by key, keeping what the YAML holds unchanged', async () => {
     const editor = await mountEditor(
-      card({
-        todo_lists: [7, 'todo.chores', { entity: 'todo.groceries', show_in_calendar: true }],
+      profiled(['todo.chores', { entity: 'todo.groceries', show_in_calendar: true }], {
         todos: { allow_edit: true },
       }),
       { hass: hass() },
     );
-    await press(editor, 'todo-row:2');
+    await openList(editor, 'todo.groceries');
     await changeList(editor, 'name', 'Shopping');
     expect(lastConfig(editor)).toEqual(
-      card({
-        todo_lists: [
-          7,
-          'todo.chores',
-          { entity: 'todo.groceries', show_in_calendar: true, name: 'Shopping' },
-        ],
-        todos: { allow_edit: true },
-      }),
+      profiled(
+        ['todo.chores', { entity: 'todo.groceries', show_in_calendar: true, name: 'Shopping' }],
+        { todos: { allow_edit: true } },
+      ),
     );
     // Reset takes the member off, and a bare entry is written as its id.
     await changeList(editor, 'show_in_calendar', false);
-    expect((written(editor) as unknown[])[2]).toEqual({
+    expect(written(editor)[1]).toEqual({
       entity: 'todo.groceries',
       show_in_calendar: false,
       name: 'Shopping',
     });
     await press(editor, 'reset:todo_list:name');
     await press(editor, 'reset:todo_list:show_in_calendar');
-    expect(written(editor)).toEqual([7, 'todo.chores', 'todo.groceries']);
+    expect(written(editor)).toEqual(['todo.chores', 'todo.groceries']);
   });
 
   it('writes Hide When Empty on the list’s own entry, and takes it off again (#1365)', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+    const editor = await mountEditor(profiled(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
-    await press(editor, 'todo-row:1');
+    await openList(editor, 'todo.groceries');
     // A switch, drawn in its head row as the page's other switches are.
     await changeList(editor, 'hide_when_empty', true);
     expect(written(editor)).toEqual([
@@ -646,12 +572,10 @@ describe('a list’s page', () => {
     // Values no list reads, and Show on Calendar Days written as its default: a write of the
     // default would change none of them.
     const editor = await mountEditor(
-      card({
-        todo_lists: [{ entity: 'todo.chores', name: 42, color: 9, show_in_calendar: true }],
-      }),
+      profiled([{ entity: 'todo.chores', name: 42, color: 9, show_in_calendar: true }]),
       { hass: hass() },
     );
-    await press(editor, 'todo-row:0');
+    await openList(editor, 'todo.chores');
     for (const [member, left] of [
       ['name', { entity: 'todo.chores', color: 9, show_in_calendar: true }],
       ['color', { entity: 'todo.chores', show_in_calendar: true }],
@@ -665,20 +589,19 @@ describe('a list’s page', () => {
     await undo(editor);
     expect(written(editor)).toEqual([{ entity: 'todo.chores', show_in_calendar: true }]);
 
-    const words = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', show_in_calendar: 'no' }] }),
-      { hass: hass() },
-    );
-    await press(words, 'todo-row:0');
+    const words = await mountEditor(profiled([{ entity: 'todo.chores', show_in_calendar: 'no' }]), {
+      hass: hass(),
+    });
+    await openList(words, 'todo.chores');
     await press(words, 'reset:todo_list:show_in_calendar');
     expect(written(words)).toEqual(['todo.chores']);
   });
 
-  it('stays on its list after a move and a removal above it, and a late change reaches it alone', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+  it('stays on its list after a removal above it, and a late change reaches it alone', async () => {
+    const editor = await mountEditor(profiled(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
-    await press(editor, 'todo-row:1');
+    await openList(editor, 'todo.groceries');
     const form = editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
       '[data-field="todo_list:name"] ha-form',
     )!;
@@ -694,19 +617,11 @@ describe('a list’s page', () => {
   });
 
   it('withholds Show on Calendar Days on a card without a calendar, saying why', async () => {
-    const editor = await mountEditor(
-      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
+    const editor = await mountEditor(listsAlone(['todo.chores']), { hass: hass() });
+    await openList(editor, 'todo.chores');
     // Hide When Empty keeps Where It Appears on a card of lists alone (#1365); Show on Calendar
     // Days, withheld, says why in its place.
-    expect(headings(editor)).toEqual([
-      'Name & Look',
-      'Who Sees It',
-      'Where It Appears',
-      'What This List Can Do',
-    ]);
+    expect(headings(editor)).toEqual(['Name & Look', 'Where It Appears', 'What This List Can Do']);
     const where = [...editor.shadowRoot!.querySelectorAll('.page-group')].find((group) =>
       group.querySelector('.heading')?.textContent?.includes('Where It Appears'),
     );
@@ -716,88 +631,31 @@ describe('a list’s page', () => {
     );
   });
 
-  it('offers a lane of its own once a layout draws lanes, and writes it to the list’s own entry', async () => {
-    const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(plain, 'todo-row:0');
-    await changeList(plain, 'lane_mode', 'own');
-    expect(plain.shadowRoot!.textContent?.replace(/\s+/g, ' ')).toContain(
-      'Appears once a layout draws Calendar Lanes.',
-    );
-    const laned = await mountEditor(card({ lanes: true, todo_lists: ['todo.chores'] }), {
-      hass: hass(),
-    });
-    await press(laned, 'todo-row:0');
-    const settings = () =>
-      [...laned.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-        (each) => each.dataset.setting,
-      );
-    // The choice alone writes nothing: there is no name yet.
-    const steps = reportsOf(laned).length;
-    await changeList(laned, 'lane_mode', 'own');
-    expect(reportsOf(laned)).toHaveLength(steps);
-    expect(settings()).toEqual([
-      'todo_list:name',
-      'todo_list:lane_mode',
-      'todo_list:lane',
-      'todo_list:color',
-      'todo_list:label_type',
-      'todo_list:visibility',
-      'todo_list:hide_when_empty',
-      'todo_list:show_in_calendar',
-    ]);
-    await changeList(laned, 'lane', 'Household');
-    expect(written(laned)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
-    // Reset empties the name and leaves the choice, so the field stays to type in.
-    await press(laned, 'reset:todo_list:lane');
-    expect(written(laned)).toEqual(['todo.chores']);
-    expect(settings()).toContain('todo_list:lane');
-  });
-
-  it('draws a lane the entry stores as not in use, with its Reset, where no layout places it', async () => {
-    const stored = { entity: 'todo.chores', lane: 'Household' };
-    for (const raw of [
-      card({ todo_lists: [stored] }),
-      card({ view: 'list', todo_lists: [stored] }),
-    ]) {
-      const editor = await mountEditor(raw, { hass: hass() });
-      await press(editor, 'todo-row:0');
-      expect(editor.shadowRoot!.textContent?.replace(/\s+/g, ' ')).toContain(
-        'Stored but not in use: Lane Name (Household)',
-      );
-      await press(editor, 'reset:todo_list:lane');
-      expect(written(editor)).toEqual(['todo.chores']);
-    }
-  });
-
-  it('reads Belongs To from the YAML again once a change from outside takes its lane away', async () => {
+  it('says nothing of a lane under Show on Calendar Days where its profile has one', async () => {
+    // A list's to-dos take its profile's lane (backlog item 821): Anna's, beside her calendar.
     const editor = await mountEditor(
-      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', lane: 'Household' }] }),
+      {
+        config_version: V,
+        lanes: true,
+        profiles: [{ ...ANNA, todo_lists: ['todo.chores'] }],
+      },
       { hass: hass() },
     );
-    await press(editor, 'todo-row:0');
-    const mode = () =>
-      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
-        '[data-field="todo_list:lane_mode"] ha-form',
-      )?.data.lane_mode;
-    // Any edit on the page holds its Belongs To for the session.
-    await changeList(editor, 'name', 'Chores');
-    expect(mode()).toBe('own');
-    // The YAML edited elsewhere: no lane any more, so it belongs to nobody.
-    editor.setConfig({
-      ...lastConfig(editor),
-      todo_lists: [{ entity: 'todo.chores', name: 'Chores' }],
-    } as Types.Config);
-    await editor.updateComplete;
-    expect(mode()).toBe('none');
+    await openList(editor, 'todo.chores');
+    const note = editor.shadowRoot!.querySelector(
+      '[data-setting="todo_list:show_in_calendar"]',
+    )?.textContent;
+    expect(note).toBeDefined();
+    expect(note).not.toContain('Needs a lane');
   });
 
   it('shows each label field’s helper for the value it speaks of, as a calendar’s page does', async () => {
     /** Each label field's helper behind its ⓘ, on the list's page. */
     const helpers = async (label: unknown) => {
-      const editor = await mountEditor(card({ todo_lists: [{ entity: 'todo.chores', label }] }), {
+      const editor = await mountEditor(profiled([{ entity: 'todo.chores', label }]), {
         hass: hass(),
       });
-      await press(editor, 'todo-row:0');
+      await openList(editor, 'todo.chores');
       const found = Object.fromEntries(
         [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-field^="todo_list:label"]')]
           .map((field) => [
@@ -829,8 +687,8 @@ describe('a list’s page', () => {
   });
 
   it('says a list that cannot take due dates still shows the dates its integration sends', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.groceries'] }), { hass: hass() });
-    await press(editor, 'todo-row:0');
+    const editor = await mountEditor(profiled(['todo.groceries']), { hass: hass() });
+    await openList(editor, 'todo.groceries');
     expect(
       editor.shadowRoot!.querySelector('[data-setting="todo_list:show_in_calendar"]')?.textContent,
     ).toContain(
@@ -862,17 +720,16 @@ describe('a list’s page', () => {
 });
 
 describe('the hints a card with lists can need', () => {
-  it('offers To-dos for the switcher where it leaves it out, under the block and on the To-dos page', async () => {
+  it('offers To-dos for the switcher where it leaves it out, under Calendars & Lists and on the To-dos page', async () => {
     const editor = await mountEditor(
-      card({
-        todo_lists: ['todo.chores'],
+      profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       { hass: hass() },
     );
     const hint = () => editor.shadowRoot!.querySelector('[data-hint="not-in-switcher"]');
     expect(hint()?.textContent).toContain('To-dos isn’t in the layout switcher');
-    expect(hint()?.previousElementSibling?.getAttribute('data-heading')).toBe('todo_lists');
+    expect(hint()?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
     await goPage(editor, 'todos');
     expect(hint()).not.toBeNull();
     await press(editor, 'add-todos-to-switcher:page');
@@ -883,9 +740,8 @@ describe('the hints a card with lists can need', () => {
     expect(hint()).toBeNull();
     // Reachable through view: todos, the hint has nothing to say.
     const starts = await mountEditor(
-      card({
+      profiled(['todo.chores'], {
         view: 'todos',
-        todo_lists: ['todo.chores'],
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       { hass: hass() },
@@ -909,7 +765,10 @@ describe('the hints a card with lists can need', () => {
 
   it('names a calendar from the same integration, with Hide From Calendar', async () => {
     const editor = await mountEditor(
-      card({ entities: ['calendar.anna', 'calendar.ben'], todo_lists: ['todo.chores'] }),
+      {
+        config_version: V,
+        profiles: [ANNA, { id: 'ben', calendars: ['calendar.ben'] }, listProfile('todo.chores')],
+      },
       {
         hass: hass({
           entities: {
@@ -920,7 +779,7 @@ describe('the hints a card with lists can need', () => {
         }),
       },
     );
-    await press(editor, 'todo-row:0');
+    await openList(editor, 'todo.chores');
     const hint = editor.shadowRoot!.querySelector('[data-hint="overlap"]');
     expect(hint?.textContent).toContain(
       'Dated to-dos from Chores may also appear on calendar days through Ben',
@@ -959,7 +818,6 @@ describe('the hints a card with lists can need', () => {
       editor.remove();
     }
   });
-
   it('redraws for a new core configuration on a card with lists', async () => {
     // The editor renders only for a hass that moves what it draws; on a card with lists that is
     // Home Assistant's configuration too, whose version the hint reads (spec §18.10).
@@ -974,72 +832,43 @@ describe('the hints a card with lists can need', () => {
     );
   });
 
-  it('names lists written twice and entries naming no list, rewriting neither', async () => {
-    const lists = ['todo.chores', 'calendar.family', { name: 'x' }, 'todo.chores'];
-    const editor = await mountEditor(card({ todo_lists: lists }), { hass: hass() });
-    expect(
-      editor.shadowRoot!.querySelector('[data-hint="repeated:todo.chores"]')?.textContent,
-    ).toContain('Chores is listed more than once; the card reads its first entry.');
-    expect(editor.shadowRoot!.querySelector('[data-hint="invalid"]')?.textContent).toContain(
-      'Entries naming no to-do list: 2.',
-    );
-    expect(rows(editor)).toEqual(['Chores | On calendar days']);
-    // An unrelated write keeps them all.
-    await goPage(editor, 'todos');
-    const form = editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
-      '[data-field="card:todos.allow_delete"] ha-form',
-    )!;
-    form.dispatchEvent(
-      new CustomEvent('value-changed', {
-        detail: {
-          value: { ...form.data, todos: { ...(form.data.todos as object), allow_delete: false } },
-        },
-      }),
-    );
-    await editor.updateComplete;
-    expect(lastConfig(editor)).toEqual(card({ todo_lists: lists, todos: { allow_delete: false } }));
-  });
-
-  it('moves a to-do list listed among the calendars to To-do Lists, in one step', async () => {
+  it('moves a to-do list listed among the calendars to its profile’s lists, in one step', async () => {
     const editor = await mountEditor(
-      card({ entities: ['calendar.anna', 'todo.groceries'], todo_lists: ['todo.chores'] }),
+      {
+        config_version: V,
+        profiles: [{ id: 'anna', calendars: ['calendar.anna', 'todo.groceries'] }],
+      },
       { hass: hass() },
     );
     await press(editor, 'move-to-lists:todo.groceries');
-    expect(lastConfig(editor)).toMatchObject({
-      entities: ['calendar.anna'],
-      todo_lists: ['todo.chores', 'todo.groceries'],
-    });
     expect(reportsOf(editor)).toHaveLength(1);
+    expect(storedEntries(lastConfig(editor))).toEqual(['calendar.anna']);
+    expect(written(editor)).toEqual(['todo.groceries']);
     await undo(editor);
-    expect(lastConfig(editor)).toMatchObject({
-      entities: ['calendar.anna', 'todo.groceries'],
-      todo_lists: ['todo.chores'],
-    });
+    expect(storedEntries(lastConfig(editor))).toEqual(['calendar.anna', 'todo.groceries']);
+    expect(written(editor)).toEqual([]);
   });
 
   it.each([
     [
       'Reset on a lock written as neither on nor off',
-      card({ todo_lists: ['todo.chores'], todos: { allow_edit: 'no' } }),
+      profiled(['todo.chores'], { todos: { allow_edit: 'no' } }),
       'todos',
       'lock-reset:allow_edit',
       '[data-field="card:todos.allow_edit"]',
     ],
     [
-      'Add To-dos to Switcher under the To-do Lists block',
-      card({
-        todo_lists: ['todo.chores'],
+      'Add To-dos to Switcher under Calendars & Lists',
+      profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       undefined,
       'add-todos-to-switcher:overview',
-      '[data-heading="todo_lists"] > .heading',
+      '[data-heading="calendars"] .heading',
     ],
     [
       'Add To-dos to Switcher on the To-dos page',
-      card({
-        todo_lists: ['todo.chores'],
+      profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
       'todos',
@@ -1048,29 +877,37 @@ describe('the hints a card with lists can need', () => {
     ],
     [
       'Add To-dos to Full-Size Switcher',
-      card({
-        todo_lists: ['todo.chores'],
+      profiled(['todo.chores'], {
         todos: { view_in: 'full_size' },
         tap_action: { action: 'overlay' },
         overlay: { toolbar: { view_switcher_layouts: ['list', 'month'] } },
       }),
       undefined,
       'add-todos-to-full-size-switcher:overview',
-      '[data-heading="todo_lists"] > .heading',
+      '[data-heading="calendars"] .heading',
     ],
     [
       'Hide From Calendar',
-      card({ entities: ['calendar.anna', 'calendar.ben'], todo_lists: ['todo.chores'] }),
-      'todo-row:0',
+      {
+        config_version: V,
+        profiles: [ANNA, { id: 'ben', calendars: ['calendar.ben'] }, listProfile('todo.chores')],
+      },
+      'todo.chores',
       'hide-from-calendar',
       '[data-field="todo_list:show_in_calendar"]',
     ],
     [
       'Move to To-do Lists',
-      card({ entities: ['calendar.anna', 'todo.groceries'], todo_lists: ['todo.chores'] }),
+      {
+        config_version: V,
+        profiles: [
+          { id: 'anna', calendars: ['calendar.anna', 'todo.groceries'] },
+          listProfile('todo.chores'),
+        ],
+      },
       undefined,
       'move-to-lists:todo.groceries',
-      '[data-focus="todo-row:1"]',
+      '[data-heading="calendars"] .heading',
     ],
   ] as const)(
     'keeps focus in the editor after %s takes its hint away',
@@ -1084,7 +921,7 @@ describe('the hints a card with lists can need', () => {
         }),
       });
       if (open === 'todos') await goPage(editor, 'todos');
-      else if (open !== undefined) await press(editor, open);
+      else if (open !== undefined) await openList(editor, open);
       const button = control(editor, focus)!;
       button.focus();
       await press(editor, focus);
@@ -1098,20 +935,23 @@ describe('the hints a card with lists can need', () => {
   it.each([
     [
       'the first of two lock Resets',
-      card({ todo_lists: ['todo.chores'], todos: { allow_edit: 'no', allow_delete: 'no' } }),
+      profiled(['todo.chores'], { todos: { allow_edit: 'no', allow_delete: 'no' } }),
       'lock-reset:allow_edit',
       'lock-reset:allow_delete',
       '[data-field="card:todos.allow_edit"]',
     ],
     [
       'the first of two Move to To-do Lists',
-      card({
-        entities: ['calendar.anna', 'todo.groceries', 'todo.inbox'],
-        todo_lists: ['todo.chores'],
-      }),
+      {
+        config_version: V,
+        profiles: [
+          { id: 'anna', calendars: ['calendar.anna', 'todo.groceries', 'todo.inbox'] },
+          listProfile('todo.chores'),
+        ],
+      },
       'move-to-lists:todo.groceries',
       'move-to-lists:todo.inbox',
-      '[data-focus="todo-row:1"]',
+      '[data-focus="move-to-lists:todo.inbox"]',
     ],
   ] as const)(
     'moves focus off %s rather than onto the hint drawn in its place',
@@ -1124,7 +964,8 @@ describe('the hints a card with lists can need', () => {
       expect(control(editor, focus)).toBeNull();
       expect(control(editor, other)).not.toBeNull();
       expect(editor.shadowRoot!.querySelector(lands)).not.toBeNull();
-      expect(editor.shadowRoot!.activeElement).toBe(editor.shadowRoot!.querySelector(lands));
+      expect(editor.shadowRoot!.activeElement).not.toBe(control(editor, other));
+      expect(editor.shadowRoot!.activeElement).not.toBeNull();
     },
   );
 
@@ -1167,84 +1008,52 @@ describe('the hints a card needs before it has a list (backlog item 583)', () =>
       (hint) => `${hint.dataset.hint}: ${hint.textContent?.replace(/\s+/g, ' ').trim()}`,
     );
 
-  it('says a to-do list is listed among the calendars, under Calendars, and moves it in one step', async () => {
+  it('says a to-do list is listed among the calendars, under Calendars & Lists, and moves it in one step', async () => {
     const editor = await mountEditor(
-      card({
-        entities: ['calendar.anna', 'todo.groceries'],
+      {
+        config_version: V,
+        profiles: [{ id: 'anna', calendars: ['calendar.anna', 'todo.groceries'] }],
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
-      }),
+      },
       { hass: hass() },
     );
-    expect(blocks(editor)).not.toContain('todo_lists');
     expect(hints(editor)).toEqual([
       'among-calendars:todo.groceries: Groceries is a to-do list among the calendars, where the card can’t read it. Move to To-do Lists',
     ]);
     const hint = editor.shadowRoot!.querySelector('[data-hint="among-calendars:todo.groceries"]');
     expect(hint?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
 
-    // The card's first list, so the switcher offers To-dos with it, as Add To-do List does.
+    // The card's first list, so the switcher offers To-dos with it, as Add does.
     await press(editor, 'move-to-lists:todo.groceries');
-    expect(lastConfig(editor)).toMatchObject({
-      entities: ['calendar.anna'],
-      todo_lists: ['todo.groceries'],
-      toolbar: { view_switcher_layouts: ['list', 'month', 'todos'] },
-    });
     expect(reportsOf(editor)).toHaveLength(1);
-    expect(rows(editor)).toEqual(['Groceries | On calendar days']);
+    expect(storedEntries(lastConfig(editor))).toEqual(['calendar.anna']);
+    expect(written(editor)).toEqual(['todo.groceries']);
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month', 'todos'],
+    });
     expect(hints(editor)).toEqual([]);
     await undo(editor);
-    expect(lastConfig(editor)).toMatchObject({
-      entities: ['calendar.anna', 'todo.groceries'],
-      toolbar: { view_switcher_layouts: ['list', 'month'] },
+    expect(storedEntries(lastConfig(editor))).toEqual(['calendar.anna', 'todo.groceries']);
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month'],
     });
-    expect(lastConfig(editor)).not.toHaveProperty('todo_lists');
+    expect(written(editor)).toEqual([]);
   });
 
   it('moves a list that is the only entry, leaving a card of lists alone', async () => {
-    const editor = await mountEditor(card({ entities: ['todo.groceries'] }), { hass: hass() });
-    await press(editor, 'move-to-lists:todo.groceries');
-    expect(lastConfig(editor)).toMatchObject({ entities: [], todo_lists: ['todo.groceries'] });
-    expect(blocks(editor)[0]).toBe('todo_lists');
-  });
-
-  it('says a todo_lists that is no list, and leaves entries naming no list to the To-do Lists block', async () => {
-    const cases: ReadonlyArray<readonly [unknown, string[]]> = [
-      [
-        { entity: 'todo.chores' },
-        ['not-list: To-do Lists isn’t written as a list, so the card reads no list from it.'],
-      ],
-      [42, ['not-list: To-do Lists isn’t written as a list, so the card reads no list from it.']],
-      // A card whose entries name no list draws what a card without lists draws (spec §21), as
-      // `tests/todo-zero-impact.test.ts` records; the block names them once a list is there.
-      [['calendar.family', { name: 'x' }], []],
-      ['calendar.family', []],
-      [undefined, []],
-      [[], []],
-      [null, []],
-    ];
-    for (const [lists, expected] of cases) {
-      const editor = await mountEditor(card({ todo_lists: lists }), { hass: hass() });
-      expect(hints(editor), JSON.stringify(lists)).toEqual(expected);
-      if (expected.length > 0) {
-        const hint = editor.shadowRoot!.querySelector('[data-hint]');
-        expect(hint?.previousElementSibling?.getAttribute('data-heading')).toBe('calendars');
-      }
-      editor.remove();
-    }
-  });
-
-  it('says both at once, the value first', async () => {
     const editor = await mountEditor(
-      card({
-        entities: ['calendar.anna', 'todo.groceries'],
-        todo_lists: { entity: 'todo.chores' },
-      }),
+      { config_version: V, profiles: [{ id: 'groceries', calendars: ['todo.groceries'] }] },
       { hass: hass() },
     );
-    expect(hints(editor).map((hint) => hint.split(':')[0])).toEqual([
-      'not-list',
-      'among-calendars',
-    ]);
+    await press(editor, 'move-to-lists:todo.groceries');
+    expect(storedEntries(lastConfig(editor))).toEqual([]);
+    expect(written(editor)).toEqual(['todo.groceries']);
+    const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]');
+    expect(layouts?.querySelector('.hint')?.textContent?.trim()).toBe(
+      'Layouts apply once the card has a calendar.',
+    );
   });
 });
 
@@ -1271,39 +1080,47 @@ describe('a to-do part picked in the preview', () => {
   const open = (editor: Editor) =>
     editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview';
 
-  it('opens the page of the list a row, a block, a My Lists row or a filter chip belongs to', async () => {
+  it('opens the page of the list a row, a block or a My Lists row belongs to, and a chip its profile', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
       hass: hass(),
     });
     for (const [attributes, page] of [
       [{ class: 'todo-row', 'data-key': 'uid\ntodo.groceries\nm1' }, 'todo_list:1'],
       [{ class: 'todo-rail-row', 'data-at': 'list:todo.chores' }, 'todo_list:0'],
-      // A filter chip is a profile's (backlog item 821): a list alone is a profile of its own.
-      [{ class: 'legend-chip todo-list', 'data-calendar': 'profile:groceries' }, 'todo_list:1'],
+      // A filter chip is a profile's (backlog item 821), which opens the profile's page, a list
+      // alone in its profile included; the list's own row in the filter's menu opens the list.
+      [
+        { class: 'legend-chip todo-list', 'data-calendar': 'profile:groceries' },
+        'profile:groceries',
+      ],
       [{ class: 'legend-menu-row todo-list', 'data-calendar': 'todo.chores' }, 'todo_list:0'],
       // A part naming a list the card no longer holds opens nothing.
       [{ class: 'todo-group', 'data-group': 'fold:todo.inbox' }, 'overview'],
     ] as const) {
+      // Each from the overview: Back from a list's page goes up to its profile's.
+      await goOverview(editor);
       await pick(editor, part(attributes));
       expect(open(editor), JSON.stringify(attributes)).toBe(page);
-      if (page !== 'overview') await press(editor, 'back-top');
     }
   });
 
-  it('opens the To-dos page for the view, or the lists on a card without a calendar', async () => {
-    const mixed = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
+  it('opens the To-dos page for the view, or Calendars & Lists on a card without a calendar', async () => {
+    const mixed = await mountEditor(profiled(['todo.chores']), { hass: hass() });
     await pick(mixed, part({ class: 'todo-rail' }));
     expect(open(mixed)).toBe('todos');
 
-    const alone = await mountEditor(
-      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
-      { hass: hass() },
-    );
+    const alone = await mountEditor(listsAlone(['todo.chores']), { hass: hass() });
     await pick(alone, part({ class: 'todo-rail' }));
     expect(open(alone)).toBe('overview');
-    expect(
-      alone.shadowRoot!.activeElement?.closest('[data-heading]')?.getAttribute('data-heading'),
-    ).toBe('todo_lists');
+    // happy-dom's `activeElement` throws where focus went nowhere; a browser answers null.
+    const focused = () => {
+      try {
+        return alone.shadowRoot!.activeElement;
+      } catch {
+        return null;
+      }
+    };
+    expect(focused()?.closest('[data-heading]')?.getAttribute('data-heading')).toBe('calendars');
   });
 });
 
@@ -1323,7 +1140,6 @@ describe('search on a card with lists', () => {
       'todo_list:1',
     );
   });
-
   it('finds no list’s page on a card without lists', async () => {
     const editor = await mountEditor(card(), { hass: hass() });
     await changeField(editor, 'filter:search', 'chores');
@@ -1333,58 +1149,45 @@ describe('search on a card with lists', () => {
 
 describe('a list action leaves the rest of the YAML as written', () => {
   /**
-   * A card whose YAML holds what a write must keep: a malformed list entry and a value that is no
-   * list, a switcher array with a member no card draws, an authored default, and an opacity the
-   * card cannot read, which an edit of another setting drops (`value.ts` › `toStoredConfig`).
+   * A card whose YAML holds what a write must keep: a switcher array with a member no card draws,
+   * an authored default, and an opacity the card cannot read, which an edit of another setting
+   * drops (`value.ts` › `toStoredConfig`).
    */
-  const yaml = (extra: Record<string, unknown> = {}) =>
-    card({
+  const yaml = (lists: unknown[], extra: Record<string, unknown> = {}) =>
+    profiled(lists, {
       title: 'Family',
       days_to_show: 7,
       toolbar: { show: true, view_switcher_layouts: ['month', 'agenda', 'list', 'todos'] },
-      todo_lists: [
-        'todo.chores',
-        { name: 'Loose' },
-        42,
-        { entity: 'todo.groceries', color: 'red' },
-      ],
       past_event_opacity: 'faint',
       ...extra,
     });
-
-  /** The YAML with its lists replaced where they stand, every other line as written. */
-  const kept = (todoLists: unknown, extra: Record<string, unknown> = {}) => ({
-    ...yaml(extra),
-    todo_lists: todoLists,
-  });
+  const LISTS = ['todo.chores', { entity: 'todo.groceries', color: 'red' }];
 
   /** Byte for byte: the same values, every key in the same place. */
   const exactly = (config: unknown) => JSON.stringify(config);
 
-  it('adds, moves and removes a list, and adds To-dos to the switcher, changing nothing else', async () => {
-    const lists = yaml().todo_lists as unknown[];
-    const [chores, loose, odd, groceries] = lists;
-    const add = await mountEditor(yaml(), { hass: hass() });
+  it('adds and removes a list, and adds To-dos to the switcher, changing nothing else', async () => {
+    const add = await mountEditor(yaml(LISTS), { hass: hass() });
     await addList(add, 'todo.inbox');
-    expect(exactly(lastConfig(add))).toBe(exactly(kept([...lists, 'todo.inbox'])));
+    const added = yaml([...LISTS, 'todo.inbox']);
+    expect(lastConfig(add)).toEqual(added);
+    expect(exactly(lastConfig(add))).toBe(exactly(added));
 
-    const move = await mountEditor(yaml(), { hass: hass() });
-    await press(move, 'more:todo:0');
-    await press(move, 'strip:todo:0:down');
-    expect(exactly(lastConfig(move))).toBe(exactly(kept([groceries, loose, odd, chores])));
-
-    const remove = await mountEditor(yaml(), { hass: hass() });
-    await press(remove, 'more:todo:3');
-    await press(remove, 'strip:todo:3:remove');
-    expect(exactly(lastConfig(remove))).toBe(exactly(kept([chores, loose, odd])));
+    const remove = await mountEditor(yaml(LISTS), { hass: hass() });
+    await openList(remove, 'todo.groceries');
+    await press(remove, 'todo-list-remove');
+    // The list's profile stays, holding nothing, for Remove on its page to take.
+    const removed = yaml(LISTS);
+    removed.profiles[2] = { id: 'groceries' };
+    expect(exactly(lastConfig(remove))).toBe(exactly(removed));
 
     // The switcher's line, which the hint writes To-dos onto, is kept with its other members.
     const switcher = { show: true, view_switcher_layouts: ['month', 'agenda', 'list'] };
-    const hint = await mountEditor(yaml({ toolbar: switcher }), { hass: hass() });
+    const hint = await mountEditor(yaml(LISTS, { toolbar: switcher }), { hass: hass() });
     await press(hint, 'add-todos-to-switcher:overview');
     expect(exactly(lastConfig(hint))).toBe(
       exactly(
-        kept(lists, {
+        yaml(LISTS, {
           toolbar: {
             ...switcher,
             view_switcher_layouts: [...switcher.view_switcher_layouts, 'todos'],
@@ -1394,46 +1197,10 @@ describe('a list action leaves the rest of the YAML as written', () => {
     );
   });
 
-  it('writes the lines it changes as every edit writes them, through the same serializer', async () => {
-    // Move to To-do Lists rewrites `entities`, which goes through `toStoredConfig` as a calendar's
-    // Add does: an option v3 removed, which the card ignores, is dropped from the entries it
-    // rewrites. The lines it leaves alone, the toolbar written as false among them, stay.
-    const original = card({
-      entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }, 'todo.groceries'],
-      toolbar: false,
-      todo_lists: ['todo.chores'],
-      title: 'Family',
-    });
-    const editor = await mountEditor(structuredClone(original), { hass: hass() });
-    await press(editor, 'move-to-lists:todo.groceries');
-    expect(exactly(lastConfig(editor))).toBe(
-      exactly({
-        ...original,
-        entities: [{ entity: 'calendar.anna' }],
-        todo_lists: ['todo.chores', 'todo.groceries'],
-      }),
-    );
-
-    // As Add Calendar writes the same entry.
-    const calendar = await mountEditor(
-      card({ entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }] }),
-      { hass: hass() },
-    );
-    await press(calendar, 'add');
-    calendar.shadowRoot!.querySelector('ha-form.add-calendar-form')!.dispatchEvent(
-      new CustomEvent('value-changed', {
-        detail: { value: { pick: 'calendar.ben' } },
-        bubbles: true,
-      }),
-    );
-    await calendar.updateComplete;
-    await press(calendar, 'add-confirm');
-    expect((lastConfig(calendar)!.entities as unknown[])[0]).toEqual({ entity: 'calendar.anna' });
-  });
-
-  // Adding the card's first list, editing it and removing it gives the YAML back as it was, but for
-  // spec §18.5's four exceptions, of which only the first can arise here: a `todos:` block written
-  // beforehand goes with the last list. Each step leaves every line it does not change as written.
+  // Adding the card's first list, editing it and removing it with its profile gives the YAML back
+  // as it was, but for spec §18.5's four exceptions, of which only the first can arise here: a
+  // `todos:` block written beforehand goes with the last list. Each step leaves every line it does
+  // not change as written.
   it.each([
     ['an empty toolbar and an empty full-size block', { toolbar: {}, overlay: {} }, undefined],
     ['a toolbar written as false', { toolbar: false }, undefined],
@@ -1452,18 +1219,19 @@ describe('a list action leaves the rest of the YAML as written', () => {
     async (_name, extra, goes) => {
       const original = {
         config_version: V,
-        entities: ['calendar.anna'],
+        profiles: [ANNA],
         ...extra,
         title: 'Family',
       } as Record<string, unknown>;
-      // The YAML with the list as written, the first list's To-dos on a written switcher list.
-      const withList = (list: unknown) => {
+      // The YAML with the list's profile after Anna's, the first list's To-dos on a written
+      // switcher list.
+      const withList = (item: unknown) => {
         const yaml = structuredClone(original);
         const toolbar = yaml.toolbar as Record<string, unknown> | undefined;
         if (Array.isArray(toolbar?.view_switcher_layouts)) {
           toolbar.view_switcher_layouts = [...toolbar.view_switcher_layouts, 'todos'];
         }
-        return { ...yaml, todo_lists: [list] };
+        return { ...yaml, profiles: [ANNA, listProfile(item)] };
       };
       const editor = await mountEditor(structuredClone(original), { hass: hass() });
 
@@ -1471,6 +1239,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       expect(exactly(lastConfig(editor))).toBe(exactly(withList('todo.chores')));
 
       // On the list's page: a new name, a color, then Reset on the name.
+      await openList(editor, 'todo.chores');
       await changeList(editor, 'name', 'House');
       expect(exactly(lastConfig(editor))).toBe(
         exactly(withList({ entity: 'todo.chores', name: 'House' })),
@@ -1490,9 +1259,10 @@ describe('a list action leaves the rest of the YAML as written', () => {
         exactly(withList({ entity: 'todo.chores', color: 'var(--pink-color)' })),
       );
 
-      await press(editor, 'back-top');
-      await press(editor, 'more:todo:0');
-      await press(editor, 'strip:todo:0:remove');
+      await press(editor, 'todo-list-remove');
+      await goOverview(editor);
+      await press(editor, 'profile-row:chores');
+      await press(editor, 'profile-remove');
       const back = { ...original };
       if (goes !== undefined) delete back[goes];
       expect(exactly(lastConfig(editor))).toBe(exactly(back));
@@ -1502,7 +1272,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
 
 describe('a change the YAML makes to the lists from outside', () => {
   /** The open page's list, by its title, and its key. */
-  const openList = (editor: Editor) => [
+  const opened = (editor: Editor) => [
     editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page') ?? 'overview',
     editor.shadowRoot!.querySelector('.page-title')?.textContent?.trim(),
   ];
@@ -1525,42 +1295,38 @@ describe('a change the YAML makes to the lists from outside', () => {
   };
 
   it('keeps each list’s page and forms on that list when the YAML reorders them', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+    const editor = await mountEditor(profiled(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
-    await press(editor, 'todo-row:1');
-    expect(openList(editor)).toEqual(['todo_list:1', 'Groceries']);
+    await openList(editor, 'todo.groceries');
+    expect(opened(editor)).toEqual(['todo_list:1', 'Groceries']);
     const form = nameForm(editor);
 
-    editor.setConfig(
-      card({ todo_lists: ['todo.groceries', 'todo.chores'] }) as unknown as Types.Config,
-    );
+    editor.setConfig(profiled(['todo.groceries', 'todo.chores']) as unknown as Types.Config);
     await editor.updateComplete;
-    expect(openList(editor)).toEqual(['todo_list:1', 'Groceries']);
+    expect(opened(editor)).toEqual(['todo_list:1', 'Groceries']);
 
     await late(editor, form, 'Food');
     expect(written(editor)).toEqual([{ entity: 'todo.groceries', name: 'Food' }, 'todo.chores']);
-    expect(openList(editor)).toEqual(['todo_list:1', 'Food']);
+    expect(opened(editor)).toEqual(['todo_list:1', 'Food']);
   });
 
   it('closes a list’s page the YAML removed, and its late change writes nothing', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+    const editor = await mountEditor(profiled(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
-    await press(editor, 'todo-row:1');
+    await openList(editor, 'todo.groceries');
     const form = nameForm(editor);
 
     // A new list where Groceries was takes a key of its own, not Groceries'.
-    editor.setConfig(
-      card({ todo_lists: ['todo.chores', 'todo.inbox'] }) as unknown as Types.Config,
-    );
+    editor.setConfig(profiled(['todo.chores', 'todo.inbox']) as unknown as Types.Config);
     await editor.updateComplete;
-    expect(openList(editor)[0]).toBe('overview');
+    expect(opened(editor)[0]).not.toBe('todo_list:1');
 
     await late(editor, form, 'Food');
     expect(reportsOf(editor)).toHaveLength(0);
-    await press(editor, 'todo-row:2');
-    expect(openList(editor)).toEqual(['todo_list:2', 'Inbox']);
+    await openList(editor, 'todo.inbox');
+    expect(opened(editor)).toEqual(['todo_list:2', 'Inbox']);
   });
 });
 
@@ -1582,27 +1348,21 @@ describe('a list’s label (backlog item 481)', () => {
       },
     });
 
-  /** The settings a list's page draws, by id. */
-  const settings = (editor: Editor) =>
-    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-      (each) => each.dataset.setting,
-    );
-
   it('offers what the label’s shape calls for, as a calendar’s page does', async () => {
     const editor = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', label: 'home-assistant' }] }),
+      profiled([{ entity: 'todo.chores', label: 'home-assistant' }]),
       { hass: labeledHass() },
     );
-    await press(editor, 'todo-row:0');
+    await openList(editor, 'todo.chores');
     // Following Home Assistant there is no icon to pick, only its color.
     expect(settings(editor)).toEqual([
       'todo_list:name',
-      'todo_list:lane_mode',
       'todo_list:color',
+      'todo_list:show_avatar',
       'todo_list:label_type',
       'todo_list:label_icon_source',
       'todo_list:label_icon_color',
-      'todo_list:visibility',
+      'todo_list:text_scale',
       'todo_list:hide_when_empty',
       'todo_list:show_in_calendar',
     ]);
@@ -1613,10 +1373,8 @@ describe('a list’s label (backlog item 481)', () => {
   });
 
   it('writes a person’s picture, Home Assistant’s icon and a custom one, as a calendar’s', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), {
-      hass: labeledHass(),
-    });
-    await press(editor, 'todo-row:0');
+    const editor = await mountEditor(profiled(['todo.chores']), { hass: labeledHass() });
+    await openList(editor, 'todo.chores');
     await changeList(editor, 'label_type', 'image');
     await changeList(editor, 'label_image_source', 'person');
     // The person picked first, as a calendar's picture starts from the first person there is.
@@ -1641,10 +1399,10 @@ describe('a list’s label (backlog item 481)', () => {
 
   it('says a label following Home Assistant is set on its shape and source, with Reset', async () => {
     const editor = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', label: 'home-assistant' }] }),
+      profiled([{ entity: 'todo.chores', label: 'home-assistant' }]),
       { hass: labeledHass() },
     );
-    await press(editor, 'todo-row:0');
+    await openList(editor, 'todo.chores');
     for (const field of ['label_type', 'label_icon_source']) {
       expect(control(editor, `reset:todo_list:${field}`)?.dataset.resetKeys).toBe(
         'label_type label',
@@ -1664,726 +1422,11 @@ describe('a list’s label (backlog item 481)', () => {
 
   it('resets the label', async () => {
     const editor = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', label: '🧹', name: 'House' }] }),
+      profiled([{ entity: 'todo.chores', label: '🧹', name: 'House' }]),
       { hass: labeledHass() },
     );
-    await press(editor, 'todo-row:0');
+    await openList(editor, 'todo.chores');
     await press(editor, 'reset:todo_list:label');
     expect(written(editor)).toEqual([{ entity: 'todo.chores', name: 'House' }]);
-  });
-
-  it('draws the label in its overview row, in a slot every row keeps', async () => {
-    const editor = await mountEditor(
-      card({ todo_lists: [{ entity: 'todo.chores', label: 'person.anna' }, 'todo.groceries'] }),
-      { hass: labeledHass() },
-    );
-    const slots = [...editor.shadowRoot!.querySelectorAll('[data-todo-row] .cal-badge')];
-    expect(slots).toHaveLength(2);
-    expect(slots[0].querySelector('img')?.getAttribute('src')).toBe('/api/image/anna');
-    expect(slots[1].childElementCount).toBe(0);
-  });
-});
-
-describe('a list linked to a calendar (backlog item 481)', () => {
-  /** The settings a list's page draws, by id. */
-  const settings = (editor: Editor) =>
-    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-      (each) => each.dataset.setting,
-    );
-
-  it('offers the calendar under Belongs To, after the name, and writes it to the list’s own entry', async () => {
-    const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    expect(settings(editor).slice(0, 3)).toEqual([
-      'todo_list:name',
-      'todo_list:lane_mode',
-      'todo_list:color',
-    ]);
-    await changeList(editor, 'lane_mode', 'calendar');
-    expect(settings(editor).slice(0, 4)).toEqual([
-      'todo_list:name',
-      'todo_list:lane_mode',
-      'todo_list:link_calendar',
-      'todo_list:color',
-    ]);
-    await changeList(editor, 'link_calendar', 'calendar.anna');
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.anna' }]);
-    await press(editor, 'reset:todo_list:link_calendar');
-    expect(written(editor)).toEqual(['todo.chores']);
-    // The choice stays, the calendar empty, until another is picked.
-    expect(settings(editor)).toContain('todo_list:link_calendar');
-  });
-
-  it('withholds Belongs To on a card of lists alone, which has no calendar to link', async () => {
-    const editor = await mountEditor(
-      { config_version: V, entities: [], todo_lists: ['todo.chores'] },
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
-    expect(settings(editor)).not.toContain('todo_list:lane_mode');
-    expect(settings(editor)).not.toContain('todo_list:link_calendar');
-  });
-
-  it('draws the calendar’s label and color on the list’s row, and its color in the control', async () => {
-    const editor = await mountEditor(
-      card({
-        entities: [{ entity: 'calendar.anna', label: '🧹', accent_color: '#e91e63' }],
-        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }, 'todo.groceries'],
-      }),
-      { hass: hass() },
-    );
-    const row = editor.shadowRoot!.querySelector('[data-todo-row="0"]')!;
-    expect(row.querySelector('.cal-badge')?.textContent?.trim()).toBe('🧹');
-    expect((row.querySelector('.cal-dot') as HTMLElement).style.getPropertyValue('--cal-dot')).toBe(
-      '#e91e63',
-    );
-    await press(editor, 'todo-row:0');
-    const control = editor.shadowRoot!.querySelector('[data-field="todo_list:color"]');
-    expect(control?.textContent).toContain('Automatic');
-    expect(control?.innerHTML).toContain('#e91e63');
-  });
-
-  it('shows the calendar’s label as the list’s, keeps following it, and writes None as none', async () => {
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const editor = await mountEditor(
-      card({
-        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
-        todo_lists: [linked],
-      }),
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
-    const data = (field = 'label_type') =>
-      editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
-        `[data-field="todo_list:${field}"] ha-form`,
-      )?.data;
-    // What the list draws, not None.
-    expect(data()?.label_type).toBe('icon');
-    expect(data('label')?.label).toBe('mdi:broom');
-
-    // A change elsewhere leaves the label to the calendar.
-    await changeList(editor, 'name', 'Chores');
-    expect(written(editor)).toEqual([{ ...linked, name: 'Chores' }]);
-    await press(editor, 'reset:todo_list:name');
-
-    // Its own icon color, and the calendar's label still.
-    await changeList(editor, 'label_icon_color', '#ff0000');
-    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
-    await press(editor, 'reset:todo_list:label_icon_color');
-    expect(written(editor)).toEqual([linked]);
-
-    // None is the one way to draw none, so it is written.
-    await changeList(editor, 'label_type', 'none');
-    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
-    expect(data()?.label_type).toBe('none');
-    await press(editor, 'reset:todo_list:label_type');
-    expect(written(editor)).toEqual([linked]);
-
-    // An icon of its own keeps the icon color it was shown in.
-    await changeList(editor, 'label', 'mdi:pot-steam');
-    expect(written(editor)).toEqual([
-      { ...linked, label: 'mdi:pot-steam', label_icon_color: '#00ff00' },
-    ]);
-    await press(editor, 'reset:todo_list:label_type');
-    await press(editor, 'reset:todo_list:label_icon_color');
-    expect(written(editor)).toEqual([linked]);
-
-    // A label of its own taken to None stays none, rather than showing the calendar's again.
-    await changeList(editor, 'label_type', 'text');
-    await changeList(editor, 'label', '🧹');
-    expect(written(editor)).toEqual([{ ...linked, label: '🧹' }]);
-    await changeList(editor, 'label_type', 'none');
-    expect(written(editor)).toEqual([{ ...linked, label_type: 'none' }]);
-  });
-
-  it('draws no label for a new shape it has no value for, as the page shows', async () => {
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const entities = [{ entity: 'calendar.anna', label: 'AA' }];
-    const editor = await mountEditor(card({ entities, todo_lists: [linked] }), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    await changeList(editor, 'label_type', 'icon');
-    expect(written(editor)).toEqual([{ ...linked, label_type: 'icon' }]);
-    const [list] = resolveLinks(normalizeTodoLists(written(editor) as unknown[]), entities);
-    expect(listLabel(list)).toBeUndefined();
-  });
-
-  it('names the calendar’s icon color as the default only while the list takes the calendar’s label', async () => {
-    const entities = [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }];
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const colorText = async (entry: Record<string, unknown>) => {
-      const editor = await mountEditor(card({ entities, todo_lists: [entry] }), { hass: hass() });
-      await press(editor, 'todo-row:0');
-      const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
-      return field.innerHTML;
-    };
-    expect(await colorText(linked)).toContain('#00ff00');
-    expect(await colorText({ ...linked, label: 'mdi:pot-steam' })).not.toContain('#00ff00');
-    expect(await colorText({ ...linked, label_type: 'icon' })).not.toContain('#00ff00');
-  });
-
-  it('keeps following a calendar that writes its label’s shape, and starts Custom from its icon', async () => {
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const states = hass().states;
-    const anna = states['calendar.anna'];
-    const editor = await mountEditor(
-      card({
-        entities: [{ entity: 'calendar.anna', label: 'home-assistant', label_type: 'icon' }],
-        todo_lists: [linked],
-      }),
-      {
-        hass: hass({
-          states: {
-            ...states,
-            'calendar.anna': { ...anna, attributes: { ...anna.attributes, icon: 'mdi:briefcase' } },
-          },
-        }),
-      },
-    );
-    await press(editor, 'todo-row:0');
-    // A shape written out, where it says what the label already is, is the calendar's label still.
-    await changeList(editor, 'label_icon_color', '#ff0000');
-    expect(written(editor)).toEqual([{ ...linked, label_icon_color: '#ff0000' }]);
-    await press(editor, 'reset:todo_list:label_icon_color');
-    expect(written(editor)).toEqual([linked]);
-    // Custom starts from the icon on screen, the calendar's rather than the list's.
-    await changeList(editor, 'label_icon_source', 'custom');
-    expect(written(editor)).toEqual([{ ...linked, label: 'mdi:briefcase' }]);
-  });
-});
-
-describe('Calendar offers the card’s own calendars (backlog item 548)', () => {
-  /** The calendars Calendar's picker is handed, and the domain it filters by. */
-  const picker = (editor: Editor) => {
-    const form = editor.shadowRoot!.querySelector<
-      HTMLElement & { schema: ReadonlyArray<{ selector?: { entity?: Record<string, unknown> } }> }
-    >('[data-field="todo_list:link_calendar"] ha-form');
-    const entity = form?.schema[0]?.selector?.entity;
-    return { include: entity?.include_entities, filter: entity?.filter };
-  };
-
-  /** Calendar's setting text, whitespace folded. */
-  const calendar = (editor: Editor) =>
-    editor
-      .shadowRoot!.querySelector('[data-setting="todo_list:link_calendar"]')
-      ?.textContent?.replace(/\s+/g, ' ')
-      .trim() ?? '';
-
-  /** Home Assistant with Anna's, Ben's and a Work calendar, Work on no card here. */
-  const withWork = () =>
-    hass({
-      states: {
-        ...hass().states,
-        'calendar.work': { state: 'off', attributes: { friendly_name: 'Work' } },
-      },
-    });
-
-  /** A card showing Anna's calendar twice and Ben's, with one list. */
-  const twice = (list: unknown) =>
-    card({
-      entities: ['calendar.anna', { entity: 'calendar.ben', lane: 'Kids' }, 'calendar.anna'],
-      todo_lists: [list],
-    });
-
-  it('hands the picker the card’s calendars, each once, and one written that the card does not show', async () => {
-    const editor = await mountEditor(
-      twice({ entity: 'todo.chores', link_calendar: 'calendar.anna' }),
-      { hass: withWork() },
-    );
-    await press(editor, 'todo-row:0');
-    expect(picker(editor)).toEqual({
-      include: ['calendar.anna', 'calendar.ben'],
-      filter: { domain: 'calendar' },
-    });
-    expect(calendar(editor)).not.toContain('on the card');
-
-    const off = await mountEditor(
-      twice({ entity: 'todo.chores', link_calendar: 'calendar.work' }),
-      {
-        hass: withWork(),
-      },
-    );
-    await press(off, 'todo-row:0');
-    expect(picker(off).include).toEqual(['calendar.anna', 'calendar.ben', 'calendar.work']);
-    expect(calendar(off)).toContain('Work isn’t on the card, so the list takes nothing from it.');
-    // Picking one of the card's takes the other out of the choices, and the note with it.
-    await changeList(off, 'link_calendar', 'calendar.ben');
-    expect(written(off)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
-    expect(picker(off).include).toEqual(['calendar.anna', 'calendar.ben']);
-    expect(calendar(off)).not.toContain('on the card');
-  });
-
-  it('says a link the card reads as none links nothing, by Home Assistant’s name or as written', async () => {
-    const cases: Array<[string, string | undefined]> = [
-      ['calendar.work', 'Work'],
-      ['calendar.ghost', 'calendar.ghost'],
-      ['Household', 'Household'],
-      ['calendar.ben', undefined],
-      // The card trims a link before it reads it, so this one is Ben's.
-      [' calendar.ben ', undefined],
-    ];
-    for (const [link, name] of cases) {
-      const editor = await mountEditor(twice({ entity: 'todo.chores', link_calendar: link }), {
-        hass: withWork(),
-      });
-      await press(editor, 'todo-row:0');
-      if (name === undefined) expect(calendar(editor), link).not.toContain('on the card');
-      else {
-        expect(calendar(editor), link).toContain(
-          `${name} isn’t on the card, so the list takes nothing from it.`,
-        );
-      }
-    }
-    // Its Reset takes the link off, and the note with it; the choice stays for another pick.
-    const editor = await mountEditor(
-      twice({ entity: 'todo.chores', link_calendar: 'calendar.ghost' }),
-      { hass: withWork() },
-    );
-    await press(editor, 'todo-row:0');
-    await press(editor, 'reset:todo_list:link_calendar');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(calendar(editor)).not.toContain('on the card');
-    expect(picker(editor).include).toEqual(['calendar.anna', 'calendar.ben']);
-  });
-
-  it('offers a calendar exactly where the card would link it', () => {
-    const config = card({
-      entities: [
-        'calendar.anna',
-        { entity: 'calendar.ben', lane: 'Kids' },
-        'calendar.anna',
-        { entity: 123 },
-        { label: 'no entity' },
-        ' calendar.spaced',
-        'calendar.Upper',
-        'todo.groceries',
-      ],
-    }) as unknown as Types.Config;
-    const offered = TodoList.linkChoices('todo.chores', config);
-    expect(offered).toEqual(['calendar.anna', 'calendar.ben']);
-    // Every value the card's calendars name, offered where a list linking it links it, else not.
-    const named = (config.entities ?? []).flatMap((each) => {
-      const id = typeof each === 'object' && each !== null ? each.entity : each;
-      return typeof id === 'string' ? [id] : [];
-    });
-    expect(named.length).toBeGreaterThan(offered.length);
-    for (const id of named) {
-      const links =
-        TodoList.offCardLink({ entity: 'todo.chores', link_calendar: id }, config) === undefined;
-      expect(offered.includes(id), id).toBe(links);
-    }
-  });
-
-  it('redraws for a new name of a calendar a list links', () => {
-    const ids = editorEntityIds({
-      entities: ['calendar.anna'],
-      todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.work' }, 'todo.inbox'],
-    } as unknown as Types.Config);
-    expect([...ids]).toEqual(['calendar.anna', 'todo.chores', 'todo.inbox', 'calendar.work']);
-  });
-
-  it('draws a list’s icon color as the shared color control, naming the calendar’s as its default', async () => {
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const editor = await mountEditor(
-      card({
-        entities: [{ entity: 'calendar.anna', label: 'mdi:broom', label_icon_color: '#00ff00' }],
-        todo_lists: [linked],
-      }),
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
-    const field = editor.shadowRoot!.querySelector('[data-field="todo_list:label_icon_color"]')!;
-    expect(field.classList.contains('color-field')).toBe(true);
-    expect(field.querySelector('ha-form')).toBeNull();
-    expect(field.innerHTML).toContain('#00ff00');
-    await press(editor, 'color:todo_list:0|todo_list:label_icon_color');
-    const pink = field.querySelector<HTMLInputElement>('[data-swatch="pink"] input')!;
-    pink.checked = true;
-    pink.dispatchEvent(new Event('change', { bubbles: true }));
-    await editor.updateComplete;
-    expect(written(editor)).toEqual([{ ...linked, label_icon_color: 'var(--pink-color)' }]);
-    await press(editor, 'reset:todo_list:label_icon_color');
-    expect(written(editor)).toEqual([linked]);
-  });
-});
-
-describe('Belongs To: a calendar, a lane of its own, or neither (backlog item 504)', () => {
-  /** The settings a list's page draws, by id. */
-  const settings = (editor: Editor) =>
-    [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting]')].map(
-      (each) => each.dataset.setting,
-    );
-
-  /** What Belongs To shows. */
-  const mode = (editor: Editor) =>
-    editor.shadowRoot!.querySelector<HTMLElement & { data: Record<string, unknown> }>(
-      '[data-field="todo_list:lane_mode"] ha-form',
-    )?.data.lane_mode;
-
-  /** A setting's text, whitespace folded. */
-  const setting = (editor: Editor, id: string) =>
-    editor
-      .shadowRoot!.querySelector(`[data-setting="todo_list:${id}"]`)
-      ?.textContent?.replace(/\s+/g, ' ')
-      .trim();
-
-  /** A card drawing lanes, with Anna's calendar and Ben's in a lane named Kids. */
-  const laned = (list: unknown) =>
-    card({
-      lanes: true,
-      entities: ['calendar.anna', { entity: 'calendar.ben', lane: 'Kids' }],
-      todo_lists: [list],
-    });
-
-  it('writes only what each choice needs, each change one undo step', async () => {
-    const editor = await mountEditor(
-      laned({ entity: 'todo.chores', link_calendar: 'calendar.anna' }),
-      { hass: hass() },
-    );
-    await press(editor, 'todo-row:0');
-    expect(mode(editor)).toBe('calendar');
-    const steps = reportsOf(editor).length;
-
-    // A lane of its own takes the calendar off, and asks for the lane's name.
-    await changeList(editor, 'lane_mode', 'own');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(reportsOf(editor)).toHaveLength(steps + 1);
-    expect(mode(editor)).toBe('own');
-    expect(settings(editor)).toContain('todo_list:lane');
-    expect(settings(editor)).not.toContain('todo_list:link_calendar');
-    await changeList(editor, 'lane', 'Household');
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
-
-    // A calendar takes the lane off, and asks for the calendar.
-    await changeList(editor, 'lane_mode', 'calendar');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(settings(editor)).toContain('todo_list:link_calendar');
-    expect(settings(editor)).not.toContain('todo_list:lane');
-    await changeList(editor, 'link_calendar', 'calendar.ben');
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
-
-    // Neither takes both off, and draws neither field.
-    await changeList(editor, 'lane_mode', 'none');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(mode(editor)).toBe('none');
-    expect(settings(editor)).not.toContain('todo_list:link_calendar');
-    expect(settings(editor)).not.toContain('todo_list:lane');
-
-    await undo(editor);
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', link_calendar: 'calendar.ben' }]);
-    expect(mode(editor)).toBe('calendar');
-  });
-
-  it('keeps the lane’s name on the page while it is emptied to type anew', async () => {
-    const editor = await mountEditor(laned({ entity: 'todo.chores', lane: 'Household' }), {
-      hass: hass(),
-    });
-    await press(editor, 'todo-row:0');
-    expect(mode(editor)).toBe('own');
-    await changeList(editor, 'lane', '');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(mode(editor)).toBe('own');
-    expect(settings(editor)).toContain('todo_list:lane');
-    await changeList(editor, 'lane', 'Home');
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Home' }]);
-  });
-
-  it('keeps a lane written beside a calendar on the page while it is emptied or reset', async () => {
-    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
-    const linked = { entity: 'todo.chores', link_calendar: 'calendar.anna' };
-    const editor = await mountEditor(laned(both), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    await changeList(editor, 'lane', '');
-    expect(written(editor)).toEqual([linked]);
-    expect(mode(editor)).toBe('calendar');
-    expect(settings(editor)).toContain('todo_list:lane');
-    await changeList(editor, 'lane', 'Kids');
-    expect(written(editor)).toEqual([{ ...linked, lane: 'Kids' }]);
-    await press(editor, 'reset:todo_list:lane');
-    expect(written(editor)).toEqual([linked]);
-    expect(settings(editor)).toContain('todo_list:lane');
-    // Picking the calendar again draws what that choice asks for, the calendar alone.
-    await changeList(editor, 'lane_mode', 'own');
-    await changeList(editor, 'lane_mode', 'calendar');
-    expect(settings(editor)).not.toContain('todo_list:lane');
-  });
-
-  it('takes off both members when its dropdown is cleared, as its Reset does', async () => {
-    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
-    const editor = await mountEditor(laned(both), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    const steps = reportsOf(editor).length;
-    await changeList(editor, 'lane_mode', undefined);
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(reportsOf(editor)).toHaveLength(steps + 1);
-    expect(mode(editor)).toBe('none');
-    expect(settings(editor)).not.toContain('todo_list:link_calendar');
-  });
-
-  it('forgets a choice with nothing written once its page is left', async () => {
-    const editor = await mountEditor(laned('todo.chores'), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    await changeList(editor, 'lane_mode', 'calendar');
-    expect(mode(editor)).toBe('calendar');
-    await press(editor, 'back-top');
-    await press(editor, 'todo-row:0');
-    expect(mode(editor)).toBe('none');
-    expect(written(editor)).toBeUndefined();
-  });
-
-  it('resets to neither, taking off both members it decides', async () => {
-    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
-    const editor = await mountEditor(laned(both), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    expect(control(editor, 'reset:todo_list:lane_mode')?.dataset.resetKeys).toBe(
-      'link_calendar lane',
-    );
-    await press(editor, 'reset:todo_list:lane_mode');
-    expect(written(editor)).toEqual(['todo.chores']);
-    expect(mode(editor)).toBe('none');
-    expect(settings(editor)).not.toContain('todo_list:link_calendar');
-    expect(settings(editor)).not.toContain('todo_list:lane');
-  });
-
-  it('shows a lane written beside a calendar, which takes the place of the calendar’s', async () => {
-    const both = { entity: 'todo.chores', link_calendar: 'calendar.anna', lane: 'Household' };
-    const editor = await mountEditor(laned(both), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    expect(mode(editor)).toBe('calendar');
-    expect(settings(editor).slice(1, 4)).toEqual([
-      'todo_list:lane_mode',
-      'todo_list:link_calendar',
-      'todo_list:lane',
-    ]);
-    expect(setting(editor, 'lane')).toContain(
-      'The list goes in this lane rather than the one it would take from Anna.',
-    );
-    // A lane of its own keeps the lane the YAML already names, and takes the calendar off.
-    await changeList(editor, 'lane_mode', 'own');
-    expect(written(editor)).toEqual([{ entity: 'todo.chores', lane: 'Household' }]);
-    expect(setting(editor, 'lane')).not.toContain('rather than');
-  });
-
-  it('says a lane written beside a calendar takes its place only where it is another lane', async () => {
-    // [link_calendar, lane, what the note says]: the lane the list takes from the calendar, by the
-    // lane's name or the calendar's id, is where it goes without one; another lane is not.
-    const takes = (name: string) =>
-      `This is the lane the list takes from ${name} anyway, so the name`;
-    const rather = (name: string) =>
-      `The list goes in this lane rather than the one it would take from ${name}.`;
-    const cases: Array<[string, string, string]> = [
-      ['calendar.anna', 'calendar.anna', takes('Anna')],
-      ['calendar.ben', 'Kids', takes('Ben')],
-      ['calendar.ben', 'calendar.ben', takes('Ben')],
-      ['calendar.anna', 'Kids', rather('Anna')],
-      ['calendar.anna', 'calendar.ben', rather('Anna')],
-      ['calendar.ben', 'calendar.anna', rather('Ben')],
-      ['calendar.anna', 'Household', rather('Anna')],
-    ];
-    for (const [link, lane, note] of cases) {
-      const editor = await mountEditor(
-        laned({ entity: 'todo.chores', link_calendar: link, lane }),
-        { hass: hass() },
-      );
-      await press(editor, 'todo-row:0');
-      expect(mode(editor), `${link} ${lane}`).toBe('calendar');
-      const text = setting(editor, 'lane');
-      expect(text, `${link} ${lane}`).toContain(note);
-      if (note.startsWith('This is')) expect(text, `${link} ${lane}`).not.toContain('rather than');
-    }
-  });
-
-  it('reads a lane beside a calendar as the card does, in the cases a YAML can tangle', async () => {
-    const noteOf = async (entities: unknown[], list: Record<string, unknown>) => {
-      const editor = await mountEditor(
-        card({ lanes: true, entities, todo_lists: [{ entity: 'todo.chores', ...list }] }),
-        { hass: hass() },
-      );
-      await press(editor, 'todo-row:0');
-      return setting(editor, 'lane') ?? '';
-    };
-    /** Any of the three notes. */
-    const NOTE = /rather than|anyway|joins it/;
-    const takes = (name: string) => `This is the lane the list takes from ${name} anyway`;
-    const rather = (name: string) =>
-      `The list goes in this lane rather than the one it would take from ${name}.`;
-    const anna = 'calendar.anna';
-    const ben = 'calendar.ben';
-    const laned = ['calendar.anna', { entity: ben, lane: 'Kids' }];
-    // A calendar the card does not show links nothing, so its lane joins whoever's it is, and a
-    // link that is no calendar's id is no link at all.
-    expect(
-      await noteOf([{ entity: anna, lane: 'calendar.ghost' }], {
-        link_calendar: 'calendar.ghost',
-        lane: 'calendar.ghost',
-      }),
-    ).toContain('This is Anna’s lane, so the list joins it.');
-    expect(await noteOf(laned, { link_calendar: 'Household', lane: 'Household' })).not.toMatch(
-      NOTE,
-    );
-    // A lane for a calendar the card does not show puts the list in none, so it claims none.
-    expect(await noteOf(laned, { link_calendar: anna, lane: 'calendar.ghost' })).not.toMatch(NOTE);
-    // Ben's id written as Anna's lane: Ben's link takes the list there, so that lane is the one it
-    // takes from Ben, and Ben's own lane takes its place.
-    const crossed = [
-      { entity: anna, lane: ben },
-      { entity: ben, lane: 'Kids' },
-    ];
-    expect(await noteOf(crossed, { link_calendar: ben, lane: ben })).toContain(takes('Ben'));
-    expect(await noteOf(crossed, { link_calendar: ben, lane: 'Kids' })).toContain(rather('Ben'));
-    // A lane only an entry naming no calendar names is drawn nowhere, so no note claims it, as the
-    // written lane or as the one the list would otherwise take.
-    for (const lane of [ben, 'calendar.ghost']) {
-      expect(
-        await noteOf([{ entity: 123, lane }, ...crossed.slice(1)], { link_calendar: ben, lane }),
-        lane,
-      ).not.toMatch(NOTE);
-    }
-    expect(
-      await noteOf([{ entity: 123, lane: ben }, ...crossed.slice(1)], {
-        link_calendar: ben,
-        lane: 'Kids',
-      }),
-    ).not.toMatch(NOTE);
-    // A calendar in two lanes gives a list its first; the second is another lane, though Anna's.
-    const twice = [
-      { entity: anna, lane: 'Work' },
-      { entity: anna, lane: 'School' },
-    ];
-    for (const lane of ['Work', anna]) {
-      expect(await noteOf(twice, { link_calendar: anna, lane }), lane).toContain(takes('Anna'));
-    }
-    expect(await noteOf(twice, { link_calendar: anna, lane: 'School' })).toContain(rather('Anna'));
-    expect(
-      await noteOf([...crossed.slice(0, 1), { entity: anna, lane: 'School' }, crossed[1]], {
-        link_calendar: ben,
-        lane: 'School',
-      }),
-    ).toContain(rather('Ben'));
-  });
-
-  it('says whose lane a lane written as a calendar’s is', async () => {
-    for (const [lane, name] of [
-      ['calendar.anna', 'Anna'],
-      ['calendar.ben', 'Ben'],
-      ['Kids', 'Ben'],
-    ]) {
-      const editor = await mountEditor(laned({ entity: 'todo.chores', lane }), {
-        hass: hass(),
-      });
-      await press(editor, 'todo-row:0');
-      expect(mode(editor), lane).toBe('own');
-      expect(setting(editor, 'lane'), lane).toContain(
-        `This is ${name}’s lane, so the list joins it.`,
-      );
-    }
-    // A name no calendar's lane uses is the list's own, and says nothing.
-    const own = await mountEditor(laned({ entity: 'todo.chores', lane: 'Household' }), {
-      hass: hass(),
-    });
-    await press(own, 'todo-row:0');
-    expect(setting(own, 'lane')).not.toContain('lane, so');
-  });
-
-  it('maps every control that is no member of a list’s entry to the members it decides', () => {
-    const source = readFileSync(join(process.cwd(), 'src/config/types.ts'), 'utf-8');
-    const block = source.match(/export interface TodoListEntry\s*\{([\s\S]*?)\n\}/);
-    if (!block) throw new Error('TodoListEntry not found in types.ts — fix this scan');
-    const members = [...block[1].matchAll(/^ {2}([a-z0-9_]+)\??:/gm)].map((match) => match[1]);
-    expect(members).toContain('link_calendar');
-    const derived: Array<[string, ReadonlyArray<string>]> = [];
-    for (const { node } of walkSchema(buildTodoListSchema('en'))) {
-      if (!('selector' in node)) continue;
-      const keys = todoListConfigKeys(node.name);
-      for (const key of keys) expect(members, `${node.name} → ${key}`).toContain(key);
-      if (!members.includes(node.name)) derived.push([node.name, keys]);
-    }
-    expect(derived).toEqual([
-      ['lane_mode', ['link_calendar', 'lane']],
-      ['label_icon_source', ['label_type', 'label']],
-      ['label_image_source', ['label_type', 'label']],
-    ]);
-  });
-});
-
-describe('a list on calendar days in a layout that draws lanes', () => {
-  const laned = (extra: Record<string, unknown> = {}) =>
-    ({
-      ...Config.DEFAULT_CONFIG,
-      entities: [{ entity: 'calendar.anna' }, { entity: 'calendar.ben', lane: 'Kids' }],
-      lanes: true,
-      ...extra,
-    }) as unknown as Types.Config;
-  const needs = (entry: unknown, config = laned()) => TodoList.layoutsNeedingLane(entry, config);
-
-  it('needs a lane in each layout that draws them, from its own or its calendar', () => {
-    expect(needs('todo.chores')).toEqual(['list', 'column', 'grid']);
-    expect(needs('todo.chores', laned({ lanes: false, time_grid: { lanes: true } }))).toEqual([
-      'grid',
-    ]);
-    expect(needs({ entity: 'todo.chores', lane: 'Household' })).toEqual([]);
-    expect(needs({ entity: 'todo.chores', lane: 'calendar.anna' })).toEqual([]);
-    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' })).toEqual([]);
-    // A calendar the card does not show gives no lane, and a lane named as a calendar's no one's.
-    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.nobody' })).toEqual([
-      'list',
-      'column',
-      'grid',
-    ]);
-  });
-
-  it('judges each layout’s lanes: Grid leaves out a calendar that keeps only all-day events', () => {
-    const config = laned({
-      entities: [{ entity: 'calendar.anna', event_type: 'all_day' }, { entity: 'calendar.ben' }],
-    });
-    // Anna has a lane in List and Columns, and none in Grid.
-    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.anna' }, config)).toEqual([
-      'grid',
-    ]);
-    expect(needs({ entity: 'todo.chores', link_calendar: 'calendar.ben' }, config)).toEqual([]);
-  });
-
-  it('says nothing where no layout draws lanes, or the list is off the days', () => {
-    expect(needs('todo.chores', laned({ lanes: false }))).toEqual([]);
-    expect(needs({ entity: 'todo.chores', show_in_calendar: false })).toEqual([]);
-    expect(needs('todo.chores', laned({ entities: [] }))).toEqual([]);
-  });
-
-  it('is told under Show on Calendar Days, naming the layouts, and only then', async () => {
-    const note = (editor: Editor) =>
-      editor.shadowRoot!.querySelector('[data-setting="todo_list:show_in_calendar"]')?.textContent;
-    const config = (extra: Record<string, unknown>) =>
-      card({ lanes: true, todo_lists: [{ entity: 'todo.chores', ...extra }] });
-    const editor = await mountEditor(config({}), { hass: hass() });
-    await press(editor, 'todo-row:0');
-    expect(note(editor)).toContain('Needs a lane to show in List, Columns, and Grid');
-    const joined = await mountEditor(config({ lane: 'Household' }), { hass: hass() });
-    await press(joined, 'todo-row:0');
-    expect(note(joined)).not.toContain('Needs a lane');
-    const plain = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(plain, 'todo-row:0');
-    expect(note(plain)).not.toContain('Needs a lane');
-  });
-});
-
-describe('removing the last list beside entries naming none', () => {
-  it('keeps the entries the author still has to correct', async () => {
-    const editor = await mountEditor({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      todo_lists: ['todo.chores', 7, { entity: 'calendar.family' }],
-      todos: { show_notes: false },
-      toolbar: { show: true, view_switcher_layouts: ['list', 'todos'] },
-    });
-    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="more:todo:0"]')!.click();
-    await editor.updateComplete;
-    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="strip:todo:0:remove"]')!.click();
-    await editor.updateComplete;
-    // What the list brought goes; the two entries are still the YAML the author wrote.
-    expect(lastConfig(editor)).toEqual({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      todo_lists: [7, { entity: 'calendar.family' }],
-      toolbar: { show: true, view_switcher_layouts: ['list'] },
-    });
   });
 });

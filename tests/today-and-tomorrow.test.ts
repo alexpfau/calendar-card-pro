@@ -29,8 +29,10 @@ import {
   type StoryHass,
   dropFromBlocks,
   dropOption,
+  facesOf,
   mountStory,
   readStoryCard,
+  setOnProfiles,
   shadow,
   storyGuide,
   styleValue,
@@ -212,7 +214,9 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
 
   it('reads the card off the page, with the options the page teaches', () => {
     // The denominator: five calendars, Ben's face on his own and on his work calendar.
-    expect(BLOCKS.map((b) => [b.entity, b.label ?? null, b.accent_color])).toEqual([
+    // Each face is its profile's avatar, each color its profile's (backlog item 821).
+    const faces = facesOf(CARD);
+    expect(BLOCKS.map((b) => [b.entity, faces[String(b.entity)], b.accent_color])).toEqual([
       ['calendar.anna', 'person.anna', '#ff6c92'],
       ['calendar.ben', 'person.ben', '#03a9f4'],
       ['calendar.leo', 'person.leo', '#66bb6a'],
@@ -373,9 +377,9 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
       '/api/image/Ben.jpg',
     ]);
 
-    // Control: the work calendar's label taken off, and its event has no face.
+    // Control: the work profile's avatar set to none, and its event has no face.
     const faceless = await mountStory(
-      dropFromBlocks(CARD, 'label', (b) => b.entity === 'calendar.work'),
+      setOnProfiles(CARD, 'avatar', 'none', (p) => p.id === 'work'),
       DAYS,
     );
     expect(block(faceless, 'Design review').faces).toEqual([]);
@@ -460,24 +464,24 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
   });
 
   it('gives each person a slice of the day in the tablet variation, Ben and his work in one', () => {
-    // "Add `lanes: true` to the card's `time_grid:` block, and give Ben's two calendars the same
-    // `lane`": a fragment laid over the card, Ben's two calendars in one slice.
+    // "Add `lanes: true` to the card's `time_grid:` block, and give Ben's profile and the work
+    // profile the same `lane`": a fragment laid over the card, Ben's two calendars in one slice.
     const page = readFileSync(storyGuide('today-and-tomorrow'), 'utf8');
     const section = page.split('## 👥 A Slice per Person on a Tablet')[1];
     expect(section, 'the variation moved').toBeDefined();
     const fragment = parse(/^```yaml\n([\s\S]*?)^```$/m.exec(section as string)![1]) as {
       time_grid: Record<string, unknown>;
-      entities: Array<Record<string, unknown>>;
+      profiles: Array<Record<string, unknown>>;
     };
     expect(fragment.time_grid).toEqual({ lanes: true });
-    const lanes = Object.fromEntries(fragment.entities.map((e) => [e.entity, e.lane]));
-    expect(lanes).toEqual({ 'calendar.ben': 'Ben', 'calendar.work': 'Ben' });
-    // Each block in the fragment is the card's own, with its lane added and nothing else changed.
-    for (const block of fragment.entities) {
-      const own = BLOCKS.find((b) => b.entity === block.entity);
-      const rest = { ...block };
+    const lanes = Object.fromEntries(fragment.profiles.map((p) => [p.id, p.lane]));
+    expect(lanes).toEqual({ ben: 'Ben', work: 'Ben' });
+    // Each profile in the fragment is the card's own, with its lane added and nothing else changed.
+    const own = CARD.profiles as Array<Record<string, unknown>>;
+    for (const profile of fragment.profiles) {
+      const rest = { ...profile };
       delete rest.lane;
-      expect(rest).toEqual(own);
+      expect(rest).toEqual(own.find((each) => each.id === profile.id));
     }
   });
 });

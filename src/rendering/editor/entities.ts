@@ -108,6 +108,9 @@ export function isCalendarOption(key: string): boolean {
  */
 const NON_TRANSFERABLE_KEYS: ReadonlySet<string> = new Set([
   'entity',
+  // The profile an entry is under, in the editor's working form (`profiles.ts` › `OWNER`): a
+  // paste never moves the calendar to another profile, which would change who sees it.
+  '_ownerId',
   ...Object.keys(CALENDAR_OPTIONS),
 ]);
 
@@ -524,6 +527,7 @@ export function toEntityFormData(
   const config = asEntityConfig(entry) as unknown as Record<string, unknown>;
   const data: Record<string, unknown> = {
     ...config,
+    ...(Array.isArray(config.label) && { label: config.label.map(tagPartToLine) }),
     [LABEL_TYPE]: labelTypeOf(entry),
     [ACCENT_COLOR_MODE]: accentColorModeOf(config.accent_color),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(config.label),
@@ -823,7 +827,54 @@ export function fromEntityFormData(
     if (held !== undefined) entry.label_type = held;
   }
 
+  // A tag part is written as the object the card reads (A8), from the line its form shows. A line
+  // the edit left as it was keeps its part as written, so a text part that reads `[Work]` stays
+  // text through an unrelated edit.
+  if (Array.isArray(entry.label)) {
+    const before = asEntityConfig(previous).label;
+    // Each line the edit left as it was keeps its part as written, matched by what it reads, so a
+    // text part reading `[Work]` stays text however the lines around it move.
+    const unused = (Array.isArray(before) ? before : []).map((part) => ({
+      part,
+      line: tagPartToLine(part),
+    }));
+    entry.label = entry.label.map((line) => {
+      const at = unused.findIndex((each) => deepEqual(each.line, line));
+      if (at < 0) return tagPartFromLine(line);
+      const [{ part }] = unused.splice(at, 1);
+      return structuredClone(part);
+    });
+  }
+
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
+}
+
+/** How Several Parts shows a tag part on its line: the tag's words in square brackets. */
+const TAG_LINE = /^\[(.+)\]$/;
+
+/**
+ * A label part as Several Parts shows it on a line: a tag part (`{ tag: Work }`) as `[Work]`,
+ * any other part as written.
+ *
+ * @param part - A part as written
+ * @returns The line
+ */
+export function tagPartToLine(part: unknown): unknown {
+  if (part === null || typeof part !== 'object' || Array.isArray(part)) return part;
+  const tag = (part as { tag?: unknown }).tag;
+  return typeof tag === 'string' ? `[${tag}]` : part;
+}
+
+/**
+ * A line of Several Parts as the part it writes: `[Work]` a tag part (A8), any other as typed.
+ *
+ * @param line - The line
+ * @returns The part
+ */
+export function tagPartFromLine(line: unknown): unknown {
+  if (typeof line !== 'string') return line;
+  const match = TAG_LINE.exec(line.trim());
+  return match === null ? line : { tag: match[1].trim() };
 }
 
 /** The members a label stores, on a calendar's entry and a to-do list's alike. */
@@ -1120,7 +1171,7 @@ export function pasteSettings(
   const entityId = entityIdOf(entities[index]);
   const target = asEntityConfig(entities[index]) as unknown as Record<string, unknown>;
   const own = Object.fromEntries(
-    Object.keys(CALENDAR_OPTIONS)
+    [...Object.keys(CALENDAR_OPTIONS), '_ownerId']
       .filter((key) => target[key] !== undefined)
       .map((key) => [key, target[key]]),
   );

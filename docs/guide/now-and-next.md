@@ -14,7 +14,6 @@ Replace the `calendar.*` ids with your own calendars and the `person.*` labels w
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 days_to_show: 2
 filter_duplicates: true
 duplicate_accent_color: '#ffb74d'
@@ -32,20 +31,30 @@ event_tap_action:
   action: none
 event_hold_action:
   action: details
-entities:
-  - entity: calendar.anna
-    label: person.anna
-    accent_color: '#ff6c92'
-  - entity: calendar.ben
-    label: person.ben
-    accent_color: '#03a9f4'
-  - entity: calendar.leo
-    label: person.leo
-    accent_color: '#66bb6a'
-  - entity: calendar.family
-    accent_color: '#ffb74d'
 list:
   compact_events_to_show: 4
+config_version: 7
+profiles:
+  - id: anna
+    color: '#ff6c92'
+    avatar: person.anna
+    calendars:
+      - calendar.anna
+  - id: ben
+    color: '#03a9f4'
+    avatar: person.ben
+    calendars:
+      - calendar.ben
+  - id: leo
+    color: '#66bb6a'
+    avatar: person.leo
+    calendars:
+      - calendar.leo
+  - id: family
+    color: '#ffb74d'
+    calendars:
+      - entity: calendar.family
+        show_avatar: false
 ```
 
 ::: tip Tap the Card to See the Rest

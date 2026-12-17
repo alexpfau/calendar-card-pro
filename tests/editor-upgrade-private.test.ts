@@ -3,12 +3,19 @@
  * `show_location: false` or `show_description: false` says; only `private: true` keeps them out.
  * The upgrade on opening names each calendar that hides either, and offers to make it private.
  *
- * A card the v5 editor saved (`config_version: 5`) is told too: version 6 exists for that, and its
- * upgrade stamps 6 and moves nothing else, so the notice comes once.
+ * A card the v5 editor saved (`config_version: 5`) is told too. Since version 7 the editor opens
+ * every older card upgraded in memory and writes nothing until the first change, which writes
+ * version 7 with its calendars under profiles (DESIGN §8), so the notice comes once.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { changeField, lastConfig, mountEditor, reportsOf } from './helpers/editor-host';
+import {
+  changeField,
+  lastConfig,
+  mountEditor,
+  reportsOf,
+  storedEntries,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
@@ -52,7 +59,7 @@ describe('the upgrade names calendars whose details now show a hidden field', ()
     receipt(editor)!.querySelector<HTMLButtonElement>('[data-upgrade-private] button')!.click();
     await editor.updateComplete;
 
-    expect((lastConfig(editor)!.entities as unknown[])[0]).toEqual({
+    expect(storedEntries(lastConfig(editor))[0]).toEqual({
       entity: 'calendar.anna',
       name: 'Anna',
       show_location: false,
@@ -62,7 +69,9 @@ describe('the upgrade names calendars whose details now show a hidden field', ()
     expect(lines(editor)[0]).toMatch(/^Ben /);
     receipt(editor)!.querySelector<HTMLButtonElement>('[data-focus="status-undo"]')!.click();
     await editor.updateComplete;
-    expect((lastConfig(editor)!.entities as unknown[])[0]).toEqual(HIDING[0]);
+    // Back where the card opened: the YAML exactly as it was, not its upgrade.
+    expect(lastConfig(editor)).toMatchObject({ entities: HIDING });
+    expect(lastConfig(editor)).not.toHaveProperty('profiles');
   });
 
   it('joins the receipt of an upgrade that writes', async () => {
@@ -114,27 +123,44 @@ describe('a card the v5 editor saved', () => {
     compact_events_to_show: 4,
   };
 
-  it('is named and stamped 6 as it opens, with nothing else moved', async () => {
+  it('is named and stamped 7 as it opens, with nothing else moved', async () => {
     const editor = await mountEditor(V5);
 
-    expect(Config.CURRENT_CONFIG_VERSION).toBe(6);
-    expect(reportsOf(editor)).toEqual([{ ...V5, config_version: 6 }]);
+    expect(Config.CURRENT_CONFIG_VERSION).toBe(7);
+    // Told once, so stamped as it opens: the upgrade, which nests its calendars under profiles.
+    const reports = reportsOf(editor);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      config_version: 7,
+      event_font_size: '18px',
+      compact_events_to_show: 4,
+    });
+    expect(reports[0]).not.toHaveProperty('entities');
+    expect(storedEntries(reports[0])).toHaveLength(HIDING.length);
     expect(text(receipt(editor)!.querySelector('.status-text'))).toBe('Event details changed.');
     expect(lines(editor)).toHaveLength(2);
     // The stamp alone is no change of the user's to undo.
     expect(receipt(editor)!.querySelector('[data-focus="status-undo"]')).toBeNull();
   });
 
-  it('makes a calendar private on the stamped card, and Undo keeps the stamp', async () => {
+  it('makes a calendar private on the upgraded card, and Undo keeps the upgrade', async () => {
     const editor = await mountEditor(V5);
     receipt(editor)!.querySelector<HTMLButtonElement>('[data-upgrade-private] button')!.click();
     await editor.updateComplete;
-    expect(lastConfig(editor)).toMatchObject({ config_version: 6, event_font_size: '18px' });
-    expect((lastConfig(editor)!.entities as Record<string, unknown>[])[0].private).toBe(true);
+    const upgraded = {
+      config_version: 7,
+      event_font_size: '18px',
+      compact_events_to_show: 4,
+    };
+    expect(lastConfig(editor)).toMatchObject(upgraded);
+    expect(lastConfig(editor)).not.toHaveProperty('entities');
+    expect((storedEntries(lastConfig(editor))[0] as Record<string, unknown>).private).toBe(true);
 
     receipt(editor)!.querySelector<HTMLButtonElement>('[data-focus="status-undo"]')!.click();
     await editor.updateComplete;
-    expect(lastConfig(editor)).toEqual({ ...V5, config_version: 6 });
+    expect(lastConfig(editor)).toMatchObject(upgraded);
+    expect(lastConfig(editor)).not.toHaveProperty('entities');
+    expect(storedEntries(lastConfig(editor))).toEqual(HIDING);
   });
 
   it('opens quietly where no calendar hides a field, and the first change stamps it', async () => {
@@ -144,6 +170,13 @@ describe('a card the v5 editor saved', () => {
     expect(reportsOf(editor)).toEqual([]);
 
     await changeField(editor, 'card:title', 'Family');
-    expect(lastConfig(editor)).toEqual({ ...quiet, config_version: 6, title: 'Family' });
+    expect(lastConfig(editor)).toEqual({
+      config_version: 7,
+      event_font_size: '18px',
+      compact_events_to_show: 4,
+      title: 'Family',
+      // The upgrade keeps titles as they drew: no avatar before them yet.
+      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }],
+    });
   });
 });

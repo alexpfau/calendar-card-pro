@@ -43,8 +43,30 @@ interface ExpandableCard extends HTMLElement {
   handleAction(action: Types.ActionConfig): void;
 }
 
+/** The card's one calendar, under a profile of its own, as a current card writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
+/**
+ * {@link PROFILES} as the profile upgrade writes the one calendar of a card from before profiles:
+ * it drew no avatar there, so it is told not to draw one.
+ */
+const UPGRADED_PROFILES = [
+  { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+];
+
+/** A configuration version newer than the editor's. */
+const FUTURE = Config.CURRENT_CONFIG_VERSION + 1;
+
+/**
+ * Mounts the editor over a card with one calendar: the profiles `config` writes, else the flat
+ * `entities` a card from before profiles holds.
+ *
+ * @param config - The configuration
+ * @returns The editor and what it reported
+ */
 async function mount(config: Record<string, unknown>) {
-  const editor = await mountEditor({ entities: ['calendar.anna'], ...config });
+  const calendars = 'profiles' in config ? {} : { entities: ['calendar.anna'] };
+  const editor = await mountEditor({ ...calendars, ...config });
   // A closed panel mounts no form: open every panel, as these tests read forms across the editor.
   await openPanels(editor);
   // What it reported since it was created: an upgrade on opening is the first.
@@ -102,7 +124,7 @@ describe('ambiguous legacy configurations', () => {
     expect(reports).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: UPGRADED_PROFILES,
         view: 'list',
         list: { event_font_size: '18px', show_past_events: false },
       },
@@ -182,7 +204,7 @@ describe('ambiguous legacy configurations', () => {
     expect(reports).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: UPGRADED_PROFILES,
         view: 'list',
         list: {
           show_past_events: false,
@@ -210,7 +232,7 @@ describe('ambiguous legacy configurations', () => {
     expect(reports).toHaveLength(2);
     expect(reports[1]).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: UPGRADED_PROFILES,
       title: 'Migrated',
       list: {
         event_font_size: '18px',
@@ -227,7 +249,7 @@ describe('ambiguous legacy configurations', () => {
 
     expect(reports.slice(-1)[0]).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: UPGRADED_PROFILES,
       title: 'Shared',
       event_font_size: '18px',
     });
@@ -338,7 +360,7 @@ describe('automatic adoption paths', () => {
       expect(reports).toEqual([
         {
           config_version: Config.CURRENT_CONFIG_VERSION,
-          entities: ['calendar.anna'],
+          profiles: UPGRADED_PROFILES,
           view,
           title: 'Adopted',
           list: { today_indicator_position: 'left' },
@@ -357,7 +379,7 @@ describe('automatic adoption paths', () => {
     expect(reports).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: UPGRADED_PROFILES,
       },
     ]);
   });
@@ -374,7 +396,7 @@ describe('automatic adoption paths', () => {
 
     expect(reports.slice(-1)[0]).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: UPGRADED_PROFILES,
       view: 'column',
       title: 'Column',
       event_font_size: '18px',
@@ -424,13 +446,13 @@ describe('configuration version states', () => {
         config_version: Config.CURRENT_CONFIG_VERSION,
       });
 
-      editor.setConfig({ language, config_version: 7 });
+      editor.setConfig({ language, config_version: FUTURE });
       await editor.updateComplete;
       expect(blocker(editor)!.textContent).toContain(expected('config_migration.future_title'));
       expect(blocker(editor)!.textContent).toContain(
         expected('config_migration.future_message')
           .replace('{current}', String(Config.CURRENT_CONFIG_VERSION))
-          .replace('{version}', '7'),
+          .replace('{version}', String(FUTURE)),
       );
       expect(formsOf(editor)).toHaveLength(0);
 
@@ -443,11 +465,12 @@ describe('configuration version states', () => {
   );
 
   it.each([
-    { config_version: 7, list: { event_font_size: '18px' } },
+    { config_version: FUTURE, list: { event_font_size: '18px' } },
     { config_version: '5', list: { event_font_size: '18px' } },
   ])('rejects stale form events and reset clicks while blocked by %j', async (blockedConfig) => {
     const { editor, reports } = await mount({
       config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
       list: { event_font_size: '18px' },
     });
     const titleForm = formOf(editor, 'card:title')!;
@@ -473,7 +496,10 @@ describe('configuration version states', () => {
     const stub = Config.getStubConfig({ 'calendar.anna': { state: 'off' } });
     expect(stub.config_version).toBe(Config.CURRENT_CONFIG_VERSION);
 
-    const { editor } = await mount({ config_version: Config.CURRENT_CONFIG_VERSION });
+    const { editor } = await mount({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+    });
     expect(blocker(editor)).toBeNull();
     expect(formsOf(editor).length).toBeGreaterThan(0);
   });
@@ -485,17 +511,43 @@ describe('configuration version states', () => {
     expect(reports).toEqual([
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: UPGRADED_PROFILES,
         list: { event_font_size: '18px' },
       },
     ]);
   });
 
+  it('reads a version 6 card into profiles quietly, and stamps 7 on its first write', async () => {
+    const { editor, reports } = await mount({ config_version: 6, title: 'Family' });
+    // Nothing about the card changes, so nothing is written or offered to undo until an edit.
+    expect(blocker(editor)).toBeNull();
+    expect(receipt(editor)).toBeNull();
+    expect(reports).toEqual([]);
+    expect(editor.shadowRoot!.querySelector('[data-profiles-upgrade]')).not.toBeNull();
+
+    await changeField(editor, 'card:title', 'Family calendar');
+    expect(reports).toEqual([
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: UPGRADED_PROFILES,
+        title: 'Family calendar',
+      },
+    ]);
+  });
+
+  it('draws no upgrade line on a card already in profiles', async () => {
+    const { editor } = await mount({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+    });
+    expect(editor.shadowRoot!.querySelector('[data-profiles-upgrade]')).toBeNull();
+  });
+
   it('blocks a newer integer marker without rewriting it', async () => {
-    const { editor, reports } = await mount({ config_version: 7 });
+    const { editor, reports } = await mount({ config_version: FUTURE });
     expect(blocker(editor)!.textContent).toContain('Newer Configuration');
     expect(blocker(editor)!.textContent).toContain(
-      `This editor supports configuration version ${Config.CURRENT_CONFIG_VERSION}, but the card uses version 7.`,
+      `This editor supports configuration version ${Config.CURRENT_CONFIG_VERSION}, but the card uses version ${FUTURE}.`,
     );
     expect(formsOf(editor)).toHaveLength(0);
     expect(reports).toEqual([]);
@@ -584,6 +636,7 @@ describe('All Layouts follows shared values rather than List', () => {
       ];
       const { editor, reports } = await mount({
         config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: PROFILES,
         ...switches(enabled),
         list: switches(!enabled),
       });
@@ -610,7 +663,10 @@ describe('All Layouts follows shared values rather than List', () => {
   );
 
   it('preserves default-valued Shared intent after closing and reopening', async () => {
-    const { editor, reports } = await mount({ config_version: Config.CURRENT_CONFIG_VERSION });
+    const { editor, reports } = await mount({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
+    });
     await editLayout(editor, 'shared');
     const values = {
       'events:event_font_size': ['18px', '14px'],
@@ -663,11 +719,12 @@ describe('All Layouts follows shared values rather than List', () => {
     );
     const { editor, reports } = await mount({
       config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: PROFILES,
       ...authored,
     });
     await changeField(editor, 'card:title', 'Shared choices');
     expect(reports.slice(-1)[0]).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       config_version: Config.CURRENT_CONFIG_VERSION,
       title: 'Shared choices',
       ...authored,

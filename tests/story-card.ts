@@ -119,6 +119,24 @@ export function dropOption(config: Record<string, unknown>, path: string): Recor
 }
 
 /**
+ * A card's calendar blocks, as written: each profile's calendars (backlog item 821), a block written
+ * as a bare entity id made an object in place, or an older card's `entities`.
+ *
+ * @param card - The card, changed in place where a bare id becomes a block
+ * @returns The blocks
+ */
+function calendarBlocks(card: Record<string, unknown>): Array<Record<string, unknown>> {
+  if (!Array.isArray(card.profiles)) return (card.entities ?? []) as Array<Record<string, unknown>>;
+  return (card.profiles as Array<Record<string, unknown>>).flatMap((profile) => {
+    if (!Array.isArray(profile.calendars)) return [];
+    profile.calendars = (profile.calendars as unknown[]).map((child) =>
+      typeof child === 'string' ? { entity: child } : child,
+    );
+    return profile.calendars as Array<Record<string, unknown>>;
+  });
+}
+
+/**
  * The card with one per-calendar option taken off the blocks `pick` selects.
  *
  * @param config - The page's card
@@ -132,13 +150,61 @@ export function dropFromBlocks(
   pick: (block: Record<string, unknown>) => boolean = () => true,
 ): Record<string, unknown> {
   const copy = copyOf(config);
-  const blocks = (copy.entities as Array<Record<string, unknown>>).filter(pick);
+  const blocks = calendarBlocks(copy).filter(pick);
   expect(blocks.length, `no block selected to drop ${key} from`).toBeGreaterThan(0);
   for (const block of blocks) {
     expect(Object.keys(block), `a selected block does not set ${key}`).toContain(key);
     delete block[key];
   }
   return copy;
+}
+
+/**
+ * The card with an option set on the profiles `pick` selects, over a copy: `avatar: 'none'` is a
+ * card with no faces, since an unset avatar is Automatic, which draws initials.
+ *
+ * @param config - The page's card
+ * @param key - The option
+ * @param value - Its value
+ * @param pick - Which profiles; every one when omitted
+ * @returns The changed copy
+ */
+export function setOnProfiles(
+  config: Record<string, unknown>,
+  key: string,
+  value: unknown,
+  pick: (profile: Record<string, unknown>) => boolean = () => true,
+): Record<string, unknown> {
+  const copy = copyOf(config);
+  const profiles = ((copy.profiles ?? []) as Array<Record<string, unknown>>).filter(pick);
+  expect(profiles.length, `no profile selected to set ${key} on`).toBeGreaterThan(0);
+  for (const profile of profiles) profile[key] = value;
+  return copy;
+}
+
+/**
+ * The face each calendar's events lead with, as the card draws it (backlog item 821): the avatar
+ * of the profile holding the calendar, unless the calendar sets `show_avatar: false`; by its first
+ * block, `null` for none.
+ *
+ * @param config - The page's card
+ * @returns Each calendar's face, by entity id
+ */
+export function facesOf(config: Record<string, unknown>): Record<string, string | null> {
+  const faces: Record<string, string | null> = {};
+  for (const profile of (config.profiles ?? []) as Array<Record<string, unknown>>) {
+    for (const child of (profile.calendars ?? []) as unknown[]) {
+      const block = (typeof child === 'string' ? { entity: child } : child) as Record<
+        string,
+        unknown
+      >;
+      const entity = String(block.entity);
+      if (entity in faces) continue;
+      faces[entity] =
+        block.show_avatar === false || typeof profile.avatar !== 'string' ? null : profile.avatar;
+    }
+  }
+  return faces;
 }
 
 /**

@@ -14,7 +14,6 @@ Replace `calendar.house_log` with your log's calendar. The card is built for a c
 
 ```yaml
 type: custom:calendar-card-pro
-config_version: 6
 title: House Log
 start_date: today-29
 days_to_show: 30
@@ -23,11 +22,15 @@ past_event_opacity: 100
 show_countdown: true
 show_time: false
 time_position: title
-entities:
-  - entity: calendar.house_log
-    accent_color: '#8d6e63'
 list:
   event_order: latest_first
+config_version: 7
+profiles:
+  - id: house_log
+    color: '#8d6e63'
+    calendars:
+      - entity: calendar.house_log
+        show_avatar: false
 ```
 
 Each entry reads its title, then how long ago it was at the end of the title's line; a long title wraps. A tap opens the entry, where its title can be corrected or the entry deleted if the calendar's [integration allows it](/features/actions#what-each-integration-allows), as a Local Calendar does.
@@ -42,7 +45,7 @@ Each entry reads its title, then how long ago it was at the end of the title's l
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | List › Which Events             | `start_date: today-29`, `days_to_show: 30`, `show_past_events`, `list` › `event_order: latest_first` | The last 30 days up to today, entries that have ended included, the newest at the top                |
 | Event Appearance · Which Events | `show_countdown`, `show_time: false`, `time_position: title`, `past_event_opacity: 100`              | How long ago each entry was, beside its title rather than a clock time; every entry at full strength |
-| Calendars › Name & Look         | `accent_color`                                                                                       | The log's own color                                                                                  |
+| Calendars › Name & Look         | `color`                                                                                              | The log's own color                                                                                  |
 
 The visual editor offers `event_order` on List's **Which Events** page.
 
@@ -75,19 +78,22 @@ Listed once per job, the log keeps each job's newest entry and drops the older o
 ```yaml
 start_date: today-364
 days_to_show: 365
-entities:
-  - entity: calendar.house_log
-    allowlist: '^Plants watered'
-    compact_events_to_show: 1
-    accent_color: '#8d6e63'
-  - entity: calendar.house_log
-    allowlist: '^Lawn mowed'
-    compact_events_to_show: 1
-    accent_color: '#8d6e63'
-  - entity: calendar.house_log
-    allowlist: '^Smoke alarms tested'
-    compact_events_to_show: 1
-    accent_color: '#8d6e63'
+profiles:
+  - id: house_log
+    color: '#8d6e63'
+    calendars:
+      - entity: calendar.house_log
+        show_avatar: false
+        allowlist: '^Plants watered'
+        compact_events_to_show: 1
+      - entity: calendar.house_log
+        show_avatar: false
+        allowlist: '^Lawn mowed'
+        compact_events_to_show: 1
+      - entity: calendar.house_log
+        show_avatar: false
+        allowlist: '^Smoke alarms tested'
+        compact_events_to_show: 1
 ```
 
 Each `allowlist` matches the title its script writes, and `^` holds it to the start of the title, so the _Lawn mowed_ block never also claims a _Front lawn mowed_ entry. [`compact_events_to_show: 1`](/features/list-view#entity-level-vs-global-event-limits) counts per block, and newest first it keeps the latest entry. A job with no entry in the year has no row, so a missing row means not in the last year, not never.
@@ -107,9 +113,12 @@ title: Front Door
 start_date: today-6
 days_to_show: 7
 show_end_time: false
-entities:
-  - entity: calendar.front_door
-    accent_color: '#5c6bc0'
+profiles:
+  - id: front_door
+    color: '#5c6bc0'
+    calendars:
+      - entity: calendar.front_door
+        show_avatar: false
 ```
 
 The card covers the last seven days, and each entry reads its time and how long ago it was, such as _Person at the door 14:05 · 4 hours ago_. `show_end_time: false` keeps an entry to its start time even when an automation logs it with a length, such as a visit, as long as it ends the same day; the count then runs from its end.

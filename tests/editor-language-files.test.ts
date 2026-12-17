@@ -225,7 +225,9 @@ describe('the editor drawn in a language that loads', () => {
     const held = await mountEditor(CONFIG, { hass: fakeHass({ language: 'de' }) });
     const expected = held.shadowRoot!.innerHTML;
     held.remove();
-    expect(expected).toContain(GERMAN['panel.calendars'] ?? GERMAN[KEY]);
+    // The overview drawn in German: its Undo, one string the overview always draws.
+    expect(GERMAN['history.undo']).not.toBe(EDITOR_STRINGS['history.undo']);
+    expect(expected).toContain(`aria-label="${GERMAN['history.undo']}"`);
 
     forgetEditorLanguage('de');
     const file = deferred<unknown>();

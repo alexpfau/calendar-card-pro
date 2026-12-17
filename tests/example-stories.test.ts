@@ -22,7 +22,9 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
+import { migrate } from '../src/config/migrate';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
+import { flattenProfiles, readProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import {
   COLUMN_ONLY_KEYS,
@@ -34,7 +36,6 @@ import {
   reachableViews,
   viewBlockFor,
 } from '../src/config/view';
-import { normalizeIdentities } from '../src/rendering/editor/legacy-identities';
 import { ambiguousRootKeys } from '../src/rendering/editor/value';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
 import { hasOwn, isConfigBlock } from '../src/utils/helpers';
@@ -59,6 +60,7 @@ const ROOT_KEYS = new Set([
   'type',
   'config_version',
   'identities',
+  'profiles',
   'list',
   'column',
   'time_grid',
@@ -125,20 +127,32 @@ function problems(card: Card): string[] {
     }
   }
 
-  // An identity's key must survive `normalizeIdentities` unchanged, or the card never reads it.
-  if (Array.isArray(card.identities)) {
-    const read = normalizeIdentities(card.identities);
-    (card.identities as Array<Record<string, unknown>>).forEach((identity, i) => {
-      const kept = read.find((each) => each.id === identity?.id) as
+  // A profile's key must survive the card's reading (`config/profiles.ts` › `readProfiles`), or
+  // the card never reads it: one whose id the card does not keep is dropped whole. An older card's
+  // `identities` reach the card through the upgrade to profiles (`config/migrate.ts`), each an id
+  // the upgrade must keep, with its keys.
+  const check = (label: string, written: unknown, profiles: unknown) => {
+    if (!Array.isArray(written)) {
+      if (written !== undefined) out.push(`${label} must be a list`);
+      return;
+    }
+    const read = readProfiles(profiles).map(({ profile }) => profile);
+    written.forEach((each, i) => {
+      if (!isConfigBlock(each)) return void out.push(`${label}[${i}] is dropped`);
+      const kept = read.find((profile) => profile.id === each.id) as
         Record<string, unknown> | undefined;
-      if (!kept) out.push(`identities[${i}] is dropped`);
-      else
-        for (const [key, value] of Object.entries(identity)) {
-          if (kept[key] !== value) out.push(`identities[${i}].${key} is dropped`);
-        }
+      if (kept === undefined) return void out.push(`${label}[${i}] is dropped`);
+      for (const key of Object.keys(each)) {
+        // A profile's id and an identity's kind name it, and its children are read below.
+        if (['id', 'kind', 'calendars', 'todo_lists'].includes(key)) continue;
+        if (kept[key] === undefined) out.push(`${label}[${i}].${key} is dropped`);
+      }
     });
-  } else if (hasOwn(card, 'identities')) {
-    out.push('identities must be a list');
+  };
+  check('profiles', card.profiles, card.profiles);
+  if (hasOwn(card, 'identities')) {
+    const upgraded = migrate(card).config as Record<string, unknown>;
+    check('identities', card.identities, upgraded.profiles);
   }
 
   // A per-calendar key must survive `normalizeEntities` unchanged, or it never reaches anything.
@@ -153,6 +167,26 @@ function problems(card: Card): string[] {
         out.push(`entities[${i}].${key} is dropped`);
       }
     }
+  });
+  // So must a profile's calendar's, written in the profile shape: its own color as `color`, its
+  // events' as `event_color` (`config/migrate.ts`).
+  const SPELLED: Record<string, string> = { color: 'accent_color', event_color: 'color' };
+  (Array.isArray(card.profiles) ? card.profiles : []).forEach((profile, p) => {
+    const children = isConfigBlock(profile) ? profile.calendars : undefined;
+    (Array.isArray(children) ? children : []).forEach((child, c) => {
+      if (!isConfigBlock(child)) return;
+      const entry = Object.fromEntries(
+        Object.entries(child).map(([key, value]) => [SPELLED[key] ?? key, value]),
+      );
+      const [read] = normalizeEntities([entry] as unknown as Parameters<
+        typeof normalizeEntities
+      >[0]) as unknown as Array<Record<string, unknown>>;
+      for (const [key, value] of Object.entries(child)) {
+        if ((read as Record<string, unknown>)[SPELLED[key] ?? key] !== value) {
+          out.push(`profiles[${p}].calendars[${c}].${key} is dropped`);
+        }
+      }
+    });
   });
 
   // Without a layered `config_version` a root key that a view defaults differently makes the
@@ -204,11 +238,18 @@ describe('the Example Stories cards', () => {
         { id: 'anna', kind: 'person', name: 'Anna', hue: 'red' },
         { id: 'Ben', kind: 'person' },
       ],
+      profiles: [
+        { id: 'leo', name: 'Leo', tint: 'red', calendars: [{ entity: 'calendar.a', hue: 'red' }] },
+        { id: 'Mia', name: 'Mia', calendars: ['calendar.a'] },
+      ],
     });
     expect(planted.sort()).toEqual(
       [
         'identities[0].hue is dropped',
         'identities[1] is dropped',
+        'profiles[0].tint is dropped',
+        'profiles[0].calendars[0].hue is dropped',
+        'profiles[1] is dropped',
         'deprecated max_events_to_show',
         'unknown tint',
         'unknown toolbar.labels',
@@ -299,7 +340,11 @@ describe('the Example Stories cards', () => {
       const { config, entities } = readGuideCard(page);
       // The denominator: a page read as nothing would pass every rule below.
       expect(config.type).toBe('custom:calendar-card-pro');
-      expect(entities.length + normalizeTodoLists(config.todo_lists).length).toBeGreaterThan(0);
+      // A card of profiles holds its lists under them, read as the card reads them.
+      const lists = Array.isArray(config.profiles)
+        ? flattenProfiles(config.profiles).todo_lists
+        : normalizeTodoLists(config.todo_lists);
+      expect(entities.length + lists.length).toBeGreaterThan(0);
       // The current version, or the editor upgrades the card the reader has just pasted.
       expect(config.config_version).toBe(CURRENT_CONFIG_VERSION);
       expect(problems(config)).toEqual([]);

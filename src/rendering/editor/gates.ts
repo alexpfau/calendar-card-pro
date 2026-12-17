@@ -606,6 +606,7 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     requires: [],
     anyOf: [
       [oneOf('calendar:label_type', 'text')],
+      [oneOf('calendar:label_type', 'tag')],
       [oneOf('calendar:label_type', 'icon'), oneOf('calendar:label_icon_source', 'custom')],
       [oneOf('calendar:label_type', 'image')],
       [oneOf('calendar:label_type', 'parts')],

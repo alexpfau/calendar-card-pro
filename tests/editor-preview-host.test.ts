@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeHass, goEntry, keysOf } from './helpers/editor-host';
+import { fakeHass, goEntry, keysOf, storedEntries } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
@@ -31,7 +31,12 @@ const OPENING: Raw = {
   type: 'custom:calendar-card-pro-dev',
   config_version: Config.CURRENT_CONFIG_VERSION,
   title: 'Our Week',
-  entities: ['calendar.anna', { entity: 'calendar.ben', accent_color: '#123456' }],
+  // In the profile shape, so the card opens as written and nothing an upgrade writes stands
+  // between what Home Assistant holds and what the card draws.
+  profiles: [
+    { id: 'anna', calendars: ['calendar.anna'] },
+    { id: 'ben', calendars: [{ entity: 'calendar.ben', color: '#123456' }] },
+  ],
 };
 
 const STATES = {
@@ -211,7 +216,8 @@ async function split(dialog: Dialog): Promise<void> {
   await press(dialog.editor, '[data-focus="split-next"]');
 }
 
-const entityCount = (config: Raw): number => (config.entities as unknown[]).length;
+/** The calendar entries a configuration holds, across its profiles. */
+const entityCount = (config: Raw): number => storedEntries(config).length;
 
 const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
 

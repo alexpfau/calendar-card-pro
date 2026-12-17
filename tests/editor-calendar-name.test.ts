@@ -321,12 +321,14 @@ describe('searching the editor for a calendar by its name', () => {
       { entity: ANNA, event_type: 'all_day', name: 'Anna at work' },
       BEN,
     ];
-    // Everything a list card's editor draws, which withholds the time grid's own controls, the
-    // lane among them now that List draws lanes too. The
-    // accent color is one control with the mode choosing its source, so one row, the mode's.
+    // Everything a list card's editor draws, which withholds the time grid's own controls. The
+    // accent color is one control with the mode choosing its source, so one row, the mode's. The
+    // lane, the chip's two switches and Who Sees It are the profile's (backlog item 821), set on
+    // its page, so a calendar's page withholds them.
+    const profiles = new Set(['lane', 'show_in_legend', 'hidden_by_default', 'visibility']);
     const everything = essentialFirst(
       fieldNames(entitySchema()).filter(
-        (name) => name !== 'multiday_banners' && name !== 'accent_color',
+        (name) => name !== 'multiday_banners' && name !== 'accent_color' && !profiles.has(name),
       ),
     );
 
@@ -390,7 +392,10 @@ describe('the Name field in the rendered editor', () => {
    */
   async function render(entities: ReadonlyArray<unknown>) {
     const element = await mountEditor(
-      { config_version: Config.CURRENT_CONFIG_VERSION, entities },
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        profiles: [{ id: 'home', calendars: entities }],
+      },
       {
         hass: fakeHass({
           states: {
@@ -415,23 +420,27 @@ describe('the Name field in the rendered editor', () => {
     return {
       element,
       emitted,
-      /** The row's title on the overview, then the entry page's heading, for one entry. */
+      /** The row's title on its profile's page, then the entry page's heading, for one entry. */
       headings: async (calendar: number) => {
         const key = keysOf(element, 'entry')[calendar];
         await goOverview(element);
-        const row = root.querySelector(`[data-focus="row:${key}"] .cal-title`)?.textContent;
+        root.querySelector<HTMLButtonElement>('[data-focus="profile-row:home"]')!.click();
+        await element.updateComplete;
+        const row = root.querySelector(`[data-focus="child:entry:${key}"] .cal-title`)?.textContent;
         await goEntry(element, key);
         const page = root.querySelector('.entry-page h2.page-title')?.textContent;
         await goOverview(element);
         return [row?.trim(), page?.trim()];
       },
-      /** Whether the Copy Settings button in one entry's row strip is enabled. */
+      /** Whether the Copy Settings button in one entry page's ⋮ is enabled. */
       copy: async (calendar: number) => {
         const key = keysOf(element, 'entry')[calendar];
-        await goOverview(element);
-        root.querySelector<HTMLButtonElement>(`[data-focus="more:entry:${key}"]`)!.click();
-        await element.updateComplete;
-        const copy = root.querySelector(`[data-focus="strip:entry:${key}:copy"]`);
+        await goEntry(element, key);
+        if (root.querySelector('[data-focus="strip:page:copy"]') === null) {
+          root.querySelector<HTMLButtonElement>('[data-focus="more:page"]')!.click();
+          await element.updateComplete;
+        }
+        const copy = root.querySelector('[data-focus="strip:page:copy"]');
         if (copy === null) throw new Error(`no Copy Settings on calendar ${calendar}`);
         return copy.hasAttribute('disabled') ? 'off' : 'on';
       },
@@ -474,9 +483,14 @@ describe('the Name field in the rendered editor', () => {
     await changeField(editor.element, 'calendar:name', 'Anna at home', entry(1));
 
     expect(editor.emitted).toHaveLength(1);
-    expect(editor.emitted[0].entities).toEqual([
-      { entity: ANNA, name: 'Anna at home' },
-      { entity: ANNA, name: 'Anna at home', event_type: 'all_day' },
+    expect(editor.emitted[0].profiles).toEqual([
+      {
+        id: 'home',
+        calendars: [
+          { entity: ANNA, name: 'Anna at home' },
+          { entity: ANNA, name: 'Anna at home', event_type: 'all_day' },
+        ],
+      },
     ]);
   });
 });

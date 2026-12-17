@@ -1007,6 +1007,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:hidden_by_default', A],
       // Where the entry's events go while a layout draws lanes, before how they look.
       ['calendar:lane', A],
+      // Whether the profile's avatar leads its titles, before its own label.
+      ['calendar:show_avatar', E],
       ['calendar:label_type', E],
       ['calendar:label_icon_source', withMode('calendar:label_type')],
       ['calendar:label_image_source', withMode('calendar:label_type')],
@@ -1115,11 +1117,13 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
       ['todo_list:link_calendar', withMode('todo_list:lane_mode')],
       ['todo_list:lane', withMode('todo_list:lane_mode')],
       ['todo_list:color', E],
+      ['todo_list:show_avatar', E],
       ['todo_list:label_type', E],
       ['todo_list:label_icon_source', withMode('todo_list:label_type')],
       ['todo_list:label_image_source', withMode('todo_list:label_type')],
       ['todo_list:label', withMode('todo_list:label_type')],
       ['todo_list:label_icon_color', A],
+      ['todo_list:text_scale', A],
     ],
   },
   {

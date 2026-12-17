@@ -34,6 +34,7 @@ import {
   openPageOf,
   resetButton,
   stateWordOf,
+  storedEntries,
 } from './helpers/editor-host';
 import { templateConnection } from './helpers/template-connection';
 import * as Config from '../src/config/config';
@@ -226,7 +227,7 @@ describe('what a value means', () => {
     expect(rows(s.entryColor)).toEqual(['default']);
 
     const cases: ReadonlyArray<readonly [Colors.ColorSpec, unknown, Colors.ColorSource, string]> = [
-      [s.entryAccent, undefined, 'follow-card', 'Follow the card'],
+      [s.entryAccent, undefined, 'follow-card', 'Same as Its Profile'],
       [s.entryAccent, 'home-assistant', 'follow-ha', 'Follow Home Assistant'],
       [s.cardAccent, 'home-assistant', 'follow-ha', 'Follow Home Assistant'],
       [s.badge, 'accent', 'calendar-accent', 'Calendar Accent Color'],
@@ -419,7 +420,31 @@ async function type(editor: MountedEditor, where: HTMLElement, name: string, tex
   await editor.updateComplete;
 }
 
-const BASE = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+/**
+ * A card as it stores its calendars now (DESIGN §1): each under a profile of its own, named after
+ * the calendar's object id, the entry's own color written as its calendar's `color`.
+ *
+ * @param entities - The calendars, in the entry's spelling
+ * @param rest - The card's other options
+ * @returns The configuration
+ */
+function onProfiles(
+  entities: ReadonlyArray<string | Record<string, unknown>>,
+  rest: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    config_version: Config.CURRENT_CONFIG_VERSION,
+    ...rest,
+    profiles: entities.map((each) => {
+      const entity = typeof each === 'string' ? each : (each.entity as string);
+      const { accent_color: own, ...child } = typeof each === 'string' ? { entity } : each;
+      const calendar = own === undefined ? each : { ...child, color: own };
+      return { id: entity.split('.')[1], calendars: [calendar] };
+    }),
+  };
+}
+
+const BASE = onProfiles(['calendar.anna']);
 
 describe('calendar color templates', () => {
   beforeEach(stubSupports);
@@ -430,7 +455,7 @@ describe('calendar color templates', () => {
   ] as const)('stores and checks a template in %s', async (id, name) => {
     const net = templateConnection();
     const editor = await mountEditor(
-      { ...BASE, entities: [{ entity: 'calendar.anna', label: 'mdi:delete' }] },
+      onProfiles([{ entity: 'calendar.anna', label: 'mdi:delete' }]),
       { hass: fakeHass({ connection: net.connection }) },
     );
     const at = await openEntryColor(editor, keysOf(editor, 'entry')[0], id);
@@ -441,7 +466,7 @@ describe('calendar color templates', () => {
     await vi.waitFor(() =>
       expect(net.requests.map((request) => request.template)).toEqual([template]),
     );
-    expect(lastConfig(editor)).toHaveProperty(['entities', '0', name], template);
+    expect(storedEntries(lastConfig(editor))[0]).toHaveProperty(name, template);
     expect(at.querySelector('.color-value')?.textContent).toBe('Template');
     expect(at.querySelector('.color-toggle .color-dot')?.getAttribute('style')).toBeNull();
 
@@ -684,11 +709,9 @@ describe('a change that arrives late, or a word typed', () => {
     expect(lastConfig(editor)?.list).toEqual({ time_color: 'accent' });
 
     const entries = await mountEditor(
-      {
-        ...BASE,
+      onProfiles([{ entity: 'calendar.anna', accent_color: '#abcdef' }], {
         accent_color: '#123456',
-        entities: [{ entity: 'calendar.anna', accent_color: '#abcdef' }],
-      },
+      }),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -696,7 +719,7 @@ describe('a change that arrives late, or a word typed', () => {
     const [anna] = keysOf(entries, 'entry');
     const host = await openEntryColor(entries, anna);
     await type(entries, host, 'accent_color', 'home-assistant');
-    expect((lastConfig(entries)?.entities as ReadonlyArray<unknown>)[0]).toEqual({
+    expect(storedEntries(lastConfig(entries))[0]).toEqual({
       entity: 'calendar.anna',
       accent_color: 'home-assistant',
     });
@@ -766,14 +789,13 @@ describe('what each owner’s control writes', () => {
 
   it('writes an entry’s Accent Color to that entry alone, mode and value in one undo step', async () => {
     const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [
+      onProfiles(
+        [
           { entity: 'calendar.anna', label: 'A', blocklist: 'Private', unknown_key: 1 },
           'calendar.ben',
         ],
-      },
+        { accent_color: '#123456' },
+      ),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -799,7 +821,7 @@ describe('what each owner’s control writes', () => {
     expect(
       at.closest('.entry-page')?.querySelectorAll('[data-field^="calendar:accent_color"]'),
     ).toHaveLength(1);
-    const entities = () => lastConfig(editor)?.entities as ReadonlyArray<unknown>;
+    const entities = () => storedEntries(lastConfig(editor));
     expect(entities()).toEqual([
       {
         entity: 'calendar.anna',
@@ -811,14 +833,12 @@ describe('what each owner’s control writes', () => {
       'calendar.ben',
     ]);
     expect(lastConfig(editor)?.accent_color).toBe('#123456');
-    expect(internals(editor)._history.peekUndo()?.label).toBe('Change Accent Color for Anna');
-    expect(at.querySelector('.color-toggle')?.getAttribute('aria-label')).toBe(
-      'Accent Color, Pink',
-    );
+    expect(internals(editor)._history.peekUndo()?.label).toBe('Change Own Color for Anna');
+    expect(at.querySelector('.color-toggle')?.getAttribute('aria-label')).toBe('Own Color, Pink');
     expect(stateWordOf(editor, 'calendar:accent_color_mode')).toBe('Set');
-    // Its own color gets a way off, which follows the card again.
+    // Its own color gets a way off, which follows its profile again.
     const remove = at.querySelector<HTMLButtonElement>('.color-head .icon-button')!;
-    expect(remove.getAttribute('aria-label')).toBe("Remove Anna's Accent Color");
+    expect(remove.getAttribute('aria-label')).toBe("Remove Anna's Own Color");
 
     await pick(editor, at, '[data-color-row="follow-ha"]');
     expect(entities()[0]).toMatchObject({ accent_color: 'home-assistant' });
@@ -863,10 +883,7 @@ describe('a color control’s state pill', () => {
 
   it('resets an entry’s own Accent Color from its pill, one undo step', async () => {
     const editor = await mountEditor(
-      {
-        ...BASE,
-        entities: [{ entity: 'calendar.anna', accent_color: 'var(--pink-color)' }],
-      },
+      onProfiles([{ entity: 'calendar.anna', accent_color: 'var(--pink-color)' }]),
       {
         hass: fakeHass({ states: { 'calendar.anna': { attributes: { friendly_name: 'Anna' } } } }),
       },
@@ -881,7 +898,7 @@ describe('a color control’s state pill', () => {
     expect(line).not.toBeNull();
     line!.click();
     await editor.updateComplete;
-    const entities = () => lastConfig(editor)?.entities as ReadonlyArray<unknown>;
+    const entities = () => storedEntries(lastConfig(editor));
     expect(entities()[0]).not.toEqual(expect.objectContaining({ accent_color: expect.anything() }));
     internals(editor)._undo();
     await editor.updateComplete;
@@ -899,25 +916,22 @@ describe('Follow Home Assistant', () => {
         ? [{ entity_id: 'calendar.anna', options: { calendar: { color: 'teal' } } }]
         : [],
     );
-    const editor = await mountEditor(
-      { ...BASE, entities: ['calendar.anna', 'calendar.ben'] },
-      {
-        hass: fakeHass({
-          callWS,
-          connection: {
-            subscribeEvents,
-            subscribeMessage: (_callback: unknown, message: { type?: string }) =>
-              message?.type === 'calendar/event/subscribe'
-                ? Promise.reject({ code: 'unknown_command' })
-                : Promise.resolve(() => undefined),
-          },
-          states: {
-            'calendar.anna': { attributes: { friendly_name: 'Anna' } },
-            'calendar.ben': { attributes: { friendly_name: 'Ben' } },
-          },
-        }),
-      },
-    );
+    const editor = await mountEditor(onProfiles(['calendar.anna', 'calendar.ben']), {
+      hass: fakeHass({
+        callWS,
+        connection: {
+          subscribeEvents,
+          subscribeMessage: (_callback: unknown, message: { type?: string }) =>
+            message?.type === 'calendar/event/subscribe'
+              ? Promise.reject({ code: 'unknown_command' })
+              : Promise.resolve(() => undefined),
+        },
+        states: {
+          'calendar.anna': { attributes: { friendly_name: 'Anna' } },
+          'calendar.ben': { attributes: { friendly_name: 'Ben' } },
+        },
+      }),
+    });
     // Nothing is read until a control asks.
     expect(callWS).not.toHaveBeenCalled();
     const [anna, ben] = keysOf(editor, 'entry');
@@ -968,11 +982,15 @@ describe('Follow Home Assistant', () => {
     return { hass, off, subscribeEvents };
   }
 
-  /** Anna follows Home Assistant's color, so the overview's dot asks for the registry. */
-  const FOLLOWS = {
-    ...BASE,
-    entities: [{ entity: 'calendar.anna', accent_color: 'home-assistant' }],
-  };
+  /** Anna's calendar follows Home Assistant's color, so its color control asks for the registry. */
+  const FOLLOWS = onProfiles([{ entity: 'calendar.anna', accent_color: 'home-assistant' }]);
+
+  /** Mounts FOLLOWS and opens Anna's calendar's color control, which subscribes. */
+  async function following(hass: unknown): Promise<MountedEditor> {
+    const editor = await mountEditor(FOLLOWS, { hass });
+    await openEntryColor(editor, keysOf(editor, 'entry')[0]);
+    return editor;
+  }
 
   /** Lets the subscription's promise and any update it asked for settle. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -997,7 +1015,7 @@ describe('Follow Home Assistant', () => {
     ],
   ])('holds no subscription once removed, after %s', async (_name, render) => {
     const { hass, off, subscribeEvents } = registryHass();
-    const editor = await mountEditor(FOLLOWS, { hass });
+    const editor = await following(hass);
     await vi.waitFor(() => expect(subscribeEvents).toHaveBeenCalledTimes(1));
     await settle();
 
@@ -1012,7 +1030,7 @@ describe('Follow Home Assistant', () => {
 
   it('watches the colors again once the editor comes back from the code editor', async () => {
     const { hass, off, subscribeEvents } = registryHass();
-    const editor = await mountEditor(FOLLOWS, { hass });
+    const editor = await following(hass);
     await vi.waitFor(() => expect(subscribeEvents).toHaveBeenCalledTimes(1));
     await settle();
 
@@ -1026,88 +1044,6 @@ describe('Follow Home Assistant', () => {
 
     editor.remove();
     expect(off).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('a calendar’s dot on the overview', () => {
-  it('paints live calendar and linked list colors on the overview', async () => {
-    if (!customElements.get('ha-icon'))
-      customElements.define('ha-icon', class extends HTMLElement {});
-    const net = templateConnection();
-    const accent = '{{ states("sensor.bin_color") }}';
-    const icon = '{{ "rebeccapurple" }}';
-    const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [
-          {
-            entity: 'calendar.bins',
-            label: 'mdi:delete',
-            accent_color: accent,
-            label_icon_color: icon,
-          },
-        ],
-        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.bins' }],
-      },
-      { hass: fakeHass({ connection: net.connection }) },
-    );
-    const dots = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-dot')].map((dot) =>
-        dot.style.getPropertyValue('--cal-dot'),
-      );
-    const inks = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-badge ha-icon')].map(
-        (label) => label.style.color,
-      );
-    expect(dots()[0]).toBe('#123456');
-    expect(inks()).toEqual(['', '']);
-    expect(net.requests.map((request) => request.template).sort()).toEqual([accent, icon].sort());
-
-    net.requests.find((request) => request.template === accent)!.push({ result: '#3f51b5' });
-    net.requests.find((request) => request.template === icon)!.push({ result: 'rebeccapurple' });
-    await editor.updateComplete;
-
-    expect(dots()).toEqual(['#3f51b5', '#3f51b5']);
-    expect(inks()).toEqual(['rebeccapurple', 'rebeccapurple']);
-  });
-
-  it('takes Home Assistant’s color for a calendar that follows it, as its color control does', async () => {
-    const callWS = vi.fn(async (message: { type: string }) =>
-      message.type === 'config/entity_registry/list'
-        ? [{ entity_id: 'calendar.anna', options: { calendar: { color: '#ff0000' } } }]
-        : [],
-    );
-    const editor = await mountEditor(
-      {
-        ...BASE,
-        accent_color: '#123456',
-        entities: [{ entity: 'calendar.anna', accent_color: 'home-assistant' }, 'calendar.ben'],
-      },
-      {
-        hass: fakeHass({
-          callWS,
-          connection: {
-            subscribeEvents: vi.fn(async () => () => undefined),
-            subscribeMessage: (_callback: unknown, message: { type?: string }) =>
-              message?.type === 'calendar/event/subscribe'
-                ? Promise.reject({ code: 'unknown_command' })
-                : Promise.resolve(() => undefined),
-          },
-        }),
-      },
-    );
-    const dots = () =>
-      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-dot')].map((dot) =>
-        dot.style.getPropertyValue('--cal-dot'),
-      );
-    await vi.waitFor(() => expect(callWS).toHaveBeenCalled());
-    await vi.waitFor(async () => {
-      editor.requestUpdate();
-      await editor.updateComplete;
-      expect(dots()).toEqual(['#ff0000', '#123456']);
-    });
-    editor.remove();
   });
 });
 

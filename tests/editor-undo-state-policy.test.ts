@@ -43,18 +43,35 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_status',
     '_entryNotice',
     '_openStrip',
-    // The one Add panel, while open, and what its picker last chose.
+    // The Add dialog, while open, and what it holds: nothing is written until Add.
     '_adding',
-    // Put It Under… and Unlink It while they ask, and the line an attach left on a person's page.
-    '_putUnder',
-    '_unlinking',
+    // The line Add Here left on a profile's page.
     '_attachNote',
-    // The review's choices while it is open, which Apply writes as one step.
-    '_conversion',
+    // Move & Copy while open, and whether it stays on the page Move Here opened it from: nothing is
+    // written until Apply, one undo step.
+    '_moveCopy',
+    '_moveCopyStays',
+    // The profiles the last Move emptied, offered Remove and Keep; each is read against the YAML as
+    // it is drawn, so an Undo that fills one again takes its line away.
+    '_moveEmptied',
+    // All Calendars & Lists' search, type chips and selection.
+    '_sources',
+    // The create dialog, while open: nothing on the card changes until its entity joins Add.
+    '_creating',
+    // Whether the card was read from an older format, which the landing says; nothing it writes.
+    '_profilesUpgrade',
+    '_profilesLeftOut',
+    // The YAML as it opened, which an Undo back to it sends exactly.
+    '_opened',
+    // Reads which profile a calendar's or a list's page sits under, for Back; holds nothing.
+    '_routeOwner',
+    // An Avatar choice held until its value is given, as a word list's mode is.
+    '_avatarKinds',
+    // A profile's settings copied for Paste, as an entry's copy is kept outside Undo.
+    '_copiedProfile',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',
-    '_calendarQuery',
     // The keyboard grab, and the click a Space or a drag also makes, which nothing writes.
     '_grab',
     '_swallowClick',
@@ -70,8 +87,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Home Assistant's error for a title template, which follows the title whatever put it there.
     '_titleCheck',
     '_titleError',
-    // Who Home Assistant says the card's to-dos are assigned to, which no edit writes.
-    '_assignments',
     // The line a starting layout leaves about the switcher, until the next change.
     '_layoutsNotice',
     // The field a search result showed, and the results it left.
@@ -117,7 +132,17 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_laneModes',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
-  counters: ['_nextEntryKey', '_nextButtonKey', '_nextTodoListKey', '_reads'],
+  counters: [
+    '_nextEntryKey',
+    '_nextButtonKey',
+    '_nextTodoListKey',
+    '_reads',
+    // A profile's reordering key, by its id, which a restored profile keeps.
+    '_profileKeys',
+    '_nextProfileKey',
+    // Each Create request's number, so a late answer finds the dialog that asked for it.
+    '_createRequests',
+  ],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
     '_emittedConditions',
@@ -192,8 +217,10 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
-    '_addSourceChosen',
     '_shareUpgraded',
+    '_closeMoveCopy',
+    '_itemWords',
+    '_closeCreate',
   ],
 };
 
