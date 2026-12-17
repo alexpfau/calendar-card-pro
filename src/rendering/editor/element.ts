@@ -16123,6 +16123,38 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * A profile's own setting, as its page names it, for its line in Stored Settings.
+   *
+   * @param ctx - Schema context
+   * @param key - The setting's key
+   * @returns Its name, or undefined for a key its page does not name
+   */
+  private _profileLineLabel(ctx: SchemaCtx, key: string): string | undefined {
+    switch (key) {
+      case 'name':
+        return this._string(ctx, 'profiles.name');
+      case 'person':
+        return this._string(ctx, 'profiles.person');
+      case 'avatar':
+        return this._string(ctx, 'profiles.avatar');
+      case 'avatar_size':
+        return this._string(ctx, 'profiles.avatar_size');
+      case 'color':
+        return this._string(ctx, 'profiles.color');
+      case 'lane':
+        return this._string(ctx, 'profiles.lane');
+      case 'show_in_legend':
+        return this._string(ctx, 'profiles.show_in_legend');
+      case 'hidden_by_default':
+        return this._string(ctx, 'profiles.hidden_by_default');
+      case 'visibility':
+        return this._string(ctx, 'heading.who_sees_it');
+      default:
+        return undefined;
+    }
+  }
+
+  /**
    * A group's `data-heading` key, which a reset's line and See What Grid Keeps find it by.
    *
    * @param group - The group
@@ -16237,7 +16269,8 @@ export class CalendarCardProEditor extends LitElement {
     const kept = (): TemplateResult =>
       AuditView.auditRow({
         path: line.text,
-        label: key,
+        // A profile's own setting by its name on the profile's page (backlog item 821).
+        label: group.kind === 'profile' ? (this._profileLineLabel(ctx, key) ?? key) : key,
         value: Audit.plainValue(line.value),
         yaml,
         tags: Audit.HA_LAYOUT_KEYS.has(key) ? [t('audit.ha_own')] : [],

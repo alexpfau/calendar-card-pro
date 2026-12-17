@@ -154,7 +154,7 @@ export function createDialog(dialog: CreateDialog): TemplateResult {
       ${textButton({ label: dialog.cancel.label, focus: 'create-cancel', onPress: dialog.cancel.onPress })}
       <button
         type="button"
-        class="primary-button"
+        class="text-button filled"
         data-focus="create-confirm"
         ?disabled=${dialog.confirm.disabled}
         @click=${dialog.confirm.onPress}

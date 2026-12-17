@@ -336,7 +336,7 @@ export function moveCopyDialog(dialog: MoveCopyDialog): TemplateResult {
       ${textButton(dialog.cancel)}
       <button
         type="button"
-        class="primary-button"
+        class="text-button filled"
         data-focus="move-next"
         ?disabled=${dialog.next.disabled}
         @click=${dialog.next.onPress}
