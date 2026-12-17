@@ -449,6 +449,8 @@ const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 
 /** What a color control is drawn for (`element.ts` › `_renderColor`). */
 interface ColorArgs {
+  /** What following the card paints and says instead of the card's accent: a profile's color. */
+  readonly inherited?: string;
   readonly owner: WriteFrames.WriteOwner;
   readonly spec: Colors.ColorSpec;
   readonly ctx: SchemaCtx;
@@ -5374,7 +5376,24 @@ export class CalendarCardProEditor extends LitElement {
         ? (fieldHelper(valueField, ctx) ?? fieldHelper(colors.fields.get(anchor)!, ctx))
         : undefined,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
+      // Its own color left unset, a calendar draws in its profile's (DESIGN §1).
+      inherited: this._profileColorOf(
+        Profiles.ownerOfEntry(
+          this._config as unknown as Record<string, unknown>,
+          this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
+        ),
+      ),
     });
+  }
+
+  /**
+   * A profile's color as the editor paints it, where the profile has one.
+   *
+   * @param profile - The profile
+   * @returns The color, or undefined
+   */
+  private _profileColorOf(profile: Types.Profile | undefined): string | undefined {
+    return profile?.color === undefined ? undefined : this._calendarColor(profile.color);
   }
 
   /**
@@ -5416,7 +5435,7 @@ export class CalendarCardProEditor extends LitElement {
           ? 'var(--primary-text-color)'
           : source === 'follow-ha'
             ? (registry ?? cardAccent)
-            : cardAccent;
+            : (c.inherited ?? cardAccent);
     const describe = (source: Colors.ColorSource): string | undefined => {
       if (source === 'default' || source === 'automatic') {
         return typeof c.fallback === 'string' && c.fallback !== ''
@@ -5425,7 +5444,7 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source === 'follow-card') {
         return t('color.follow_card.description', {
-          value: Colors.describeColor(cardAccent, spec, language, { haName }),
+          value: Colors.describeColor(c.inherited ?? cardAccent, spec, language, { haName }),
         });
       }
       if (source !== 'follow-ha') return undefined;
@@ -13207,8 +13226,13 @@ export class CalendarCardProEditor extends LitElement {
       const linked = lists.find((each) => each.entity === entity)?.linked;
       const registry = this._listRegistry(lists);
       const token = TodoList.automaticColors(config, registry, lists).get(entity);
-      // A linked list without its own color shows the calendar's in its place (backlog item 481).
-      fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
+      // A list without its own color draws in its profile's, else the to-do lists' palette.
+      const profile = this._profileColorOf(
+        Profiles.ownerOfList(config as unknown as Record<string, unknown>, entity),
+      );
+      fallback =
+        profile ??
+        (token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token));
     } else {
       // An icon label's color the list does not write is the calendar's, only while the list takes
       // the calendar's label: a label of its own, or a shape written, ends the inheritance.
