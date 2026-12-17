@@ -189,6 +189,7 @@ export function profileColor(
  * @param config - The card's configuration, for its name and its first source
  * @param hass - Home Assistant
  * @param locale - The card's language
+ * @param name - Its name as the caller already read it, so Home Assistant is not read twice
  * @returns The avatar, or undefined for `avatar: none`
  */
 export function profileAvatar(
@@ -196,11 +197,12 @@ export function profileAvatar(
   config: Types.Config,
   hass?: Types.Hass | null,
   locale?: string,
+  name?: string,
 ): AvatarData | undefined {
   const color = profileColor(profile, config, hass);
   return resolveAvatar(
     {
-      name: Profiles.profileNameOn(profile, config, hass),
+      name: name ?? Profiles.profileNameOn(profile, config, hass),
       ...(profile.person !== undefined && { person: profile.person }),
       ...(color !== undefined && { color }),
       ...(profile.avatar !== undefined && { avatar: profile.avatar }),

@@ -2316,7 +2316,7 @@ class CalendarCardPro extends LitElement {
       return {
         profile,
         name,
-        avatar: profileAvatar(profile, config!, this.safeHass, this.effectiveLanguage),
+        avatar: profileAvatar(profile, config!, this.safeHass, this.effectiveLanguage, name),
       };
     });
     // A list's to-dos are handed out where its integration keeps notes, which hold the assignees
@@ -15845,7 +15845,7 @@ class CalendarCardPro extends LitElement {
       shown: !hidden.has(id),
       ...(parts.length > 0 && { parts }),
       color,
-      face: this._profileFace(profile),
+      face: this._profileFace(profile, name),
     };
   }
 
@@ -15890,10 +15890,11 @@ class CalendarCardPro extends LitElement {
    * A profile's face on its chip: its avatar (`rendering/avatar.ts`), nothing for `avatar: none`.
    *
    * @param profile - The profile
+   * @param name - Its name as the chip shows it
    * @returns The face, or undefined
    */
-  private _profileFace(profile: Types.Profile): TemplateResult | undefined {
-    const data = profileAvatar(profile, this.config, this.safeHass, this.effectiveLanguage);
+  private _profileFace(profile: Types.Profile, name: string): TemplateResult | undefined {
+    const data = profileAvatar(profile, this.config, this.safeHass, this.effectiveLanguage, name);
     return data === undefined ? undefined : drawAvatar(data);
   }
 

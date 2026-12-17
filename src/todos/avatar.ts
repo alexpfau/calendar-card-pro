@@ -195,7 +195,10 @@ export function renderAvatar(
         : shape.kind === 'emoji'
           ? html`<span class="ccp-avatar-glyph">${shape.text}</span>`
           : lettersPart;
-  return html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
+  // An avatar with no color or size of its own carries no style, rather than an empty one.
+  return style === ''
+    ? html`<span class=${classes} aria-hidden="true">${inner}</span>`
+    : html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
 }
 
 /** Set on an avatar whose picture failed to load, which then shows its letters. */
