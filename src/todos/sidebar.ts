@@ -1637,7 +1637,8 @@ export function createSidebar(
    * @param labeled - Whether each row names its list, as Today mode's do
    * @param list - The block's list in Lists mode, whose undated rows drag among themselves
    * @param oneLine - Whether its rows hold their due beside their title
-   * @param source - The source each row names after its title, where several lists share its queue
+   * @param source - The source each row names, where several lists share its queue: after its
+   *   title in a profile's block, under it, after its due, in Today mode
    * @param lists - A profile's block's lists, each of whose undated rows drag among themselves
    * @returns The rows
    */
@@ -1710,7 +1711,8 @@ export function createSidebar(
                       slot,
                       model.lists.find((list) => list.id === slot.listId)!,
                     ),
-                    ...(source && { source: source(slot) }),
+                    // Today mode's rows name it under the title, after the due.
+                    ...(source && { source: source(slot), sourceInMeta: labeled }),
                     press: (ev) => press(ev, slot),
                     open: (anchor, ev) => {
                       if (motion.moving(anchor, ev)) return;
@@ -1763,10 +1765,11 @@ export function createSidebar(
   };
 
   /**
-   * What a block's rows name after their titles (backlog item 821, A11): in a profile's block,
+   * What a block's rows name (backlog item 821, A11): in a profile's block, after each title,
    * each row's list, by its own label; in a Today-mode section, which gathers the rows of every
-   * list shown, each row's list, after its profile's avatar where the lists of several profiles
-   * meet. Undefined where the rows name none: a list's block, or a section of one list's rows.
+   * list shown, under each title after its due, each row's list, after its profile's avatar where
+   * the lists of several profiles meet. Undefined where the rows name none: a list's block, or a
+   * section of one list's rows.
    *
    * @param model - The model
    * @param block - The block
@@ -1793,7 +1796,7 @@ export function createSidebar(
 
   /**
    * Whether Today mode's sections gather the rows of two or more lists, whose rows then name their
-   * list after the title (backlog item 821).
+   * list under the title, after its due (backlog item 821).
    *
    * @param model - The model
    * @returns Whether they do
@@ -1801,7 +1804,7 @@ export function createSidebar(
   const severalShown = (model: Model): boolean =>
     shownLists(model, new Set(session.screened())).length >= 2;
 
-  /** The sources the probes measure: every one a drawn row could name, by its list. */
+  /** The sources the probes measure: every one a profile's block could name, by its list. */
   let sources: Array<{ key: string; source: unknown }> = [];
 
   /**
@@ -1874,7 +1877,8 @@ export function createSidebar(
           >`,
       )}
       ${
-        // Every source a row would name, each measured with its list's name (backlog item 821).
+        // Every source a profile's block would name beside a title, each measured with its list's
+        // name (backlog item 821).
         sources.length
           ? repeat(
               sources,
@@ -2046,22 +2050,14 @@ export function createSidebar(
               ),
             ].filter(Boolean)
           : [];
-      // Every source a row could name, measured apart from the rows (backlog item 821).
+      // Every source a profile's block could name beside a title, measured apart from the rows
+      // (backlog item 821). Today mode names its sources under the title, where they keep their
+      // names, so it measures none.
       const groups = groupsOf(session);
-      const sourced =
-        mode === 'lists'
-          ? lists.filter((list) => groupOf(groups, list.id))
-          : lists.length >= 2
-            ? lists
-            : [];
+      const sourced = mode === 'lists' ? lists.filter((list) => groupOf(groups, list.id)) : [];
       sources = sourced.map((list) => ({
         key: list.id,
-        // As the rows draw it: a profile's avatar only where profiles meet.
-        source: sourceOf(
-          session,
-          list,
-          mode === 'lists' || !groups.meets ? undefined : groups.ownerOf.get(list.id),
-        ),
+        source: sourceOf(session, list, undefined),
       }));
       const named = sourcesNamed();
       // An overdue to-do says its day too in Default, under its title in two lines, and beside it
@@ -2213,7 +2209,7 @@ export function createSidebar(
                                 mode !== 'lists',
                                 mode === 'lists' ? block.list : undefined,
                                 one,
-                                sourceFor(model, block, named),
+                                sourceFor(model, block, mode === 'lists' ? named : true),
                                 block.lists,
                               )
                             : nothing

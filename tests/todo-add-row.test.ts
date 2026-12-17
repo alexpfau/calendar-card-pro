@@ -2100,7 +2100,10 @@ describe('Today in sections (backlog item 546)', () => {
   const rowsOf = (card: Card, section: string) =>
     $$(card, `.todo-rows[data-group="today:${section}"] .todo-row`).map((row) => [
       text(row.querySelector('.todo-title')),
-      [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+      [
+        text(row.querySelector('.todo-source')),
+        text(row.querySelector('.todo-meta-due, .todo-meta:not(.todo-meta-sourced)')),
+      ]
         .filter(Boolean)
         .join(' · '),
     ]);

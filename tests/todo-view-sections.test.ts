@@ -178,7 +178,10 @@ const row = (card: Card, list: string, uid: string) =>
  * the line under its title says.
  */
 const lineOf = (element: Element) =>
-  [text(element.querySelector('.todo-source')), text(element.querySelector('.todo-meta'))]
+  [
+    text(element.querySelector('.todo-source')),
+    text(element.querySelector('.todo-meta-due, .todo-meta:not(.todo-meta-sourced)')),
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -196,14 +199,14 @@ describe('a to-do’s notes', () => {
     const notes = vacuum.querySelector('.todo-notes')!;
     // The writer's line breaks are kept: the stylesheet draws them (`pre-line`).
     expect(notes.textContent).toBe(NOTES);
-    // After the title's line, which names the list after the title (backlog item 821).
-    expect(notes.previousElementSibling!.classList.contains('todo-title-line')).toBe(true);
-    expect(notes.previousElementSibling!.firstElementChild!.classList.contains('todo-title')).toBe(
-      true,
-    );
-    // Its line said its list alone, its day being the heading's, which its source now says: none
-    // follows.
-    expect(notes.nextElementSibling).toBeNull();
+    // After the title, which has its line to itself (backlog item 821).
+    expect(notes.previousElementSibling!.classList.contains('todo-title')).toBe(true);
+    // Before the line that names its list: its day is the heading's, so the source is the line.
+    const line = notes.nextElementSibling!;
+    expect(line.classList.contains('todo-meta')).toBe(true);
+    expect(line.querySelector('.todo-meta-due')).toBeNull();
+    expect(text(line.querySelector(':scope > .todo-source .todo-source-name'))).toBe('Chores');
+    expect(line.nextElementSibling).toBeNull();
     // Read with the row: after its due and list, on both of its controls.
     for (const control of vacuum.querySelectorAll('.todo-ring, .todo-body')) {
       expect(control.getAttribute('aria-describedby')!.split(' ')).toContain(notes.id);

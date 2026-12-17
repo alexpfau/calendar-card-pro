@@ -114,8 +114,8 @@ profiles:
   Completed's groups. A to-do's details and the add form name the list by its dot, as they name a
   calendar.
 - They lead a to-do's title on [calendar days](#on-calendar-days) in every layout, completed to-dos
-  included. Where rows of several lists share one queue, such as the sidebar's Today, each row
-  names its list after its title instead; see
+  included. Where rows of several lists share one queue, each row names its list instead: after
+  its title in a profile's block, and under it in the sidebar's Today; see
   [A Profile With Several Lists](#a-profile-with-several-lists).
 - A picture is drawn round, at the text's height beside a title, or at the profile's
   `avatar_size`.
@@ -565,7 +565,7 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   **Coming Up** in the week ahead, or **Tomorrow** when that is all it holds. A to-do timed earlier
   today stays under Today with **9:00 has passed**, as in the To-dos view. Today mode is offered
   once a list keeps due dates or holds a dated to-do. Where its rows come from two or more lists,
-  each names its list after its title, as in
+  each names its list under its title, after its due, as in
   [A Profile With Several Lists](#a-profile-with-several-lists).
 - **Lists** shows a block for each list, or one for each
   [profile with several lists](#a-profile-with-several-lists), overdue to-dos first, then by due date, then the undated
@@ -670,9 +670,11 @@ group opens under the title **Anna · Chores**, Anna's avatar before her name an
 the list's. What is folded is kept while the card is open, not on the device.
 
 Wherever rows of several lists meet, as in the sidebar's Today and the To-dos view's Today,
-Scheduled and Completed by date, each row names its list after its title the same way. Where the
-lists of several profiles meet, the profile's avatar leads the list's name, Anna's before
-**Errands**, and the line under the title holds its due alone.
+Scheduled and Completed by date, each row names its list on the line under its title, after its
+due and a dot, such as **Fri 4 · Chores**, or on that line alone where the row shows no due. A
+title that runs long keeps the row's whole width, and the list's name is cut only where that line
+runs out. Where the lists of several profiles meet, the profile's avatar leads the list's name,
+Anna's before **Errands**.
 
 ### Sidebar Width
 
