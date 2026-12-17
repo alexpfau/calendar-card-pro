@@ -2807,8 +2807,9 @@ export class CalendarCardProEditor extends LitElement {
       // A card with lists alone has no layouts' page to hold its view: the overview's lists do.
       this._open(Navigation.OVERVIEW.route, 'pick');
       void this.updateComplete.then(() => {
+        // Its lists are under Calendars & Lists, whose heading sits beside Add (backlog item 821).
         const block = this.renderRoot.querySelector<HTMLElement>(
-          '[data-heading="todo_lists"] > .heading',
+          '[data-heading="calendars"] > .profiles-head > .heading',
         );
         if (block) {
           Focus.scrollToTopSettled(this, block);

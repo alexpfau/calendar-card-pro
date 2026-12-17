@@ -297,12 +297,9 @@ describe('Pick From Preview part map', () => {
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
       '.card-toolbar ⊃ input.toolbar-date-input',
-      // Only's control beside the chips and its words: the toolbar's (backlog item 821).
-      '.card-toolbar ⊃ span.legend-only-word.unseen',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',
-      '.card-toolbar ⊃ svg.legend-only-chevron',
       '.card-toolbar ⊃ svg.toolbar-button-icon',
       '.card-toolbar ⊃ svg.toolbar-button-icon.date-navigation-direction',
       '.card-toolbar ⊃ svg.toolbar-month-icon',
@@ -346,6 +343,9 @@ describe('Pick From Preview part map', () => {
       '.legend-menu ⊃ span.legend-only-status',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label',
+      // Only's control beside the chips, its words included: Calendar Filter's (backlog item 821).
+      '.legend-only-control ⊃ span.legend-only-word.unseen',
+      '.legend-only-control ⊃ svg.legend-only-chevron',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',
@@ -418,7 +418,7 @@ describe('Pick From Preview part map', () => {
       ),
     ).toEqual([
       '.view-switcher, .view-switcher-collapsed card:toolbar.view_switcher_layouts',
-      '.legend-button, .legend-menu, .legend-chips card:toolbar.legend',
+      '.legend-button, .legend-menu, .legend-chips, .legend-only-control card:toolbar.legend',
       '.lane-rule separators:lane_separator_width',
       '.lane-header, .lane-header *, .lane-corner, .lane-cell, .lane-band, .lane-rail layout:lanes',
       '.month-line-title, .month-bar .grid-banner-title layout:month.cell_event_font_size',

@@ -96,10 +96,10 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
       field: 'card:toolbar.view_switcher_layouts',
     },
   ],
-  // The filter's menu button, its menu and its row of chips open the Calendar Filter chip, under
-  // which its form is chosen; a chip of one calendar opens that calendar, above.
+  // The filter's menu button, its menu, its row of chips and its Only control open the Calendar
+  // Filter chip, under which its form is chosen; a chip of one profile opens that profile, above.
   [
-    '.legend-button, .legend-menu, .legend-chips',
+    '.legend-button, .legend-menu, .legend-chips, .legend-only-control',
     { page: 'card_header', heading: 'heading_toolbar', field: 'card:toolbar.legend' },
   ],
   ['.card-toolbar', { page: 'card_header', heading: 'heading_toolbar' }],
@@ -283,14 +283,8 @@ export const PICK_CATCH_ALLS: ReadonlySet<string> = new Set([
  * Filter is a calendar's chip as well.
  */
 export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  // A list's chip in Calendar Filter, and its row in the filter's menu, which the legend marks as a
-  // list's (`.todo-list`) and names by its id (`data-calendar`): that list's page. Never by the
-  // id's domain, since a `todo.*` entity can be a calendar entry too, whose chip and row are a
-  // calendar's.
-  [
-    '.legend-chip.todo-list:not([data-calendar^="profile:"]), .legend-menu-row.todo-list:not([data-calendar^="profile:"])',
-    { todoList: true },
-  ],
+  // Calendar Filter's chips and menu rows are profiles' (backlog item 821), which `PICK_PARTS`
+  // opens; a list is picked by its rows, its blocks and its cards below.
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],
