@@ -29,6 +29,8 @@
   "error": "Chyba: Entita kalendáře nebyla nalezena nebo je nesprávně nakonfigurována",
   "loadFailed": "Nepodařilo se načíst:",
   "newEvent": "Nová událost",
+  "eventTitle": "Název",
+  "eventNotes": "Poznámky",
   "movedTo": "Přesunuto na {time}",
   "undo": "Zpět",
   "filterTotal": "Filtr kalendářů, kalendáře: {count}",

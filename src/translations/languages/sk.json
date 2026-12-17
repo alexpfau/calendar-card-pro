@@ -29,6 +29,8 @@
   "error": "Chyba: Entita kalendára nebola nájdená alebo je nesprávne nakonfigurovaná",
   "loadFailed": "Nepodarilo sa načítať:",
   "newEvent": "Nová udalosť",
+  "eventTitle": "Názov",
+  "eventNotes": "Poznámky",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",

@@ -2269,7 +2269,8 @@ describe('the to-do popover', () => {
     expect(box.style.getPropertyValue('--calendar-card-todo-ring')).toBe(onCard);
     expect([box.getAttribute('aria-label'), box.checked]).toEqual(['Completed', false]);
     expect(box.closest('label')).toBe(done);
-    // Open, it has no completion time to point at.
+    // Open, it has no completion time, under its title or on its ring.
+    expect(root.querySelector('.todo-done-line')).toBeNull();
     expect(done.hasAttribute('title')).toBe(false);
     done.click();
     await settle([card]);
@@ -2300,7 +2301,7 @@ describe('the to-do popover', () => {
     expect([oneLine(box), box.value]).toEqual(['Bins out', 'Bins out']);
   });
 
-  it('says when a completed to-do was completed, in the name of the ring that reopens it', async () => {
+  it('says when a completed to-do was completed, in a line under its title and in the ring’s name', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     at.fake.push(CHORES, [
@@ -2315,18 +2316,22 @@ describe('the to-do popover', () => {
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
     const root = await popover(card, at);
     const done = root.querySelector('.todo-joined-head > label.todo-check')!;
-    expect(done.querySelector('input')!.getAttribute('aria-label')).toMatch(
-      /^Completed .*19, 8:04$/,
+    expect(done.querySelector('input')!.getAttribute('aria-label')).toBe(
+      'Completed yesterday, 8:04',
     );
-    // Pointing at the ring shows it too.
-    expect(done.getAttribute('title')).toBe(
-      done.querySelector('input')!.getAttribute('aria-label'),
-    );
+    // Under the title and notes, where a touch screen reads it too; the ring's name already says it
+    // to a screen reader, and pointing at the ring shows nothing more.
+    const line = root.querySelector('.todo-pop-head + .todo-done-line')!;
+    expect([line.textContent!.trim(), line.getAttribute('aria-hidden')]).toEqual([
+      'Completed yesterday, 8:04',
+      'true',
+    ]);
+    expect(done.hasAttribute('title')).toBe(false);
     expect(done.querySelector<HTMLInputElement>('input')!.checked).toBe(true);
     expect(root.querySelector('.todo-status-line')).toBeNull();
   });
 
-  it('names the reopening checkbox plainly', async () => {
+  it('names the reopening checkbox plainly, and draws the line under its title laid out', async () => {
     // An Arabic 12-hour reading after Arabic words is drawn in an isolate where it is drawn; the
     // checkbox's name is announced, so it holds the words without the isolate.
     const at = home();
@@ -2346,6 +2351,9 @@ describe('the to-do popover', () => {
     const name = done.querySelector('input')!.getAttribute('aria-label')!;
     expect(name).toMatch(/8:04 ص/);
     expect(name).not.toMatch(/[\u2066-\u2069\u200e\u200f]/);
+    // The line under the title is drawn, so it lays the reading out as one unit.
+    const line = root.querySelector('.todo-done-line')!.textContent!;
+    expect(line).toMatch(/\u2068[^\u2069]*8:04[^\u2069]*\u2069/);
   });
 
   it('writes a to-do’s time as the layout on screen writes an event’s, on every surface (backlog item 594)', async () => {

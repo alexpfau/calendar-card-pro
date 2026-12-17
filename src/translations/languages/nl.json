@@ -37,6 +37,8 @@
   "error": "Fout: Kalender niet gevonden of verkeerd geconfigureerd",
   "loadFailed": "Laden mislukt:",
   "newEvent": "Nieuwe afspraak",
+  "eventTitle": "Titel",
+  "eventNotes": "Notities",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",
   "filterTotal": "Kalenderfilter, {count} kalenders",

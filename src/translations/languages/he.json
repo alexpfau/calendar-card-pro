@@ -29,6 +29,8 @@
   "error": "שגיאה: ישות לוח השנה לא נמצאה או לא מוגדרת כראוי",
   "loadFailed": "הטעינה נכשלה:",
   "newEvent": "אירוע חדש",
+  "eventTitle": "כותרת",
+  "eventNotes": "הערות",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",

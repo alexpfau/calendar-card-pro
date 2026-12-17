@@ -29,6 +29,8 @@
   "error": "오류: 캘린더 엔티티를 찾을 수 없거나 잘못 설정되었습니다",
   "loadFailed": "불러오지 못함:",
   "newEvent": "새 일정",
+  "eventTitle": "제목",
+  "eventNotes": "메모",
   "movedTo": "이동됨: {time}",
   "undo": "실행 취소",
   "filterTotal": "캘린더 필터, 캘린더 {count}개",

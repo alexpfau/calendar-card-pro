@@ -42,6 +42,8 @@
   "error": "错误：找不到日历实体或配置不正确",
   "loadFailed": "无法加载：",
   "newEvent": "新活动",
+  "eventTitle": "标题",
+  "eventNotes": "备注",
   "movedTo": "已移至 {time}",
   "undo": "撤销",
   "filterTotal": "日历筛选，{count} 个日历",

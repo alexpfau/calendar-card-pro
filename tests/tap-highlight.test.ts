@@ -1196,26 +1196,34 @@ describe('the tap highlight on what a card opens over the page', () => {
       globalThis.ResizeObserver = resizeObserver;
     });
 
+    // Each case mounts a card with lists and presses every control it draws, over a hundred. Alone
+    // on a quiet machine each takes about 2 s; in CI's test jobs they took 3.1 to 4.8 s on
+    // feature/v7.2 (567f4b47) and its pull requests, and Month's once took 5.03 s, past the
+    // default 5 s. Three times the slowest measured run leaves room for a busy runner.
     it.each([
       ['in Month, beside the sidebar', { view: 'month' }, 1200, '.todo-sb .todo-body'],
       ['in the To-dos view', { view: 'todos' }, 1200, '.todo-view-surface .todo-body'],
       ['in List, its to-dos among the events', { view: 'list' }, 900, 'td.todo-cell'],
-    ] as const)('answers a press on every control %s', async (_name, overrides, width, draws) => {
-      const card = await mountWithLists(overrides, width);
+    ] as const)(
+      'answers a press on every control %s',
+      { timeout: 15_000 },
+      async (_name, overrides, width, draws) => {
+        const card = await mountWithLists(overrides, width);
 
-      const { controls, names, silent, doubled } = pressStates(card.shadowRoot!);
-      const { colored } = presses(card.shadowRoot!);
+        const { controls, names, silent, doubled } = pressStates(card.shadowRoot!);
+        const { colored } = presses(card.shadowRoot!);
 
-      expect(card.shadowRoot!.querySelector(draws), draws).not.toBeNull();
-      expect(controls).toBeGreaterThan(10);
-      expect(
-        names.some((name) => name.includes('todo')),
-        names.join(', '),
-      ).toBe(true);
-      expect(silent).toEqual([]);
-      expect(doubled).toEqual([]);
-      expect(colored).toEqual([]);
-    });
+        expect(card.shadowRoot!.querySelector(draws), draws).not.toBeNull();
+        expect(controls).toBeGreaterThan(10);
+        expect(
+          names.some((name) => name.includes('todo')),
+          names.join(', '),
+        ).toBe(true);
+        expect(silent).toEqual([]);
+        expect(doubled).toEqual([]);
+        expect(colored).toEqual([]);
+      },
+    );
 
     it("answers a press on every control of a list's peek", async () => {
       const card = await mountWithLists({ view: 'month' }, 1200);

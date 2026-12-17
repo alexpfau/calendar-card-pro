@@ -332,7 +332,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'event popover | .btn.primary:active | away from its text',
       'event popover | .day.on:active | away from its text',
       'event popover | .btn.danger:active | own red',
-      'event popover | .done:active | wash',
+      'event popover | button.done:active | wash',
       'event popover | a:not(.pin):not(.map-link):active | wash',
       'event popover | .map-link:active::after | wash',
       'search | .cell:hover | var(--cell-hover)',
@@ -604,7 +604,7 @@ describe('the editor’s hover and press (backlog item 558)', () => {
 });
 
 describe('the popover’s accent and washes, from the theme (backlog item 558)', () => {
-  it('takes its accent from the primary, its text on the accent by contrast, its ink by a floor', () => {
+  it('takes its accent from the primary, its text on the accent from the theme, its ink by a floor', () => {
     const palette = declarations(shellStyles.cssText)
       .filter((d) => d.selectors.every((s) => s === '.light' || s === '.dark'))
       .filter((d) =>
@@ -628,7 +628,8 @@ describe('the popover’s accent and washes, from the theme (backlog item 558)',
       '- | .dark | --accent-ink: rgba(255, 255, 255, 0.92)',
       '- | .light, .dark | --hover-wash: rgba(128, 128, 128, 0.08)',
       '- | .light, .dark | --press-wash: rgba(128, 128, 128, 0.16)',
-      '- | .light, .dark | --accent-on: #fff',
+      '- | .light, .dark | --accent-contrast: #fff',
+      '- | .light, .dark | --accent-on: var(--text-primary-color, var(--accent-contrast))',
       '- | .light, .dark | --accent-away: #000',
       '- | .light, .dark | --accent-hover: rgba(0, 0, 0, 0.08)',
       '- | .light, .dark | --accent-press: rgba(0, 0, 0, 0.16)',
@@ -646,10 +647,55 @@ describe('the popover’s accent and washes, from the theme (backlog item 558)',
       `${MIX} | .light, .dark | --danger-press: color-mix(in srgb, var(--danger) 16%, transparent)`,
       `${REL} | .light | --accent-ink: oklch(from var(--accent) min(l, 0.48) c h)`,
       `${REL} | .dark | --accent-ink: oklch(from var(--accent) max(l, 0.76) min(c, 0.16) h)`,
-      `${XYZ} | .light, .dark | --accent-on: color( from var(--accent) xyz-d65 calc(0.9505 * ${K}) ${K} calc(1.089 * ${K}) )`,
-      `${XYZ} | .light, .dark | --accent-away: color( from var(--accent) xyz-d65 calc(0.9505 - 0.9505 * ${K}) calc(1 - ${K}) calc(1.089 - 1.089 * ${K}) )`,
-      `${CONTRAST} | .light, .dark | --accent-on: contrast-color(var(--accent))`,
+      `${XYZ} | .light, .dark | --accent-contrast: color( from var(--accent) xyz-d65 calc(0.9505 * ${K}) ${K} calc(1.089 * ${K}) )`,
+      `${XYZ} | .light, .dark | --accent-away: color( from var(--accent-on) xyz-d65 calc(0.9505 * ${K}) ${K} calc(1.089 * ${K}) )`,
+      `${CONTRAST} | .light, .dark | --accent-contrast: contrast-color(var(--accent))`,
       `${CONTRAST} | .light, .dark | --accent-away: contrast-color(var(--accent-on))`,
+    ]);
+  });
+
+  it('writes text on a filled primary in the theme’s text for it, else whichever reads better', () => {
+    // Home Assistant's --text-primary-color is the text it draws on its primary; a theme with a
+    // light primary pairs it with dark text. Only where no theme sets it does the card choose,
+    // black or white by contrast. No tier a browser adds may replace the theme's choice.
+    const shell = declarations(shellStyles.cssText);
+    const todos = declarations(todoStyles(css).cssText);
+    const on = (all: Declaration[], name: string) =>
+      all.filter((d) => d.property === name).map((d) => `${d.at.join(' / ') || '-'} | ${d.value}`);
+    expect(on(shell, '--accent-on')).toEqual([
+      '- | var(--text-primary-color, var(--accent-contrast))',
+    ]);
+    expect(on(todos, '--todo-add-on')).toEqual([
+      '- | var(--text-primary-color, var(--todo-add-contrast))',
+    ]);
+    // Every button a popover or the to-dos fill with the primary takes that text, so none can be
+    // added with black or white of its own.
+    const sheets = [
+      EventPopover.styles as CSSResult,
+      SearchPanel.styles as CSSResult,
+      todoStyles(css),
+    ];
+    const fills = sheets.flatMap((sheet) => {
+      const all = declarations(sheet.cssText);
+      return all
+        .filter(
+          (d) =>
+            /^background(-color)?$/.test(d.property) &&
+            /^var\(--(accent|primary-color)\)$/.test(d.value),
+        )
+        .map((fill) => {
+          const text = all.find(
+            (d) => d.property === 'color' && d.selectors.join() === fill.selectors.join(),
+          );
+          return `${fill.selectors.join(', ')} | ${text?.value ?? 'no text'}`;
+        });
+    });
+    expect(fills).toEqual([
+      '.day.on | var(--accent-on)',
+      '.btn.primary | var(--accent-on)',
+      '.todo-resize::before | no text',
+      '.todo-add-send | var(--todo-add-on)',
+      '.todo-row[data-drop]::after | no text',
     ]);
   });
 
