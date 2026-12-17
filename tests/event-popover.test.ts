@@ -1393,6 +1393,26 @@ describe('its fields, in a to-do’s order', () => {
     expect(existing.root.querySelector('#popover-title')!.textContent!.trim()).toBe('Title');
   });
 
+  it('reads its own words in the card’s language where Home Assistant speaks another or a region of it', async () => {
+    // Home Assistant in English, the card in German: the card's words follow the card, as the add
+    // form's to-do half does, and Home Assistant's own stay in English.
+    const existing = await open({
+      language: 'en',
+      cardLanguage: 'de',
+      display: { title: '', location: SWIM.location, description: '' },
+    });
+    expect(existing.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Titel',
+    );
+    expect(existing.root.querySelector('.cell.notes .lines')!.textContent!.trim()).toBe('Notizen');
+    document.body.innerHTML = '';
+    // A regional locale Home Assistant names, which the card resolves to its language.
+    const brazil = await open({ ...fresh, language: 'pt-BR', cardLanguage: 'pt' });
+    expect(brazil.root.querySelector('textarea.title')!.getAttribute('placeholder')).toBe(
+      'Adicionar evento',
+    );
+  });
+
   it('says how it repeats under the time, and nothing under one that does not repeat', async () => {
     const once = await open({});
     expect(once.root.querySelector('button.cell.time .sub')).toBeNull();

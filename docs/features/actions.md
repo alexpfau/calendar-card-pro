@@ -489,9 +489,9 @@ While it is open, the page behind it does not scroll. It is light or dark as you
 
 ### Words & Language
 
-Every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
+Nearly every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
 
-The one exception is a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which is the card's own word, as on the card: it follows the card's `language`, and [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in its place. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
+The exceptions are the card's own words, which follow the card's `language`, as the add form's to-do half does: **Title**, **Notes** and **Add event**, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in place of. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 
