@@ -524,9 +524,7 @@ describe('one Only table on every surface (DESIGN A4)', () => {
     expect(days).toEqual(expected);
   });
 
-  // Until the card reads every profile's list as one that hands its to-dos out (lane Q1), it hides
-  // Ben's own list under Not assigned whole. TODO(Q3): drop `.fails` once Q1 is merged in.
-  it.fails('Only Not assigned: every to-do no profile has, a stranger’s included', async () => {
+  it('Only Not assigned: every to-do no profile has, a stranger’s included', async () => {
     const expected = ['Chores for a stranger', 'Chores for nobody', 'Errand for nobody'];
     const { days, sidebar, view } = await table('Not assigned');
     expect(view).toEqual(expected);

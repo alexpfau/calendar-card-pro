@@ -171,7 +171,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   63: ['5f75c6b62e108f68'],
   // The to-do strings gain the details' List row, Which list?, an assignee's None, not assigned
   // in a row's words, and the warning a move loses its assignee and priority (DESIGN §3, §4).
-  64: ['2a01f324e080e69b'],
+  64: ['4eb16a63fb94334f'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

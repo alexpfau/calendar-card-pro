@@ -270,6 +270,17 @@ function membersOf(calendar: LegendCalendar): LegendCalendar[] {
 }
 
 /**
+ * The one list a profile holds and nothing else, which its chip and its menu row are, as a list's
+ * chip was (backlog item 821); undefined for any other chip.
+ *
+ * @param calendar - The chip
+ * @returns The list, or undefined
+ */
+function soleList(calendar: LegendCalendar): LegendCalendar | undefined {
+  return calendar.bare && calendar.parts?.length === 1 ? calendar.parts[0] : undefined;
+}
+
+/**
  * A chip's classes: gray while hidden, ringed for a list; a person's is ringed too, the ring gray
  * while none of their lists show.
  *
@@ -280,9 +291,9 @@ function membersOf(calendar: LegendCalendar): LegendCalendar[] {
 function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
   return (
     (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
-    (legend.lists?.includes(calendar) ? ' todo-list' : '') +
+    (legend.lists?.includes(calendar) || soleList(calendar) ? ' todo-list' : '') +
     (calendar.face ? ' faced' : '') +
-    (calendar.parts
+    (calendar.parts && !soleList(calendar)
       ? calendar.parts.some((part) => part.shown)
         ? ' person'
         : ' person todos-off'
@@ -332,15 +343,15 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
     calendar.face
       ? html`<button
             type="button"
-            role=${calendar.parts ? 'checkbox' : nothing}
+            role=${calendar.parts && !soleList(calendar) ? 'checkbox' : nothing}
             class=${chipClass(legend, calendar)}
             style=${legendColor(calendar)}
             data-calendar=${calendar.id}
             data-sources=${calendar.sources ?? nothing}
             title=${calendar.sources ?? nothing}
-            aria-pressed=${calendar.parts ? nothing : calendar.shown ? 'true' : 'false'}
-            aria-checked=${calendar.parts ? checkedOf(membersOf(calendar)) : nothing}
-            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
+            aria-pressed=${calendar.parts && !soleList(calendar) ? nothing : (soleList(calendar) ?? calendar).shown ? 'true' : 'false'}
+            aria-checked=${calendar.parts && !soleList(calendar) ? checkedOf(membersOf(calendar)) : nothing}
+            aria-description=${legend.lists?.includes(calendar) || soleList(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-face" aria-hidden="true">${calendar.face}</span
@@ -348,15 +359,15 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
           </button>`
       : html`<button
             type="button"
-            role=${calendar.parts ? 'checkbox' : nothing}
+            role=${calendar.parts && !soleList(calendar) ? 'checkbox' : nothing}
             class=${chipClass(legend, calendar)}
             style=${legendColor(calendar)}
             data-calendar=${calendar.id}
             data-sources=${calendar.sources ?? nothing}
             title=${calendar.sources ?? nothing}
-            aria-pressed=${calendar.parts ? nothing : calendar.shown ? 'true' : 'false'}
-            aria-checked=${calendar.parts ? checkedOf(membersOf(calendar)) : nothing}
-            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
+            aria-pressed=${calendar.parts && !soleList(calendar) ? nothing : (soleList(calendar) ?? calendar).shown ? 'true' : 'false'}
+            aria-checked=${calendar.parts && !soleList(calendar) ? checkedOf(membersOf(calendar)) : nothing}
+            aria-description=${legend.lists?.includes(calendar) || soleList(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-label">${calendar.name}</span>
@@ -464,9 +475,13 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   // entity can be a calendar entry too.
   // A row of a person's split carries the person, whose split stays open while it is used.
   // prettier-ignore
-  const row = (calendar: LegendCalendar, split?: { label?: string; person: string; list: boolean }) =>
+  const row = (
+    calendar: LegendCalendar,
+    split?: { label?: string; person: string; list: boolean },
+    list = false,
+  ) =>
     html`<label
-              class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (legend.lists?.includes(calendar) || split?.list ? ' todo-list' : '')}
+              class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (list || legend.lists?.includes(calendar) || split?.list ? ' todo-list' : '')}
               style=${legendColor(calendar)}
               data-calendar=${calendar.id}
             >
@@ -507,6 +522,16 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         </button>`
       : nothing;
   const person = (calendar: LegendCalendar) => {
+    // A profile holding one list and nothing else is that list, as a list's chip was: its row,
+    // and Only beside it for the profile.
+    const list = soleList(calendar);
+    if (list) {
+      return only
+        ? html`<div class="legend-menu-only-row">
+            ${row(list, undefined, true)}${onlyButton(calendar.id, calendar.name)}
+          </div>`
+        : row(list, undefined, true);
+    }
     if (!calendar.parts) {
       return only
         ? html`<div class="legend-menu-only-row">

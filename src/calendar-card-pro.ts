@@ -3313,11 +3313,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card offers Only (backlog items 823, 821): on a card with a legend and two or more
-   * profiles, where one of them can be shown alone.
+   * Whether the card offers Only (backlog items 823, 821): on a card with a legend, to-do lists and
+   * two or more profiles, where it shows what chips cannot (Assigned To, Not assigned). A card of
+   * calendars alone keeps its strip and menu as they were.
    */
   private get _wantsOnly(): boolean {
-    return this._wantsLegend && (this.config._profiles?.profiles.length ?? 0) > 1;
+    return (
+      this._wantsLegend &&
+      this._todoSetup.lists.length > 0 &&
+      (this.config._profiles?.profiles.length ?? 0) > 1
+    );
   }
 
   /**
@@ -8818,9 +8823,6 @@ class CalendarCardPro extends LitElement {
     // start group coming back into the row, or editing starting.
     if (Menu.hasOpenMenu(this.renderRoot, 'legend') && !this._legendMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'legend');
-    }
-    if (Menu.hasOpenMenu(this.renderRoot, 'only') && !this._onlyMenuMayStayOpen()) {
-      Menu.closeMenus(this.renderRoot, 'only');
     }
     if (Menu.hasOpenMenu(this.renderRoot, 'overflow') && !this._startMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'overflow');
@@ -15936,18 +15938,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether an open Only picker still has its control after the coming render: the chips drawn in
-   * the calendar's heading row, on a card that offers Only (backlog item 823).
-   *
-   * @returns False when the control is going
-   */
-  private _onlyMenuMayStayOpen(): boolean {
-    if (!this._wantsOnly || this._isBeingEdited || this.hidden || this._showsTodos) return false;
-    const legend = this._legend();
-    return legend !== undefined && !legend.folded;
-  }
-
-  /**
    * Hides a calendar's events on this device, or shows them again, and remembers it there.
    *
    * Nothing is fetched: hidden calendars stay loaded, so this only redraws.
@@ -16296,17 +16286,8 @@ class CalendarCardPro extends LitElement {
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? px(getComputedStyle(monthBox).marginInlineStart) : 0;
-    // Only's control before the chips, with the gap after it, which its margin holds to the row's
-    // narrower gap in both forms, so the room reads the same either way (backlog item 823).
-    const only = row.querySelector<HTMLElement>(':scope > .legend-only-control');
-    const onlyRoom = only
-      ? only.getBoundingClientRect().width +
-        px(rowStyle.columnGap) +
-        px(getComputedStyle(only).marginInlineEnd)
-      : 0;
     return (
       rowWidth -
-      onlyRoom -
       px(rowStyle.paddingLeft) -
       px(rowStyle.paddingRight) -
       (month + monthMargin) -

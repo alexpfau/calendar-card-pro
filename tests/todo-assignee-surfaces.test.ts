@@ -16,7 +16,10 @@ import {
   CHORE_ITEMS,
   type Card,
   ERRANDS,
+  INBOX,
   LIST_CARD,
+  REPAIRS,
+  SHOPPING,
   details,
   home,
   key,
@@ -57,6 +60,27 @@ const PEOPLE = {
   todo_lists: [
     { entity: CHORES, belongs_to: 'household' },
     { entity: ERRANDS, belongs_to: 'ben' },
+  ],
+};
+
+/**
+ * The same household in today's YAML (config_version 7, backlog item 821): every profile an
+ * assignee by its id, Chores and the other lists under Household, Errands under Ben.
+ */
+const PROFILES = {
+  config_version: 7,
+  entities: undefined,
+  todo_lists: undefined,
+  profiles: [
+    { id: 'anna', name: 'Anna', person: 'person.anna', calendars: ['calendar.anna'] },
+    { id: 'ben', name: 'Ben', person: 'person.ben', todo_lists: [ERRANDS] },
+    { id: 'maya', name: 'Maya' },
+    {
+      id: 'household',
+      name: 'Household',
+      color: '#8d6e63',
+      todo_lists: [CHORES, SHOPPING, REPAIRS, INBOX],
+    },
   ],
 };
 
@@ -200,7 +224,7 @@ describe('someone the notes name whom the card does not know', () => {
 
   it('is silent in the details, shown nowhere, and kept when someone is picked', async () => {
     const { at, root, draw, press } = await details('o1', {
-      config: PEOPLE,
+      config: PROFILES,
       chores: [ODD, ...CHORE_ITEMS],
     });
     const people = dropdown(root, 'assignees');
@@ -213,6 +237,7 @@ describe('someone the notes name whom the card does not know', () => {
       ['Anna', false],
       ['Ben', false],
       ['Maya', false],
+      ['Household', false],
     ]);
     expect(root.querySelector('img[src^="https://example.com"]')).toBeNull();
     people.option('Ben')!.click();
@@ -225,7 +250,7 @@ describe('someone the notes name whom the card does not know', () => {
     ).toEqual([
       {
         item: 'o1',
-        description: 'CCP-META/1: assignee=person.ben,https://example.com/t.gif,zoe',
+        description: 'CCP-META/1: assignee=ben,https://example.com/t.gif,zoe',
       },
     ]);
   });
@@ -257,7 +282,10 @@ describe('a person assigned by her identity’s id', () => {
   });
 
   it('is her own row in the details, checked, and not a second one', async () => {
-    const { root, draw } = await details('m1', { config: LINKED, chores: [BY_ID, ...CHORE_ITEMS] });
+    const { root, draw } = await details('m1', {
+      config: PROFILES,
+      chores: [BY_ID, ...CHORE_ITEMS],
+    });
     const people = dropdown(root, 'assignees');
     expect(people.value()).toBe('Maya');
     people.row()!.click();
@@ -267,6 +295,7 @@ describe('a person assigned by her identity’s id', () => {
       ['Anna', false],
       ['Ben', false],
       ['Maya', true],
+      ['Household', false],
     ]);
   });
 });
@@ -370,7 +399,7 @@ describe('a card without people', () => {
 });
 
 describe('the details', () => {
-  const config = { ...PEOPLE, todos: { sidebar_min_rows: 2, priority: true } };
+  const config = { ...PROFILES, todos: { sidebar_min_rows: 2, priority: true } };
   const updates = (at: ReturnType<typeof home>) =>
     at.fake.calls
       .filter((call) => call.message.service === 'update_item')
@@ -397,6 +426,7 @@ describe('the details', () => {
       ['Anna', false],
       ['Ben', true],
       ['Maya', false],
+      ['Household', false],
     ]);
     // A pick replaces whom it is assigned to, and closes the menu.
     people.option('Maya')!.click();
@@ -440,7 +470,7 @@ describe('the details', () => {
     await draw();
     await press('Save');
     expect(updates(at)).toEqual([
-      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=person.ben; priority=high' },
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=ben; priority=high' },
     ]);
   });
 
@@ -469,9 +499,15 @@ describe('the details', () => {
     await key('ArrowDown');
     expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
     await key('ArrowDown');
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe(
+      'Household',
+    );
+    await key('ArrowDown');
     expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('None');
     await key('End');
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe(
+      'Household',
+    );
     // A press on the open menu's row closes it, focus on the row.
     people.row()!.click();
     await draw();
@@ -516,7 +552,17 @@ describe('the details', () => {
 
   it('offer Assigned to on a person’s list too, which hands its to-dos out', async () => {
     const { root } = await details('r1', {
-      config: { ...config, todo_lists: [{ entity: CHORES, belongs_to: 'ben' }] },
+      config: {
+        ...config,
+        profiles: [
+          ...PROFILES.profiles
+            .slice(0, 3)
+            .map((profile) =>
+              profile.id === 'ben' ? { ...profile, todo_lists: [CHORES, ERRANDS] } : profile,
+            ),
+          { ...PROFILES.profiles[3], todo_lists: [SHOPPING, REPAIRS, INBOX] },
+        ],
+      },
       chores: CHORES_NOW,
     });
     expect(root.querySelector('.todo-pick[data-pick="assignees"]')).not.toBeNull();
@@ -525,7 +571,7 @@ describe('the details', () => {
 
   it('offer no Assigned to on a card with one profile, Priority all the same', async () => {
     const { root } = await details('r1', {
-      config: { ...config, identities: PEOPLE.identities.slice(0, 1) },
+      config: { ...config, profiles: [{ ...PROFILES.profiles[3], calendars: ['calendar.anna'] }] },
       chores: CHORES_NOW,
     });
     expect(root.querySelector('.todo-pick[data-pick="assignees"]')).toBeNull();
