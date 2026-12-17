@@ -595,14 +595,15 @@ export function colorsDrawn(
       ? nested.accent_color
       : Config.DEFAULT_CONFIG.accent_color;
   // A calendar whose accent draws nothing readable, as one following Home Assistant with no
-  // registry color, falls back to the card's default.
+  // registry color, falls back to the card's accent, then to its default.
   const fallback = Config.DEFAULT_CONFIG.accent_color;
   const used: Array<string | undefined> = [resolve(card), resolve(nested.duplicate_accent_color)];
   for (const entry of flat.entities) {
     const from = entry._lookFrom ?? entry.entity;
-    used.push(resolve(entry.accent_color ?? card, from) ?? fallback);
+    used.push(resolve(entry.accent_color, from) ?? resolve(card, from) ?? fallback);
     // A title in its calendar's accent adds no color of its own.
-    if (entry.color !== ACCENT_TEXT_SENTINEL) used.push(resolve(entry.color, from));
+    const title = entry.color ?? nested.event_color;
+    if (title !== ACCENT_TEXT_SENTINEL) used.push(resolve(title, from));
   }
   for (const profile of flat.projection.profiles) {
     used.push(resolve(profile.color, flat.projection.firstSource[profile.id]));

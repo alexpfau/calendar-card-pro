@@ -363,6 +363,22 @@ describe('the swatch a new profile’s Automatic picks', () => {
     ).toEqual([ACCENT]);
   });
 
+  it('falls back to the card’s accent, and counts the card’s title color', () => {
+    const resolve = (value: unknown) => (value === 'home-assistant' ? undefined : plain(value));
+    expect(
+      Colors.colorsDrawn(
+        {
+          accent_color: '#ff0000',
+          event_color: 'var(--pink-color)',
+          profiles: [
+            { id: 'ben', calendars: [{ entity: 'calendar.ben', color: 'home-assistant' }] },
+          ],
+        },
+        resolve,
+      ),
+    ).toEqual(['#ff0000', '#ff0000', 'var(--pink-color)']);
+  });
+
   it('adds no color for a title in its calendar’s accent', () => {
     expect(
       Colors.colorsDrawn(
