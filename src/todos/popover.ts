@@ -897,6 +897,10 @@ export interface ItemSeed {
    */
   readonly notesFrom?: string | null;
   readonly due?: DueDraft;
+  /** Whom the row assigned it to, every token it goes with (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority the row picked; null for none. */
+  readonly priority?: Priority | null;
 }
 
 /**
@@ -1930,6 +1934,10 @@ export interface AddSeed {
   readonly title?: string;
   /** Notes already typed, as an add row's draft carries them. */
   readonly notes?: string;
+  /** Whom an add row's draft assigned it to (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority an add row's draft picked. */
+  readonly priority?: Priority;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
   /**
@@ -2040,8 +2048,8 @@ export function addSession(
   };
   // "Which list?": the lists offered as choices, and none chosen yet (RD8 §3).
   const asks = seed.listId === undefined && !!seed.choices?.length;
-  let assignees: readonly string[] = [];
-  let priority: Priority | undefined;
+  let assignees: readonly string[] = seed.assignees ?? [];
+  let priority: Priority | undefined = seed.priority;
   /** The dropdown row whose menu is open, if any. */
   let pickOpen: PickMenu | undefined;
   let title = seed.title ?? '';

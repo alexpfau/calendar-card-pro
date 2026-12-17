@@ -659,7 +659,15 @@ export function createView(
           ...row,
           // Its notes as stored stay, line and all; what it shows is what the edit sent.
           item: { ...row.item, ...shown, ...(row.meta && { description: row.item.description }) },
-          ...(row.meta && { meta: { ...row.meta, notes: shown.description } }),
+          // Whom it is assigned to and its priority too, as the edit sent them (backlog item 847).
+          ...(row.meta && {
+            meta: {
+              ...row.meta,
+              notes: shown.description,
+              ...(shown.assignees && { assignees: shown.assignees }),
+              ...(shown.priority && { priority: shown.priority.to }),
+            },
+          }),
           due: dueState(shown.due, !row.done, model.now),
         }
       : row;
