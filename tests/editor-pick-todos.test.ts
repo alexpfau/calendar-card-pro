@@ -470,7 +470,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ bdi',
         '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
         // The list a row of several lists names after its title (backlog item 821): the row.
-        '.todo-row[data-key] ⊃ bdi.todo-source-name',
+        '.todo-row[data-key] ⊃ bdi.todo-source-name.todo-source-keep',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
         // The dot between its due and its source, on the line under its title: the row.
