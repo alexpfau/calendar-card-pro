@@ -2210,6 +2210,7 @@ export const cardStyles = css`
 
   /* The check's tinted ink and a row's press wash, which paintMenu reads off the stand-in to test
      the check on the surface. */
+  .legend-menu-surface,
   .custom-menu-surface,
   .layout-menu-surface {
     color: ${MENU_CHECK_TINT};
@@ -2396,12 +2397,15 @@ export const cardStyles = css`
     }
   }
 
-  /* The filter's menu as the other menus draw a choice (A37), where FILTER_MENU_CHECK in legend.ts
-     asks for it (A40, pending): a check first and no box or fill, nothing while hidden, a dash
-     while partly shown. Under checks, the check is tinted toward the theme's primary, through
-     --calendar-card-menu-check-ink where the card sets one; under accent checks, toward each
-     profile's color. Without color-mix() it is the text color. The avatar and the dimmed name say
-     the rest, as they do under the boxes. */
+  /* The filter's menu as the other menus draw a choice (A37), where FILTER_MENU_CHECK
+     (filter-menu-check.ts) asks for it (A40, pending): a check first and no box or fill, nothing
+     while hidden, a dash while partly shown. Under checks, the check is tinted toward the theme's primary, through
+     --calendar-card-menu-check-ink, the menus' ink (THE CARD'S MENUS); under accent checks, toward
+     each profile's color. A row's press wash is its profile's, so each check carries its tint in
+     text-decoration-color and that wash in column-rule-color, neither of which a checkbox draws,
+     and paintMenu hands a check the menu's text color where the tint would not hold 3:1 on the
+     row (--calendar-card-menu-row-check-fallback). Without color-mix() it is the text color. The
+     avatar and the dimmed name say the rest, as they do under the boxes. */
   .legend-menu.checks .legend-menu-check,
   .legend-menu.checks .legend-menu-check:checked,
   .legend-menu.checks .legend-menu-check:indeterminate {
@@ -2426,14 +2430,21 @@ export const cardStyles = css`
 
   @supports (color: color-mix(in srgb, red, blue)) {
     .legend-menu.checks .legend-menu-check {
-      color: var(
+      --calendar-card-filter-check-tint: var(
         --calendar-card-menu-check-ink,
         color-mix(in srgb, var(--primary-color) 70%, var(--primary-text-color))
       );
+      color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-filter-check-tint));
+      text-decoration-color: var(--calendar-card-filter-check-tint);
+      column-rule-color: ${EVENT_WASH_PRESSED};
     }
 
     .legend-menu.checks.accent .legend-menu-check {
-      color: color-mix(in srgb, var(--calendar-card-legend-solid) 70%, var(--primary-text-color));
+      --calendar-card-filter-check-tint: color-mix(
+        in srgb,
+        var(--calendar-card-legend-solid) 70%,
+        var(--primary-text-color)
+      );
     }
   }
 
@@ -2526,10 +2537,16 @@ export const cardStyles = css`
   /* The check's ink, as an event's title takes it (the event ink below), with the theme's primary
      color as its source: 3:1 or more on the menu, resting or washed, for every Home Assistant
      color on the default themes. */
+  .legend-menu,
   .custom-menu,
   .layout-menu,
   .choice-menu {
     --calendar-card-accent-ink-source: var(--primary-color);
+  }
+
+  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' ink through this. */
+  .legend-menu {
+    --calendar-card-menu-check-ink: ${MENU_CHECK_INK};
   }
 
   @media (forced-colors: active) {
@@ -3395,6 +3412,7 @@ export const cardStyles = css`
    * explain. */
   .event,
   .legend-menu-action,
+  .legend-menu,
   .custom-menu,
   .layout-menu,
   .choice-menu {
@@ -3411,6 +3429,7 @@ export const cardStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
     .legend-menu-action,
+    .legend-menu,
     .custom-menu,
     .layout-menu,
     .choice-menu {
@@ -3421,6 +3440,7 @@ export const cardStyles = css`
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
     .legend-menu-action,
+    .legend-menu,
     .custom-menu,
     .layout-menu,
     .choice-menu {
@@ -3437,6 +3457,7 @@ export const cardStyles = css`
     (width: round(1px, 1px)) {
     .event,
     .legend-menu-action,
+    .legend-menu,
     .custom-menu,
     .layout-menu,
     .choice-menu {
