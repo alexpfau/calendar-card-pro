@@ -2413,6 +2413,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overscroll-behavior-inline: contain;
       scroll-padding-inline: 28px;
       --todo-pills-gap: 6px;
+      --todo-pill-end: 4px;
       scrollbar-width: none;
     }
 
@@ -2511,20 +2512,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* A set pill's × (DESIGN A29), as Reminders' pills end: drawn at the pill's end in its own
-       ink, as far from the end as the pill's icon is from its start, with a button of its own laid
-       over it, which takes its press and answers the pointer on a circle of the ×'s room. The
-       button follows the pill in the bar and is pulled back over the pill's end by the bar's gap,
-       the pill's border and end padding and its own size, then gives the end back, so the next
-       pill keeps its place. The pill keeps its own wash and ring meanwhile. A pill of faces ends as
-       near the end as its first face starts, so nothing sits after the last face but the
-       gap before the ×. */
+       ink, with a button of its own laid over it, which takes its press and answers the pointer on
+       a circle of the ×'s room. Every pill ends alike, its end padding the bar's one value
+       (--todo-pill-end), which the × buttons read too: a pill of faces ends as far past its × as a
+       date does, with the same padding at its end as at its start, and its faces' box holds
+       nothing but its circles, so its last face sits as far from the × as a date's last letter
+       does. The button follows the pill in the bar and is pulled back over the pill's end by the
+       bar's gap, the pill's border and end padding and its own size, then gives the end back, so
+       the next pill keeps its place. The pill keeps its own wash and ring meanwhile. */
     .todo-picker.todo-picker-clears {
-      --todo-pill-end: 4px;
       padding-inline-end: var(--todo-pill-end);
-    }
-
-    .todo-picker-people.todo-picker-clears {
-      --todo-pill-end: 0px;
     }
 
     .todo-picker > .todo-pill-x {
@@ -2536,7 +2533,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-pill-clear {
-      --todo-pill-end: 4px;
       position: relative;
       z-index: 1;
       flex: none;
@@ -2551,11 +2547,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       background: none;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-    }
-
-    .todo-picker-people.todo-picker-clears + .todo-pill-clear,
-    .todo-picker-people.todo-picker-clears + dialog + .todo-pill-clear {
-      --todo-pill-end: 0px;
     }
 
     .todo-pill-clear:focus-visible {
