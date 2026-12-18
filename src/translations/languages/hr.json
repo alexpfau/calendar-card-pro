@@ -34,6 +34,8 @@
   "addEvent": "Dodaj događaj",
   "movedTo": "Premješteno na {time}",
   "undo": "Poništi",
+  "notAddedTo": "Nije dodano – {calendars}: {reason}",
+  "notConfirmedIn": "Još nije potvrđeno: {calendars}",
   "filterTotal": "Filtar kalendara, kalendari: {count}",
   "showAll": "Pokaži sve",
   "hideAll": "Sakrij sve",

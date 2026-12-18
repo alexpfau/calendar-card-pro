@@ -214,12 +214,18 @@ event, by the card (`_writeMove`). Every write then goes through
   is display text and whose interval may be one day of a split event. It allows editing and Delete
   only with the feature bit, a `uid`, the `allow_event_*` options, a row that is no
   `filter_duplicates` merge, and a calendar not failing to load. Editing also needs an end the
-  calendar stores (`storedEnd`).
+  calendar stores (`storedEnd`). A merge keeps each calendar's own copy on its `_mergedFrom`
+  entry (`MergedCalendar.copy`), and the card hands the popover a `copy` opener that builds that
+  copy's own details, judged by these same rules, which the popover opens in place.
 - **`add-event.ts`** lists the writable calendars, without failing ones; none means no button. A new
   event lasts an hour: from the current hour for the add button, or the window's first day when
   today is outside it (`newEventDate`), from that hour on a pressed day, or from the quarter hour
   pressed in a grid (`newEventTimesOn`). The first writable calendar the legend shows through an entry no visibility condition hides
   (`_addEventHiddenIds`) is preselected, or the first writable one when it hides them all (`preselectedCalendarId`).
+  The new event's Calendar is a choice of several (`Draft.alsoIn`, `toggleCalendar`): the popover
+  writes one copy to each, all at once, and on a partial failure keeps the form on the calendars
+  that refused, since Home Assistant returns no identifier that would let a retry skip a copy
+  already written.
 - **`calendar-writes.ts`** reads feature bits as Home Assistant's Calendar panel does
   (`calendarSupports`) and writes timed events as UTC instants, because Home Assistant requires
   start and end in one zone, which two offsets around a clock change are not.

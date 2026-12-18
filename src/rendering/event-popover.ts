@@ -42,6 +42,7 @@ import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
+import { formatNameList } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { connectionLost } from '../utils/websocket-errors';
@@ -301,6 +302,19 @@ export class EventPopover extends Shell.PopoverShell {
   /** What the Day Panel below calls once the popover has closed (`PopoverParams.attach`). */
   private _detachAbove?: () => void;
 
+  /**
+   * The calendars a new event on several was added to, or may have been as the connection
+   * dropped, since it opened (`_addToSeveral`): never offered again, so a retry writes no second
+   * copy.
+   */
+  private _written: ReadonlySet<string> = new Set();
+
+  /** Of `_written`, the calendars whose write went unanswered, named until the popover closes. */
+  private _unanswered: readonly string[] = [];
+
+  /** The `attach` that `_detachAbove` came from, which a copy opened in place keeps. */
+  private _attachedWith?: Model.PopoverParams['attach'];
+
   /** The session handed this popover's root, so it is handed it once. */
   private _todoAttached: Model.PopoverParams['todo'];
 
@@ -407,11 +421,15 @@ export class EventPopover extends Shell.PopoverShell {
     this._ghostPossible = this._touched;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
     this._error = undefined;
+    this._written = new Set();
+    this._unanswered = [];
     this._map = undefined;
     this._place = undefined;
     this._openId++;
     this._wantOpen = true;
-    this._holdBelow(params);
+    // A copy opened from a merged row (`_openCopy`) stays above the Day Panel the row was in.
+    if (params.attach === undefined || params.attach !== this._attachedWith)
+      this._holdBelow(params);
     this.requestUpdate();
     void this._loadMap();
   }
@@ -424,6 +442,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _holdBelow(params: Model.PopoverParams): void {
     this._letGoBelow();
+    this._attachedWith = params.attach;
     this._detachAbove = params.attach?.(() => void this._requestClose('discard'));
   }
 
@@ -431,7 +450,23 @@ export class EventPopover extends Shell.PopoverShell {
   private _letGoBelow(): void {
     const detach = this._detachAbove;
     this._detachAbove = undefined;
+    this._attachedWith = undefined;
     detach?.();
+  }
+
+  /**
+   * Opens one calendar's own copy of a merged duplicate in place (backlog item 861), beside the
+   * same press and above the same Day Panel, where it can be changed or deleted as its calendar
+   * allows. Its changes are its alone: a copy changed apart from the others is no longer merged
+   * with them, and one deleted leaves the row to the calendars that still hold it.
+   *
+   * @param calendarId - The calendar whose copy to open
+   */
+  private _openCopy(calendarId: string): void {
+    const params = this._params;
+    const next = params?.copy?.(calendarId);
+    if (!params || !next || this._busy) return;
+    this.showDialog({ ...next, anchor: params.anchor, attach: params.attach });
   }
 
   /**
@@ -600,6 +635,11 @@ export class EventPopover extends Shell.PopoverShell {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
     }
+    // A retry after an add to several goes the same way, so it still names what went unanswered.
+    if (params.mode === 'new' && (draft.alsoIn?.length || this._written.size)) {
+      await this._addToSeveral(hass, params, draft, openId, focused);
+      return;
+    }
     try {
       if (params.mode === 'new') {
         await Writes.createEvent(hass, draft.calendarId, Model.eventWrite(draft, undefined));
@@ -633,6 +673,91 @@ export class EventPopover extends Shell.PopoverShell {
     }
     params.updated(draft.calendarId);
     if (openId === this._openId) this._finish();
+  }
+
+  /**
+   * Adds a new event to every calendar picked (backlog item 861): one write each, all at once, each
+   * landing or failing on its own, since Home Assistant has no command that adds to several.
+   *
+   * Every calendar written to is refreshed. Where some were refused, the popover stays open on
+   * those alone and names them with Home Assistant's reason, so Add tries them again without
+   * writing a second copy where one landed: Home Assistant hands no identifier back to tell a copy
+   * already there. A calendar whose write went unanswered as the connection dropped is refreshed
+   * and left out of a retry, as a single add's is (`unconfirmed`), and named as not confirmed until
+   * the popover closes, a later try's success included; where nothing was refused, the popover
+   * then stays as a single add's does once unconfirmed.
+   *
+   * @param hass - Home Assistant
+   * @param params - What the popover opened with
+   * @param draft - The draft, naming its calendars
+   * @param openId - The open this add belongs to
+   * @param focused - What had the focus as the save began (`_refocusAfterFailure`)
+   */
+  private async _addToSeveral(
+    hass: Types.Hass,
+    params: Model.PopoverParams,
+    draft: Model.Draft,
+    openId: number,
+    focused: HTMLElement | null,
+  ): Promise<void> {
+    const ids = Model.draftCalendars(draft).filter((id) => !this._written.has(id));
+    const event = Model.eventWrite(draft, undefined);
+    const results = await Promise.allSettled(ids.map((id) => Writes.createEvent(hass, id, event)));
+    const added: string[] = [];
+    const unanswered: string[] = [];
+    const refused = new Map<string, string[]>();
+    results.forEach((result, at) => {
+      const id = ids[at];
+      if (result.status === 'fulfilled') {
+        added.push(id);
+        return;
+      }
+      Logger.warn(`Event popover: adding to ${id} failed`, result.reason);
+      if (connectionLost(result.reason)) {
+        unanswered.push(id);
+        return;
+      }
+      const reason = Writes.writeErrorMessage(result.reason) ?? UNKNOWN_ERROR;
+      refused.set(reason, [...(refused.get(reason) ?? []), id]);
+    });
+    this._written = new Set([...this._written, ...added, ...unanswered]);
+    this._unanswered = [...this._unanswered, ...unanswered];
+    if (added.length) params.updated(...added);
+    unanswered.forEach((id) => params.unconfirmed?.(id));
+    // A calendar an earlier try left unanswered is still named once the rest are added.
+    const doubts = params.calendars
+      .map((calendar) => calendar.id)
+      .filter((id) => this._unanswered.includes(id));
+    if (!doubts.length && !refused.size) {
+      if (openId === this._openId) this._finish();
+      return;
+    }
+    if (openId !== this._openId) return;
+    const uncertain = doubts.length
+      ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(doubts))
+      : undefined;
+    if (!refused.size) {
+      this._phase = 'unconfirmed';
+      this._error = uncertain;
+      await this.updateComplete;
+      if (openId === this._openId && !this._closing) {
+        this.renderRoot.querySelector<HTMLButtonElement>('.foot button')?.focus();
+      }
+      return;
+    }
+    const left = ids.filter((id) => [...refused.values()].some((each) => each.includes(id)));
+    this._draft = { ...draft, calendarId: left[0], alsoIn: left.slice(1) };
+    this._phase = 'edit';
+    this._error = [
+      ...[...refused].map(([reason, each]) =>
+        this._card('notAddedTo')
+          .replace('{calendars}', () => this._calendarNames(each))
+          .replace('{reason}', () => reason),
+      ),
+      // A calendar whose write went unanswered may hold the event already, so it is named too.
+      ...(uncertain ? [uncertain] : []),
+    ].join(' ');
+    this._refocusAfterFailure(focused, openId);
   }
 
   /**
@@ -1203,9 +1328,29 @@ export class EventPopover extends Shell.PopoverShell {
    * fields are named, where Home Assistant's own event dialog says Summary and Description. In the
    * card's language, as the to-do half's are.
    */
-  private _card(key: 'eventTitle' | 'eventNotes' | 'addEvent'): string {
+  private _card(
+    key: 'eventTitle' | 'eventNotes' | 'addEvent' | 'notAddedTo' | 'notConfirmedIn',
+  ): string {
+    return Localize.getTranslations(this._cardLanguage)[key];
+  }
+
+  /** The card's language, for its own words and the lists of names it joins. */
+  private get _cardLanguage(): string {
     const params = this._params;
-    return Localize.getTranslations(params?.cardLanguage ?? params?.language ?? '')[key];
+    return params?.cardLanguage ?? params?.language ?? '';
+  }
+
+  /**
+   * Calendars' names joined as a list in the card's language, "Anna and Ben".
+   *
+   * @param ids - The calendars, in order
+   * @returns Their names
+   */
+  private _calendarNames(ids: readonly string[]): string {
+    return formatNameList(
+      ids.map((id) => this._calendar(id)?.name ?? id),
+      this._cardLanguage,
+    );
   }
 
   /**
@@ -2002,14 +2147,26 @@ export class EventPopover extends Shell.PopoverShell {
     const draft = this._draft!;
     const current = this._calendar(draft.calendarId);
     const dot = (color: string) => html`<span class="dot" style="background:${color}"></span>`;
-    // A merged duplicate is never editable, so its calendars are only ever named.
+    // A merged duplicate is never editable as one. Each calendar it names opens that calendar's
+    // own copy, which is (backlog item 861).
     if (params.merged && params.merged.length > 1) {
+      const opens = params.copy !== undefined && !this._busy;
       return html`<div class="cell calendar merged field">
         ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label">${this._t('calendar')}</span
         ><span class="field-value"
-          >${params.merged.map(
-            (calendar) =>
-              html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
+          >${params.merged.map((calendar) =>
+            opens
+              ? html`<button
+                  type="button"
+                  class="one copy"
+                  @click=${() => this._openCopy(calendar.id)}
+                >
+                  ${dot(calendar.color)}<span>${calendar.name}</span
+                  ><svg class="copy-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    ${svg`<path d=${mdiChevronRight}></path>`}
+                  </svg>
+                </button>`
+              : html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
           )}</span
         >
       </div>`;
@@ -2025,6 +2182,7 @@ export class EventPopover extends Shell.PopoverShell {
       </div>`;
     }
     const name = current?.name ?? draft.calendarId;
+    if (params.mode === 'new') return this._renderNewCalendars(dot);
     return renderChoice({
       id: 'event-calendar-menu',
       name: this._t('calendar'),
@@ -2043,6 +2201,59 @@ export class EventPopover extends Shell.PopoverShell {
             >${this._t('calendar')}</span
           ><span class="field-value"
             >${dot(current?.color ?? 'var(--primary-color)')}<span>${name}</span></span
+          >${fieldEnd(mdiUnfoldMoreHorizontal)}`,
+      },
+    });
+  }
+
+  /**
+   * A new event's Calendar (backlog item 861): a choice of several, as a to-do's Assigned to is.
+   * It opens on the calendar preselected, so Add writes to that one alone, and a press on another
+   * adds it, the menu staying open, as a press on one held takes it off. The last calendar held
+   * cannot be taken off, since an event goes somewhere: a press on it closes the menu, as a pick
+   * of the one held does in a choice of one. Closed, it shows each calendar's dot and their names.
+   * A calendar the event was already added to (`_written`) stays checked and cannot be pressed.
+   *
+   * @param dot - Draws a calendar's dot
+   * @returns The row
+   */
+  private _renderNewCalendars(dot: (color: string) => TemplateResult): TemplateResult {
+    const params = this._params!;
+    const draft = this._draft!;
+    const held = Model.draftCalendars(draft);
+    const offered = params.calendars.map((calendar) => calendar.id);
+    const picked = params.calendars.filter((calendar) => held.includes(calendar.id));
+    const names = this._calendarNames(picked.map((calendar) => calendar.id));
+    const alone = held.length === 1;
+    return renderChoice({
+      id: 'event-calendar-menu',
+      name: this._t('calendar'),
+      align: 'end',
+      multiple: true,
+      options: params.calendars.map((calendar) => ({
+        key: calendar.id,
+        label: calendar.name,
+        lead: dot(calendar.color),
+        selected: held.includes(calendar.id) || this._written.has(calendar.id),
+        ...(this._written.has(calendar.id) && { disabled: true }),
+        ...(alone && held[0] === calendar.id && { closes: true }),
+      })),
+      pick: (calendarId) => {
+        const next = Model.toggleCalendar(draft, calendarId, offered);
+        if (next) this._update(next);
+      },
+      trigger: {
+        className: 'cell calendar popup field',
+        label: `${this._t('calendar')}, ${names}`,
+        ...(picked.length > 1 && { title: names }),
+        content: html`${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label"
+            >${this._t('calendar')}</span
+          ><span class="field-value"
+            >${
+              picked.length > 1
+                ? html`<span class="dots">${picked.map((calendar) => dot(calendar.color))}</span>`
+                : dot(picked[0]?.color ?? 'var(--primary-color)')
+            }<span>${names}</span></span
           >${fieldEnd(mdiUnfoldMoreHorizontal)}`,
       },
     });
@@ -2546,6 +2757,53 @@ export class EventPopover extends Shell.PopoverShell {
       align-items: center;
       gap: 10px;
       min-width: 0;
+    }
+    /* A merged duplicate's calendar that opens its own copy (backlog item 861): its name and a
+       small chevron, as a button that keeps the row's look until pointed at, then washes as a
+       repeat row's button does. */
+    .calendar .one.copy {
+      gap: 8px;
+      margin: -6px -8px;
+      padding: 6px 4px 6px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (hover: hover) {
+      .calendar .one.copy:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .calendar .one.copy:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+    .copy-mark {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-inline-start: -4px;
+      fill: var(--dim-text);
+    }
+    /* A new event's calendars, each one's dot overlapping the one before it. The dot under the next
+       is cut away round it, rather than ringed in a color, since the cell it sits on is
+       translucent. */
+    .calendar .dots {
+      display: inline-flex;
+      flex: none;
+    }
+    .calendar .dots .dot + .dot {
+      margin-inline-start: -4px;
+    }
+    .calendar .dots .dot:not(:last-child) {
+      -webkit-mask: radial-gradient(circle at calc(100% + 2px) 50%, transparent 7.5px, #000 8px);
+      mask: radial-gradient(circle at calc(100% + 2px) 50%, transparent 7.5px, #000 8px);
+    }
+    .calendar .dots .dot:not(:last-child):dir(rtl) {
+      -webkit-mask: radial-gradient(circle at -2px 50%, transparent 7.5px, #000 8px);
+      mask: radial-gradient(circle at -2px 50%, transparent 7.5px, #000 8px);
     }
     .dot {
       flex: none;

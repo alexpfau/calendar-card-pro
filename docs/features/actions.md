@@ -30,7 +30,7 @@ The button is `toolbar → add_event`, on by default once the toolbar is shown; 
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
-- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `entities`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. On a card with only one, the popover names it.
+- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `entities`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. Check more calendars in it to [add the event to each of them](#adding-to-several-calendars). On a card with only one, the popover names it.
 - **The time** is on the hour, for an hour: today at the current hour when the days on screen include today, and otherwise the start of the first of them, so a card looking at next week, or paged to it, does not suggest today. A month starts it on the day it opens with, its `start_date`, or today for Tomorrow, Start of Week or no `start_date`, and paged to another month on today where the month its heading names holds it, and otherwise on its 1st, never a day of the month before that its first week shows.
 
 ::: tip Pressing the Button Is Not a Tap on the Card
@@ -45,6 +45,33 @@ The button does not trigger the card's `tap_action` or `hold_action`, so it can 
 
 - The days on screen count whether or not the card draws a row for today: a collapsed compact card that shows only the days before it, or an empty today that `show_empty_days: false` leaves out, still suggests today.
 - Where Home Assistant has no words for "Add event" in your language, screen readers hear it in English and the button shows no tooltip.
+
+:::
+
+### Adding to Several Calendars
+
+Check more than one calendar in the new event's **Calendar** picker to add the same event to each of them, as for a parents' evening both parents go to. The picker stays open while you check calendars, and the row then names them all:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+filter_duplicates: true # The copies show as one event
+toolbar:
+  show: true
+```
+
+- **One tap stays one calendar.** The picker opens with one calendar checked, chosen as [above](#add-event-button), so **Add** writes to that one alone unless you check another. A press on a checked calendar takes it off again; the last one stays checked. To pick another single calendar, check it and then take the first off.
+- **One copy per calendar.** Each calendar gets an event of its own, with the same title, times, location, notes and repeat, so each person's own calendar app shows it.
+- **Shown once.** With [`filter_duplicates`](/features/filtering#filtering-duplicate-events) on, copies that [match](/features/filtering#filtering-duplicate-events) are drawn as one event that names every calendar, though a timed event keeps a row in each [lane](/features/lanes#shared-events) that holds a copy. Its details name the calendars too, and a press on one opens that calendar's copy, which you change or delete there as that calendar [allows](#what-each-integration-allows). A copy you change so it no longer matches gets a row of its own; one you delete leaves the event to the calendars that still hold it.
+- **If a calendar refuses it,** the copies that were added stay, and the popover stays open on the calendars that refused it, saying why. **Add** then tries those alone again. The calendars it was added to stay checked in the picker and can't be picked again, so no calendar gets the event twice.
+
+::: details More About Adding to Several Calendars
+
+- A copy in a [private calendar](/features/core-settings#keeping-a-calendar-private) is drawn as its own Private event, beside the copy everyone can read, since an event the card shows as Private never merges with one it does not.
+- If the connection drops while adding, the popover says **Not confirmed yet** and names the calendars that did not answer, as for [one calendar](#add-event-button). They are refreshed with the calendars it was added to and can't be picked again in that popover; check them once it reconnects.
+- An event that already exists keeps a picker of one calendar: changing it there [moves the event](#moving-to-another-calendar).
 
 :::
 
@@ -231,7 +258,7 @@ Use **×** to close Details, or **Back** to return to the Day Panel when you ope
 
 The title, location and description read as they do on the card, with the calendar's [text replacement](/features/filtering#text-replacement) applied, so a title you masked or reworded stays that way, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) read Private. A [birthday age](/features/event-content#birthday-ages-anniversary-counts) the card appends is not part of the title there.
 
-An event [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged from several calendars names every one of them, each with its own color. Under `merge_locations` the popover lists every copy's location, each as its own calendar shows it, so a private calendar's reads Private. Such an event is [read-only](#when-the-card-leaves-them-out).
+An event [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged from several calendars names every one of them, each with its own color. Under `merge_locations` the popover lists every copy's location, each as its own calendar shows it, so a private calendar's reads Private. Such an event is [read-only](#when-the-card-leaves-them-out) as a whole: press a calendar it names to open that calendar's own copy, which you can change or delete as that calendar allows.
 
 ::: warning What the Popover Reveals
 Two things go further than the card itself:
@@ -464,7 +491,7 @@ entities:
 
 The details still open, but the card makes the event read-only and leaves out Delete where changing it would go wrong, whatever the two options say:
 
-- **A row merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events).** The event exists in more than one calendar, so editing one copy is ambiguous, and deleting one brings the row straight back from the other.
+- **A row merged by [`filter_duplicates`](/features/filtering#filtering-duplicate-events).** The event exists in more than one calendar, so editing it as one row is ambiguous, and deleting one copy brings the row straight back from the other. Each calendar's own copy opens from the row's details instead, by a press on the calendar's name, and is changed or deleted there.
 - **An event from a calendar that is [failing to load](/features/performance#when-a-calendar-fails-to-load).** The card is drawing it from its cache, which can be up to a day old, and saving an edit would write those old values over the calendar's current ones.
 - **An event without an identifier.** Home Assistant finds the event to change by its unique ID, and some calendars do not send one.
 - **Editing only, an event its calendar stores without an end.** The popover shows it ending where it starts, and saving a change would write that end into the calendar.

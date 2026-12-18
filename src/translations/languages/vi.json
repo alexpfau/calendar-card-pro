@@ -34,6 +34,8 @@
   "addEvent": "Thêm sự kiện",
   "movedTo": "Đã chuyển sang {time}",
   "undo": "Hoàn tác",
+  "notAddedTo": "Không thêm được vào {calendars}: {reason}",
+  "notConfirmedIn": "Chưa được xác nhận: {calendars}",
   "filterTotal": "Bộ lọc lịch, {count} lịch",
   "showAll": "Hiện tất cả",
   "hideAll": "Ẩn tất cả",

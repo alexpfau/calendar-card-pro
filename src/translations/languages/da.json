@@ -34,6 +34,8 @@
   "addEvent": "Tilføj begivenhed",
   "movedTo": "Flyttet til {time}",
   "undo": "Fortryd",
+  "notAddedTo": "Ikke tilføjet til {calendars}: {reason}",
+  "notConfirmedIn": "Endnu ikke bekræftet: {calendars}",
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
