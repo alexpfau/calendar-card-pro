@@ -415,7 +415,9 @@ the card's whole body.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
-  the row washes under the pointer and takes the keyboard's ring as a List view event does. Each
+  the row washes under the pointer and takes the keyboard's ring as a List view event does. In List's
+  days the row's wash and ring start 8 px before the events' edge, past its ring, and an untinted
+  event's wash and ring start there too on a day with to-dos. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
   inherited from the card would be the card's accent; `tests/hover-harmony.test.ts` holds the two

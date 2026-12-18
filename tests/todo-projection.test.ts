@@ -5129,24 +5129,19 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('matches event wash corners only in List and Columns outside lanes', () => {
+  it('matches event wash corners only in Columns outside lanes, rounding both ends in List (864)', () => {
     const all = rules();
     const corners = (selector: string) =>
       all
         .filter((rule) => rule.selector === selector && rule.at === '')
         .flatMap((rule) => rule.declarations)
         .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration));
+    expect(corners('.column-events > .todo-cell > .todo-row::before')).toEqual([
+      'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+      'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
     for (const selector of [
       '.day-table td.todo-cell > .todo-row::before',
-      '.column-events > .todo-cell > .todo-row::before',
-    ]) {
-      expect(corners(selector)).toEqual([
-        'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
-        'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
-      ]);
-    }
-    for (const selector of [
-      '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
       '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
     ]) {
       expect(corners(selector)).toEqual([

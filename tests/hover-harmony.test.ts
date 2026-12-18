@@ -377,7 +377,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(mismatched).toEqual([]);
   });
 
-  it('extends the rounded to-do wash around the ring only in lanes', () => {
+  it('extends the rounded to-do wash around the ring in List and in Columns’ lanes', () => {
     const todos = declarations(todoStyles(css).cssText);
     const ROWS = [
       '.day-table td.todo-cell > .todo-row',
@@ -421,11 +421,91 @@ describe('every hover and press, by family (backlog item 558)', () => {
     ).toEqual([
       [
         [
-          '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
+          '.day-table td.todo-cell > .todo-row::before',
           '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
         ],
         'max(0px, calc(var(--todo-row-overhang) - 8px))',
       ],
+    ]);
+    // There its start corners are its end corners, as the row's own are; Columns' outside lanes
+    // keep the accent bar's side, square where the bar stands flush (backlog item 864).
+    const starts = (selector: string) =>
+      todos
+        .filter((d) => d.property.startsWith('border-') && d.selectors.includes(selector))
+        .map((d) => `${d.property}: ${d.value}`);
+    for (const selector of [
+      '.day-table td.todo-cell > .todo-row::before',
+      '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(starts(selector)).toEqual(
+        selector.startsWith('.day-table')
+          ? [
+              'border-radius: inherit',
+              'border-start-start-radius: inherit',
+              'border-end-start-radius: inherit',
+            ]
+          : ['border-start-start-radius: inherit', 'border-end-start-radius: inherit'],
+      );
+    }
+    expect(starts('.column-events > .todo-cell > .todo-row::before')).toEqual([
+      'border-radius: inherit',
+      'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+      'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
+  });
+
+  it('starts an untinted List event’s washes and ring where a to-do’s wash starts (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const EVENT = '.todo-days .day-table td.event:not(.todo-cell)';
+    const of = (selector: string) =>
+      todos.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    // Only on a day where to-dos stand, which a card without lists never draws.
+    const moved = todos.filter(
+      (d) =>
+        d.property === 'inset-inline-start' &&
+        d.selectors.some((s) => s.includes('.event-button') || s.includes('search-ring')),
+    );
+    expect(moved).toHaveLength(1);
+    expect(moved[0].selectors.every((s) => s.startsWith('.todo-days .day-table td.event'))).toBe(
+      true,
+    );
+    // 8px before the bar where it stands flush, nothing where a tint's inset puts it inside its box.
+    const reach = 'calc( min(0px, var(--calendar-card-event-accent-bar-inset, 0px) * 999 - 8px) )';
+    for (const selector of [
+      `${EVENT} > .event-button::before`,
+      `${EVENT} > .event-button::after`,
+      '.todo-days .day-table td.event.search-ring:not(.todo-cell)::after',
+    ]) {
+      expect(of(selector).map((each) => each.replace(/\s+/g, ' '))).toEqual([
+        `inset-inline-start: ${reach}`,
+      ]);
+    }
+    // The cell's start corners follow its end corners, which the washes and the ring inherit;
+    // the bar keeps the side's corner the card gave it, which its ends' insets read.
+    expect(of('.todo-days .day-table')).toEqual([
+      '--todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
+    expect(of(EVENT)).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius)',
+    ]);
+    expect(of(`${EVENT} > .event-accent-bar`)).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius)',
+    ]);
+  });
+
+  it('rings a List to-do’s whole wash under the keyboard, as an event’s ring takes its wash (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const ROW = '.day-table td.todo-cell > .todo-row';
+    const at = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => [d.at.join(' '), `${d.property}: ${d.value}`]);
+    expect(at(`${ROW} > .todo-body:focus-visible`)).toEqual([
+      ['@supports selector(:has(*))', 'outline: none'],
+    ]);
+    expect(at(`${ROW}:has(> .todo-body:focus-visible)::before`)).toEqual([
+      ['@supports selector(:has(*))', 'outline: 2px solid var(--calendar-card-focus-ring-color)'],
+      ['@supports selector(:has(*))', 'outline-offset: -2px'],
     ]);
   });
 

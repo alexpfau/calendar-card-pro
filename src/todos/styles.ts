@@ -3680,9 +3680,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       isolation: isolate;
     }
 
-    /* Outside lanes the wash starts at the event edge, where the row's overhang ends. The
-       isolated layer keeps the ink under the text. Where :has() is unknown the details button
-       washes alone. */
+    /* Outside List the wash starts at the event edge, where the row's overhang ends. The isolated
+       layer keeps the ink under the text. Where :has() is unknown the details button washes
+       alone. */
     .day-table td.todo-cell > .todo-row::before,
     .month-day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
@@ -3695,17 +3695,46 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       pointer-events: none;
     }
 
-    .day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
       border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
       border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
     }
 
-    .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    /* In List, with lanes or without, and in Columns' lanes, it starts 8px before the event edge,
+       left of the ring, its start corners round as its end corners do (backlog items 828, 864),
+       and an untinted event's washes start there too (below), so a day's washes line up. */
+    .day-table td.todo-cell > .todo-row::before,
     .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
       inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
       border-start-start-radius: inherit;
       border-end-start-radius: inherit;
+    }
+
+    /* An untinted event's bar stands flush on that edge, where a to-do's ring is centered: on a day
+       with to-dos in List, its hover and press wash and its focus ring start 8px before it, where a
+       to-do's wash does, so the bar stands inside them (backlog item 864). A tinted event keeps its
+       tint's box, which its bar already stands inside: the reach is 0 wherever the card writes the
+       bar's inset, which it does only for a tint (the inset times 999, as the bar's ends read it).
+       Their start corners take the cell's, which round here as its end corners do; the bar keeps
+       the side's corner it had, which its ends' insets read, as the Day Panel's does. */
+    .todo-days .day-table {
+      --todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) {
+      --calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius);
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) > .event-accent-bar {
+      --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button::before,
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button::after,
+    .todo-days .day-table td.event.search-ring:not(.todo-cell)::after {
+      inset-inline-start: calc(
+        min(0px, var(--calendar-card-event-accent-bar-inset, 0px) * 999 - 8px)
+      );
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -3762,6 +3791,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before,
       .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before {
         background-color: var(--todo-row-wash-pressed);
+      }
+
+      /* In List the keyboard rings the wash's box too, ring included, as an event's ring takes its
+         wash's and a to-do view's row rings whole (backlog item 864). */
+      .day-table td.todo-cell > .todo-row > .todo-body:focus-visible {
+        outline: none;
+      }
+
+      .day-table td.todo-cell > .todo-row:has(> .todo-body:focus-visible)::before {
+        outline: 2px solid var(--calendar-card-focus-ring-color);
+        outline-offset: -2px;
       }
     }
 
