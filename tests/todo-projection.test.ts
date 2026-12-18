@@ -907,14 +907,14 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(
         metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
-      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed.');
+      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed');
       expect(
         metaOf(card, 'Feed the cat')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
       card.remove();
     }
     const padded = await mount({ view: 'list', days_to_show: 2, time_two_digit_hours: true });
-    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
+    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
     // Isolated, as an event row's reading alone is.
@@ -1097,7 +1097,7 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     // Today's Day List and the staged copy it fits from: the passed time stays beside the title,
     // but hiding the time leaves no overdue mark behind.
     for (const [config, meta] of [
-      [{}, '8:00 has passed.'],
+      [{}, '8:00 has passed'],
       [{ show_time: false }, ''],
     ] as const) {
       const narrow = await mount({ view: 'month', ...config }, 375);

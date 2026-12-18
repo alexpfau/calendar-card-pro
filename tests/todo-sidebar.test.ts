@@ -1244,7 +1244,7 @@ describe('the sidebar', () => {
     await settle([card]);
     expect(drawn(card, 'overdue')).toEqual(['w1']);
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
-    expect(meta('today')).toEqual(['Chores', 'Chores · 18:00 has passed.']);
+    expect(meta('today')).toEqual(['Chores', 'Chores · 18:00 has passed']);
     expect(heading('today')).toBe('Today, 2 to-dos');
     expect(heading('overdue')).toBe('Overdue, 1 to-do');
     expect($(card, '[data-block-key="today"] .todo-overdue-word')).toBeNull();
@@ -2231,7 +2231,7 @@ describe('the sidebar’s slots and geometry', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await measure(card);
 
-    expect(text($(card, `[data-block-key="list:${CHORES}"]`))).toContain('9:00 has passed.');
+    expect(text($(card, `[data-block-key="list:${CHORES}"]`))).toContain('9:00 has passed');
     expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'a', 'b']);
   });
 
