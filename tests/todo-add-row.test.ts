@@ -183,7 +183,8 @@ const picker = (card: Card, which: 'date' | 'time') =>
   $(card, `.todo-picker[data-picker="${which}"], .todo-add-${which}`);
 
 /** The pills Priority and Assigned to are not: the date and time, the list and the notes. */
-const DUE_PILLS = '.todo-add-pickers > :not(.todo-picker-priority, .todo-picker-assignees, dialog)';
+const DUE_PILLS =
+  '.todo-add-pickers > :not(.todo-picker-priority, .todo-picker-assignees, .todo-pill-clear, dialog)';
 
 /**
  * A pill's words, or its name where it is its icon alone (backlog item 847), or a native field's
@@ -1385,6 +1386,69 @@ describe('the days the menu names', () => {
     expect(pickers(card)).toEqual(['Add Date']);
     await choose(card, 'date', 'Today');
     expect(pickers(card)).toEqual(['Today', 'Add Time']);
+  });
+
+  it('ends a set date or time with an × that clears it as No date and No time do (DESIGN A29)', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    const clears = () =>
+      $$(card, '.todo-add-pickers > .todo-pill-clear').map((each) => [
+        each.getAttribute('aria-label'),
+        each.previousElementSibling?.getAttribute('data-picker'),
+      ]);
+    // Add Date and Add Time hold nothing to clear.
+    expect(clears()).toEqual([]);
+    await type(card, field(card), 'Bins in');
+    await choose(card, 'date', 'Tomorrow');
+    await choose(card, 'time', 'Noon');
+    // Each × follows its own pill, which draws it at its end.
+    expect(clears()).toEqual([
+      ['Clear, Due date', 'date'],
+      ['Clear, Time', 'time'],
+    ]);
+    for (const which of ['date', 'time'] as const) {
+      expect(picker(card, which)!.lastElementChild?.classList.contains('todo-pill-x'), which).toBe(
+        true,
+      );
+    }
+    const date = picker(card, 'date');
+    $$(card, '.todo-pill-clear')[1].click();
+    await settle([card]);
+    expect(pickers(card)).toEqual(['Tomorrow', 'Add Time']);
+    expect(card.shadowRoot!.activeElement).toBe(picker(card, 'time'));
+    // The date's × takes the time with it, as No date does.
+    await choose(card, 'time', 'Noon');
+    $$(card, '.todo-pill-clear')[0].click();
+    await settle([card]);
+    expect(pickers(card)).toEqual(['Add Date']);
+    // The same button, so focus never leaves the row.
+    expect(picker(card, 'date')).toBe(date);
+    expect(card.shadowRoot!.activeElement).toBe(date);
+    expect(clears()).toEqual([]);
+    await choose(card, 'date', 'Tomorrow');
+    expect(pickers(card)).toEqual(['Tomorrow', 'Add Time']);
+    await choose(card, 'date', 'No date');
+    await key(card, field(card), 'Enter');
+    expect(calls(at)).toEqual([['add_item', { item: 'Bins in' }]]);
+  });
+
+  it('draws no × on a time its list asks for, whose menu offers no No time', async () => {
+    const card = await onList(TIMED, home());
+    await open(card);
+    await choose(card, 'date', 'Tomorrow');
+    // The time menu opens on its own once a date is picked.
+    const noon = [...menu(card, 'time')!.querySelectorAll<HTMLElement>('.layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === 'Noon',
+    )!;
+    noon.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    expect(pickers(card).slice(0, 2)).toEqual(['Tomorrow', '12:00']);
+    expect(
+      $$(card, '.todo-add-pickers > .todo-pill-clear').map((each) =>
+        each.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Clear, Due date']);
   });
 });
 

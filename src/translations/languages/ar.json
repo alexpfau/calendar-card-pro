@@ -47,6 +47,8 @@
   "addEvent": "إضافة حدث",
   "movedTo": "نُقل إلى {time}",
   "undo": "تراجع",
+  "notAddedTo": "لم تتم الإضافة إلى {calendars}: {reason}",
+  "notConfirmedIn": "لم يُؤكَّد بعد: {calendars}",
   "filterTotal": "عامل تصفية التقويمات، عدد التقويمات: {count}",
   "showAll": "إظهار الكل",
   "hideAll": "إخفاء الكل",

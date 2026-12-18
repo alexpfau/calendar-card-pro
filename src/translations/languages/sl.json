@@ -34,6 +34,8 @@
   "addEvent": "Dodaj dogodek",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",
+  "notAddedTo": "Ni dodano – {calendars}: {reason}",
+  "notConfirmedIn": "Še ni potrjeno: {calendars}",
   "filterTotal": "Filter koledarjev, koledarji: {count}",
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",

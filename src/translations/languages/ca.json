@@ -42,6 +42,8 @@
   "addEvent": "Afegeix un esdeveniment",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",
+  "notAddedTo": "No s'ha afegit a {calendars}: {reason}",
+  "notConfirmedIn": "Encara no confirmat: {calendars}",
   "filterTotal": "Filtre de calendaris, {count} calendaris",
   "showAll": "Mostra-ho tot",
   "hideAll": "Amaga-ho tot",

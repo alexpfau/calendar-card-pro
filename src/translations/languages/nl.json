@@ -42,6 +42,8 @@
   "addEvent": "Afspraak toevoegen",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",
+  "notAddedTo": "Niet toegevoegd aan {calendars}: {reason}",
+  "notConfirmedIn": "Nog niet bevestigd: {calendars}",
   "filterTotal": "Kalenderfilter, {count} kalenders",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",

@@ -42,6 +42,8 @@
   "addEvent": "Pridėti įvykį",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",
+  "notAddedTo": "Nepridėta – {calendars}: {reason}",
+  "notConfirmedIn": "Dar nepatvirtinta: {calendars}",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",

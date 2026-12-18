@@ -42,6 +42,8 @@
   "addEvent": "Bæta við viðburði",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",
+  "notAddedTo": "Ekki bætt við – {calendars}: {reason}",
+  "notConfirmedIn": "Ekki staðfest enn: {calendars}",
   "filterTotal": "Dagatalasía, dagatöl: {count}",
   "showAll": "Sýna öll",
   "hideAll": "Fela öll",
