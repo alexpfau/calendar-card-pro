@@ -7717,6 +7717,53 @@ export class CalendarCardProEditor extends LitElement {
       return;
     }
     if (target.kind === 'profile') {
+      // Hidden by Default waits on this profile's own Show switch, which the page still draws.
+      // Opening the calendar's field would leave the profile that holds the switch.
+      if (
+        status.kind === 'gated' &&
+        status.by === 'calendar:show_in_legend' &&
+        target.setting === 'hidden_by_default'
+      ) {
+        this._leaveResults({ kind: 'profile', id: target.id }, focusKey);
+        void this._afterMove().then(() => {
+          Focus.focusFirst(this.renderRoot, [Focus.byFocusKey('profile-filter')]);
+          this._say(
+            this._string(ctx, 'search.needs_said', {
+              label: entry.label,
+              needs: entry.needs ?? '',
+            }),
+          );
+        });
+        return;
+      }
+      // A setting the page does not draw opens the control that allows it. The profile page is
+      // not visited: it has no such control, and the later branches take a field target only.
+      if (status.kind === 'gated' || status.kind === 'inactive') {
+        const by = status.by;
+        const field =
+          this._drawing!.present.get(by) ??
+          universeIndex(ctx.language, this._workspace).fields.get(by);
+        const page = Plan.atTodoOnlyCopy(by, this._config!) ? 'card_header' : placementOf(by)?.page;
+        this._openResult(
+          {
+            target: {
+              kind: 'field',
+              id: by,
+              page:
+                page === 'overview' || page === 'entry' || page === 'todo_list' ? undefined : page,
+            },
+            label: field ? fieldLabel(field, ctx.language) : by,
+          },
+          focusKey,
+          true,
+          () =>
+            this._string(ctx, 'search.needs_said', {
+              label: entry.label,
+              needs: entry.needs ?? '',
+            }),
+        );
+        return;
+      }
       this._leaveResults({ kind: 'profile', id: target.id }, focusKey);
       // A setting's row lands on its control, as a field's result does.
       void this._afterMove().then(() => {

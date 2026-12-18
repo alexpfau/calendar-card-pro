@@ -198,6 +198,30 @@ describe('writing', () => {
     );
   });
 
+  it('draws Picture Size for a picture and a person, and not for an icon or none', async () => {
+    const open = async (avatar?: string) => {
+      const editor = await mount({
+        type: 'custom:calendar-card-pro',
+        config_version: 7,
+        profiles: [
+          {
+            id: 'anna',
+            name: 'Anna',
+            ...(avatar === undefined ? {} : { avatar }),
+            calendars: ['calendar.anna'],
+          },
+        ],
+      });
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      return root(editor).querySelector('[data-focus="profile-avatar-size"]');
+    };
+    expect(await open('/local/anna.png')).not.toBeNull();
+    expect(await open('person.ben')).not.toBeNull();
+    expect(await open('mdi:account')).toBeNull();
+    expect(await open()).toBeNull();
+  });
+
   it('keeps the key of each list on that list when a profile moves', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
