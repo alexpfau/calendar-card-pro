@@ -589,9 +589,33 @@ export interface SourceList {
 
 const KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListChecks } as const;
 
-function sourceHead(head: SourceHead): TemplateResult {
+/**
+ * Where each head and row sits among the others as drawn, by CSS order, which the keyboard grab
+ * changes without moving anything in the DOM: a row that a head or the frame's end follows draws
+ * no hairline, the last one rounds its corners, and a head under another head draws no top rule.
+ */
+interface SourcePlaces {
+  readonly ends: ReadonlySet<string>;
+  readonly last?: string;
+  readonly stacked: ReadonlySet<string>;
+}
+
+function drawnPlaces(entries: SourceList['entries']): SourcePlaces {
+  const drawn = [...entries].sort((a, b) => a.order - b.order);
+  const ends = new Set<string>();
+  const stacked = new Set<string>();
+  drawn.forEach((entry, at) => {
+    const next = drawn[at + 1];
+    if (entry.type === 'row' && (next === undefined || next.type === 'head')) ends.add(entry.key);
+    if (entry.type === 'head' && drawn[at - 1]?.type === 'head') stacked.add(entry.id);
+  });
+  const end = drawn[drawn.length - 1];
+  return { ends, stacked, ...(end?.type === 'row' && { last: end.key }) };
+}
+
+function sourceHead(head: SourceHead, places: SourcePlaces): TemplateResult {
   return html`<h3
-    class="src-head${head.target ? ' target' : ''}"
+    class="src-head${head.target ? ' target' : ''}${places.stacked.has(head.id) ? ' stacked' : ''}"
     style=${styleMap({ order: String(head.order), '--src-color': head.color ?? null })}
     data-order=${head.order}
     data-src-head=${head.id}
@@ -628,9 +652,11 @@ function sourceHandle(key: string, handle: SourceHandle): TemplateResult {
   </button>`;
 }
 
-function sourceItem(row: SourceItemRow): TemplateResult {
+function sourceItem(row: SourceItemRow, places: SourcePlaces): TemplateResult {
   return html`<div
-    class="cal-group src-row${row.held ? ' grabbed' : ''}"
+    class="cal-group src-row${row.held ? ' grabbed' : ''}${places.ends.has(row.key) ? ' end' : ''}${
+      places.last === row.key ? ' last' : ''
+    }"
     style=${styleMap({ order: String(row.order), '--src-color': row.color ?? null })}
     data-order=${row.order}
     data-src=${row.key}
@@ -667,15 +693,16 @@ function sourceItem(row: SourceItemRow): TemplateResult {
  * @returns The list
  */
 export function sourceList(list: SourceList): TemplateResult {
+  const places = drawnPlaces(list.entries);
   return html`<div class="cal-list src-list${list.dragging ? ' dragging' : ''}" data-src-list>
     ${repeat(
       list.entries,
       (entry) => `${entry.type}:${entry.type === 'head' ? entry.id : entry.key}`,
       (entry) =>
         entry.type === 'head'
-          ? sourceHead(entry)
+          ? sourceHead(entry, places)
           : entry.type === 'row'
-            ? sourceItem(entry)
+            ? sourceItem(entry, places)
             : html`<p
                 class="src-empty"
                 style=${styleMap({ order: String(entry.order) })}

@@ -3252,8 +3252,9 @@ export default css`
     border-radius: var(--ha-card-border-radius, 12px);
   }
 
-  /* A head is ruled above and below, full width; the row before it draws no hairline of its own,
-     which would show through the head's translucent tint and rule. */
+  /* A head is ruled above and below, full width; the row drawn before it has no hairline of its
+     own, which would show through the head's translucent tint and rule, and a head drawn under
+     another takes that one's rule (move-copy.ts › drawnPlaces). */
   .src-head {
     margin: 0;
     border-top: 1px solid var(--divider-color);
@@ -3268,7 +3269,8 @@ export default css`
     }
   }
 
-  .src-head:first-child {
+  .src-head:first-child,
+  .src-head.stacked {
     border-top: none;
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
@@ -3359,7 +3361,7 @@ export default css`
     pointer-events: none;
   }
 
-  .src-list > .cal-group:has(+ .src-head)::after {
+  .src-list > .cal-group.end::after {
     display: none;
   }
 
@@ -3367,12 +3369,8 @@ export default css`
     border-bottom: none;
   }
 
-  .src-list > :last-child::after {
-    display: none;
-  }
-
   /* The last row's hover and press fill keep to the frame's rounded corners. */
-  .src-list > .cal-group:last-child > .cal-row:last-child {
+  .src-list > .cal-group.last > .cal-row:last-child {
     border-end-start-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
     border-end-end-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
   }

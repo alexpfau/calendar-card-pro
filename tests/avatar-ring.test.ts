@@ -6,11 +6,12 @@
  * card's own sheet stays as it was, since only a card with profiles adopts the identity sheet.
  */
 
-import { css, unsafeCSS } from 'lit';
+import { css, html, render, unsafeCSS } from 'lit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { fakeHass, mountEditor } from './helpers/editor-host';
 import type { EditorElement } from './helpers/editor-host';
+import { type SourceList, sourceList } from '../src/rendering/editor/views/move-copy';
 import { identityStyles } from '../src/rendering/identity-styles';
 import { cardStyles } from '../src/rendering/styles';
 import { avatarRingStyles } from '../src/todos/avatar';
@@ -123,5 +124,62 @@ describe('where the ring is drawn', () => {
     expect(disc('club').classList.contains('profile-avatar')).toBe(true);
     expect(disc('club').style.getPropertyValue('--ccp-avatar-color')).toBe('#0d1b3e');
     expect(disc('anna').style.getPropertyValue('--ccp-avatar-color')).toBe('#ffeb3b');
+  });
+});
+
+describe("All Calendars & Lists' rules, by the order drawn", () => {
+  const noop = () => {};
+  const head = (id: string, order: number) => ({
+    type: 'head' as const,
+    id,
+    name: id,
+    avatar: html``,
+    count: '',
+    openName: id,
+    order,
+    onOpen: noop,
+  });
+  const row = (key: string, order: number) => ({
+    type: 'row' as const,
+    key,
+    kind: 'calendar' as const,
+    name: key,
+    order,
+    more: { key, name: key, open: false, onToggle: noop },
+    openName: key,
+    onOpen: noop,
+  });
+  const draw = (entries: SourceList['entries']) => {
+    const host = document.createElement('div');
+    render(sourceList({ entries, dragging: false }), host);
+    const classOf = (selector: string) => host.querySelector(selector)!.className.trim();
+    return {
+      row: (key: string) => classOf(`[data-src="${key}"]`),
+      head: (id: string) => classOf(`[data-src-head="${id}"]`),
+    };
+  };
+
+  it("marks the rows a head or the frame's end follows, and a head under a head", () => {
+    // Ben's head stands bare, as one whose calendars a chip filters out does.
+    const drawn = draw([
+      head('anna', 0),
+      row('a1', 1),
+      row('a2', 2),
+      head('ben', 3),
+      head('mia', 4),
+      row('m1', 5),
+    ]);
+    expect(drawn.row('a1')).toBe('cal-group src-row');
+    expect(drawn.row('a2')).toBe('cal-group src-row end');
+    expect(drawn.row('m1')).toBe('cal-group src-row end last');
+    expect(drawn.head('ben')).toBe('src-head');
+    expect(drawn.head('mia')).toBe('src-head stacked');
+  });
+
+  it('reads the order the keyboard grab previews, not the place in the DOM', () => {
+    // a2, Anna's last row, previewed one place up: a1 now meets Ben's head, a2 does not.
+    const drawn = draw([head('anna', 0), row('a1', 2), row('a2', 1), head('ben', 3), row('b1', 4)]);
+    expect(drawn.row('a1')).toBe('cal-group src-row end');
+    expect(drawn.row('a2')).toBe('cal-group src-row');
   });
 });
