@@ -29,7 +29,11 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { ChipStrip } from './chip-strip';
-import { FILTER_MENU_CHECK, type FilterMenuCheck } from './filter-menu-check';
+import {
+  FILTER_MENU_CHECK,
+  FILTER_MENU_COLORED_NAMES,
+  type FilterMenuCheck,
+} from './filter-menu-check';
 import * as Menu from './menu';
 import * as Profiles from '../config/profiles';
 
@@ -205,19 +209,23 @@ const UNLOCALIZED_LEGEND_NAME = 'Calendars';
 /** The window event a {@link LegendChange} travels on. */
 export const LEGEND_CHANGED_EVENT = 'calendar-card-pro-legend-changed';
 
-export { FILTER_MENU_CHECK } from './filter-menu-check';
+export { FILTER_MENU_CHECK, FILTER_MENU_COLORED_NAMES } from './filter-menu-check';
 
 /**
- * The menu's class for the filter menu's marks (`filter-menu-check.ts`), read as the menu is
- * drawn.
+ * The menu's class for the filter menu's marks and names (`filter-menu-check.ts`), read as the
+ * menu is drawn.
  *
  * @param look - The marks
+ * @param colored - Whether its names and their members are drawn in their profile's color
  * @returns The dialog's class
  */
-export function legendMenuClass(look: FilterMenuCheck): string {
-  return { box: 'legend-menu', check: 'legend-menu checks', accent: 'legend-menu checks accent' }[
-    look
-  ];
+export function legendMenuClass(look: FilterMenuCheck, colored: boolean): string {
+  const base = {
+    box: 'legend-menu',
+    check: 'legend-menu checks',
+    accent: 'legend-menu checks accent',
+  }[look];
+  return colored && look !== 'box' ? `${base} colored` : base;
 }
 
 /** The legend's menu, to the controller: its kind, and the stand-ins its surface is read off. */
@@ -619,9 +627,10 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       : nothing;
   let index = 0;
   // A profile's own name, `named`, as against a calendar or list in its split or a list no profile
-  // holds: bold in the profile's color under the menu's checks (A41). A calendar or list in its
-  // split, a member, is in its profile's color too, in regular weight; the split carries that
-  // color, since each member's row carries its own.
+  // holds: bold under the menu's checks (A41), and in the profile's color where
+  // FILTER_MENU_COLORED_NAMES asks for it. A calendar or list in its split, a member, is regular,
+  // and in its profile's color with it; the split carries that color, since each member's row
+  // carries its own.
   const person = (calendar: LegendCalendar, named = true) => {
     // A profile holding one list and nothing else is that list, as a list's chip was: its row,
     // and Only beside it for the profile.
@@ -780,7 +789,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       </svg>
     </button>
     <dialog
-      class=${legendMenuClass(FILTER_MENU_CHECK)}
+      class=${legendMenuClass(FILTER_MENU_CHECK, FILTER_MENU_COLORED_NAMES)}
       tabindex="-1"
       aria-label=${name}
       @pointerdown=${stopCardGesture}

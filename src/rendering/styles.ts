@@ -2448,37 +2448,41 @@ export const cardStyles = css`
     }
   }
 
-  /* Under the checks a profile's name is bold, in the profile's color (A41), since its avatar may
-     be a photograph that carries none, and each calendar and list in its split, a member, is in
-     that color too, in regular weight; every other row is in regular weight and the text color.
-     The color is drawn as an event's title draws its calendar's (the event ink, below), which
-     holds where a mid-tone color itself, an orange or a green on white, would not. A name or a
-     member carries that ink in text-decoration-color and its row's press wash in
-     column-rule-color, which neither draws, and paintMenu hands it the menu's text color where the
-     ink would still not hold 3:1 on the row, resting or pressed, as it does a check. A hidden row
-     stays dimmed, as every hidden row does. */
+  /* Under the checks a profile's name is bold (A41), and every other row, the calendars and lists
+     in its split among them, regular, all in the text color. Where FILTER_MENU_COLORED_NAMES asks
+     for it (.colored), a name and each calendar and list in its split, a member, are in the
+     profile's color, since its avatar may be a photograph that carries none. The color is drawn as
+     an event's title draws its calendar's (the event ink, below), which holds where a mid-tone
+     color itself, an orange or a green on white, would not. A name or a member carries that ink
+     in text-decoration-color and its row's press wash in column-rule-color, which neither draws,
+     and paintMenu hands it the menu's text color where the ink would still not hold 3:1 on the
+     row, resting or pressed, as it does a check. A hidden row stays dimmed, as every hidden row
+     does. */
   .legend-menu.checks .legend-menu-row {
     font-weight: var(--ha-font-weight-normal, 400);
   }
 
   .legend-menu.checks .legend-menu-name {
-    --calendar-card-accent-ink-source: var(--calendar-card-legend-color);
     font-weight: var(--ha-font-weight-bold, 700);
+  }
+
+  .legend-menu.checks.colored .legend-menu-name {
+    --calendar-card-accent-ink-source: var(--calendar-card-legend-color);
     text-decoration-color: var(--calendar-card-accent-ink);
     column-rule-color: ${EVENT_WASH_PRESSED};
   }
 
-  .legend-menu.checks .legend-menu-row:not(.hidden-calendar) > .legend-menu-name {
+  .legend-menu.checks.colored .legend-menu-row:not(.hidden-calendar) > .legend-menu-name {
     color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink));
   }
 
-  .legend-menu.checks .legend-menu-member {
+  .legend-menu.checks.colored .legend-menu-member {
     --calendar-card-accent-ink-source: var(--calendar-card-legend-profile-color);
     text-decoration-color: var(--calendar-card-accent-ink);
     column-rule-color: ${EVENT_WASH_PRESSED};
   }
 
-  .legend-menu.checks .legend-menu-row:not(.hidden-calendar) > .legend-menu-member {
+  .legend-menu.checks.colored .legend-menu-row:not(.hidden-calendar) > .legend-menu-member {
     color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink));
   }
 

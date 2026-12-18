@@ -353,7 +353,7 @@ describe('Pick From Preview part map', () => {
       '.legend-menu ⊃ span.legend-menu-surface',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
-      '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label',
+      '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label.legend-menu-name',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ svg.ccp-avatar-glyph',
       '.location ⊃ ha-icon',
       '.location ⊃ span',

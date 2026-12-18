@@ -179,8 +179,9 @@
  *
  * The filter's menu draws checks (DESIGN A41): its dialog is `legend-menu checks` and each
  * profile's name a `legend-menu-name`, in every record that draws the menu, and the card's
- * stylesheet fingerprint changes with the names' bold and color. `reconfigured-from-a-list` takes
- * both by hand.
+ * stylesheet fingerprint changes with the names' bold and the colors kept behind their switch,
+ * FILTER_MENU_COLORED_NAMES, which no record turns on. `reconfigured-from-a-list` takes both by
+ * hand.
  */
 
 import { readFileSync } from 'node:fs';

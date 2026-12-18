@@ -809,7 +809,19 @@ describe('theming.md card-mod selectors', () => {
               calendars: [
                 { id: 'calendar.anna', name: 'Anna', color: 'red', shown: true },
                 { id: 'calendar.ben', name: 'Ben', color: 'blue', shown: false },
+                // A profile of two calendars, its split open, so its members are drawn.
+                {
+                  id: 'profile:family',
+                  name: 'Family',
+                  color: 'green',
+                  shown: true,
+                  calendars: [
+                    { id: 'calendar.family', name: 'Family', color: 'green', shown: true },
+                    { id: 'calendar.school', name: 'School', color: 'teal', shown: true },
+                  ],
+                },
               ],
+              opened: new Map([['profile:family', true]]),
               name: 'My calendars',
               folded: !labeled,
               inert: false,

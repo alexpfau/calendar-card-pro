@@ -410,7 +410,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.legend-chip[data-calendar^="profile:"] ⊃ svg.ccp-avatar-letters',
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
-        '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
+        '.legend-menu-row.todo-list ⊃ span.legend-menu-label.legend-menu-member',
+        '.legend-menu-row.todo-list ⊃ span.legend-menu-label.legend-menu-name',
         // What leads a row (A40): a list's icon inside a split, a sole list's profile's avatar.
         '.legend-menu-row.todo-list ⊃ svg',
         '.legend-menu-row.todo-list ⊃ svg.ccp-avatar-letters',

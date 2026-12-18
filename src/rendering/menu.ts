@@ -91,10 +91,12 @@ const MENU_CHECK_FALLBACK = '--calendar-card-menu-check-fallback';
 const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
 
 /**
- * The filter's checks, its profiles' names and the calendars and lists in their splits, where
- * FILTER_MENU_CHECK draws checks rather than boxes (A41).
+ * The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes (A41), and its
+ * profiles' names and the calendars and lists in their splits, where FILTER_MENU_COLORED_NAMES
+ * colors them.
  */
-const ROW_CHECKS = ':scope.checks :is(.legend-menu-check, .legend-menu-name, .legend-menu-member)';
+const ROW_CHECKS =
+  ':scope.checks .legend-menu-check, :scope.checks.colored :is(.legend-menu-name, .legend-menu-member)';
 
 //-----------------------------------------------------------------------------
 // PLACEMENT
