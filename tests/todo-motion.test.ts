@@ -1461,8 +1461,10 @@ describe('the to-do stylesheet under reduced motion (backlog item 459)', () => {
     const all = declarations(todoStyles(css).cssText);
     const reduced = (each: { at: readonly string[] }) =>
       each.at.some((at) => at.includes('prefers-reduced-motion: reduce'));
-    // Color washes change no place and no opacity; everything else moves or fades.
-    const moves = (value: string) => !/^(background-color|color) \d/.test(value);
+    // Color washes change no place and no opacity, and none moves nothing; everything else moves
+    // or fades.
+    const moves = (value: string) =>
+      value !== 'none' && !/^(background-color|color) \d/.test(value);
     const playing = all.filter(
       (each) =>
         !reduced(each) &&

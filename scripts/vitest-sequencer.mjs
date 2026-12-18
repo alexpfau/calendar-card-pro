@@ -48,8 +48,10 @@ import { relative, sep } from 'node:path';
  * 100 s, so each file's time is scaled to an 80 s runner by its own job's corpus files before the
  * lower is taken. Only two reached 10 s in either attempt.
  *
- * `todo-dock-month` from one run, 46877334999 (Dec 2): 92.5 s on a runner whose corpus files took
- * 70.5 s, scaled to an 80 s runner as above.
+ * `todo-dock-month` and its press sweep, split since into `todo-dock-month-press-<n>`, from
+ * `feature/v7.2` runs 50218879269 and 50304625308 (Dec 18), scaled to an 80 s runner by their job's
+ * corpus files: the file took 391 and 387 s, the press sweep 133 and 129 s of it. The rest is the
+ * lower of the two, and each press file a quarter of the lower sweep.
  *
  * `todo-projection`, `todo-dock-fit` and `month-narrow` refreshed for backlog item 812: passing
  * shards from 49290206150, 49285956354 and 49154858003, normalized by their corpus files and
@@ -62,8 +64,8 @@ import { relative, sep } from 'node:path';
  * its `shard-<n>` artifact, kept seven days (`gh run download <run> -p 'shard-*'`).
  */
 export const WEIGHTS = {
+  'tests/todo-dock-month.test.ts': 257,
   'tests/editor-workspace.test.ts': 129,
-  'tests/todo-dock-month.test.ts': 105,
   'tests/editor-reachability-2.test.ts': 99,
   'tests/editor-reachability-3.test.ts': 97,
   'tests/editor-reachability-1.test.ts': 92,
@@ -89,6 +91,10 @@ export const WEIGHTS = {
   'tests/editor-form-wiring.test.ts': 35,
   'tests/editor-field-index-walk-2.test.ts': 34,
   'tests/editor-field-index-walk-3.test.ts': 34,
+  'tests/todo-dock-month-press-1.test.ts': 33,
+  'tests/todo-dock-month-press-2.test.ts': 33,
+  'tests/todo-dock-month-press-3.test.ts': 33,
+  'tests/todo-dock-month-press-4.test.ts': 33,
   'tests/editor-view-withholding.test.ts': 32,
   'tests/editor-search-aliases.test.ts': 30,
   'tests/editor-hass-read-set.test.ts': 28,
