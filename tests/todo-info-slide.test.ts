@@ -1,0 +1,196 @@
+/**
+ * A To-dos view row's (i) under a fine pointer (DESIGN A35): no column kept for it at rest, the
+ * faces sliding inward and the (i) fading in on hover. Read from the stylesheet as written, since
+ * what it promises is how the slide is drawn: only under a fine pointer that hovers, only by
+ * values that lay nothing out, and kept whole when `hover_highlight` is off. `holdInfo` keeps a
+ * pointer that came to rest on a face from finding itself on the (i).
+ */
+
+import { css } from 'lit';
+import { describe, expect, it } from 'vitest';
+
+import { declarations } from './helpers/css-declarations';
+import { REVEALS, selectorWords } from '../src/rendering/pointer-feedback';
+import { holdInfo } from '../src/todos/row';
+import { todoStyles } from '../src/todos/styles';
+
+const all = declarations(todoStyles(css).cssText);
+const FINE = '@media (hover: hover) and (pointer: fine)';
+const inFine = (at: readonly string[]) => at.some((each) => each.startsWith(FINE));
+/** The slide's parts: the faces that move, the (i) that fades, the body that fades under them. */
+const PARTS = /\.todo-view-surface .*> (\.todo-faces|\.todo-info|\.todo-body)$/;
+const moving = all.filter((each) => each.selectors.some((selector) => PARTS.test(selector)));
+
+/** A declaration's value under the fine pointer, for a selector written as given. */
+const fine = (selector: string, property: string) =>
+  all.find(
+    (each) => inFine(each.at) && each.selectors.includes(selector) && each.property === property,
+  )?.value;
+
+describe('the (i)’s slide (DESIGN A35)', () => {
+  it('reaches only a fine pointer that hovers, in a browser that can tell a row’s direction', () => {
+    const drawn = moving.filter((each) =>
+      /^(transform|transition|opacity|pointer-events|position|(-webkit-)?mask.*)$/.test(
+        each.property,
+      ),
+    );
+    expect(drawn.length).toBeGreaterThan(10);
+    for (const each of drawn) {
+      expect(inFine(each.at), `${each.selectors.join(', ')} { ${each.property} }`).toBe(true);
+      expect(each.at[0]).toBe('@supports selector(:dir(ltr)) and selector(:has(*))');
+    }
+  });
+
+  it('lays nothing out on hover: the faces and the body carry their transform and mask at rest', () => {
+    const faces = '.todo-view-surface .todo-row > .todo-faces-hold > .todo-faces';
+    expect(fine(faces, 'transform')).toBe('translateX(0)');
+    expect(fine('.todo-view-surface .todo-row > .todo-body', 'mask')).toMatch(
+      /^var\(--todo-fade\) no-repeat left top/,
+    );
+    // Hovered or focused, only values change, of properties that need no layout.
+    const hovered = all.filter(
+      (each) =>
+        inFine(each.at) &&
+        each.selectors.some((selector) => /:(hover|focus-within)/.test(selector)) &&
+        !each.at.some((at) => at.includes('prefers-reduced-motion')),
+    );
+    expect(hovered.length).toBeGreaterThan(0);
+    expect([...new Set(hovered.map((each) => each.property))].sort()).toEqual([
+      '-webkit-mask-position',
+      'mask-position',
+      'opacity',
+      'pointer-events',
+      'transform',
+      'transition',
+    ]);
+  });
+
+  it('slides the faces to where the (i)’s column would put them, in either direction', () => {
+    const column = all.find(
+      (each) =>
+        each.at.length === 1 &&
+        each.at[0] === '@media (hover: hover)' &&
+        each.selectors.includes('.todo-view-surface .todo-row > .todo-info') &&
+        each.property === 'inline-size',
+    )?.value;
+    const rest = fine('.todo-view-surface .todo-row > .todo-faces-hold', 'padding-inline-end');
+    const slide = Number.parseFloat(column!) - Number.parseFloat(rest!);
+    expect(slide).toBe(28);
+    expect(
+      fine('.todo-view-surface .todo-row:hover > .todo-faces-hold > .todo-faces', 'transform'),
+    ).toBe(`translateX(-${slide}px)`);
+    expect(
+      fine(
+        '.todo-view-surface .todo-row:dir(rtl):hover > .todo-faces-hold > .todo-faces',
+        'transform',
+      ),
+    ).toBe(`translateX(${slide}px)`);
+    // The (i) over the row's end, as wide as the column it no longer has.
+    expect(fine('.todo-view-surface .todo-row > .todo-info', 'position')).toBe('absolute');
+    expect(fine('.todo-view-surface .todo-row > .todo-info', 'inset-inline-end')).toBe('0');
+    // The count above the faces at rest.
+    expect(fine('.todo-card-head .todo-counts', 'margin-inline-end')).toBe(rest);
+  });
+
+  it('keeps every hover of the slide when hover_highlight is off', () => {
+    const kept = new Set(REVEALS.map(selectorWords));
+    // A rule for a row the pointer is not over reads as it should with the pointer nowhere.
+    const hovers = all
+      .filter((each) => inFine(each.at))
+      .flatMap((each) => each.selectors)
+      .filter((selector) => selector.includes(':hover') && !selector.includes(':not(:hover)'));
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter((selector) => !kept.has(selectorWords(selector)))).toEqual([]);
+  });
+
+  it('moves nothing for reduced motion or the keyboard’s focus', () => {
+    const still = all.filter(
+      (each) => inFine(each.at) && each.property === 'transition' && each.value === 'none',
+    );
+    expect(still.some((each) => each.at.some((at) => at.includes('prefers-reduced-motion')))).toBe(
+      true,
+    );
+    expect(
+      still
+        .filter((each) => !each.at.some((at) => at.includes('prefers-reduced-motion')))
+        .flatMap((each) => each.selectors)
+        .sort(),
+    ).toEqual([
+      '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces',
+      '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info',
+    ]);
+  });
+
+  it('asks nothing of the whole view, which every hover would match again across its rows', () => {
+    const anchored = all
+      .filter((each) => inFine(each.at))
+      .flatMap((each) => each.selectors)
+      .filter((selector) => /^\.todo-view-surface[^ ]*:has\(/.test(selector));
+    expect(anchored).toEqual([]);
+  });
+
+  it('starts a title, notes or a source’s name reading against the row clear of the fade', () => {
+    const against = all.filter(
+      (each) => inFine(each.at) && each.property === 'padding-inline-start',
+    );
+    expect(against.flatMap((each) => each.selectors).sort()).toEqual([
+      '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text .todo-source-name:dir(rtl)',
+      '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > :is(.todo-title, .todo-notes):dir(rtl)',
+      '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text .todo-source-name:dir(ltr)',
+      '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > :is(.todo-title, .todo-notes):dir(ltr)',
+    ]);
+    // As far in as the fade reaches, less the body's own end padding.
+    expect(against[0].value).toBe('calc(var(--todo-fade-end) - 8px)');
+  });
+});
+
+describe('holdInfo', () => {
+  /** A row with faces at its end and a body beside them. */
+  function rowWithFaces() {
+    const row = document.createElement('div');
+    row.innerHTML = '<button class="todo-body"></button><span class="todo-faces-hold"></span>';
+    document.body.replaceChildren(row);
+    const hold = row.querySelector('.todo-faces-hold')!;
+    hold.addEventListener('pointerenter', holdInfo as EventListener);
+    return { row, hold, body: row.querySelector('.todo-body')! };
+  }
+  const pointer = (
+    type: string,
+    x: number,
+    init: Partial<{ relatedTarget: Element | null; pointerType: string }> = {},
+  ) =>
+    new PointerEvent(type, {
+      clientX: x,
+      clientY: 10,
+      pointerType: init.pointerType ?? 'mouse',
+      relatedTarget: init.relatedTarget ?? null,
+    });
+
+  it('holds the (i) for a pointer come onto the faces from outside the row until it moves', () => {
+    const { row, hold } = rowWithFaces();
+    hold.dispatchEvent(pointer('pointerenter', 100));
+    expect(row.hasAttribute('data-info-held')).toBe(true);
+    row.dispatchEvent(pointer('pointermove', 103));
+    expect(row.hasAttribute('data-info-held')).toBe(true);
+    row.dispatchEvent(pointer('pointermove', 104));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+    // Released, a later move holds nothing again.
+    row.dispatchEvent(pointer('pointermove', 100));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+  });
+
+  it('lets go when the pointer leaves the row', () => {
+    const { row, hold } = rowWithFaces();
+    hold.dispatchEvent(pointer('pointerenter', 100));
+    row.dispatchEvent(pointer('pointerleave', 100));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+  });
+
+  it('holds nothing for a pointer moving on from the row’s body, or for a touch', () => {
+    const { row, hold, body } = rowWithFaces();
+    hold.dispatchEvent(pointer('pointerenter', 100, { relatedTarget: body }));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+    hold.dispatchEvent(pointer('pointerenter', 100, { pointerType: 'touch' }));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+  });
+});

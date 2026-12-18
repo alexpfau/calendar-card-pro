@@ -244,6 +244,8 @@ describe('the rewrite', () => {
       'data-grid-weather-fit',
       // Keeps a popover's revealed control in place until a press on it ends.
       'data-held',
+      // A pointer come to rest on a row's faces, which keeps its (i) out of reach (DESIGN A35).
+      'data-info-held',
       'data-label-failed',
       'data-lanes-before',
       'data-lanes-beyond',

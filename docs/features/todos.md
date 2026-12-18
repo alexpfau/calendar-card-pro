@@ -1049,8 +1049,9 @@ pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add
   language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
   India. The card's `language` only words the date.
 - The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
-- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details. On a
-  touch screen, press the to-do, then the **ⓘ** of the row it opens.
+- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details; the
+  faces of whom the to-do is for move aside to make room for it. On a touch screen, press the
+  to-do, then the **ⓘ** of the row it opens.
 
 ### Editing in Place
 

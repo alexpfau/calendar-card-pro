@@ -337,6 +337,25 @@ describe('a list under one person', () => {
     ]);
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
+
+  it('holds a view row’s (i) for a pointer come to rest on its faces, not one moving on from its body (DESIGN A35)', async () => {
+    const { card } = await onDestination('today');
+    const enter = (el: Element | null | undefined) =>
+      el?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    const own = row(card, ERRANDS, 'e1');
+    expect(own?.querySelector('.todo-info')).not.toBeNull();
+    enter(own?.querySelector('.todo-faces-hold'));
+    expect(own?.hasAttribute('data-info-held')).toBe(true);
+    // A pointer moving on from the row's body holds nothing.
+    own?.removeAttribute('data-info-held');
+    own?.querySelector('.todo-faces-hold')?.dispatchEvent(
+      new PointerEvent('pointerenter', {
+        pointerType: 'mouse',
+        relatedTarget: own.querySelector('.todo-body'),
+      }),
+    );
+    expect(own?.hasAttribute('data-info-held')).toBe(false);
+  });
 });
 
 describe('a calendar day', () => {
@@ -982,12 +1001,15 @@ describe('All’s rows under their header (backlog item 846)', () => {
   const info = '.todo-board-card .todo-row > .todo-info';
   const faces = '.todo-board-card .todo-row > .todo-faces-hold';
   const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
+  const HOVER = '@media (hover: hover)';
 
-  it('puts a row’s (i) in the column the header keeps empty after its count', () => {
+  it('draws a tile’s open add row’s (i) in the column a hovering row keeps for its own', () => {
     expect(px(column())).toBeGreaterThan(0);
-    expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(column());
+    expect(value(info, 'inline-size', HOVER)).toBeUndefined();
+    const tile = value('.todo-view-surface .todo-row > .todo-info', 'inline-size', HOVER);
+    expect(px(tile)).toBe(36);
     // A tile's open add row draws its (i) there too (backlog item 848).
-    expect(value('.todo-board-card .todo-add-row > .todo-add-info', 'inline-size')).toBe(column());
+    expect(value('.todo-board-card .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
   });
 
   it('draws the (i)’s hover on a circle the size of a list header’s +, not on its whole target', () => {
@@ -1010,18 +1032,19 @@ describe('All’s rows under their header (backlog item 846)', () => {
     ]);
   });
 
-  it('draws every row of the view against its (i) in a tile’s column, faces at one size (DESIGN A24, A30)', () => {
-    const hover = '@media (hover: hover)';
-    const tile = value(info, 'inline-size', hover);
-    expect(px(tile)).toBeGreaterThan(0);
-    // Today, Scheduled and a list's page, as a tile's rows do where the (i) is drawn; where no
-    // hover draws it, a row keeps its column, as a tile's does, and a row open for editing draws
-    // its (i) there, so its faces stay where they were.
+  it('keeps no (i) column where no hover draws one, and one where a coarse pointer hovers (DESIGN A35)', () => {
     const view = '.todo-view-surface .todo-row > .todo-faces-hold';
-    expect(value('.todo-view-surface .todo-row > .todo-info', 'inline-size', hover)).toBe(tile);
-    expect(value(view, 'padding-inline-end')).toBe(tile);
+    // A touch screen: the faces stand at the row's end, 8px in, and the count above them; their
+    // box runs on to the edge, so a press beside them still opens the row.
     expect(value(view, 'margin-inline-end')).toBe('0');
-    expect(value(view, 'padding-inline-end', hover)).toBe('0');
+    expect(value(view, 'padding-inline-end')).toBe('8px');
+    expect(column()).toBe('8px');
+    expect(value(faces, 'padding-inline-end')).toBeUndefined();
+    // A pointer that hovers but is not fine keeps the (i)'s column, and the count above it.
+    const tile = value('.todo-view-surface .todo-row > .todo-info', 'inline-size', HOVER);
+    expect(value(view, 'padding-inline-end', HOVER)).toBe('0');
+    expect(value('.todo-card-head .todo-counts', 'margin-inline-end', HOVER)).toBe(tile);
+    // A row open for editing draws its (i) after its faces, in that column, on any screen.
     expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
     expect(value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end')).toBe(
       '0',
@@ -1031,12 +1054,5 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(value('.todo-row > .todo-faces-hold', 'padding-inline-start')).toBe('4px');
     // A row's faces at its end take the size a one-line row draws them at before its due.
     expect(value('.todo-faces-end', '--todo-face')).toBe(value('.todo-faces-due', '--todo-face'));
-  });
-
-  it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
-    // With the (i) drawn the faces end at its column; without it their box fills that column.
-    expect(value(faces, 'margin-inline-end')).toBe('0');
-    expect(value(faces, 'padding-inline-end')).toBe(column());
-    expect(value(faces, 'padding-inline-end', '@media (hover: hover)')).toBe('0');
   });
 });
