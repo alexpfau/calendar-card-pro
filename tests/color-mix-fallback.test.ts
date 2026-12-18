@@ -186,6 +186,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.legend-chip { background }',
       '.legend-chip:active { background }',
       '.legend-chip:hover { background }',
+      '.legend-menu { --calendar-card-accent-ink }',
       '.legend-menu-action { --calendar-card-accent-ink }',
       '.legend-menu-row { --calendar-card-wash-hover }',
       '.legend-menu-row { --calendar-card-wash-pressed }',

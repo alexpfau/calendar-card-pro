@@ -279,7 +279,7 @@ describe('the ink an accent-colored surface is painted in', () => {
 
     expect(
       flat.split(
-        `.event,.legend-menu-action,.custom-menu,.layout-menu,.choice-menu{${ACCENT_INK_PROPERTY}:`,
+        `.event,.legend-menu-action,.legend-menu,.custom-menu,.layout-menu,.choice-menu{${ACCENT_INK_PROPERTY}:`,
       ).length - 1,
     ).toBe(4);
   });
