@@ -34,7 +34,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -176,7 +177,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -318,7 +320,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -460,7 +463,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -602,7 +606,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -744,7 +749,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -886,7 +892,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -1028,7 +1035,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [
@@ -1170,7 +1178,8 @@ activity 9: todos: policy and lock
     "states.calendar.ben": 77,
     "states.calendar.ben.attributes": 73,
     "states.calendar.ben.attributes.friendly_name": 73,
-    "themes": 89,
+    "themes": 90,
+    "themes.darkMode": 1,
     "user": 1
   },
   "messages": [

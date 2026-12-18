@@ -1681,11 +1681,26 @@ export class CalendarCardProEditor extends LitElement {
   private _intlLanguage = '';
 
   /**
+   * Says on the host whether the editor is drawn dark, which an avatar's letters read
+   * (`todos/avatar.ts`), as the card says it of itself: in a light card's ink, initials on a dark
+   * disc measured 1.7:1. Written only while dark, so a light editor's host keeps the markup it had.
+   */
+  private _syncAvatarDark(): void {
+    const dark =
+      this.hass?.themes?.darkMode ??
+      window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ??
+      false;
+    if (dark) this.style.setProperty('--calendar-card-avatar-dark', '1');
+    else this.style.removeProperty('--calendar-card-avatar-dark');
+  }
+
+  /**
    * Teaches Home Assistant's `Intl` polyfill the editor's language where it has installed one
    * that lacks it, so the lists the editor joins read in that language, and draws again once it
    * has (`intl-locale-data.ts`). Without the polyfill it does nothing at all.
    */
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has('hass')) this._syncAvatarDark();
     if (!this._config) return;
     // Leaving the entry's page, by Back, Previous or Next Calendar or a result, cancels a split.
     const route = this._nav.route;
