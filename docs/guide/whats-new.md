@@ -8,11 +8,11 @@ public release in January 2025 to today.
 
 ## Latest Release: v7.1
 
-- ✏️ **Edit a To-do Where It Is**: in the To-dos view a press on a to-do [opens its row for editing](/features/todos#editing-in-place), title, notes and date; leaving the row saves and Escape throws the change away
-- ↕️ **Sort Each List**: a list's **Sort by** button orders it [by due date, alphabetically or in your own order](/features/todos#sorting-a-list), which can be dragged and is saved in Home Assistant, and `default_sort` sets where every list starts
+- ✏️ **Edit a To-do Where It Is**: in the To-dos view a press on an open to-do [opens its row for editing](/features/todos#editing-in-place), title, notes and date as far as the list stores them; leaving the row saves and Escape throws the change away
+- ↕️ **Sort Each List**: a list's **Sort by** button orders the open to-dos on its page [by due date, alphabetically or in your own order](/features/todos#sorting-a-list), which can be dragged and is saved in Home Assistant, and `default_sort` sets where every list starts
 - ↔️ **A Sidebar as Wide as You Need**: drag the edge of the sidebar or the To-dos view's rail, or hold it with a finger, and the width [stays on that browser](/features/todos#sidebar-width); `sidebar_width` sets where it starts
-- 🫙 **Hide a List While It Has Nothing Open**: [`hide_when_empty`](/features/todos#hiding-an-empty-list) takes a list off the card while it is empty and keeps it in the **+** form, so its first to-do can still be added from the card
-- 📋 **A Compact To-dos View**: a card of lists without a toolbar has no bar above All, [`all_min_rows`](/features/todos#to-dos-per-list-in-all) sets how many to-dos each list shows there, the list cards show [notes](/features/todos#notes-under-the-title), and [Today's sections](/features/todos#today-in-sections) sit side by side from about 960 px
+- 🫙 **Hide a List While It Has Nothing Open**: [`hide_when_empty`](/features/todos#hiding-an-empty-list) takes a list off the card while it is empty and keeps it in the toolbar's **+** form, so its first to-do can still be added from the card
+- 📋 **A Compact To-dos View**: a card of lists without a toolbar has no bar above All, [`all_min_rows`](/features/todos#to-dos-per-list-in-all) sets the fewest to-dos each list shows there, the list cards show [notes](/features/todos#notes-under-the-title), and [Today's sections](/features/todos#today-in-sections) sit side by side from about 960 px
 - 🎨 **Calendar Colors That Change With Your Home**: a calendar's `accent_color` and `label_icon_color` take [a template](/features/title-templates#dynamic-calendar-colors), such as a bin's icon turning red on pickup day
 - 🏷️ **Labels in Some Layouts Only**: [`show_labels: false`](/features/event-content#hiding-calendar-labels) hides labels beside events and to-dos on the card or in one layout
 - 🎂 **Ages From Calendars You Cannot Edit**: [`year_pattern`](/features/event-content#reading-birth-years-from-a-read-only-calendar) reads a birth year in the provider's own format, from the description or the title
@@ -21,7 +21,7 @@ public release in January 2025 to today.
 - 🖱️ **Everything Lights Up in Its Own Color**: events answer the pointer and a press in their calendar's color and to-dos in their list's, the popovers' buttons are pills, and [`hover_highlight` and `press_animation`](/features/actions#hover-press-feedback) turn the shading off
 - 🌍 **Arabic & Basque**: the card speaks [41 languages](/contributing#adding-translations) with Arabic and Basque, the visual editor 15 with Spanish and Basque, and twelve-hour times use [your language's words](/features/event-content#time-location-information) for AM and PM
 - ⚠️ **Changes to Existing Cards**: a press on a to-do in the To-dos view edits it, hovers take each thing's color, Grid's now line is a pill, a card following an Arabic or Basque profile draws in it, and the named groups of the v7.1 betas are left out. The [release notes](/RELEASE_NOTES) list every change
-- 🐛 **A Slow Calendar Says So**: a card waiting on a slow calendar [names it](/features/performance#loading-refreshing) after 2 seconds, and at the deadline draws the days of the calendars that answered rather than a blank card
+- 🐛 **A Slow Calendar Says So**: when the card loads dates it hasn't drawn yet, it [names a slow calendar](/features/performance#loading-refreshing) after 2 seconds, and at the deadline draws the days of the calendars it shows that answered rather than a blank card
 - 🐛 **Right to Left & the Keyboard**: to-do times and list labels stay whole and in place on right-to-left cards, Tab reaches every card with to-do lists, and Safari scrolls a card by keyboard
 - 🐛 **Hovers That Fit**: a day's hover fits the lines around it in every layout, scrolling lanes included, and a to-do's hover no longer cuts through its ring
 

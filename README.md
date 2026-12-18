@@ -264,12 +264,12 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 ### Latest Release: v7.1
 
-- ☑️ **To-dos You Edit Where They Are**: in the To-dos view a to-do [opens for editing in place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place), each list can be [sorted](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list), the sidebar takes [the width you drag it to](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width), and [`hide_when_empty`](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) keeps an empty list out of sight but in the **+** form
+- ☑️ **To-dos You Edit Where They Are**: in the To-dos view an open to-do [opens for editing in place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place), each list's page can be [sorted](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list), the sidebar takes [the width you drag it to](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width), and [`hide_when_empty`](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) keeps an empty list out of sight but in the toolbar's **+** form
 - 🎨 **Calendars Your Way**: a calendar's colors take [a template](https://calendar-card-pro.alexpfau.com/features/title-templates#dynamic-calendar-colors), [`show_labels`](https://calendar-card-pro.alexpfau.com/features/event-content#hiding-calendar-labels) keeps labels out of a layout, and [`year_pattern`](https://calendar-card-pro.alexpfau.com/features/event-content#reading-birth-years-from-a-read-only-calendar) reads ages from birthday calendars you cannot edit
 - 🗓️ **The Time & the Date**: Grid shows the time in [a pill beside its hours](https://calendar-card-pro.alexpfau.com/features/grid-view#the-now-line), and [`secondary_calendar`](https://calendar-card-pro.alexpfau.com/features/layout-appearance#a-second-calendar) adds the Hebrew, Islamic, Persian or lunar date beside each date
 - 🖱️ **Pointing & Pressing**: events light up in their calendar's color and to-dos in their list's, and [`hover_highlight` and `press_animation`](https://calendar-card-pro.alexpfau.com/features/actions#hover-press-feedback) turn the shading off
 - 🌍 **Arabic & Basque**: the card speaks both, 41 languages in all, and the visual editor now speaks Spanish and Basque
-- 🐛 **A Slow Calendar Says So**: a card waiting on a slow calendar names it after 2 seconds, and at the deadline draws the days of the calendars that answered rather than a blank card
+- 🐛 **A Slow Calendar Says So**: when the card loads dates it hasn't drawn yet, it [names a slow calendar](https://calendar-card-pro.alexpfau.com/features/performance#loading-refreshing) after 2 seconds, and at the deadline draws the days of the calendars it shows that answered rather than a blank card
 
 ### v7.0
 
