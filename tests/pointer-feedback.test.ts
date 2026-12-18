@@ -587,6 +587,25 @@ describe('the card', () => {
     },
   );
 
+  it("draws the profiles' sheet after the Day Panel's own, so the card's rows there keep their avatars", async () => {
+    // The panel draws the card's rows with the card's sheet among its own; ahead of it, the
+    // summary's hanging indent for an avatar lost to the card's padding and clipped the avatar.
+    const card = await mount({
+      view: 'month',
+      tap_action: { action: 'none' },
+      entities: undefined,
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', color: '#e91e63', calendars: [ANNA] }],
+    } as Partial<Types.Config>);
+    const panel = await open(card, '.month-more');
+    const sheets = panel.shadowRoot!.adoptedStyleSheets;
+    const type = customElements.get(panel.localName) as unknown as { elementStyles: CSSResult[] };
+    expect(sheets.indexOf(identityStyles.styleSheet!)).toBe(type.elementStyles.length);
+    expect(sheets.indexOf(identityStyles.styleSheet!)).toBeGreaterThan(
+      sheets.indexOf(cardStyles.styleSheet!),
+    );
+  });
+
   it("draws the to-dos' stylesheets with its answers, and lets them go with its lists", async () => {
     const lists = fakeTodoHass({ lists: { [CHORES]: '1' } });
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;

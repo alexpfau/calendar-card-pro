@@ -517,10 +517,17 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
     if (adopted.has(root)) return;
     adopted.add(root);
     if (sheet) {
-      // Right after the root's own sheet, ahead of the to-do seams' and the to-dos', which are
+      // Right after the root's own sheets, ahead of the to-do seams' and the to-dos', which are
       // adopted later and come last, so a to-do surface's own rules win the cascade over these.
-      const [own, ...rest] = root.adoptedStyleSheets;
-      root.adoptedStyleSheets = own === undefined ? [sheet] : [own, sheet, ...rest];
+      // A panel holds the card's sheet among its own (the Day Panel draws the card's rows): ahead
+      // of it, the card's summary padding undid the avatar's hanging indent and clipped it.
+      const own = Math.max(
+        1,
+        (host?.constructor as { elementStyles?: readonly unknown[] } | undefined)?.elementStyles
+          ?.length ?? 1,
+      );
+      const sheets = root.adoptedStyleSheets;
+      root.adoptedStyleSheets = [...sheets.slice(0, own), sheet, ...sheets.slice(own)];
       return;
     }
     const style = document.createElement('style');
