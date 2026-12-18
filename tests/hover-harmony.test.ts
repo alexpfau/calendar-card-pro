@@ -474,29 +474,82 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px)';
     expect(
       todos
+        .filter((d) => d.property === '--todo-day-ring-reach')
+        .flatMap((d) => d.selectors)
+        .sort(),
+    ).toEqual(['.todo-days', '.todo-days.day-line']);
+    expect(of('--todo-day-ring-reach', '.todo-days')).toEqual([`calc(max(8px, ${ring} - 4px))`]);
+    expect(of('--todo-day-ring-reach', '.todo-days.day-line')).toEqual([
+      `calc(max(8px, ${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px))`,
+    ]);
+    // The wash reaches as far, except where Columns bound it to the room before a day's line.
+    const BOUNDED =
+      'calc(max(0px, min(var(--todo-day-ring-reach), var(--todo-day-rule-room, var(--todo-day-ring-reach)))))';
+    const RADIUS =
+      'calc(min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach)))';
+    expect(
+      todos
         .filter((d) => d.property === '--todo-day-wash-reach')
         .flatMap((d) => d.selectors)
         .sort(),
     ).toEqual(
       [
-        '.todo-days .day-table',
-        '.todo-days .lane-matrix',
+        '.todo-days',
         '.todo-days .column-grid',
-        '.todo-days.day-line .day-table',
-        '.todo-days.day-line .lane-matrix',
-        '.todo-days.day-line .column-grid',
+        '.todo-days .column-grid:not(.with-lanes) > .day-column',
       ].sort(),
     );
-    for (const layout of ['.day-table', '.lane-matrix', '.column-grid']) {
-      expect(of('--todo-day-wash-reach', `.todo-days ${layout}`)).toEqual([
-        `calc(max(8px, ${ring} - 4px))`,
-      ]);
-      expect(of('--todo-day-wash-reach', `.todo-days.day-line ${layout}`)).toEqual([
-        `calc(max(8px, ${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px))`,
-      ]);
-      expect(of('--todo-day-wash-start-radius', `.todo-days ${layout}`)).toEqual([
-        'calc(min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach)))',
-      ]);
+    expect(of('--todo-day-wash-reach', '.todo-days')).toEqual(['var(--todo-day-ring-reach)']);
+    // A custom property inherits its value, so the corners are restated wherever the reach is.
+    for (const at of [
+      '.todo-days',
+      '.todo-days .column-grid',
+      '.todo-days .column-grid:not(.with-lanes) > .day-column',
+    ]) {
+      if (at !== '.todo-days') expect(of('--todo-day-wash-reach', at)).toEqual([BOUNDED]);
+      expect(of('--todo-day-wash-start-radius', at)).toEqual([RADIUS]);
+    }
+    // With lanes, the room a ring's own room keeps from the line, less 4px; without, half of what
+    // the gutter leaves beside the rule drawn before the day, less 4px.
+    expect(of('--todo-day-rule-room', '.todo-days .column-grid.with-lanes')).toEqual([
+      'calc(max((var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2, 8px - (var(--todo-day-rule-width, 1px) - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)',
+    ]);
+    expect(
+      of('--todo-day-rule-room', '.todo-days .column-grid:not(.with-lanes) > .day-column'),
+    ).toEqual(['calc((var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px)']);
+  });
+
+  it('dims a finished event’s parts, so its wash stays undimmed under its bar (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todos.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    const PAST = `${U} .column-events > .event-interactive.past-event > .event-content`;
+    expect(of(PAST)).toEqual(['opacity: 1']);
+    // The card's own dimming, read off its stylesheet, so the two cannot part.
+    const card = declarations(cardStyles.cssText).filter(
+      (d) => d.property === 'opacity' && d.selectors.includes('.past-event .event-content'),
+    );
+    expect(card).toHaveLength(1);
+    expect(of(`${PAST} > *`)).toEqual([`opacity: ${card[0].value}`]);
+  });
+
+  it('opens Columns’ body by the reach on an untinted card, with or without a to-do on the page (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => `${d.property}: ${flatCalc(d.value)}`);
+    const HAS = ':has(.column-events > .todo-cell)';
+    for (const [card, least] of [
+      ['.calendar-card-pro.todo-days:not(.todo-days-tinted).column-view', '8px'],
+      ['.calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view', '12px'],
+    ]) {
+      for (const container of [`${card} .content-container`, `${card} .content-container${HAS}`]) {
+        expect(of(container)).toEqual([
+          `margin-inline-start: calc(-1 * max(${least}, var(--todo-day-ring-reach)))`,
+          `padding-inline-start: calc(max(${least}, var(--todo-day-ring-reach)))`,
+        ]);
+      }
     }
   });
 

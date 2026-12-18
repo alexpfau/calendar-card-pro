@@ -419,7 +419,9 @@ the card's whole body.
   whose events are untinted (no `todo-days-tinted` class), List's and Columns' days start the row's
   wash and ring 8 px before the events' edge, or past a larger ring by 1 px, and an event's wash and
   rings start there too, the wash on a layer of its own rather than its hit area (the cell's in
-  List, its content's in Columns), so the date beside it keeps its presses. A tinted card keeps the
+  List, its content's in Columns), so the date beside it keeps its presses. In Columns the reach
+  stops 4 px short of the line before a day (the lane rule, or without lanes the day separator drawn
+  before it), down to none, so Columns' fit is unchanged. A tinted card keeps the
   washes it had. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
