@@ -61,6 +61,8 @@
   "filterTotal": "Kalendrite filter, {count} kalendrit",
   "showAll": "Näita kõiki",
   "hideAll": "Peida kõik",
+  "filterProfiles": "Profiilid",
+  "filterSources": "{name}: kalendrid ja loendid",
   "groupSources": "Kalendrid: {names}",
   "only": "Ainult",
   "showOnly": "Näita ainult",

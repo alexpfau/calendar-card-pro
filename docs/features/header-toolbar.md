@@ -327,8 +327,8 @@ Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's ch
 
 By default, `legend: menu`, it is a button at the start of the top row that opens a menu with a
 checkbox for each profile, filled in its color while it shows and outlined in it while it is
-hidden, named by the profile's `name`, else its Home Assistant person's or first calendar's name,
-under a **Show all** and a **Hide all** button. `legend: chips` shows a chip for each profile
+hidden, then the profile's avatar and its `name`, else its Home Assistant person's or first
+calendar's name, under a **Show all** and a **Hide all** button. `legend: chips` shows a chip for each profile
 instead, led by its [avatar](/features/people#name-color-avatar), in the month's row under the
 view switcher, and `legend: false` takes the filter away:
 
@@ -360,7 +360,12 @@ while the editor is open, else as a menu.
 
 - **Each chip is a switch.** A press hides that profile's events, and its to-dos, and turns its
   chip gray, and another press shows them again. A profile is one chip however many calendars it
-  holds.
+  holds, and the chips follow the order the profiles are written in.
+- **A profile with two or more calendars and lists opens in the menu**, by the chevron beside it,
+  to each of them, as the editor's **All Calendars & Lists** lists them, each led by a calendar's
+  or a list's icon. Each one there hides on its own. While part of a profile is hidden its avatar
+  fades, on its chip and in the menu, and its checkbox shows a dash; a press on the profile's own
+  checkbox or its chip shows all of it again.
 - **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown
   alone in two presses: Hide all, then that calendar's checkbox. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
@@ -378,8 +383,8 @@ while the editor is open, else as a menu.
   [The To-dos View](/features/todos#the-to-dos-view).
 - **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
   closed menu still says so.
-- **A list shares its profile's chip**, and a profile of lists alone comes after those with
-  calendars, under a heading of its own in the menu; see
+- **A list shares its profile's chip.** On a card with to-do lists the menu has one heading,
+  **Profiles**, over every profile in the order written, those of lists alone included; see
   [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
 - **On a card with to-do lists and two or more profiles, the menu offers Only**, which shows one
   profile alone; see [Showing One Profile With Only](#showing-one-profile-with-only).
@@ -418,8 +423,9 @@ again on every device, except one that [starts hidden](#starting-a-calendar-hidd
 - Opening the editor and closing it without a change forgets nothing, and paging and switching
   layouts keep the hidden calendars.
 - A calendar listed twice under one profile, such as one split by `event_type`, is part of the
-  profile's one chip, and a calendar under
-  [two profiles](/features/people#one-calendar-in-two-profiles) is under each of their chips.
+  profile's one chip and one row in its menu split, and a calendar under
+  [two profiles](/features/people#one-calendar-in-two-profiles) is under each of their chips. Its
+  events show while any profile showing it does.
 - A profile can be left out of the filter altogether; see
   [Leaving a Calendar Out of the Filter](#leaving-a-calendar-out-of-the-filter). One can also
   start hidden; see [Starting a Calendar Hidden](#starting-a-calendar-hidden).

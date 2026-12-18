@@ -40,6 +40,8 @@
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Visa alla",
   "hideAll": "Göm alla",
+  "filterProfiles": "Profiler",
+  "filterSources": "{name}: kalendrar och listor",
   "groupSources": "Från {names}",
   "only": "Bara",
   "showOnly": "Visa bara",

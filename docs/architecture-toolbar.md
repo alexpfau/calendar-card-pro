@@ -366,10 +366,18 @@ alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
 ### Lists in the Filter
 
 The filter offers a card's lists after its calendars (`config/todo-config.ts` › `filterableIds`); a
-list also named under `entities:` is offered once, as a list. The menu then holds two sections, each a group named
-by its heading, and a list's chip and row carry the `todo-list` class: an 8px ring in the chip's
-start padding (`rendering/todo-styles.ts`), and the lists' heading as its description
-(`listsName`). Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
+list also named under `entities:` is offered once, as a list. The chips, and the menu's rows, follow
+the order the profiles are written (`_legend`, A23): the menu then holds one section, **Profiles**,
+a list no profile holds in a second, and Not assigned in a third with no heading. A list's chip and
+row carry the `todo-list` class: an 8px ring in the chip's start padding
+(`rendering/todo-styles.ts`), and the lists' heading as its description (`listsName`).
+
+A profile holding two or more calendars and lists opens in the menu to each of them. A calendar of a
+profile holding several is hidden on its own by a key of its own, `source:<profile>/<calendar>`
+(`config/profiles.ts` › `sourceKey`), stored with the calendars. The hidden set is held one way
+only (`collapseSources`): a profile whose every calendar is hidden holds its `profile:` key, so Only,
+lanes and the to-dos' people read it as before. Every reader of an entry's hidden state goes
+through `entryFiltered`. Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
 included.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the

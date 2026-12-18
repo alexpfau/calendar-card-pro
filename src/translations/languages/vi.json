@@ -40,6 +40,8 @@
   "filterTotal": "Bộ lọc lịch, {count} lịch",
   "showAll": "Hiện tất cả",
   "hideAll": "Ẩn tất cả",
+  "filterProfiles": "Hồ sơ",
+  "filterSources": "{name}: lịch và danh sách",
   "groupSources": "Từ {names}",
   "only": "Chỉ",
   "showOnly": "Chỉ hiện",

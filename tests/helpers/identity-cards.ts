@@ -488,7 +488,8 @@ export function visible(card: Card): unknown {
   }));
   const menu = [...root.querySelectorAll<HTMLElement>('.legend-menu-row')].map((row) => ({
     id: row.dataset.calendar ?? row.dataset.person,
-    label: row.textContent?.replace(/\s+/g, ' ').trim(),
+    // The label alone: the avatar or icon before it is drawn, not read (A40).
+    label: row.querySelector('.legend-menu-label')?.textContent?.replace(/\s+/g, ' ').trim(),
     color: custom(row),
   }));
   const lanes = internals._laneHeads(internals._shownLanes).map((head) => ({

@@ -40,6 +40,8 @@
   "filterTotal": "Calendar filter, {count} calendars",
   "showAll": "Show all",
   "hideAll": "Hide all",
+  "filterProfiles": "Profiles",
+  "filterSources": "{name}: calendars and lists",
   "groupSources": "From {names}",
   "only": "Only",
   "showOnly": "Show only",

@@ -40,6 +40,8 @@
   "filterTotal": "カレンダーフィルター、{count}件のカレンダー",
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",
+  "filterProfiles": "プロファイル",
+  "filterSources": "{name}: カレンダーとリスト",
   "groupSources": "{names}から",
   "only": "のみ表示",
   "showOnly": "表示する対象",

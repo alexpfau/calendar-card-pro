@@ -127,12 +127,12 @@ async function onlyFromMenu(card: Card, name: string) {
 }
 
 describe('per-to-do filtering', () => {
-  it('gives a person who holds nothing a chip of their own, ahead of the rest', async () => {
+  it('gives a person who holds nothing a chip of their own, in the order written', async () => {
     const { card } = await cafe();
     expect(Object.keys(chips(card))).toEqual([
       'profile:maya',
-      'profile:leo',
       'profile:ben',
+      'profile:leo',
       'profile:cafe',
     ]);
   });
@@ -336,8 +336,8 @@ describe('Only', () => {
       ]),
     ).toEqual([
       ['Show only Maya', 'true'],
-      ['Show only Leo', 'false'],
       ['Show only Ben', 'false'],
+      ['Show only Leo', 'false'],
       ['Show only Café', 'false'],
       ['Show only Not assigned', 'false'],
     ]);

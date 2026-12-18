@@ -48,6 +48,8 @@
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "showAll": "Erakutsi guztiak",
   "hideAll": "Ezkutatu guztiak",
+  "filterProfiles": "Profilak",
+  "filterSources": "{name}: egutegiak eta zerrendak",
   "groupSources": "Egutegiak: {names}",
   "only": "Soilik",
   "showOnly": "Erakutsi soilik",

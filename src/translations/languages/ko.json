@@ -40,6 +40,8 @@
   "filterTotal": "캘린더 필터, 캘린더 {count}개",
   "showAll": "모두 표시",
   "hideAll": "모두 숨기기",
+  "filterProfiles": "프로필",
+  "filterSources": "{name}: 캘린더 및 목록",
   "groupSources": "캘린더: {names}",
   "only": "선택 보기",
   "showOnly": "다음만 보기",

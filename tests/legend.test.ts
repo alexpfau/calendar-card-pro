@@ -1720,7 +1720,7 @@ describe("the menu the legend's button opens", () => {
     expect(button(card).getAttribute('aria-expanded')).toBe('true');
     expect(dialog(card).getAttribute('aria-label')).toBe('My calendars');
     const rows = Array.from(root(card).querySelectorAll('.legend-menu-row')).map((element) => [
-      element.textContent!.trim(),
+      element.querySelector('.legend-menu-label')!.textContent!.trim(),
       (element.querySelector('input') as HTMLInputElement).checked,
     ]);
     expect(rows).toEqual([
@@ -1742,7 +1742,7 @@ describe("the menu the legend's button opens", () => {
 
     const rows = Array.from(root(card).querySelectorAll('.legend-menu-row')).map((element) => [
       unkey((element as HTMLElement).dataset.calendar),
-      element.textContent!.trim(),
+      element.querySelector('.legend-menu-label')!.textContent!.trim(),
     ]);
     expect(rows).toEqual([
       [ANNA, 'Anna at work'],

@@ -61,6 +61,8 @@
   "filterTotal": "Kalenterisuodatin, {count} kalenteria",
   "showAll": "Näytä kaikki",
   "hideAll": "Piilota kaikki",
+  "filterProfiles": "Profiilit",
+  "filterSources": "{name}: kalenterit ja luettelot",
   "groupSources": "Kalenterit: {names}",
   "only": "Vain",
   "showOnly": "Näytä vain",
