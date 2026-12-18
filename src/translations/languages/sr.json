@@ -34,6 +34,8 @@
   "addEvent": "Додај догађај",
   "movedTo": "Премештено на {time}",
   "undo": "Опозови",
+  "notAddedTo": "Није додато – {calendars}: {reason}",
+  "notConfirmedIn": "Још није потврђено: {calendars}",
   "filterTotal": "Филтер календара, календари: {count}",
   "showAll": "Прикажи све",
   "hideAll": "Сакриј све",

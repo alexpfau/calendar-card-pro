@@ -178,14 +178,42 @@ export function sourceOf(
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
   const label = named ? nothing : session.label(list);
+  // A name longer than four characters keeps about four where the title's line runs short, and
+  // the ellipsis after them; a shorter one keeps all of it (DESIGN A26).
+  const kept = keptWidth(list.name);
   const name =
     label === nothing
-      ? html`<bdi class="todo-source-name" dir="auto">${list.name}</bdi>`
+      ? html`<bdi
+          class=${kept ? 'todo-source-name todo-source-keep' : 'todo-source-name'}
+          style=${kept ? `--todo-source-keep:${kept}` : nothing}
+          dir="auto"
+          >${list.name}</bdi
+        >`
       : html`<span class="todo-visually-hidden">${list.name}</span>`;
   const own = named && !lead ? session.label(list) : nothing;
   return html`<span class="todo-source" style=${`--calendar-card-todo-ring:${list.color}`}
     >${avatar}${own}${label}${name}</span
   >`;
+}
+
+/** A character drawn about a whole em wide: Hangul, CJK, full-width forms and pictographs. */
+const WIDE =
+  /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+
+/**
+ * About how wide a name's first four characters and an ellipsis are drawn, in ems of its own
+ * font (DESIGN A26): a wide character an em, any other six tenths, the ellipsis eight; nothing
+ * for a name no wider than that, which keeps all of it.
+ *
+ * @param name - The name
+ * @returns The width, or an empty string
+ */
+export function keptWidth(name: string): string {
+  const ems = (characters: readonly string[]) =>
+    characters.reduce((sum, each) => sum + (WIDE.test(each) ? 1 : 0.6), 0);
+  const characters = [...name];
+  const kept = ems(characters.slice(0, 4)) + 0.8;
+  return ems(characters) > kept ? `${Math.round(kept * 100) / 100}em` : '';
 }
 
 /**

@@ -34,6 +34,8 @@
   "addEvent": "Legg til hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",
+  "notAddedTo": "Ikkje lagt til i {calendars}: {reason}",
+  "notConfirmedIn": "Ikkje stadfest enno: {calendars}",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",

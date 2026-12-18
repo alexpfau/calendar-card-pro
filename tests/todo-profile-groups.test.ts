@@ -6,15 +6,17 @@
  * `todos.js`, Home Assistant faked. Friday, November 20, 2026, 10:00 UTC.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { ListModel, RowModel } from '../src/todos/model';
-import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
+import { type GroupProfile, groupProfiles, keptWidth } from '../src/todos/profile-groups';
 import {
   floorOf,
   listBlocks,
@@ -22,6 +24,7 @@ import {
   pickRows,
   profileTotals,
 } from '../src/todos/sidebar-model';
+import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -402,6 +405,44 @@ describe('the sidebar with several lists under one profile', () => {
     // With room, names come back.
     await measure(card, 400);
     expect(text(work.querySelector('.todo-source-name'))).toBe('Work');
+  });
+
+  it('keeps about four characters of a longer source name, and all of a shorter one (DESIGN A26)', async () => {
+    const card = await mount(FAMILY);
+    await measure(card, 400);
+    const named = (title: string) =>
+      $$(card, '[data-block-key="profile:anna"] .todo-row')
+        .find((each) => text(each.querySelector('.todo-title')) === title)!
+        .querySelector('.todo-source-name')!;
+    expect(named('Stamps').classList.contains('todo-source-keep')).toBe(true);
+    expect(named('Slides').classList.contains('todo-source-keep')).toBe(false);
+    // Sized by its first four characters and the ellipsis, a wide character a whole em.
+    expect(named('Stamps').getAttribute('style')).toBe('--todo-source-keep:3.2em');
+    expect([
+      keptWidth('Errands'),
+      keptWidth('家庭の用事リスト'),
+      keptWidth('Bills'),
+      keptWidth('Errand'),
+      keptWidth('Work'),
+    ]).toEqual(['3.2em', '4.8em', '', '3.2em', '']);
+    // On the title's line the source asks for what it holds that cannot give way: its label, a
+    // short name whole, and about four characters of a longer one, one line, cut anywhere.
+    const rules = declarations(todoStyles(css).cssText)
+      .filter((d) => d.selectors.some((each) => each.startsWith('.todo-title-line > .todo-source')))
+      .map((d) => [d.selectors.join(), d.property, d.value]);
+    expect(rules).toEqual([
+      ['.todo-title-line > .todo-source', 'min-inline-size', 'auto'],
+      ['.todo-title-line > .todo-source > .todo-source-keep', 'display', '-webkit-box'],
+      ['.todo-title-line > .todo-source > .todo-source-keep', '-webkit-box-orient', 'vertical'],
+      ['.todo-title-line > .todo-source > .todo-source-keep', '-webkit-line-clamp', '1'],
+      [
+        '.todo-title-line > .todo-source > .todo-source-keep',
+        'min-inline-size',
+        'var(--todo-source-keep, 3.2em)',
+      ],
+      ['.todo-title-line > .todo-source > .todo-source-keep', 'white-space', 'normal'],
+      ['.todo-title-line > .todo-source > .todo-source-keep', 'word-break', 'break-all'],
+    ]);
   });
 
   it("draws no avatar for a profile that writes none, and one letter at a source's size", async () => {

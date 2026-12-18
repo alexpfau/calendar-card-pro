@@ -171,14 +171,15 @@ profiles:
 
 - **A lane's header carries the avatar** of the profile it belongs to, and the rows inside drop
   theirs and keep their own labels; see [One Lane per Profile](#one-lane-per-profile).
-- **On one line**, as Month's wide entries and Grid's banners are, a title keeps at least six
-  characters: a tag gives way first, then the avatar.
+- **On one line**, as Month's wide entries and Grid's banners and to-dos are, a title keeps at
+  least six characters: a tag gives way first, then the avatars, a to-do's assignees included,
+  together with an icon or picture label. A label of words stays.
 - **Completed to-dos** keep their avatar and labels.
 - **`show_labels: false`** in a layout hides the avatars before titles there too. A to-do's
   assignee faces stay, apart from a to-do given only to its list's own profile, which looks as one
   given to nobody; see [Assigning To-dos](#assigning-to-dos).
 - **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
-  avatars.
+  avatars, overlapping as a to-do's assignees do: up to three, then "+N".
 
 ## 🛤️ One Lane per Profile
 

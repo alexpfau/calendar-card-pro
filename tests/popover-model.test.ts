@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Draft,
   type PopoverParams,
+  draftCalendars,
   draftFromParams,
   draftProblem,
   eventWrite,
@@ -10,6 +11,7 @@ import {
   rebaseRepeat,
   seriesMovable,
   spanText,
+  toggleCalendar,
   writtenRule,
 } from '../src/interaction/popover-model';
 import type * as RRule from '../src/interaction/rrule';
@@ -321,5 +323,39 @@ describe('seriesMovable', () => {
     ['an empty rule', '', false],
   ])('moves the future of %s: %j', (_name, rule, movable) => {
     expect(seriesMovable(rule)).toBe(movable);
+  });
+});
+
+describe("a new event's calendars (backlog item 861)", () => {
+  const OFFERED = ['calendar.anna', 'calendar.ben', 'calendar.mia'];
+  const fresh = (calendarId: string, alsoIn?: string[]): Draft => ({
+    ...draftFromParams({ ...base, mode: 'new', calendarId })!,
+    ...(alsoIn && { alsoIn }),
+  });
+
+  it('adds a calendar pressed, keeping the order they are offered in', () => {
+    expect(toggleCalendar(fresh('calendar.mia'), 'calendar.anna', OFFERED)).toEqual({
+      calendarId: 'calendar.anna',
+      alsoIn: ['calendar.mia'],
+    });
+  });
+
+  it('takes one held off, the next offered becoming the first', () => {
+    const draft = fresh('calendar.anna', ['calendar.ben', 'calendar.mia']);
+    expect(toggleCalendar(draft, 'calendar.anna', OFFERED)).toEqual({
+      calendarId: 'calendar.ben',
+      alsoIn: ['calendar.mia'],
+    });
+    expect(draftCalendars(draft)).toEqual(OFFERED);
+  });
+
+  it('never leaves a new event without a calendar', () => {
+    expect(toggleCalendar(fresh('calendar.ben'), 'calendar.ben', OFFERED)).toBeUndefined();
+  });
+
+  it('counts a calendar added or taken off as a change', () => {
+    const opened = fresh('calendar.anna');
+    expect(isDirty({ ...opened, alsoIn: [] }, opened)).toBe(false);
+    expect(isDirty({ ...opened, alsoIn: ['calendar.ben'] }, opened)).toBe(true);
   });
 });

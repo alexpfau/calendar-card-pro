@@ -381,6 +381,9 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
+/** The widest a lane fade is, in pixels (A26). */
+const LANE_FADE = 48;
+
 /**
  * Whether rendered event content exceeds its available height by more than rounding noise.
  *
@@ -1563,22 +1566,26 @@ class CalendarCardPro extends LitElement {
         : [];
     // A merged duplicate names every calendar it was drawn for, each in the accent its own entry
     // gives it, as the row's labels do (`resolveMergedLabels`).
-    const merged =
-      event._mergedFrom && event._mergedFrom.length > 1
-        ? event._mergedFrom.map(({ entityId, config }) =>
-            this._popoverCalendar(
-              entityId,
-              EventUtils.getEntityAccentColorWithOpacity(
-                entityId,
-                this.config,
-                undefined,
-                { ...event, _entityId: entityId, _matchedConfig: config },
-                EntityColors.entityColors(),
-                this.hass,
-              ),
-            ),
-          )
-        : undefined;
+    const mergedFrom = event._mergedFrom && event._mergedFrom.length > 1 ? event._mergedFrom : null;
+    const merged = mergedFrom?.map(({ entityId, config }) =>
+      this._popoverCalendar(
+        entityId,
+        EventUtils.getEntityAccentColorWithOpacity(
+          entityId,
+          this.config,
+          undefined,
+          { ...event, _entityId: entityId, _matchedConfig: config },
+          EntityColors.entityColors(),
+          this.hass,
+        ),
+      ),
+    );
+    // Each calendar's own copy opens on its own, to change or delete as that calendar allows
+    // (backlog item 861).
+    const copy = mergedFrom
+      ? (id: string) =>
+          this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
+      : undefined;
     return {
       mode: 'event',
       calendarId,
@@ -1587,12 +1594,79 @@ class CalendarCardPro extends LitElement {
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
-      ...(merged && { merged }),
+      ...(merged && { merged, copy }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
     };
+  }
+
+  /**
+   * One calendar's own copy of a merged duplicate, as a press on its name in the row's details
+   * opens it (backlog item 861).
+   *
+   * Looked up again in what the card holds now, by its calendar, uid and occurrence, so it opens
+   * with what the calendar holds since the row was drawn. Where it cannot be found there, or its
+   * calendar is failing to load now, it opens as the row was drawn, read-only, since saving that
+   * would write over whatever the calendar holds now. Its move targets leave out every calendar
+   * that holds the event already, in this row, another lane or behind the filter: a move there
+   * would leave that calendar two copies, which a merge then draws as one.
+   *
+   * @param calendarId - The calendar whose copy to open
+   * @param mergedFrom - The calendars the row was merged from, each with its copy
+   * @param color - The accent the row's details name the calendar in
+   * @param origin - Where the press was that opened the row's details
+   * @returns The copy's details, or undefined where the row holds no copy of that calendar
+   */
+  private _copyParams(
+    calendarId: string,
+    mergedFrom: ReadonlyArray<Types.MergedCalendar>,
+    color: string | undefined,
+    origin?: Feedback.PressOrigin,
+  ): PopoverModel.PopoverParams | undefined {
+    const drawn = mergedFrom.find((calendar) => calendar.entityId === calendarId)?.copy;
+    if (!drawn) return undefined;
+    const stored = (event: Types.CalendarEventData) => event._source ?? event;
+    const at = (edge: Types.CalendarEventData['start'] | undefined) =>
+      edge?.dateTime ? String(new Date(edge.dateTime).getTime()) : (edge?.date ?? '');
+    const was = stored(drawn);
+    const candidates =
+      was.uid && !this._failedEntities.includes(calendarId)
+        ? this.events.filter((event) => {
+            const now = stored(event);
+            return (
+              event._entityId === calendarId &&
+              now.uid === was.uid &&
+              (now.recurrence_id ?? '') === (was.recurrence_id ?? '')
+            );
+          })
+        : [];
+    // An integration may return every occurrence of a series under one uid and no recurrence id,
+    // so where several answer, the start tells them apart; none that matches it opens read-only.
+    const fresh =
+      candidates.length === 1
+        ? candidates[0]
+        : candidates.find((event) => at(stored(event).start) === at(was.start));
+    const own = fresh ?? drawn;
+    const params = this._detailsParams(own, color, origin);
+    if (!params) return undefined;
+    const key = (event: Types.CalendarEventData) => {
+      const source = stored(event);
+      return JSON.stringify([source.summary ?? '', at(source.start), at(source.end)]);
+    };
+    const shared = key(own);
+    const holding = new Set([
+      ...mergedFrom.map((calendar) => calendar.entityId),
+      ...this.events.filter((event) => key(event) === shared).map((event) => event._entityId),
+    ]);
+    return this._dialogParams({
+      ...params,
+      ...(!fresh && { canEdit: false, canDelete: false }),
+      calendars: params.calendars.filter(
+        (calendar) => calendar.id === calendarId || !holding.has(calendar.id),
+      ),
+    });
   }
 
   /**
@@ -1623,12 +1697,30 @@ class CalendarCardPro extends LitElement {
   private _openPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
   ): void {
-    const hass = this.safeHass;
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams: PopoverModel.PopoverParams = {
+    const dialogParams = this._dialogParams({
       ...params,
       ...(above && { attach: (close: () => void) => above.opened(close) }),
+    });
+    this._refuseLiftingTouch();
+    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    Logger.debug(`Opened the event popover for ${params.calendarId}`);
+  }
+
+  /**
+   * The popover's parameters with what every popover of this card shares: the languages, the
+   * clock, the minute step, light or dark, and the answers to the pointer.
+   *
+   * @param params - The popover's own parameters
+   * @returns Everything the popover opens with
+   */
+  private _dialogParams(
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+  ): PopoverModel.PopoverParams {
+    const hass = this.safeHass;
+    return {
+      ...params,
       language: hass?.locale?.language ?? this._language ?? 'en',
       cardLanguage: this.effectiveLanguage,
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
@@ -1636,9 +1728,6 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
       ...this._panelFeedback,
     };
-    this._refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
-    Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
   /**
@@ -3957,8 +4046,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
-   * `data-lanes-beyond` while more lanes lie past its inline end, which the stylesheet fades that
-   * edge for. Reconciled after every update, as the area or the mode may have changed.
+   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
+   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
+   * after every update, as the area or the mode may have changed.
    */
   private _syncLaneScroll(): void {
     const area = this._listLanesScroll
@@ -3967,6 +4057,7 @@ class CalendarCardPro extends LitElement {
     if (area !== this._laneScrollArea) {
       this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
       this._laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this._laneScrollArea?.removeAttribute('data-lanes-before');
       this._laneScrollArea = area;
       area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
     }
@@ -3977,7 +4068,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
    * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
-   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`). Read
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
+   * the area where the dates end within it, for the fade past them (A26). Read
    * after every update and resize, and as the date column changes size; written only when moved.
    */
   private _pinLaneNotice(): void {
@@ -3990,18 +4082,39 @@ class CalendarCardPro extends LitElement {
     if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
       matrix.style.setProperty('--calendar-card-lane-date-end', end);
     }
+    // Where the dates end, measured from the area's inline start, for the fade its mask draws
+    // past them while lanes lie scrolled under them (A26).
+    const box = area.getBoundingClientRect();
+    const dates = corner.getBoundingClientRect();
+    const rtl = getComputedStyle(area).direction === 'rtl';
+    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
+    const start = `${from}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
+      area.style.setProperty('--calendar-card-lane-fade-start', start);
+    }
+    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
+    // ramp on a narrow card, and the notice keeps clear of the same width.
+    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
+      area.style.setProperty('--calendar-card-lane-fade', fade);
+    }
     if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
       matrix.style.setProperty('--calendar-card-lane-room', room);
     }
   }
 
-  /** Marks whether more lanes lie past the events area's inline end (`_syncLaneScroll`). */
+  /**
+   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
+   * under the dates at its start (`_syncLaneScroll`).
+   */
   private readonly _markLanesBeyond = (): void => {
     const area = this._laneScrollArea;
     if (!area) return;
     // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
-    const beyond = Math.abs(area.scrollLeft) + area.clientWidth < area.scrollWidth - 1;
+    const scrolled = Math.abs(area.scrollLeft);
+    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
     area.toggleAttribute('data-lanes-beyond', beyond);
+    area.toggleAttribute('data-lanes-before', scrolled > 1);
   };
 
   /**
@@ -15946,9 +16059,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The profiles' stylesheet, on a card that draws an avatar or a tag alone: every card has
-   * profiles, so one that draws neither adopts exactly the sheets it always did. Read after each
-   * render, before it paints, so what the render drew decides.
+   * The profiles' stylesheet, on a card that draws an avatar or a tag, or a one-line entry whose
+   * icon label gives way to its title: every card has profiles, so one that draws none of them
+   * adopts exactly the sheets it always did. Read after each render, before it paints, so what the
+   * render drew decides.
    */
   private _syncIdentitySheet(): void {
     if (!this.shadowRoot) return;
@@ -15956,7 +16070,7 @@ class CalendarCardPro extends LitElement {
     const wanted =
       needsIdentityStyles(this.config) ||
       this._wantsOnly ||
-      this.shadowRoot.querySelector('.ccp-avatar, .label-tag') !== null;
+      this.shadowRoot.querySelector('.ccp-avatar, .label-tag, [data-gives-way]') !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
   }
 
@@ -15976,8 +16090,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Gives way on a one-line Month or Grid entry's tags, then its avatar, where its title would keep
-   * fewer than six characters (`utils/month-line-fit.ts`); only where the card draws either.
+   * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
+   * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
+   * draws any, which adopts the profiles' sheet that hides them.
    */
   private _fitMonthLineLabels(): void {
     const view = this.effectiveView;

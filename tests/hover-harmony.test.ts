@@ -225,7 +225,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-row > .todo-body:active | wash',
       'todos | .todo-view-surface button.todo-row.todo-failed:active | wash',
       'todos | .todo-row:has(> .todo-body:hover) | wash',
+      // A row's faces open it as its body does, and wash it as its body does (DESIGN A30).
+      'todos | .todo-row:has(> .todo-faces-hold:hover) | wash',
       'todos | .todo-row:has(> .todo-body:active) | wash',
+      'todos | .todo-row:has(> .todo-faces-hold:active) | wash',
       'todos | .todo-row > .todo-body:hover | clear',
       'todos | .todo-row > .todo-body:active | clear',
       // Every checkbox draws a disc behind its ring in its list's color, and a dense ring no longer
@@ -292,6 +295,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-tile:not(.selected):hover | fill',
       'todos | .todo-button:not([disabled]):hover | fill',
       'todos | button.todo-picker:hover | step',
+      // A set pill's × steps over the pill as the pill does (DESIGN A29).
+      'todos | .todo-pill-clear:hover | step',
       "todos | .todo-add-choice[aria-disabled='true']:hover | clear",
       'todos | .todo-rail-row:not(.selected):hover | wash',
       'todos | .todo-info:hover::before | wash',
@@ -309,6 +314,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-tile:not(.selected):active | fill',
       'todos | .todo-button:not([disabled]):active | fill',
       'todos | button.todo-picker:active | step',
+      'todos | .todo-pill-clear:active | step',
       "todos | .todo-add-choice[aria-disabled='true']:active | clear",
       'todos | .todo-rail-row:not(.selected):active | wash',
       'todos | .todo-info:active::before | wash',
@@ -342,6 +348,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "event popover | .choice-option:not([aria-disabled='true']):active | wash",
       'event popover | .row-choice:hover | wash',
       'event popover | .row-choice:active | wash',
+      // A merged duplicate's calendar, which opens its own copy (backlog item 861).
+      'event popover | .calendar .one.copy:hover | wash',
+      'event popover | .calendar .one.copy:active | wash',
       'event popover | .btn:hover | wash',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',

@@ -42,6 +42,8 @@
   "addEvent": "Dodaj wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",
+  "notAddedTo": "Nie dodano – {calendars}: {reason}",
+  "notConfirmedIn": "Jeszcze nie potwierdzono: {calendars}",
   "filterTotal": "Filtr kalendarzy, kalendarze: {count}",
   "showAll": "Pokaż wszystkie",
   "hideAll": "Ukryj wszystkie",

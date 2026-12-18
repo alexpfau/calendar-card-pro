@@ -42,6 +42,8 @@
   "addEvent": "Termin hinzufügen",
   "movedTo": "Verschoben auf {time}",
   "undo": "Rückgängig",
+  "notAddedTo": "Nicht zu {calendars} hinzugefügt: {reason}",
+  "notConfirmedIn": "Noch nicht bestätigt: {calendars}",
   "filterTotal": "Kalenderfilter, {count} Kalender",
   "showAll": "Alle anzeigen",
   "hideAll": "Alle ausblenden",

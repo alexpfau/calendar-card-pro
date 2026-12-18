@@ -264,15 +264,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * Whether a pill leads with what gives way to its title (`utils/month-line-fit.ts` in the card):
-   * its list's avatar, or the faces in its place, and a tag in the list's label.
+   * its list's avatar, or the faces in its place, and its list's label, whose tags, icons and
+   * pictures give way and whose words the card leaves be (A24).
    */
   const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
     (drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length > 0) ||
     (labeled &&
       (listAvatar(session, todo.list.id) !== undefined ||
-        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
-          (part) => part.tag,
-        )));
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).length > 0));
 
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
@@ -427,6 +426,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-todo-day=${day.key}
         data-todo-focus="grid"
         data-key=${first.todo.row.key}
+        data-gives-way=${givesWay(session, first.todo, input.showLabels) ? '' : nothing}
         @pointerdown=${ringDown}
         @pointermove=${ringHover}
         @pointerleave=${ringHover}
@@ -446,6 +446,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       session.strings().timePassed,
     );
     const title = passed ? `${row.item.summary} · ${passed}` : row.item.summary;
+    // A collapsed marker names its first to-do and counts the rest, so a label would claim all of
+    // them for one list; it carries one only where they all are that list's.
+    const labeled =
+      input.showLabels &&
+      placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id);
     return html`<button
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
@@ -453,22 +458,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
+      data-gives-way=${givesWay(session, first.todo, labeled) ? '' : nothing}
       @click=${(ev: MouseEvent) => {
         ev.stopPropagation();
         if (!session.host.inert()) session.host.openDay(day.date, ev.currentTarget as HTMLElement);
       }}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(
-        session,
-        first.todo,
-        // A collapsed marker names its first to-do and counts the rest, so a label would claim all
-        // of them for one list; it carries one only where they all are that list's.
-        input.showLabels &&
-          placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
-        ` · ${more}`,
-        false,
-      )}
+      ${face(session, first.todo, labeled, ` · ${more}`, false)}
     </button>`;
   };
 

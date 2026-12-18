@@ -47,6 +47,8 @@
   "addEvent": "新增活動",
   "movedTo": "已移至 {time}",
   "undo": "復原",
+  "notAddedTo": "未新增至{calendars}：{reason}",
+  "notConfirmedIn": "尚未確認：{calendars}",
   "filterTotal": "日曆篩選，{count} 個日曆",
   "showAll": "顯示全部",
   "hideAll": "隱藏全部",

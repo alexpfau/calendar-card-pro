@@ -51,8 +51,13 @@ const WRITABLE = 7;
  *
  * @param config - The card's configuration, over one calendar and three days
  * @param features - `supported_features` for a calendar that is not fully writable
+ * @param answer - The events each calendar's request returns, by its path; Dentist by default
  */
-async function mount(config: Record<string, unknown>, features: Record<string, number> = {}) {
+async function mount(
+  config: Record<string, unknown>,
+  features: Record<string, number> = {},
+  answer: (path: string) => unknown[] = () => [DENTIST],
+) {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ entities: ['calendar.anna'], days_to_show: 3, ...config });
 
@@ -66,7 +71,7 @@ async function mount(config: Record<string, unknown>, features: Record<string, n
       { entity_id: id, state: 'off', attributes: { supported_features: features[id] ?? WRITABLE } },
     ]),
   );
-  const callApi = vi.fn((_method: string, _path: string) => Promise.resolve<unknown>([DENTIST]));
+  const callApi = vi.fn((_method: string, path: string) => Promise.resolve<unknown>(answer(path)));
   card.hass = {
     states,
     locale: { language: 'en', time_format: '24' },
@@ -196,6 +201,141 @@ describe.each(['add', 'details'] as const)('after the popover opened by %s saves
     // Joining the older request would leave this at `before + 1`, and the change would
     // stay invisible until the next scheduled refresh.
     expect(callApi.mock.calls.length).toBe(before + 2);
+  });
+});
+
+describe("a merged duplicate's copies (backlog item 861)", () => {
+  it("opens each calendar's own copy, with what that calendar allows", async () => {
+    const { card, dialogs } = await mount(
+      {
+        entities: ['calendar.anna', 'calendar.ben', 'calendar.mia'],
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      { 'calendar.ben': 1 },
+      (path) =>
+        path.includes('calendar.mia')
+          ? []
+          : [{ ...DENTIST, uid: path.includes('calendar.ben') ? 'uid-ben' : 'uid-anna' }],
+    );
+    await OPENERS.details(card);
+
+    const merged = dialogs[0].dialogParams;
+    expect(merged.merged?.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.ben',
+    ]);
+    expect([merged.canEdit, merged.canDelete]).toEqual([false, false]);
+
+    const anna = merged.copy!('calendar.anna')!;
+    expect([anna.calendarId, anna.entry?.uid, anna.canEdit, anna.canDelete]).toEqual([
+      'calendar.anna',
+      'uid-anna',
+      true,
+      true,
+    ]);
+    expect(anna.merged).toBeUndefined();
+    // Moving it to Ben would give his calendar a second copy, so only Mia is offered.
+    expect(anna.calendars.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.mia',
+    ]);
+    expect(anna.language).toBe('en');
+
+    // Ben's calendar takes new events and nothing else, so his copy opens read-only.
+    const ben = merged.copy!('calendar.ben')!;
+    expect([ben.calendarId, ben.entry?.uid, ben.canEdit, ben.canDelete]).toEqual([
+      'calendar.ben',
+      'uid-ben',
+      false,
+      false,
+    ]);
+    expect(merged.copy!('calendar.mia')).toBeUndefined();
+  });
+
+  it('opens a copy as its calendar holds it now, and read-only while that calendar fails', async () => {
+    let title = 'Dentist';
+    const { card, dialogs } = await mount(
+      {
+        entities: ['calendar.anna', 'calendar.ben'],
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      {},
+      (path) => [
+        {
+          ...DENTIST,
+          summary: path.includes('calendar.ben') ? title : 'Dentist',
+          uid: path.includes('calendar.ben') ? 'uid-ben' : 'uid-anna',
+        },
+      ],
+    );
+    await OPENERS.details(card);
+    const { copy } = dialogs[0].dialogParams;
+
+    // Ben's copy changed since the row was drawn: it opens as his calendar holds it now.
+    title = 'Dentist, moved';
+    await card.updateEvents('network');
+    await settle();
+    expect(copy!('calendar.ben')!.entry?.summary).toBe('Dentist, moved');
+
+    // While his calendar fails, what the card holds of it may be old: it opens read-only.
+    (card as unknown as { _failedEntities: string[] })._failedEntities = ['calendar.ben'];
+    const ben = copy!('calendar.ben')!;
+    expect([ben.canEdit, ben.canDelete]).toEqual([false, false]);
+    expect(copy!('calendar.anna')!.canEdit).toBe(true);
+  });
+
+  it('opens the occurrence pressed where a series shares one uid', async () => {
+    const day = (date: string) => ({
+      ...DENTIST,
+      uid: 'uid-series',
+      start: { dateTime: `${date}T14:00:00Z` },
+      end: { dateTime: `${date}T15:00:00Z` },
+    });
+    const { card, dialogs } = await mount(
+      {
+        entities: ['calendar.anna', 'calendar.ben'],
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      {},
+      () => [day('2026-06-16'), day('2026-06-17'), day('2026-06-18')],
+    );
+    await OPENERS.details(card);
+    const opened = dialogs[0].dialogParams;
+    const ben = opened.copy!('calendar.ben')!;
+    expect(ben.entry?.dtstart).toBe(opened.entry?.dtstart);
+    expect(ben.canEdit).toBe(true);
+  });
+
+  it('never offers to move a copy to a calendar holding the event outside the row', async () => {
+    const { card, dialogs } = await mount(
+      {
+        entities: [
+          'calendar.anna',
+          'calendar.ben',
+          { entity: 'calendar.mia', hidden_by_default: true },
+          'calendar.leo',
+        ],
+        toolbar: { show: true, legend: 'chips' },
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      {},
+      (path) => (path.includes('calendar.leo') ? [] : [{ ...DENTIST, uid: path }]),
+    );
+    await OPENERS.details(card);
+    const merged = dialogs[0].dialogParams;
+    expect(merged.merged?.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.ben',
+    ]);
+    // Mia's copy is hidden, so not in the row, but a move there would give her a second one.
+    expect(merged.copy!('calendar.anna')!.calendars.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.leo',
+    ]);
   });
 });
 

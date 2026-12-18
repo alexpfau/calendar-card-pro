@@ -1010,6 +1010,29 @@ describe('All’s rows under their header (backlog item 846)', () => {
     ]);
   });
 
+  it('draws every row of the view against its (i) in a tile’s column, faces at one size (DESIGN A24, A30)', () => {
+    const hover = '@media (hover: hover)';
+    const tile = value(info, 'inline-size', hover);
+    expect(px(tile)).toBeGreaterThan(0);
+    // Today, Scheduled and a list's page, as a tile's rows do where the (i) is drawn; where no
+    // hover draws it, a row keeps its column, as a tile's does, and a row open for editing draws
+    // its (i) there, so its faces stay where they were.
+    const view = '.todo-view-surface .todo-row > .todo-faces-hold';
+    expect(value('.todo-view-surface .todo-row > .todo-info', 'inline-size', hover)).toBe(tile);
+    expect(value(view, 'padding-inline-end')).toBe(tile);
+    expect(value(view, 'margin-inline-end')).toBe('0');
+    expect(value(view, 'padding-inline-end', hover)).toBe('0');
+    expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
+    expect(value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end')).toBe(
+      '0',
+    );
+    // The gap before the faces is theirs, so the row stays washed across it.
+    expect(value('.todo-row > .todo-faces-hold', 'margin-inline')).toBe('0 8px');
+    expect(value('.todo-row > .todo-faces-hold', 'padding-inline-start')).toBe('4px');
+    // A row's faces at its end take the size a one-line row draws them at before its due.
+    expect(value('.todo-faces-end', '--todo-face')).toBe(value('.todo-faces-due', '--todo-face'));
+  });
+
   it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
     // With the (i) drawn the faces end at its column; without it their box fills that column.
     expect(value(faces, 'margin-inline-end')).toBe('0');

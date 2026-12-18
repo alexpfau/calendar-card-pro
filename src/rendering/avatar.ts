@@ -144,3 +144,49 @@ const CARD_TAGS: AvatarTags = { html, picture: renderPicture };
 export function drawAvatar(data: AvatarData, options?: AvatarOptions): TemplateResult {
   return renderAvatar(CARD_TAGS, data, options);
 }
+
+/** The most avatars a stack draws before "+N" takes the next one's place. */
+export const STACK_MOST = 3;
+
+/**
+ * The avatars ahead of an event several profiles' calendars hold (backlog item 821, A32): one
+ * alone, as {@link drawAvatar} draws it, read by its profile's name as a picture label's words
+ * were; several overlapping, as a to-do's assignees do in the same place (`todos/people.ts` ›
+ * `slotAvatar`), with nothing drawn between them, up to three, then "+N" on a neutral avatar of
+ * the same size. The stack is read as one picture by every name it holds, "Anna, Ben": avatars
+ * side by side in a flex box have nothing between their names that every engine reads.
+ *
+ * @param avatars - The avatars, never empty, the event's own calendar's first
+ * @param options - How this surface draws each, `label` aside
+ * @returns The avatar, or the stack
+ */
+export function drawAvatarRun(
+  avatars: readonly AvatarData[],
+  options: Omit<AvatarOptions, 'label'>,
+): TemplateResult {
+  if (avatars.length === 1) return drawAvatar(avatars[0], { ...options, label: avatars[0].name });
+  // Four read as three avatars and "+1", never as a fourth squeezed in.
+  const shown = avatars.length > STACK_MOST ? avatars.slice(0, STACK_MOST) : avatars;
+  const rest = avatars.length - shown.length;
+  const drawn = shown.map((each) => drawAvatar(each, options));
+  if (rest > 0) {
+    drawn.push(
+      drawAvatar(
+        { shape: { kind: 'initials', letters: `+${rest}` }, name: `+${rest}` },
+        {
+          ...options,
+          // Two characters, which a small circle would cut to its first, the "+".
+          small: false,
+          className: `${options.className ?? ''} ccp-avatar-more`.trim(),
+        },
+      ),
+    );
+  }
+  return html`<span
+    class="ccp-avatar-stack"
+    data-count=${drawn.length}
+    role="img"
+    aria-label=${avatars.map((each) => each.name).join(', ')}
+    >${drawn}</span
+  >`;
+}

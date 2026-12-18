@@ -34,6 +34,8 @@
   "addEvent": "Etkinlik ekle",
   "movedTo": "Yeni saat: {time}",
   "undo": "Geri al",
+  "notAddedTo": "Eklenmedi – {calendars}: {reason}",
+  "notConfirmedIn": "Henüz onaylanmadı: {calendars}",
   "filterTotal": "Takvim filtresi, {count} takvim",
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",

@@ -151,7 +151,7 @@
     #text "\n    "
     <dialog class="choice-menu" id="event-calendar-menu" aria-label="Calendar">
       #text "\n      "
-      <div class="choice-menu-list" role="listbox" id="event-calendar-menu-list" aria-label="Calendar">
+      <div class="choice-menu-list" role="listbox" id="event-calendar-menu-list" aria-label="Calendar" aria-multiselectable="true">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""

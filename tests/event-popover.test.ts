@@ -1196,6 +1196,82 @@ describe('what an event may not do', () => {
     ]);
   });
 
+  it("opens each calendar's own copy of a merged duplicate, to change or delete it there", async () => {
+    const annaCopy: PopoverParams = {
+      mode: 'event',
+      calendarId: ANNA.id,
+      entry: { ...SWIM, uid: 'u-swim-anna' },
+      display: { title: 'Swim', location: SWIM.location, description: SWIM.description },
+      canEdit: true,
+      canDelete: true,
+      color: ANNA.color,
+      calendars: [ANNA, BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: vi.fn((..._calendarIds: string[]) => undefined),
+    };
+    const copy = vi.fn((id: string) => (id === ANNA.id ? annaCopy : undefined));
+    const { el, root, buttons, button, press, writes } = await open({
+      canEdit: false,
+      canDelete: false,
+      merged: [BEN, ANNA],
+      copy,
+    });
+    expect(root.querySelector('textarea.title')).toBeNull();
+    const names = buttons('.cell.calendar .one.copy');
+    expect(names.map((name) => name.textContent?.trim())).toEqual(['Ben', 'Anna']);
+
+    await press(names[1]);
+    await el.updateComplete;
+    expect(copy).toHaveBeenCalledWith(ANNA.id);
+    expect(root.querySelector('dialog')!.open).toBe(true);
+    expect(root.querySelector('.cell.calendar.merged')).toBeNull();
+    expect(root.querySelector('textarea.title')).not.toBeNull();
+
+    await press(button('Delete'));
+    await press(button('Delete'));
+    await vi.waitFor(() => expect(annaCopy.updated).toHaveBeenCalledWith(ANNA.id));
+    expect(writes()).toEqual([
+      { type: 'calendar/event/delete', entity_id: ANNA.id, uid: 'u-swim-anna' },
+    ]);
+  });
+
+  it('keeps a copy opened from a merged duplicate above the Day Panel it opened over', async () => {
+    const detach = vi.fn();
+    const attach = vi.fn((_close: () => void) => detach);
+    const copy = vi.fn((id: string): PopoverParams => ({
+      mode: 'event',
+      calendarId: id,
+      entry: SWIM,
+      canEdit: true,
+      canDelete: true,
+      calendars: [BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: () => undefined,
+    }));
+    const { el, buttons, press } = await open({
+      canEdit: false,
+      canDelete: false,
+      merged: [BEN, ANNA],
+      copy,
+      attach,
+    });
+    await press(buttons('.cell.calendar .one.copy')[0]);
+    await el.updateComplete;
+    expect(attach).toHaveBeenCalledTimes(1);
+    expect(detach).not.toHaveBeenCalled();
+    expect(el.closeDialog()).toBe(true);
+    await vi.waitFor(() => expect(detach).toHaveBeenCalledTimes(1));
+  });
+
+  it('names a merged duplicate’s calendars as text where no copy can be opened', async () => {
+    const { buttons } = await open({ canEdit: false, canDelete: false, merged: [BEN, ANNA] });
+    expect(buttons('.cell.calendar button')).toEqual([]);
+  });
+
   it('draws a location listing several places as text, with no map and no pin', async () => {
     const several = 'Riverside Pool · Hall B';
     const { el, root, callWS } = await open(
@@ -1257,10 +1333,14 @@ describe('a new event', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('adds it on Save, to the calendar picked', async () => {
+  it('adds it on Save, to the calendar picked in place of the one it opened on', async () => {
     const { el, root, type, writes, updated } = await open(fresh);
     expect(choiceAt(root, '.cell.calendar')!.labels).toEqual(['Ben', 'Anna']);
+    // A choice of several (backlog item 861): Anna is added, then Ben taken off.
     choose(root, '.cell.calendar', 'calendar.anna');
+    await el.updateComplete;
+    choose(root, '.cell.calendar', 'calendar.ben');
+    await el.updateComplete;
     await type('textarea.title', 'Piano');
 
     expect(save(el)).toBe(false);
@@ -1291,6 +1371,192 @@ describe('a new event', () => {
     await press(button('Cancel'));
     expect(writes()).toEqual([]);
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('on several calendars (backlog item 861)', () => {
+    const MIA = { id: 'calendar.mia', name: 'Mia', color: 'rgb(51, 153, 51)' };
+    const several = { ...fresh, calendars: [BEN, ANNA, MIA] };
+    /** The calendars the Calendar menu holds checked. */
+    const held = (root: ShadowRoot) =>
+      choiceAt(root, '.cell.calendar')!
+        .options.filter((option) => option.getAttribute('aria-selected') === 'true')
+        .map((option) => option.dataset.key);
+    const creates = (writes: () => Record<string, unknown>[]) =>
+      writes()
+        .filter((message) => message.type === 'calendar/event/create')
+        .map((message) => message.entity_id);
+
+    it('opens on the calendar preselected alone, and adds to it alone', async () => {
+      const { el, root, type, writes, updated, closed } = await open(several);
+      expect(held(root)).toEqual([BEN.id]);
+      const list = choiceAt(root, '.cell.calendar')!.options[0].closest('[role="listbox"]');
+      expect(list?.getAttribute('aria-multiselectable')).toBe('true');
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id]);
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+    });
+
+    it('adds a copy to every calendar checked, and names them all', async () => {
+      const { el, root, type, writes, updated, closed } = await open(several);
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      expect(choiceAt(root, '.cell.calendar')!.menu.open).toBe(true);
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      expect(held(root)).toEqual([BEN.id, ANNA.id, MIA.id]);
+      const trigger = choiceAt(root, '.cell.calendar')!.trigger;
+      expect(trigger.getAttribute('aria-label')).toBe('Calendar, Ben, Anna, and Mia');
+      expect(trigger.querySelectorAll('.dots .dot')).toHaveLength(3);
+
+      await type('textarea.title', 'Parents’ evening');
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id]);
+      expect(new Set(writes().map((message) => JSON.stringify(message.event))).size).toBe(1);
+      expect(updated).toHaveBeenCalledWith(BEN.id, ANNA.id, MIA.id);
+    });
+
+    it('keeps the last calendar: pressing it closes the menu and changes nothing', async () => {
+      const { el, root } = await open(several);
+      choose(root, '.cell.calendar', BEN.id);
+      await el.updateComplete;
+      expect(choiceAt(root, '.cell.calendar')!.menu.open).toBe(false);
+      expect(held(root)).toEqual([BEN.id]);
+    });
+
+    it('stays open on the calendars that refused it, and tries those alone again', async () => {
+      let refuse = true;
+      const { el, root, type, writes, updated, closed } = await open(several, {
+        write: async (message) => {
+          if (refuse && message.entity_id !== BEN.id) throw { message: 'Calendar is read-only' };
+          return null;
+        },
+      });
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna and Mia: Calendar is read-only',
+        ),
+      );
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+      expect(closed).not.toHaveBeenCalled();
+      expect(choiceAt(root, '.cell.calendar')!.trigger.getAttribute('aria-label')).toBe(
+        'Calendar, Anna and Mia',
+      );
+
+      refuse = false;
+      save(el);
+      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id, ANNA.id, MIA.id]);
+      expect(updated).toHaveBeenLastCalledWith(ANNA.id, MIA.id);
+    });
+
+    it('never offers again a calendar it was added to, or may have been', async () => {
+      const unconfirmed = vi.fn((_calendarId: string) => undefined);
+      let refuse = true;
+      const { el, root, type, writes, closed } = await open(
+        { ...several, unconfirmed },
+        {
+          write: async (message) => {
+            if (message.entity_id === ANNA.id && refuse) throw { message: 'Busy' };
+            if (message.entity_id === MIA.id && refuse) throw { code: 3 };
+            return null;
+          },
+        },
+      );
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna: Busy Not confirmed yet: Mia',
+        ),
+      );
+      expect(unconfirmed).toHaveBeenCalledWith(MIA.id);
+
+      // Ben's copy landed and Mia's may have: both stay checked, and neither can be pressed.
+      const menu = choiceAt(root, '.cell.calendar')!;
+      expect(
+        menu.options.map((option) => [
+          option.dataset.key,
+          option.getAttribute('aria-selected'),
+          option.getAttribute('aria-disabled'),
+        ]),
+      ).toEqual([
+        [BEN.id, 'true', 'true'],
+        [ANNA.id, 'true', null],
+        [MIA.id, 'true', 'true'],
+      ]);
+      choose(root, '.cell.calendar', BEN.id);
+      await el.updateComplete;
+      expect(held(root)).toEqual([BEN.id, ANNA.id, MIA.id]);
+
+      // Anna takes it this time; Mia is still unconfirmed, so the popover keeps saying so.
+      refuse = false;
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe('Not confirmed yet: Mia'),
+      );
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id, ANNA.id]);
+      expect(closed).not.toHaveBeenCalled();
+      expect(el.closeDialog()).toBe(true);
+    });
+
+    it('names each reason with the calendars that gave it', async () => {
+      const { el, root, type } = await open(several, {
+        write: async (message) => {
+          if (message.entity_id === ANNA.id) throw { message: 'Busy' };
+          if (message.entity_id === MIA.id) throw { message: 'Read-only' };
+          return null;
+        },
+      });
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      choose(root, '.cell.calendar', MIA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe(
+          'Not added to Anna: Busy Not added to Mia: Read-only',
+        ),
+      );
+    });
+
+    it('refreshes a calendar whose write went unanswered, and offers no retry for it', async () => {
+      const unconfirmed = vi.fn((_calendarId: string) => undefined);
+      const { el, root, type, writes, updated } = await open(
+        { ...several, unconfirmed },
+        {
+          write: async (message) => {
+            if (message.entity_id === ANNA.id) throw { code: 3 };
+            return null;
+          },
+        },
+      );
+      choose(root, '.cell.calendar', ANNA.id);
+      await el.updateComplete;
+      await type('textarea.title', 'Piano');
+      save(el);
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe('Not confirmed yet: Anna'),
+      );
+      expect(updated).toHaveBeenCalledWith(BEN.id);
+      expect(unconfirmed).toHaveBeenCalledWith(ANNA.id);
+      expect(root.querySelector('textarea.title')).toBeNull();
+      expect(creates(writes)).toEqual([BEN.id, ANNA.id]);
+    });
   });
 
   it('names its one calendar without a picker', async () => {

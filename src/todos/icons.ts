@@ -26,6 +26,10 @@ export const ICON_CHEVRON = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.5
 /** Add. */
 export const ICON_PLUS = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
 
+/** Clears a set pill back to unset. */
+export const ICON_CLOSE =
+  'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z';
+
 /** A button that opens a menu: the title menu's, and the add row's date and time. */
 export const ICON_MENU = 'M7,10L12,15L17,10H7Z';
 
