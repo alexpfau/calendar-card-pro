@@ -279,7 +279,15 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(332_000);
+    expect(saved).toBeLessThan(334_000);
+    // Merging v7.1's notes on the line naming the calendars a load still waits for (backlog item
+    // 837) into v7.2 with the profile colors, the editor's Profiles block and the overdue and
+    // completed to-dos moves it to 334,000: the combined reading went to 333,081, taken with
+    // stripComments after the merge.
+    // On v7.1, the notes on the line naming the calendars a load still waits for, revealed by a
+    // delayed animation rather than a timer, and on List lanes' lines starting under the band's
+    // rule, moved it to 332,000 (backlog item 837). The reading went to 331,368, taken with
+    // stripComments after the last comment was written.
     // Merging v7.1's notes on the day's wash (backlog items 842 and 854) into v7.2 with the popover
     // menu, avatar, All view and inline pill work moves it to 332,000: the combined reading went to
     // 331,658, taken with stripComments after the merge.

@@ -49,6 +49,7 @@
   "loading": "Kalendrisündmuste laadimine...",
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
   "loadFailed": "Laadimine ebaõnnestus:",
+  "stillLoading": "Laaditakse veel:",
   "newEvent": "Uus sündmus",
   "eventTitle": "Pealkiri",
   "eventNotes": "Märkmed",

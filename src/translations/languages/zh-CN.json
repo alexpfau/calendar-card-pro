@@ -41,6 +41,7 @@
   "loading": "正在加载日历事件...",
   "error": "错误：找不到日历实体或配置不正确",
   "loadFailed": "无法加载：",
+  "stillLoading": "仍在加载：",
   "newEvent": "新活动",
   "eventTitle": "标题",
   "eventNotes": "备注",

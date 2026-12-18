@@ -49,6 +49,7 @@
   "loading": "Ladataan kalenteritapahtumia...",
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
   "loadFailed": "Lataus epäonnistui:",
+  "stillLoading": "Ladataan vielä:",
   "newEvent": "Uusi tapahtuma",
   "eventTitle": "Otsikko",
   "eventNotes": "Muistiinpanot",

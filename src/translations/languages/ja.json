@@ -28,6 +28,7 @@
   "loading": "カレンダーの予定を読み込み中...",
   "error": "エラー: カレンダーエンティティが見つからないか、設定が正しくありません",
   "loadFailed": "読み込めませんでした:",
+  "stillLoading": "読み込み中:",
   "newEvent": "新しい予定",
   "eventTitle": "タイトル",
   "eventNotes": "メモ",

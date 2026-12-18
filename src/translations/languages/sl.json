@@ -28,6 +28,7 @@
   "loading": "Nalagam dogodke...",
   "error": "Napaka: Entiteta ni bila najdena ali pa je nepravilno konfigurirana.",
   "loadFailed": "Nalaganje ni uspelo:",
+  "stillLoading": "Še se nalaga:",
   "newEvent": "Nov dogodek",
   "eventTitle": "Naslov",
   "eventNotes": "Opombe",

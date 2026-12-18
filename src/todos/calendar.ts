@@ -1000,6 +1000,10 @@ export function createCalendar(
   const linesOf = (cell: Pick<TodoMonthDay, 'linesAt'>) => (todo: DayTodo) =>
     cell.linesAt(todo.list.scale);
 
+  /** The first timed to-do still open at the provider, including a reversible check-off. */
+  const firstOpenTimed = (day: CalendarDay) =>
+    day.todos.find(({ row }) => row.item.state === 'open' && row.item.due.kind === 'datetime');
+
   /**
    * A to-do's own sizes at its list's scale, as an event of its linked calendar writes them where
    * both are drawn (backlog item 680): its style's declarations, or `nothing` at 1, so a to-do of a
@@ -1061,9 +1065,14 @@ export function createCalendar(
     const day = todos as CalendarDay;
     const { session } = day;
     const language = session.host.language();
+    const promoted = cell.promotedTrack === undefined ? undefined : firstOpenTimed(day);
+    // The yielded track is the only free one. Keep skipped to-dos in the overflow count.
+    const ordered = promoted
+      ? [promoted, ...day.todos.filter((todo) => todo !== promoted)]
+      : day.todos;
     const plan = planMonthDay(
       room(cell),
-      day.todos,
+      ordered,
       day.overdue,
       day.sidebarOpen,
       day.entryPlace,
@@ -1300,19 +1309,14 @@ export function createCalendar(
     },
     monthPromotes: (todos, cell, firstStart) => {
       const day = todos as CalendarDay;
-      const first = day.todos[0];
-      if (
-        !first ||
-        (day.entryPlace && !day.sidebarOpen) ||
-        // The provider state keeps the line in place throughout a reversible check-off.
-        first.row.item.state !== 'open' ||
-        linesOf(cell)(first) !== 1
-      )
-        return false;
-      const due = first.row.item.due;
+      if (day.entryPlace && !day.sidebarOpen) return false;
+      const first = firstOpenTimed(day);
+      const due = first?.row.item.due;
       return (
-        due.kind === 'datetime' &&
-        Math.floor(due.at / 60000) < Math.floor(firstStart / 60000) &&
+        first !== undefined &&
+        due?.kind === 'datetime' &&
+        due.at < firstStart &&
+        linesOf(cell)(first) === 1 &&
         freeTracks(room(cell)).length === 0
       );
     },

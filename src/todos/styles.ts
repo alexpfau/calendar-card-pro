@@ -2722,9 +2722,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       cursor: pointer;
     }
 
-    /* A row's (i) is for a pointer that hovers, shown while the row is hovered or holds focus; it
-       keeps its room meanwhile, so nothing moves under the pointer. Without hover the row's press
-       is the way in, and the (i) is not drawn. */
+    /* A row's (i) is for a pointer that hovers. It shows while the row is hovered, holds focus, or
+       has its details open, and keeps its room otherwise, so nothing moves under the pointer.
+       Without hover the row's press is the way in, and the (i) is not drawn. */
     .todo-row > .todo-info {
       display: none;
       align-self: center;
@@ -2736,7 +2736,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         visibility: hidden;
       }
       .todo-row:hover > .todo-info,
-      .todo-row:focus-within > .todo-info {
+      .todo-row:focus-within > .todo-info,
+      .todo-row > .todo-info[aria-expanded='true'] {
         visibility: visible;
       }
     }
@@ -4334,9 +4335,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       pointer-events: none;
     }
 
+    .day-table td.todo-cell > .todo-row::before,
+    .column-events > .todo-cell > .todo-row::before {
+      border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
     .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
     .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
       inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
+      border-start-start-radius: inherit;
+      border-end-start-radius: inherit;
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash

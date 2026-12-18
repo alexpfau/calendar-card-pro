@@ -7,13 +7,15 @@ import enTranslations from './languages/en.json';
 import * as Types from '../config/types';
 
 /**
- * Includes the notice drawn before the card starts, and the event popover's names for its title
- * and notes fields, where Home Assistant's dialog says Summary and Description, and "Add event"
- * where a new event's title is empty. The to-do kit uses `Types.Translations`, so none of them
- * reaches its contract.
+ * Includes the notice drawn before the card starts, the label before the calendars a load still
+ * waits for (backlog item 837), and the event popover's names for its title and notes fields,
+ * where Home Assistant's dialog says Summary and Description, and "Add event" where a new event's
+ * title is empty. The to-do kit uses `Types.Translations`, whose shape is part of its contract, so
+ * strings only the card reads stay here.
  */
 export type CardTranslations = Types.Translations & {
   futureConfig: string;
+  stillLoading: string;
   eventTitle: string;
   eventNotes: string;
   addEvent: string;

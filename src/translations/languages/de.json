@@ -36,6 +36,7 @@
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
   "loadFailed": "Laden fehlgeschlagen:",
+  "stillLoading": "Wird noch geladen:",
   "newEvent": "Neuer Termin",
   "eventTitle": "Titel",
   "eventNotes": "Notizen",

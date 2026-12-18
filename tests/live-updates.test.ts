@@ -178,6 +178,12 @@ async function settleFor(card: CardUnderTest, ms: number): Promise<void> {
 const drawn = (card: CardUnderTest): string[] =>
   [...card.shadowRoot!.querySelectorAll('.event-title')].map((el) => el.textContent!.trim());
 
+/**
+ * The one row a day drawn empty holds. Where a calendar answered beside one that failed, the days
+ * are drawn, empty ones included, beside the notice (backlog item 837).
+ */
+const EMPTY_DAY = ['✓ No events'];
+
 const failureNotice = (card: CardUnderTest): string =>
   card.shadowRoot!.querySelector('.fetch-error')?.textContent?.trim() ?? '';
 
@@ -1030,7 +1036,7 @@ describe('a calendar that empties while another fails', () => {
     ha.events['calendar.ben'] = [];
     await settleFor(card, 30 * 60_000);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -1045,7 +1051,7 @@ describe('a calendar that empties while another fails', () => {
     ha.change('calendar.ben', []);
     await settleFor(card, 1000);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(load.mock.calls.filter(([mode]) => mode === 'live')).toHaveLength(1);
   });
@@ -1118,7 +1124,7 @@ describe('a calendar that empties while another fails', () => {
 
     // The bound is read by a load, and Anna is asked for every 30 minutes by now.
     await settleFor(card, 90 * 60_000);
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -1267,7 +1273,7 @@ describe('a calendar that fails while another answers with events', () => {
     void card.refreshEvents();
     await settleFor(card, 100);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 

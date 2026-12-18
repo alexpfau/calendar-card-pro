@@ -552,6 +552,42 @@ export function renderFetchErrorNotice(
 }
 
 /**
+ * Render the line naming the calendars a cold load still waits for (backlog item 837), in the
+ * place of the notice naming calendars that failed, and built as that notice is: a label, with
+ * its own colon and marked for direction on its own, then the names.
+ *
+ * The same element from the load's first draw to its last, so its animation runs once: hidden and
+ * empty, as no part of the layout, until the animation, delayed by the wait a load may take
+ * unremarked, starts and the card reveals it (`onStart`). Then quiet, in the secondary color and
+ * without an icon, since nothing is wrong yet.
+ *
+ * @param shown The names and what marks the label, once revealed; null while hidden
+ * @param onStart Told when the reveal's animation starts
+ * @param left Milliseconds the reveal waits where the line is drawn after its load started, in
+ *   place of the stylesheet's whole delay
+ * @returns The line
+ */
+export function renderWaitingNotice(
+  shown: { names: string[]; language: string; hass?: Types.Hass | null } | null,
+  onStart: (event: AnimationEvent) => void,
+  left?: number,
+): TemplateResult {
+  const label = shown
+    ? TextDirection.inLanguageDirection(
+        Localize.getTranslations(shown.language).stillLoading,
+        TextDirection.languageMark(shown.language, shown.hass),
+      )
+    : '';
+
+  // Empty while hidden, without even whitespace, so the live region has nothing to read until the
+  // names arrive; Prettier would put the binding on a line of its own.
+  // prettier-ignore
+  return html`<div class=${shown ? 'calendar-waiting shown' : 'calendar-waiting'} style=${left === undefined ? nothing : `animation-delay: ${left}ms`} role="status" @animationstart=${onStart}>${
+    shown ? html`<span class="calendar-waiting-text">${label} ${shown.names.join(', ')}</span>` : nothing
+  }</div>`;
+}
+
+/**
  * Render card content based on state
  *
  * Both messages are marked where the card's language runs against the dashboard

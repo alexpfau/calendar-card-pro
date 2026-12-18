@@ -17,6 +17,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import { sidebarWidth } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import type { PopoverParams } from '../src/interaction/popover-model';
 import { TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { ringColor } from '../src/todos/colors';
 import { CONFIRM_TIMEOUT, SEND_TIMEOUT } from '../src/todos/ops';
@@ -3132,6 +3133,78 @@ describe('the to-do popover', () => {
     expect(at.fake.calls.map((call) => call.message)).toEqual([
       expect.objectContaining({ service: 'add_item', service_data: { item: 'Bins in' } }),
     ]);
+  });
+});
+
+describe('row info while its details are open', () => {
+  const row = (uid: string) => `[data-key="${CSS.escape(key(CHORES, uid))}"]`;
+
+  it('keeps only the opener’s info visible through redraws, then releases it on close', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const info = `${row('d1')} .todo-info`;
+    expect($(card, info)?.getAttribute('aria-expanded')).toBeNull();
+    await press(card, info);
+    const params = requests[requests.length - 1].dialogParams as PopoverParams;
+    expect($(card, info)?.getAttribute('aria-expanded')).toBe('true');
+    at.fake.push(CHORES, [...CHORE_ITEMS, pushed('extra', 'Wash brushes')]);
+    await settle([card]);
+    expect($$(card, '.todo-info[aria-expanded="true"]')).toEqual([$(card, info)]);
+    params.todo!.dispose();
+    await settle([card]);
+    expect($(card, info)?.getAttribute('aria-expanded')).toBeNull();
+  });
+
+  it('anchors to the closed row’s info button and carries the inline draft without saving', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const original = Element.prototype.getBoundingClientRect;
+    const animate = Element.prototype.animate;
+    let gliding = false;
+    const animation = vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
+      this: Element,
+      ...args: Parameters<Element['animate']>
+    ) {
+      if (this.matches(`${row('d1')}.todo-row`)) gliding = true;
+      return animate.apply(this, args);
+    });
+    const geometry = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        if (this.matches(`${row('d1')}.todo-row`))
+          return new DOMRect(100, 120, 420, gliding ? 126 : 44);
+        if (this.matches(`${row('d1')} > .todo-info`)) return new DOMRect(476, 120, 44, 44);
+        if (this.matches(`${row('d1')} > .todo-body`)) return new DOMRect(140, 120, 336, 44);
+        if (this.matches(`${row('d1')}.todo-edit-row`)) return new DOMRect(100, 120, 420, 126);
+        return original.call(this);
+      });
+    try {
+      await press(card, `${row('d1')} .todo-body`);
+      const title = $<HTMLTextAreaElement>(card, `${row('d1')} .todo-add-field`)!;
+      title.value = 'Dust the bookshelves';
+      title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await press(card, `${row('d1')} .todo-add-info`);
+      expect($(card, `${row('d1')}.todo-edit-row`)).toBeNull();
+      expect(gliding).toBe(true);
+      const { anchor } = requests[requests.length - 1].dialogParams as PopoverParams;
+      expect(anchor).toMatchObject({
+        x: 498,
+        y: 142,
+        rect: { left: 100, top: 120, right: 520, bottom: 164 },
+      });
+      const root = await popover(card, at);
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value).toBe(
+        'Dust the bookshelves',
+      );
+      expect(at.fake.calls).toEqual([]);
+    } finally {
+      geometry.mockRestore();
+      animation.mockRestore();
+    }
   });
 });
 

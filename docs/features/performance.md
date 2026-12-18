@@ -69,7 +69,10 @@ under [Live Updates](/architecture-data#live-updates).
   long as the slowest calendar rather than the sum of all of them. When the card has nothing
   to draw yet, on its first load or on dates it has not shown before, such as a month you page
   to, it draws each calendar as it answers, so one slow calendar no longer holds back the rest. A card already showing
-  saved events for those dates keeps them until every calendar has answered.
+  saved events for those dates keeps them until every calendar has answered. While it loads dates
+  it has nothing drawn for, a calendar that has not answered after 2 seconds is named in a quiet
+  line at the bottom of the card, such as "Still loading: Ben", until it answers or
+  [fails to load](#when-a-calendar-fails-to-load).
 - **At once after a change made on the card.** Adding, editing or deleting an event through
   the card's [event popover](/features/actions#the-event-popover) refetches straight
   away, on that card and on every other Calendar Card Pro card on the page that shows the
@@ -158,6 +161,10 @@ first [live update](#live-updates) included. The card then:
   all, the entity id stays in the line, after the name if it has one, as in "Couldn't load:
   Ben (calendar.bne)";
 - keeps showing that calendar's last loaded events, for up to 24 hours;
+- draws the days of the calendars that did answer, empty ones included, so the days say what
+  every calendar but the one named holds. Where no calendar answered, or only one the
+  [calendar filter](/features/header-toolbar#showing-hiding-calendars) hides, the card shows the
+  line alone;
 - lets no one change or delete those events, which may be a day out of date, and never
   preselects that calendar for a [new event](/features/actions#add-event-button) (see
   [Editing & Deleting Events](/features/actions#when-the-card-leaves-them-out));
