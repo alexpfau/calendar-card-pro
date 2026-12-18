@@ -19,7 +19,7 @@
 import type { LinkedCalendar } from '../config/types';
 
 /** The palette, in order: Home Assistant theme colors, by name. */
-const PALETTE: ReadonlyArray<string> = [
+export const PALETTE: ReadonlyArray<string> = [
   'purple',
   'pink',
   'teal',

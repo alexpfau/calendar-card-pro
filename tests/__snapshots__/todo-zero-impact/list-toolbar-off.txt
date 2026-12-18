@@ -168,7 +168,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -434,7 +434,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -507,7 +507,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -700,7 +700,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">

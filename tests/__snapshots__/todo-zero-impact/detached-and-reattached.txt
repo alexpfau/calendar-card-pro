@@ -77,7 +77,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--pink-color);" data-calendar="profile:ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -728,7 +728,7 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 #comment ""
                 #text "\n    "
-                <div class=" event grid-banner continues-after event-interactive " style="grid-column: 4 / span 1; grid-row: 1; --calendar-card-state-color: var(--pink-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--pink-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--pink-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+                <div class=" event grid-banner continues-after event-interactive " style="grid-column: 4 / span 1; grid-row: 1; --calendar-card-state-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="grid-banner-title">
@@ -1177,7 +1177,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 73.33333333333333%; --calendar-card-grid-block-height: 10%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--pink-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--pink-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--pink-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 73.33333333333333%; --calendar-card-grid-block-height: 10%; --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1450,7 +1450,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 60%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--pink-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--pink-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--pink-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 60%; --calendar-card-grid-block-height: 6.666666666666667%; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1530,7 +1530,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
-                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 70%; --calendar-card-grid-block-height: 5%; --calendar-card-grid-block-gap-above: var(--calendar-card-grid-event-gap); --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--pink-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--pink-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--pink-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
+                <div class=" event grid-event event-interactive " style="--calendar-card-grid-block-top: 70%; --calendar-card-grid-block-height: 5%; --calendar-card-grid-block-gap-above: var(--calendar-card-grid-event-gap); --calendar-card-grid-block-gap-below: 0px; inset-inline-start: calc(0% + var(--calendar-card-grid-event-gap)); width: calc(100% - var(--calendar-card-grid-event-gap) * 2); --calendar-card-event-accent-bar-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18" data-grid-title-fit="blank">
                   #text "\n      "
                   #comment "?lit$#$"
                   <span class="event-accent-bar">
@@ -1802,7 +1802,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--pink-color);" data-calendar="profile:ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -2423,7 +2423,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2689,7 +2689,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2762,7 +2762,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2955,7 +2955,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">

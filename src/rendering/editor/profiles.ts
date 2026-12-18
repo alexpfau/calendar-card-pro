@@ -462,13 +462,16 @@ export function colorOf(config: Raw, id: string): string | undefined {
  *
  * @param config - The working form
  * @param id - The profile's id
+ * @param later - Take every later profile's color away too, as the upgrade chose them: in order,
+ *   each before the next was written
  * @returns The color, or undefined where the profile is gone
  */
-export function automaticColorOf(config: Raw, id: string): string | undefined {
+export function automaticColorOf(config: Raw, id: string, later = false): string | undefined {
   const nested = toNested(config);
   const heads = Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [];
-  const without = heads.map((head) => {
-    if (!isBlock(head) || head.id !== id) return head;
+  const at = heads.findIndex((head) => isBlock(head) && head.id === id);
+  const without = heads.map((head, index) => {
+    if (!isBlock(head) || !(index === at || (later && at >= 0 && index > at))) return head;
     const rest = { ...head };
     delete rest.color;
     return rest;
@@ -487,7 +490,11 @@ export function automaticColorOf(config: Raw, id: string): string | undefined {
  */
 export function hasAutomaticColor(config: Raw, id: string): boolean {
   const written = text(headOf(config, id).color);
-  return written === undefined || written === automaticColorOf(config, id);
+  return (
+    written === undefined ||
+    written === automaticColorOf(config, id) ||
+    written === automaticColorOf(config, id, true)
+  );
 }
 
 /**

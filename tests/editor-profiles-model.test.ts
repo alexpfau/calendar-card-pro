@@ -321,7 +321,7 @@ describe('the swatch a new profile’s Automatic picks', () => {
 
   it('counts what each list draws as the card does: its profile’s color, Automatic included', () => {
     // Anna's list draws teal, her profile's; Ben writes no color, so he and his list draw his
-    // Automatic one, the card's accent as the first without one (DESIGN A22).
+    // Automatic one (DESIGN A22), pink, the farthest from the card's accent and teal.
     const drawn = Colors.colorsDrawn(
       {
         profiles: [
@@ -336,9 +336,9 @@ describe('the swatch a new profile’s Automatic picks', () => {
       },
       plain,
     );
-    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)']));
-    // Worked out by hand in Oklab: farthest from light blue and teal.
-    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--pink-color)');
+    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)', 'var(--pink-color)']));
+    // Worked out by hand in Oklab: farthest from light blue, teal and pink.
+    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--deep-purple-color)');
   });
 
   it('reads a color that follows Home Assistant through its registry', () => {

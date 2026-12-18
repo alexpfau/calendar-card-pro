@@ -142,12 +142,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   @indeterminate false
                 #text "\n      "
                 #comment "?lit$#$"
-                <span class="color-dot" aria-hidden="true" style="--dot: var(--pink-color)">
+                <span class="color-dot" aria-hidden="true" style="--dot: var(--red-color)">
                 #text "\n      "
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "Automatic · Pink"
+                    #text "Automatic · Red"
                 #text "\n      "
                 #comment "?lit$#$"
                 #text "\n    "

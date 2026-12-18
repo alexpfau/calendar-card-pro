@@ -6,17 +6,19 @@
  * - A profile whose first calendar, or holding none its first list, writes a color takes it.
  * - On a card whose accent follows Home Assistant, a profile holding a calendar follows it too:
  *   each of its calendars draws its own registry color, as it did before profiles.
- * - Otherwise the first such profile takes the card's accent, Home Assistant's primary blue unless
- *   the card writes another, so a card of one calendar draws exactly as before; unless a profile
- *   writes that accent already.
- * - Every later one takes the swatch most distinct from every color already on the card
- *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included; a profile holding
- *   a calendar reads the calendars' colors alone, so adding a list never moves an event's color.
+ * - Otherwise the first such profile holding a calendar takes the card's accent, Home Assistant's
+ *   primary blue unless the card writes another, so a card of one calendar draws exactly as
+ *   before; unless a profile writes that accent already.
+ * - Every other one takes the swatch most distinct from the colors already on the card
+ *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included. Profiles holding
+ *   a calendar choose first, in order, reading the calendars' colors alone and leaving the lists'
+ *   palette to the lists, so a list never moves an event's color and no calendar lands on a
+ *   list's palette color; profiles of lists alone then choose, clear of every color.
  *
  * DOM-free and Day.js-free: the card, the editor and `config/migrate.ts` import it.
  */
 
-import { distance, parseColor } from '../todos/colors';
+import { PALETTE, distance, parseColor } from '../todos/colors';
 
 /** The card's accent while it writes none: Home Assistant's primary color. */
 export const DEFAULT_ACCENT_COLOR = 'var(--primary-color, #03a9f4)';
@@ -79,16 +81,20 @@ const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
  * goes to the swatch the picker shows first.
  *
  * @param used - The colors on the card, as written
+ * @param avoid - Swatches it does not pick, by token
  * @returns A swatch's value, `var(--teal-color)`
  */
-export function mostDistinctSwatch(used: ReadonlyArray<string>): string {
+export function mostDistinctSwatch(
+  used: ReadonlyArray<string>,
+  avoid: ReadonlySet<string> = new Set(),
+): string {
   const taken = used
     .map(parseColor)
     .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
   let best = '';
   let farthest = -1;
   for (const token of SWATCH_TOKENS) {
-    if (AUTOMATIC_SKIPS.has(token)) continue;
+    if (AUTOMATIC_SKIPS.has(token) || avoid.has(token)) continue;
     const own = parseColor(swatchValue(token));
     if (own === null) continue;
     const nearest = Math.min(Infinity, ...taken.map((rgb) => distance(rgb, own)));
@@ -99,6 +105,14 @@ export function mostDistinctSwatch(used: ReadonlyArray<string>): string {
   }
   return swatchValue(best);
 }
+
+/**
+ * The swatches a profile holding a calendar never takes from Automatic: the to-do lists' palette
+ * (`todos/colors.ts`), which an older card's lists drew in and keep as their own. A calendar's
+ * color is chosen without reading the lists, so a list never moves an event's color, and this
+ * keeps it from landing on a list's.
+ */
+const LIST_PALETTE: ReadonlySet<string> = new Set(PALETTE);
 
 /** Non-empty text, trimmed, or `undefined`. */
 const text = (value: unknown): string | undefined =>
@@ -121,8 +135,8 @@ export interface ColorProfile {
 
 /**
  * The Automatic color of every profile that writes none, by id, in profile order (the rules at the
- * head of this file). The colors written on the card are taken into account: the card's accent,
- * each profile's, and each calendar's and list's own, a list's only for a profile of lists.
+ * head of this file). Every color written on the card is taken into account: the card's accent,
+ * each profile's, and each calendar's and list's own.
  *
  * @param profiles - The profiles, in order
  * @param cardAccent - The card's `accent_color` as written
@@ -134,35 +148,40 @@ export function automaticProfileColors(
 ): Map<string, string> {
   const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
   const follows = card === FOLLOW_HOME_ASSISTANT;
-  // A profile holding a calendar keeps clear of the calendars' colors alone, so a list, which
-  // draws its to-dos and no event, never moves the color a calendar's events draw in.
+  // A profile holding a calendar reads the calendars' colors alone, so a list, which draws no
+  // event, never moves the color an event draws in; a profile of lists reads every color.
   const calendars: string[] = [card];
   const lists: string[] = [];
   for (const profile of profiles) {
-    const side = profile.calendars ? calendars : lists;
-    if (profile.color !== undefined) side.push(profile.color);
+    if (profile.color !== undefined) (profile.calendars ? calendars : lists).push(profile.color);
     calendars.push(...profile.calendarColors);
     lists.push(...profile.listColors);
   }
-  const out = new Map<string, string>();
-  const given: string[] = [];
+  const found = new Map<string, string>();
   // The card's accent goes to one profile alone: none, where a profile writes it already.
   let first = !follows && !profiles.some((profile) => profile.color === card);
-  for (const profile of profiles) {
+  // Profiles holding a calendar choose first, in order, then the rest, which keep clear of them.
+  const order = [
+    ...profiles.filter((profile) => profile.calendars),
+    ...profiles.filter((profile) => !profile.calendars),
+  ];
+  for (const profile of order) {
     if (profile.color !== undefined) continue;
     let color: string;
     if (profile.first !== undefined) color = profile.first;
     else if (follows && profile.calendars) color = FOLLOW_HOME_ASSISTANT;
-    else if (first) {
+    else if (first && profile.calendars) {
       color = card;
       first = false;
-    } else {
-      color = mostDistinctSwatch(
-        profile.calendars ? [...calendars, ...given] : [...calendars, ...lists, ...given],
-      );
-    }
-    out.set(profile.id, color);
-    given.push(color);
+    } else if (profile.calendars) color = mostDistinctSwatch(calendars, LIST_PALETTE);
+    else color = mostDistinctSwatch([...calendars, ...lists]);
+    found.set(profile.id, color);
+    (profile.calendars ? calendars : lists).push(color);
   }
-  return out;
+  // In profile order, as every reader expects a map's entries.
+  return new Map(
+    profiles.flatMap((profile) =>
+      found.has(profile.id) ? [[profile.id, found.get(profile.id)!] as const] : [],
+    ),
+  );
 }

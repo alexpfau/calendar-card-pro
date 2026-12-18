@@ -1135,12 +1135,13 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
 /**
  * Gives every profile a color (DESIGN A22), keeping what each calendar and list drew:
  *
- * 1. A profile of lists alone that writes none takes the color its first list drew: a list with no
- *    color of its own, and none from its calendar, drew the next free color of the lists' palette,
- *    in list order (`todos/colors.ts`).
- * 2. Every profile still without one takes its Automatic color (`config/profile-colors.ts`), as the
- *    card resolves it for a profile written without one, so the card reads the result unchanged.
- * 3. A list drew its palette color where its profile now draws another: it keeps it as its own.
+ * 1. A list with no color of its own, and none from its calendar, drew the next free color of the
+ *    lists' palette, in list order (`todos/colors.ts`): it keeps it as its own.
+ * 2. A profile of lists alone that writes none takes its first list's color.
+ * 3. Every profile still without one takes its Automatic color (`config/profile-colors.ts`), as the
+ *    card resolves it for a profile written without one, so the card reads the result unchanged,
+ *    clear of every color written so far, the lists' included.
+ * 4. A list's own color equal to its profile's is left unwritten, which draws the same.
  *
  * @param raw - The configuration as written
  * @param entries - Its calendar entries
@@ -1187,12 +1188,22 @@ function giveColors(
       if (text(child.color) ?? text(profile.color)) drew.delete(child.entity as string);
     }
   }
+  // Every list that drew a palette color keeps it as its own, so the Automatic colors below keep
+  // clear of it as they would on the card that reads the result.
+  for (const profile of tree) {
+    const children = profile.todo_lists as unknown[] | undefined;
+    children?.forEach((child, index) => {
+      const block = typeof child === 'string' ? { entity: child } : (child as Block);
+      const color = drew.get(block.entity as string);
+      if (color !== undefined) children[index] = { ...block, color };
+    });
+  }
   for (const profile of tree) {
     if (text(profile.color) !== undefined) continue;
     const calendars = (profile.calendars as unknown[] | undefined) ?? [];
     if (calendars.length > 0) continue;
     const color = listsOf(profile)
-      .map((child) => text(child.color) ?? drew.get(child.entity as string))
+      .map((child) => text(child.color))
       .find((each) => each !== undefined);
     if (color !== undefined) profile.color = color;
   }
@@ -1205,23 +1216,16 @@ function giveColors(
     tree[at].color = color;
     automatic.push({ id: profile.id, color });
   });
+  // A list's own color equal to its profile's draws the same unwritten.
   for (const profile of tree) {
     const children = profile.todo_lists as unknown[] | undefined;
-    if (children === undefined) continue;
-    children.forEach((child, index) => {
-      const block = typeof child === 'string' ? { entity: child } : (child as Block);
-      const color = drew.get(block.entity as string);
-      const now = text(block.color) ?? text(profile.color);
-      if (color === undefined || color === now) {
-        // A list's own color equal to its profile's draws the same unwritten.
-        if (typeof child !== 'string' && text(block.color) === text(profile.color)) {
-          const rest: Block = { ...block };
-          delete rest.color;
-          children[index] = Object.keys(rest).length === 1 ? rest.entity : rest;
-        }
-        return;
-      }
-      children[index] = { ...block, color };
+    children?.forEach((child, index) => {
+      if (typeof child === 'string') return;
+      const block = child as Block;
+      if (text(block.color) === undefined || text(block.color) !== text(profile.color)) return;
+      const rest: Block = { ...block };
+      delete rest.color;
+      children[index] = Object.keys(rest).length === 1 ? rest.entity : rest;
     });
   }
   return automatic;

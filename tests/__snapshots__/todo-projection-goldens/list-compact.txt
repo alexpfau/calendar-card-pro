@@ -137,7 +137,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+      <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">

@@ -130,14 +130,16 @@ profiles:
   [template](/features/title-templates#dynamic-calendar-colors) works as on a calendar.
   `home-assistant` gives each calendar under it its own color in Home Assistant, and the chip its
   first calendar's or list's.
-- **Every profile has a color.** One that writes none draws an Automatic one, chosen in profile
-  order: its first calendar's own color, or its first list's where it holds no calendar; else, for
-  the first such profile, the card's `accent_color`, Home Assistant's primary blue unless you set
-  another, so a card of one calendar looks as it always did; else the named color farthest from
-  every color already on the card, leaving out the grays and the palest yellows. On a card whose
-  `accent_color` is `home-assistant`, a profile holding a calendar follows Home Assistant too.
-  Adding a profile, renaming or reordering profiles in YAML can move the Automatic colors after
-  it; write `color` to keep one.
+- **Every profile has a color.** One that writes none draws an Automatic one: its first
+  calendar's own color, or its first list's where it holds no calendar; else, for the first such
+  profile holding a calendar, the card's `accent_color`, Home Assistant's primary blue unless you
+  set another, so a card of one calendar looks as it always did; else the named color farthest from
+  the colors already on the card, leaving out the grays and the palest yellows. Profiles holding a
+  calendar choose first, in order, from the calendars' colors alone and never take a color of the
+  lists' palette, so adding a list never changes an event's color; profiles of lists alone then
+  choose clear of every color. On a card whose `accent_color` is `home-assistant`, a profile
+  holding a calendar follows Home Assistant too. Adding, removing or reordering profiles in YAML
+  can move the Automatic colors after it; write `color` to keep one.
 - **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
   and in Month's Day List and Day Panel. Unset, it is a picture label's size, the text's `1em`,
   and initials draw one letter there; written as `16px` or larger, or in any other unit, they draw
@@ -366,11 +368,12 @@ What changes on screen:
   `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
   without a picture shows their initials where it showed nothing.
 - **Every profile gets a color.** A profile whose calendars and lists wrote none takes an
-  Automatic one, which the editor writes as its `color`. The first such profile takes the card's
-  `accent_color`, so a card of one calendar looks unchanged. Each later one takes the named color
-  most distinct from the colors on the card, so its events, chip and lane change from the card's
-  accent to that color. A profile of lists alone takes the color its first list drew. A list that
-  drew a color of the lists' palette keeps it as its own, where its profile's is another.
+  Automatic one, which the card draws as soon as it loads and the editor writes as its `color`.
+  The first such profile takes the card's `accent_color`, so a card of one calendar looks
+  unchanged. Each later one holding a calendar takes the named color most distinct from the
+  calendars' colors, so its events, chip and lane change from the card's accent to that color. A
+  profile of lists alone takes the color its first list drew, and a list that drew a color of the
+  lists' palette keeps it as its own, where its profile's is another.
 - **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
   to nothing, rather than in the order `todo_lists` gave them.
 - **Shared lanes name their profiles.** Two calendars that shared a lane by name, such as

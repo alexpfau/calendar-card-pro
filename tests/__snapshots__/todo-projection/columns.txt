@@ -239,7 +239,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event event-interactive event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+        <div class="event event-interactive event-middle event-run-end" style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -925,7 +925,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class=" event event-middle event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+        <div class=" event event-middle event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -989,7 +989,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class=" event event-middle event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
+        <div class=" event event-middle event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -1167,7 +1167,7 @@
         #comment "?lit$#$"
         #comment ""
         #text "\n    "
-        <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+        <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -1281,7 +1281,7 @@
         #comment "?lit$#$"
         #comment ""
         #text "\n    "
-        <div class="event event-first event-interactive event-run-end" style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
+        <div class="event event-first event-interactive event-run-end" style="--calendar-card-event-accent-bar-color: var(--red-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-20">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">

@@ -709,7 +709,7 @@
       #comment "?lit$#$"
       <tr>
         #text "\n    "
-        <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+        <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">
@@ -778,7 +778,7 @@
       #comment "?lit$#$"
       <tr>
         #text "\n    "
-        <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+        <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">

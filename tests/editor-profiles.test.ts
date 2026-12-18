@@ -96,7 +96,7 @@ describe('writing', () => {
       profiles: [
         {
           id: 'work',
-          color: 'var(--pink-color)',
+          color: 'var(--red-color)',
           calendars: [{ entity: 'calendar.work', show_avatar: false }],
         },
         {
@@ -449,9 +449,9 @@ describe('writing', () => {
 });
 
 describe('a new profile’s Automatic color (DESIGN A21)', () => {
-  // Anna is teal; Ben writes no color, so as the first profile without one he draws the card's
-  // accent (DESIGN A22), and so does his list. The expected pick was worked out by hand in Oklab:
-  // farthest from the default accent and teal is pink (with the lists' purple it was orange).
+  // Anna is teal; Ben writes no color, so he and his list draw his Automatic one (DESIGN A22),
+  // pink, the farthest from the card's accent and teal. Add's pick, worked out by hand in Oklab,
+  // is then the farthest from those three: deep purple (with the lists' purple it was orange).
   const CARD = {
     type: 'custom:calendar-card-pro',
     config_version: 7,
@@ -473,7 +473,9 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     element._openAdd('add', ['calendar.work', 'todo.mia']);
     await element.updateComplete;
     const automatic = root(editor).querySelector('[data-add-dialog] [data-color-row="automatic"]')!;
-    expect(automatic.querySelector('.color-row-label')?.textContent).toBe('Automatic · Pink');
+    expect(automatic.querySelector('.color-row-label')?.textContent).toBe(
+      'Automatic · Deep purple',
+    );
     expect(automatic.querySelector('input')?.checked).toBe(true);
     element._adding = { ...element._adding!, name: 'Mia' };
     await element.updateComplete;
@@ -483,7 +485,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--pink-color)',
+      color: 'var(--deep-purple-color)',
       calendars: ['calendar.work'],
       todo_lists: ['todo.mia'],
     });
@@ -530,7 +532,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--pink-color)',
+      color: 'var(--deep-purple-color)',
       calendars: ['calendar.anna'],
     });
   });
@@ -543,10 +545,8 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     };
     await open('ben');
     const unset = root(editor).querySelector('[data-focus="profile-color"] [data-color-row]')!;
-    // The first profile without a color draws the card's accent.
-    expect(unset.querySelector('.color-row-label')?.textContent).toBe(
-      "Automatic · Home Assistant's primary color",
-    );
+    // A profile of lists alone without a color draws the swatch farthest from the card's.
+    expect(unset.querySelector('.color-row-label')?.textContent).toBe('Automatic · Pink');
     expect(unset.querySelector('input')?.checked).toBe(true);
     expect(unset.querySelector('.color-dot.crossed')).toBeNull();
     expect(root(editor).textContent).not.toContain('None');

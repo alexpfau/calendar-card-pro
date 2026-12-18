@@ -328,7 +328,7 @@ describe('buildQuickSetupConfig', () => {
     // Leo wrote no color: the upgrade gave him his Automatic one (DESIGN A22), which stays.
     const leo = {
       id: 'leo',
-      color: 'var(--pink-color)',
+      color: 'var(--red-color)',
       calendars: [{ entity: 'calendar.leo', show_avatar: false }],
     };
     expect(profilesOf(without)).toEqual([ben, leo]);
@@ -399,7 +399,7 @@ describe('storyColors', () => {
       // Past the story's colors, c keeps the Automatic color the upgrade gave it (DESIGN A22).
       {
         id: 'c',
-        color: 'var(--light-green-color)',
+        color: 'var(--deep-purple-color)',
         calendars: [{ entity: 'calendar.c', show_avatar: false }],
       },
     ]);

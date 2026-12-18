@@ -483,11 +483,11 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--pink-color);" data-calendar="profile:ben" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--pink-color)">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--red-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -676,7 +676,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -942,7 +942,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1015,7 +1015,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1208,7 +1208,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">

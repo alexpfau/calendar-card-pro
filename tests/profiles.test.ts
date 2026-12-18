@@ -14,6 +14,7 @@ import { DEFAULT_ACCENT_COLOR, mostDistinctSwatch } from '../src/config/profile-
 import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
+import { PALETTE } from '../src/todos/colors';
 import type { TodoRoster } from '../src/todos/kit';
 import { buildLanes } from '../src/utils/lanes';
 import { TODO_CHOICE_STORAGE_KEY, importTodoChoice } from '../src/utils/todo-choice';
@@ -671,8 +672,10 @@ describe('Automatic profile colors (DESIGN A22)', () => {
       ],
     });
     expect(colors[0]).toBe(DEFAULT_ACCENT_COLOR);
-    expect(colors[1]).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR]));
+    // A calendar's leaves the lists' palette to the lists; a list's reads every color.
+    expect(colors[1]).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR], new Set(PALETTE)));
     expect(colors[2]).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR, colors[1]!]));
+    expect(PALETTE).not.toContain(colors[1]!.slice(6, -7));
   });
 
   it('keeps clear of every color the card writes, a calendar’s own included', () => {
@@ -696,7 +699,9 @@ describe('Automatic profile colors (DESIGN A22)', () => {
           { id: 'mia', calendars: ['calendar.mia'] },
         ],
       })[2],
-    ).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR, pink, DEFAULT_ACCENT_COLOR]));
+    ).toBe(
+      mostDistinctSwatch([DEFAULT_ACCENT_COLOR, pink, DEFAULT_ACCENT_COLOR], new Set(PALETTE)),
+    );
   });
 
   it('follows Home Assistant for a profile holding a calendar where the card’s accent does', () => {
@@ -742,5 +747,26 @@ describe('Automatic profile colors (DESIGN A22)', () => {
       at === 2 ? { ...rest, color: '#e91e63' } : rest,
     );
     expect(colorsOf({ profiles: bare })).toEqual(written);
+  });
+
+  it('chooses a calendar’s without reading the lists, and a list’s clear of the calendars', () => {
+    const calendarsOnly = colorsOf({
+      profiles: [
+        { id: 'a', calendars: ['calendar.a'] },
+        { id: 'b', calendars: ['calendar.b'] },
+      ],
+    });
+    // A list first in order, with a color of its own, moves no calendar's color.
+    const withLists = colorsOf({
+      profiles: [
+        { id: 'shop', todo_lists: [{ entity: 'todo.shop', color: 'var(--purple-color)' }] },
+        { id: 'a', calendars: ['calendar.a'] },
+        { id: 'b', calendars: ['calendar.b'] },
+        { id: 'cafe', todo_lists: ['todo.cafe'] },
+      ],
+    });
+    expect(withLists.slice(1, 3)).toEqual(calendarsOnly);
+    // An older card's list keeps the palette color it drew, which no calendar's ever takes.
+    expect(new Set(withLists).size).toBe(4);
   });
 });

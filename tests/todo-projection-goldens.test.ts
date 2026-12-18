@@ -23,9 +23,10 @@
  * sizer's reading in a span of its own.
  *
  * Every profile has a color (DESIGN A22): a calendar after the first without one draws the swatch
- * most distinct from the colors before it, so every record's later calendars changed color and
- * nothing else; a list never moves a calendar's color, so the card with lists still draws as the
- * card without.
+ * most distinct from every color on the card, so every record's later calendars changed color and
+ * nothing else. The lists' colors are on the card too, so where the card with lists drew its days
+ * as the card without, each is now recorded on its own, and the two differ in those calendars'
+ * colors alone.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

@@ -171,14 +171,18 @@ describe('Move & Copy’s review', () => {
     ]);
     expect(rows.map(([look, className]) => [look, className])).toEqual([
       ['visibility', 'changed'],
-      // Neither writes a color, so each draws its Automatic one (DESIGN A22), which differ.
-      ['color', 'changed'],
+      // Neither writes a color: Ben, the first holding a calendar once Anna holds none, draws the
+      // card's accent Anna drew (DESIGN A22).
+      ['color', 'same'],
       ['avatar', 'changed'],
       ['chip', 'changed'],
       ['lane', 'changed'],
     ]);
     expect(rows[0][2]).toEqual(['1 condition', 'Everyone']);
-    expect(rows[1][2]).toEqual(["Automatic · Home Assistant's primary color", 'Automatic · Pink']);
+    expect(rows[1][2]).toEqual([
+      "Automatic · Home Assistant's primary color",
+      "Automatic · Home Assistant's primary color, no change",
+    ]);
   });
 
   it('says a move out of a profile everyone sees narrows, and Show Twice narrows nothing', async () => {

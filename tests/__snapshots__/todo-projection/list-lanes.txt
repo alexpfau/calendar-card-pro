@@ -30,7 +30,7 @@
         #text "\n  "
       #comment ""
       #comment ""
-      <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--pink-color)">
+      <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--red-color)">
         #text "\n    "
         <span class="lane-label" aria-hidden="true">
           #comment "?lit$#$"
@@ -215,7 +215,7 @@
             #text "\n      "
             #comment "?lit$#$"
             #text "\n      "
-            <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+            <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
               #text "\n        "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -580,7 +580,7 @@
             #text "\n      "
             #comment "?lit$#$"
             #text "\n      "
-            <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+            <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
               #text "\n        "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -653,7 +653,7 @@
             #text "\n      "
             #comment "?lit$#$"
             #text "\n      "
-            <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+            <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
               #text "\n        "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -795,7 +795,7 @@
             #text "\n      "
             #comment "?lit$#$"
             #text "\n      "
-            <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
+            <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color)">
               #text "\n        "
               #comment "?lit$#$"
               <span class="event-accent-bar">
