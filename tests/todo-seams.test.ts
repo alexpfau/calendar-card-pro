@@ -1961,15 +1961,21 @@ describe('the filter with lists', () => {
   };
   const legacy = () => localStorage.getItem(VIEW_CHOICE_STORAGE_KEY) ?? '';
 
-  it('draws two named sections in the menu, and a ringed chip for each list', async () => {
+  it('draws one section, Profiles, in the order written, and a ringed chip for each list', async () => {
     const card = await mount(MENU);
     const sections = $$(card, '.legend-menu-list > .legend-menu-section');
+    // One heading over every profile, Chores' list among them where it is written; Not assigned
+    // stands on its own after it, set apart with no heading (A23).
     expect(sections.map((section) => section.getAttribute('aria-label'))).toEqual([
-      'Calendars',
-      'To-do lists',
+      'Profiles',
+      null,
     ]);
+    expect(sections[1].classList.contains('legend-menu-own')).toBe(true);
+    expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Not assigned');
     expect($(card, '.legend-menu-list')!.hasAttribute('role')).toBe(false);
-    expect(sections[1].querySelector('.legend-menu-label')!.textContent).toBe('Chores');
+    expect(
+      [...sections[0].querySelectorAll('.legend-menu-label')].map((label) => label.textContent),
+    ).toEqual(['Anna', 'Chores']);
     expect(row(card, CHORES).style.getPropertyValue('--calendar-card-legend-color')).toBe(
       'var(--primary-color)',
     );
@@ -1994,8 +2000,8 @@ describe('the filter with lists', () => {
     ).toEqual([
       'legend-menu-heading',
       'legend-menu-only-row',
-      'legend-menu-heading',
       'legend-menu-only-row',
+      'legend-menu-only-row legend-menu-unassigned',
     ]);
     /** A rule's declarations, by its selector. */
     const of = (sheet: string, selector: string) =>

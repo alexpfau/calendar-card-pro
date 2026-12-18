@@ -53,6 +53,8 @@
   "filterTotal": "日曆篩選，{count} 個日曆",
   "showAll": "顯示全部",
   "hideAll": "隱藏全部",
+  "filterProfiles": "個人檔案",
+  "filterSources": "{name}：日曆和清單",
   "groupSources": "來自 {names}",
   "only": "只看",
   "showOnly": "僅顯示",

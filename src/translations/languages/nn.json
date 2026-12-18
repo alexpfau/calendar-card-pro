@@ -40,6 +40,8 @@
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
+  "filterProfiles": "Profilar",
+  "filterSources": "{name}: kalendrar og lister",
   "groupSources": "Frå {names}",
   "only": "Berre",
   "showOnly": "Vis berre",

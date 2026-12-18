@@ -40,6 +40,8 @@
   "filterTotal": "Filter koledarjev, koledarji: {count}",
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",
+  "filterProfiles": "Profili",
+  "filterSources": "{name}: koledarji in seznami",
   "groupSources": "Koledarji: {names}",
   "only": "Samo",
   "showOnly": "Prikaži samo",

@@ -53,6 +53,8 @@
   "filterTotal": "ตัวกรองปฏิทิน ปฏิทินทั้งหมด {count} รายการ",
   "showAll": "แสดงทั้งหมด",
   "hideAll": "ซ่อนทั้งหมด",
+  "filterProfiles": "โปรไฟล์",
+  "filterSources": "{name}: ปฏิทินและรายการ",
   "groupSources": "จาก {names}",
   "only": "เฉพาะ",
   "showOnly": "แสดงเฉพาะ",

@@ -40,6 +40,8 @@
   "filterTotal": "Filtr kalendářů, kalendáře: {count}",
   "showAll": "Zobrazit všechny",
   "hideAll": "Skrýt všechny",
+  "filterProfiles": "Profily",
+  "filterSources": "{name}: kalendáře a seznamy",
   "groupSources": "Kalendáře: {names}",
   "only": "Jen",
   "showOnly": "Zobrazit jen",

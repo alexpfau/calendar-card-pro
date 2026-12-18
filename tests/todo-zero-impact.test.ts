@@ -163,12 +163,12 @@
  *
  * Every menu takes one look (DESIGN A37): the check first and tinted, no fill on the chosen row,
  * one frame. That changes the card's stylesheet fingerprint in every record, the event popover's
- * in `event-popover-open`, and the profiles' sheet's in `legend-chips`, `legend-chips-scrolling`,
- * `choices-then-reset` and `todo-key-stored`, which also gives initials on Grid's and Month's
- * tinted blocks the chips' fixed-tone disc (A38). The collapsed switcher's menu reads as a list of options, `role="option"` and
- * `aria-selected` where its rows were toggles, in `switcher-collapsed` and `overlay-open`, and the
- * start group's as a menu of items, in `toolbar-folded-own-buttons`. `reconfigured-from-a-list`
- * carries the card's new fingerprint by hand, as it is compared through `beyondRebuild`.
+ * in `event-popover-open`, and the profiles' sheet's in every record that adopts it, which also
+ * gives initials on Grid's and Month's tinted blocks the chips' fixed-tone disc (A38). The
+ * collapsed switcher's menu reads as a list of options, `role="option"` and `aria-selected` where
+ * its rows were toggles, in `switcher-collapsed` and `overlay-open`, and the start group's as a
+ * menu of items, in `toolbar-folded-own-buttons`. `reconfigured-from-a-list` carries the card's
+ * and the profiles' new fingerprints by hand, as it is compared through `beyondRebuild`.
  */
 
 import { readFileSync } from 'node:fs';

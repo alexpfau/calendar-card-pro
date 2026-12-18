@@ -693,11 +693,14 @@ Three things make the split work, and each constrains new tests:
   `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three),
   `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
   one per workspace, since a check of each needs a workspace whole), identical files that read
-  their shard from their own name (`tests/helpers/file-shards.ts`).
+  their shard from their own name (`tests/helpers/file-shards.ts`). A width sweep splits the
+  same way: `todo-dock-month-press-<n>.test.ts` (four) each press ◧ at every fourth width from
+  720 to 1,000 px, so each still grows the card across the whole range.
   Each walk's main file keeps what needs the whole corpus at once, and checks that every
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
-  tests of one file, as the warm-up's were, run one after another and save nothing.
+  tests of one file, as the warm-up's were, run one after another and save nothing. A test
+  nearing its time limit on a slow runner is split the same way, never given a longer limit.
 - **`lint-build` fails unless the shares add up to the suite.** Each job deals out the same
   files and keeps its own share, so a job missing from the matrix, or a deal that dropped a
   file, would leave files run nowhere while every job that ran is green.

@@ -48,6 +48,8 @@
   "filterTotal": "Φίλτρο ημερολογίων, {count} ημερολόγια",
   "showAll": "Εμφάνιση όλων",
   "hideAll": "Απόκρυψη όλων",
+  "filterProfiles": "Προφίλ",
+  "filterSources": "{name}: ημερολόγια και λίστες",
   "groupSources": "Ημερολόγια: {names}",
   "only": "Μόνο",
   "showOnly": "Εμφάνιση μόνο",

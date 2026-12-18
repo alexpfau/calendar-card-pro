@@ -40,6 +40,8 @@
   "filterTotal": "Kalenderfilter, {count} kalendere",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
+  "filterProfiles": "Profiler",
+  "filterSources": "{name}: kalendere og lister",
   "groupSources": "Fra {names}",
   "only": "Bare",
   "showOnly": "Vis bare",

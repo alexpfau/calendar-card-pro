@@ -195,6 +195,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // v7.2 takes v7.1's Wide Month track for the to-do leaves (kit 101, backlog item 830) beside its
   // own contract at 68.
   69: ['0259525539dcf5ea'],
+  // The card's strings gain the filter's Profiles heading and its disclosure's name (A23).
+  70: ['130a852540ab5d59'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

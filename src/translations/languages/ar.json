@@ -53,6 +53,8 @@
   "filterTotal": "عامل تصفية التقويمات، عدد التقويمات: {count}",
   "showAll": "إظهار الكل",
   "hideAll": "إخفاء الكل",
+  "filterProfiles": "الملفات الشخصية",
+  "filterSources": "{name}: التقويمات والقوائم",
   "groupSources": "من {names}",
   "only": "فقط",
   "showOnly": "إظهار فقط",

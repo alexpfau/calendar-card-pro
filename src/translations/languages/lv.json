@@ -48,6 +48,8 @@
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",
   "showAll": "Rādīt visus",
   "hideAll": "Paslēpt visus",
+  "filterProfiles": "Profili",
+  "filterSources": "{name}: kalendāri un saraksti",
   "groupSources": "Kalendāri: {names}",
   "only": "Tikai",
   "showOnly": "Rādīt tikai",

@@ -411,6 +411,9 @@ describe('Pick From Preview’s to-do parts', () => {
         // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
+        // What leads a row (A40): a list's icon inside a split, a sole list's profile's avatar.
+        '.legend-menu-row.todo-list ⊃ svg',
+        '.legend-menu-row.todo-list ⊃ svg.ccp-avatar-letters',
         // A tile's add row, its draft's sent copies included, is its list's (backlog item 848).
         '.todo-board-card ⊃ div.todo-pending',
         '.todo-board-card ⊃ span.todo-badge',
@@ -683,7 +686,7 @@ describe('Pick From Preview’s to-do parts', () => {
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
     const named = [...twice.shadowRoot!.querySelectorAll('.legend-menu-row')].filter(
-      (each) => each.textContent?.trim() === 'Chores',
+      (each) => each.querySelector('.legend-menu-label')?.textContent?.trim() === 'Chores',
     );
     expect(named).toHaveLength(1);
     expect(named[0].getAttribute('data-calendar')).toBe(CHORES);

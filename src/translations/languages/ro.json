@@ -40,6 +40,8 @@
   "filterTotal": "Filtru calendare, calendare: {count}",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",
+  "filterProfiles": "Profiluri",
+  "filterSources": "{name}: calendare și liste",
   "groupSources": "Calendare: {names}",
   "only": "Doar",
   "showOnly": "Arată doar",

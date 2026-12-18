@@ -181,8 +181,9 @@ export const identityStyles: CSSResult = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     @media (forced-colors: none) {
-      .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials,
-      .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed],
+      .legend-chip-face:not(.legend-only-mark, .legend-menu-face) > .ccp-avatar.ccp-avatar-initials,
+      .legend-chip-face:not(.legend-only-mark, .legend-menu-face)
+        > .ccp-avatar.ccp-avatar-picture[data-avatar-failed],
       :is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker)
         .ccp-avatar.ccp-avatar-initials,
       :is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker)
@@ -241,13 +242,14 @@ export const identityStyles: CSSResult = css`
 
   /* Read off aria-checked, which counts every member, as hidden-calendar does on a chip with
      members (legend.ts › chipClass): a profile whose calendars alone are hidden is partly shown
-     too, and one of several lists that are all hidden is hidden. */
-  .legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face {
+     too, so is one with one of several calendars hidden from the menu (A23), and one of several
+     lists that are all hidden is hidden. */
+  .legend-chip.faced[aria-checked='mixed'] .legend-chip-face {
     filter: none;
     opacity: 0.5;
   }
 
-  .legend-chip.faced.person[aria-checked='false'] .legend-chip-face {
+  .legend-chip.faced[aria-checked='false'] .legend-chip-face {
     filter: grayscale(1);
     opacity: 0.6;
   }
@@ -255,6 +257,36 @@ export const identityStyles: CSSResult = css`
   .legend-chip.hidden-calendar .legend-chip-face {
     filter: grayscale(1);
     opacity: 0.6;
+  }
+
+  /* The filter menu's rows lead with the profile's avatar after the checkbox (A40), dimmed as the
+     chip's is: gray while the profile is hidden, faded while it is partly shown. The menu is not
+     tinted, so the face keeps its own disc rather than the chip's fixed tone. */
+  .legend-menu-row.partly .legend-menu-face {
+    opacity: 0.5;
+  }
+
+  .legend-menu-row.hidden-calendar .legend-menu-face {
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+
+  /* A row's kind where it has no avatar, as the editor's All Calendars & Lists draws it: a calendar
+     or a list (A40). Quiet, so the checkbox and the name lead. Here rather than in the card's own
+     sheet, so a card that draws neither adopts nothing new (_syncIdentitySheet). */
+  .legend-menu-kind {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 18px;
+    block-size: 18px;
+    color: var(--secondary-text-color);
+  }
+
+  .legend-menu-kind > svg {
+    inline-size: 18px;
+    block-size: 18px;
+    fill: currentColor;
   }
 
   /* ===== ONLY (backlog item 823) ===== */

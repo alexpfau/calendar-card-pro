@@ -48,6 +48,8 @@
   "filterTotal": "Dagatalasía, dagatöl: {count}",
   "showAll": "Sýna öll",
   "hideAll": "Fela öll",
+  "filterProfiles": "Prófílar",
+  "filterSources": "{name}: dagatöl og listar",
   "groupSources": "Dagatöl: {names}",
   "only": "Aðeins",
   "showOnly": "Sýna aðeins",

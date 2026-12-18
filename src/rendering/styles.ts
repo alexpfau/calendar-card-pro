@@ -2396,6 +2396,47 @@ export const cardStyles = css`
     }
   }
 
+  /* The filter's menu as the other menus draw a choice (A37), where FILTER_MENU_CHECK in legend.ts
+     asks for it (A40, pending): a check first and no box or fill, nothing while hidden, a dash
+     while partly shown. Under checks, the check is tinted toward the theme's primary, through
+     --calendar-card-menu-check-ink where the card sets one; under accent checks, toward each
+     profile's color. Without color-mix() it is the text color. The avatar and the dimmed name say
+     the rest, as they do under the boxes. */
+  .legend-menu.checks .legend-menu-check,
+  .legend-menu.checks .legend-menu-check:checked,
+  .legend-menu.checks .legend-menu-check:indeterminate {
+    border: none;
+    background: transparent;
+  }
+
+  .legend-menu.checks .legend-menu-check {
+    color: var(--primary-text-color);
+  }
+
+  .legend-menu.checks .legend-menu-check:checked::before {
+    width: 13px;
+    height: 7px;
+    border-block-end-width: 2.25px;
+    border-inline-start-width: 2.25px;
+  }
+
+  .legend-menu.checks .legend-menu-check:indeterminate::before {
+    width: 12px;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .legend-menu.checks .legend-menu-check {
+      color: var(
+        --calendar-card-menu-check-ink,
+        color-mix(in srgb, var(--primary-color) 70%, var(--primary-text-color))
+      );
+    }
+
+    .legend-menu.checks.accent .legend-menu-check {
+      color: color-mix(in srgb, var(--calendar-card-legend-solid) 70%, var(--primary-text-color));
+    }
+  }
+
   /* Forced colors drop the fill, so the system's own checkbox comes back: checked, unchecked and
      mixed in system colors. */
   @media (forced-colors: active) {
