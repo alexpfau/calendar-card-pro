@@ -279,7 +279,7 @@ describe('to-dos in a calendar layout’s search', () => {
     await settle([card]);
     const opened = await openSearch(card);
     expect(found(opened, 'bins')).toEqual([
-      ['November 2026', [['Take out the bins', '9:00 has passed.|Chores']]],
+      ['November 2026', [['Take out the bins', '9:00 has passed|Chores']]],
     ]);
     const hit = opened.params.source.find('bins').groups[0].hits[0];
     expect(hit.row.todo?.overdue).toBe(false);

@@ -914,14 +914,14 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(
         metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
-      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed.');
+      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed');
       expect(
         metaOf(card, 'Feed the cat')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
       card.remove();
     }
     const padded = await mount({ view: 'list', days_to_show: 2, time_two_digit_hours: true });
-    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
+    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
     // Isolated, as an event row's reading alone is.
@@ -1114,7 +1114,7 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     document.body.replaceChildren();
     // Today's Day List and the staged copy it fits from: the passed time stays beside the title.
     for (const [config, meta] of [
-      [{}, '8:00 has passed.'],
+      [{}, '8:00 has passed'],
       [{ show_time: false }, ''],
     ] as const) {
       const narrow = await mount({ view: 'month', ...config }, 375);
@@ -5199,7 +5199,7 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('matches event wash corners only in List and Columns outside lanes', () => {
+  it('matches event wash corners on a tinted card as before, and rounds them up to the reach on an untinted one (864)', () => {
     const all = rules();
     const corners = (selector: string) =>
       all
@@ -5222,6 +5222,15 @@ describe('what the to-do stylesheet keeps', () => {
       expect(corners(selector)).toEqual([
         'border-start-start-radius: inherit',
         'border-end-start-radius: inherit',
+      ]);
+    }
+    for (const selector of [
+      '.todo-days:not(.todo-days-tinted) .day-table td.todo-cell > .todo-row::before',
+      '.todo-days:not(.todo-days-tinted) .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: var(--todo-day-wash-start-radius)',
+        'border-end-start-radius: var(--todo-day-wash-start-radius)',
       ]);
     }
     expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);
