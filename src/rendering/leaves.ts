@@ -9,7 +9,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { drawAvatar } from './avatar';
+import { drawAvatarRun } from './avatar';
 import { renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
@@ -859,10 +859,11 @@ export function renderLabelRun(
   const own = renderOwnLabelRun(parts, matched, hass);
   if (parts.avatar === undefined) return own;
   // On a line one line of text high the circle is small, and initials draw one letter.
-  const avatars = [parts.avatar, ...(parts.moreAvatars ?? [])].map((each) =>
-    drawAvatar(each, { small: true, className: 'row-avatar', label: each.name }),
-  );
-  return own === nothing ? avatars : [...avatars, ...(Array.isArray(own) ? own : [own])];
+  const avatars = drawAvatarRun([parts.avatar, ...(parts.moreAvatars ?? [])], {
+    small: true,
+    className: 'row-avatar',
+  });
+  return own === nothing ? avatars : [avatars, ...(Array.isArray(own) ? own : [own])];
 }
 
 /**
@@ -892,17 +893,30 @@ function renderOwnLabelRun(
   );
 }
 
+/** Label shapes that give way to a one-line entry's title, after its tags (A24). */
+const GIVING_SHAPES: ReadonlySet<Helpers.LabelType> = new Set(['tag', 'icon', 'image']);
+
 /**
- * Whether a one-line entry leads with what gives way to its title (`utils/month-line-fit.ts`): an avatar,
- * or a tag.
+ * Whether a one-line entry leads with what gives way to its title (`utils/month-line-fit.ts`): an
+ * avatar, a tag, or an icon or picture label.
  *
  * @param parts - The line's content
+ * @param matched - Its calendar's entry, for its own label's shape
  * @returns True where it does
  */
-export function givesWay(parts: EventContentParts): boolean {
+export function givesWay(
+  parts: EventContentParts,
+  matched?: Pick<Types.EntityConfig, 'label_type'>,
+): boolean {
+  if (parts.avatar !== undefined) return true;
+  if (parts.mergedLabels) {
+    return parts.mergedLabels.some((label) =>
+      GIVING_SHAPES.has(Helpers.resolveLabelType(label.value, label.type)),
+    );
+  }
   return (
-    parts.avatar !== undefined ||
-    (parts.mergedLabels?.some((label) => label.type === 'tag') ?? false)
+    parts.entityLabel !== undefined &&
+    GIVING_SHAPES.has(Helpers.resolveLabelType(parts.entityLabel, matched?.label_type))
   );
 }
 
@@ -1745,19 +1759,14 @@ export function renderEventContent(
     avatarSize,
     moreAvatars,
   } = parts;
-  // Each read as the picture label it took over was, by its profile's name.
-  const drawRowAvatar = (each: AvatarData) =>
-    drawAvatar(each, {
-      small: smallAvatar || isSmallRowAvatar(avatarSize),
-      className: 'row-avatar',
-      label: each.name,
-    });
+  // Each read as the picture label it took over was, by its profile's name; several overlap.
   const avatarEl =
     avatar === undefined
       ? undefined
-      : moreAvatars === undefined
-        ? drawRowAvatar(avatar)
-        : html`${drawRowAvatar(avatar)}${moreAvatars.map(drawRowAvatar)}`;
+      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], {
+          small: smallAvatar || isSmallRowAvatar(avatarSize),
+          className: 'row-avatar',
+        });
   // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
   const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 

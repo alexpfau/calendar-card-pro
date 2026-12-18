@@ -245,6 +245,7 @@ describe('the rewrite', () => {
       // Keeps a popover's revealed control in place until a press on it ends.
       'data-held',
       'data-label-failed',
+      'data-lanes-before',
       'data-lanes-beyond',
       // The sides of the chips' strip with more chips beyond them, which it fades.
       'data-left',

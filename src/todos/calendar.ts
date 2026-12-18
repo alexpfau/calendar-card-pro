@@ -947,15 +947,14 @@ export function createCalendar(
 
   /**
    * Whether a wide month's line leads with what gives way to its title (`utils/month-line-fit.ts`
-   * in the card): its list's avatar, or the faces in its place, and a tag in the list's label.
+   * in the card): its list's avatar, or the faces in its place, and its list's label, whose tags,
+   * icons and pictures give way and whose words the card leaves be (A24).
    */
   const givesWay = (session: Session, todo: DayTodo, showLabels: boolean) =>
     !!dayPeople(session, todo, false) ||
     (showLabels &&
       (listAvatar(session, todo.list.id) !== undefined ||
-        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
-          (part) => part.tag,
-        )));
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).length > 0));
 
   /**
    * The list label that leads a wide month's line after its ring: an assigned shared to-do's first
