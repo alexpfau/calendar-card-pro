@@ -1581,32 +1581,10 @@ class CalendarCardPro extends LitElement {
       ),
     );
     // Each calendar's own copy opens on its own, to change or delete as that calendar allows
-    // (backlog item 861). Judged now, as the row it was drawn from: a calendar drawn from its
-    // cache while it failed keeps its copy read-only even if it loads again before the press,
-    // since the copy holds what the cache held.
-    // Its move targets leave out the merge's other calendars, which hold the event already: a
-    // move there would leave that calendar two copies the row then draws as one.
-    const others = new Set(mergedFrom?.map((calendar) => calendar.entityId));
-    const copies = new Map(
-      (mergedFrom ?? []).map(({ entityId, copy: own }) => {
-        const color = merged?.find((calendar) => calendar.id === entityId)?.color;
-        const params = own && this._detailsParams(own, color, origin);
-        return [
-          entityId,
-          params && {
-            ...params,
-            calendars: params.calendars.filter(
-              (calendar) => calendar.id === entityId || !others.has(calendar.id),
-            ),
-          },
-        ] as const;
-      }),
-    );
+    // (backlog item 861).
     const copy = mergedFrom
-      ? (id: string): PopoverModel.PopoverParams | undefined => {
-          const params = copies.get(id);
-          return params && this._dialogParams(params);
-        }
+      ? (id: string) =>
+          this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
       : undefined;
     return {
       mode: 'event',
@@ -1622,6 +1600,67 @@ class CalendarCardPro extends LitElement {
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
     };
+  }
+
+  /**
+   * One calendar's own copy of a merged duplicate, as a press on its name in the row's details
+   * opens it (backlog item 861).
+   *
+   * Looked up again in what the card holds now, by its calendar, uid and occurrence, so it opens
+   * with what the calendar holds since the row was drawn. Where it cannot be found there, or its
+   * calendar is failing to load now, it opens as the row was drawn, read-only, since saving that
+   * would write over whatever the calendar holds now. Its move targets leave out every calendar
+   * that holds the event already, in this row, another lane or behind the filter: a move there
+   * would leave that calendar two copies, which a merge then draws as one.
+   *
+   * @param calendarId - The calendar whose copy to open
+   * @param mergedFrom - The calendars the row was merged from, each with its copy
+   * @param color - The accent the row's details name the calendar in
+   * @param origin - Where the press was that opened the row's details
+   * @returns The copy's details, or undefined where the row holds no copy of that calendar
+   */
+  private _copyParams(
+    calendarId: string,
+    mergedFrom: ReadonlyArray<Types.MergedCalendar>,
+    color: string | undefined,
+    origin?: Feedback.PressOrigin,
+  ): PopoverModel.PopoverParams | undefined {
+    const drawn = mergedFrom.find((calendar) => calendar.entityId === calendarId)?.copy;
+    if (!drawn) return undefined;
+    const stored = (event: Types.CalendarEventData) => event._source ?? event;
+    const was = stored(drawn);
+    const fresh =
+      was.uid && !this._failedEntities.includes(calendarId)
+        ? this.events.find((event) => {
+            const now = stored(event);
+            return (
+              event._entityId === calendarId &&
+              now.uid === was.uid &&
+              (now.recurrence_id ?? '') === (was.recurrence_id ?? '')
+            );
+          })
+        : undefined;
+    const own = fresh ?? drawn;
+    const params = this._detailsParams(own, color, origin);
+    if (!params) return undefined;
+    const at = (edge: Types.CalendarEventData['start'] | undefined) =>
+      edge?.dateTime ? String(new Date(edge.dateTime).getTime()) : (edge?.date ?? '');
+    const key = (event: Types.CalendarEventData) => {
+      const source = stored(event);
+      return JSON.stringify([source.summary ?? '', at(source.start), at(source.end)]);
+    };
+    const shared = key(own);
+    const holding = new Set([
+      ...mergedFrom.map((calendar) => calendar.entityId),
+      ...this.events.filter((event) => key(event) === shared).map((event) => event._entityId),
+    ]);
+    return this._dialogParams({
+      ...params,
+      ...(!fresh && { canEdit: false, canDelete: false }),
+      calendars: params.calendars.filter(
+        (calendar) => calendar.id === calendarId || !holding.has(calendar.id),
+      ),
+    });
   }
 
   /**

@@ -1502,10 +1502,15 @@ describe('a new event', () => {
       await el.updateComplete;
       expect(held(root)).toEqual([BEN.id, ANNA.id, MIA.id]);
 
+      // Anna takes it this time; Mia is still unconfirmed, so the popover keeps saying so.
       refuse = false;
       save(el);
-      await vi.waitFor(() => expect(closed).toHaveBeenCalled());
+      await vi.waitFor(() =>
+        expect(root.querySelector('.error')?.textContent?.trim()).toBe('Not confirmed yet: Mia'),
+      );
       expect(creates(writes)).toEqual([BEN.id, ANNA.id, MIA.id, ANNA.id]);
+      expect(closed).not.toHaveBeenCalled();
+      expect(el.closeDialog()).toBe(true);
     });
 
     it('names each reason with the calendars that gave it', async () => {

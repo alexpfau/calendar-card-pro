@@ -253,7 +253,8 @@ describe("a merged duplicate's copies (backlog item 861)", () => {
     expect(merged.copy!('calendar.mia')).toBeUndefined();
   });
 
-  it('keeps a copy read-only that was drawn from the cache of a failing calendar', async () => {
+  it('opens a copy as its calendar holds it now, and read-only while that calendar fails', async () => {
+    let title = 'Dentist';
     const { card, dialogs } = await mount(
       {
         entities: ['calendar.anna', 'calendar.ben'],
@@ -261,17 +262,57 @@ describe("a merged duplicate's copies (backlog item 861)", () => {
         ...DIALOG_CONFIG.details,
       },
       {},
-      (path) => [{ ...DENTIST, uid: path.includes('calendar.ben') ? 'uid-ben' : 'uid-anna' }],
+      (path) => [
+        {
+          ...DENTIST,
+          summary: path.includes('calendar.ben') ? title : 'Dentist',
+          uid: path.includes('calendar.ben') ? 'uid-ben' : 'uid-anna',
+        },
+      ],
     );
-    const failing = card as unknown as { _failedEntities: string[] };
-    failing._failedEntities = ['calendar.ben'];
     await OPENERS.details(card);
-    // Ben's calendar loads again while the details are open; his copy still holds the cache's.
-    failing._failedEntities = [];
+    const { copy } = dialogs[0].dialogParams;
 
-    const ben = dialogs[0].dialogParams.copy!('calendar.ben')!;
+    // Ben's copy changed since the row was drawn: it opens as his calendar holds it now.
+    title = 'Dentist, moved';
+    await card.updateEvents('network');
+    await settle();
+    expect(copy!('calendar.ben')!.entry?.summary).toBe('Dentist, moved');
+
+    // While his calendar fails, what the card holds of it may be old: it opens read-only.
+    (card as unknown as { _failedEntities: string[] })._failedEntities = ['calendar.ben'];
+    const ben = copy!('calendar.ben')!;
     expect([ben.canEdit, ben.canDelete]).toEqual([false, false]);
-    expect(dialogs[0].dialogParams.copy!('calendar.anna')!.canEdit).toBe(true);
+    expect(copy!('calendar.anna')!.canEdit).toBe(true);
+  });
+
+  it('never offers to move a copy to a calendar holding the event outside the row', async () => {
+    const { card, dialogs } = await mount(
+      {
+        entities: [
+          'calendar.anna',
+          'calendar.ben',
+          { entity: 'calendar.mia', hidden_by_default: true },
+          'calendar.leo',
+        ],
+        toolbar: { show: true, legend: 'chips' },
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      {},
+      (path) => (path.includes('calendar.leo') ? [] : [{ ...DENTIST, uid: path }]),
+    );
+    await OPENERS.details(card);
+    const merged = dialogs[0].dialogParams;
+    expect(merged.merged?.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.ben',
+    ]);
+    // Mia's copy is hidden, so not in the row, but a move there would give her a second one.
+    expect(merged.copy!('calendar.anna')!.calendars.map((calendar) => calendar.id)).toEqual([
+      'calendar.anna',
+      'calendar.leo',
+    ]);
   });
 });
 

@@ -309,6 +309,9 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _written: ReadonlySet<string> = new Set();
 
+  /** Of `_written`, the calendars whose write went unanswered, named until the popover closes. */
+  private _unanswered: readonly string[] = [];
+
   /** The `attach` that `_detachAbove` came from, which a copy opened in place keeps. */
   private _attachedWith?: Model.PopoverParams['attach'];
 
@@ -419,6 +422,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
     this._error = undefined;
     this._written = new Set();
+    this._unanswered = [];
     this._map = undefined;
     this._place = undefined;
     this._openId++;
@@ -631,7 +635,8 @@ export class EventPopover extends Shell.PopoverShell {
       await this._move(hass, params, draft, original, range, openId, focused);
       return;
     }
-    if (params.mode === 'new' && draft.alsoIn?.length) {
+    // A retry after an add to several goes the same way, so it still names what went unanswered.
+    if (params.mode === 'new' && (draft.alsoIn?.length || this._written.size)) {
       await this._addToSeveral(hass, params, draft, openId, focused);
       return;
     }
@@ -678,8 +683,9 @@ export class EventPopover extends Shell.PopoverShell {
    * those alone and names them with Home Assistant's reason, so Add tries them again without
    * writing a second copy where one landed: Home Assistant hands no identifier back to tell a copy
    * already there. A calendar whose write went unanswered as the connection dropped is refreshed
-   * and left out of a retry, as a single add's is (`unconfirmed`); where every write that did not
-   * land went unanswered, the popover says so as a single add's does.
+   * and left out of a retry, as a single add's is (`unconfirmed`), and named as not confirmed until
+   * the popover closes, a later try's success included; where nothing was refused, the popover
+   * then stays as a single add's does once unconfirmed.
    *
    * @param hass - Home Assistant
    * @param params - What the popover opened with
@@ -715,15 +721,20 @@ export class EventPopover extends Shell.PopoverShell {
       refused.set(reason, [...(refused.get(reason) ?? []), id]);
     });
     this._written = new Set([...this._written, ...added, ...unanswered]);
+    this._unanswered = [...this._unanswered, ...unanswered];
     if (added.length) params.updated(...added);
     unanswered.forEach((id) => params.unconfirmed?.(id));
-    if (!unanswered.length && !refused.size) {
+    // A calendar an earlier try left unanswered is still named once the rest are added.
+    const doubts = params.calendars
+      .map((calendar) => calendar.id)
+      .filter((id) => this._unanswered.includes(id));
+    if (!doubts.length && !refused.size) {
       if (openId === this._openId) this._finish();
       return;
     }
     if (openId !== this._openId) return;
-    const uncertain = unanswered.length
-      ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(unanswered))
+    const uncertain = doubts.length
+      ? this._card('notConfirmedIn').replace('{calendars}', () => this._calendarNames(doubts))
       : undefined;
     if (!refused.size) {
       this._phase = 'unconfirmed';
