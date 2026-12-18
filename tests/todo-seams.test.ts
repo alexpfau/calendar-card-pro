@@ -2445,8 +2445,14 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     // checkbox's disc is its list's own color, else the card's accent, else the popover's (backlog
     // items 731 and 732).
     const tokens =
-      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
-    for (const decl of states) {
+      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
+    for (const found of states) {
+      // An event's wash reaching past its hit area on a day with to-dos is that hit area's shadow,
+      // in the event's own wash (backlog item 864).
+      const decl = {
+        ...found,
+        value: found.value.replace(/^var\(--todo-day-wash-shift\) 0 0 0 /, ''),
+      };
       // A wash cleared where the row takes it, the confirming button's own red pill (a
       // darker fixed red, backlog item 758), or a card token. Without color-mix() an accent cannot be made translucent,
       // so a gray stands in, as the card's own does.

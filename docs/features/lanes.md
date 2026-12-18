@@ -146,7 +146,7 @@ lane_separator_color: '#03a9f440'
   does.
 - On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, every
   list lane and every column day starts 4px farther from the leading rule so the hover highlight
-  clears it. A large check ring can add more room. To-do and event titles stay aligned, and
+  clears it. A large check ring, or a wide line, can add more room. To-do and event titles stay aligned, and
   `min_lane_width` and `min_day_width` still apply to the space left for content.
 - Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
   sidebar's lists are.

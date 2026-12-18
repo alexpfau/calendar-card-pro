@@ -3803,6 +3803,9 @@ export function columnRuleWidths(config: Types.Config): string[] {
  * 4px for their wash and whatever the ring needs beyond that base event gap to keep
  * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default ring size in a tinted event or
  * without the day line, and 0.55px in an untinted one. Wider rules and larger rings can need more.
+ * It is never less than the wash needs to keep those 4px from the line, the wash starting
+ * `LANE_TODO_WASH_REACH_PX` before an event's edge, or a larger ring's reach and 1px (backlog item
+ * 864), which only a wide line or a narrow gap calls on.
  *
  * The to-do stylesheet sets the room itself, from the same sizes as lengths
  * (`--calendar-card-lane-start-room`), and a scrolling List's tracks take that value directly. This
@@ -3818,12 +3821,18 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
   if (!days || (view !== 'list' && view !== 'column')) return 0;
   const ring =
     0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX) * days.scale;
-  let reach = ring - 5;
+  // How far the ring's center stands past the event's edge, less: 5px for its check cell's middle
+  // without the day line, its axis's own offset with it.
+  let center = 5;
   if (days.dayLine[view]) {
     const inset = config.event_background_opacity > 0 ? 4 : 0;
     const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
-    reach = ring - inset - bar / 2;
+    center = inset + bar / 2;
   }
+  const reach = ring - center;
+  // The wash starts before the edge by 8px, or by the ring's reach and 1px where a ring is larger;
+  // a ring never starts before its row, 13px before its center (backlog item 864).
+  const wash = Math.max(LANE_TODO_WASH_REACH_PX, Math.min(ring, 13) - center + 1);
   // The rail before the first lane stays 1px wide where the rule between lanes is none.
   const rule =
     view === 'list'
@@ -3833,7 +3842,10 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
         );
   const gap = view === 'list' ? UI.LANE_GAP : parsePx(config.day_spacing, DEFAULT_DAY_GAP_PX);
   const away = Math.max((gap - rule) / 2, LANE_EVENT_GAP_PX - (rule - 1) / 2);
-  return LANE_TODO_WASH_INSET_PX + Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
+  return Math.max(
+    LANE_TODO_WASH_INSET_PX + Math.max(0, reach + LANE_RING_CLEARANCE_PX - away),
+    wash + LANE_TODO_WASH_INSET_PX - away,
+  );
 }
 
 /**
@@ -3862,8 +3874,11 @@ const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
 /** What an event keeps from the line on either side of its lane. */
 const LANE_EVENT_GAP_PX = 8;
 
-/** Additional room for the to-do wash in a List or Columns lane. */
+/** Additional room for the to-do wash in a List or Columns lane, and what it keeps from a line. */
 const LANE_TODO_WASH_INSET_PX = 4;
+
+/** How far a day's washes start before its events' edge, where a ring needs no more. */
+const LANE_TODO_WASH_REACH_PX = 8;
 
 /** What a to-do's ring keeps from the line before its lane at the least. */
 const LANE_RING_CLEARANCE_PX = 1.5;

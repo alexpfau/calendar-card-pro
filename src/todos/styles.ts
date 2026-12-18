@@ -3700,41 +3700,123 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
     }
 
-    /* In List, with lanes or without, and in Columns' lanes, it starts 8px before the event edge,
-       left of the ring, its start corners round as its end corners do (backlog items 828, 864),
-       and an untinted event's washes start there too (below), so a day's washes line up. */
+    /* In List, with lanes or without, and in Columns' lanes, it starts before the event edge by the
+       wash's reach, left of the ring, and an untinted event's washes start there too (below), so a
+       day's washes line up (backlog items 828, 864). Its start corners round as its end corners
+       do, up to the reach, which keeps the ring inside them. */
     .day-table td.todo-cell > .todo-row::before,
     .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
-      inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
-      border-start-start-radius: inherit;
-      border-end-start-radius: inherit;
+      inset-inline-start: calc(var(--todo-row-overhang) - var(--todo-day-wash-reach, 8px));
+      border-start-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px))
+      );
+      border-end-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px))
+      );
+    }
+
+    /* The reach: 8px, or what the largest ring reaches past the edge and 1px more, where a large
+       event font draws a larger ring. A ring is half of 1.15em of the event font at the largest
+       scale a linked calendar draws it at, centered 5px past the edge without the day line and on
+       the bar's axis with it, and never starts before its row, 13px before its center at most. */
+    .todo-days .day-table,
+    .todo-days .lane-matrix,
+    .todo-days .column-grid.with-lanes {
+      --todo-day-wash-reach: calc(
+        max(
+          8px,
+          min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
+        )
+      );
+    }
+
+    .todo-days.day-line .day-table,
+    .todo-days.day-line .lane-matrix,
+    .todo-days.day-line .column-grid.with-lanes {
+      --todo-day-wash-reach: calc(
+        max(
+          8px,
+          min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
+              --calendar-card-event-accent-bar-inset,
+              0px
+            ) - var(--calendar-card-line-width-vertical) /
+            2 + 1px
+        )
+      );
     }
 
     /* An untinted event's bar stands flush on that edge, where a to-do's ring is centered: on a day
-       with to-dos in List, its hover and press wash and its focus ring start 8px before it, where a
-       to-do's wash does, so the bar stands inside them (backlog item 864). A tinted event keeps its
-       tint's box, which its bar already stands inside: the reach is 0 wherever the card writes the
-       bar's inset, which it does only for a tint (the inset times 999, as the bar's ends read it).
-       Their start corners take the cell's, which round here as its end corners do; the bar keeps
-       the side's corner it had, which its ends' insets read, as the Day Panel's does. */
+       with to-dos in List, its hover and press wash and its focus ring start the reach before it,
+       where a to-do's wash does, so the bar stands inside them (backlog item 864). A tinted event
+       keeps its tint's box, which its bar already stands inside: its reach is 0 wherever the card
+       writes the bar's inset, which it does only for a tint (the inset times 999, as the bar's ends
+       read it). Their start corners take the cell's, which round here as its end corners do, up to
+       the reach, so a bar's end never stands outside the curve; the bar keeps the side's corner it
+       had, which its ends' insets read, as the Day Panel's does. */
     .todo-days .day-table {
       --todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px);
     }
 
     .todo-days .day-table td.event:not(.todo-cell) {
-      --calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius);
+      --todo-day-event-wash-reach: calc(
+        max(
+          0px,
+          var(--todo-day-wash-reach) - var(--calendar-card-event-accent-bar-inset, 0px) * 999
+        )
+      );
+      --calendar-card-event-accent-side-radius: calc(
+        min(
+          var(--calendar-card-event-border-radius),
+          var(--todo-day-wash-reach) + var(--calendar-card-event-accent-bar-inset, 0px) * 999
+        )
+      );
     }
 
     .todo-days .day-table td.event:not(.todo-cell) > .event-accent-bar {
       --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
     }
 
-    .todo-days .day-table td.event:not(.todo-cell) > .event-button::before,
+    /* The button's ::before is the event's hit area as well as its wash, so it keeps to the cell:
+       the reach before it is painted by its shadow, in the wash's own color, which takes no press,
+       so the date beside it and a lane's rule keep theirs. The shadow is laid out physically, so
+       it turns with the text. The ring and the search ring take no press, and reach out. */
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button {
+      --todo-day-wash-shift: calc(-1 * var(--todo-day-event-wash-reach));
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button:dir(rtl) {
+      --todo-day-wash-shift: var(--todo-day-event-wash-reach);
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button::before {
+      box-shadow: var(--todo-day-wash-shift) 0 0 0 transparent;
+    }
+
+    @media (hover: hover) {
+      .todo-days .day-table td.event:not(.todo-cell) > .event-button:hover::before {
+        box-shadow: var(--todo-day-wash-shift) 0 0 0 var(--calendar-card-wash-hover);
+      }
+    }
+
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button:active::before {
+      box-shadow: var(--todo-day-wash-shift) 0 0 0 var(--calendar-card-wash-pressed);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .todo-days .day-table td.event:not(.todo-cell) > .event-button:hover::before {
+          box-shadow: var(--todo-day-wash-shift) 0 0 0 rgba(128, 128, 128, 0.08);
+        }
+      }
+
+      .todo-days .day-table td.event:not(.todo-cell) > .event-button:active::before {
+        box-shadow: var(--todo-day-wash-shift) 0 0 0 rgba(128, 128, 128, 0.16);
+      }
+    }
+
     .todo-days .day-table td.event:not(.todo-cell) > .event-button::after,
     .todo-days .day-table td.event.search-ring:not(.todo-cell)::after {
-      inset-inline-start: calc(
-        min(0px, var(--calendar-card-event-accent-bar-inset, 0px) * 999 - 8px)
-      );
+      inset-inline-start: calc(-1 * var(--todo-day-event-wash-reach));
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -4674,10 +4756,33 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
        lanes and the titles in them line up (backlog items 619 and 699). Add 4px for the wash
-       only when the card puts to-dos on its days. The fit counts both (ViewConfig.laneStartRoomPx). */
+       only when the card puts to-dos on its days, and more where a wide line leaves an event less
+       than the wash's reach from it, so the wash keeps 4px from the line (backlog item 864). The
+       fit counts all of it (ViewConfig.laneStartRoomPx). */
     .todo-days .lane-matrix,
     .todo-days .column-grid.with-lanes {
-      --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
+      --calendar-card-lane-start-room: calc(
+        max(
+          4px + var(--calendar-card-todo-lane-start-room),
+          var(--todo-day-wash-reach) + 4px - var(--todo-day-lane-away)
+        )
+      );
+    }
+
+    /* How far the padding keeps an event from the line before it, counting the line as 1px. */
+    .todo-days .lane-matrix {
+      --todo-day-lane-away: max(
+        (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) /
+          2,
+        8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+      );
+    }
+
+    .todo-days .column-grid.with-lanes {
+      --todo-day-lane-away: max(
+        (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+        8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+      );
     }
 
     .todo-days .lane-matrix {
