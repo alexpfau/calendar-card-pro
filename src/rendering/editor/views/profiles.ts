@@ -17,6 +17,7 @@ import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
+import { type CustomSwatch, customSwatch } from './color';
 import { icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
 import { renderPicture } from '../../picture';
@@ -291,13 +292,14 @@ export interface Swatch {
 
 /**
  * A color as the color control's panel draws its choices: Automatic as a row, then Home
- * Assistant's swatches, each a radio named for its color.
+ * Assistant's swatches, each a radio named for its color, then a swatch of the user's own, which
+ * opens the browser's color picker and draws a color written in YAML that no swatch is.
  *
  * @param name - The radios' name, unique on the page
  * @param legend - The group's name: "Color"
  * @param automatic - Automatic's words, the color it stands for and whether it is chosen
  * @param swatches - Each color
- * @param kept - A line naming a color written in YAML that no swatch is, where one is
+ * @param custom - The swatch of a color of the user's own
  * @param onPick - A choice was made: its value, empty for Automatic
  * @returns The group
  */
@@ -306,7 +308,7 @@ export function swatchChoice(
   legend: string,
   automatic: { readonly label: string; readonly color?: string; readonly checked: boolean },
   swatches: ReadonlyArray<Swatch>,
-  kept: string | undefined,
+  custom: CustomSwatch,
   onPick: (value: string) => void,
 ): TemplateResult {
   return html`<fieldset class="color-panel people-color" data-focus=${name} tabindex="-1">
@@ -353,7 +355,7 @@ export function swatchChoice(
             <span class="color-tip" aria-hidden="true">${swatch.name}</span>
           </label>`,
       )}
+      ${customSwatch(custom, `${name}:custom`)}
     </div>
-    ${kept ? html`<p class="hint">${kept}</p>` : nothing}
   </fieldset>`;
 }

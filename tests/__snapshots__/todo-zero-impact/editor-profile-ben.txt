@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -142,12 +142,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   @indeterminate false
                 #text "\n      "
                 #comment "?lit$#$"
-                <span class="color-dot crossed" aria-hidden="true">
+                <span class="color-dot" aria-hidden="true" style="--dot: var(--red-color)">
                 #text "\n      "
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "None"
+                    #text "Automatic · Red"
                 #text "\n      "
                 #comment "?lit$#$"
                 #text "\n    "
@@ -497,17 +497,34 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #text "Blue gray"
                   #text "\n          "
                 #comment ""
-                #text "\n    "
-              #text "\n    "
-              #comment "?lit$#$"
-              <p class="hint">
+                #text "\n      "
                 #comment "?lit$#$"
-                #text "Kept from YAML: #64b5f6"
+                <label data-swatch="custom" class="color-swatch custom-swatch" style="--dot: #64b5f6">
+                  #text "\n    "
+                  <input type="color" aria-label="Your own color, #64b5f6" data-focus="profile-color:custom">
+                    @checked false
+                    @value "#64b5f6"
+                    @indeterminate false
+                  #text "\n    "
+                  <span class="color-dot" aria-hidden="true">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                      #text "\n  "
+                    #text "\n    "
+                  #text "\n    "
+                  <span class="color-tip" aria-hidden="true">
+                    #comment "?lit$#$"
+                    #text "Your own color, #64b5f6"
+                  #text "\n  "
+                #text "\n    "
               #text "\n  "
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral."
+              #text "Its chip, lane, avatar and the bar beside its events."
             #text "\n    "
           #text "\n      "
           #comment "?lit$#$"

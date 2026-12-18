@@ -77,7 +77,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -90,7 +90,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:family">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--deep-purple-color);" data-calendar="profile:family">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -103,7 +103,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:leo">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--light-green-color);" data-calendar="profile:leo">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -116,7 +116,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:mia">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--orange-color);" data-calendar="profile:mia">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -509,7 +509,7 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -521,11 +521,11 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--red-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -537,11 +537,11 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:family" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--deep-purple-color);" data-calendar="profile:family" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--deep-purple-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -553,11 +553,11 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:leo" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--light-green-color);" data-calendar="profile:leo" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--light-green-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -569,11 +569,11 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:mia" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--orange-color);" data-calendar="profile:mia" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--orange-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -733,7 +733,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -999,7 +999,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1072,7 +1072,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1265,7 +1265,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">

@@ -481,7 +481,7 @@ todos: policy and lock: dom 1, activity 9
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -493,11 +493,11 @@ todos: policy and lock: dom 1, activity 9
                   #text "\n          "
                 #comment ""
                 #comment ""
-                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben" aria-pressed="true">
+                <button type="button" class="legend-chip faced" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben" aria-pressed="true">
                   #text "\n            "
                   <span class="legend-chip-face" aria-hidden="true">
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials" style="--ccp-avatar-color: var(--red-color)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -686,7 +686,7 @@ todos: policy and lock: dom 1, activity 9
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -952,7 +952,7 @@ todos: policy and lock: dom 1, activity 9
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1025,7 +1025,7 @@ todos: policy and lock: dom 1, activity 9
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1218,7 +1218,7 @@ todos: policy and lock: dom 1, activity 9
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1439,9 +1439,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"puuhca8c\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"p5hsi9a7\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"puuhca8c\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"p5hsi9a7\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1594,9 +1594,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ckf8tp99\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a0oooqb4\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ckf8tp99\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"a0oooqb4\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1749,9 +1749,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"s49g558p\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"2at1k0ak\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"s49g558p\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"2at1k0ak\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -1904,9 +1904,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"9a5e4w9h\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"r3dwd1bc\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"9a5e4w9h\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"r3dwd1bc\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2059,9 +2059,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"blaovl9j\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"lmm2uube\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"blaovl9j\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"lmm2uube\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2214,9 +2214,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ub5tme9d\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"dvos0rb8\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ub5tme9d\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"dvos0rb8\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2369,9 +2369,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ss14h78d\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf5jn2a8\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"ss14h78d\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"kf5jn2a8\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2524,9 +2524,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"6q3nyoa5\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uzi10pc0\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"6q3nyoa5\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"uzi10pc0\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],
@@ -2679,9 +2679,9 @@ todos: policy and lock: dom 1, activity 9
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem cache_data_wc4v7z_calendar.anna_calendar.ben_3_month1vPLACEHOLDER",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"rn251la9\":{\"view\":\"month\",\"at\":1781690401100}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"cmuzvmc4\":{\"view\":\"month\",\"at\":1781690401100}}}",
     "getItem calendar_card_pro_view_choice",
-    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"rn251la9\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
+    "setItem calendar_card_pro_view_choice {\"version\":1,\"choices\":{\"cmuzvmc4\":{\"view\":\"month\",\"at\":1781690402100,\"hidden\":[\"profile:ben\"]}}}",
     "getItem calendar_card_pro_view_choice",
     "removeItem calendar_card_pro_view_choice"
   ],

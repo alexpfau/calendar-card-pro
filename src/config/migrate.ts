@@ -39,7 +39,14 @@
  * the card and the editor share it.
  */
 
-import { PROFILE_ID, flattenProfiles, objectIdOf, profileIds, profileKey } from './profiles';
+import {
+  PROFILE_ID,
+  objectIdOf,
+  profileColors,
+  profileIds,
+  profileKey,
+  readProfiles,
+} from './profiles';
 import { graphemes } from '../todos/avatar';
 import { calendarColors, listColorTokens } from '../todos/colors';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
@@ -94,6 +101,11 @@ export interface MigrationReceipt {
    * entity id, or `identity:<id>`, to the `profile:<id>` keys now holding what it held.
    */
   readonly successors: Readonly<Record<string, ReadonlyArray<string>>>;
+  /**
+   * The profiles given an Automatic color (DESIGN A22), each with it, in order: every profile the
+   * upgrade wrote that took no color from its calendars or lists.
+   */
+  readonly automatic?: ReadonlyArray<{ readonly id: string; readonly color: string }>;
   /** Lists whose order changed, as the tree orders them now. */
   readonly listOrder?: {
     readonly before: ReadonlyArray<string>;
@@ -308,7 +320,7 @@ interface Unit {
  * @returns The migration
  */
 export function migrate(raw: Readonly<Record<string, unknown>>): Migration {
-  return migrateWith(raw, []);
+  return migrateWith(raw, [], true);
 }
 
 /**
@@ -316,11 +328,14 @@ export function migrate(raw: Readonly<Record<string, unknown>>): Migration {
  *
  * @param raw - The configuration as written
  * @param reserved - Ids no new profile may take
+ * @param colors - Whether every profile is given a color: not for a Full-Size card's extra
+ *   calendars, which take theirs beside the card's profiles as the card reads them
  * @returns The migration
  */
 function migrateWith(
   raw: Readonly<Record<string, unknown>>,
   reserved: Iterable<string>,
+  colors: boolean,
 ): Migration {
   const shape = shapeOf(raw);
   const empty = { splits: [], dropped: [], successors: {} };
@@ -708,7 +723,7 @@ function migrateWith(
   }
   config.config_version = PROFILES_CONFIG_VERSION;
   config.profiles = [...kept, ...out];
-  keepListPalette(raw, entries, lists, out, cardAccent);
+  const automatic = colors ? giveColors(raw, entries, lists, [...kept, ...out], cardAccent) : [];
   const before = lists.map((list) => list.entity);
   const after = out.flatMap((profile) =>
     ((profile.todo_lists as unknown[] | undefined) ?? []).map((list) =>
@@ -722,6 +737,7 @@ function migrateWith(
       splits,
       dropped,
       successors,
+      ...(automatic.length > 0 && { automatic }),
       ...(!same(before, after) && { listOrder: { before, after } }),
     },
   };
@@ -1111,25 +1127,36 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
   }
   const ids = tree.map((profile) => text(profile.id)).filter((id): id is string => !!id);
   const extra = loose.length
-    ? (migrateWith({ entities: loose }, ids).config.profiles as Block[])
+    ? (migrateWith({ entities: loose }, ids, false).config.profiles as Block[])
     : [];
   return [...tree, ...extra];
 }
 
 /**
- * Writes the palette color a list drew where the upgrade would move it. A list with no color of
- * its own, and none from its calendar, takes the next free color of the lists' palette, in list
- * order (`todos/colors.ts`); the tree can order the lists differently, which would hand it
- * another, so such a list is given the one it drew, by name.
+ * Gives every profile a color (DESIGN A22), keeping what each calendar and list drew:
+ *
+ * 1. A list with no color of its own, and none from its calendar, drew the next free color of the
+ *    lists' palette, in list order (`todos/colors.ts`): it keeps it as its own.
+ * 2. A profile of lists alone that writes none takes its first list's color.
+ * 3. Every profile still without one takes its Automatic color (`config/profile-colors.ts`), as the
+ *    card resolves it for a profile written without one, so the card reads the result unchanged,
+ *    clear of every color written so far, the lists' included.
+ * 4. A list's own color equal to its profile's is left unwritten, which draws the same.
+ *
+ * @param raw - The configuration as written
+ * @param entries - Its calendar entries
+ * @param lists - Its lists
+ * @param tree - Every profile it becomes, in order; changed in place
+ * @param cardAccent - The card's accent
+ * @returns The profiles given an Automatic color, each with it
  */
-function keepListPalette(
+function giveColors(
   raw: Readonly<Block>,
   entries: ReadonlyArray<Block & { entity: string }>,
   lists: ReadonlyArray<Block & { entity: string }>,
-  out: ReadonlyArray<Block>,
+  tree: ReadonlyArray<Block>,
   cardAccent: string | undefined,
-): void {
-  if (lists.length === 0) return;
+): Array<{ id: string; color: string }> {
   const first = (calendar: unknown) =>
     typeof calendar === 'string' ? entries.find((entry) => entry.entity === calendar) : undefined;
   const oldOwn = lists.map((list) => {
@@ -1145,30 +1172,73 @@ function keepListPalette(
     oldOwn,
     calendarColors({ accent_color: raw.accent_color, entities: entries }),
   );
-  const drew = new Map(lists.map((list, at) => [list.entity, was[at]]));
-  const flat = flattenProfiles(out);
-  const now = listColorTokens(
-    flat.todo_lists.map(
-      (list) => text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color,
+  const drew = new Map(
+    lists.flatMap((list, at) =>
+      was[at] === undefined ? [] : [[list.entity, `var(--${was[at]}-color)`] as const],
     ),
-    calendarColors({ accent_color: raw.accent_color, entities: flat.entities }),
   );
-  flat.todo_lists.forEach((list, at) => {
-    const token = drew.get(list.entity as string);
-    // A list drawing a color of its own or its profile's takes none from the palette.
-    const own = text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color;
-    if (token === undefined || token === now[at] || own !== undefined) return;
-    for (const profile of out) {
-      const children = profile.todo_lists as unknown[] | undefined;
-      const index = children?.findIndex(
-        (child) => (typeof child === 'string' ? child : (child as Block).entity) === list.entity,
-      );
-      if (children === undefined || index === undefined || index < 0) continue;
-      const child = children[index];
-      children[index] = {
-        ...(typeof child === 'string' ? { entity: child } : (child as Block)),
-        color: `var(--${token}-color)`,
-      };
+  // A profile's lists as written: one written alone is a list of one; anything but a list's id or
+  // a block is left as it is, as the card reads it (`profiles.ts` › `readProfiles`).
+  const childrenOf = (profile: Block): unknown[] | undefined =>
+    typeof profile.todo_lists === 'string'
+      ? [profile.todo_lists]
+      : Array.isArray(profile.todo_lists)
+        ? (profile.todo_lists as unknown[])
+        : undefined;
+  const blockOf = (child: unknown): Block | undefined =>
+    typeof child === 'string' ? { entity: child } : isBlock(child) ? child : undefined;
+  const listsOf = (profile: Block): Block[] =>
+    (childrenOf(profile) ?? []).flatMap((child): Block[] => {
+      const block = blockOf(child);
+      return block === undefined ? [] : [block];
+    });
+  // A list that draws a color of its own or its profile's already, a v7.2 identity's look among
+  // them, drew no palette color.
+  for (const profile of tree) {
+    for (const child of listsOf(profile)) {
+      if (text(child.color) ?? text(profile.color)) drew.delete(child.entity as string);
     }
+  }
+  // Every list that drew a palette color keeps it as its own, so the Automatic colors below keep
+  // clear of it as they would on the card that reads the result.
+  for (const profile of tree) {
+    const children = childrenOf(profile);
+    children?.forEach((child, index) => {
+      const block = blockOf(child);
+      const color = block && drew.get(block.entity as string);
+      if (!block || color === undefined) return;
+      children[index] = { ...block, color };
+      profile.todo_lists = children;
+    });
+  }
+  for (const profile of tree) {
+    if (text(profile.color) !== undefined) continue;
+    if (Array.isArray(profile.calendars) && profile.calendars.length > 0) continue;
+    // Its first list's, as the card reads a profile of lists that writes none
+    // (`profile-colors.ts`).
+    const color = text(listsOf(profile)[0]?.color);
+    if (color !== undefined) profile.color = color;
+  }
+  const read = readProfiles(tree);
+  const resolved = profileColors(read, raw.accent_color, raw.duplicate_accent_color);
+  const automatic: Array<{ id: string; color: string }> = [];
+  read.forEach(({ profile }, at) => {
+    if (profile.color !== undefined) return;
+    const color = resolved.get(profile.id)!;
+    tree[at].color = color;
+    automatic.push({ id: profile.id, color });
   });
+  // A list's own color equal to its profile's draws the same unwritten.
+  for (const profile of tree) {
+    const children = childrenOf(profile);
+    children?.forEach((child, index) => {
+      if (!isBlock(child)) return;
+      const block = child;
+      if (text(block.color) === undefined || text(block.color) !== text(profile.color)) return;
+      const rest: Block = { ...block };
+      delete rest.color;
+      children[index] = Object.keys(rest).length === 1 ? rest.entity : rest;
+    });
+  }
+  return automatic;
 }

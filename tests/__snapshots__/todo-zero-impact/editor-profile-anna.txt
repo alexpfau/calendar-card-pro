@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -87,7 +87,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="people-page-face">
               #text "\n        "
               #comment "?lit$#$"
-              <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+              <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                 #comment "?lit$#$"
                 <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                   <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -142,12 +142,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   @indeterminate false
                 #text "\n      "
                 #comment "?lit$#$"
-                <span class="color-dot crossed" aria-hidden="true">
+                <span class="color-dot" aria-hidden="true" style="--dot: var(--primary-color, #03a9f4)">
                 #text "\n      "
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "None"
+                    #text "Automatic · Home Assistant's primary color"
                 #text "\n      "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon color-check">
@@ -501,14 +501,34 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #text "Blue gray"
                   #text "\n          "
                 #comment ""
+                #text "\n      "
+                #comment "?lit$#$"
+                <label data-swatch="custom" class="color-swatch custom-swatch add">
+                  #text "\n    "
+                  <input type="color" aria-label="Choose a color of your own" data-focus="profile-color:custom">
+                    @checked false
+                    @value "#03a9f4"
+                    @indeterminate false
+                  #text "\n    "
+                  <span class="color-dot" aria-hidden="true">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                      #text "\n  "
+                    #text "\n    "
+                  #text "\n    "
+                  <span class="color-tip" aria-hidden="true">
+                    #comment "?lit$#$"
+                    #text "Choose a color of your own"
+                  #text "\n  "
                 #text "\n    "
-              #text "\n    "
-              #comment "?lit$#$"
               #text "\n  "
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral."
+              #text "Its chip, lane, avatar and the bar beside its events."
             #text "\n    "
           #text "\n      "
           #comment "?lit$#$"

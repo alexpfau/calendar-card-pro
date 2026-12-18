@@ -167,6 +167,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_audit',
     // Each calendar's forms across its layouts, made again once the configuration moves.
     '_entriesAcross',
+    // Every profile's color by configuration object, read again for each new one.
+    '_profileColorsRead',
   ],
   // Derived from what is snapshotted, or from the render in progress.
   derived: [

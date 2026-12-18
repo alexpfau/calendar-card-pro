@@ -397,6 +397,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.custom_swatch': 'Choose a color of your own',
+  'color.custom_swatch_named': 'Your own color, {color}',
   'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
@@ -980,8 +982,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.avatar_size': 'Picture Size',
   'profiles.avatar_size.helper': 'How tall its picture is where it leads an event’s title.',
   'profiles.color': 'Color',
-  'profiles.color_note':
-    'Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral.',
+  'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
   'profiles.lane': 'Lane',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
@@ -1033,7 +1034,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'On hides {name}’s events until someone shows them in the calendar filter.',
   'profiles.remove': 'Remove {name}',
   'profiles.sources.remove': 'Remove {name} from this',
-  'profiles.label_kept': 'Kept from YAML: {label}',
   'profiles.color.automatic': 'Automatic',
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.

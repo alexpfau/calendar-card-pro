@@ -29,6 +29,7 @@ import {
 } from './helpers/profile-oracle';
 import * as Config from '../src/config/config';
 import { migrate, shapeOf } from '../src/config/migrate';
+import { DEFAULT_ACCENT_COLOR } from '../src/config/profile-colors';
 import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { calendarColors, linkedColor, listColors } from '../src/todos/colors';
@@ -91,6 +92,18 @@ function withAvatar(avatar: { part: string } | undefined, own: unknown): unknown
 }
 
 /**
+ * Whether a calendar's accent draws as the card's: none written, or the card's own.
+ *
+ * @param accent - The calendar's accent
+ * @param card - The card's `accent_color` as written
+ * @returns True where it draws the card's accent
+ */
+function sameAccent(accent: unknown, card: unknown): boolean {
+  const own = typeof card === 'string' && card.trim() !== '' ? card.trim() : DEFAULT_ACCENT_COLOR;
+  return accent === undefined || accent === null || accent === own;
+}
+
+/**
  * What this card draws for a configuration in the profile shape, as the oracle reads it.
  *
  * @param profiled - A configuration in the profile shape
@@ -125,7 +138,11 @@ function readProfiled(profiled: Raw, viewers: ReadonlyArray<string>): DrawnCard 
         entry.label_image_size ?? avatar?.size,
         entry._lookFrom ?? entry.entity,
       ),
-      accent: entry.accent_color ?? null,
+      // The card's accent written on a calendar draws as the card's own (DESIGN A22: a profile's
+      // first Automatic color is the card's accent), so it reads as none, as v7.2 recorded it.
+      accent: sameAccent(entry.accent_color, profiled.accent_color)
+        ? null
+        : (entry.accent_color ?? null),
       title: entry.color ?? null,
       private: entry.private === true,
       scale: typeof entry.text_scale === 'number' ? entry.text_scale : 1,
@@ -189,7 +206,28 @@ function allowedFor(raw: Raw): Allowed {
       return profile ? [...profile.calendars.map((entity) => `${entity}#1`), ...profile.lists] : [];
     });
   });
-  return { splitUnits, order: Array.isArray(raw.identities) };
+  // A profile given an Automatic color other than the card's accent draws in it (DESIGN A22).
+  const read = Config.readProfileConfig(migrate(raw).config);
+  const card =
+    typeof raw.accent_color === 'string' && raw.accent_color.trim() !== ''
+      ? raw.accent_color.trim()
+      : DEFAULT_ACCENT_COLOR;
+  const moved = new Set(
+    (receipt.automatic ?? []).filter((each) => each.color !== card).map((each) => each.id),
+  );
+  const count: Record<string, number> = {};
+  const recolored: string[] = [];
+  for (const entry of read.config.entities as Types.EntityConfig[]) {
+    const n = (count[entry.entity] = (count[entry.entity] ?? 0) + 1);
+    if (moved.has(entry._ownerId ?? '')) recolored.push(`${entry.entity}#${n}`);
+  }
+  for (const [list, { owner }] of Object.entries(read.profiles.lists)) {
+    // The v7.2 reading was recorded without Home Assistant's registry, so on a card whose accent
+    // follows it a linked list drew the lists' palette there, in an order the upgrade cannot
+    // know: it keeps the order a registry holding every calendar's color gives.
+    if (moved.has(owner) || raw.accent_color === 'home-assistant') recolored.push(list);
+  }
+  return { splitUnits, order: Array.isArray(raw.identities), recolored };
 }
 
 const OLD = Object.entries(CARDS).filter(([, raw]) => !Array.isArray(raw.profiles));
@@ -201,7 +239,13 @@ describe('the upgrade draws every corpus card as v7.2 did', () => {
   });
 
   it.each(OLD)('%s', (name, raw) => {
-    const before = RECORD[name];
+    const recorded = RECORD[name];
+    const before = {
+      ...recorded,
+      entries: recorded.entries.map((entry) =>
+        sameAccent(entry.accent, raw.accent_color) ? { ...entry, accent: null } : entry,
+      ),
+    };
     const after = readProfiled(migrate(raw).config as Raw, before.viewers);
     expect(differences(before, after, allowedFor(raw))).toEqual([]);
   });
@@ -277,10 +321,17 @@ describe('migrate()', () => {
   it('writes a linked calendar’s scale onto its list, and nothing onto a loose one', () => {
     const raw = CARDS['a linked list takes its calendar scale as its own'];
     const profiles = migrate(raw).config.profiles as Raw[];
+    // Its calendar wrote no color, so it drew the lists' palette, which it keeps as its own now
+    // that its profile draws the card's accent (DESIGN A22).
     expect(profiles[0].todo_lists).toEqual([
-      { entity: 'todo.anna', text_scale: 1.3, show_avatar: false },
+      { entity: 'todo.anna', text_scale: 1.3, show_avatar: false, color: 'var(--purple-color)' },
     ]);
-    expect(profiles[1]).toMatchObject({ lane: false, todo_lists: [{ entity: 'todo.ben' }] });
+    // A list alone takes the palette color it drew as its profile's.
+    expect(profiles[1]).toMatchObject({
+      lane: false,
+      color: 'var(--pink-color)',
+      todo_lists: [{ entity: 'todo.ben' }],
+    });
   });
 
   it('moves a picture or an emoji to the avatar alone, leaving the calendar’s label', () => {

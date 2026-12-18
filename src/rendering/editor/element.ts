@@ -462,6 +462,11 @@ const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 interface ColorArgs {
   /** What following the card paints and says instead of the card's accent: a profile's color. */
   readonly inherited?: string;
+  /**
+   * The profile a calendar's or a list's own color follows while it writes none, by name: its
+   * unset choice reads "Same as Anna" (DESIGN A28).
+   */
+  readonly follows?: string;
   readonly owner: WriteFrames.WriteOwner;
   readonly spec: Colors.ColorSpec;
   readonly ctx: SchemaCtx;
@@ -4636,7 +4641,12 @@ export class CalendarCardProEditor extends LitElement {
     const notes: Array<{ text: string }> = [];
     // A layout that draws lanes leaves a list with none off its days, and the flag still means on.
     // Read as the card reads it: the list carries its profile's lane, beside the card's calendars.
-    const flat = CardProfiles.flattenProfiles(Profiles.toNested(this._rawConfig).profiles);
+    const flat = CardProfiles.flattenProfiles(
+      Profiles.toNested(this._rawConfig).profiles,
+      this._rawConfig.accent_color,
+      undefined,
+      this._rawConfig.duplicate_accent_color,
+    );
     const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
     const laned = TodoList.layoutsNeedingLane(flatList, {
       ...this._config!,
@@ -5514,13 +5524,16 @@ export class CalendarCardProEditor extends LitElement {
         : undefined,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
       // Its own color left unset, a calendar draws in its profile's (DESIGN §1).
-      inherited: this._profileColorOf(
-        Profiles.ownerOfEntry(
+      ...(() => {
+        const profile = Profiles.ownerOfEntry(
           this._config as unknown as Record<string, unknown>,
           this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
-        ),
-        entityId,
-      ),
+        );
+        return {
+          inherited: this._profileColorOf(profile, entityId),
+          ...(profile !== undefined && { follows: this._profileName(profile) }),
+        };
+      })(),
     });
   }
 
@@ -5581,9 +5594,12 @@ export class CalendarCardProEditor extends LitElement {
           : undefined;
       }
       if (source === 'follow-card') {
-        return t('color.follow_card.description', {
-          value: Colors.describeColor(c.inherited ?? cardAccent, spec, language, { haName }),
-        });
+        // Following its profile, it names the profile's color; else the card's accent.
+        return c.follows !== undefined && c.inherited !== undefined
+          ? Colors.describeColor(c.inherited, spec, language, { haName })
+          : t('color.follow_card.description', {
+              value: Colors.describeColor(c.inherited ?? cardAccent, spec, language, { haName }),
+            });
       }
       if (source !== 'follow-ha') return undefined;
       if (c.entity === undefined) return t('color.follow_ha.card');
@@ -5594,13 +5610,18 @@ export class CalendarCardProEditor extends LitElement {
             value: Colors.describeColor(registry, spec, language, { haName }),
           });
     };
+    // A calendar's or a list's own color, unset, follows its profile: "Same as Anna" (DESIGN A28).
+    const label = (source: Colors.ColorSource): string =>
+      c.follows !== undefined && (source === 'follow-card' || source === 'automatic')
+        ? t('value.same_as', { label: c.follows })
+        : Colors.sourceLabel(source, spec, language);
     // A to-do list's Automatic names the color the card picks for it: "Automatic · Purple".
     const automatic = choice.kind === 'source' && choice.source === 'automatic';
     const valueWords =
-      automatic && describe('automatic') !== undefined
+      automatic && c.follows === undefined && describe('automatic') !== undefined
         ? t('color.automatic_named', { color: describe('automatic')! })
         : choice.kind === 'source'
-          ? Colors.sourceLabel(choice.source, spec, language)
+          ? label(choice.source)
           : Colors.describeColor(value, spec, language, { haName });
     const pick = (write: ColorWrite): void => {
       const drafts = new Map(this._colorDrafts);
@@ -5641,7 +5662,7 @@ export class CalendarCardProEditor extends LitElement {
       helper: c.helper,
       rows: spec.sources.map(({ source, write }) => ({
         key: source,
-        label: Colors.sourceLabel(source, spec, language),
+        label: label(source),
         description: describe(source),
         checked: !customChosen && choice.kind === 'source' && choice.source === source,
         color: source === 'follow-ha' ? undefined : paint(source),
@@ -5655,6 +5676,27 @@ export class CalendarCardProEditor extends LitElement {
         checked: !customChosen && choice.kind === 'swatch' && choice.token === token,
         onPick: () => pick({ ...spec.custom, [spec.value]: Colors.swatchValue(token) }),
       })),
+      // A color of the user's own stored here draws as a swatch of its own (DESIGN A28), which,
+      // like the plus standing for one, opens the browser's color picker.
+      customSwatch: !open
+        ? undefined
+        : (() => {
+            const own = choice.kind === 'custom' && !storedInvalid && text.trim() !== '';
+            const shown = own ? ink : undefined;
+            return {
+              name: own
+                ? t('color.custom_swatch_named', {
+                    color: Colors.describeColor(value, spec, language, { haName }),
+                  })
+                : t('color.custom_swatch'),
+              ...(shown !== undefined && shown !== '' && { color: shown }),
+              checked: own,
+              hex: this._pickerHex(
+                shown ?? (choice.kind === 'source' ? paint(choice.source) : ink),
+              ),
+              onPick: (hex: string) => pick({ ...spec.custom, [spec.value]: hex }),
+            };
+          })(),
       custom: {
         label: t('color.custom'),
         description: t('color.custom.description'),
@@ -9190,25 +9232,59 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The color a new profile's Automatic picks (DESIGN A21): the swatch most distinct from every
-   * color the card draws (`colors.ts` › `colorsDrawn`), Home Assistant's colors and templates
-   * read as they draw now.
+   * The color a new profile's Automatic picks (DESIGN A21, A22): the one the card gives a profile
+   * written without one after every profile on the card (`config/profile-colors.ts`), so Add, Move
+   * & Copy's new profile and the profile's page name one color.
    *
    * @param config - The working form
-   * @returns A swatch's value
+   * @param sources - What the new profile holds: calendars and lists, by entity id
+   * @returns The color
    */
-  private _automaticProfileColor(config: Readonly<Types.Config>): string {
-    this._registryWanted = true;
-    const registry = EntityColors.entityColors();
-    const resolve = (value: unknown, entity?: string): string | undefined => {
-      if (typeof value !== 'string' || value.trim() === '') return undefined;
-      if (EntityColors.isEntityColorSentinel(value)) {
-        return entity === undefined ? undefined : registry.get(entity);
-      }
-      return this._calendarColor(value);
-    };
+  private _automaticProfileColor(
+    config: Readonly<Types.Config>,
+    sources: ReadonlyArray<string>,
+  ): string {
     const nested = Profiles.toNested(config as unknown as Record<string, unknown>);
-    return Colors.mostDistinctSwatch(Colors.colorsDrawn(nested, resolve));
+    const written = Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [];
+    const taken = new Set(
+      CardProfiles.profileIds(written).filter((id): id is string => id !== undefined),
+    );
+    let id = 'new_profile';
+    for (let n = 2; taken.has(id); n++) id = `new_profile_${n}`;
+    const calendars = sources.filter((entity) => !TodoList.isListId(entity));
+    // A list already on the card moves here, with its own color.
+    const moved = new Map<string, unknown>();
+    const entityOf = (child: unknown) =>
+      typeof child === 'string'
+        ? child
+        : typeof child === 'object' && child !== null
+          ? (child as { entity?: unknown }).entity
+          : undefined;
+    const heads = written.map((head) => {
+      if (typeof head !== 'object' || head === null) return head;
+      const block = head as Record<string, unknown>;
+      if (!Array.isArray(block.todo_lists)) return block;
+      const kept = (block.todo_lists as unknown[]).filter((child) => {
+        const entity = entityOf(child);
+        if (typeof entity !== 'string' || !sources.includes(entity)) return true;
+        moved.set(entity, child);
+        return false;
+      });
+      return { ...block, todo_lists: kept };
+    });
+    const lists = sources
+      .filter((entity) => TodoList.isListId(entity))
+      .map((entity) => moved.get(entity) ?? entity);
+    const fresh = {
+      id,
+      ...(calendars.length > 0 && { calendars }),
+      ...(lists.length > 0 && { todo_lists: lists }),
+    };
+    return CardProfiles.profileColors(
+      CardProfiles.readProfiles([...heads, fresh]),
+      config.accent_color,
+      config.duplicate_accent_color,
+    ).get(id)!;
   }
 
   /**
@@ -10058,7 +10134,7 @@ export class CalendarCardProEditor extends LitElement {
           ctx,
           'add-color',
           draft.color,
-          this._automaticProfileColor(this._config!),
+          this._automaticProfileColor(this._config!, draft.sources),
           (color) => update({ ...draft, color: color || undefined }),
         )}
         <h3 class="heading">${this._string(ctx, 'profiles.heading.children')}</h3>
@@ -10135,7 +10211,7 @@ export class CalendarCardProEditor extends LitElement {
     if (AddProfile.nameHolder(draft, config, hass) !== undefined) return;
     const name = AddProfile.nameOf(draft, hass);
     // Read from the card as the dialog showed it, before the lists it adds are on it.
-    const automatic = this._automaticProfileColor(this._config!);
+    const automatic = this._automaticProfileColor(this._config!, draft.sources);
     let id: string | undefined;
     const added = this._commit(
       this._string(this._ctx, 'profiles.history.add', { name }),
@@ -10239,17 +10315,23 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A profile's color as the card draws it, as `rendering/avatar.ts` › `profileColor` reads it: a
+   * A profile's color as the card draws it, as `rendering/avatar.ts` › `profileColor` reads it: as
+   * written, else its Automatic color (DESIGN A22, `config/profiles.ts` › `profileColors`), a
    * template resolved, and `home-assistant` Home Assistant's color for a calendar, else the card's
    * accent. That calendar is its first, for its avatar and its lists; a calendar that takes its
    * profile's color reads its own.
    *
    * @param profile - The profile
    * @param from - The calendar `home-assistant` reads; unset, the profile's first
-   * @returns A CSS color, or undefined for the neutral gray disc
+   * @param config - The configuration it is read in: the editor's, or one Move & Copy would write
+   * @returns A CSS color, or undefined where a profile is not on the card
    */
-  private _profileColor(profile: Types.Profile, from?: string): string | undefined {
-    const own = profile.color;
+  private _profileColor(
+    profile: Types.Profile,
+    from?: string,
+    config: Record<string, unknown> = this._config as unknown as Record<string, unknown>,
+  ): string | undefined {
+    const own = profile.color ?? this._profileColors(config).get(profile.id);
     if (own === undefined) return undefined;
     if (!EntityColors.isEntityColorSentinel(own)) return this._calendarColor(own);
     this._registryWanted = true;
@@ -10260,6 +10342,44 @@ export class CalendarCardProEditor extends LitElement {
     return typeof card === 'string' && card !== '' && !EntityColors.isEntityColorSentinel(card)
       ? this._calendarColor(card)
       : Config.DEFAULT_CONFIG.accent_color;
+  }
+
+  /** Every profile's color by configuration, as `_profileColors` read it last. */
+  private _profileColorsRead = new WeakMap<object, ReadonlyMap<string, string>>();
+
+  /**
+   * Every profile's color, by id: as written, else its Automatic one, as the card resolves it.
+   *
+   * @param config - The working form, or one Move & Copy would write
+   * @returns The colors
+   */
+  private _profileColors(config: Record<string, unknown>): ReadonlyMap<string, string> {
+    let colors = this._profileColorsRead.get(config);
+    if (colors === undefined) {
+      colors = CardProfiles.profileColors(
+        CardProfiles.readProfiles(Profiles.toNested(config).profiles),
+        config.accent_color,
+        config.duplicate_accent_color,
+      );
+      this._profileColorsRead.set(config, colors);
+    }
+    return colors;
+  }
+
+  /**
+   * The color a profile takes from Automatic (DESIGN A22): its color now where it writes none,
+   * else the one it would take with its own taken away.
+   *
+   * @param id - The profile's id
+   * @returns The color
+   */
+  private _automaticOf(id: string): string | undefined {
+    const config = this._config as unknown as Record<string, unknown>;
+    // The upgrade chose each in order, before the next was written: its color reads as Automatic.
+    const chosen = Profiles.automaticColorOf(config, id, true);
+    return Profiles.headOf(config, id).color === chosen
+      ? chosen
+      : Profiles.automaticColorOf(config, id);
   }
 
   /**
@@ -11102,7 +11222,7 @@ export class CalendarCardProEditor extends LitElement {
         ctx,
         'move-new-color',
         flow.fresh.color,
-        this._automaticProfileColor(this._config!),
+        this._flowAutomatic({ ...flow, target: MoveCopy.NEW_TARGET }, tree),
         (color) => update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
       )}
     </div>`;
@@ -11153,7 +11273,11 @@ export class CalendarCardProEditor extends LitElement {
     profileWords: (id: string) => string,
     update: (next: MoveCopy.Flow) => void,
   ): TemplateResult {
-    const review = MoveCopy.reviewOf(this._withAutomaticColor(flow), tree, this.hass ?? undefined);
+    const review = MoveCopy.reviewOf(
+      this._withAutomaticColor(flow, tree),
+      tree,
+      this.hass ?? undefined,
+    );
     const list = (names: ReadonlyArray<string>) =>
       EditorLocalize.formatList(ctx.language, names, 'conjunction');
     if (review.action === 'copy') return this._renderCopyReview(ctx, flow, review, items);
@@ -11287,7 +11411,20 @@ export class CalendarCardProEditor extends LitElement {
     const colorOf = (id: string, at: Record<string, unknown>) => {
       const color = typeof own === 'string' && own !== '' ? own : Profiles.headOf(at, id).color;
       if (typeof color !== 'string' || color === '') {
-        return MoveCopyView.colorValue(undefined, t('profiles.color.automatic'));
+        // Written without one, it draws its Automatic color (DESIGN A22).
+        const profile = Profiles.profileOf(at, id);
+        const automatic =
+          profile === undefined ? undefined : this._profileColor(profile, undefined, at);
+        return MoveCopyView.colorValue(
+          automatic !== undefined && Colors.cssSupportsColor(automatic) ? automatic : undefined,
+          automatic === undefined
+            ? t('profiles.color.automatic')
+            : t('color.automatic_named', {
+                color: Colors.describeColor(this._profileColors(at).get(id), spec, ctx.language, {
+                  haName: this._haColorName,
+                }),
+              }),
+        );
       }
       // The swatch as the card paints it: a template resolved, and a profile's `home-assistant`
       // Home Assistant's color for this calendar, as its avatar's disc reads it.
@@ -11437,10 +11574,31 @@ export class CalendarCardProEditor extends LitElement {
    * @param flow - The flow
    * @returns The flow
    */
-  private _withAutomaticColor(flow: MoveCopy.Flow): MoveCopy.Flow {
-    return flow.target !== MoveCopy.NEW_TARGET || flow.fresh.color !== undefined
-      ? flow
-      : { ...flow, fresh: { ...flow.fresh, color: this._automaticProfileColor(this._config!) } };
+  private _withAutomaticColor(
+    flow: MoveCopy.Flow,
+    tree: Profiles.Tree = this._moveTree(),
+  ): MoveCopy.Flow {
+    if (flow.target !== MoveCopy.NEW_TARGET || flow.fresh.color !== undefined) return flow;
+    const color = this._flowAutomatic(flow, tree);
+    return color === undefined ? flow : { ...flow, fresh: { ...flow.fresh, color } };
+  }
+
+  /**
+   * The color a flow's new profile takes from Automatic: read on the card as the flow would leave
+   * it, its calendars and lists moved, so its page names the same one (DESIGN A22).
+   *
+   * @param flow - The flow
+   * @param tree - The card as it is
+   * @returns The color, or undefined where the flow makes no profile
+   */
+  private _flowAutomatic(flow: MoveCopy.Flow, tree: Profiles.Tree): string | undefined {
+    const before = new Set(Profiles.profilesOf(tree.config).map((profile) => profile.id));
+    const after = MoveCopy.reviewOf(flow, tree, this.hass ?? undefined).after.config as Record<
+      string,
+      unknown
+    >;
+    const made = Profiles.profilesOf(after).find((profile) => !before.has(profile.id));
+    return made === undefined ? undefined : Profiles.automaticColorOf(after, made.id);
   }
 
   /**
@@ -11487,7 +11645,11 @@ export class CalendarCardProEditor extends LitElement {
     let result: MoveCopy.Applied | undefined;
     const done = this._commit(words, undefined, () =>
       this._writeTree((current) => {
-        result = MoveCopy.apply(this._withAutomaticColor(flow), current, this._mintEntryKey);
+        result = MoveCopy.apply(
+          this._withAutomaticColor(flow, current),
+          current,
+          this._mintEntryKey,
+        );
         return result.tree;
       }),
     );
@@ -12698,7 +12860,7 @@ export class CalendarCardProEditor extends LitElement {
         ctx,
         'profile-color',
         typeof head.color === 'string' ? head.color : undefined,
-        undefined,
+        this._automaticOf(id),
         (color) =>
           this._writeProfile(id, this._string(ctx, 'profiles.color'), {
             color: color || undefined,
@@ -13325,16 +13487,18 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A color as swatches: the unset choice, then Home Assistant's colors, each writing
-   * `var(--<token>-color)`. A color written in YAML that no swatch is stays, named under them.
-   * Where the unset choice stands for a color (a new profile's Automatic, DESIGN A21) it is drawn
-   * and named, "Automatic · Teal"; elsewhere it is None, neutral.
+   * A color as swatches: Automatic, then Home Assistant's colors, each writing
+   * `var(--<token>-color)`, then a swatch of the user's own, which opens the browser's color picker.
+   * Automatic is drawn and named, "Automatic · Teal" (DESIGN A21, A22): every profile has a color.
+   * A color equal to Automatic's checks Automatic; else a hex code a swatch draws checks that
+   * swatch, and a color written in YAML that no swatch is draws as the swatch of the user's own,
+   * checked (A28).
    *
    * @param ctx - Schema context
    * @param name - The radios' name
-   * @param color - The color as written, else undefined for the unset choice
-   * @param automatic - The swatch Automatic picks, where the unset choice is Automatic
-   * @param onPick - A choice was made: its value, empty for the unset choice
+   * @param color - The color as written, else undefined for Automatic
+   * @param automatic - The color Automatic stands for
+   * @param onPick - A choice was made: its value, empty for Automatic
    * @returns The control
    */
   private _renderSwatches(
@@ -13347,32 +13511,90 @@ export class CalendarCardProEditor extends LitElement {
     const haName: Colors.ColorNamer = (token) =>
       this.hass?.localize?.(`${Colors.HA_COLOR_NAME_PREFIX}${token.replace(/-/g, '_')}`) ||
       undefined;
+    // A color equal to the one Automatic gives reads as Automatic: the upgrade's and Add's write it.
+    const isAutomatic = color === undefined || color === automatic;
+    const chosen = isAutomatic ? undefined : Colors.swatchOf(color);
     const swatches = Colors.SWATCH_TOKENS.map((token) => ({
       value: Colors.swatchValue(token),
       name: Colors.swatchName(token, ctx.language, haName),
       color: Colors.swatchValue(token),
-      checked: color === Colors.swatchValue(token),
+      checked: chosen === token,
     }));
-    const kept =
-      color !== undefined && !swatches.some((swatch) => swatch.checked)
-        ? this._string(ctx, 'profiles.label_kept', { label: color })
-        : undefined;
-    const picked = swatches.find((swatch) => swatch.value === automatic);
+    const own = !isAutomatic && chosen === undefined ? color : undefined;
+    const painted = own === undefined ? undefined : this._calendarColor(own);
+    const automaticName =
+      automatic === undefined
+        ? undefined
+        : Colors.describeColor(automatic, Colors.TODO_LIST_ICON_COLOR_SPEC, ctx.language, {
+            haName,
+          });
     return ProfilesView.swatchChoice(
       name,
       this._string(ctx, 'profiles.color'),
       {
         label:
-          picked === undefined
-            ? this._string(ctx, 'value.none')
-            : this._string(ctx, 'color.automatic_named', { color: picked.name }),
-        color: picked?.color,
-        checked: color === undefined,
+          automaticName === undefined
+            ? this._string(ctx, 'color.automatic')
+            : this._string(ctx, 'color.automatic_named', { color: automaticName }),
+        color: automatic === undefined ? undefined : this._profilePaint(automatic),
+        checked: isAutomatic,
       },
       swatches,
-      kept,
+      {
+        name:
+          own === undefined
+            ? this._string(ctx, 'color.custom_swatch')
+            : this._string(ctx, 'color.custom_swatch_named', {
+                color: Colors.describeColor(own, Colors.TODO_LIST_ICON_COLOR_SPEC, ctx.language, {
+                  haName,
+                }),
+              }),
+        ...(painted !== undefined && Colors.cssSupportsColor(painted) && { color: painted }),
+        checked: own !== undefined,
+        hex: this._pickerHex(painted ?? (automatic && this._profilePaint(automatic))),
+        onPick,
+      },
       onPick,
     );
+  }
+
+  /**
+   * Where the browser's color picker starts, `#rrggbb`: the color as the editor's own styles draw
+   * it, theme variables and color names resolved, else as the card reads one, else the card's
+   * default accent.
+   *
+   * @param color - The color shown
+   * @returns The hex code
+   */
+  private _pickerHex(color: string | undefined): string {
+    const fallback = Colors.hexOf(Colors.DEFAULT_ACCENT_COLOR)!;
+    if (color === undefined || color === '') return fallback;
+    const root = this.shadowRoot;
+    if (root !== null && typeof getComputedStyle === 'function') {
+      const probe = document.createElement('span');
+      probe.style.color = color;
+      if (probe.style.color !== '') {
+        root.appendChild(probe);
+        const drawn = getComputedStyle(probe).color;
+        probe.remove();
+        const hex = Colors.hexOf(drawn);
+        if (hex !== undefined && /^rgb\(/.test(drawn)) return hex;
+      }
+    }
+    return Colors.hexOf(color) ?? fallback;
+  }
+
+  /**
+   * A profile's color as a swatch paints it: a template resolved, and `home-assistant` Home
+   * Assistant's primary color, which stands for each calendar's own.
+   *
+   * @param color - The color as written
+   * @returns The CSS color
+   */
+  private _profilePaint(color: string): string | undefined {
+    return EntityColors.isEntityColorSentinel(color)
+      ? Colors.DEFAULT_ACCENT_COLOR
+      : this._calendarColor(color);
   }
 
   /**
@@ -15744,15 +15966,16 @@ export class CalendarCardProEditor extends LitElement {
     const spec = Colors.todoListColorSpec(field.id)!;
     const entity = String(TodoList.entityOf(entry));
     let fallback: string | undefined;
+    let follows: string | undefined;
     if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
       const lists = this._listsWithColors(config);
       const linked = lists.find((each) => each.entity === entity)?.linked;
       const registry = this._listRegistry(lists);
       const token = TodoList.automaticColors(config, registry, lists).get(entity);
       // A list without its own color draws in its profile's, else the to-do lists' palette.
-      const profile = this._profileColorOf(
-        Profiles.ownerOfList(config as unknown as Record<string, unknown>, entity),
-      );
+      const owner = Profiles.ownerOfList(config as unknown as Record<string, unknown>, entity);
+      const profile = this._profileColorOf(owner);
+      if (owner !== undefined) follows = this._profileName(owner);
       fallback =
         profile ??
         (token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token));
@@ -15772,6 +15995,7 @@ export class CalendarCardProEditor extends LitElement {
       valueField: field,
       data: TodoList.listFormData(entry),
       fallback,
+      ...(follows !== undefined && { follows }),
       stored,
       destination: String(key),
       anchor: field.id,

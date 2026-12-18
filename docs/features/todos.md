@@ -157,14 +157,14 @@ profiles:
         text_scale: 0.9
 ```
 
-| Option                    | Type   | Default               | Description                                                                                       |
-| ------------------------- | ------ | --------------------- | ------------------------------------------------------------------------------------------------- |
-| `todo_lists → color`      | string | the profile's `color` | The list's own color for its circles, dot and name; unset, its profile's, else one from a palette |
-| `todo_lists → text_scale` | number | `1`                   | How large its to-dos draw on calendar days, as a multiple of the card's sizes                     |
+| Option                    | Type   | Default               | Description                                                                   |
+| ------------------------- | ------ | --------------------- | ----------------------------------------------------------------------------- |
+| `todo_lists → color`      | string | the profile's `color` | The list's own color for its circles, dot and name; unset, its profile's      |
+| `todo_lists → text_scale` | number | `1`                   | How large its to-dos draw on calendar days, as a multiple of the card's sizes |
 
 - **Color:** the profile's `color`, where the list sets none, so Anna's events and to-dos match. A
-  calendar's own `color` is that calendar's alone, and a profile with no color leaves the list one
-  from the palette.
+  calendar's own `color` is that calendar's alone, and a profile written without a color draws an
+  [Automatic one](/features/people#name-color-avatar).
 - **Avatar:** the profile's, before the list's own label; see
   [Showing Whose List It Is](#showing-whose-list-it-is).
 - **Lane:** the profile's [lane](#in-a-profiles-lane), so the to-dos stand among its events.

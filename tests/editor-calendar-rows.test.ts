@@ -657,8 +657,9 @@ describe('Add', () => {
     expect(stored(editor)).toEqual([
       ...home([ANNA, { entity: BEN, label: 'B' }, BEN]),
       // A blank name takes the pick's: written unset, so it follows the calendar's own. Automatic
-      // writes the swatch farthest from the card's only color, its default accent (DESIGN A21).
-      { id: 'leo', color: 'var(--pink-color)', calendars: [LEO] },
+      // writes what the card gives it (DESIGN A22): the home profile draws the card's accent, so
+      // the swatch farthest from it outside the lists' palette.
+      { id: 'leo', color: 'var(--red-color)', calendars: [LEO] },
     ]);
     expect(editor.shadowRoot!.querySelector('.page')?.getAttribute('data-page')).toBe(
       'profile:leo',

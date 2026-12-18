@@ -268,8 +268,17 @@ describe('what a value means', () => {
     expect(Colors.describeColor('var(--primary-color, #03a9f4)', s.plain, 'en')).toBe(
       "Home Assistant's primary color",
     );
-    expect(Colors.describeColor('#e91e63', s.plain, 'en')).toBe('#e91e63');
-    expect(Colors.choiceOf('#e91e63', s.plain)).toEqual({ kind: 'custom' });
+    // A hex a swatch draws reads, and is chosen, as that swatch (DESIGN A28); any other as written.
+    expect(Colors.describeColor('#e91e63', s.plain, 'en')).toBe('Pink');
+    expect(Colors.choiceOf('#E91E63', s.plain)).toEqual({ kind: 'swatch', token: 'pink' });
+    expect(Colors.choiceOf('#e91e64', s.plain)).toEqual({ kind: 'custom' });
+    expect(Colors.describeColor('#e91e64', s.plain, 'en')).toBe('#e91e64');
+    expect(Colors.swatchOf('#4caf50')).toBe('green');
+    expect(Colors.swatchOf('rgb(76, 175, 80)')).toBeUndefined();
+    expect(Colors.swatchOf('#E91E63FF')).toBe('pink');
+    expect(Colors.swatchOf('#e91e6380')).toBeUndefined();
+    expect(Colors.hexOf('var(--pink-color)')).toBe('#e91e63');
+    expect(Colors.hexOf('{{ x }}')).toBeUndefined();
   });
 
   it('accepts the card’s own words only where the card honors them', () => {
@@ -811,9 +820,14 @@ describe('what each owner’s control writes', () => {
       'checked',
       true,
     );
+    // Its profile's own color, the card's accent as the first without one (DESIGN A22), followed
+    // by name (A28).
+    expect(at.querySelector('[data-color-row="follow-card"] .color-row-label')?.textContent).toBe(
+      'Same as Anna',
+    );
     expect(
       at.querySelector('[data-color-row="follow-card"] .display-description')?.textContent,
-    ).toBe("The card's Accent Color, #123456");
+    ).toBe('#123456');
 
     await pick(editor, at, '[data-swatch="pink"]');
     at = await draw();

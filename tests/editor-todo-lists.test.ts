@@ -520,10 +520,10 @@ describe('a list’s page', () => {
       'todo_list:show_in_calendar',
     ]);
     expect(control(editor, 'edit-owner')).not.toBeNull();
-    // The color the card picks, named until one is chosen.
+    // Until one is chosen, its profile's, followed by name (DESIGN A28).
     expect(
       editor.shadowRoot!.querySelector('[data-field="todo_list:color"]')?.textContent,
-    ).toContain('Automatic · Purple');
+    ).toContain('Same as Chores');
     expect(
       editor.shadowRoot!.querySelector('[data-todo-facts]')?.textContent?.replace(/\s+/g, ' '),
     ).toContain(

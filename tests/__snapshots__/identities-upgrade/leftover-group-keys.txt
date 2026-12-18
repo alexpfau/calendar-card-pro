@@ -24,7 +24,7 @@
     {
       "id": "profile:family",
       "label": "Family",
-      "color": "var(--primary-color, #03a9f4)"
+      "color": "var(--orange-color)"
     }
   ],
   "filter": [
@@ -96,7 +96,7 @@
     },
     {
       "entity": "calendar.family",
-      "accent": "var(--primary-color, #03a9f4)",
+      "accent": "var(--orange-color)",
       "marks": [],
       "avatar": null,
       "lane": "profile:family",

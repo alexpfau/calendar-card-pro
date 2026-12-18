@@ -1833,7 +1833,12 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
     raw = rest;
   }
   const migration = Migrate.migrate(raw);
-  const flat = Profiles.flattenProfiles(migration.config.profiles, toValidRowHeight);
+  const flat = Profiles.flattenProfiles(
+    migration.config.profiles,
+    migration.config.accent_color,
+    toValidRowHeight,
+    migration.config.duplicate_accent_color,
+  );
   return {
     config: { ...migration.config, entities: flat.entities, todo_lists: flat.todo_lists },
     profiles: flat.projection,

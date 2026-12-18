@@ -31,9 +31,9 @@ import * as PersonPictures from '../utils/person-pictures';
 export { type AvatarProfile, resolveAvatar } from './avatar-shape';
 
 /**
- * A profile's color as its avatar draws it: as written, a template or `home-assistant` resolved,
- * the latter to Home Assistant's color for its first calendar as its chip reads it; unset, none,
- * which draws the neutral gray disc.
+ * A profile's color as its avatar draws it: as the card reads it, its Automatic color where it
+ * writes none (`config/profiles.ts` › `profileColors`), a template or `home-assistant` resolved,
+ * the latter to Home Assistant's color for its first calendar as its chip reads it.
  *
  * @param profile - The profile
  * @param config - The card's configuration

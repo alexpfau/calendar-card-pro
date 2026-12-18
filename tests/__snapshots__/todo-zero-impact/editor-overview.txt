@@ -7,7 +7,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -173,7 +173,7 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -776,7 +776,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -948,7 +948,7 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -1551,7 +1551,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -1723,7 +1723,7 @@ dom 3: todo_lists: [{ name }]
                   <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
                     #text "\n                "
                     #comment "?lit$#$"
-                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                       #comment "?lit$#$"
                       <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">

@@ -1117,18 +1117,23 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 - **Custom…** takes any color the card can draw: a hex value such as `#e91e63`, a CSS color name,
   or a theme variable such as `var(--primary-color)`. Text the card cannot draw is flagged and
   not written; the color in use stays until the text is a color.
-- **Own Color** on a calendar reads **Same as Its Profile** until you choose one: the calendar
-  draws in its profile's color, else the card's accent. **Follow Home Assistant** there uses the
+- **Own Color** on a calendar or a list reads **Same as Anna**, with its profile's name, until you
+  choose one: it draws in its profile's color. **Follow Home Assistant** on a calendar uses the
   color Home Assistant holds for that calendar, under Settings › Devices & Services › Entities,
   and names it; a calendar Home Assistant holds no color for falls back to the card.
 - **A named swatch** writes Home Assistant's theme variable for that color, such as
-  `var(--pink-color)`, so the color follows the theme.
+  `var(--pink-color)`, so the color follows the theme. A hex value equal to a swatch's color, such
+  as `#e91e63`, is shown as that swatch.
+- **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
+  the color you pick is written as a hex value. A color written in YAML that no swatch is shows
+  there, chosen.
 - **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
   already draws, those it takes from Home Assistant included, leaving out the grays and the palest
   yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in
-  it; a list Add moves here keeps a color of its own. On the profile's page the choices are
-  **None**, which leaves its chip and avatar neutral gray, or a named swatch.
+  it; a list Add moves here keeps a color of its own. On the profile's page, **Automatic** names
+  the color a profile written without one draws, such as **Automatic · Teal**, and choosing it
+  removes the profile's `color`. There is no choice without a color: every profile has one.
 
 **→ [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant)**
 — what Follow Home Assistant reads.
@@ -1512,7 +1517,7 @@ another home:
 | A calendar's **Show in Calendar Filter** and **Hidden by Default** | **Calendar Filter & Lane** on the profile's page                                                                     |
 | A calendar's or a list's **Who Sees It** conditions                | **Who Sees It** on the profile's page; a calendar keeps **Private**                                                  |
 | A calendar's **Lane**                                              | The profile's **Lane**                                                                                               |
-| A calendar's **Accent Color** and **Event Color**                  | **Own Color**, unset **Same as Its Profile**, and **Event Title Color**                                              |
+| A calendar's **Accent Color** and **Event Color**                  | **Own Color**, unset **Same as** its profile, and **Event Title Color**                                              |
 
 To put a calendar or a list under another profile, use [Move & Copy](#move-copy). How the card
 reads a configuration written for the old blocks is on

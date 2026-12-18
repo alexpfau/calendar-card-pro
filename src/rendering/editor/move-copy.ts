@@ -774,9 +774,12 @@ export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
     const head = Profiles.headOf(tree.config, owner);
     const changes = LOOKS.filter((look) => {
       if (look === 'color') {
-        // A color of its own stays with it, whatever its profile's.
+        // A color of its own stays with it, whatever its profile's, Automatic included (A22).
         const own = block[OWN_COLOR[item.kind]];
-        return own === undefined && !same(head.color, landedHead.color);
+        return (
+          own === undefined &&
+          !same(Profiles.colorOf(tree.config, owner), Profiles.colorOf(after.config, landed))
+        );
       }
       // Under another profile it answers to that profile's chip, even where both chips are alike.
       if (look === 'chip') return !same(chipOf(owner, head), chipOf(landed, landedHead));

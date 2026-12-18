@@ -76,7 +76,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -1011,7 +1011,7 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               #comment ""
               #text "\n    "
-              <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
+              <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
                 #text "\n      "
                 #comment "?lit$#$"
                 <span class="grid-banner-title">
@@ -1062,7 +1062,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 4; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-17-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
+              <div class=" event month-line event-interactive " style="grid-column: 3; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-17-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-17">
                 #text "\n      "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1122,7 +1122,7 @@ todos: policy and lock: dom 1, activity 1
               #comment ""
               #comment ""
               #text "\n    "
-              <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 4; --calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4);" id="month-item-2026-06-18-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
+              <div class=" event month-line event-interactive " style="grid-column: 4; grid-row: 4; --calendar-card-event-accent-bar-color: var(--red-color);" id="month-item-2026-06-18-2" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n      "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -1666,7 +1666,7 @@ todos: policy and lock: dom 1, activity 1
                     #text "\n            "
                   #comment ""
                   #comment ""
-                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--primary-color, #03a9f4);" data-calendar="profile:ben">
+                  <label class="legend-menu-row" style="--calendar-card-legend-color: var(--red-color);" data-calendar="profile:ben">
                     #text "\n              "
                     <input type="checkbox" class="legend-menu-check">
                       @checked true
@@ -2287,7 +2287,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2553,7 +2553,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2626,7 +2626,7 @@ todos: policy and lock: dom 1, activity 1
               #text "\n      "
               #comment "?lit$#$"
               #text "\n      "
-              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
@@ -2819,7 +2819,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n            "
               #text "\n          "
               #text "\n      "
-              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+              <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--red-color); background-color: ;">
                 #text "\n        "
                 #comment "?lit$#$"
                 <span class="event-accent-bar">
