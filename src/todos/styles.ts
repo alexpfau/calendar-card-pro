@@ -3788,7 +3788,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        reaches out by logical insets, so it turns with the text however the direction is set; the
        button's own is cleared. Its colors are the card's own formula for an event's washes
        (OWN-COLOR WASHES), from the color the card writes on the cell. A search ring keeps the
-       cell's ::after to itself, and the button its wash while the ring shows. */
+       cell's ::after to itself, and the button its wash while the ring shows. Only what paints is
+       rounded: the button's ::before, here only the hit area, keeps the cell's corners, so a press
+       in a corner between two touching events still finds the event. */
     @supports selector(:has(*)) {
       .todo-days .day-table td.event-tappable:not(.todo-cell):not(.search-ring) {
         --todo-day-event-ink: color-mix(
@@ -3819,6 +3821,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         td.event-tappable:not(.todo-cell):not(.search-ring)
         > .event-button::before {
         background-color: transparent;
+        border-radius: inherit;
       }
 
       @media (hover: hover) {

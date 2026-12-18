@@ -543,7 +543,12 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
       [HAS, 'transition-timing-function: linear'],
     ]);
-    expect(of(`${CELL} > .event-button::before`)).toEqual([[HAS, 'background-color: transparent']]);
+    // Here the button's ::before is only the hit area: it keeps the cell's corners, so a press in a
+    // corner between two touching events still finds the event; only what paints is rounded.
+    expect(of(`${CELL} > .event-button::before`)).toEqual([
+      [HAS, 'background-color: transparent'],
+      [HAS, 'border-radius: inherit'],
+    ]);
     expect(of(`${CELL}:has(> .event-button:hover)::after`)).toEqual([
       [
         `${HAS} @media (hover: hover)`,
