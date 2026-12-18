@@ -272,6 +272,32 @@ describe('a row several profiles hold', () => {
     expect(avatars.every((each) => each.getAttribute('role') === 'img')).toBe(true);
   });
 
+  it('draws a profile by its calendar that shows its avatar, past one that hides it', async () => {
+    const zoo = [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }];
+    const { root } = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        filter_duplicates: true,
+        profiles: [
+          {
+            id: 'anna',
+            name: 'Anna',
+            person: 'person.anna',
+            calendars: [{ entity: 'calendar.anna', show_avatar: false }, 'calendar.anna_work'],
+          },
+          { id: 'ben', name: 'Ben Work', calendars: ['calendar.ben'] },
+        ],
+      },
+      {},
+      { 'calendar.anna': zoo, 'calendar.anna_work': zoo, 'calendar.ben': zoo },
+    );
+    const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
+    expect(
+      [...stack!.querySelectorAll('.ccp-avatar')].map((each) => each.getAttribute('aria-label')),
+    ).toEqual(['Anna', 'Ben Work']);
+  });
+
   it('stacks them on a Month line and in Grid too', async () => {
     const payload = {
       'calendar.anna': [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }],

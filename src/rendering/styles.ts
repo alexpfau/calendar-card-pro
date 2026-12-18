@@ -7764,20 +7764,23 @@ export const cardStyles = css`
   }
 
   /* While the lanes scroll, the notice keeps beside the dates rather than sliding under them with
-     the lanes, and no wider than what the events area shows beside them, short of the 24px fade
-     at its edge (data-lanes-beyond below), so a long text wraps there. The card writes where the
-     dates end and how wide the area is (_pinLaneNotice). */
+     the lanes, and no wider than what the events area shows beside them, short of the fade at its
+     edge (data-lanes-beyond below), so a long text wraps there, and clear of the fade beside the
+     dates once lanes lie under them. The card writes where the dates end and how wide the area is
+     (_pinLaneNotice). */
   .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
     position: sticky;
     inset-inline-start: calc(
-      var(--calendar-card-lane-date-end, 0px) + var(--calendar-card-lane-gap)
+      var(--calendar-card-lane-date-end, 0px) +
+        max(var(--calendar-card-lane-gap), var(--calendar-card-lane-notice-fade, 0px))
     );
     width: max-content;
     max-width: calc(
-      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - var(
-          --calendar-card-lane-gap
+      var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - max(
+          var(--calendar-card-lane-gap),
+          var(--calendar-card-lane-notice-fade, 0px)
         ) -
-        24px
+        48px
     );
   }
 
@@ -7931,12 +7934,14 @@ export const cardStyles = css`
 
   /* The area's first 8px, where nothing starts (the band, the dates and the days' rules all begin
      past it), is cut while the lanes scroll, so a day's rule scrolled under the dates never shows
-     before the band's rounded start. Where lanes lie past either edge the area fades there (A26):
-     at its end while more lie past it (data-lanes-beyond), and just past the dates while some lie
-     scrolled under them (data-lanes-before), from where the dates end (--calendar-card-lane-fade-start,
-     which the card writes on the area). Each edge's ink stays opaque until its mark is set. */
+     before the band's rounded start. The area fades at its end while more lanes lie past it
+     (data-lanes-beyond), and past the dates while some lie under them (data-lanes-before). */
   ha-card.lanes-scroll .content-container {
-    --calendar-card-lane-fade: 48px;
+    /* At most a third of what the dates leave, so both ramps fit a narrow card. */
+    --calendar-card-lane-fade: min(
+      48px,
+      calc((100% - var(--calendar-card-lane-fade-start, 8px)) / 3)
+    );
     --calendar-card-lane-mask-way: to right;
     --calendar-card-lane-fade-before: #000;
     --calendar-card-lane-fade-beyond: #000;
@@ -7968,6 +7973,7 @@ export const cardStyles = css`
 
   ha-card.lanes-scroll .content-container[data-lanes-before] {
     --calendar-card-lane-fade-before: transparent;
+    --calendar-card-lane-notice-fade: 48px;
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {

@@ -426,6 +426,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-todo-day=${day.key}
         data-todo-focus="grid"
         data-key=${first.todo.row.key}
+        data-gives-way=${givesWay(session, first.todo, input.showLabels) ? '' : nothing}
         @pointerdown=${ringDown}
         @pointermove=${ringHover}
         @pointerleave=${ringHover}

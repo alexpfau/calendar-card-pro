@@ -502,6 +502,11 @@ describe('a merged duplicate’s avatars', () => {
     expect(more.classList.contains('ccp-avatar-neutral')).toBe(true);
     // Two characters, which a small circle would cut to its "+".
     expect(more.textContent).toBe('+2');
+    // A real space between each two, so a banner named by its text reads the names apart.
+    const spaces = [...stack.childNodes].filter(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent === ' ',
+    );
+    expect(spaces).toHaveLength(3);
   });
 
   it('overlaps by the stylesheet, with nothing between the avatars', () => {

@@ -12,7 +12,7 @@
  * - One or two letters: drawn as written, upper case. Longer text draws its initials.
  */
 
-import { type TemplateResult, html, nothing } from 'lit';
+import { type TemplateResult, html } from 'lit';
 
 import { resolveAvatar } from './avatar-shape';
 import { renderPicture } from './picture';
@@ -180,7 +180,13 @@ export function drawAvatarRun(
           },
         )
       : undefined;
-  return html`<span class="ccp-avatar-stack" data-count=${shown.length + (more ? 1 : 0)}
-    >${shown.map((each) => drawAvatar(each, { ...options, label: each.name }))}${more ?? nothing}</span
+  const drawn = [
+    ...shown.map((each) => drawAvatar(each, { ...options, label: each.name })),
+    ...(more ? [more] : []),
+  ];
+  // A real space between the avatars, which the stack's flex layout draws nothing for, keeps their
+  // names apart where a banner is named by its text: "Anna Ben", never "AnnaBen".
+  return html`<span class="ccp-avatar-stack" data-count=${drawn.length}
+    >${drawn.map((each, at) => (at === 0 ? each : html` ${each}`))}</span
   >`;
 }

@@ -157,8 +157,13 @@ function blocks(card: StoryCard): Block[] {
           day: columns[index],
           title: text(element.querySelector('.event-title')) ?? '',
           accent: styleValue(element, '--calendar-card-event-accent-bar-color'),
-          // A profile's avatar, read by its name, as a picture label by its words (backlog 821).
-          faces: [...element.querySelectorAll('.summary > .ccp-avatar, .summary .label-image')].map(
+          // A profile's avatar, read by its name, as a picture label by its words (backlog 821);
+          // a merged row's overlap in one stack (A32).
+          faces: [
+            ...element.querySelectorAll(
+              '.summary > .ccp-avatar, .summary > .ccp-avatar-stack > .ccp-avatar, .summary .label-image',
+            ),
+          ].map(
             (face) => face.getAttribute(face.matches('.ccp-avatar') ? 'aria-label' : 'alt') ?? '',
           ),
           progress: styleValue(element.querySelector('.progress-bar-filled'), 'width'),
