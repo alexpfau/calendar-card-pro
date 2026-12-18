@@ -2,6 +2,124 @@
 title: Release Notes
 ---
 
+# Calendar Card Pro v7.1.0
+
+**v7.1 finishes what v7.0's to-do lists started, and answers a run of your requests.** In the To-dos view a to-do now opens for editing where it is, each list can be sorted, the sidebar takes the width you drag it to, and a list with nothing on it can stay out of sight until it has. Around the card, a calendar's colors can follow a template, its label can stay out of a layout that needs the room, a birthday calendar you cannot edit can still give ages, a second calendar's date can sit beside each date, and Grid shows the time in a pill beside its hours.
+
+Every card gets the quieter half with nothing to turn on: events light up in their calendar's color and to-dos in their list's, the popovers' buttons match, a slow calendar says it is still loading rather than leaving the card blank, hover boxes fit the lines around them, and fixes reach right-to-left cards, the keyboard and lanes. The card now speaks Arabic and Basque, and the visual editor Spanish and Basque. No option is renamed and no YAML needs changing; what looks or behaves differently on a card you already have is listed under ⚠️ Changes to Existing Cards.
+
+## 🎉 New Features
+
+### ☑️ To-dos
+
+- **Edit a To-do Where It Is** - In the To-dos view, a press on a to-do opens its row for editing, as you add one: the title, the notes and the date, with the cursor where you pressed. Leaving the row saves, Escape throws the change away, and the row's **ⓘ** opens the details with your change still unsaved, where Save or Cancel decides. Completed to-dos, read-only lists and a locked card still open the details, and the sidebar and calendar days are unchanged. See [Editing in Place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place)
+- **Sort Each List** - A list's page has a **Sort by** button: **Due date**, the order it had, **Alphabetical**, or **Custom order** where the list can be reordered, which lets you drag dated to-dos as well as undated ones and saves that order in Home Assistant. The card remembers the choice per list on each browser, and `default_sort` under `todos:` sets where every list starts. See [Sorting a List](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list)
+- **A Sidebar as Wide as You Need** - Drag the edge of the sidebar, or of the To-dos view's list rail, with a mouse, or hold it with a finger and drag, to give long names room, or focus the edge and use the arrow keys. The width stays on that browser and never changes the YAML; a double-click on the edge, Enter, or the toolbar's Reset brings back the default. `sidebar_width` under `todos:` sets a starting width from 180 to 440 px. See [Sidebar Width](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width)
+- **Hide a List While It Has Nothing Open** - `hide_when_empty: true` on a list takes it off the card while it has no open to-dos, so a groceries list takes no room until there is something on it. It stays in the **+** form's list picker, the calendar filter and Completed, so its first to-do can still be added from the card, which a `visibility` condition did not allow. A list that is loading or failed to load is never treated as empty. In the editor it is **Hide When Empty**, under **Where It Appears** on the list's page. See [Hiding an Empty List](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) (Thanks @micium, #1365)
+- **A Compact To-dos View** - A card with lists and no toolbar no longer draws a **+** above All, so a tile of lists has no empty bar at its top, and `all_min_rows` under `todos:` sets how many to-dos each list shows under All before **+N more**, from 1 to 10, for a short "next tasks" tile. See [To-dos Per List in All](https://calendar-card-pro.alexpfau.com/features/todos#to-dos-per-list-in-all) (Thanks @Bastian007, #1352)
+- **More in View** - The list cards under All show a to-do's notes in up to two lines, Today's sections sit side by side from about 960 px of room beside the rail rather than 1,150 px, and the sidebar's bottom edge fades while more rows sit below it. See [Notes Under the Title](https://calendar-card-pro.alexpfau.com/features/todos#notes-under-the-title) and [Today in Sections](https://calendar-card-pro.alexpfau.com/features/todos#today-in-sections)
+- **An Early To-do Takes Its Line in Month** - On a full day of the wide Month, an open to-do due before the day's first timed event now takes the first timed line where it fits on one, and the last event moves into **+N more**, so a 7:00 to-do shows on the day as it does in the Day Panel. See [Bars & Lines](https://calendar-card-pro.alexpfau.com/features/month-view#bars-lines)
+- **Each List in Its Own Color** - A list's **ⓘ**, its **+N more** and the date and time pills of its add and edit rows take the list's color rather than Home Assistant's blue, and an overdue date takes the overdue color.
+
+### 🎨 Calendars & Their Labels
+
+- **Calendar Colors That Change With Your Home** - A calendar's `accent_color` and `label_icon_color` take a Home Assistant template, so a bin calendar's icon can turn red on pickup day or a calendar's accent can change after sunset. The colors repaint on their own, without reloading any events, and a linked to-do list follows them unless it sets colors of its own. In the visual editor, paste the template into the color's **Custom** field. See [Dynamic Calendar Colors](https://calendar-card-pro.alexpfau.com/features/title-templates#dynamic-calendar-colors) (Thanks @dhc25, #311)
+- **Labels in Some Layouts Only** - `show_labels: false` hides the calendars' and lists' labels beside events and to-dos, on the whole card or in one layout's block, so List can keep each person's face while Month gives its titles the room. The calendar keeps its name in the filter, search and Event Details, and for screen readers. In the editor it is the **Calendar Labels** chip in Visible Event Parts. See [Hiding Calendar Labels](https://calendar-card-pro.alexpfau.com/features/event-content#hiding-calendar-labels) (Thanks @pod-la, #1261)
+- **Ages From Birthday Calendars You Cannot Edit** - `show_age` counted an age only from a `YEAR=` marker in the event's description, which a subscribed calendar does not let you add. A calendar's `year_pattern` now reads the birth year in the provider's own format, from the description or, with `year_field: title`, from the title, for subscriptions such as mailbox.org's or Nextcloud's. In the editor it is **Year Pattern** under Ages & Anniversaries on the calendar's page. See [Reading Birth Years From a Read-Only Calendar](https://calendar-card-pro.alexpfau.com/features/event-content#reading-birth-years-from-a-read-only-calendar) (Thanks @magicdude4eva, #1275)
+
+### 🗓️ The Time & the Date
+
+- **Grid Shows What Time It Is** - Grid's now line was a thin line across today. Now a pill beside the hour labels reads the current time, `14:50` or `2:50`, and a line runs from it at that height, faint across every day shown and solid across today, so the time and how far through the day you are read from across the room. The days stay where they were; only where the card's padding is too narrow does the hour column widen for the pill. It takes the green List and Columns write "Now" in, and `now_color`, or `time_grid → now_color` for Grid alone, still sets your own. See [The Now Line](https://calendar-card-pro.alexpfau.com/features/grid-view#the-now-line)
+- **A Second Calendar's Date Beside Each Date** - For a household that keeps the Hebrew date for Shabbat and holidays, the Hijri date for Ramadan, or the lunar date for family festivals, `secondary_calendar` draws each date a second time, small and gray: `hebrew`, `islamic-umalqura`, `islamic-civil`, `persian`, `chinese` or `dangi`. List writes it beside the day number, `13 · ג׳` on a Hebrew card, without adding a line, Columns and Grid in each day's header, and a wide Month in each day's corner where it fits; the Day List and the Day Panel give the full date under their title. Your browser writes it in the card's language, and it is the daytime date, so it does not move on at sunset. In the editor it is **Second Calendar**, under Format & Language. See [A Second Calendar](https://calendar-card-pro.alexpfau.com/features/layout-appearance#a-second-calendar) (Thanks @mbrevda, #155)
+
+### 🖱️ Pointing & Pressing
+
+- **Everything Lights Up in Its Own Color** - Under the pointer and a press, an event lights up in its calendar's color and a to-do in its list's, rather than in the card's accent, and so do the calendar filter menu's rows and search results. Overdue counts answer in the overdue color, the card's own controls keep the accent, and a narrow Month's days answer with a faint gray tile. In the To-dos view, the tile or list you are on is shaded in its own color with its name in bold, rather than framed by a thin line.
+- **Dialog Buttons That Match** - The buttons in the event and to-do popovers are now the larger pills the To-dos view's add row uses. Add, Save and a question's answers stay filled, Cancel is its words alone, and Delete, which only asks first, is plain text. The Delete that answers its question, and the confirm of Clear Completed, are a solid red pill with white text.
+- **Turn Off the Hover Highlight & the Press Animations** - `hover_highlight: false` and `press_animation: false` turn either off, on every device and in everything the card opens, for a calmer dashboard, or a touch laptop or wall panel where a tap can leave its shading behind. A tap still does everything it did, the keyboard's focus ring always shows, and a hold still shows its circle once it has taken. In the editor they are on **Taps & Refresh** › Taps. See [Hover & Press Feedback](https://calendar-card-pro.alexpfau.com/features/actions#hover-press-feedback) (Thanks @Bossett, #1347)
+
+### 🌍 Languages
+
+- **Arabic** - The card speaks Arabic, right to left, with Arabic relative times and the Arabic comma between a date's parts. The visual editor stays in English for Arabic. (Thanks @moamen-ui, #1343)
+- **Basque, & the Editor in Spanish** - The card and its to-do lists speak Basque, the card's 41st language, and the visual editor now speaks Spanish and Basque, 15 languages in all. (Thanks @jokinzengotita, #1374)
+- **12-Hour Times in Your Language's Words** - On a 12-hour clock, a language with its own words for AM and PM now writes them, on whichever side of the time they go: `9:05 م` in Arabic, `9:05 em` in Swedish, `du. 9:05` in Hungarian, `ÖS 9:05` in Turkish. Your browser supplies the words, so a browser without them for a language keeps AM and PM. See [Time & Location Information](https://calendar-card-pro.alexpfau.com/features/event-content#time-location-information)
+
+### ✨ Smaller Changes
+
+- **A Card Saved by a Newer Version Says So** - A card whose YAML a later Calendar Card Pro saved in a format this one cannot read now shows a notice to update the card, rather than drawing empty or broken, so going back to v7.1 from a later release says what happened instead of leaving a blank card.
+
+## ⚠️ Changes to Existing Cards
+
+- **A Press on a To-do in the To-dos View Edits It** - It opened the to-do's details; its row's **ⓘ** opens them now. See [Editing in Place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place)
+- **Hovers & Presses Take Each Thing's Color** - Events take their calendar's color and to-dos their list's, where both took the card's accent, and the popovers' buttons are pills. `hover_highlight: false` turns the shading off. See [Hover & Press Feedback](https://calendar-card-pro.alexpfau.com/features/actions#hover-press-feedback)
+- **Grid's Now Line Is a Pill & a Line** - It may widen the hour column where the card's padding is too narrow for the pill. See [The Now Line](https://calendar-card-pro.alexpfau.com/features/grid-view#the-now-line)
+- **The To-dos View Shows More** - Notes show on the list cards under All, which `show_notes: false` under `todos:` keeps in the details, and Today's sections sit side by side from about 960 px.
+- **No + Above All Without a Toolbar** - On a card with calendars too, that **+** also added events; add them with the toolbar shown, or from a pressed day with `day_tap_action: add-event`. See [The To-dos View](https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view)
+- **An Early To-do Can Move an Event Into "+N More"** - On a full day of the wide Month, a to-do due before the first timed event takes its line, and the last event moves into **+N more**.
+- **To-dos Due at 23:59:59 Read as Date-Only** - On a list that can store dates without times, a to-do due at exactly 23:59:59 local time now shows its date without a time and sits in Grid's all-day band.
+- **Arabic & Basque Follow Your Profile** - A card that follows a Home Assistant profile set to Arabic or Basque now draws in it, where it drew English, and the editor now opens in Spanish or Basque for those profiles. `language: en` keeps the card in English. See [Language](https://calendar-card-pro.alexpfau.com/features/event-content#language)
+- **Your Language's Words for AM & PM** - On a 12-hour clock, Czech, Finnish, Greek, Hungarian, Icelandic, Latvian, Lithuanian, Norwegian Nynorsk, Slovenian, Swedish, Turkish, Ukrainian and Vietnamese now write their own words in place of AM and PM. Grid's hour labels are unchanged.
+- **Named Groups From the Betas Are Not in v7.1.0** - The v7.1 betas let calendars share a `group:` name and show and hide together in the calendar filter. v7.1.0 leaves that out: a card that sets `group:` still loads, ignores it and shows one row or chip per calendar, and the visual editor keeps the key when it saves. Grouping calendars is planned as part of profiles (#1410).
+
+## 🐛 Bug Fixes
+
+### Calendars & Loading
+
+- **A Slow Calendar Left the Card Blank** - Where the calendars that had answered had nothing to show yet, the card waited on the slowest one, which a remote calendar in Home Assistant can take half a minute to answer after idling, and at the 30-second deadline drew only "Couldn't load", though the others had answered. After 2 seconds a quiet line now names the calendars still loading, such as "Still loading: Ben", and drops each as it answers, and at the deadline the days of the calendars that answered are drawn beside the notice. See [Loading & Refreshing](https://calendar-card-pro.alexpfau.com/features/performance#loading-refreshing)
+
+### To-dos
+
+- **Date-Only Tasks Hid Behind "+N More" in Grid** - Some integrations, Donetick among them, send a to-do without a time as due at 23:59:59, so Grid counted it under "+N more" even where its all-day band had room. On a list that can store dates, such a to-do now takes its place in the band. (Thanks @Islane84, #1402)
+- **A List That Failed to Load Vanished From Today** - When a to-do list could not be loaded, Today left it out without a word, as though it had nothing due. Today now says "Couldn't load" with the list's name, in the sidebar and the To-dos view alike, and the rail leaves that list's count blank rather than showing 0.
+- **The ⓘ Hid While Its Details Were Open** - A to-do's **ⓘ** showed only under the pointer, so it vanished as soon as its details opened. It now stays until they close.
+- **White, Black & Gray Lists Were Hard to See** - A to-do list in white on a light theme, or in black or navy on a dark one, showed a dot that vanished into the card and a name that could be hard to read. Its dot now has a rim and its name a readable shade, and in high-contrast modes such as Windows' a list's dot no longer disappears.
+- **A Full Stop After "Has Passed"** - "9:00 has passed." was the one line on a to-do's row that ended in a full stop. It now ends on the time, in English and the 20 other languages that wrote one. <!-- pending #1446: drop this bullet if #1446 does not merge -->
+
+### Hover & Press
+
+- **A To-do's Hover Cut Through Its Ring** - In List with lanes, a to-do's hover started through the middle of its check ring and ended in a pill-shaped cap; in List without lanes, it started at the events' edge, through the ring, and an event's hover started at its accent bar. Each now starts before the ring with the corners an event's hover has, and on a day with to-dos an event's hover starts at the same edge, its accent bar inside. <!-- pending #1446: the List-without-lanes half is #1446 (backlog item 864); keep only the lanes half (backlog item 828, #1392) if #1446 does not merge -->
+- **A Day's Hover Ignored the Lines Around It** - A day you can press, with `day_tap_action`, washed in a hard rectangle the size of its cell: in List with lanes it ran past the lanes' band and started above the first day's events, Columns' and Grid's headers squared it against nothing around them, and Month's Day List washed into the row below. Where List's lanes scroll sideways, it drew nothing at all. It now fits the lines the card already draws, in every layout, and nothing moves for it.
+- **Checking Off a To-do Flashed the Whole Line** - In Month and Grid, a press on a to-do's checkbox could shade the whole line, as though it opened the to-do, while the click checked it off. The press now shades the checkbox alone.
+- **A Tapped Search Result Stayed Shaded** - On a touch screen, a past result in the search panel could keep its hover shading after a tap.
+- **No Hold Circle Over the Full-Size Card** - A hold on the card opened full size took, but the circle that shows it had taken was drawn under the full-size view. And with `accent_color: home-assistant`, a hold's circle had no fill. Both now show.
+
+### Right to Left & Other Scripts
+
+- **A List's Label Moved to the Far End** - On a right-to-left card, a to-do whose title reads left to right drew its list's label at the far end of the title. It now stays at the start, as an event's label does.
+- **To-do Times Read Backwards** - On a Hebrew card with a 12-hour clock, a to-do's "9:00 AM" read "AM 9:00", and in the search panel a time after a Hebrew day could read "AM - 11:00 AM 10:00". Both now stay whole, as an event's time does.
+- **"+N More" Backwards in the Hebrew Sidebar** - In Hebrew, the "+N more" under a list in the to-do sidebar put the plus sign on the wrong side of the number.
+- **Wide Month Labels on the Wrong Side** - On a wide Month, a bar whose title reads the other way from the card, such as a Hebrew title on an English card, could put its calendar's label on the other side from the lines around it. Bars now keep the label at the start, where lines do.
+- **A Latin Comma in Japanese, Chinese & Thai To-dos** - A to-do line joined its parts with ", " in every language, as in "期限切れ, 11日(金)". It now uses the language's own separator, as an event's time does: "、" in Japanese, "，" in Chinese, a space in Thai.
+
+### Keyboard
+
+- **Tab Skipped Every Card With To-do Lists** - Unless it had a tap action of its own, a card with to-do lists could not be entered with the Tab key in any browser: its toolbar, its events and its to-dos were all passed over. Tab now reaches each of them.
+- **Safari Couldn't Scroll a Card by Keyboard** - In Safari, a List, Columns or Grid card with a fixed or maximum height, whose events open nothing when pressed, could not be reached or scrolled with the keyboard. Its events area now takes a Tab stop where it scrolls, and the arrow keys and Page Down scroll it.
+
+### Lanes
+
+- **Countdowns Wrapped Into a Block of Their Own** - In List with lanes, a countdown such as "in 2 days" wrapped into a block of its own with no dot. It now follows the time after a dot, as in Columns, with the progress bar on the row.
+- **A Gap Under List's Lane Header** - The lines between lanes started exactly at the header's rule, so at some zoom levels, Safari's pinch zoom among them, paper showed between the two. They now meet.
+
+### The Popover & the Editor
+
+- **Quick Setup's Apply Could Keep a Preview** - When an earlier preview was restored while Quick Setup was open, Apply could say the setup was applied while the dashboard kept that preview. Apply now always writes the result.
+
+## Related Issues
+
+- [#1261](https://github.com/alexpfau/calendar-card-pro/issues/1261) - Show or hide calendar labels per layout by @pod-la, answered by `show_labels`
+- [#1275](https://github.com/alexpfau/calendar-card-pro/issues/1275) - Birthday ages from read-only calendars by @magicdude4eva, answered by `year_pattern` and `year_field`
+- [#311](https://github.com/alexpfau/calendar-card-pro/issues/311) - Template display-time options beyond the card title by @dhc25, answered by templates in a calendar's `accent_color` and `label_icon_color`
+- [#1347](https://github.com/alexpfau/calendar-card-pro/issues/1347) - Options to turn off the hover highlight and the press animations by @Bossett, answered by `hover_highlight` and `press_animation`
+- [#1352](https://github.com/alexpfau/calendar-card-pro/issues/1352) - A compact To-dos view by @Bastian007, answered by the To-dos view without a **+** above All and `all_min_rows`
+- [#155](https://github.com/alexpfau/calendar-card-pro/issues/155) - A secondary non-Gregorian date, such as Hebrew or Islamic, by @mbrevda, answered by `secondary_calendar`
+- [#1365](https://github.com/alexpfau/calendar-card-pro/issues/1365) - Hide empty to-do lists from view, but keep them in the **+** form, by @micium, answered by `hide_when_empty`
+- [#1402](https://github.com/alexpfau/calendar-card-pro/issues/1402) - All-day to-dos hidden behind "+N more" in Grid view by @Islane84, fixed
+
+**Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v7.0.0...v7.1.0
+
+---
+
 # Calendar Card Pro v7.0.0
 
 **Your Home Assistant to-do lists now sit on the card beside your calendars.** A shopping list, a chore list or each person's own to-dos used to live on a card of their own, apart from the week they belong to. Now a to-do with a due date appears on its day, a sidebar shows what is due today and every list you choose, and a To-dos layout shows the lists whole. You can add, check off, edit and move to-dos from the card, and a list can take a person's face, color and lane so their to-dos stand beside their events.
