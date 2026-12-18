@@ -416,7 +416,12 @@ the card's whole body.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
-  the row washes under the pointer and takes the keyboard's ring as a List view event does. Each
+  the row washes under the pointer and takes the keyboard's ring as a List view event does. The
+  To-dos view's rows also draw an ⓘ for a fine pointer that hovers, in no column of their own: the
+  faces slide inward and the ⓘ fades in over the row's end, by a transform, an opacity and a mask
+  the rows carry at rest too, so a hover lays nothing out (DESIGN A35, `tests/todo-info-slide.test.ts`);
+  `row.ts` › `holdInfo` keeps a pointer come to rest on a face from landing on the ⓘ, and the
+  slide's hovers are among `pointer-feedback.ts` › `REVEALS`. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
   inherited from the card would be the card's accent; `tests/hover-harmony.test.ts` holds the two
