@@ -1541,7 +1541,7 @@ function listFieldRows(
 ): SearchEntry[] {
   const config = ctx.plan.config as Types.Config;
   const name = TodoList.listName(owner.entry, ctx.hass);
-  const data = TodoList.listFormData(owner.entry, config);
+  const data = TodoList.listFormData(owner.entry);
   const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
   const gateData: GateData = { card: ctx.data };
   const rows: SearchEntry[] = [];

@@ -556,7 +556,8 @@ toolbar:
 Here the filter has a chip for Anna and one for Ben, and the school holidays are drawn in Ben's
 blue without a chip of their own.
 
-- **Its events always show,** even on a device that hid the profile before it was left out.
+- **Its events and to-dos show,** even on a device that hid the profile before it was left out,
+  unless [Only](#showing-one-profile-with-only) shows another profile alone.
 - **A card whose every profile is left out has no filter,** exactly as with `legend: false`.
 - **In the visual editor** it is the **Show in Calendar Filter** switch on the profile's page,
   under **Calendar Filter & Lane**, offered while the toolbar shows a filter.

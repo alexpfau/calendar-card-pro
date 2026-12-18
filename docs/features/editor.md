@@ -710,9 +710,9 @@ does on the card.
 | Heading                    | What it holds                                                                                                                                            |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Profile**                | Its avatar and name, then **Name**, **Home Assistant Person**, **Avatar** with the value its choice needs, **Picture Size** for a picture, and **Color** |
-| **Calendars & Lists**      | Its calendars, then its lists, a row each with a drag handle and a ⋮, opening that one's page, then **Add a calendar or list**                           |
 | **Calendar Filter & Lane** | **Show in Calendar Filter** and **Hidden by Default**, then **Lane**                                                                                     |
 | **Who Sees It**            | Its [conditions](/features/people#who-sees-a-profile), in Home Assistant's own Visibility editor, for its calendars, its lists, its chip and its lane    |
+| **Calendars & Lists**      | Its calendars, then its lists, a row each with a drag handle and a ⋮, opening that one's page, then **Add a calendar or list**                           |
 
 At its foot, **Remove Anna** removes the profile and what it holds, as a line above it says, such as
 **Removes Anna and 2 calendars from this card. Nothing is deleted in Home Assistant.** **Move Them
