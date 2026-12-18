@@ -4195,16 +4195,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event of an entry its visibility conditions show, whatever the
-   * legend hides: what keeps an empty day drawn where a calendar failed. Holding none, the
-   * card draws its days only where a calendar it shows answered (`_shownCalendarAnswered`), and
-   * otherwise nothing but the notice naming what failed, since an empty calendar would claim
-   * there was nothing to show.
+   * Whether the card holds an event it draws: one of an entry that neither the legend nor its
+   * visibility conditions hide (`_shownEvents`). What keeps the days drawn where a calendar
+   * failed. Holding none, the card draws its days only where a calendar it shows answered
+   * (`_shownCalendarAnswered`), and otherwise nothing but the notice naming what failed, since
+   * empty days would claim there was nothing to show (backlog item 863).
    */
   private get _holdsShownEvent(): boolean {
-    const visibility = this._visibility;
-    if (visibility.hidden.size === 0) return this.events.length > 0;
-    return this.events.some((event) => !Visibility.entryHidden(event, visibility));
+    return this._shownEvents.length > 0;
   }
 
   /**
@@ -4212,11 +4210,13 @@ class CalendarCardPro extends LitElement {
    * its answer is still current. Then the days are drawn, empty ones included, beside the notice
    * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
    * days say is true of every calendar but those the notice names. A calendar the legend hides
-   * does not count, since what it answered is not what the days show.
+   * does not count, since what it answered is not what the days show: read through the calendars
+   * the filter's keys hide, a profile's and one calendar of a profile's included
+   * (`_addEventHiddenIds`), never through the keys themselves (backlog item 863).
    */
   private get _shownCalendarAnswered(): boolean {
     const hidden = this._visibility.calendars;
-    const legendHides = this._activeHiddenCalendars;
+    const legendHides = this._addEventHiddenIds;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
       (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !legendHides.has(entityId),
