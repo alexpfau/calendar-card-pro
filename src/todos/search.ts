@@ -65,7 +65,7 @@ export function searchTodos(session: Session): TodoSearch {
     search.loading,
     search.rows.map((row) => [
       ...drawnOf(row),
-      row.people?.map((person) => [person.name, person.color, person.shape]),
+      row.people?.map((person) => [person.color, person.shape]),
     ]),
   ]);
   const kept = memo && memo.drawn === drawn ? memo.search : search;
@@ -87,7 +87,8 @@ function labelsShown(session: Session): boolean {
 
 /**
  * What the panel draws of a found to-do, and where among the others: what tells a to-do without a
- * uid from the next one (`stillThere`), so not who it is for, whose pictures can change meanwhile.
+ * uid from the next one (`stillThere`), so who it is for by name, but not their pictures or colors,
+ * which can change meanwhile.
  *
  * @param row - The row
  * @returns Its parts
@@ -104,6 +105,7 @@ function drawnOf(row: SearchRow): unknown[] {
     row.color,
     row.todo?.done,
     row.todo?.overdue,
+    row.people?.map((person) => person.name),
   ];
 }
 
