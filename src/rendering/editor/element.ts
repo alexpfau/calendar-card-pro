@@ -17427,7 +17427,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * A key its profile holds, left on a calendar or a list in YAML (DESIGN A28): the card ignores it
    * there, so the row says whose it is and offers its profile's page and Remove, which takes it off
-   * that calendar or list alone.
+   * that calendar or list alone. v7.1's `link_calendar` is read nowhere now, so it offers Remove
+   * alone.
    *
    * @param line - The line
    * @param group - The calendar's or the list's group
@@ -17445,7 +17446,11 @@ export class CalendarCardProEditor extends LitElement {
   ): TemplateResult {
     const t = this._t(ctx);
     const key = line.path[line.path.length - 1];
-    const owner = this._profileList().find((each) => each.id === group.profile);
+    // v7.1's link has no control anywhere now: there is no page to open, only Remove.
+    const obsolete = key === 'link_calendar';
+    const owner = obsolete
+      ? undefined
+      : this._profileList().find((each) => each.id === group.profile);
     const ownerName = owner === undefined ? undefined : this._profileName(owner);
     const name = group.kind === 'entry' ? this._entryName(group.key!) : this._listName(group.key!);
     const named = t(group.kind === 'entry' ? 'audit.on_calendar' : 'audit.on_list', {
@@ -17453,9 +17458,11 @@ export class CalendarCardProEditor extends LitElement {
       name,
     });
     const value = Audit.plainValue(line.value);
+    // From this calendar or list alone: a chip switch reset as the calendar's option would go from
+    // every entry of the calendar, under another profile too.
     const target: Reset.ResetTarget =
       group.kind === 'entry'
-        ? { kind: 'entry', key: group.key!, keys: [key] }
+        ? { kind: 'entry', key: group.key!, keys: [key], alone: true }
         : { kind: 'todo_list', key: group.key!, members: [key] };
     return AuditView.auditRow({
       path: line.text,
@@ -17463,8 +17470,9 @@ export class CalendarCardProEditor extends LitElement {
       value,
       yaml: strip.yaml,
       tags: [],
-      warning:
-        ownerName === undefined
+      warning: obsolete
+        ? t('audit.not_read')
+        : ownerName === undefined
           ? t('audit.profile_held_any')
           : t('audit.profile_held', { name: ownerName }),
       menu: {

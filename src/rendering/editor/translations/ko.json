@@ -1391,7 +1391,7 @@
   "profiles.summary.lists": "할 일 목록 {count}개",
   "profiles.edit": "{name} 편집",
   "profiles.show_in_legend": "캘린더 필터에 표시",
-  "profiles.show_in_legend_hint": "끄면 {name}이(가) 캘린더 필터에서 빠지므로 필터가 해당 이벤트와 할 일을 숨기지 않습니다.",
+  "profiles.show_in_legend_hint": "끄면 {name}이(가) 캘린더 필터에서 빠지므로, 필터가 한 프로필만 표시하는 경우가 아니면 해당 이벤트와 할 일이 표시됩니다.",
   "profiles.hidden_by_default": "기본적으로 숨김",
   "profiles.hidden_by_default_hint": "켜면 누군가 캘린더 필터에서 표시할 때까지 {name}의 이벤트와 할 일을 숨깁니다.",
   "profiles.remove": "{name} 제거",

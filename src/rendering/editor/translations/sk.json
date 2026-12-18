@@ -1391,7 +1391,7 @@
   "profiles.summary.lists": "Zoznamy úloh: {count}",
   "profiles.edit": "Upraviť {name}",
   "profiles.show_in_legend": "Zobraziť vo filtri kalendárov",
-  "profiles.show_in_legend_hint": "Vypnuté vynechá {name} z filtra kalendárov, takže filter nikdy neskryje udalosti a úlohy.",
+  "profiles.show_in_legend_hint": "Vypnuté vynechá {name} z filtra kalendárov, takže udalosti a úlohy sa zobrazia, pokiaľ filter nezobrazuje len jeden profil.",
   "profiles.hidden_by_default": "Predvolene skrytý",
   "profiles.hidden_by_default_hint": "Zapnuté skryje udalosti a úlohy profilu {name}, kým ich niekto nezobrazí vo filtri kalendárov.",
   "profiles.remove": "Odstrániť {name}",

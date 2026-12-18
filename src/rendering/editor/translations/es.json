@@ -1376,7 +1376,7 @@
   "profiles.summary.lists": "{count} listas de tareas",
   "profiles.edit": "Editar {name}",
   "profiles.show_in_legend": "Mostrar en el filtro de calendarios",
-  "profiles.show_in_legend_hint": "Desactivado, {name} queda fuera del filtro de calendarios, así que este nunca oculta sus eventos y tareas.",
+  "profiles.show_in_legend_hint": "Desactivado, {name} queda fuera del filtro de calendarios, así que sus eventos y tareas se muestran salvo que el filtro muestre un solo perfil.",
   "profiles.hidden_by_default": "Oculto de forma predeterminada",
   "profiles.hidden_by_default_hint": "Activado oculta los eventos y las tareas de {name} hasta que alguien los muestre en el filtro de calendarios.",
   "profiles.remove": "Quitar {name}",

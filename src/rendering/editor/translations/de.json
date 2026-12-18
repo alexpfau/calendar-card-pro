@@ -1391,7 +1391,7 @@
   "profiles.summary.lists": "{count} To-do-Listen",
   "profiles.edit": "{name} bearbeiten",
   "profiles.show_in_legend": "Im Kalenderfilter anzeigen",
-  "profiles.show_in_legend_hint": "Ist dies ausgeschaltet, erscheint {name} nicht im Kalenderfilter, sodass er die Termine und Aufgaben nie ausblendet.",
+  "profiles.show_in_legend_hint": "Ist dies ausgeschaltet, erscheint {name} nicht im Kalenderfilter, sodass die Termine und Aufgaben angezeigt werden, außer der Filter zeigt nur ein einzelnes Profil.",
   "profiles.hidden_by_default": "Standardmäßig ausgeblendet",
   "profiles.hidden_by_default_hint": "Ist dies eingeschaltet, sind die Termine und Aufgaben von {name} ausgeblendet, bis jemand sie im Kalenderfilter einblendet.",
   "profiles.remove": "{name} entfernen",

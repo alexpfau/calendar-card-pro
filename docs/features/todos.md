@@ -1649,7 +1649,8 @@ toolbar:
 ::: details Profiles Left Out or Starting Hidden
 
 - A profile [left out of the filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter)
-  takes its lists with it: they have no chip, and always show.
+  takes its lists with it: they have no chip, and show unless
+  [Only](/features/header-toolbar#showing-one-profile-with-only) shows another profile alone.
 - A profile that [starts hidden](/features/header-toolbar#starting-a-calendar-hidden) starts with
   its calendars and its lists hidden.
 - A profile its [conditions](#showing-a-list-under-conditions) hide from this viewer has no chip,

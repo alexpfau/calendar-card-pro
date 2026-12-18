@@ -1396,7 +1396,7 @@
   "profiles.summary.lists": "ToDoリスト{count}件",
   "profiles.edit": "{name}を編集",
   "profiles.show_in_legend": "カレンダーフィルターに表示",
-  "profiles.show_in_legend_hint": "オフにすると{name}はカレンダーフィルターに含まれず、フィルターでその予定とToDoが非表示になることはありません。",
+  "profiles.show_in_legend_hint": "オフにすると{name}はカレンダーフィルターに含まれず、フィルターが1つのプロフィールだけを表示している場合を除き、その予定とToDoは表示されます。",
   "profiles.hidden_by_default": "既定で非表示",
   "profiles.hidden_by_default_hint": "オンにすると、誰かがカレンダーフィルターで表示するまで{name}の予定とToDoを非表示にします。",
   "profiles.remove": "{name}を削除",

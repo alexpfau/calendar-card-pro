@@ -1392,7 +1392,7 @@
   "profiles.summary.lists": "{count} gjøremålslister",
   "profiles.edit": "Rediger {name}",
   "profiles.show_in_legend": "Vis i kalenderfilteret",
-  "profiles.show_in_legend_hint": "Når den er slått av, er {name} utelatt fra kalenderfilteret, så filteret skjuler aldri hendelsene og gjøremålene.",
+  "profiles.show_in_legend_hint": "Når den er slått av, er {name} utelatt fra kalenderfilteret, så hendelsene og gjøremålene vises med mindre filteret bare viser én profil.",
   "profiles.hidden_by_default": "Skjult som standard",
   "profiles.hidden_by_default_hint": "Når den er slått på, er hendelsene og gjøremålene for {name} skjult til noen viser dem i kalenderfilteret.",
   "profiles.remove": "Fjern {name}",

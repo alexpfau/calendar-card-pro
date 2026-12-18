@@ -101,11 +101,12 @@ export function isCalendarOption(key: string): boolean {
 export const PRIVATE = 'private';
 
 /**
- * A calendar entry's keys its profile holds, written on an entry only in YAML, which no page shows
- * (DESIGN A28): a paste never carries them, nor takes the target's, as Copy Settings To… does not
- * (`move-copy.ts` › `NOT_COPIED`). Who sees a calendar never changes by a paste.
+ * A calendar entry's keys its profile holds, and v7.1's link, written on an entry only in YAML,
+ * which no page shows and the card ignores there (DESIGN A28): a paste never carries them, nor takes
+ * the target's, as Copy Settings To… does not (`move-copy.ts` › `NOT_COPIED`). Who sees a calendar
+ * never changes by a paste, and a calendar holding only these offers nothing to copy.
  */
-const PROFILE_HELD: ReadonlyArray<string> = ['lane', 'visibility'];
+const PROFILE_HELD: ReadonlyArray<string> = ['lane', 'visibility', 'link_calendar'];
 
 /**
  * Keys that never travel through Copy and Paste: the id, and every option the calendar has once.
@@ -306,17 +307,20 @@ export function removeEntity(
  * @param entities - The list as stored
  * @param index - Position of the block being reset
  * @param keys - Configuration keys to delete
+ * @param alone - Delete them from this block alone, every one of them its own: a profile's key left
+ *   on one calendar in YAML, which no other block shares (`audit.ts` › `profileHeld`)
  * @returns A new list; a block that held none of the keys is the same object
  */
 export function resetEntry(
   entities: ReadonlyArray<string | Types.EntityConfig>,
   index: number,
   keys: ReadonlyArray<string>,
+  alone = false,
 ): Array<string | Types.EntityConfig> {
   if (index < 0 || index >= entities.length) return [...entities];
 
   const id = entityIdOf(entities[index]);
-  const shared = keys.filter(isCalendarOption);
+  const shared = alone ? [] : keys.filter(isCalendarOption);
   return entities.map((entry, at) => {
     const own = at === index ? keys : id !== '' && entityIdOf(entry) === id ? shared : [];
     if (typeof entry !== 'object' || entry === null || !own.some((key) => key in entry)) {

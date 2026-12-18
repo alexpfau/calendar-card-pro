@@ -1389,7 +1389,7 @@
   "profiles.summary.lists": "{count} liste di attività",
   "profiles.edit": "Modifica {name}",
   "profiles.show_in_legend": "Mostra nel filtro calendari",
-  "profiles.show_in_legend_hint": "Disattivato lascia {name} fuori dal filtro calendari, che così non ne nasconde mai gli eventi e le attività.",
+  "profiles.show_in_legend_hint": "Disattivato lascia {name} fuori dal filtro calendari, così i suoi eventi e le sue attività si vedono, a meno che il filtro non mostri un solo profilo.",
   "profiles.hidden_by_default": "Inizialmente nascosto",
   "profiles.hidden_by_default_hint": "Attivato nasconde gli eventi e le attività di {name} finché qualcuno non li mostra nel filtro calendari.",
   "profiles.remove": "Rimuovi {name}",

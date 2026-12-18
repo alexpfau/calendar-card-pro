@@ -349,11 +349,16 @@ describe('Stored Settings, its groups', () => {
         {
           id: 'anna',
           name: 'Anna',
-          calendars: [{ entity: 'calendar.anna', lane: 'Kids', show_in_legend: false }],
+          calendars: [
+            { entity: 'calendar.anna', lane: 'Kids', show_in_legend: false },
+            { entity: 'calendar.school', link_calendar: 'calendar.anna' },
+          ],
           todo_lists: [
             { entity: 'todo.chores', visibility: [{ condition: 'user', users: ['a1'] }] },
           ],
         },
+        // Anna's calendar under Ben too, with its own stray chip switch.
+        { id: 'ben', name: 'Ben', calendars: [{ entity: 'calendar.anna', show_in_legend: false }] },
       ],
     });
     await openAudit(editor);
@@ -374,16 +379,33 @@ describe('Stored Settings, its groups', () => {
       'open',
       'remove',
     ]);
+    // v7.1's link has no control anywhere: no page to open, only Remove.
+    expect(warning('profiles[0].calendars[1].link_calendar')).toBe(
+      'No longer read. The card ignores it.',
+    );
+    expect(
+      (await strip(editor, 'profiles[0].calendars[1].link_calendar')).map(({ id }) => id),
+    ).toEqual(['remove']);
     await act(editor, 'profiles[0].calendars[0].lane', 'remove');
     const after = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0];
-    expect(after.calendars).toEqual([{ entity: 'calendar.anna', show_in_legend: false }]);
+    expect((after.calendars as unknown[])[0]).toEqual({
+      entity: 'calendar.anna',
+      show_in_legend: false,
+    });
 
     await act(editor, 'profiles[0].todo_lists[0].visibility', 'remove');
     const lists = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0].todo_lists;
     expect(lists).toEqual(['todo.chores']);
+    // Remove takes a chip switch off this calendar alone, never off Ben's entry of it.
+    await openAudit(editor);
+    await act(editor, 'profiles[0].calendars[0].show_in_legend', 'remove');
+    const profiles = lastConfig(editor)!.profiles as Array<Record<string, unknown>>;
+    expect((profiles[0].calendars as unknown[])[0]).toBe('calendar.anna');
+    expect(profiles[1].calendars).toEqual([{ entity: 'calendar.anna', show_in_legend: false }]);
     // The control: a key the card reads on a calendar keeps its own row, not this one.
-    await act(editor, 'profiles[0].calendars[0].show_in_legend', 'open');
-    expect($(editor, '.page')!.dataset.page).toBe('profile:anna');
+    await openAudit(editor);
+    await act(editor, 'profiles[1].calendars[0].show_in_legend', 'open');
+    expect($(editor, '.page')!.dataset.page).toBe('profile:ben');
   });
 
   it('names the profile of each calendar it lists, one holding nothing of its own included', async () => {

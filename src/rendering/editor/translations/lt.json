@@ -1391,7 +1391,7 @@
   "profiles.summary.lists": "Užduočių sąrašų: {count}",
   "profiles.edit": "Redaguoti „{name}“",
   "profiles.show_in_legend": "Rodyti kalendorių filtre",
-  "profiles.show_in_legend_hint": "Išjungus „{name}“ nerodomas kalendorių filtre, todėl filtras niekada neslepia jo įvykių ir užduočių.",
+  "profiles.show_in_legend_hint": "Išjungus „{name}“ nerodomas kalendorių filtre, todėl jo įvykiai ir užduotys rodomi, nebent filtras rodo tik vieną profilį.",
   "profiles.hidden_by_default": "Iš pradžių paslėptas",
   "profiles.hidden_by_default_hint": "Įjungus „{name}“ įvykiai ir užduotys slepiami, kol kas nors juos parodo kalendorių filtre.",
   "profiles.remove": "Šalinti „{name}“",

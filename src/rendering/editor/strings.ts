@@ -124,6 +124,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A key its profile holds, left on a calendar or a list in YAML, which the card ignores there.
   'audit.profile_held': '{name}’s setting. The card ignores it here; set it on {name}’s page.',
   'audit.profile_held_any': 'A profile’s setting. The card ignores it here.',
+  'audit.not_read': 'No longer read. The card ignores it.',
   'audit.go_setting': 'Go to Setting',
   'audit.in_layout': '{label} in {layout}',
   'audit.on_calendar': '{label} on {name}',
@@ -1032,9 +1033,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.summary.lists': '{count} lists',
   'profiles.edit': 'Edit {name}',
   'profiles.show_in_legend': 'Show in Calendar Filter',
-  // A profile's filter holds its calendars and its lists alike; Who Sees It still decides apart.
+  // A profile's filter holds its calendars and its lists alike; Only, one profile alone, still
+  // hides one left out (`header-toolbar.md` › More About Only).
   'profiles.show_in_legend_hint':
-    'Off leaves {name} out of the calendar filter, so it never hides their events and to-dos.',
+    'Off leaves {name} out of the calendar filter, so their events and to-dos show unless the filter shows one profile alone.',
   'profiles.hidden_by_default': 'Hidden by Default',
   'profiles.hidden_by_default_hint':
     'On hides {name}’s events and to-dos until someone shows them in the calendar filter.',
