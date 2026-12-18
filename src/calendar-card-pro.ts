@@ -381,6 +381,9 @@ function clearInlineTransform(element: HTMLElement): void {
  */
 const GRID_FIT_TOLERANCE_PX = 1;
 
+/** The widest a lane fade is, in pixels (A26). */
+const LANE_FADE = 48;
+
 /**
  * Whether rendered event content exceeds its available height by more than rounding noise.
  *
@@ -3998,9 +4001,16 @@ class CalendarCardPro extends LitElement {
     const box = area.getBoundingClientRect();
     const dates = corner.getBoundingClientRect();
     const rtl = getComputedStyle(area).direction === 'rtl';
-    const start = `${Math.max(0, rtl ? box.right - dates.left : dates.right - box.left)}px`;
+    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
+    const start = `${from}px`;
     if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
       area.style.setProperty('--calendar-card-lane-fade-start', start);
+    }
+    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
+    // ramp on a narrow card, and the notice keeps clear of the same width.
+    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
+      area.style.setProperty('--calendar-card-lane-fade', fade);
     }
     if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
       matrix.style.setProperty('--calendar-card-lane-room', room);

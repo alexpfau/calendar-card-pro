@@ -267,9 +267,13 @@ describe('a row several profiles hold', () => {
     // Overlapping as a to-do's assignees do (A32): one stack ahead of the title.
     const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
     expect(stack?.getAttribute('data-count')).toBe('2');
-    const avatars = [...stack!.querySelectorAll(':scope > .ccp-avatar.row-avatar')];
-    expect(avatars.map((each) => each.getAttribute('aria-label'))).toEqual(['Anna', 'Ben Work']);
-    expect(avatars.every((each) => each.getAttribute('role') === 'img')).toBe(true);
+    expect(stack?.querySelectorAll(':scope > .ccp-avatar.row-avatar')).toHaveLength(2);
+    // Read as one picture by both names, its avatars hidden, so every engine says them apart.
+    expect(stack?.getAttribute('role')).toBe('img');
+    expect(stack?.getAttribute('aria-label')).toBe('Anna, Ben Work');
+    expect([...stack!.children].every((each) => each.getAttribute('aria-hidden') === 'true')).toBe(
+      true,
+    );
   });
 
   it('draws a profile by its calendar that shows its avatar, past one that hides it', async () => {
@@ -293,9 +297,7 @@ describe('a row several profiles hold', () => {
       { 'calendar.anna': zoo, 'calendar.anna_work': zoo, 'calendar.ben': zoo },
     );
     const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
-    expect(
-      [...stack!.querySelectorAll('.ccp-avatar')].map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Anna', 'Ben Work']);
+    expect(stack?.getAttribute('aria-label')).toBe('Anna, Ben Work');
   });
 
   it('stacks them on a Month line and in Grid too', async () => {

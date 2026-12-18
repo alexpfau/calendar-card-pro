@@ -486,27 +486,19 @@ describe('a merged duplicate’s avatars', () => {
     expect(host.querySelector('.ccp-avatar')?.getAttribute('aria-label')).toBe('Anna');
   });
 
-  it('overlaps up to three, then "+N" read by the names it stands for (A32)', () => {
+  it('overlaps up to three, then "+N", read as one picture by every name (A32)', () => {
     const host = draw(['Anna', 'Ben', 'Mia', 'Tom', 'Leo']);
     const stack = host.querySelector('.ccp-avatar-stack')!;
     expect(stack.getAttribute('data-count')).toBe('4');
+    expect(stack.getAttribute('role')).toBe('img');
+    expect(stack.getAttribute('aria-label')).toBe('Anna, Ben, Mia, Tom, Leo');
     const drawn = [...stack.children];
-    expect(drawn.map((each) => each.getAttribute('aria-label'))).toEqual([
-      'Anna',
-      'Ben',
-      'Mia',
-      'Tom, Leo',
-    ]);
+    expect(drawn.every((each) => each.getAttribute('aria-hidden') === 'true')).toBe(true);
     const more = drawn[3];
     expect(more.classList.contains('ccp-avatar-more')).toBe(true);
     expect(more.classList.contains('ccp-avatar-neutral')).toBe(true);
     // Two characters, which a small circle would cut to its "+".
     expect(more.textContent).toBe('+2');
-    // A real space between each two, so a banner named by its text reads the names apart.
-    const spaces = [...stack.childNodes].filter(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent === ' ',
-    );
-    expect(spaces).toHaveLength(3);
   });
 
   it('overlaps by the stylesheet, with nothing between the avatars', () => {

@@ -150,10 +150,11 @@ export const STACK_MOST = 3;
 
 /**
  * The avatars ahead of an event several profiles' calendars hold (backlog item 821, A32): one
- * alone, as {@link drawAvatar} draws it; several overlapping, as a to-do's assignees do in the
- * same place (`todos/people.ts` › `slotAvatar`), with nothing drawn between them, up to three, then
- * "+N" on a neutral avatar of the same size, read by the names it stands for. Each avatar is read
- * by its profile's name, as a picture label's words were.
+ * alone, as {@link drawAvatar} draws it, read by its profile's name as a picture label's words
+ * were; several overlapping, as a to-do's assignees do in the same place (`todos/people.ts` ›
+ * `slotAvatar`), with nothing drawn between them, up to three, then "+N" on a neutral avatar of
+ * the same size. The stack is read as one picture by every name it holds, "Anna, Ben": avatars
+ * side by side in a flex box have nothing between their names that every engine reads.
  *
  * @param avatars - The avatars, never empty, the event's own calendar's first
  * @param options - How this surface draws each, `label` aside
@@ -166,27 +167,26 @@ export function drawAvatarRun(
   if (avatars.length === 1) return drawAvatar(avatars[0], { ...options, label: avatars[0].name });
   // Four read as three avatars and "+1", never as a fourth squeezed in.
   const shown = avatars.length > STACK_MOST ? avatars.slice(0, STACK_MOST) : avatars;
-  const rest = avatars.slice(shown.length);
-  const more =
-    rest.length > 0
-      ? drawAvatar(
-          { shape: { kind: 'initials', letters: `+${rest.length}` }, name: `+${rest.length}` },
-          {
-            ...options,
-            // Two characters, which a small circle would cut to its first, the "+".
-            small: false,
-            className: `${options.className ?? ''} ccp-avatar-more`.trim(),
-            label: rest.map((each) => each.name).join(', '),
-          },
-        )
-      : undefined;
-  const drawn = [
-    ...shown.map((each) => drawAvatar(each, { ...options, label: each.name })),
-    ...(more ? [more] : []),
-  ];
-  // A real space between the avatars, which the stack's flex layout draws nothing for, keeps their
-  // names apart where a banner is named by its text: "Anna Ben", never "AnnaBen".
-  return html`<span class="ccp-avatar-stack" data-count=${drawn.length}
-    >${drawn.map((each, at) => (at === 0 ? each : html` ${each}`))}</span
+  const rest = avatars.length - shown.length;
+  const drawn = shown.map((each) => drawAvatar(each, options));
+  if (rest > 0) {
+    drawn.push(
+      drawAvatar(
+        { shape: { kind: 'initials', letters: `+${rest}` }, name: `+${rest}` },
+        {
+          ...options,
+          // Two characters, which a small circle would cut to its first, the "+".
+          small: false,
+          className: `${options.className ?? ''} ccp-avatar-more`.trim(),
+        },
+      ),
+    );
+  }
+  return html`<span
+    class="ccp-avatar-stack"
+    data-count=${drawn.length}
+    role="img"
+    aria-label=${avatars.map((each) => each.name).join(', ')}
+    >${drawn}</span
   >`;
 }

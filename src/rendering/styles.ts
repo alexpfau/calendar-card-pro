@@ -7937,11 +7937,8 @@ export const cardStyles = css`
      before the band's rounded start. The area fades at its end while more lanes lie past it
      (data-lanes-beyond), and past the dates while some lie under them (data-lanes-before). */
   ha-card.lanes-scroll .content-container {
-    /* At most a third of what the dates leave, so both ramps fit a narrow card. */
-    --calendar-card-lane-fade: min(
-      48px,
-      calc((100% - var(--calendar-card-lane-fade-start, 8px)) / 3)
-    );
+    /* The card narrows it to a third of what the dates leave on a narrow card (_pinLaneNotice). */
+    --calendar-card-lane-fade: 48px;
     --calendar-card-lane-mask-way: to right;
     --calendar-card-lane-fade-before: #000;
     --calendar-card-lane-fade-beyond: #000;
@@ -7973,7 +7970,7 @@ export const cardStyles = css`
 
   ha-card.lanes-scroll .content-container[data-lanes-before] {
     --calendar-card-lane-fade-before: transparent;
-    --calendar-card-lane-notice-fade: 48px;
+    --calendar-card-lane-notice-fade: var(--calendar-card-lane-fade);
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {
