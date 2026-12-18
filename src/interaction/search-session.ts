@@ -28,6 +28,7 @@ import * as EventDetails from './event-details';
 import * as Profiles from '../config/profiles';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
+import type { AvatarData } from '../todos/avatar';
 import type { TodoSearch } from '../todos/kit';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
@@ -71,6 +72,11 @@ export interface SearchHost {
    * accent where the card sets one.
    */
   colorOf(event: Types.CalendarEventData): string;
+  /**
+   * The avatars an event's row draws ahead of its title, a merged row's stacked (A43); undefined
+   * where it draws none.
+   */
+  peopleOf?(event: Types.CalendarEventData): readonly AvatarData[] | undefined;
   /** A calendar's name on this card. */
   nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
@@ -468,6 +474,7 @@ export class SearchSession implements SearchSource {
       // What the popover shows of a location and a description, whatever the rows draw of them.
       // A private entry's event shows Private there, which is no word of its own to find.
       const shown = isPrivate(event) ? null : EventDetails.displayText(event, language);
+      const people = host.peopleOf?.(event);
       return {
         id: JSON.stringify([
           entityId,
@@ -515,6 +522,7 @@ export class SearchSession implements SearchSource {
               )
               .join(', ')
           : cached(names, entityId, () => host.nameOf(entityId)),
+        ...(people !== undefined && people.length > 0 && { people }),
         target: Search.ringTargetOf(event),
       };
     };

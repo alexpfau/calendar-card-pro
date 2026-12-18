@@ -197,6 +197,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   69: ['0259525539dcf5ea'],
   // The card's strings gain the filter's Profiles heading and its disclosure's name (A23).
   70: ['130a852540ab5d59'],
+  // A search result carries who it is for, as its row draws them: an event's profiles, a to-do's
+  // assignees or its list's profile; the host says whether the layout on screen shows labels (A43).
+  71: ['3213f196494e5b5f'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

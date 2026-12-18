@@ -2171,6 +2171,7 @@ class CalendarCardPro extends LitElement {
       language: () => this.effectiveLanguage,
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
       twoDigitHours: () => Boolean(this.effectiveConfig.time_two_digit_hours),
+      showLabels: () => this.effectiveConfig.show_labels !== false,
       width: () => this._cardWidthPx,
       inert: () => this._isBeingEdited,
       fillsHeight: () => this._todoFills,
@@ -15660,6 +15661,9 @@ class CalendarCardPro extends LitElement {
               this.hass,
             ),
         ),
+      // Who each result is for, as its row draws them in the view on screen (A43).
+      peopleOf: (event) =>
+        Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),

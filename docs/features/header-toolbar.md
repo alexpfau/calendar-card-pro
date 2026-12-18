@@ -823,6 +823,10 @@ toolbar:
   to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
+- **Each result shows who it is for,** as its row does: an event's
+  [profile avatar](/features/people#avatars-before-a-title) before its title, overlapping with the others
+  where `filter_duplicates` merged it from several profiles' calendars, and a to-do's assignees, or
+  its list's avatar while nobody is assigned.
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,
   and a calendar hidden with the [calendar filter](#showing-hiding-calendars) stays hidden.

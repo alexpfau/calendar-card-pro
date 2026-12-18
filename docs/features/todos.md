@@ -1583,7 +1583,8 @@ toolbar:
 - **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
   order, and checked ones come last under **Completed**, dimmed.
-  Each shows its list's name and a ring in its color.
+  Each shows its list's name and a ring in its color, and before its title its assignees' faces,
+  or its list's avatar while nobody is assigned, as on a calendar day.
 - A list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In the To-dos view**
   the magnifier finds what it finds in a layout, events and to-dos alike. Picking an event there
   returns the card to the layout last shown, or the one it starts on, at that event's day, with

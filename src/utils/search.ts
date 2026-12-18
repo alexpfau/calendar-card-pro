@@ -13,6 +13,7 @@ import * as Grid from './grid';
 import { isPrivate } from './private-events';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import type { AvatarData } from '../todos/avatar';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -115,6 +116,12 @@ export interface SearchRow {
   /** Its calendar's color, and its calendar's name for assistive technology. */
   color: string;
   calendar: string;
+  /**
+   * Who it is for, as its row draws them ahead of its title (backlog item 821): an event's
+   * calendar's profile, and each other profile a merge drew it for; a to-do's assignees, or its
+   * list's profile while it has none. Absent where its row draws nobody.
+   */
+  people?: readonly AvatarData[];
   /** How a pick finds it on the card. */
   target: RingTarget;
   /**
