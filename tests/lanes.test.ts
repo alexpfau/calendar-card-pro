@@ -669,6 +669,24 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
     expect(
       room({ _todoDays: noLine, event_font_size: '12px', lane_separator_width: '10px' }),
     ).toBeCloseTo(8.5, 10);
+    // Columns keeps the room it always had there, and so fits the days it always did: its wash
+    // starts 8px before an event's edge, as before.
+    const columns = { _todoDays: noLine, event_font_size: '12px', day_separator_width: '10px' };
+    expect(room(columns, 'column')).toBe(4);
+    const base = buildConfig({ lanes: true, entities: [ANNA, BEN], ...columns });
+    const width = (days: number) =>
+      ViewConfig.computeColumnThresholdPxFor({ ...base } as Types.Config, days, 'column') -
+      ViewConfig.computeColumnThresholdPxFor(
+        buildConfig({
+          lanes: true,
+          entities: [ANNA, BEN],
+          event_font_size: '12px',
+          day_separator_width: '10px',
+        }),
+        days,
+        'column',
+      );
+    expect([1, 2, 3].map(width)).toEqual([4, 8, 12]);
   });
 
   it('grows with a wider line, a larger linked text_scale and a narrower gap, and shrinks with a wider one', () => {
@@ -756,8 +774,10 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
       sheet.find((decl) => decl.property === property && decl.selectors.includes(at))!.value;
     return of('--calendar-card-lane-start-room', `.todo-days ${layout}`)
       .replace('var(--calendar-card-todo-lane-start-room)', ring)
-      .replace('var(--todo-day-wash-reach)', of('--todo-day-wash-reach', selector))
-      .replace('var(--todo-day-lane-away)', of('--todo-day-lane-away', `.todo-days ${layout}`));
+      .replace('var(--todo-day-wash-reach)', () => of('--todo-day-wash-reach', selector))
+      .replace('var(--todo-day-lane-away)', () =>
+        of('--todo-day-lane-away', `.todo-days ${layout}`),
+      );
   };
 
   /** Every custom property the room's declaration reads, for one combination of settings. */
@@ -889,10 +909,12 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
           // never starting before its row, 13px before its center (backlog item 864).
           const center = dayLine ? (setting.tint ? 4 : 0) + parseFloat(setting.bar) / 2 : 5;
           const wash = Math.max(8, Math.min(ring, 13) - center + 1);
-          expect(before - wash, label).toBeGreaterThanOrEqual(4 - 1e-9);
-          // Past 4px, the room is what the ring or the wash needs, and no more.
+          // List's alone; Columns' fit stays as it was.
+          if (list) expect(before - wash, label).toBeGreaterThanOrEqual(4 - 1e-9);
+          // Past 4px, the room is what the ring, or in List the wash, needs, and no more.
           if (room > 4) {
-            expect(Math.min(clearance - 5.5, before - wash - 4), label).toBeCloseTo(0, 10);
+            const needs = list ? Math.min(clearance - 5.5, before - wash - 4) : clearance - 5.5;
+            expect(needs, label).toBeCloseTo(0, 10);
           }
           // Where the default ring needs no more than a pixel, that is all it adds to the gutter.
           if (setting.rule === '1px' && setting.scale === 1 && reach <= 8.5)

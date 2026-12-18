@@ -2445,14 +2445,11 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     // checkbox's disc is its list's own color, else the card's accent, else the popover's (backlog
     // items 731 and 732).
     const tokens =
-      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
-    for (const found of states) {
-      // An event's wash reaching past its hit area on a day with to-dos is that hit area's shadow,
-      // in the event's own wash (backlog item 864).
-      const decl = {
-        ...found,
-        value: found.value.replace(/^var\(--todo-day-wash-shift\) 0 0 0 /, ''),
-      };
+      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
+    // An event's own wash, laid on its cell on a day with to-dos in List (backlog item 864).
+    const eventWash =
+      /^color-mix\( in srgb, var\(--todo-day-event-ink\) var\(--calendar-card-event-(hover|pressed)-share, var\(--calendar-card-wash-(hover|pressed)-share, \d+%\)\), transparent \)$/;
+    for (const decl of states) {
       // A wash cleared where the row takes it, the confirming button's own red pill (a
       // darker fixed red, backlog item 758), or a card token. Without color-mix() an accent cannot be made translucent,
       // so a gray stands in, as the card's own does.
@@ -2462,6 +2459,7 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
         (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
           ['#b22424', '#9e2020'].includes(decl.value)) ||
         tokens.test(decl.value) ||
+        eventWash.test(decl.value) ||
         /^color-mix\( in srgb, var\(--calendar-card-todo-ring, var\(--ha-ripple-hover-color, var\(--accent\)\)\) var\(--calendar-card-disc-(hover|pressed)-share, \d+%\), transparent \)$/.test(
           decl.value,
         );

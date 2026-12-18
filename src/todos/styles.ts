@@ -3700,12 +3700,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
     }
 
-    /* In List, with lanes or without, and in Columns' lanes, it starts before the event edge by the
-       wash's reach, left of the ring, and an untinted event's washes start there too (below), so a
-       day's washes line up (backlog items 828, 864). Its start corners round as its end corners
-       do, up to the reach, which keeps the ring inside them. */
-    .day-table td.todo-cell > .todo-row::before,
+    /* In Columns' lanes it starts 8px before the event edge, left of the ring, its start corners
+       rounding as its end corners do (backlog item 828). */
     .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
+      inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
+      border-start-start-radius: inherit;
+      border-end-start-radius: inherit;
+    }
+
+    /* In List, with lanes or without, it starts before the event edge by the wash's reach, left of
+       the ring, and an untinted event's washes start there too (below), so a day's washes line up
+       (backlog item 864). Its start corners round as its end corners do, up to the reach, which
+       keeps the ring inside them. */
+    .day-table td.todo-cell > .todo-row::before {
       inset-inline-start: calc(var(--todo-row-overhang) - var(--todo-day-wash-reach, 8px));
       border-start-start-radius: calc(
         min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px))
@@ -3720,8 +3727,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        scale a linked calendar draws it at, centered 5px past the edge without the day line and on
        the bar's axis with it, and never starts before its row, 13px before its center at most. */
     .todo-days .day-table,
-    .todo-days .lane-matrix,
-    .todo-days .column-grid.with-lanes {
+    .todo-days .lane-matrix {
       --todo-day-wash-reach: calc(
         max(
           8px,
@@ -3731,8 +3737,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line .day-table,
-    .todo-days.day-line .lane-matrix,
-    .todo-days.day-line .column-grid.with-lanes {
+    .todo-days.day-line .lane-matrix {
       --todo-day-wash-reach: calc(
         max(
           8px,
@@ -3776,41 +3781,81 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
     }
 
-    /* The button's ::before is the event's hit area as well as its wash, so it keeps to the cell:
-       the reach before it is painted by its shadow, in the wash's own color, which takes no press,
-       so the date beside it and a lane's rule keep theirs. The shadow is laid out physically, so
-       it turns with the text. The ring and the search ring take no press, and reach out. */
-    .todo-days .day-table td.event:not(.todo-cell) > .event-button {
-      --todo-day-wash-shift: calc(-1 * var(--todo-day-event-wash-reach));
-    }
-
-    .todo-days .day-table td.event:not(.todo-cell) > .event-button:dir(rtl) {
-      --todo-day-wash-shift: var(--todo-day-event-wash-reach);
-    }
-
-    .todo-days .day-table td.event:not(.todo-cell) > .event-button::before {
-      box-shadow: var(--todo-day-wash-shift) 0 0 0 transparent;
-    }
-
-    @media (hover: hover) {
-      .todo-days .day-table td.event:not(.todo-cell) > .event-button:hover::before {
-        box-shadow: var(--todo-day-wash-shift) 0 0 0 var(--calendar-card-wash-hover);
+    /* The button's ::before is the event's hit area as well as its wash, so it keeps to the cell.
+       Where :has() is known, the wash is the cell's own ::after instead, which takes no press and
+       reaches out by logical insets, so it turns with the text however the direction is set; the
+       button's own is cleared. Its colors are the card's own formula for an event's washes
+       (OWN-COLOR WASHES), from the color the card writes on the cell. A search ring keeps the
+       cell's ::after to itself, and the button its wash while the ring shows. */
+    @supports selector(:has(*)) {
+      .todo-days .day-table td.event-tappable:not(.todo-cell):not(.search-ring) {
+        --todo-day-event-ink: color-mix(
+          in srgb,
+          var(--calendar-card-event-accent-bar-color, var(--ha-ripple-hover-color)) 72%,
+          var(--primary-text-color)
+        );
       }
-    }
 
-    .todo-days .day-table td.event:not(.todo-cell) > .event-button:active::before {
-      box-shadow: var(--todo-day-wash-shift) 0 0 0 var(--calendar-card-wash-pressed);
-    }
+      .todo-days .day-table td.event-tappable:not(.todo-cell):not(.search-ring)::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset-block: 0;
+        inset-inline: calc(-1 * var(--todo-day-event-wash-reach)) 0;
+        border-radius: inherit;
+        pointer-events: none;
+        transition-property: background-color, box-shadow;
+        transition-duration: var(--calendar-card-motion-out, 15ms);
+        transition-timing-function: linear;
+      }
 
-    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-days
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring)
+        > .event-button::before {
+        background-color: transparent;
+      }
+
       @media (hover: hover) {
-        .todo-days .day-table td.event:not(.todo-cell) > .event-button:hover::before {
-          box-shadow: var(--todo-day-wash-shift) 0 0 0 rgba(128, 128, 128, 0.08);
+        .todo-days
+          .day-table
+          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
+          background-color: color-mix(
+            in srgb,
+            var(--todo-day-event-ink)
+              var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
+            transparent
+          );
+          transition-duration: var(--calendar-card-motion-in, 15ms);
         }
       }
 
-      .todo-days .day-table td.event:not(.todo-cell) > .event-button:active::before {
-        box-shadow: var(--todo-day-wash-shift) 0 0 0 rgba(128, 128, 128, 0.16);
+      .todo-days
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
+        background-color: color-mix(
+          in srgb,
+          var(--todo-day-event-ink)
+            var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
+          transparent
+        );
+        transition-duration: var(--calendar-card-motion-press, 15ms);
+      }
+
+      @supports not (color: color-mix(in srgb, red, blue)) {
+        @media (hover: hover) {
+          .todo-days
+            .day-table
+            td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
+            background-color: rgba(128, 128, 128, 0.08);
+          }
+        }
+
+        .todo-days
+          .day-table
+          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
+          background-color: rgba(128, 128, 128, 0.16);
+        }
       }
     }
 
@@ -4756,11 +4801,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
        lanes and the titles in them line up (backlog items 619 and 699). Add 4px for the wash
-       only when the card puts to-dos on its days, and more where a wide line leaves an event less
-       than the wash's reach from it, so the wash keeps 4px from the line (backlog item 864). The
-       fit counts all of it (ViewConfig.laneStartRoomPx). */
-    .todo-days .lane-matrix,
+       only when the card puts to-dos on its days, and in List more where a wide line leaves an
+       event less than the wash's reach from it, so the wash keeps 4px from the line (backlog item
+       864). The fit counts all of it (ViewConfig.laneStartRoomPx). */
     .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
+    }
+
+    .todo-days .lane-matrix {
       --calendar-card-lane-start-room: calc(
         max(
           4px + var(--calendar-card-todo-lane-start-room),
@@ -4775,13 +4823,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) /
           2,
         8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
-      );
-    }
-
-    .todo-days .column-grid.with-lanes {
-      --todo-day-lane-away: max(
-        (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
-        8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
       );
     }
 

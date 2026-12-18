@@ -5140,18 +5140,15 @@ describe('what the to-do stylesheet keeps', () => {
       'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
       'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
     ]);
-    for (const selector of [
-      '.day-table td.todo-cell > .todo-row::before',
-      '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
-    ]) {
-      // Its end corners' radius, up to the wash's reach, which keeps the ring inside (864).
-      const capped =
-        'calc( min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px)) )';
-      expect(corners(selector)).toEqual([
-        `border-start-start-radius: ${capped}`,
-        `border-end-start-radius: ${capped}`,
-      ]);
-    }
+    // List's up to the wash's reach, which keeps the ring inside (864); Columns' lanes as 828 left
+    // them.
+    expect(corners('.day-table td.todo-cell > .todo-row::before')).toEqual([
+      'border-start-start-radius: calc( min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px)) )',
+      'border-end-start-radius: calc( min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px)) )',
+    ]);
+    expect(
+      corners('.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before'),
+    ).toEqual(['border-start-start-radius: inherit', 'border-end-start-radius: inherit']);
     expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);
   });
 
