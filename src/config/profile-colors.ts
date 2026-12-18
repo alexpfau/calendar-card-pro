@@ -10,7 +10,8 @@
  *   the card writes another, so a card of one calendar draws exactly as before; unless a profile
  *   writes that accent already.
  * - Every later one takes the swatch most distinct from every color already on the card
- *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included.
+ *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included; a profile holding
+ *   a calendar reads the calendars' colors alone, so adding a list never moves an event's color.
  *
  * DOM-free and Day.js-free: the card, the editor and `config/migrate.ts` import it.
  */
@@ -110,16 +111,18 @@ export interface ColorProfile {
   readonly color?: string;
   /** Whether it holds a calendar. */
   readonly calendars: boolean;
-  /** The colors its calendars and lists write of their own. */
-  readonly children: ReadonlyArray<string>;
+  /** The colors its calendars write of their own. */
+  readonly calendarColors: ReadonlyArray<string>;
+  /** The colors its lists write of their own. */
+  readonly listColors: ReadonlyArray<string>;
   /** Its first calendar's own color, else, holding no calendar, its first list's. */
   readonly first?: string;
 }
 
 /**
  * The Automatic color of every profile that writes none, by id, in profile order (the rules at the
- * head of this file). Every color written on the card is taken into account: the card's accent,
- * each profile's, and each calendar's and list's own.
+ * head of this file). The colors written on the card are taken into account: the card's accent,
+ * each profile's, and each calendar's and list's own, a list's only for a profile of lists.
  *
  * @param profiles - The profiles, in order
  * @param cardAccent - The card's `accent_color` as written
@@ -131,12 +134,18 @@ export function automaticProfileColors(
 ): Map<string, string> {
   const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
   const follows = card === FOLLOW_HOME_ASSISTANT;
-  const used: string[] = [card];
+  // A profile holding a calendar keeps clear of the calendars' colors alone, so a list, which
+  // draws its to-dos and no event, never moves the color a calendar's events draw in.
+  const calendars: string[] = [card];
+  const lists: string[] = [];
   for (const profile of profiles) {
-    if (profile.color !== undefined) used.push(profile.color);
-    used.push(...profile.children);
+    const side = profile.calendars ? calendars : lists;
+    if (profile.color !== undefined) side.push(profile.color);
+    calendars.push(...profile.calendarColors);
+    lists.push(...profile.listColors);
   }
   const out = new Map<string, string>();
+  const given: string[] = [];
   // The card's accent goes to one profile alone: none, where a profile writes it already.
   let first = !follows && !profiles.some((profile) => profile.color === card);
   for (const profile of profiles) {
@@ -147,9 +156,13 @@ export function automaticProfileColors(
     else if (first) {
       color = card;
       first = false;
-    } else color = mostDistinctSwatch(used);
+    } else {
+      color = mostDistinctSwatch(
+        profile.calendars ? [...calendars, ...given] : [...calendars, ...lists, ...given],
+      );
+    }
     out.set(profile.id, color);
-    used.push(color);
+    given.push(color);
   }
   return out;
 }

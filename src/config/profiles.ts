@@ -22,7 +22,7 @@
  * locale into `editor.js`, which `check:bundle` refuses. Types only.
  */
 
-import { automaticProfileColors } from './profile-colors';
+import { DEFAULT_ACCENT_COLOR, automaticProfileColors } from './profile-colors';
 import type * as Types from './types';
 import { isTodoListId } from '../todos/id';
 import { type WrittenLabel, readLabel } from '../todos/label-parts';
@@ -434,7 +434,8 @@ export function profileColors(
       id: profile.id,
       ...(profile.color !== undefined && { color: profile.color }),
       calendars: calendars.length > 0,
-      children: [...calendars, ...lists].map(own).filter((color) => color !== undefined),
+      calendarColors: calendars.map(own).filter((color) => color !== undefined),
+      listColors: lists.map(own).filter((color) => color !== undefined),
       ...((calendars[0] ?? lists[0]) !== undefined &&
         own(calendars[0] ?? lists[0]) !== undefined && { first: own(calendars[0] ?? lists[0]) }),
     })),
@@ -480,6 +481,7 @@ export function flattenProfiles(
 ): FlatProfiles {
   const written = readProfiles(value, size);
   const colors = profileColors(written, cardAccent);
+  const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
   const read = written.map((each) => ({
     ...each,
     profile: { ...each.profile, color: colors.get(each.profile.id) },
@@ -501,7 +503,9 @@ export function flattenProfiles(
         }
       }
       Object.assign(entry, {
-        accent_color: text(child.color) ?? profile.color,
+        // The card's own accent is what a calendar writing none draws already: left unwritten, so
+        // a card's first profile, which takes it, draws its events exactly as before (A22).
+        accent_color: text(child.color) ?? (profile.color === card ? undefined : profile.color),
         color: text(child.event_color),
         lane: lane.key,
         show_in_legend: profile.show_in_legend,

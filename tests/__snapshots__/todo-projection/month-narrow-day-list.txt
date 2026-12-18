@@ -278,7 +278,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -294,19 +294,19 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -322,22 +322,22 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -353,40 +353,37 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
-          #comment ""
-          #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
@@ -395,7 +392,10 @@
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
+          #comment ""
+          #comment ""
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
           #comment ""
           <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
@@ -414,7 +414,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -430,10 +430,10 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -449,7 +449,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark" style="background-color: var(--primary-color, #03a9f4)">
+          <span class="month-narrow-mark" style="background-color: var(--pink-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -486,7 +486,7 @@
         <span class="month-narrow-marks" aria-hidden="true">
           #comment "?lit$#$"
           #comment ""
-          <span class="month-narrow-mark">
+          <span class="month-narrow-mark" style="background-color: var(--purple-color)">
           #comment ""
         #text "\n  "
       #comment ""
@@ -1087,7 +1087,7 @@
         #comment "?lit$#$"
         <tr>
           #text "\n    "
-          <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+          <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
             #text "\n      "
             #comment "?lit$#$"
             <span class="event-accent-bar">
@@ -1346,7 +1346,7 @@
       #comment "?lit$#$"
       <tr>
         #text "\n    "
-        <td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)">
+        <td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--pink-color)">
           #text "\n      "
           #comment "?lit$#$"
           <span class="event-accent-bar">

@@ -13,7 +13,7 @@
     {
       "id": "calendar.ben",
       "name": "Ben",
-      "color": "var(--primary-color, #03a9f4)"
+      "color": "var(--pink-color)"
     }
   ],
   "times": {
@@ -178,7 +178,7 @@
           <span class="choice-check" aria-hidden="true">
             #comment "?lit$#$"
           #comment "?lit$#$"
-          <span class="dot" style="background:var(--primary-color, #03a9f4)">
+          <span class="dot" style="background:var(--pink-color)">
           <span class="choice-word" dir="auto">
             #comment "?lit$#$"
             #text "Ben"

@@ -178,7 +178,7 @@
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -505,7 +505,7 @@
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-first event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -569,7 +569,7 @@
             #comment ""
             #comment ""
             #text "\n    "
-            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+            <div class=" event event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -704,7 +704,7 @@
             #comment "?lit$#$"
             #comment ""
             #text "\n    "
-            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
+            <div class=" event event-first event-last event-interactive " style="--calendar-card-event-accent-bar-color: var(--pink-color)" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
               #text "\n      "
               #comment "?lit$#$"
               <span class="event-accent-bar">
@@ -802,7 +802,7 @@
       #text "\n  "
     #comment ""
     #comment ""
-    <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--primary-color, #03a9f4); grid-row: 4">
+    <div class="lane-header" data-lane="profile:ben" style="--calendar-card-lane-accent: var(--pink-color); grid-row: 4">
       #text "\n    "
       <span class="lane-label" aria-hidden="true">
         #comment "?lit$#$"

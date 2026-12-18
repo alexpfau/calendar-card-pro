@@ -54,7 +54,7 @@
         #text "\n            "
       #text "\n          "
       #text "\n      "
-      <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+      <td class=" event event-first event-last event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -247,7 +247,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -320,7 +320,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+      <td class=" event event-middle event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">
@@ -586,7 +586,7 @@
         #text "\n            "
       #text "\n          "
       #text "\n      "
-      <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+      <td class=" event event-first event-tappable " style="--calendar-card-event-accent-bar-color: var(--pink-color); background-color: ;">
         #text "\n        "
         #comment "?lit$#$"
         <span class="event-accent-bar">

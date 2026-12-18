@@ -197,11 +197,10 @@ describe('the projection', () => {
   });
 
   it('reads `color` as a calendar’s accent and `event_color` as its title color', () => {
-    // Its profile writes no color: the first such one draws the card's accent (DESIGN A22).
-    expect(entry('calendar.desk')).toMatchObject({
-      color: 'red',
-      accent_color: 'var(--primary-color, #03a9f4)',
-    });
+    // Its profile writes no color: the first such one draws the card's accent (DESIGN A22), which
+    // a calendar writing none draws already, so none is written on it.
+    expect(entry('calendar.desk')).toMatchObject({ color: 'red', accent_color: undefined });
+    expect(config._profiles?.profiles[1].color).toBe('var(--primary-color, #03a9f4)');
   });
 
   it('gives every profile written without a color an Automatic one, in profile order (A22)', () => {

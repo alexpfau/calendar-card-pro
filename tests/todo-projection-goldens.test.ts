@@ -22,6 +22,11 @@
  * the pill, with a class saying so and no dot; the pill sits in an anchor that places it, and the
  * sizer's reading in a span of its own.
  *
+ * Every profile has a color (DESIGN A22): a calendar after the first without one draws the swatch
+ * most distinct from the colors before it, so every record's later calendars changed color and
+ * nothing else; a list never moves a calendar's color, so the card with lists still draws as the
+ * card without.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

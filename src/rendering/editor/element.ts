@@ -13418,8 +13418,9 @@ export class CalendarCardProEditor extends LitElement {
    * A color as swatches: Automatic, then Home Assistant's colors, each writing
    * `var(--<token>-color)`, then a swatch of the user's own, which opens the browser's color picker.
    * Automatic is drawn and named, "Automatic · Teal" (DESIGN A21, A22): every profile has a color.
-   * A hex code a swatch draws checks that swatch, and a color written in YAML that no swatch is
-   * draws as the swatch of the user's own, checked (A28).
+   * A color equal to Automatic's checks Automatic; else a hex code a swatch draws checks that
+   * swatch, and a color written in YAML that no swatch is draws as the swatch of the user's own,
+   * checked (A28).
    *
    * @param ctx - Schema context
    * @param name - The radios' name
@@ -13438,14 +13439,16 @@ export class CalendarCardProEditor extends LitElement {
     const haName: Colors.ColorNamer = (token) =>
       this.hass?.localize?.(`${Colors.HA_COLOR_NAME_PREFIX}${token.replace(/-/g, '_')}`) ||
       undefined;
-    const chosen = color === undefined ? undefined : Colors.swatchOf(color);
+    // A color equal to the one Automatic gives reads as Automatic: the upgrade's and Add's write it.
+    const isAutomatic = color === undefined || color === automatic;
+    const chosen = isAutomatic ? undefined : Colors.swatchOf(color);
     const swatches = Colors.SWATCH_TOKENS.map((token) => ({
       value: Colors.swatchValue(token),
       name: Colors.swatchName(token, ctx.language, haName),
       color: Colors.swatchValue(token),
       checked: chosen === token,
     }));
-    const own = color !== undefined && chosen === undefined ? color : undefined;
+    const own = !isAutomatic && chosen === undefined ? color : undefined;
     const painted = own === undefined ? undefined : this._calendarColor(own);
     const automaticName =
       automatic === undefined
@@ -13462,7 +13465,7 @@ export class CalendarCardProEditor extends LitElement {
             ? this._string(ctx, 'color.automatic')
             : this._string(ctx, 'color.automatic_named', { color: automaticName }),
         color: automatic === undefined ? undefined : this._profilePaint(automatic),
-        checked: color === undefined,
+        checked: isAutomatic,
       },
       swatches,
       {

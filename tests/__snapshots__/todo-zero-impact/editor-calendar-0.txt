@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73116 aa817dae531c06f0
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -141,7 +141,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           <div class="people-belongs" data-belongs="">
             #text "\n    "
             #comment "?lit$#$"
-            <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+            <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
               #comment "?lit$#$"
               <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                 <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -233,7 +233,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                   <div class="color-head">
                     #text "\n      "
-                    <button type="button" class="color-toggle" data-focus="color:entry:0|calendar:accent_color_mode" aria-expanded="false" aria-label="Own Color, Same as Its Profile">
+                    <button type="button" class="color-toggle" data-focus="color:entry:0|calendar:accent_color_mode" aria-expanded="false" aria-label="Own Color, Same as Anna">
                       #text "\n        "
                       #comment "?lit$#$"
                       <span aria-hidden="true" class="color-dot " style="--dot: var(--primary-color, #03a9f4)">
@@ -246,7 +246,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                         #text "\n          "
                         <span class="color-value">
                           #comment "?lit$#$"
-                          #text "Same as Its Profile"
+                          #text "Same as Anna"
                         #text "\n        "
                       #text "\n        "
                       #comment "?lit$#$"
