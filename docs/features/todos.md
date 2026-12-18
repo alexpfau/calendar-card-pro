@@ -1374,7 +1374,8 @@ assignee's avatar, several overlapping with nothing drawn between them, up to th
   Anna looks the same as one assigned to nobody. Among several, the list's own profile is drawn as
   anyone else where its list draws no avatar there. The list's own label follows them. The list's
   avatar comes back once nobody is assigned.
-- **In lanes**, the faces follow the title.
+- **In lanes**, the faces follow the title, apart from a to-do given only to its list's own
+  profile, which looks as one assigned to nobody.
 - `show_avatar: false` on a list hides its profile's avatar, and an assignee's face only where
   that profile alone is assigned, so the to-do looks as one assigned to nobody.
 

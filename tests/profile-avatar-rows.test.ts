@@ -387,6 +387,33 @@ describe('a profile’s avatar on its to-dos', () => {
     expect(root.querySelector('.todo-cell .todo-faces-after .ccp-avatar')?.textContent).toBe('B');
   });
 
+  it('draws no face after a lane’s title for a to-do given to its list’s own profile alone', async () => {
+    // Anna's lane heads itself with her avatar: her to-do given to her looks as one given to
+    // nobody there (A12, A17), while one given to her and Ben names both.
+    const { root } = await mount(
+      { view: 'list', days_to_show: 1, lanes: true },
+      {
+        'todo.anna': [
+          pushed('a3', 'Mail the parcel', { description: line('anna'), due: '2026-06-17' }),
+          pushed('a4', 'Book the dentist', { description: line('anna,ben'), due: '2026-06-17' }),
+          ...ITEMS['todo.anna'],
+        ],
+      },
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell .todo-faces-after')).not.toBeNull(),
+    );
+    const cell = (title: string) =>
+      [...root.querySelectorAll('.todo-cell')].find((each) => each.textContent?.includes(title));
+    expect(cell('Mail the parcel')?.querySelector('.todo-faces-after')).toBeNull();
+    expect(cell('Water plants')?.querySelector('.todo-faces-after')).toBeNull();
+    expect(
+      [...(cell('Book the dentist')?.querySelectorAll('.todo-faces-after .ccp-avatar') ?? [])].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual(['A', 'B']);
+  });
+
   it('draws a row’s avatar at the profile’s avatar_size, the title hanging after it', async () => {
     const sized = PROFILES.map((profile) =>
       profile.id === 'anna'

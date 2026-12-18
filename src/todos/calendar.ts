@@ -22,7 +22,7 @@ import { createGrid } from './grid';
 import { ICON_CLOCK, ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
-import { listAvatar } from './list-avatar';
+import { isListOwner, listAvatar } from './list-avatar';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
@@ -778,6 +778,11 @@ export function createCalendar(
   const dayPeople = (session: Session, todo: DayTodo, laned: boolean): RowPeople | undefined => {
     if (!drawsPeople(session.model())) return undefined;
     const tokens = assigneesShown(session, todo.list, todo.row);
+    // In a lane, a to-do given to its list's own profile alone looks as one given to nobody, as it
+    // does in the avatar's place off lanes (A17): its avatar is the lane's header's, or the row's.
+    if (laned && tokens.length === 1 && isListOwner(session, todo.list.id, tokens[0])) {
+      return undefined;
+    }
     return tokens.length ? { tokens, at: laned ? 'after' : 'mark' } : undefined;
   };
 
