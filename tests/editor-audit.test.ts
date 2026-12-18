@@ -160,7 +160,7 @@ async function strip(
 async function act(
   editor: Editor,
   path: string,
-  action: 'change' | 'open' | 'reset',
+  action: 'change' | 'open' | 'reset' | 'remove',
 ): Promise<void> {
   await strip(editor, path);
   await click(editor, `[data-focus="${CSS.escape(`strip:audit:${path}:${action}`)}"]`);
@@ -338,6 +338,52 @@ describe('Stored Settings, its groups', () => {
     expect(row.buttons).toEqual([]);
     await click(editor, '[data-focus="audit-profile:chores"]');
     expect($(editor, '.page')!.dataset.page).toBe('profile:chores');
+  });
+
+  it('flags a profile’s key left on a calendar or a list, which the card ignores there', async () => {
+    // A calendar's lane and chip and a list's conditions are the profile's (DESIGN A28): written on
+    // the child in YAML they draw nothing, so the line says so, opens the profile and removes.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [{ entity: 'calendar.anna', lane: 'Kids', show_in_legend: false }],
+          todo_lists: [
+            { entity: 'todo.chores', visibility: [{ condition: 'user', users: ['a1'] }] },
+          ],
+        },
+      ],
+    });
+    await openAudit(editor);
+    const all = rows(editor);
+    const warning = (path: string) =>
+      text($(editor, `[data-audit="${CSS.escape(path)}"] .tag.warning`));
+    for (const path of [
+      'profiles[0].calendars[0].lane',
+      'profiles[0].calendars[0].show_in_legend',
+      'profiles[0].todo_lists[0].visibility',
+    ]) {
+      expect(all[path], path).toBeDefined();
+      expect(warning(path), path).toBe(
+        'Anna’s setting. The card ignores it here; set it on Anna’s page.',
+      );
+    }
+    expect((await strip(editor, 'profiles[0].calendars[0].lane')).map(({ id }) => id)).toEqual([
+      'open',
+      'remove',
+    ]);
+    await act(editor, 'profiles[0].calendars[0].lane', 'remove');
+    const after = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0];
+    expect(after.calendars).toEqual([{ entity: 'calendar.anna', show_in_legend: false }]);
+
+    await act(editor, 'profiles[0].todo_lists[0].visibility', 'remove');
+    const lists = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0].todo_lists;
+    expect(lists).toEqual(['todo.chores']);
+    // The control: a key the card reads on a calendar keeps its own row, not this one.
+    await act(editor, 'profiles[0].calendars[0].show_in_legend', 'open');
+    expect($(editor, '.page')!.dataset.page).toBe('profile:anna');
   });
 
   it('names the profile of each calendar it lists, one holding nothing of its own included', async () => {

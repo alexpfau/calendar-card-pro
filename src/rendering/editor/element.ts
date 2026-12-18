@@ -3589,7 +3589,6 @@ export class CalendarCardProEditor extends LitElement {
               ? TodoList.listSchema(
                   buildTodoListSchema(ctx.language),
                   this._todoListEntry(owner.key),
-                  this._config,
                 )
               : [];
     for (const { node, path } of Routing.workspaceFields(schema)) {
@@ -3708,7 +3707,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The data
    */
   private _listData(key: number): Record<string, unknown> {
-    return TodoList.listFormData(this._todoListEntry(key), this._config);
+    return TodoList.listFormData(this._todoListEntry(key));
   }
 
   /**
@@ -12571,7 +12570,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * A profile's page (DESIGN §8, RD6 P1): the profile first (Name, Home Assistant Person, Avatar,
-   * Color), then its calendars and lists with Add Here, then its chip and lane, Who Sees It, and
+   * Color, then its chip and lane, then Who Sees It), then its calendars and lists with Add Here, and
    * Remove at its foot. Every control writes the profile's own keys as one undo step; its id
    * never changes.
    *
@@ -12783,9 +12782,8 @@ export class CalendarCardProEditor extends LitElement {
         this._string(ctx, 'profiles.page.sub'),
         this._string(ctx, 'entry.back'),
       )}
-      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)} ${own}
-      ${this._renderProfileChildren(profile, ctx)} ${filter}
-      ${this._renderProfileVisibility(profile, ctx)}
+      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)} ${own} ${filter}
+      ${this._renderProfileVisibility(profile, ctx)} ${this._renderProfileChildren(profile, ctx)}
       <div class="page-foot entry-remove">
         <p class="hint">
           ${
@@ -15645,11 +15643,6 @@ export class CalendarCardProEditor extends LitElement {
       fallback =
         profile ??
         (token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token));
-    } else {
-      // An icon label's color the list does not write is the calendar's, only while the list takes
-      // the calendar's label: a label of its own, or a shape written, ends the inheritance.
-      const taken = TodoList.inheritedLabel(entry, config)?.label_icon_color;
-      fallback = this._calendarColor(taken);
     }
     const stored = TodoList.listFormData(entry)[field.node.name];
     return this._renderColor({
@@ -17432,6 +17425,79 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * A key its profile holds, left on a calendar or a list in YAML (DESIGN A28): the card ignores it
+   * there, so the row says whose it is and offers its profile's page and Remove, which takes it off
+   * that calendar or list alone.
+   *
+   * @param line - The line
+   * @param group - The calendar's or the list's group
+   * @param groupKey - Its group's key
+   * @param ctx - Schema context
+   * @param strip - Whether its strip is open, its toggle, and its YAML path where shown
+   * @returns The row
+   */
+  private _auditProfileHeldRow(
+    line: Audit.AuditLine,
+    group: Audit.AuditGroup,
+    groupKey: string,
+    ctx: SchemaCtx,
+    strip: { readonly open: boolean; readonly toggle: () => void; readonly yaml?: string },
+  ): TemplateResult {
+    const t = this._t(ctx);
+    const key = line.path[line.path.length - 1];
+    const owner = this._profileList().find((each) => each.id === group.profile);
+    const ownerName = owner === undefined ? undefined : this._profileName(owner);
+    const name = group.kind === 'entry' ? this._entryName(group.key!) : this._listName(group.key!);
+    const named = t(group.kind === 'entry' ? 'audit.on_calendar' : 'audit.on_list', {
+      label: key,
+      name,
+    });
+    const value = Audit.plainValue(line.value);
+    const target: Reset.ResetTarget =
+      group.kind === 'entry'
+        ? { kind: 'entry', key: group.key!, keys: [key] }
+        : { kind: 'todo_list', key: group.key!, members: [key] };
+    return AuditView.auditRow({
+      path: line.text,
+      label: key,
+      value,
+      yaml: strip.yaml,
+      tags: [],
+      warning:
+        ownerName === undefined
+          ? t('audit.profile_held_any')
+          : t('audit.profile_held', { name: ownerName }),
+      menu: {
+        name: t('summary.pair', { label: named, value }),
+        stripName: this._string(ctx, 'calendars.actions', { name: named }),
+        open: strip.open,
+        onToggle: strip.toggle,
+        actions: [
+          ...(owner === undefined || ownerName === undefined
+            ? []
+            : [
+                {
+                  id: 'open',
+                  label: t('audit.open_in', { page: ownerName }),
+                  name: t('audit.open_named', { label: named, page: ownerName }),
+                  onPress: () => {
+                    this._openStrip = undefined;
+                    this._open({ kind: 'profile', id: owner.id }, `more:audit:${line.text}`);
+                  },
+                },
+              ]),
+          {
+            id: 'remove',
+            label: t('reset.remove'),
+            name: t('audit.remove_named', { label: named }),
+            onPress: () => this._auditReset(named, groupKey, target, 'remove'),
+          },
+        ],
+      },
+    });
+  }
+
+  /**
    * One line of Stored Settings, as its row: label and value, its YAML path with Show YAML
    * Option Names on, and what is worth knowing about it ("Same as the Default", "Not in Use until
    * …", "Grid Has Its Own: 5"). Where the editor owns the line, the row is one button opening its
@@ -17522,6 +17588,9 @@ export class CalendarCardProEditor extends LitElement {
           warning: unused === 'size' ? t('full_size.unused_size') : t('full_size.unused_todos'),
         }),
       });
+    }
+    if (line.profileHeld && (group.kind === 'entry' || group.kind === 'todo_list')) {
+      return this._auditProfileHeldRow(line, group, groupKey, ctx, { open, toggle, yaml });
     }
     if (line.field === undefined) return kept();
     if (group.kind === 'todo_list') {

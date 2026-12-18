@@ -526,7 +526,51 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "Its chip, lane, avatar and the bar beside its events."
             #text "\n    "
+          #text " "
+          #comment "?lit$#$"
+          <section class="page-group" data-heading="profile-filter">
+            #text "\n      "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Calendar Filter & Lane"
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="field" tabindex="-1" role="group" data-focus="profile-filter">
+              #text "\n      "
+              <ha-form class="people-form" data-hass="steady">
+                @schema [{"name":"show_in_legend","selector":{"boolean":{}}},{"name":"hidden_by_default","selector":{"boolean":{}}}]
+                @data {"show_in_legend":true,"hidden_by_default":false}
+              #text "\n    "
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="field" tabindex="-1" role="group" data-focus="profile-lane">
+              #text "\n      "
+              <ha-form class="people-form" data-hass="steady">
+                @schema [{"name":"lane_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"own","label":"Its Own Lane"},{"value":"share","label":"Share a Lane"},{"value":"none","label":"No Lane"}]}}}]
+                @data {"lane_mode":"own"}
+              #text "\n    "
+            #text "\n    "
           #text "\n      "
+          #comment "?lit$#$"
+          <section class="page-group" data-heading="profile-visibility">
+            #text "\n      "
+            <h3 class="heading" tabindex="-1">
+              #comment "?lit$#$"
+              #text "Who Sees It"
+            #text "\n      "
+            <p class="hint">
+              #comment "?lit$#$"
+              #text "Who sees its calendars, its lists, its chip and its lane, and when."
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="field" tabindex="-1" role="group" data-focus="profile-visibility" aria-label="Who Sees It">
+              #text "\n      "
+              <ha-form class="people-form" data-hass="live">
+                @schema [{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
+                @data {}
+              #text "\n    "
+            #text "\n    "
+          #text " "
           #comment "?lit$#$"
           <section class="page-group" data-heading="profile-children">
             #text "\n      "
@@ -617,50 +661,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
             #text "\n      "
             #comment "?lit$#$"
-            #text "\n    "
-          #text " "
-          #comment "?lit$#$"
-          <section class="page-group" data-heading="profile-filter">
-            #text "\n      "
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Calendar Filter & Lane"
-            #text "\n      "
-            #comment "?lit$#$"
-            <div class="field" tabindex="-1" role="group" data-focus="profile-filter">
-              #text "\n      "
-              <ha-form class="people-form" data-hass="steady">
-                @schema [{"name":"show_in_legend","selector":{"boolean":{}}},{"name":"hidden_by_default","selector":{"boolean":{}}}]
-                @data {"show_in_legend":true,"hidden_by_default":false}
-              #text "\n    "
-            #text "\n      "
-            #comment "?lit$#$"
-            <div class="field" tabindex="-1" role="group" data-focus="profile-lane">
-              #text "\n      "
-              <ha-form class="people-form" data-hass="steady">
-                @schema [{"name":"lane_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"own","label":"Its Own Lane"},{"value":"share","label":"Share a Lane"},{"value":"none","label":"No Lane"}]}}}]
-                @data {"lane_mode":"own"}
-              #text "\n    "
-            #text "\n    "
-          #text "\n      "
-          #comment "?lit$#$"
-          <section class="page-group" data-heading="profile-visibility">
-            #text "\n      "
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Who Sees It"
-            #text "\n      "
-            <p class="hint">
-              #comment "?lit$#$"
-              #text "Who sees its calendars, its lists, its chip and its lane, and when."
-            #text "\n      "
-            #comment "?lit$#$"
-            <div class="field" tabindex="-1" role="group" data-focus="profile-visibility" aria-label="Who Sees It">
-              #text "\n      "
-              <ha-form class="people-form" data-hass="live">
-                @schema [{"name":"visibility","titleKey":"profiles.who_sees_it","selector":{"object":{}}}]
-                @data {}
-              #text "\n    "
             #text "\n    "
           #text "\n      "
           <div class="page-foot entry-remove">

@@ -167,6 +167,9 @@
  * the editor draws or warms, names its heading (`titleKey`), and the editor's sheet fingerprint
  * changes with Own Color's field fill, the raised dark dialog, a phone's one-column row menu and
  * All Calendars & Lists' counts.
+ *
+ * A profile's page then draws its own settings first, Calendar Filter & Lane and Who Sees It before
+ * Calendars & Lists (DESIGN §8): the profile records move those two sections up, unchanged.
  */
 
 import { readFileSync } from 'node:fs';
