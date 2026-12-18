@@ -69,9 +69,9 @@ under [Live Updates](/architecture-data#live-updates).
   long as the slowest calendar rather than the sum of all of them. When the card has nothing
   to draw yet, on its first load or on dates it has not shown before, such as a month you page
   to, it draws each calendar as it answers, so one slow calendar no longer holds back the rest. A card already showing
-  saved events for those dates keeps them until every calendar has answered. On a first load,
-  or once part of new dates is drawn, a calendar that has not answered after 2 seconds is named
-  in a quiet line at the bottom of the card, such as "Still loading: Ben", until it answers or
+  saved events for those dates keeps them until every calendar has answered. While it loads dates
+  it has nothing drawn for, a calendar that has not answered after 2 seconds is named in a quiet
+  line at the bottom of the card, such as "Still loading: Ben", until it answers or
   [fails to load](#when-a-calendar-fails-to-load).
 - **At once after a change made on the card.** Adding, editing or deleting an event through
   the card's [event popover](/features/actions#the-event-popover) refetches straight
