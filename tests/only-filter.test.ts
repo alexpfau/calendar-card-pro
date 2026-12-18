@@ -673,3 +673,42 @@ describe('Only’s device memory', () => {
     expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
   });
 });
+
+describe('Only beside a calendar that failed (backlog item 863)', () => {
+  /** Leo's calendar fails; Ben's answers; Chores holds a to-do nobody took, due today. */
+  async function failing() {
+    const at = home();
+    at.hass = {
+      ...at.hass,
+      callApi: (_method: string, path: string) =>
+        path.startsWith('calendars/calendar.leo')
+          ? Promise.reject(new Error('Internal Server Error'))
+          : Promise.resolve([]),
+    } as typeof at.hass;
+    const profiles = CAFE.profiles.map((profile) =>
+      profile.id === 'leo' ? { ...profile, calendars: ['calendar.leo'] } : profile,
+    );
+    const due = pushed('d1', 'Sweep the terrace', { due: '2026-11-20' });
+    const card = await mount({ ...LIST_CARD, ...CAFE, profiles }, at, [...JOBS, due], [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    return card;
+  }
+
+  const days = (card: Card) => text($(card, '.content-container'));
+  const notice = (card: Card) => text($(card, '.fetch-error'));
+
+  it('keeps the days and their to-dos where Only hides every calendar', async () => {
+    const card = await failing();
+    await onlyFromMenu(card, 'Not assigned');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('keeps them where Only hides the calendar that answered', async () => {
+    const card = await failing();
+    await onlyFromMenu(card, 'Café');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+});

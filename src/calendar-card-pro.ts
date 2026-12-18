@@ -4185,7 +4185,7 @@ class CalendarCardPro extends LitElement {
   /**
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
    * told about, and the only ones that keep the card from hiding, or from drawing its empty days
-   * where no calendar it shows answered (`_shownCalendarAnswered`).
+   * where nothing it shows answered (`_drawsDaysBesideFailures`).
    * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
    */
   private get _shownFailures(): string[] {
@@ -4195,31 +4195,53 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event it draws: one of an entry that neither the legend nor its
-   * visibility conditions hide (`_shownEvents`). What keeps the days drawn where a calendar
-   * failed. Holding none, the card draws its days only where a calendar it shows answered
-   * (`_shownCalendarAnswered`), and otherwise nothing but the notice naming what failed, since
-   * empty days would claim there was nothing to show (backlog item 863).
+   * Whether the days are drawn beside the notice naming the calendars that failed, rather than the
+   * notice alone: the card holds an event it draws (`_holdsShownEvent`), or a calendar it shows
+   * answered (`_shownCalendarAnswered`), since then the days say what every calendar but those
+   * the notice names holds (backlog item 837). A calendar the filter hides counts for neither, or
+   * its events, hidden, would leave the days empty beside the notice (backlog item 863).
+   *
+   * Except on a card whose lists put to-dos on its days: there a calendar the filter hides still
+   * counts as it did before, so the days keep the to-dos they hold, under Only Not Assigned too,
+   * which hides every calendar. Whether such days should be drawn where no calendar answered at
+   * all is not this rule's to change.
    */
-  private get _holdsShownEvent(): boolean {
-    return this._shownEvents.length > 0;
+  private get _drawsDaysBesideFailures(): boolean {
+    if (this._holdsShownEvent(true) || this._shownCalendarAnswered(true)) return true;
+    return this._todoAxis && (this._holdsShownEvent(false) || this._shownCalendarAnswered(false));
+  }
+
+  /**
+   * Whether the card holds an event it draws: one of an entry neither the filter nor its
+   * visibility conditions hide (`_shownEvents`), or, not through the filter, one its visibility
+   * conditions show.
+   *
+   * @param throughFilter - Whether a calendar the filter hides leaves its events out
+   * @returns True where it holds one
+   */
+  private _holdsShownEvent(throughFilter: boolean): boolean {
+    if (throughFilter) return this._shownEvents.length > 0;
+    const visibility = this._visibility;
+    if (visibility.hidden.size === 0) return this.events.length > 0;
+    return this.events.some((event) => !Visibility.entryHidden(event, visibility));
   }
 
   /**
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
-   * its answer is still current. Then the days are drawn, empty ones included, beside the notice
-   * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
-   * days say is true of every calendar but those the notice names. A calendar the legend hides
-   * does not count, since what it answered is not what the days show: read through the calendars
-   * the filter's keys hide, a profile's and one calendar of a profile's included
-   * (`_addEventHiddenIds`), never through the keys themselves (backlog item 863).
+   * its answer is still current. A calendar its visibility conditions hide does not count, and
+   * through the filter neither does one the filter hides, read through the calendars its keys
+   * hide, a profile's and one calendar of a profile's included (`_addEventHiddenIds`), never
+   * through the keys themselves.
+   *
+   * @param throughFilter - Whether a calendar the filter hides is left out
+   * @returns True where one answered
    */
-  private get _shownCalendarAnswered(): boolean {
+  private _shownCalendarAnswered(throughFilter: boolean): boolean {
     const hidden = this._visibility.calendars;
-    const legendHides = this._addEventHiddenIds;
+    const filterHides = throughFilter ? this._addEventHiddenIds : NO_HIDDEN_CALENDARS;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !legendHides.has(entityId),
+      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
     );
   }
 
@@ -14190,11 +14212,7 @@ class CalendarCardPro extends LitElement {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
-    } else if (
-      this._shownFailures.length > 0 &&
-      !this._holdsShownEvent &&
-      !this._shownCalendarAnswered
-    ) {
+    } else if (this._shownFailures.length > 0 && !this._drawsDaysBesideFailures) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
       // calendar here would claim there was nothing to show. Where a calendar did answer, its
       // empty days are drawn beside the notice (backlog item 837).
