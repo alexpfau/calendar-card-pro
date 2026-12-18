@@ -365,6 +365,29 @@ describe('the stamp is per view, not per event object', () => {
     expect(events.map((event) => event._mergedFrom)).toEqual([undefined, undefined]);
   });
 
+  // Backlog item 861: a merged row's details open each calendar's copy on its own, so the row has
+  // to carry those copies. The copy is that calendar's event as it arrived, uid and all, never the
+  // kept row or another calendar's copy.
+  it("carries each calendar's own copy of the event", () => {
+    const anna = { ...sharedEvent('calendar.anna'), uid: 'uid-anna' };
+    const ben = { ...sharedEvent('calendar.ben'), uid: 'uid-ben' };
+    const config = buildConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      filter_duplicates: true,
+    });
+
+    const days = EventUtils.groupEventsByDay([ben, anna], config, false, 'en');
+    const row = days.flatMap((day) => day.events).find((event) => event.summary === 'Team lunch')!;
+
+    expect(row._mergedFrom?.map((calendar) => [calendar.entityId, calendar.copy])).toEqual([
+      ['calendar.anna', anna],
+      ['calendar.ben', ben],
+    ]);
+    expect(row._mergedFrom?.every((calendar) => calendar.copy?._mergedFrom === undefined)).toBe(
+      true,
+    );
+  });
+
   it('reports no merge to a view that has deduplication switched off', () => {
     const events = [sharedEvent('calendar.anna'), sharedEvent('calendar.ben')];
     const merging = buildConfig({

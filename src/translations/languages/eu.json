@@ -42,6 +42,8 @@
   "addEvent": "Gehitu gertaera",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",
+  "notAddedTo": "Ez da gehitu – {calendars}: {reason}",
+  "notConfirmedIn": "Oraindik berretsi gabe: {calendars}",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "showAll": "Erakutsi guztiak",
   "hideAll": "Ezkutatu guztiak",

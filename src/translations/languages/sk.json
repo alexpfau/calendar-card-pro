@@ -34,6 +34,8 @@
   "addEvent": "Pridať udalosť",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",
+  "notAddedTo": "Nepridané – {calendars}: {reason}",
+  "notConfirmedIn": "Zatiaľ nepotvrdené: {calendars}",
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",

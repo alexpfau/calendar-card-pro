@@ -42,6 +42,8 @@
   "addEvent": "Pievienot notikumu",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",
+  "notAddedTo": "Nav pievienots – {calendars}: {reason}",
+  "notConfirmedIn": "Vēl nav apstiprināts: {calendars}",
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",
   "showAll": "Rādīt visus",
   "hideAll": "Paslēpt visus",

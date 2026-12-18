@@ -348,6 +348,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "event popover | .choice-option:not([aria-disabled='true']):active | wash",
       'event popover | .row-choice:hover | wash',
       'event popover | .row-choice:active | wash',
+      // A merged duplicate's calendar, which opens its own copy (backlog item 861).
+      'event popover | .calendar .one.copy:hover | wash',
+      'event popover | .calendar .one.copy:active | wash',
       'event popover | .btn:hover | wash',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',

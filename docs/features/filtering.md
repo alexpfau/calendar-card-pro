@@ -461,7 +461,9 @@ and end, listing every location**.
 
 When the merge spans two or more **distinct** calendars, the surviving row can also name every
 calendar the event belongs to and take a color that marks it as shared; see
-[Labeling & Coloring Shared Events](#labeling-coloring-shared-events).
+[Labeling & Coloring Shared Events](#labeling-coloring-shared-events). Its details name every one
+of those calendars, and a press on one opens that calendar's own copy, to
+[change or delete it there](/features/actions#adding-to-several-calendars).
 
 ::: warning Matching Ignores Which Calendar an Event Came From
 Any two events that share a title, start, end and location are treated as duplicates, even if

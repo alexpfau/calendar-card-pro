@@ -34,6 +34,8 @@
   "addEvent": "Adaugă eveniment",
   "movedTo": "Mutat la {time}",
   "undo": "Anulează",
+  "notAddedTo": "Nu s-a adăugat în {calendars}: {reason}",
+  "notConfirmedIn": "Încă neconfirmat: {calendars}",
   "filterTotal": "Filtru calendare, calendare: {count}",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",

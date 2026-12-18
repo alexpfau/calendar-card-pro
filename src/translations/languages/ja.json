@@ -34,6 +34,8 @@
   "addEvent": "予定を追加",
   "movedTo": "{time} に移動しました",
   "undo": "元に戻す",
+  "notAddedTo": "{calendars} に追加できませんでした: {reason}",
+  "notConfirmedIn": "未確認: {calendars}",
   "filterTotal": "カレンダーフィルター、{count}件のカレンダー",
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",
