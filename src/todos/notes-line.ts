@@ -67,6 +67,9 @@ export interface ParsedNotes {
 /** Each line read from notes, as written there: written back so while nothing on it changes. */
 const WRITTEN = new WeakMap<NotesLine, string>();
 
+/** Each line's own separator when read from CRLF notes, so a 1-line body keeps CRLF on write. */
+const EOL = new WeakMap<NotesLine, '\r\n'>();
+
 /** No line at all. */
 export const NO_LINE: NotesLine = Object.freeze({ pairs: Object.freeze([]) as NotesLine['pairs'] });
 
@@ -149,6 +152,8 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
     line = validLine;
   }
   if (at < 0) return { body: raw, line: null, newer };
+  const sep = at > 0 ? parts[at - 1] : parts[1];
+  if (sep === '\r\n' && line) EOL.set(line, '\r\n');
   const kept = at > 0 ? [...parts.slice(0, at - 1), ...parts.slice(at + 1)] : parts.slice(2);
   const body = kept.join('');
   return { body: body || null, line, newer };
@@ -193,7 +198,8 @@ export function composeNotes(body: string | null, line: NotesLine | null): strin
   if (!says && !holdsLine(text)) return text || null;
   const shown = lineText(says ? line : NO_LINE);
   if (text === '') return shown;
-  return `${text}${text.includes('\r\n') ? '\r\n' : '\n'}${shown}`;
+  const eol = text.includes('\r\n') || (line !== null && EOL.get(line) === '\r\n') ? '\r\n' : '\n';
+  return `${text}${eol}${shown}`;
 }
 
 /**
@@ -217,9 +223,14 @@ const valueOf = (line: NotesLine | null, key: string) =>
 function withPair(line: NotesLine | null, key: string, value: string | undefined): NotesLine {
   const pairs = (line ?? NO_LINE).pairs;
   const at = pairs.findIndex(([each]) => each === key);
-  if (value === undefined) return { pairs: pairs.filter((_, index) => index !== at) };
-  if (at < 0) return { pairs: [...pairs, [key, value]] };
-  return { pairs: pairs.map((pair, index) => (index === at ? [key, value] : pair)) };
+  const next: NotesLine =
+    value === undefined
+      ? { pairs: pairs.filter((_, index) => index !== at) }
+      : at < 0
+        ? { pairs: [...pairs, [key, value]] }
+        : { pairs: pairs.map((pair, index) => (index === at ? [key, value] : pair)) };
+  if (line && EOL.get(line) === '\r\n') EOL.set(next, '\r\n');
+  return next;
 }
 
 /**

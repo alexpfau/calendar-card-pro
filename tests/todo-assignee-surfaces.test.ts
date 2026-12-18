@@ -468,6 +468,32 @@ describe('a card without people', () => {
       '!!!',
     );
   });
+
+  it('announces Overdue alongside assignees and priority on a read-only row', async () => {
+    const at = homeWithPeople();
+    const chores = at.hass.states[CHORES] as { attributes: Record<string, unknown> };
+    at.hass.states[CHORES] = {
+      ...chores,
+      attributes: { ...chores.attributes, supported_features: 64 },
+    } as never;
+    const overdueItem = pushed('y1', 'Buy batteries', {
+      due: '2026-11-19',
+      description: 'Double A\nCCP-META/1: assignee=person.anna,person.ben,maya; priority=high',
+    });
+    const card = await mount(
+      { ...LIST_CARD, ...PEOPLE, todos: { sidebar_min_rows: 2, priority: true } },
+      at,
+      [overdueItem],
+    );
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, `.todo-rail [data-at="list:${CHORES}"]`)!.click();
+    await settle([card]);
+    const button = row(card, CHORES, 'y1')?.querySelector('button.todo-body-whole');
+    expect(button?.getAttribute('aria-label')).toBe(
+      'Buy batteries, Overdue, assigned to Anna, Ben, and Maya, high priority, Open, Read only',
+    );
+  });
 });
 
 describe('the details', () => {

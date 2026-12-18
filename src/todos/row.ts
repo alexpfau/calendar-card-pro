@@ -275,7 +275,7 @@ export function rowTemplate(
       <button
         type="button"
         class="todo-body todo-body-whole"
-        aria-label=${`${item.summary}${words}, ${state}, ${s.readOnly}`}
+        aria-label=${`${name}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
         aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}

@@ -15,6 +15,7 @@ import {
   composeNotes,
   parseNotes,
   priorityOf,
+  sameAssigneeOrder,
   sameAssignees,
   sameBody,
   sameNotes,
@@ -111,7 +112,7 @@ export function showsChange(description: string | null, change: NotesChange): bo
   const { body, line } = parseNotes(description);
   return (
     (!change.body || sameBody(body, change.body.to)) &&
-    (!change.assignees || sameAssignees(assigneesOf(line), change.assignees.to)) &&
+    (!change.assignees || sameAssigneeOrder(assigneesOf(line), change.assignees.to)) &&
     (!change.priority || priorityOf(line) === change.priority.to)
   );
 }
