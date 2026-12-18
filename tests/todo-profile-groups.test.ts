@@ -265,7 +265,10 @@ afterEach(() => {
 });
 
 /** Mounts a card, `todos.js` in, every list delivered. */
-async function mount(config: Record<string, unknown>): Promise<Card> {
+async function mount(
+  config: Record<string, unknown>,
+  workItems = [pushed('w1', 'Slides'), pushed('w2', 'Report', { due: '2026-11-21' })],
+): Promise<Card> {
   const fake = fakeTodoHass({ lists: LISTS });
   const hass = {
     ...fake.hass,
@@ -295,7 +298,7 @@ async function mount(config: Record<string, unknown>): Promise<Card> {
   await settle([card]);
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
-  fake.push(WORK, [pushed('w1', 'Slides'), pushed('w2', 'Report', { due: '2026-11-21' })]);
+  fake.push(WORK, workItems);
   fake.push(ERRANDS, [pushed('e1', 'Stamps'), pushed('e2', 'Pharmacy', { due: '2026-11-19' })]);
   fake.push(BEN, [pushed('b1', 'Bike', { due: '2026-11-20' })]);
   await settle([card]);
@@ -513,5 +516,22 @@ describe('the To-dos view with several lists under one profile', () => {
     expect($(card, '.todo-rail-fold')!.getAttribute('aria-expanded')).toBe('false');
     // Ben's one list stays a flat row.
     expect($(card, `.todo-rail > .todo-rail-row[data-at="list:${BEN}"]`)).not.toBeNull();
+  });
+
+  it("clamps notes on Anna's profile overview board to two lines, as All does", async () => {
+    const card = await mount({ ...FAMILY, view: 'todos', todos: { show_notes: true } }, [
+      pushed('w1', 'Slides', { description: 'First line\nSecond line\nThird line' }),
+      pushed('w2', 'Report', { due: '2026-11-21' }),
+    ]);
+    $(card, '.todo-rail-group-row[data-at="profile:anna"]')!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([card]);
+    expect(text($(card, '#todo-pane-title'))).toContain('Anna');
+    const notes = $(card, '.todo-board-card .todo-notes');
+    expect(notes).not.toBeNull();
+    expect(notes!.classList.contains('todo-note-lines')).toBe(true);
+    const lines = [...notes!.querySelectorAll('.todo-note-line')].map((el) => el.textContent);
+    expect(lines).toEqual(['First line', 'Second line …']);
   });
 });

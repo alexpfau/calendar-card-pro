@@ -1073,7 +1073,8 @@ export function createView(
       labelInMeta: true,
       people: who.length ? { tokens: who, at: 'end' } : undefined,
       notes,
-      noteLines: destination === 'all' ? BOARD_NOTE_LINES : undefined,
+      noteLines:
+        destination === 'all' || overviewOf(model, destination) ? BOARD_NOTE_LINES : undefined,
       edit: status?.text ? status : undefined,
     });
   };

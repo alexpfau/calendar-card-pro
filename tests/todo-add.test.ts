@@ -758,6 +758,46 @@ describe('an add that waits for its title', () => {
     await settle([card]);
     await steps(await shown(card, at), card, at);
   });
+
+  it('warns when switching to a list that does not keep notes after picking priority or assignees', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'ben', name: 'Ben' },
+        ],
+        todos: { priority: true, assignees: true },
+      },
+      at,
+    );
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    // Pick Priority on Chores (keeps notes), then switch to Shopping (does not keep notes).
+    root.querySelector<HTMLElement>('[aria-controls="todo-pick-priority-menu-list"]')!.click();
+    await settle([popover, card]);
+    const high = [
+      ...root.querySelectorAll<HTMLElement>('#todo-pick-priority-menu [role="option"]'),
+    ].find((each) => text(each)?.includes('High'));
+    expect(high).toBeDefined();
+    high!.click();
+    await settle([popover, card]);
+    root.querySelector<HTMLElement>('[aria-controls="todo-add-list-menu-list"]')!.click();
+    await settle([popover, card]);
+    const shopping = [
+      ...root.querySelectorAll<HTMLElement>('#todo-add-list-menu [role="option"]'),
+    ].find((each) => text(each)?.includes('Shopping'));
+    expect(shopping).toBeDefined();
+    shopping!.click();
+    await settle([popover, card]);
+    expect(text(root.querySelector('#todo-kept'))).toBe(
+      "Assigned to and Priority won't carry over to Shopping.",
+    );
+  });
 });
 
 describe('a card whose calendars take no new events', () => {
