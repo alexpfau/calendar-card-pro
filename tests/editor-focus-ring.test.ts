@@ -158,7 +158,7 @@ function surfaces(): Map<string, Surface> {
     // A destructive text button pressed: its own pill, under its words, which no ring lies on.
     'color-mix(in srgb, var(--error-color, #db4437) 14%, transparent)',
     // The hue wheel of the swatch of a color of one's own, a swatch's dot like `var(--dot)`.
-    'conic-gradient( from 90deg, #f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #9c27b0, #f44336 )',
+    'conic-gradient( from 90deg, #f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #9c27b0, #f44336 ) border-box',
   ]);
   const found = new Map<string, Surface>();
   for (const declaration of SHEET) {

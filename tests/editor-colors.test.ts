@@ -21,6 +21,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import {
   type MountedEditor,
   changeField,
@@ -48,6 +49,7 @@ import {
 import type { SchemaCtx } from '../src/rendering/editor/panels';
 import { isColorNode } from '../src/rendering/editor/schemas/common';
 import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
+import editorStyles from '../src/rendering/editor/styles';
 import { universeIndex } from '../src/rendering/editor/universe';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 import * as EntityColors from '../src/utils/entity-colors';
@@ -1118,5 +1120,36 @@ describe('the card’s fields as drawn', () => {
     const { specs: found, fields } = Colors.cardColorFields(ctx);
     expect(found.get('events:accent_color_mode')?.value).toBe('events:accent_color');
     expect(fields.has('events:accent_color')).toBe(true);
+  });
+});
+
+describe('a swatch as drawn', () => {
+  /**
+   * A background is sized to the padding box and repeats into the border, which on a swatch is
+   * translucent. A flat color repeats as itself, and the crossed-out stripe is transparent where it
+   * wraps; any other picture there shows its opposite edge under the border, flattening the circle
+   * on four sides, as the hue wheel of the swatch of a color of one's own once did.
+   */
+  it('sizes every picture on a swatch to its border box, or wraps nothing but itself', () => {
+    const backgrounds = declarations(editorStyles.cssText).filter(
+      (each) =>
+        each.selectors.some((selector) => selector.includes('.color-dot')) &&
+        each.property.startsWith('background'),
+    );
+    expect(backgrounds.length).toBeGreaterThanOrEqual(3);
+    for (const { selectors, property, value } of backgrounds) {
+      const where = `${selectors.join(', ')} { ${property} }`;
+      if (value === 'var(--dot)') continue;
+      if (
+        /^linear-gradient\( 135deg, transparent [\d.]+%,.*, transparent [\d.]+% \)$/.test(value)
+      ) {
+        continue;
+      }
+      expect(property, where).toBe('background');
+      expect(value, where).toMatch(/\) border-box$/);
+    }
+    expect(
+      backgrounds.find((each) => each.selectors.includes('.custom-swatch.add .color-dot'))?.value,
+    ).toMatch(/^conic-gradient\(.*\) border-box$/);
   });
 });

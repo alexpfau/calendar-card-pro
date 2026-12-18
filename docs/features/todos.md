@@ -674,7 +674,8 @@ profiles:
 
 In the To-dos view, **My Lists** draws such a profile as one row with its avatar, name and counts,
 its lists under it and a fold control beside it; folded, it still names the list you are on. The
-row opens the profile's overview, a board of its lists, whose **+** asks which list. A list of the
+row opens the profile's overview, a board of its lists, whose **+** asks which list. Its counts
+stand at the end of the overview's header, as on every page of the view, never beside the title. A list of the
 group opens under the title **Anna · Chores**, Anna's avatar before her name and the broom before
 the list's. What is folded is kept while the card is open, not on the device.
 
