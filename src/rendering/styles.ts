@@ -2585,9 +2585,11 @@ export const cardStyles = css`
     --calendar-card-accent-ink-source: var(--primary-color);
   }
 
-  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' ink through this. */
+  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' tint through this,
+     before any fallback: each of its rows washes in its own color, so each check is tested on its
+     own row (paintMenu), not on the wash the menu-wide test assumes. */
   .legend-menu {
-    --calendar-card-menu-check-ink: ${MENU_CHECK_INK};
+    --calendar-card-menu-check-ink: ${MENU_CHECK_TINT};
   }
 
   @media (forced-colors: active) {

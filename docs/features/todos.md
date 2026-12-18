@@ -1626,11 +1626,11 @@ toolbar:
   follows its events. Its avatar is dimmed while they are partly shown, whichever part is hidden,
   and gray while they are hidden. A chip without an avatar (`avatar: none`) carries a ring
   instead: open while they show in full, half filled ◐ while partly shown, and gray while hidden.
-- **One without the other** is in the filter's menu: the chevron beside a profile opens each of
-  its calendars and lists by name, **Calendar** for a calendar and **To-dos** for a list named as
-  the profile is, and each hides on its own. It opens by itself while the profile is partly shown,
-  and its check becomes a dash. On a card with such a chip, the filter's button stays beside
-  the chips, so the menu is one press away at every width.
+- **One without the other** is in the filter's menu: the chevron beside a profile opens each of its
+  calendars and lists by name, **Calendar** for a calendar and **To-dos** for a list named as the
+  profile is, and each hides on its own. It opens by itself while the profile is partly shown,
+  unless it was folded there, and its check becomes a dash. On a card with such a chip, the filter's
+  button stays beside the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the calendar's days, the sidebar and the
   [To-dos view](#the-to-dos-view), and out of every count, the sidebar button's overdue dot among
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.

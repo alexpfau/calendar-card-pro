@@ -35,7 +35,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
 import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
-import { MENU_CHECK_INK } from '../src/rendering/menu-look';
+import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import {
@@ -2895,7 +2895,8 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
       if (element !== split[0] && element !== split[1]) return style;
       return {
         ...style,
-        textDecorationColor: element === split[1] ? 'rgb(200, 200, 200)' : 'rgb(150, 40, 40)',
+        // The second holds 3.15:1 at rest and not under its row's wash.
+        textDecorationColor: element === split[1] ? 'rgb(145, 145, 145)' : 'rgb(150, 40, 40)',
         columnRuleColor: WASH,
       } as CSSStyleDeclaration;
     });
@@ -2916,13 +2917,15 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
     litRender(
       renderLegendButton({
         calendars: [
-          // A profile holding one list: its row is the list's, its name the profile's.
+          // A profile holding one list: its row is the list's, its name the profile's. Drawn as a
+          // list's chip, as a profile of lists alone is.
           {
             id: 'profile:cafe',
             name: 'Café',
             color: '#e53935',
             shown: true,
             bare: true,
+            listish: true,
             parts: [{ id: 'todo.cafe', name: 'Orders', color: '#1e88e5', shown: true }],
           },
           // A list's chip among the profiles, as one whose profile the filter leaves out.
@@ -2974,7 +2977,7 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
   it("reads the menus' ink for the check, and carries the tint and the wash it is tested on", () => {
     const flat = cardStyles.cssText.replace(/\s+/g, ' ');
     expect(flat).toContain(
-      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_INK.cssText.replace(/\s+/g, ' ')}; }`,
+      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_TINT.cssText.replace(/\s+/g, ' ')}; }`,
     );
     const checks = flat.slice(
       flat.indexOf('.legend-menu.checks .legend-menu-check { --calendar-card-filter-check-tint'),

@@ -490,7 +490,7 @@ toolbar:
   such as Shifts, and the to-dos nobody took on other lists. A to-do on Maya's list given to Ben
   is under Only Ben, not Only Maya.
 - **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
-- **A profile that holds one list and nothing else** is shown in the menu as that list, by the list's name: **Only**
+- **A profile that holds one list and nothing else** is shown in the menu as that list, by the profile's name: **Only**
   on the café's row shows the café's to-dos nobody took, and any given to the café itself.
 - **With `todos → assignees: false`**, Only shows a profile's own calendars and lists, whatever
   their to-dos' notes say, and **Not assigned** is not offered.

@@ -633,8 +633,9 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   // and in its profile's color with it; the split carries that color, since each member's row
   // carries its own.
   const person = (calendar: LegendCalendar, inProfiles = true) => {
-    // A list's chip among the profiles, as one whose profile the filter leaves out, is no profile.
-    const named = inProfiles && calendar.listish !== true;
+    // A list's chip among the profiles, as one whose profile the filter leaves out, is no profile;
+    // a profile of lists alone, drawn as a list's chip too, carries its profile's key.
+    const named = inProfiles && (calendar.listish !== true || Profiles.isProfileUnit(calendar.id));
     // A profile holding one list and nothing else is that list, as a list's chip was: its row,
     // and Only beside it for the profile.
     const list = soleList(calendar);
