@@ -17139,6 +17139,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderAudit(ctx: SchemaCtx): TemplateResult {
     const t = this._t(ctx);
+    const config = this._config as unknown as Record<string, unknown>;
     const layout = this._layoutName(ctx);
     const groups = [...this._auditGroups()];
     const edit = this._auditEdit;
@@ -17170,6 +17171,7 @@ export class CalendarCardProEditor extends LitElement {
           key,
           title: name,
           sub: true,
+          color: this._profileColorOf(profile),
           ...(group.lines.length > 0 ? { note: t('audit.profile_note') } : {}),
           action: {
             label: t('audit.go_to', { name }),
@@ -17182,10 +17184,15 @@ export class CalendarCardProEditor extends LitElement {
       if (group.kind === 'todo_list') {
         const list = group.key!;
         const name = this._listName(list);
+        const entity = TodoList.entityOf(this._todoListEntry(list));
         return AuditView.auditGroup({
           key,
           title: name,
           sub: true,
+          color:
+            typeof entity === 'string'
+              ? this._profileColorOf(Profiles.ownerOfList(config, entity))
+              : undefined,
           action: {
             label: t('audit.go_to_list', { name }),
             focus: `audit-list:${list}`,
@@ -17202,7 +17209,7 @@ export class CalendarCardProEditor extends LitElement {
           key,
           title: name,
           sub: true,
-          color: stored === undefined ? undefined : this._rowColor(stored),
+          color: stored === undefined ? undefined : this._auditEntryColor(entry, stored),
           badge: stored === undefined ? undefined : this._rowBadge(stored),
           action: {
             label: t('audit.go_to', { name }),
@@ -17305,6 +17312,21 @@ export class CalendarCardProEditor extends LitElement {
       ${groups.filter((group) => group.kind === 'kept').map(view)}
       ${PageView.footBack(t, this._back, docsUrl('audit'))}
     </div>`;
+  }
+
+  /**
+   * A calendar group's dot in Stored Settings: its profile's color, as its row under All Calendars
+   * & Lists draws it; the entry's own color only where no profile holds it.
+   *
+   * @param key - The entry's key
+   * @param stored - The entry as stored
+   * @returns A CSS color, or undefined to draw the theme's
+   */
+  private _auditEntryColor(key: number, stored: string | Types.EntityConfig): string | undefined {
+    const config = this._config as unknown as Record<string, unknown>;
+    const index = this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key);
+    const owner = index < 0 ? undefined : Profiles.ownerOfEntry(config, index);
+    return owner === undefined ? this._rowColor(stored) : this._profileColorOf(owner);
   }
 
   /**

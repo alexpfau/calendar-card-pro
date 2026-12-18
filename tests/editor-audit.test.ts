@@ -21,6 +21,7 @@ import {
   reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import * as CardProfiles from '../src/config/profiles';
 import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
@@ -338,6 +339,62 @@ describe('Stored Settings, its groups', () => {
     expect(row.buttons).toEqual([]);
     await click(editor, '[data-focus="audit-profile:chores"]');
     expect($(editor, '.page')!.dataset.page).toBe('profile:chores');
+  });
+
+  it('draws each group’s dot in its profile’s color, as All Calendars & Lists does', async () => {
+    // Anna writes her color; Ben takes his Automatic one (DESIGN A22). A calendar's own color, as
+    // Anna's second calendar writes, does not move its group's dot, as it does not move its row's.
+    const config = {
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e91e63',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.anna', label: 'A', color: '#4caf50' }],
+        },
+        {
+          id: 'ben',
+          name: 'Ben',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.ben', label: 'B' }],
+          todo_lists: [{ entity: 'todo.ben', name: 'Ben’s Jobs' }],
+        },
+        // Lists alone, so a palette swatch rather than the card's accent.
+        {
+          id: 'cleo',
+          name: 'Cleo',
+          lane: 'Kids',
+          todo_lists: [{ entity: 'todo.cleo', name: 'Pets' }],
+        },
+      ],
+    };
+    const resolved = CardProfiles.profileColors(
+      CardProfiles.readProfiles(config.profiles),
+      undefined,
+    );
+    const [ben, cleo] = [resolved.get('ben')!, resolved.get('cleo')!];
+    // The theme's color only by chance would not prove the dot reads the profile's.
+    expect(new Set(['#e91e63', ben, cleo]).size).toBe(3);
+    const editor = await mountEditor(config);
+    await openAudit(editor);
+    const dots: Record<string, string> = {};
+    for (const group of editor.shadowRoot!.querySelectorAll<HTMLElement>(
+      '[data-heading="audit:calendars"] .audit-group',
+    )) {
+      const dot = group.querySelector<HTMLElement>('.cal-dot')!;
+      dots[text(group.querySelector('h4'))] = dot.style.getPropertyValue('--cal-dot');
+    }
+    expect(dots).toEqual({
+      Anna: '#e91e63',
+      'calendar.anna': '#e91e63',
+      Ben: ben,
+      'calendar.ben': ben,
+      'Ben’s Jobs': ben,
+      Cleo: cleo,
+      Pets: cleo,
+    });
   });
 
   it('flags a profile’s key left on a calendar or a list, which the card ignores there', async () => {
