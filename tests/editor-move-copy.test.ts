@@ -456,6 +456,37 @@ describe('the review', () => {
   });
 });
 
+describe('Copy Settings To… keeps privacy (DESIGN A36)', () => {
+  /** Anna's School entry private, Family's public, Work's private. */
+  function privateCard(): Profiles.Tree {
+    const tree = card();
+    const entities = [...(tree.config.entities as unknown[])] as Raw[];
+    entities[1] = { ...entities[1], private: true };
+    entities[2] = { ...entities[2], private: true };
+    return { ...tree, config: { ...tree.config, entities } };
+  }
+  const entityAt = (tree: Profiles.Tree, index: number) =>
+    (tree.config.entities as Raw[])[index] as Raw;
+
+  it('never makes a public calendar private', () => {
+    const tree = privateCard();
+    const flow = at(MoveCopy.start('x', [entry(11)]), { action: 'copy', copyTo: [entry(13)] });
+    expect(MoveCopy.reviewOf(flow, tree).copies[0].changes.map((change) => change.key)).toEqual([
+      'allowlist',
+    ]);
+    expect(entityAt(MoveCopy.apply(flow, tree, () => 99).tree, 3).private).toBeUndefined();
+  });
+
+  it('never makes a private calendar public', () => {
+    const tree = privateCard();
+    const flow = at(MoveCopy.start('x', [entry(13)]), { action: 'copy', copyTo: [entry(12)] });
+    expect(
+      MoveCopy.reviewOf(flow, tree).copies[0].changes.map((change) => change.key),
+    ).not.toContain('private');
+    expect(entityAt(MoveCopy.apply(flow, tree, () => 99).tree, 2).private).toBe(true);
+  });
+});
+
 describe('applying', () => {
   it('moves only which profile an entry and a list are under, keys with them', () => {
     const tree = card();

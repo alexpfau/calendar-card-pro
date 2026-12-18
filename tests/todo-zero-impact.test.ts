@@ -160,6 +160,13 @@
  * swatch's rules. Ben's `#64b5f6` draws there as a swatch of its own, checked, where a line said it
  * was kept from YAML, and the editor reads each calendar's name and Home Assistant's color names
  * once more, for those words.
+ *
+ * A calendar's page offers no chip, lane or Who Sees It (DESIGN A28): its record loses the Lane's
+ * gate line and the Who Sees It heading with its line to Days of the Week, Name comes before Own
+ * Color, and Private closes Name & Look. The YAML box for a profile's conditions, now the only one
+ * the editor draws or warms, names its heading (`titleKey`), and the editor's sheet fingerprint
+ * changes with Own Color's field fill, the raised dark dialog, a phone's one-column row menu and
+ * All Calendars & Lists' counts.
  */
 
 import { readFileSync } from 'node:fs';

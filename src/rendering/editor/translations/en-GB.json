@@ -27,7 +27,6 @@
   "profiles.color": "Colour",
   "profiles.from.calendar": "Takes {name}’s avatar, colour, chip, lane and who sees it.",
   "profiles.from.list": "Takes {name}’s avatar, colour, chip, lane and who sees it.",
-  "todo_list.link_calendar.helper": "One of this card’s calendars. A label or colour set below for the list takes the place of the calendar’s.",
   "todo_list.color": "Own Colour",
   "todo_list.color.helper": "The colour of the list’s rings, dots and heading. Automatic takes its profile’s colour, or picks one that stands apart from the calendars where the profile has none.",
   "split.row_helper": "Turn this entry into two, such as all-day events and events with a time, each with its own colour.",

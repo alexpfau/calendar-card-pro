@@ -785,7 +785,8 @@ profile the move leaves empty.
 - **Show a calendar twice** starts the new entry with the first one's settings; both show the same
   events until you change one.
 - **Copy settings** carries no calendar or list itself, no name and no profile, and lists each setting
-  it changes, as **Event Type: All events → Only all-day events**.
+  it changes, as **Event Type: All events → Only all-day events**. A calendar copied onto keeps its
+  own **Private**, so a copy never makes a private calendar public.
 - **A line on the overview names what was done**, such as **Moved Chores to Ben**, with **Undo**. A
   profile the move left empty stays, with **Anna holds no calendars or lists now.**, **Remove Anna**
   and **Keep**.
@@ -851,25 +852,24 @@ entry at another calendar, keeping its settings. Then **From Anna** names the pr
 **Takes Anna’s avatar, color, chip, lane and who sees it.**, with **Edit Anna**, which opens her
 page. **Back** goes to her page, on the row that opened this one.
 
-| Heading                  | What it holds                                                                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name & Look**          | **Own Color** first, then the calendar's **Name** on the card, **Show Avatar**, [its label](#per-calendar-labels) with Label Icon Color and Image Size, **Event Title Color** and **Text Scale**                       |
-| **Who Sees It**          | [Private](/features/core-settings#keeping-a-calendar-private)                                                                                                                                                          |
-| **Which Events**         | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show |
-| **Text Replacement**     | Find and Replace With, rewriting the event's title, location or description                                                                                                                                            |
-| **Ages & Anniversaries** | Year Pattern and Read Year From, where an event's year is read for [ages and anniversary counts](/features/event-content#birthday-ages-anniversary-counts)                                                             |
-| **Multi-Day Events**     | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                         |
-| **Visible Event Parts**  | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                    |
+| Heading                  | What it holds                                                                                                                                                                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**          | The calendar's **Name** on the card first, then **Own Color**, **Show Avatar**, [its label](#per-calendar-labels) with Label Icon Color and Image Size, **Event Title Color**, **Text Scale** and [Private](/features/core-settings#keeping-a-calendar-private) |
+| **Which Events**         | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show                                          |
+| **Text Replacement**     | Find and Replace With, rewriting the event's title, location or description                                                                                                                                                                                     |
+| **Ages & Anniversaries** | Year Pattern and Read Year From, where an event's year is read for [ages and anniversary counts](/features/event-content#birthday-ages-anniversary-counts)                                                                                                      |
+| **Multi-Day Events**     | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                                                                  |
+| **Visible Event Parts**  | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                                                             |
 
 Who sees the calendar at all, its chip in the calendar filter and its lane are its profile's, on
-[the profile's page](#a-profiles-page). To show a calendar only on some days of the week, use **Days
-of the Week** under **Which Events**; the line under **Who Sees It** leads there.
+[the profile's page](#a-profiles-page), so its own page offers none of them. To show a calendar only
+on some days of the week, use **Days of the Week** under **Which Events**.
 
 ::: warning Changed in v6: Never Show Is Not Private
 **Never Show** under **Visible Event Parts** leaves a calendar's locations or descriptions out of its
 event rows only. The [event details](/features/actions#event-details) a tap opens still show them.
 To keep what a calendar's events say off the card, popover included, switch on **Private** under
-**Who Sees It**; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
+**Name & Look**; see [Keeping a Calendar Private](/features/core-settings#keeping-a-calendar-private)
 and [Hidden Fields Now Show in the Event Details](/guide/upgrading#hidden-fields-now-show-in-the-event-details).
 :::
 
@@ -907,13 +907,13 @@ filtering events.
 A calendar entry's row on [its profile's page](#a-profiles-page) has a ⋮, which acts on that
 entry, within the profile it is under. Its own page has none.
 
-| Action                  | What it does                                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------------------------- |
-| **Split This Calendar** | Opens the entry's page at [Split This Calendar](#split-this-calendar)                           |
-| **Show Twice Here**     | Adds a second entry for the calendar right after it, under the same profile, and opens the copy |
-| **Move To…**            | Opens [Move & Copy](#move-copy) at its Where step, with this entry chosen                       |
-| **Copy Settings**       | Takes this entry's settings, without the calendar itself, its name or its profile               |
-| **Paste Settings**      | Applies them to this entry, keeping the calendar it reads, its name and its profile             |
+| Action                  | What it does                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| **Split This Calendar** | Opens the entry's page at [Split This Calendar](#split-this-calendar)                            |
+| **Show Twice Here**     | Adds a second entry for the calendar right after it, under the same profile, and opens the copy  |
+| **Move To…**            | Opens [Move & Copy](#move-copy) at its Where step, with this entry chosen                        |
+| **Copy Settings**       | Takes this entry's settings, without the calendar itself, its name, its profile or **Private**   |
+| **Paste Settings**      | Applies them to this entry, keeping the calendar it reads, its name, its profile and **Private** |
 
 - **Remove** is at the foot of the entry's page: **Remove Ben**, or **Remove This Entry** where the
   profile holds the calendar more than once, which leaves the profile and the rest. It asks
@@ -999,8 +999,7 @@ It opens with **From Anna**, as a calendar's page does, and **Back** goes to her
 | **Where It Appears**      | **Hide When Empty**, which [takes the list off](/features/todos#hiding-an-empty-list) while it has no open to-dos, and **Show on Calendar Days**                            |
 | **What This List Can Do** | What its integration lets the card do with it, such as **Add · Check off · Rename · Delete · Due dates**                                                                    |
 
-- **Own Color** reads **Automatic** until you choose one: the profile's color, else a color the
-  card picks for the list.
+- **Own Color** reads **Same as Anna**, with its profile's name, until you choose one.
 - **Show Avatar** puts the profile's avatar before its to-dos' titles, ahead of the list's own
   label.
 - **Text Scale** sizes its to-dos on calendar days; 1 is the day's own size.

@@ -36,7 +36,13 @@ import {
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
-import { CALENDAR_GATE, ENTRY_GATES, type GateData, HAS_CALENDAR, needsText } from './gates';
+import {
+  CALENDAR_FILTER_GATE,
+  CALENDAR_GATE,
+  type GateData,
+  HAS_CALENDAR,
+  needsText,
+} from './gates';
 import * as EditorLocalize from './localize';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
@@ -728,6 +734,25 @@ function absorbingSpec(id: FieldId, ctx: SearchCtx): Colors.ColorSpec | undefine
 const defaultData = new Map<string, Readonly<Record<string, unknown>>>();
 
 /**
+ * What an unset own color reads as while it follows its profile, as its page says it: "Same as
+ * Anna" (`element.ts` › `_renderColor`).
+ *
+ * @param source - The color's source
+ * @param follows - The profile's name, where it has one
+ * @param ctx - The index's context
+ * @returns The words; undefined for any other source, or with no profile
+ */
+function sameAs(
+  source: Colors.ColorSource,
+  follows: string | undefined,
+  ctx: SearchCtx,
+): string | undefined {
+  return follows !== undefined && (source === 'follow-card' || source === 'automatic')
+    ? interpolate(ctx.t('value.same_as'), { label: follows })
+    : undefined;
+}
+
+/**
  * A color control's row, under its mode's id: the value field, its words as the closed control
  * shows them ("Default", "Follow Home Assistant", "Calendar Accent Color", "Pink"), and its texts.
  *
@@ -736,6 +761,8 @@ const defaultData = new Map<string, Readonly<Record<string, unknown>>>();
  * @param ctx - The index's context
  * @param owner - Whose field
  * @param scope - The scope the value is read in; none for a calendar's, which has no default
+ * @param follows - The profile a calendar's own color follows while unset, by name: "Same as Anna",
+ *   as its page says
  * @returns The value's words and texts; nothing where the value field is unknown here
  */
 function colorRow(
@@ -744,6 +771,7 @@ function colorRow(
   ctx: SearchCtx,
   owner: 'card' | 'entry',
   scope?: EditorWorkspace,
+  follows?: string,
 ): { value: string; texts: Texts } | undefined {
   const field =
     ctx.present.get(spec.value) ??
@@ -762,7 +790,8 @@ function colorRow(
   const choice = Colors.choiceOf(value, spec, fallback);
   const words =
     choice.kind === 'source'
-      ? Colors.sourceLabel(choice.source, spec, ctx.language)
+      ? (sameAs(choice.source, follows, ctx) ??
+        Colors.sourceLabel(choice.source, spec, ctx.language))
       : (ctx.describe?.(field, value) ?? Colors.describeColor(value, spec, ctx.language));
   return { value: words, texts: fieldTexts(field, ctx, owner) };
 }
@@ -942,8 +971,6 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
       ? ctx.data
       : Routing.workspaceFormData(ctx.plan.config as Types.Config, workspace, ctx.plan.pending);
   const data = Entities.toEntityFormData(owner.entry as Types.EntityConfig, entities);
-  // What the calendar's page leaves out: its profile's own settings (backlog item 821).
-  const resting = Profiles.CALENDAR_PROFILE_KEYS;
   // Its profile leads its trail: "Anna › Work › Which Events".
   const owned = ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name);
   const rows: SearchEntry[] = [];
@@ -952,12 +979,15 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
       const spec = absorbingSpec(id, ctx);
       if (spec?.value === id) continue;
       const found = standing({ id, appearance }, ctx, plan, present.fields, { card, entry: data });
-      if (!found || found.field.configKeys.some((key) => resting.has(key))) continue;
+      if (!found) continue;
       const { field, status, tag, needs } = found;
       const { name: key } = { name: field.node.name };
       const words = once(() => Plan.stateOf(field, plan));
       const live = status.kind === 'live' || status.kind === 'add';
-      const color = spec?.mode === id ? colorRow(spec, data, ctx, 'entry') : undefined;
+      const color =
+        spec?.mode === id
+          ? colorRow(spec, data, ctx, 'entry', undefined, profileName(owner.entry, ctx))
+          : undefined;
       rows.push({
         target: { kind: 'entry-field', id, key: owner.key },
         label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
@@ -1237,6 +1267,46 @@ function ownerCrumbs(id: string | undefined, ctx: SearchCtx, itemName?: string):
 }
 
 /**
+ * A list field's words as its page shows them: its own color, unset, "Same as Anna".
+ *
+ * @param field - The field
+ * @param data - The list's form data
+ * @param entry - The list's entry as the working form holds it
+ * @param ctx - The index's context
+ * @returns The words
+ */
+function listValue(
+  field: IndexedField,
+  data: Readonly<Record<string, unknown>>,
+  entry: unknown,
+  ctx: SearchCtx,
+): string | undefined {
+  const value = Routing.atPath(data, field.dataPath, field.node.name);
+  const spec = Colors.todoListColorSpec(field.id);
+  if (field.id === Colors.TODO_LIST_COLOR_SPEC.value && spec !== undefined) {
+    const choice = Colors.choiceOf(value, spec);
+    const words =
+      choice.kind === 'source' ? sameAs(choice.source, profileName(entry, ctx), ctx) : undefined;
+    if (words !== undefined) return words;
+  }
+  return valueWords(field, value, ctx);
+}
+
+/**
+ * The name of the profile a calendar's or a list's entry is under, as its page names it.
+ *
+ * @param entry - The entry as the working form holds it
+ * @param ctx - The index's context
+ * @returns The name; undefined outside a profile
+ */
+function profileName(entry: unknown, ctx: SearchCtx): string | undefined {
+  const id = Profiles.ownerOf(entry);
+  const config = ctx.config as unknown as Readonly<Record<string, unknown>>;
+  const profile = id === undefined ? undefined : Profiles.profileOf(config, id);
+  return profile === undefined ? undefined : Profiles.nameOf(profile, config, ctx.hass);
+}
+
+/**
  * Profiles in search (backlog item 821): a row for each profile's page, and one for each of its
  * own settings, which no page of the registry holds.
  *
@@ -1266,12 +1336,17 @@ const PROFILE_SETTINGS: ReadonlyArray<{
   { label: 'profiles.hidden_by_default', focus: 'profile-filter', key: 'hidden_by_default' },
   { label: 'profiles.lane', focus: 'profile-lane', key: 'lane' },
   {
-    label: 'heading.who_sees_it',
+    label: 'profiles.who_sees_it',
     focus: 'profile-visibility',
     key: 'visibility',
-    aliases: 'entity.visibility.aliases',
+    aliases: 'profiles.who_sees_it.aliases',
   },
 ];
+
+/** The keys a profile's settings' search words sit on, `<key>.aliases` (`check:i18n` reads them). */
+export const PROFILE_ALIAS_KEYS: ReadonlyArray<string> = PROFILE_SETTINGS.flatMap((setting) =>
+  setting.aliases === undefined ? [] : [setting.aliases.slice(0, -'.aliases'.length)],
+);
 
 /**
  * A row for each of a profile's own settings, opening its page at the control: found by the
@@ -1318,7 +1393,7 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
         ? HAS_CALENDAR.field
         : 'card:toolbar.legend'
       : 'card:toolbar.show';
-  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : ENTRY_GATES.show_in_legend;
+  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : CALENDAR_FILTER_GATE;
   const filterWait =
     filterBy === undefined
       ? undefined
@@ -1469,12 +1544,11 @@ function listFieldRows(
   const data = TodoList.listFormData(owner.entry, config);
   const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
   const gateData: GateData = { card: ctx.data };
-  const resting = Profiles.LIST_PROFILE_KEYS;
   const rows: SearchEntry[] = [];
   for (const heading of TODO_LIST_GROUPS) {
     for (const [id, appearance] of heading.fields) {
       const field = present.get(id);
-      if (field === undefined || field.configKeys.some((key) => resting.has(key))) continue;
+      if (field === undefined) continue;
       const withheld = Plan.todoListGate(id, config);
       const stored = withheld !== undefined && Plan.listStoresWithheld(id, owner.entry);
       const status: ResultStatus =
@@ -1491,7 +1565,7 @@ function listFieldRows(
           keyOf(field.node.name, field.configKeys),
         ),
         crumbs: [...ownerCrumbs(Profiles.ownerOf(owner.entry), ctx, name), name],
-        value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
+        value: listValue(field, data, owner.entry, ctx),
         ...(withheld !== undefined && {
           tag: stored
             ? interpolate(ctx.t('search.not_in_use'), {

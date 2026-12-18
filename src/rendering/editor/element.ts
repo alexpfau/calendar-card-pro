@@ -111,23 +111,14 @@ import * as Reset from './reset';
 import * as Routing from './routing';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import { TOOLBAR_BUTTON_PATH, buildToolbarButtonSchema } from './schemas/card';
-import { ENTITY_TRISTATE_STORED, VISIBILITY, buildEntitySchema } from './schemas/entity';
+import { ENTITY_TRISTATE_STORED, buildEntitySchema } from './schemas/entity';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
   QUICK_SETUP_TAPS_SCHEMA,
   QUICK_SETUP_WEATHER_SCHEMA,
 } from './schemas/quick-setup';
-import {
-  LANE,
-  LANE_MODE,
-  LANE_MODES,
-  LANE_MODE_NAME,
-  LINK_CALENDAR,
-  LIST_VISIBILITY,
-  SHOW_IN_CALENDAR,
-  buildTodoListSchema,
-} from './schemas/todo-list';
+import { SHOW_IN_CALENDAR, buildTodoListSchema } from './schemas/todo-list';
 import * as Search from './search';
 import * as Shown from './shown';
 import * as SourceMove from './source-move';
@@ -224,11 +215,6 @@ function conditionsEditorDefined(): boolean {
   const properties = element?.elementProperties;
   return !!properties?.has('hass') && properties.has('conditions');
 }
-
-/** Who Sees It's YAML box on a profile's page, where Home Assistant's editor cannot draw it. */
-const PROFILE_VISIBILITY_SCHEMA: ReadonlyArray<HaFormSchema> = [
-  { name: 'visibility', selector: { object: {} } },
-];
 
 /** Whether every item, and every item under an `and`, `or` or `not`, is a condition. */
 function allConditions(list: ReadonlyArray<unknown>): boolean {
@@ -686,13 +672,6 @@ const OPEN_FULL_SIZE = 'card:toolbar.overlay' as FieldId;
 
 /** The layouts' topic pages, which a card with lists alone never reaches. */
 const TOPIC_PAGE_IDS: ReadonlySet<string> = new Set(TOPIC_PAGES.map((page) => page.id));
-
-/** The string each note under a list's lane name says (`todo-list.ts` › `laneNote`). */
-const LANE_NOTE_KEYS: Readonly<Record<TodoList.LaneNoteKind, string>> = {
-  replaces: 'todo_list.lane.replaces',
-  redundant: 'todo_list.lane.redundant',
-  joins: 'todo_list.lane.joins',
-};
 
 /** Below this width of its own, the editor draws its narrow layout. */
 const NARROW_WIDTH = 440;
@@ -1354,8 +1333,8 @@ export class CalendarCardProEditor extends LitElement {
   private _actions?: { readonly from: ReadonlyArray<unknown>; readonly map: Map<string, unknown> };
 
   /**
-   * What Home Assistant's Visibility editor last sent for each entry, by key, for each list, by
-   * `list:` and its key, and for each profile, by `profile:` and its id (`_conditionsFor`).
+   * What Home Assistant's Visibility editor last sent for each profile, by `profile:` and its id
+   * (`_conditionsFor`).
    */
   private _emittedConditions = new Map<
     number | string,
@@ -1388,15 +1367,6 @@ export class CalendarCardProEditor extends LitElement {
    * configuration.
    */
   private _todoListKeys: number[] = [];
-
-  /**
-   * The Belongs To choice each list's page holds this session, by the list's key (backlog item
-   * 504): read where its entry writes neither member, so A Calendar before one is picked, or a
-   * lane's name emptied to type anew, keeps its field on the page; and whether the lane's name
-   * stays drawn beside a calendar once the lane written there is emptied or reset. Leaving the page
-   * forgets them.
-   */
-  private _laneModes = new Map<number, TodoList.LaneHold>();
 
   private _nextTodoListKey = 0;
 
@@ -1687,7 +1657,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * Says on the host whether the editor is drawn dark, which an avatar's letters read
    * (`todos/avatar.ts`), as the card says it of itself: in a light card's ink, initials on a dark
-   * disc measured 1.7:1. Written only while dark, so a light editor's host keeps the markup it had.
+   * disc measured 1.7:1. The editor's dialogs read it too, to raise their surface (`styles.ts` ›
+   * `.add-dialog`). Written only while dark, so a light editor's host keeps the markup it had.
    */
   private _syncAvatarDark(): void {
     const dark =
@@ -1832,12 +1803,10 @@ export class CalendarCardProEditor extends LitElement {
       this._split = this._splitDone = undefined;
       this._newEntries = new Set();
       this._colorDrafts = new Map();
-      // Chosen or typed against values the YAML may have changed since, as the drafts beside them;
-      // a list's Belongs To too, which the YAML's link_calendar or lane says again (`laneModeOf`).
+      // Chosen or typed against values the YAML may have changed since, as the drafts beside them.
       this._wordModes = new Map();
       this._avatarKinds = new Map();
       this._wordDrafts = new Map();
-      this._laneModes = new Map();
       this._entryNotice = undefined;
       this._pending = {};
       this._gridReconciliation = [];
@@ -3325,16 +3294,6 @@ export class CalendarCardProEditor extends LitElement {
         : [...Routing.workspaceFields(frame.schema)].find(
             (field) => [...field.path, field.node.name].join('.') === path.join('.'),
           );
-    if (frame.owner.kind === 'todo_list' && path !== undefined) {
-      // The choice stays on the page whatever the change takes off; one picked is held as picked,
-      // since a choice with nothing to write yet changes no YAML and draws nothing by itself. Its ✕
-      // takes both members off (`_clearedSelect`) and leaves nothing held.
-      const picked = path.join('.') === LANE_MODE_NAME;
-      if (picked && !LANE_MODES.some((mode) => mode === incoming[LANE_MODE_NAME])) {
-        this._laneModes.delete(frame.owner.key);
-      } else this._holdLaneMode(frame.owner.key, picked ? incoming[LANE_MODE_NAME] : undefined);
-      if (picked) this.requestUpdate();
-    }
     const ctx = this._ctx;
     const setting = moved
       ? EditorLocalize.computeLabel(ctx.language, moved.node, labelPath ?? moved.labelPath)
@@ -3631,7 +3590,6 @@ export class CalendarCardProEditor extends LitElement {
                   buildTodoListSchema(ctx.language),
                   this._todoListEntry(owner.key),
                   this._config,
-                  this._laneModes.get(owner.key),
                 )
               : [];
     for (const { node, path } of Routing.workspaceFields(schema)) {
@@ -3744,29 +3702,13 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A list's form data as its page draws it, with the Belongs To choice its page holds
-   * (`_laneModes`).
+   * A list's form data as its page draws it.
    *
    * @param key - The list's key
    * @returns The data
    */
   private _listData(key: number): Record<string, unknown> {
-    return TodoList.listFormData(this._todoListEntry(key), this._config, this._laneModes.get(key));
-  }
-
-  /**
-   * Holds a list's Belongs To choice for the session (`_laneModes`): the one on its page now, with
-   * whether the lane's name is drawn, before a change that may take off the member either is read
-   * from; or the one a change picks, which draws what that choice asks for.
-   *
-   * @param key - The list's key
-   * @param picked - The choice picked; absent, the one on its page now
-   */
-  private _holdLaneMode(key: number, picked?: unknown): void {
-    const data = this._listData(key);
-    const mode = LANE_MODES.find((each) => each === (picked ?? data[LANE_MODE_NAME]));
-    if (mode === undefined) return;
-    this._laneModes.set(key, { mode, keepsLane: picked === undefined && data.lane !== undefined });
+    return TodoList.listFormData(this._todoListEntry(key), this._config);
   }
 
   /**
@@ -4617,24 +4559,6 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       why ?? 'essential',
     );
-    // A lane written by hand where it is a calendar's says whose (backlog items 504 and 535), and a
-    // calendar written by hand that the card links nothing from says so (backlog item 548).
-    const lane = field.id === LANE ? TodoList.laneNote(entry, this._config!) : undefined;
-    const offCard =
-      field.id === LINK_CALENDAR ? TodoList.offCardLink(entry, this._config!) : undefined;
-    const note =
-      lane !== undefined
-        ? this._string(ctx, LANE_NOTE_KEYS[lane.kind], {
-            calendar: this._calendarName(lane.calendar),
-          })
-        : offCard !== undefined
-          ? this._string(ctx, 'todo_list.link_calendar.off_card', {
-              calendar: this._calendarName(offCard),
-            })
-          : undefined;
-    if (note !== undefined) {
-      return { ...show, line: ShownView.fieldLine({ notes: [{ text: note }], actions: [] }) };
-    }
     if (field.id !== SHOW_IN_CALENDAR) return show;
     const entity = String(TodoList.entityOf(entry) ?? '');
     const notes: Array<{ text: string }> = [];
@@ -4780,13 +4704,7 @@ export class CalendarCardProEditor extends LitElement {
       this._jump?.target !== undefined &&
       'id' in this._jump.target &&
       this._jump.target.id === field.id;
-    // Who Sees It is the only control under its heading, and Home Assistant's own editor: drawn open.
-    const folds =
-      !isSwitch &&
-      field.id !== `calendar:${VISIBILITY}` &&
-      field.id !== LIST_VISIBILITY &&
-      atDefault &&
-      (why === 'every' || why === 'added');
+    const folds = !isSwitch && atDefault && (why === 'every' || why === 'added');
     // Opened on its own key: a family's members are live together, but each opens and folds alone,
     // so opening one never moves the head of another.
     const open = isSwitch || !folds || this._added.has(key) || jumped;
@@ -5897,10 +5815,6 @@ export class CalendarCardProEditor extends LitElement {
     heading?: string,
   ): void {
     const ctx = this._ctx;
-    // Belongs To's Reset leaves the list belonging to neither; its calendar's or its lane's leaves
-    // the choice on the page, the field empty.
-    if (owner.kind === 'todo_list' && field.id === LANE_MODE) this._laneModes.delete(owner.key);
-    else if (owner.kind === 'todo_list') this._holdLaneMode(owner.key);
     // A list's member leaves its entry as it is stored, whatever it holds: a name or a color
     // cleared, Show on Calendar Days back on.
     const target: Reset.ResetTarget =
@@ -6362,7 +6276,6 @@ export class CalendarCardProEditor extends LitElement {
   private _closeDisclosures(): void {
     // A setting opened on the page being left folds again, unless it now holds a value.
     this._added = new Set();
-    this._laneModes = new Map();
     this._helpOpen = new Set();
     this._prefsOpen = false;
     this._auditEdit = undefined;
@@ -9410,25 +9323,6 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _toggleStrip(rowKey: string): void {
     this._openStrip = this._openStrip === rowKey ? undefined : rowKey;
-  }
-
-  /**
-   * The fields a calendar's or a list's page leaves out: those whose keys the profile above it
-   * holds (its lane, chip and Who Sees It), set on the profile's page instead (DESIGN §8).
-   *
-   * @param fields - The page's fields
-   * @param keys - The keys the profile holds
-   * @returns The ids left out
-   */
-  private _profileKept(
-    fields: ReadonlyMap<FieldId, IndexedField>,
-    keys: ReadonlySet<string>,
-  ): ReadonlySet<FieldId> {
-    return new Set(
-      [...fields]
-        .filter(([, field]) => field.configKeys.some((key) => keys.has(key)))
-        .map(([id]) => id),
-    );
   }
 
   /**
@@ -13238,7 +13132,7 @@ export class CalendarCardProEditor extends LitElement {
         : undefined;
     const write = (next: ReadonlyArray<unknown> | undefined) => {
       if (Value.deepEqual(next, written)) return;
-      this._writeProfile(id, this._string(ctx, 'heading.who_sees_it'), { visibility: next });
+      this._writeProfile(id, this._string(ctx, 'profiles.who_sees_it'), { visibility: next });
     };
     const editor =
       conditions !== undefined && conditionsEditorDefined()
@@ -13247,7 +13141,7 @@ export class CalendarCardProEditor extends LitElement {
             data-focus="profile-visibility"
             tabindex="-1"
             role="group"
-            aria-label=${this._string(ctx, 'heading.who_sees_it')}
+            aria-label=${this._string(ctx, 'profiles.who_sees_it')}
             @context-request=${(event: Event) => {
               if (only !== undefined) provideCalendar(event, only);
             }}
@@ -13275,9 +13169,9 @@ export class CalendarCardProEditor extends LitElement {
             return this._renderPeopleField(
               ctx,
               'profile-visibility',
-              PROFILE_VISIBILITY_SCHEMA,
+              Subforms.PROFILE_VISIBILITY_SCHEMA,
               written === undefined ? {} : { visibility: written },
-              this._string(ctx, 'heading.who_sees_it'),
+              this._string(ctx, 'profiles.who_sees_it'),
               '',
               (value) => {
                 // One condition typed alone is a list of one, as the card reads it; only an empty
@@ -13292,7 +13186,7 @@ export class CalendarCardProEditor extends LitElement {
             );
           })();
     return html`<section class="page-group" data-heading="profile-visibility">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, 'heading.who_sees_it')}</h3>
+      <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.who_sees_it')}</h3>
       <p class="hint">${this._string(ctx, 'profiles.visibility_note')}</p>
       ${editor}
     </section>`;
@@ -14499,68 +14393,6 @@ export class CalendarCardProEditor extends LitElement {
       : wrapper;
   }
 
-  /**
-   * Who Sees It: Home Assistant's own Visibility editor, where it is defined and the conditions
-   * are ones it can edit; else the field's YAML box.
-   *
-   * @param field - The `visibility` field
-   * @param key - The entry's key
-   * @param entry - The entry
-   * @param data - The entry's form data
-   * @param ctx - Schema context
-   * @param show - Its state words and the line under it
-   * @returns The control
-   */
-  private _renderVisibility(
-    field: IndexedField,
-    key: number,
-    entry: string | Types.EntityConfig,
-    data: Record<string, unknown>,
-    ctx: SchemaCtx,
-    show?: FieldShow,
-  ): TemplateResult {
-    const entityId = Synthetic.entityIdOf(entry);
-    const conditions = conditionsEditorDefined()
-      ? this._conditionsFor(key, entityId, Entities.asEntityConfig(entry).visibility)
-      : undefined;
-    if (conditions === undefined) {
-      // Defined before this editor opens wherever Home Assistant's card editor is; should it
-      // arrive later, it takes over the YAML box then. A removed editor, which the code editor
-      // still renders, waits only once it is back (`connectedCallback`).
-      if (this.isConnected) awaitConditionsEditor(this);
-      return this._renderEntryField(field, key, data, ctx, show);
-    }
-    const wrapper = html`<div
-      class="field entity-visibility"
-      data-field=${field.id}
-      tabindex="-1"
-      role="group"
-      aria-label=${groupName(fieldLabel(field, ctx.language), show)}
-      aria-describedby=${describedBy(show)}
-      @context-request=${(event: Event) => provideCalendar(event, entityId)}
-    >
-      ${
-        // Behind its head's ⓘ where it has one, so it is never shown twice.
-        show?.describedBy === undefined
-          ? html`<div class="entity-visibility-helper">
-              ${this._string(ctx, 'entity.visibility.helper')}
-            </div>`
-          : nothing
-      }
-      ${keyed(
-        entityId,
-        html`<ha-card-conditions-editor
-          data-hass="live"
-          .hass=${this.hass}
-          .conditions=${conditions}
-          @value-changed=${(event: CustomEvent) => this._visibilityChanged(key, event)}
-        ></ha-card-conditions-editor>`,
-      )}
-      ${show?.line ?? nothing}
-    </div>`;
-    return this._jumpedEntryField(ctx, key, field, wrapper);
-  }
-
   /** Home Assistant's error for a title that is a template it cannot render, while there is one. */
   @state() private _titleError?: string;
   private readonly _colorTemplates = new TemplateValues.TemplateValues(() => this.requestUpdate());
@@ -15516,7 +15348,6 @@ export class CalendarCardProEditor extends LitElement {
     const notice = this._entryNotice?.key === key ? this._entryNotice : undefined;
     const declared = this._entrySchemas(ctx).find((each) => each.key === key)!;
     const present = entityFieldIndex(declared.schema).fields;
-    const resting = this._profileKept(present, Profiles.CALENDAR_PROFILE_KEYS);
     const data = this._intern(`entry.${key}`, Entities.toEntityFormData(entry, state.entities));
     const chassis = Subforms.chassisSchemas(ctx.language, this._config);
     const [pickHass, pickFeed] = this._feed(chassis.entryCalendar, ctx.language);
@@ -15526,16 +15357,13 @@ export class CalendarCardProEditor extends LitElement {
       entry: key,
     };
     const groups = this._renderHeadings(
-      Plan.planEntry(entry, key, { ...this._planCtx(ctx), resting }, pctx.present),
+      Plan.planEntry(entry, key, this._planCtx(ctx), pctx.present),
       pctx,
       ctx,
       { kind: 'entry', key },
       present,
       { card: this._formData(), entry: data },
-      (field, show) =>
-        field.id === `calendar:${VISIBILITY}`
-          ? this._renderVisibility(field, key, entry, data, ctx, show)
-          : this._renderEntryField(field, key, data, ctx, show),
+      (field, show) => this._renderEntryField(field, key, data, ctx, show),
       // Split This Calendar, at Which Events (D12): its row, or the task while it is open.
       (heading) => (heading.extras?.includes('split') ? this._renderSplit(key, ctx) : nothing),
     );
@@ -15645,11 +15473,10 @@ export class CalendarCardProEditor extends LitElement {
     const owner = { kind: 'todo_list', key } as const;
     const data = this._intern(`todo_list.${key}`, this._listData(key));
     const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
-    const resting = this._profileKept(present, Profiles.LIST_PROFILE_KEYS);
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
-      Plan.planTodoList(config, new Map([...present].filter(([id]) => !resting.has(id))), entry),
+      Plan.planTodoList(config, present, entry),
       pctx,
       ctx,
       owner,
@@ -15719,10 +15546,6 @@ export class CalendarCardProEditor extends LitElement {
     show?: FieldShow,
   ): TemplateResult {
     const label = fieldLabel(field, ctx.language);
-    if (field.id === LIST_VISIBILITY) {
-      const drawn = this._renderListVisibility(field, key, ctx, show);
-      if (drawn !== undefined) return drawn;
-    }
     if (Colors.todoListColorSpec(field.id) !== undefined) {
       return html`<div
         class="field color-field"
@@ -15745,25 +15568,7 @@ export class CalendarCardProEditor extends LitElement {
       show?.describedBy === undefined && Entities.showsHelper(parseFieldId(field.id).name, data),
       show?.head !== undefined,
     );
-    // Calendar offers the card's own calendars, since a link to any other links nothing (backlog
-    // item 548): kept while they stay the same, so the picker updates only when they change.
-    const choices =
-      field.id === LINK_CALENDAR
-        ? TodoList.linkChoices(this._todoListEntry(key), this._config!)
-        : undefined;
-    const schema = this._intern(
-      slot,
-      choices === undefined
-        ? field.lifted
-        : field.lifted.map((node) =>
-            'selector' in node && 'entity' in node.selector
-              ? {
-                  ...node,
-                  selector: { entity: { ...node.selector.entity, include_entities: choices } },
-                }
-              : node,
-          ),
-    );
+    const schema = this._intern(slot, field.lifted);
     const own = this._intern(`${slot}.data`, Routing.formDataFor(data, schema));
     const [hass, feed] = this._feed(schema, ctx.language);
     const workspace = ctx.workspace ?? ctx.view;
@@ -15934,123 +15739,6 @@ export class CalendarCardProEditor extends LitElement {
         },
       ],
       'overlap',
-    );
-  }
-
-  /**
-   * A list's Who Sees It (backlog item 671): Home Assistant's own Visibility editor, as a
-   * calendar's is, under the same guard (`conditionsEditorDefined`), its context the list; else
-   * undefined, and the field's YAML box.
-   *
-   * @param field - The `visibility` field
-   * @param key - The list's key
-   * @param ctx - Schema context
-   * @param show - Its state words and the line under it
-   * @returns The control, or undefined where only the YAML box can show the conditions
-   */
-  private _renderListVisibility(
-    field: IndexedField,
-    key: number,
-    ctx: SchemaCtx,
-    show?: FieldShow,
-  ): TemplateResult | undefined {
-    const entry = this._todoListEntry(key);
-    const entityId = String(TodoList.entityOf(entry) ?? '');
-    const conditions = conditionsEditorDefined()
-      ? this._conditionsFor(
-          `list:${key}`,
-          entityId,
-          Helpers.isConfigBlock(entry) ? entry.visibility : undefined,
-        )
-      : undefined;
-    if (conditions === undefined) {
-      if (this.isConnected) awaitConditionsEditor(this);
-      return undefined;
-    }
-    return html`<div
-      class="field entity-visibility"
-      data-field=${field.id}
-      tabindex="-1"
-      role="group"
-      aria-label=${groupName(fieldLabel(field, ctx.language), show)}
-      aria-describedby=${describedBy(show)}
-      @context-request=${(event: Event) => provideCalendar(event, entityId)}
-    >
-      ${
-        show?.describedBy === undefined
-          ? html`<div class="entity-visibility-helper">
-              ${this._string(ctx, 'todo_list.visibility.helper')}
-            </div>`
-          : nothing
-      }
-      ${keyed(
-        entityId,
-        html`<ha-card-conditions-editor
-          data-hass="live"
-          .hass=${this.hass}
-          .conditions=${conditions}
-          @value-changed=${(event: CustomEvent) => this._listVisibilityChanged(key, event)}
-        ></ha-card-conditions-editor>`,
-      )}
-      ${show?.line ?? nothing}
-    </div>`;
-  }
-
-  /**
-   * Folds a change from Home Assistant's Visibility editor into one list's conditions, as
-   * `_visibilityChanged` does a calendar's.
-   *
-   * @param key - The list's key
-   * @param event - The editor's `value-changed`
-   */
-  private _listVisibilityChanged(key: number, event: CustomEvent): void {
-    event.stopPropagation();
-    const conditions: unknown = event.detail?.value;
-    const entry = this._todoListEntry(key);
-    if (!Array.isArray(conditions) || entry === undefined) return;
-    this._emittedConditions.set(`list:${key}`, {
-      entityId: String(TodoList.entityOf(entry) ?? ''),
-      conditions,
-    });
-    const ctx = this._ctx;
-    this._commit(
-      this._string(ctx, 'history.change_for', {
-        setting: this._string(ctx, 'todo_list.visibility'),
-        name: this._listName(key),
-      }),
-      undefined,
-      () => this._writeFieldValue({ kind: 'todo_list', key }, LIST_VISIBILITY, conditions),
-      `field:${LIST_VISIBILITY}`,
-    );
-  }
-
-  /**
-   * Folds a change from Home Assistant's Visibility editor into one calendar's conditions. It
-   * sends the whole list, empty once the last condition is removed, which stores nothing.
-   *
-   * @param key - The entry's key
-   * @param event - The editor's `value-changed`
-   */
-  private _visibilityChanged(key: number, event: CustomEvent): void {
-    event.stopPropagation();
-
-    const conditions: unknown = event.detail?.value;
-    const entry = this._entryOf(key);
-    if (!Array.isArray(conditions) || entry === undefined) return;
-
-    this._emittedConditions.set(key, {
-      entityId: Synthetic.entityIdOf(entry),
-      conditions,
-    });
-    const ctx = this._ctx;
-    this._commit(
-      this._string(ctx, 'history.change_for', {
-        setting: this._string(ctx, `entity.${VISIBILITY}`),
-        name: this._calendarName(Synthetic.entityIdOf(entry)),
-      }),
-      undefined,
-      () => this._writeFieldValue({ kind: 'entry', key }, `calendar:${VISIBILITY}`, conditions),
-      `field:calendar:${VISIBILITY}`,
     );
   }
 
@@ -16498,16 +16186,13 @@ export class CalendarCardProEditor extends LitElement {
       this._drawn.push([field.lifted, data]);
     }
     // Every entry's page's forms, wherever the editor is: a form per placed field, as
-    // `_renderEntryPage` draws them, but for the settings its profile's page holds instead.
+    // `_renderEntryPage` draws them.
     const all = this._config!.entities ?? [];
-    const profileOwned = new Set(
-      [...Profiles.CALENDAR_PROFILE_KEYS].map((name) => `calendar:${name}`),
-    );
     for (const { entry, schema } of this._entrySchemas(ctx)) {
       if (!Filter.hasFields(schema)) continue;
       const values = Entities.toEntityFormData(entry, all);
       for (const field of entityFieldIndex(schema).fields.values()) {
-        if (placementOf(field.id) === undefined || profileOwned.has(field.id)) continue;
+        if (placementOf(field.id) === undefined) continue;
         this._drawn.push([field.lifted, values]);
       }
     }
@@ -16520,7 +16205,7 @@ export class CalendarCardProEditor extends LitElement {
       const conditions = this._conditionsFor(`profile:${profile.id}`, profile.id, head.visibility);
       if (!conditionsEditor || conditions === undefined) {
         this._drawn.push([
-          PROFILE_VISIBILITY_SCHEMA,
+          Subforms.PROFILE_VISIBILITY_SCHEMA,
           head.visibility === undefined ? {} : { visibility: head.visibility },
         ]);
         continue;
@@ -17655,7 +17340,7 @@ export class CalendarCardProEditor extends LitElement {
       case 'hidden_by_default':
         return this._string(ctx, 'profiles.hidden_by_default');
       case 'visibility':
-        return this._string(ctx, 'heading.who_sees_it');
+        return this._string(ctx, 'profiles.who_sees_it');
       default:
         return undefined;
     }

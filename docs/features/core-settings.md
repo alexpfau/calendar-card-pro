@@ -254,7 +254,9 @@ profiles:
 and the [visual editor's](/features/editor) **Profiles** shows a lock after the private one
 in his row.
 
-In the visual editor, switch on **Private** on the calendar's page, under **Who Sees It**.
+In the visual editor, switch on **Private** on the calendar's page, last under **Name & Look**.
+Paste Settings and Copy Settings To… never change it: a calendar you paste onto keeps its own
+**Private**, either way.
 
 ::: warning Changed in v6: Only `private` Keeps Text Out of the Event Details
 `private: true` is what keeps a calendar's titles, locations and descriptions out of the

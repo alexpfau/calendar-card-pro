@@ -253,20 +253,17 @@ describe('editor filter: the per-calendar settings', () => {
     const config = buildConfig({ entities: ['calendar.birthdays'] });
     const schema = entitySchema(config);
 
-    // Whole as a list card's editor draws it, which withholds the time grid's own controls, and
-    // its profile's own settings, which its profile's page edits (DESIGN §8). The accent color is
-    // one control with the mode choosing its source, so one row, the mode's.
+    // Whole as a list card's editor draws it, which withholds the time grid's own controls. The
+    // accent color is one control with the mode choosing its source, so one row, the mode's. Its
+    // profile's own settings are not among them, as the page builds none (DESIGN A28).
     const profiles = ['show_in_legend', 'hidden_by_default', 'lane', 'visibility'];
-    // The denominator: the schema still builds them, so leaving them out is search's doing.
-    expect(fieldNames(schema)).toEqual(expect.arrayContaining(profiles));
-    expect(calendarHits(config, 'birthdays', schema)).toEqual(
+    const hits = calendarHits(config, 'birthdays', schema);
+    expect(hits).toEqual(
       essentialFirst(
-        fieldNames(schema).filter(
-          (name) =>
-            name !== 'multiday_banners' && name !== 'accent_color' && !profiles.includes(name),
-        ),
+        fieldNames(schema).filter((name) => name !== 'multiday_banners' && name !== 'accent_color'),
       ),
     );
+    expect(hits.filter((name) => profiles.includes(name))).toEqual([]);
   });
 
   it('lists a calendar’s fields that match, and no other', () => {
@@ -501,12 +498,9 @@ describe('editor: the order of the two panels', () => {
     );
     expect(headed(ENTRY_GROUPS)).toEqual([
       '# heading.name_and_look',
+      'name',
       'accent_color_mode',
       'accent_color',
-      'name',
-      'show_in_legend',
-      'hidden_by_default',
-      'lane',
       'show_avatar',
       'label_type',
       'label_icon_source',
@@ -516,8 +510,6 @@ describe('editor: the order of the two panels', () => {
       'label_image_size',
       'color',
       'text_scale',
-      '# heading.who_sees_it',
-      'visibility',
       'private',
       '# page.which_events',
       'days_of_week',
