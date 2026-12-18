@@ -25,7 +25,7 @@
  * decoded copy. What a holder adds is a reference no view owns, so switching views, which draws new
  * elements, never finds the picture gone. The card holds; it hands the same function to `todos.js`
  * through the kit and to its editor (`getConfigElement`), so a page holds each address once, and
- * lets a person's old picture go the next time the person is drawn.
+ * lets a person's old picture go once Home Assistant no longer gives it ({@link settlePictures}).
  *
  * `tests/picture-surfaces.test.ts` fails on a picture drawn any other way.
  */
@@ -69,17 +69,20 @@ export function renderPicture(src: string, options: PictureOptions): TemplateRes
   />`;
 }
 
-/** Avatar pictures held, by address, most recently drawn last (backlog item 850). */
-const held = new Map<string, HTMLImageElement>();
+/** An avatar picture held, and whose picture it is (backlog item 850). */
+interface Held {
+  readonly image: HTMLImageElement;
+  /** The Home Assistant people it was drawn as the picture of. */
+  readonly people: Set<string>;
+  /** Whether it was drawn as an address written as an avatar, which no person's change lets go. */
+  written: boolean;
+}
+
+/** Avatar pictures held, by address, most recently drawn last. */
+const held = new Map<string, Held>();
 
 /** Addresses that failed to load, so a draw does not ask for them again. */
 const failed = new Set<string>();
-
-/**
- * Who draws each held address, most recently drawn last: a person, by the address their picture was
- * last drawn from, and an address written as an avatar, by itself.
- */
-const drawnBy = new Map<string, string>();
 
 /** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
 const MOST_HELD = 32;
@@ -93,61 +96,67 @@ const MOST_HELD = 32;
  * it ready.
  *
  * One holder for the page: the card's, which `todos.js` reaches through the kit and the editor
- * through `getConfigElement`; an editor handed none holds with its own copy of this module. A
- * person's picture is held by the person as well as by its address, as events are cached by their
- * calendar: when Home Assistant gives the person a new picture, at a new address, or takes it away,
- * the old one is let go as the person is next drawn, unless something else still draws it.
- * Otherwise only a picture that loads stays held, so the addresses an editor's field passes through
- * while someone types one never take a place; the `MOST_HELD` most recently drawn are kept, drawing
- * one again keeps it, and the one drawn longest ago gives up its place. Not held in a page without
- * `Image`.
+ * through `getConfigElement`; an editor handed none holds with its own copy of this module. Drawing
+ * a picture only keeps it and notes whose it is: what lets a person's picture go is Home
+ * Assistant's word that it is no longer theirs ({@link settlePictures}), never a draw, so a surface
+ * drawing older data cannot undo it. Otherwise only a picture that loads stays held, so the
+ * addresses an editor's field passes through while someone types one never take a place; the
+ * `MOST_HELD` most recently drawn are kept, drawing one again keeps it, and the one drawn longest
+ * ago gives up its place. Not held in a page without `Image`.
  *
- * @param src - The picture's address; undefined where a person is drawn without one
- * @param person - The Home Assistant person it is the picture of, where it is one
+ * @param src - The picture's address
+ * @param person - The Home Assistant person it is drawn as the picture of; unset for an address
+ *   written as an avatar
  */
-export function holdPicture(src: string | undefined, person?: string): void {
-  const by = person ?? src;
-  if (by !== undefined) draws(by, src);
-  if (src === undefined) return;
-  const kept = held.get(src);
+export function holdPicture(src: string, person?: string): void {
+  let kept = held.get(src);
   if (kept !== undefined) {
     held.delete(src);
     held.set(src, kept);
-    return;
+  } else {
+    if (typeof Image === 'undefined' || failed.has(src)) return;
+    // Not an <img> drawn: an image no element shows, which holds the picture in memory.
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = src;
+    const made: Held = { image, people: new Set(), written: false };
+    kept = made;
+    held.set(src, made);
+    if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
+    const release = () => {
+      if (held.get(src) === made) held.delete(src);
+      failed.add(src);
+      if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
+    };
+    if (typeof image.decode === 'function') image.decode().catch(release);
+    else image.addEventListener('error', release, { once: true });
   }
-  if (typeof Image === 'undefined' || failed.has(src)) return;
-  // Not an <img> drawn: an image no element shows, which holds the picture in memory.
-  const image = new Image();
-  image.decoding = 'async';
-  image.src = src;
-  held.set(src, image);
-  if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
-  const release = () => {
-    if (held.get(src) === image) held.delete(src);
-    failed.add(src);
-    if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
-  };
-  if (typeof image.decode === 'function') image.decode().catch(release);
-  else image.addEventListener('error', release, { once: true });
+  if (person === undefined) kept.written = true;
+  else kept.people.add(person);
 }
 
 /**
- * Notes what a person or a written address draws now, and lets the address it drew before go where
- * nothing else draws it.
+ * Lets go of the pictures Home Assistant no longer gives the people named, as events are dropped
+ * when their calendar changes (backlog item 850): a picture held as one of theirs that is not
+ * their picture now, at a new address or none, stops counting as theirs, and goes once it is
+ * nobody's and was never drawn as a written address. Each card asks for the people its own
+ * profiles name, so it reads no other entity.
  *
- * @param by - The person, or the address written as an avatar
- * @param src - The address it draws now; undefined for none
+ * @param people - The Home Assistant people to settle
+ * @param pictureOf - A person's picture's address now, or undefined for none
  */
-function draws(by: string, src: string | undefined): void {
-  const before = drawnBy.get(by);
-  drawnBy.delete(by);
-  if (src !== undefined) {
-    drawnBy.set(by, src);
-    if (drawnBy.size > MOST_HELD) drawnBy.delete(drawnBy.keys().next().value!);
+export function settlePictures(
+  people: Iterable<string>,
+  pictureOf: (person: string) => string | undefined,
+): void {
+  if (held.size === 0) return;
+  for (const person of people) {
+    const now = pictureOf(person);
+    for (const [src, kept] of held) {
+      if (src === now || !kept.people.delete(person)) continue;
+      if (kept.people.size === 0 && !kept.written) held.delete(src);
+    }
   }
-  if (before === undefined || before === src) return;
-  for (const address of drawnBy.values()) if (address === before) return;
-  held.delete(before);
 }
 
 /**

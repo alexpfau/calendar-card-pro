@@ -373,11 +373,12 @@ draws its address, at any size: Chromium and WebKit asked the server for each on
 Chromium's memory held one copy of each. The holder keeps a reference no view owns, so a view drawn
 anew finds the picture still in memory. The card owns the holder, `todos.js` reaches it through the
 kit, and the editor through the property `getConfigElement` sets on the element it makes, so a page
-holds each address once. An avatar names the person it draws, so when Home Assistant gives that
-person a new picture, at a new address, or takes it away, the old address is let go the next time
-the person is drawn, unless something else still draws it. An editor made without that property
-holds with its own copy of the module, which costs a second reference to the same picture and
-nothing more.
+holds each address once. A draw only keeps a picture and notes whose it is; what lets it go is
+Home Assistant: each card, as it is handed a new state, settles the people its profiles name
+(`settlePictures`), and a picture that is no longer its person's, replaced at a new address or taken
+away, goes once it is nobody's. A surface still drawing older data therefore cannot undo that. An
+editor made without that property holds with its own copy of the module, which costs a second
+reference to the same picture and nothing more.
 
 ### Editor Languages
 

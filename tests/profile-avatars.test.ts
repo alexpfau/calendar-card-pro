@@ -17,7 +17,7 @@ import {
   needsIdentityStyles,
 } from '../src/rendering/identity-styles';
 import { type EventContentParts, givesWay, renderLabel } from '../src/rendering/leaves';
-import { heldPictures, holdPicture, renderPicture } from '../src/rendering/picture';
+import { heldPictures, holdPicture, renderPicture, settlePictures } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
 import {
   type AvatarData,
@@ -160,47 +160,65 @@ describe('renderAvatar', () => {
     }
   });
 
-  it('lets a person’s old picture go once they are drawn again, unless something else draws it', () => {
-    // Backlog item 850: a picture is held by its person as events are cached by their calendar, so
-    // a new picture in Home Assistant, at a new address, or none, releases the old one.
+  it('lets a person’s old picture go when Home Assistant no longer gives it, never on a draw', () => {
+    // Backlog item 850: a picture is held as its person's, as events are cached by their calendar,
+    // and let go when Home Assistant gives them a new one, or none.
     const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function () {
       return { decoding: '', src: '', decode: () => Promise.resolve() };
     } as unknown as typeof Image);
     try {
-      const anna = (src?: string) => ({
-        shape: src
-          ? { kind: 'picture' as const, src, letters: 'A' }
-          : { kind: 'initials' as const, letters: 'A' },
+      const anna = (src: string) => ({
+        shape: { kind: 'picture' as const, src, letters: 'A' },
         color: 'red',
         name: 'Anna',
         person: 'person.anna',
       });
+      const now: Record<string, string | undefined> = {};
+      const settle = (...people: string[]) => settlePictures(people, (person) => now[person]);
       draw(anna('/moved/anna-1.png'));
       draw(anna('/moved/anna-1.png'), true);
       holdPicture('/moved/shared.png', 'person.ben');
       holdPicture('/moved/shared.png', 'person.leo');
       holdPicture('/moved/written.png');
+      holdPicture('/moved/written.png', 'person.mia');
       expect(heldPictures()).toEqual(
         expect.arrayContaining(['/moved/anna-1.png', '/moved/shared.png', '/moved/written.png']),
       );
 
+      now['person.anna'] = '/moved/anna-1.png';
+      settle('person.anna');
+      expect(heldPictures()).toContain('/moved/anna-1.png');
+
+      now['person.anna'] = '/moved/anna-2.png';
       draw(anna('/moved/anna-2.png'));
+      // A surface still drawing the old picture keeps it held, and lets nothing go.
+      draw(anna('/moved/anna-1.png'));
+      expect(heldPictures()).toEqual(
+        expect.arrayContaining(['/moved/anna-1.png', '/moved/anna-2.png']),
+      );
+      settle('person.anna');
       expect(heldPictures()).toContain('/moved/anna-2.png');
       expect(heldPictures()).not.toContain('/moved/anna-1.png');
 
-      // Drawn with no picture, as when Home Assistant takes it away.
-      draw(anna());
+      // Taken away: nothing is Anna's now.
+      now['person.anna'] = undefined;
+      settle('person.anna');
       expect(heldPictures()).not.toContain('/moved/anna-2.png');
 
-      // Leo still draws the picture Ben leaves; it goes when Leo leaves it too.
-      holdPicture('/moved/ben-2.png', 'person.ben');
+      // Leo still has the picture Ben leaves; it goes when Leo leaves it too.
+      now['person.ben'] = '/moved/ben-2.png';
+      settle('person.ben');
       expect(heldPictures()).toContain('/moved/shared.png');
-      holdPicture('/moved/leo-2.png', 'person.leo');
+      now['person.leo'] = '/moved/leo-2.png';
+      // Only the people named are read.
+      settle('person.ben');
+      expect(heldPictures()).toContain('/moved/shared.png');
+      settle('person.leo');
       expect(heldPictures()).not.toContain('/moved/shared.png');
 
-      // An address written as an avatar draws it too, so a person leaving it does not let it go.
-      holdPicture('/moved/written.png', 'person.mia');
-      holdPicture('/moved/mia-2.png', 'person.mia');
+      // An address written as an avatar draws it too, so its person moving on does not let it go.
+      now['person.mia'] = '/moved/mia-2.png';
+      settle('person.mia');
       expect(heldPictures()).toContain('/moved/written.png');
     } finally {
       spy.mockRestore();

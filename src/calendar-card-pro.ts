@@ -60,6 +60,7 @@ import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
 import { drawAvatar, profileAvatar } from './rendering/avatar';
+import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -78,7 +79,7 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
-import { holdPicture } from './rendering/picture';
+import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
@@ -128,6 +129,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
+import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
@@ -9037,12 +9039,28 @@ class CalendarCardPro extends LitElement {
   }
 
   /** Resolve language before rendering so the current update uses the new strings. */
+  /**
+   * Lets go of the avatar pictures Home Assistant no longer gives the people this card's profiles
+   * name: a new picture, at a new address, or none (`rendering/picture.ts` › `settlePictures`,
+   * backlog item 850). It reads only those people, whose pictures the card draws anyway.
+   */
+  private _settlePictures(): void {
+    const people = new Set<string>();
+    for (const profile of this.config?._profiles?.profiles ?? []) {
+      const person = avatarPerson(profile);
+      if (person !== undefined) people.add(person);
+    }
+    if (people.size === 0) return;
+    settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
     }
     this._readSourcelessChoices();
+    if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');

@@ -16,6 +16,7 @@ import { deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { identityStyles } from '../src/rendering/identity-styles';
+import { heldPictures } from '../src/rendering/picture';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -147,6 +148,10 @@ beforeEach(() => {
   requests = [];
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  // An image that decodes, as a picture Home Assistant serves does, so the card's holder keeps it.
+  vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+    return { decoding: '', src: '', decode: () => Promise.resolve() };
+  } as unknown as typeof Image);
 });
 
 afterEach(() => {
@@ -154,6 +159,7 @@ afterEach(() => {
   document.body.replaceChildren();
   localStorage.clear();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** Mounts a card, measured, `todos.js` in and its list delivered, and opens its search. */
@@ -259,10 +265,14 @@ describe('a person’s new picture', () => {
     const face = () =>
       params.source.find('swim').groups.flatMap((group) => group.hits)[0].row.people?.[0].shape;
     expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/one/512x512' });
+    expect(heldPictures()).toContain('/api/image/serve/one/512x512');
     const { card, hass } = mounted;
     card.hass = { ...hass, states: { ...hass.states, 'person.anna': anna('two') } } as Types.Hass;
     await settle([card]);
     expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/two/512x512' });
+    // The card let the old picture go, as Home Assistant no longer gives it to Anna.
+    expect(heldPictures()).toContain('/api/image/serve/two/512x512');
+    expect(heldPictures()).not.toContain('/api/image/serve/one/512x512');
   });
 
   it('reaches an open panel on a card without lists, its term kept', async () => {

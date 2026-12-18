@@ -33,9 +33,9 @@ export interface AvatarData {
   /** The profile's name, which the avatar never says aloud: it is decorative beside it. */
   readonly name: string;
   /**
-   * The Home Assistant person whose picture it draws, or would draw if they had one: what it draws
-   * is that person's now, so a new picture, or none, lets the old one go
-   * (`rendering/picture.ts` › `holdPicture`).
+   * The Home Assistant person whose picture it draws, or would draw if they had one: a picture is
+   * held as theirs until Home Assistant gives them another, or none
+   * (`rendering/picture.ts` › `holdPicture`, `settlePictures`).
    */
   readonly person?: string;
 }
@@ -204,7 +204,6 @@ export function renderAvatar(
     count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
   );
   if (shape.kind === 'picture') hold(shape.src, data.person);
-  else if (data.person !== undefined) hold(undefined, data.person);
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {

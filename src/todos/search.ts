@@ -65,7 +65,7 @@ export function searchTodos(session: Session): TodoSearch {
     search.loading,
     search.rows.map((row) => [
       ...drawnOf(row),
-      row.people?.map((person) => [person.color, person.shape]),
+      row.people?.map((person) => [person.color, person.shape, person.person]),
     ]),
   ]);
   const kept = memo && memo.drawn === drawn ? memo.search : search;
