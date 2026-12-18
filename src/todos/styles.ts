@@ -1344,13 +1344,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @supports selector(:has(*)) {
+      /* A row's faces open it as its body does, so the row stays washed while they are under the
+         pointer or pressed (DESIGN A30); only its (i) answers on its own. */
       @media (hover: hover) {
-        .todo-row:has(> .todo-body:hover) {
+        .todo-row:has(> .todo-body:hover),
+        .todo-row:has(> .todo-faces-hold:hover) {
           background-color: var(--todo-row-wash-hover);
         }
       }
 
-      .todo-row:has(> .todo-body:active) {
+      .todo-row:has(> .todo-body:active),
+      .todo-row:has(> .todo-faces-hold:active) {
         background-color: var(--todo-row-wash-pressed);
       }
 
@@ -1768,6 +1772,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-source > .ccp-avatar {
       --ccp-avatar-size: 1.15em;
+    }
+
+    /* On the title's line a source never gives way below what it can still say (DESIGN A26): its
+       label, and about four characters of a longer name, cut with an ellipsis; a name of four or
+       fewer keeps all of it, and the title gives way first. The longer name may break anywhere,
+       one line drawn, so that much is all it asks of the line. */
+    .todo-title-line > .todo-source {
+      min-inline-size: auto;
+    }
+
+    .todo-title-line > .todo-source > .todo-source-keep {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      min-inline-size: var(--todo-source-keep, 3.2em);
+      white-space: normal;
+      word-break: break-all;
     }
 
     .todo-meta,
@@ -2277,7 +2298,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       flex: 1 1 0%;
       flex-wrap: nowrap;
       align-items: center;
-      gap: 6px;
+      gap: var(--todo-pills-gap);
       min-inline-size: min(100%, 9em);
       margin: -4px;
       padding: 4px;
@@ -2285,6 +2306,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow-y: hidden;
       overscroll-behavior-inline: contain;
       scroll-padding-inline: 28px;
+      --todo-pills-gap: 6px;
       scrollbar-width: none;
     }
 
@@ -2380,6 +2402,59 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-picker .todo-faces {
       --todo-face: 1.45em;
+    }
+
+    /* A set pill's × (DESIGN A29), as Reminders' pills end: drawn at the pill's end in its own
+       ink, as far from the end as the pill's icon is from its start, with a button of its own laid
+       over it, which takes its press and answers the pointer on a circle of the ×'s room. The
+       button follows the pill in the bar and is pulled back over the pill's end by the bar's gap,
+       the pill's border and end padding and its own size, then gives the end back, so the next
+       pill keeps its place. The pill keeps its own wash and ring meanwhile. A pill of faces ends as
+       near the end as its first face starts, so nothing sits after the last face but the
+       gap before the ×. */
+    .todo-picker.todo-picker-clears {
+      --todo-pill-end: 4px;
+      padding-inline-end: var(--todo-pill-end);
+    }
+
+    .todo-picker-people.todo-picker-clears {
+      --todo-pill-end: 0px;
+    }
+
+    .todo-picker > .todo-pill-x {
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+      margin-inline: 2px;
+      fill: currentColor;
+    }
+
+    .todo-pill-clear {
+      --todo-pill-end: 4px;
+      position: relative;
+      z-index: 1;
+      flex: none;
+      inline-size: 20px;
+      block-size: 20px;
+      margin-block: 0;
+      margin-inline: calc(-1 * (var(--todo-pills-gap) + 1px + var(--todo-pill-end) + 20px))
+        calc(1px + var(--todo-pill-end));
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-picker-people.todo-picker-clears + .todo-pill-clear,
+    .todo-picker-people.todo-picker-clears + dialog + .todo-pill-clear {
+      --todo-pill-end: 0px;
+    }
+
+    .todo-pill-clear:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 0;
     }
 
     /* A priority's marks in its pill take the pill's ink, as its icon would. */
@@ -2551,6 +2626,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         position: absolute;
         inset: -4px -3px;
       }
+
+      /* The × reaches the pill's height and a little past it, as the pill does. */
+      .todo-pill-clear::after {
+        content: '';
+        position: absolute;
+        inset-block: -12px;
+        inset-inline: -4px;
+      }
     }
 
     /* The date and time menus: the card's own menu, each row its icon, its word, what it means at
@@ -2692,20 +2775,29 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* On All's list cards the header keeps a column 36px wide empty after its count, where a +
        once was; a list adds in its tile's add row (backlog item 848). A row's (i) takes that
        column, and the faces before it end where the count ends (backlog item 846); with no count
-       the name takes the room.
+       the name takes the room. Every row of the view keeps the same column (DESIGN A30).
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
-       and fills the column, so the faces keep their place and a press beside them still lands. */
+       and fills the column, so the faces keep their place, a press beside them still lands, and a
+       row opening for editing, whose (i) is drawn there, leaves its faces where they were. These
+       name the view rather than ask whether a row has an (i) (:has), which every hover over a row
+       would ask again: only the view's rows draw one. */
     .todo-card-head .todo-counts {
       margin-inline-end: 36px;
     }
 
     /* A tile's open add row draws its (i) in the same column, and whom the draft is for before it
-       (backlog item 848). */
-    .todo-board-card .todo-add-row > .todo-add-info {
+       (backlog item 848); so does every open row of the view, on a touch screen too. */
+    .todo-board-card .todo-add-row > .todo-add-info,
+    .todo-view-surface .todo-add-row > .todo-add-info {
       inline-size: 36px;
     }
 
-    .todo-board-card .todo-row > .todo-faces-hold {
+    .todo-view-surface .todo-add-row > .todo-faces-hold {
+      margin-inline-end: 0;
+    }
+
+    .todo-board-card .todo-row > .todo-faces-hold,
+    .todo-view-surface .todo-row > .todo-faces-hold {
       align-self: stretch;
       align-items: center;
       margin-inline-end: 0;
@@ -2713,12 +2805,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @media (hover: hover) {
-      .todo-board-card .todo-row > .todo-info {
+      .todo-board-card .todo-row > .todo-info,
+      .todo-view-surface .todo-row > .todo-info {
         inline-size: 36px;
       }
 
-      .todo-board-card .todo-row > .todo-faces-hold {
-        align-self: center;
+      .todo-board-card .todo-row > .todo-faces-hold,
+      .todo-view-surface .todo-row > .todo-faces-hold {
         padding-inline-end: 0;
       }
     }
@@ -3147,6 +3240,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-due.open > .row > .key {
       text-align: start;
+    }
+
+    /* A switch's label is a field row's label, in the text's ink whether the switch is on or off:
+       the switch says which (DESIGN A27). */
+    .todo-due.open > label.row > .key {
+      color: inherit;
     }
 
     .todo-due.open > .row > .key:empty {
@@ -5934,7 +6033,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        color tried. An open menu's ring is the list's color too. Declared before the overdue group,
        so a past date keeps its own color, and the error and overdue buttons are left out of the
        tint. Where the browser cannot mix a color the buttons keep the toolbar's own fills. */
-    .todo-add-row .todo-picker {
+    .todo-add-row .todo-picker,
+    .todo-add-row .todo-pill-clear {
       --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
       --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
     }
@@ -6103,6 +6203,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         );
       }
 
+      .todo-pill-clear:hover {
+        background-color: var(--calendar-card-toolbar-step-hover);
+      }
+
       .todo-add-choice[aria-disabled='true']:hover {
         background: transparent;
       }
@@ -6141,6 +6245,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         var(--calendar-card-toolbar-step-pressed),
         var(--calendar-card-toolbar-step-pressed)
       );
+    }
+
+    .todo-pill-clear:active {
+      background-color: var(--calendar-card-toolbar-step-pressed);
     }
 
     .todo-add-choice[aria-disabled='true']:active {
@@ -6524,6 +6632,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-rail-row,
     .todo-info::before,
     .todo-add-info::before,
+    .todo-pill-clear,
     button.todo-sb-more,
     .todo-more,
     .todo-line,
@@ -6554,6 +6663,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-rail-row:hover,
       .todo-info:hover::before,
       .todo-add-info:hover::before,
+      .todo-pill-clear:hover,
       button.todo-sb-more:hover,
       .todo-more:hover,
       .todo-line:hover,
@@ -6582,6 +6692,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-rail-row:active,
     .todo-info:active::before,
     .todo-add-info:active::before,
+    .todo-pill-clear:active,
     button.todo-sb-more:active,
     .todo-more:active,
     .todo-line:active,
@@ -6608,9 +6719,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     @media (forced-colors: active) {
       @media (hover: hover) {
         .todo-row > .todo-body:hover:not(:focus-visible),
+        .todo-row > .todo-faces-hold:hover:not(:focus-visible),
         .todo-tile:hover:not(:focus-visible),
         .todo-button:hover:not(:focus-visible),
         button.todo-picker:hover:not(:focus-visible),
+        .todo-pill-clear:hover:not(:focus-visible),
         .todo-add-send:hover:not(:focus-visible),
         .todo-view-surface button.todo-row.todo-failed:hover:not(:focus-visible),
         .todo-rail-row:hover:not(:focus-visible),
@@ -6639,9 +6752,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
 
       .todo-row > .todo-body:active:not(:focus-visible),
+      .todo-row > .todo-faces-hold:active:not(:focus-visible),
       .todo-tile:active:not(:focus-visible),
       .todo-button:active:not(:focus-visible),
       button.todo-picker:active:not(:focus-visible),
+      .todo-pill-clear:active:not(:focus-visible),
       .todo-add-send:active:not(:focus-visible),
       .todo-view-surface button.todo-row.todo-failed:active:not(:focus-visible),
       .todo-rail-row:active:not(:focus-visible),
@@ -6739,16 +6854,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* At a row's end, centered across its lines, where rows of several lists meet and on a shared
-       list's assigned rows: 28px at the sidebar's and the view's title size. */
+       list's assigned rows: the size a one-line row draws them at before its due, about 16px at
+       the sidebar's title size and 17px at the view's, so every row draws whom it is for at one
+       size and the list's own avatar stays the smaller mark (DESIGN A24). Their box runs the
+       row's height and takes the gap before them, so the row stays washed from its body to its
+       (i) and a press anywhere there opens it (DESIGN A30). */
     .todo-row > .todo-faces-hold {
       display: inline-flex;
-      align-self: center;
-      margin-inline: 4px 8px;
+      align-self: stretch;
+      align-items: center;
+      margin-inline: 0 8px;
+      padding-inline-start: 4px;
       cursor: pointer;
     }
 
     .todo-faces-end {
-      --todo-face: 1.75em;
+      --todo-face: 1.25em;
     }
 
     /* In the sidebar faces take its titles' size, which the author can set, not its smaller
