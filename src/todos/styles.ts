@@ -526,9 +526,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow: hidden;
     }
 
-    /* A list's counts at the title row's end, before Sort by, as the sidebar's rows draw them
-       (DESIGN A30), as close together as theirs: on the title's baseline, in Sort by's size, Sort
-       by after them at the pill's own padding. */
+    /* A page's counts at the title row's end, before a list's Sort by, as the sidebar's rows draw
+       them (DESIGN A30, A44), as close together as theirs: on the title's baseline, in Sort by's
+       size, Sort by after them at the pill's own padding. */
     .todo-pane-title > .todo-counts {
       align-self: baseline;
       gap: 4px;
@@ -566,9 +566,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       line-height: 1.2;
     }
 
-    /* The count, and a list's "· Read only", a quieter size on the name's baseline: what the
-       heading holds, not part of its name. */
-    .todo-pane-heading .todo-count,
+    /* A list's "· Read only", a quieter size on the name's baseline: what the heading holds, not
+       part of its name. Its counts stand at the row's end (.todo-counts). */
     .todo-pane-heading .todo-tag {
       font-size: 0.75em;
       letter-spacing: 0;
@@ -2038,10 +2037,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* Completed, by date, as Reminders draws it (DESIGN A31): a section's heading larger than the
        days under it, a rule above each section after the first and a thinner one above each day
        after a section's first, none between a heading and its first day. A rule starts where the
-       headings do and runs to the pane's end. */
+       headings do and runs to the pane's end. A section's heading is in the text's own color, a
+       day's in the quieter gray. */
     .todo-done-group > .todo-group-heading {
       min-block-size: 0;
       padding-block: 12px 4px;
+      color: var(--primary-text-color);
       font-size: 17px;
     }
 

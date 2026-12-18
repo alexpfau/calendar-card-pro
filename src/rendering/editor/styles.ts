@@ -4104,18 +4104,22 @@ export default css`
   }
 
   /* The swatch of a color of the user's own while none is chosen: a hue wheel behind a plus, in the
-     text color, which reads on its every hue. Chosen, it is that color, checked as a swatch is. */
+     text color, which reads on its every hue. Chosen, it is that color, checked as a swatch is.
+     The wheel is sized to the border box: sized to the padding box, as a background is by default,
+     it repeats under the translucent border, which then shows the opposite edge's hue on each side
+     and cuts the circle flat at top, bottom, left and right. */
   .custom-swatch.add .color-dot {
     background: conic-gradient(
-      from 90deg,
-      #f44336,
-      #ffeb3b,
-      #4caf50,
-      #00bcd4,
-      #3f51b5,
-      #9c27b0,
-      #f44336
-    );
+        from 90deg,
+        #f44336,
+        #ffeb3b,
+        #4caf50,
+        #00bcd4,
+        #3f51b5,
+        #9c27b0,
+        #f44336
+      )
+      border-box;
   }
 
   .custom-swatch.add .color-dot .icon {
