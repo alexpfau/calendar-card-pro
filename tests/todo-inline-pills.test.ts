@@ -277,6 +277,56 @@ describe('a to-do edited in place', () => {
     ]);
   });
 
+  it('clears a set Priority or Assigned to with the × at its end, focus back on the pill (DESIGN A29)', async () => {
+    const { at, card } = await onChores();
+    const row = await edit(card, 'y1');
+    const clears = () =>
+      [...row.querySelectorAll<HTMLElement>('.todo-add-pickers > .todo-pill-clear')].map((each) =>
+        each.getAttribute('aria-label'),
+      );
+    // Add Date holds nothing to clear; each set pill draws its × at its end.
+    expect(clears()).toEqual(['Clear, Priority', 'Clear, Assigned to']);
+    for (const which of ['priority', 'assignees']) {
+      expect(pickPill(row, which).trigger.lastElementChild?.classList.contains('todo-pill-x')).toBe(
+        true,
+      );
+    }
+    const priority = pickPill(row, 'priority').trigger;
+    row.querySelector<HTMLElement>('.todo-pill-clear')!.click();
+    await settle([card]);
+    expect(pills(row)[1]).toEqual(['priority', '(Priority, None)']);
+    // The same button, so focus never leaves the row.
+    expect(pickPill(row, 'priority').trigger).toBe(priority);
+    expect(card.shadowRoot!.activeElement).toBe(priority);
+    row.querySelector<HTMLElement>('.todo-pill-clear')!.click();
+    await settle([card]);
+    expect(pills(row)[2]).toEqual(['assignees', '(Assigned to, None)']);
+    expect(card.shadowRoot!.activeElement).toBe(pickPill(row, 'assignees').trigger);
+    expect(clears()).toEqual([]);
+    $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    // As None does: the profiles it knew go, and a token it does not know stays.
+    expect(writes(at, 'update_item')).toEqual([
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=zoe' },
+    ]);
+  });
+
+  it('ends a pill of several faces as near its end as the first face starts (DESIGN A29)', () => {
+    const rules = todoStyles(css)
+      .cssText.replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\s+/g, ' ')
+      .match(/[^{}]*\btodo-picker-people[^{}]*\{[^}]*\}/g)!
+      .map((rule) => rule.trim());
+    expect(rules).toEqual([
+      '.todo-picker-people { padding-inline-start: 4px; }',
+      '.todo-picker-people .todo-picker-words { max-inline-size: 10em; overflow: hidden; text-overflow: ellipsis; }',
+      '.todo-picker-people.todo-picker-clears { --todo-pill-end: 0px; }',
+      '.todo-picker-people.todo-picker-clears + .todo-pill-clear, .todo-picker-people.todo-picker-clears + dialog + .todo-pill-clear { --todo-pill-end: 0px; }',
+    ]);
+  });
+
   it('keeps a token that arrived meanwhile when a refused pick is sent again', async () => {
     const { at, card } = await onChores();
     let row = await edit(card, 'y1');

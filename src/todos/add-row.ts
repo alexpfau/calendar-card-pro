@@ -43,6 +43,7 @@ import { type EditValues, editChange, pressedPart } from './edit';
 import {
   ICON_CHECK,
   ICON_CLOCK,
+  ICON_CLOSE,
   ICON_DATE,
   ICON_DAY,
   ICON_DOTS,
@@ -1345,8 +1346,49 @@ export function createAddRows(parts: AddRowParts): AddRows {
     >
       ${typeof icon === 'string' ? svg(icon) : icon}${
         words === undefined ? nothing : html`<span class="todo-picker-words">${words}</span>`
-      }
+      }${cls.includes('todo-picker-clears') ? pillX() : nothing}
     </button>`;
+
+  /** A set pill's ×, drawn at its end in its ink; the button over it takes the press. */
+  const pillX = () => svg(ICON_CLOSE, 'todo-pill-x');
+
+  /**
+   * A pill that can be cleared, and its × while it holds a value (DESIGN A29): the pill draws the
+   * × at its end, in its own ink (`pillX`), and a button of its own, named Clear and the pill's
+   * field, lies over it and takes the pill back to unset as the menu's first row does, focus going
+   * back to the pill. The button follows the pill in the bar, so the pill stays the element focus
+   * is on as its value comes and goes, and the bar keeps one child per pill.
+   *
+   * @param rowKey - The row
+   * @param pill - The pill
+   * @param clears - What its × clears, or nothing while it holds nothing that can be cleared
+   * @returns The pill, and its × where it has one
+   */
+  const clearable = (
+    rowKey: string,
+    pill: TemplateResult | typeof nothing,
+    clears?: { readonly field: string; readonly focus: string; readonly run: () => void },
+  ) => {
+    if (pill === nothing) return nothing;
+    const name = clears
+      ? session.inDirection(`${session.ha('ui.common.clear', 'Clear')}, ${clears.field}`)
+      : '';
+    // One template whether the × is drawn or not, so the pill is never drawn anew.
+    return html`${pill}${
+      clears
+        ? html`<button
+            type="button"
+            class="todo-pill-clear"
+            aria-label=${name}
+            title=${name}
+            @click=${() => {
+              clears.run();
+              focusLater(rowKey, clears.focus);
+            }}
+          ></button>`
+        : nothing
+    }`;
+  };
 
   /**
    * What a row's Priority and Assigned to pills show and offer (backlog item 847), as the details'
@@ -1423,7 +1465,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const levels: readonly Priority[] = [1, 2, 3];
     const id = `todo-pill-${encodeId(rowKey)}`;
     const pill = (which: 'priority' | 'assignees', set: boolean, more = '') =>
-      ['todo-picker', `todo-picker-${which}`, set ? 'is-set' : 'todo-picker-bare', more]
+      [
+        'todo-picker',
+        `todo-picker-${which}`,
+        set ? 'is-set todo-picker-clears' : 'todo-picker-bare',
+        more,
+      ]
         .filter(Boolean)
         .join(' ');
     const level = picks.level;
@@ -1454,7 +1501,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                   className: pill('priority', true),
                   content: html`${priorityMarks(session, level)}<span class="todo-picker-words"
                       >${words[level - 1]}</span
-                    >`,
+                    >${pillX()}`,
                   label: `${s.priority}, ${words[level - 1]}`,
                 },
         });
@@ -1481,15 +1528,21 @@ export function createAddRows(parts: AddRowParts): AddRows {
           pick: (key) => write(rowKey, { assignees: key ? toggleAssignee(picks.people, key) : [] }),
           trigger: picks.people.length
             ? {
-                className: pill('assignees', true, 'todo-picker-people'),
+                className: pill(
+                  'assignees',
+                  true,
+                  picks.people.length > 1
+                    ? 'todo-picker-people todo-picker-faces'
+                    : 'todo-picker-people',
+                ),
                 content:
                   picks.people.length > 1
-                    ? faces(session, picks.people, 'tile', 3)
+                    ? html`${faces(session, picks.people, 'tile', 3)}${pillX()}`
                     : html`${faces(session, picks.people, 'tile', 3)}<span
                           class="todo-picker-words"
                           dir="auto"
                           >${names}</span
-                        >`,
+                        >${pillX()}`,
                 label: session.inDirection(`${s.assignedTo}, ${names}`),
                 ...(picks.people.length > 1 && {
                   title: session.inDirection(`${s.assignedTo}, ${names}`),
@@ -1501,7 +1554,27 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 label: `${s.assignedTo}, ${s.assigneeNone}`,
               },
         });
-    return html`${priority}${assigned}`;
+    return html`${clearable(
+      rowKey,
+      priority,
+      level === undefined
+        ? undefined
+        : {
+            field: s.priority,
+            focus: '.todo-picker-priority',
+            run: () => write(rowKey, { priority: null }),
+          },
+    )}${clearable(
+      rowKey,
+      assigned,
+      picks.people.length
+        ? {
+            field: s.assignedTo,
+            focus: '.todo-picker-assignees',
+            run: () => write(rowKey, { assignees: [] }),
+          }
+        : undefined,
+    )}`;
   };
 
   /**
@@ -1661,7 +1734,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
         : pickerButton(
             rowKey,
             'date',
-            date ? `todo-picker is-set${date.overdue ? ' todo-overdue' : ''}` : 'todo-picker',
+            date
+              ? `todo-picker is-set todo-picker-clears${date.overdue ? ' todo-overdue' : ''}`
+              : 'todo-picker',
             ICON_DATE,
             date?.text ?? s.addDate,
             date ? { label: session.inDirection(`${dueLabel}, ${date.text}`) } : {},
@@ -1673,6 +1748,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const time = timed ? setTime(draft.due, list) : '';
     const error = required && !time && state.touched;
     const describe = `todo-add-req-${encodeId(rowKey)}`;
+    // A time clears only where its menu offers No time.
+    const timeClears = !!time && !required && state.picking !== 'time';
     const timeButton = !timed
       ? nothing
       : state.picking === 'time'
@@ -1681,7 +1758,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             rowKey,
             'time',
             time
-              ? `todo-picker is-set${stale === 'time' ? ' is-error' : ''}`
+              ? `todo-picker is-set${timeClears ? ' todo-picker-clears' : ''}${stale === 'time' ? ' is-error' : ''}`
               : error
                 ? 'todo-picker is-error'
                 : 'todo-picker',
@@ -1695,7 +1772,31 @@ export function createAddRows(parts: AddRowParts): AddRows {
               ...(required && !time && { describedBy: describe }),
             },
           );
-    return html`${dateButton}${timeButton}${
+    const dateClears = !!date && state.picking !== 'date';
+    return html`${clearable(
+      rowKey,
+      dateButton,
+      dateClears
+        ? {
+            field: dueLabel,
+            focus: '.todo-picker[data-picker="date"]',
+            run: () =>
+              write(rowKey, {
+                due: { ...draftOfRow(rowKey).due, on: false, timeOn: false, time: '' },
+              }),
+          }
+        : undefined,
+    )}${clearable(
+      rowKey,
+      timeButton,
+      timeClears
+        ? {
+            field: s.time,
+            focus: '.todo-picker[data-picker="time"]',
+            run: () => write(rowKey, { due: timedOn(rowKey, false, ''), timeChosen: true }),
+          }
+        : undefined,
+    )}${
       required && !time
         ? html`<span
             class=${error ? 'todo-add-required todo-error' : 'todo-add-required'}

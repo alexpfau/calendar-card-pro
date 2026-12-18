@@ -2680,6 +2680,8 @@ describe('the to-do popover', () => {
       // A switch's row makes a 44px tile, as every field tile is (backlog item 843).
       ['.todo-due.open > .row:has(> .switch)', 'min-block-size', '24px'],
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
+      // A switch's label keeps the text's ink, on or off; the switch says which (DESIGN A27).
+      ['.todo-due.open > label.row > .key', 'color', 'inherit'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
       ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
       ['.todo-due.open > .row > .fields', 'justify-self', 'start'],
