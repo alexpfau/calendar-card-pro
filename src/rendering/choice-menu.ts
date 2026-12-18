@@ -457,8 +457,10 @@ export const choiceStyles: CSSResult = css`
       --choice-menu-surface,
       var(--ha-card-background, var(--card-background-color, #fff))
     );
-    /* The check's tinted ink, which the controller reads here to test it on the surface. */
+    /* The check's tinted ink and an option's press wash, which the controller reads here to test
+       the check on the surface. */
     color: ${MENU_CHECK_TINT};
+    outline-color: var(--choice-wash-pressed);
   }
 
   .choice-menu-page {

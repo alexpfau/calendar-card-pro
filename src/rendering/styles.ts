@@ -2208,10 +2208,12 @@ export const cardStyles = css`
     background: var(--ha-card-background, var(--card-background-color, #fff));
   }
 
-  /* The check's tinted ink, which paintMenu reads off the stand-in to test it on the surface. */
+  /* The check's tinted ink and a row's press wash, which paintMenu reads off the stand-in to test
+     the check on the surface. */
   .custom-menu-surface,
   .layout-menu-surface {
     color: ${MENU_CHECK_TINT};
+    outline-color: ${EVENT_WASH_PRESSED};
   }
 
   .legend-menu-page,

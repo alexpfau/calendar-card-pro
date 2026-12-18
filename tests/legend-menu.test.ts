@@ -142,21 +142,29 @@ describe("the menu's surface", () => {
 
 describe("a menu's check (DESIGN A37)", () => {
   // The check's tinted ink as Chromium resolves it: the primary mixed 45% into the text color in
-  // Oklab, its chroma raised (styles.ts, the event ink).
+  // Oklab, its chroma raised (styles.ts, the event ink); the press wash as Chromium resolves it,
+  // the state color mixed 72% into the text color, 18% strong on a light card and 25% on a dark one.
   const WHITE: Rgba = [255, 255, 255, 255];
   const DARK_CARD: Rgba = [28, 28, 28, 255];
+  const LIGHT_PRESS: Rgba = [11, 131, 185, 46];
+  const DARK_PRESS: Rgba = [65, 185, 239, 64];
 
   it('keeps the tint where it holds 3:1 resting and pressed, as on the default themes', () => {
     // Home Assistant's primary, #03a9f4: over #212121 text on white, and #e1e1e1 on #1c1c1c.
-    expect(checkHolds([0, 92, 161, 255], WHITE)).toBe(true);
-    expect(checkHolds([77, 207, 255, 255], DARK_CARD)).toBe(true);
-    // A near-black primary on a dark card mixes to a mid gray, 3.97:1 resting and 3.43:1 pressed.
-    expect(checkHolds([122, 122, 122, 255], DARK_CARD)).toBe(true);
+    expect(checkHolds([0, 92, 161, 255], WHITE, LIGHT_PRESS)).toBe(true);
+    expect(checkHolds([77, 207, 255, 255], DARK_CARD, DARK_PRESS)).toBe(true);
   });
 
   it('gives it up where a primary close to the card washes it out', () => {
     // A white primary over #757575 text, which itself holds 4.61:1 on white: the mix is 2.15:1.
-    expect(checkHolds([177, 177, 177, 255], WHITE)).toBe(false);
+    expect(checkHolds([177, 177, 177, 255], WHITE, LIGHT_PRESS)).toBe(false);
+  });
+
+  it('gives it up where it holds resting but not on a pressed row', () => {
+    // A near-black primary on a dark card mixes to a mid gray, 3.97:1 resting; a strong white
+    // press wash, 25% as a dark theme may set it, takes it to about 2:1.
+    expect(checkHolds([122, 122, 122, 255], DARK_CARD, [0, 0, 0, 46])).toBe(true);
+    expect(checkHolds([122, 122, 122, 255], DARK_CARD, [225, 225, 225, 64])).toBe(false);
   });
 });
 

@@ -279,15 +279,18 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
     MENU_SURFACE,
     own && page ? (color ?? getComputedStyle(own).backgroundColor) : undefined,
   );
-  // The check's tinted ink, as the stylesheet hands it to the surface's stand-in, against the
-  // surface just painted: the text color where it would not hold 3:1 (menu-look.ts).
+  // The check's tinted ink and a row's press wash, as the stylesheet hands them to the surface's
+  // stand-in, against the surface just painted: the text color where it would not hold 3:1
+  // (menu-look.ts).
   const menu = getComputedStyle(dialog);
+  const stand = own ? getComputedStyle(own) : undefined;
   setSurfaceColor(
     dialog,
     MENU_CHECK_FALLBACK,
-    own
+    stand
       ? checkFallback(dialog.ownerDocument, {
-          check: getComputedStyle(own).color,
+          check: stand.color,
+          pressed: stand.outlineColor,
           surface: menu.backgroundColor,
           text: menu.color,
         })

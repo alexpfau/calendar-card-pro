@@ -175,7 +175,8 @@ export const identityStyles: CSSResult = css`
      a profile's without one, the neutral disc and "+N" included: Grid's and Month's blocks and
      banners, an all-day title pill, and a to-do's pill and marker in Grid. Measured there, the
      tinted disc stood at 1.00 to 1.17:1 against its surface. A filled pill is the color itself, on
-     which the pale tinted disc already stands apart and the deep tone would not. A picture, an
+     which the pale tinted disc already stands apart and the deep tone would not, and an outline
+     pill is no surface but a ring. A picture, an
      icon or an emoji keeps its own disc. */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
@@ -186,8 +187,9 @@ export const identityStyles: CSSResult = css`
         .ccp-avatar.ccp-avatar-initials,
       :is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker)
         .ccp-avatar.ccp-avatar-picture[data-avatar-failed],
-      .allday-title-pill:not(.allday-pill-filled) .ccp-avatar.ccp-avatar-initials,
-      .allday-title-pill:not(.allday-pill-filled)
+      .allday-title-pill:not(.allday-pill-filled):not(.allday-pill-outline)
+        .ccp-avatar.ccp-avatar-initials,
+      .allday-title-pill:not(.allday-pill-filled):not(.allday-pill-outline)
         .ccp-avatar.ccp-avatar-picture[data-avatar-failed] {
         --ccp-chip-dark: var(--calendar-card-avatar-dark, 0);
         background: oklch(
