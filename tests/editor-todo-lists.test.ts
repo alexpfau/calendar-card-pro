@@ -1382,6 +1382,37 @@ describe('a list’s label (backlog item 481)', () => {
     expect(help?.textContent).toContain('Lists without one keep their dot.');
   });
 
+  it('takes no label from a link_calendar written on it, which the card ignores', async () => {
+    // In the profile model a list's `link_calendar` gives it nothing (`config/profiles.ts`), so its
+    // page must not show the calendar's icon as the list's own label.
+    const editor = await mountEditor(
+      {
+        config_version: V,
+        profiles: [
+          {
+            id: 'anna',
+            calendars: [{ entity: 'calendar.anna', label: 'mdi:star' }],
+            todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }],
+          },
+        ],
+      },
+      { hass: labeledHass() },
+    );
+    await openList(editor, 'todo.chores');
+    // No label of its own: no icon source, as a list writing none shows.
+    expect(settings(editor)).not.toContain('todo_list:label_icon_source');
+    // The control: a list writing the icon itself shows it.
+    const own = await mountEditor(
+      {
+        config_version: V,
+        profiles: [{ id: 'anna', todo_lists: [{ entity: 'todo.chores', label: 'mdi:star' }] }],
+      },
+      { hass: labeledHass() },
+    );
+    await openList(own, 'todo.chores');
+    expect(settings(own)).toContain('todo_list:label_icon_source');
+  });
+
   it('writes a person’s picture, Home Assistant’s icon and a custom one, as a calendar’s', async () => {
     const editor = await mountEditor(profiled(['todo.chores']), { hass: labeledHass() });
     await openList(editor, 'todo.chores');

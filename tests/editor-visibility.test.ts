@@ -290,7 +290,7 @@ describe("which editor a profile's page shows", () => {
     expect(redrawn).not.toHaveBeenCalled();
   });
 
-  it('draws Who Sees It after the Calendar Filter & Lane, last before Remove, with its note', async () => {
+  it('draws Who Sees It after the Calendar Filter & Lane, before Calendars & Lists, with its note', async () => {
     const editor = await render([{ id: 'anna', calendars: [ANNA] }]);
     const conditions = drawn(await editor.editorOn('anna'));
     const container = conditions.parentElement!;
@@ -311,7 +311,7 @@ describe("which editor a profile's page shows", () => {
     expect([
       sections(section.previousElementSibling),
       sections(section.nextElementSibling),
-    ]).toEqual(['profile-filter', 'page-foot']);
+    ]).toEqual(['profile-filter', 'profile-children']);
   });
 
   it('reads one condition written without a list as a list of one', async () => {

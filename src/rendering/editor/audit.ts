@@ -65,7 +65,35 @@ export interface AuditLine {
     /** Why the card opened full size never reads it, as Full-Size Settings tags it. */
     readonly unused?: 'size' | 'todos';
   };
+  /**
+   * A key its profile holds, written on a calendar or a list in YAML, which the card ignores there
+   * (DESIGN A28): flagged, with Remove and the way to the profile's page.
+   */
+  readonly profileHeld?: true;
 }
+
+/**
+ * A calendar's keys its profile holds, which the card reads nowhere on a calendar in the profile
+ * model (`config/profiles.ts` › `NOT_ON_A_CALENDAR`): its lane, conditions and chip switches, and
+ * v7.1's link.
+ */
+export const PROFILE_HELD_ON_CALENDAR: ReadonlySet<string> = new Set([
+  'lane',
+  'visibility',
+  'show_in_legend',
+  'hidden_by_default',
+  'link_calendar',
+]);
+
+/**
+ * A list's keys its profile holds, or that v7.1 named, which the card reads nowhere on a list in
+ * the profile model (`config/profiles.ts` › `flattenProfiles`).
+ */
+export const PROFILE_HELD_ON_LIST: ReadonlySet<string> = new Set([
+  'lane',
+  'visibility',
+  'link_calendar',
+]);
 
 /** One group of the page. */
 export interface AuditGroup {
@@ -425,6 +453,7 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       }
       const path = ['entities', String(at), key];
       const text = yamlPathOf(raw, 'entities', at, key);
+      if (PROFILE_HELD_ON_CALENDAR.has(key)) return [{ path, text, value, profileHeld: true }];
       const ids = byOption.get(key);
       return [ids ? ownedLine(path, text, value, ids, pctx) : { path, text, value }];
     });
@@ -451,12 +480,13 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
       shared ??= planCtx(ctx, 'shared');
       const pctx: PlanCtx = {
         ...shared,
-        present: todoListFieldIndex('en', labelShape(listFormData(entry, ctx.config))),
+        present: todoListFieldIndex('en', labelShape(listFormData(entry))),
       };
       const lines = Object.entries(entry).flatMap(([key, value]): AuditLine[] => {
         if (key === 'entity' || key === OWNER || !listed(value)) return [];
         const path = ['todo_lists', String(at), key];
         const text = yamlPathOf(raw, 'todo_lists', at, key);
+        if (PROFILE_HELD_ON_LIST.has(key)) return [{ path, text, value, profileHeld: true }];
         const ids = members.get(key);
         if (!ids) return [{ path, text, value }];
         const line = ownedLine(path, text, value, ids, pctx);
@@ -646,8 +676,14 @@ export const fullSizeLines = memoizeLast(
 export function auditCounts(groups: ReadonlyArray<AuditGroup>): { set: number; inactive: number } {
   const lines = groups
     .flatMap((group) => group.lines)
-    .filter((line) => line.field !== undefined || line.page !== undefined);
-  return { set: lines.length, inactive: lines.filter((line) => line.inactive).length };
+    .filter(
+      (line) => line.field !== undefined || line.page !== undefined || line.profileHeld === true,
+    );
+  // A profile's key left on a calendar or a list is stored and never in use.
+  return {
+    set: lines.length,
+    inactive: lines.filter((line) => line.inactive || line.profileHeld).length,
+  };
 }
 
 /**

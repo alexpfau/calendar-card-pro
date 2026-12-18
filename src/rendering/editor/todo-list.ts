@@ -192,27 +192,6 @@ export function listsBefore(raw: Readonly<Record<string, unknown>>): ListsBefore
 export const LABEL_FIELDS = [...LABEL_MEMBERS, LABEL_ICON_SOURCE, LABEL_IMAGE_SOURCE] as const;
 
 /**
- * The label a list takes from the calendar it links, where it writes no label of its own: neither a
- * `label` nor a `label_type`. Its own `label_icon_color` still wins over the calendar's.
- *
- * @param entry - The entry as written
- * @param config - The card's configuration; absent, nothing is inherited
- * @returns The calendar's label members; `undefined` where the list inherits none
- */
-export function inheritedLabel(
-  entry: unknown,
-  config?: Readonly<Types.Config>,
-): Types.LinkedCalendar | undefined {
-  if (config === undefined) return undefined;
-  const own = Helpers.isConfigBlock(entry) ? entry : { entity: entry };
-  const label = own.label;
-  if ((typeof label === 'string' && label !== '') || Array.isArray(label)) return undefined;
-  if (Helpers.isLabelType(own.label_type)) return undefined;
-  const linked = linkedLists(config).find((list) => list.entity === own.entity)?.linked;
-  return linked?.label === undefined ? undefined : linked;
-}
-
-/**
  * The layouts that draw lanes and so leave this list off their days: it shows on calendar days, but
  * no lane the card draws is its own, from `lane` or from the calendar it links (`todos/calendar.ts`
  * › `drawnOn`). The flag keeps its meaning in the layouts that draw no lanes, where the list is
@@ -248,25 +227,17 @@ export function layoutsNeedingLane(
 /**
  * A list's form data: its name and color where written, whether it shows on calendar days, on
  * unless written off, and its label as a calendar's page binds one: its shape and sources read off
- * the value as stored, or off its linked calendar's where it writes none (`inheritedLabel`).
+ * the value as stored. A `link_calendar` written on it gives it nothing, as the card reads none in
+ * the profile model (`config/profiles.ts` › `flattenProfiles`).
  *
  * @param entry - The entry as written
- * @param config - The card's configuration, for the label a linked list inherits
  * @returns The data, by field name
  */
-export function listFormData(
-  entry: unknown,
-  config?: Readonly<Types.Config>,
-): Record<string, unknown> {
+export function listFormData(entry: unknown): Record<string, unknown> {
   const own = Helpers.isConfigBlock(entry) ? entry : {};
   const text = (value: unknown): string | undefined =>
     typeof value === 'string' && value !== '' ? value : undefined;
-  const inherited = inheritedLabel(entry, config);
-  const label = asLabel(
-    inherited === undefined
-      ? own
-      : { ...own, label: inherited.label, label_type: inherited.label_type },
-  );
+  const label = asLabel(own);
   return {
     name: text(own.name),
     color: text(own.color),
@@ -279,7 +250,7 @@ export function listFormData(
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
     // A tag part on its line as a calendar's page shows it (`entities.ts` › `tagPartToLine`).
     label: Array.isArray(label.label) ? label.label.map(tagPartToLine) : label.label,
-    label_icon_color: text(own.label_icon_color) ?? inherited?.label_icon_color,
+    label_icon_color: text(own.label_icon_color),
   };
 }
 
@@ -307,15 +278,10 @@ export function labelShape(data: Readonly<Record<string, unknown>>): {
  *
  * @param declared - The schema as declared (`schemas/todo-list.ts` › `buildTodoListSchema`)
  * @param entry - The list's entry as written
- * @param config - The card's configuration, for the label a linked list inherits
  * @returns The schema the list draws
  */
-export function listSchema(
-  declared: ReadonlyArray<HaFormSchema>,
-  entry: unknown,
-  config?: Readonly<Types.Config>,
-): HaFormSchema[] {
-  const shape = labelShape(listFormData(entry, config));
+export function listSchema(declared: ReadonlyArray<HaFormSchema>, entry: unknown): HaFormSchema[] {
+  const shape = labelShape(listFormData(entry));
   return todoListSchemaFor(declared, shape.type, shape.iconSource, shape.imageSource);
 }
 
@@ -346,8 +312,6 @@ function asLabel(own: Readonly<Record<string, unknown>>): Types.EntityConfig {
  * @param data - Its whole form data (`listFormData`), as a form sent it: a member it leaves out is
  *   one the change cleared
  * @param hass - Home Assistant, for the icon or the person a moved source starts from
- * @param config - The card's configuration, for the label a linked list inherits: a change that
- *   leaves the calendar's label as it was keeps following it, and None writes `label_type: none`
  * @returns The entries after the change
  */
 export function writeList(
@@ -355,18 +319,11 @@ export function writeList(
   index: number,
   data: Readonly<Record<string, unknown>>,
   hass?: Types.Hass,
-  config?: Readonly<Types.Config>,
 ): unknown[] {
   const next = [...entries];
   if (index < 0 || index >= entries.length) return next;
   const entry = entries[index];
-  const before = listFormData(entry, config);
-  const inherited = inheritedLabel(entry, config);
-  const id = Helpers.isConfigBlock(entry) ? entry.entity : entry;
-  const linked =
-    config === undefined
-      ? undefined
-      : linkedLists(config).find((list) => list.entity === id)?.linked;
+  const before = listFormData(entry);
   const own: Record<string, unknown> = Helpers.isConfigBlock(entry)
     ? { ...entry }
     : { entity: entry };
@@ -395,27 +352,7 @@ export function writeList(
   // where it can draw it, and a source moved seeds the icon or the person to start from.
   if (LABEL_FIELDS.some((key) => !deepEqual(data[key], before[key]))) {
     const entity = typeof own.entity === 'string' ? own.entity : '';
-    const previous =
-      inherited === undefined
-        ? own
-        : { ...own, label: inherited.label, label_type: inherited.label_type };
-    // A source moved starts from the icon on screen: the calendar's, where the list follows it.
-    const stored = { ...storedLabel(inherited?.entity ?? entity, data, previous, hass) };
-    const shapeOf = (members: { label?: unknown; label_type?: unknown }) =>
-      labelTypeOf({ entity, ...members } as Types.EntityConfig);
-    if (
-      inherited !== undefined &&
-      deepEqual(stored.label, inherited.label) &&
-      shapeOf(stored) === shapeOf(inherited)
-    ) {
-      // The calendar's label as it was: the list keeps following it.
-      delete stored.label;
-      delete stored.label_type;
-    }
-    if (linked?.label !== undefined && stored.label === undefined && data[LABEL_TYPE] === 'none') {
-      // None on a list whose calendar has a label is the one way to draw none.
-      stored.label_type = 'none';
-    }
+    const stored = { ...storedLabel(entity, data, own, hass) };
     for (const key of LABEL_MEMBERS) {
       if (deepEqual(stored[key], own[key])) continue;
       moved = true;
@@ -512,15 +449,17 @@ export function automaticColors(
 }
 
 /**
- * The lists as the card reads them, each with what its `link_calendar` takes from the card's
- * calendars (`todos/config.ts` › `resolveLinks`).
+ * The lists as the card reads them in the profile model, which the editor always edits: a
+ * `link_calendar` written on one takes nothing from the card's calendars, as the card reads none
+ * there (`config/profiles.ts` › `flattenProfiles`), so none is linked (`todos/config.ts` ›
+ * `resolveLinks`).
  *
  * @param config - The configuration
  * @returns The lists
  */
 export function linkedLists(config: Readonly<Types.Config>): Types.ResolvedTodoList[] {
   return resolveLinks(
-    normalizeTodoLists(config.todo_lists),
+    normalizeTodoLists(config.todo_lists).map((list) => ({ ...list, link_calendar: undefined })),
     config.entities,
     undefined,
     config.accent_color,

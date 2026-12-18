@@ -121,6 +121,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'audit.go_to': 'Go to {name}',
   'audit.go_to_list': 'Go to {name}',
   'audit.profile_note': 'Its calendars and lists follow. Change these on its page.',
+  // A key its profile holds, left on a calendar or a list in YAML, which the card ignores there.
+  'audit.profile_held': '{name}’s setting. The card ignores it here; set it on {name}’s page.',
+  'audit.profile_held_any': 'A profile’s setting. The card ignores it here.',
+  'audit.not_read': 'No longer read. The card ignores it.',
   'audit.go_setting': 'Go to Setting',
   'audit.in_layout': '{label} in {layout}',
   'audit.on_calendar': '{label} on {name}',
@@ -1029,11 +1033,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.summary.lists': '{count} lists',
   'profiles.edit': 'Edit {name}',
   'profiles.show_in_legend': 'Show in Calendar Filter',
+  // A profile's filter holds its calendars and its lists alike; Only, one profile alone, still
+  // hides one left out (`header-toolbar.md` › More About Only).
   'profiles.show_in_legend_hint':
-    'Off leaves {name} out of the calendar filter, so their events always show.',
+    'Off leaves {name} out of the calendar filter, so their events and to-dos show unless the filter shows one profile alone.',
   'profiles.hidden_by_default': 'Hidden by Default',
   'profiles.hidden_by_default_hint':
-    'On hides {name}’s events until someone shows them in the calendar filter.',
+    'On hides {name}’s events and to-dos until someone shows them in the calendar filter.',
   'profiles.remove': 'Remove {name}',
   'profiles.sources.remove': 'Remove {name} from this',
   'profiles.color.automatic': 'Automatic',

@@ -21,6 +21,7 @@ import {
   reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import * as CardProfiles from '../src/config/profiles';
 import { HA_CARD_KEYS } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as Audit from '../src/rendering/editor/audit';
@@ -160,7 +161,7 @@ async function strip(
 async function act(
   editor: Editor,
   path: string,
-  action: 'change' | 'open' | 'reset',
+  action: 'change' | 'open' | 'reset' | 'remove',
 ): Promise<void> {
   await strip(editor, path);
   await click(editor, `[data-focus="${CSS.escape(`strip:audit:${path}:${action}`)}"]`);
@@ -338,6 +339,130 @@ describe('Stored Settings, its groups', () => {
     expect(row.buttons).toEqual([]);
     await click(editor, '[data-focus="audit-profile:chores"]');
     expect($(editor, '.page')!.dataset.page).toBe('profile:chores');
+  });
+
+  it('draws each group’s dot in its profile’s color, as All Calendars & Lists does', async () => {
+    // Anna writes her color; Ben takes his Automatic one (DESIGN A22). A calendar's own color, as
+    // Anna's second calendar writes, does not move its group's dot, as it does not move its row's.
+    const config = {
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e91e63',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.anna', label: 'A', color: '#4caf50' }],
+        },
+        {
+          id: 'ben',
+          name: 'Ben',
+          lane: 'Kids',
+          calendars: [{ entity: 'calendar.ben', label: 'B' }],
+          todo_lists: [{ entity: 'todo.ben', name: 'Ben’s Jobs' }],
+        },
+        // Lists alone, so a palette swatch rather than the card's accent.
+        {
+          id: 'cleo',
+          name: 'Cleo',
+          lane: 'Kids',
+          todo_lists: [{ entity: 'todo.cleo', name: 'Pets' }],
+        },
+      ],
+    };
+    const resolved = CardProfiles.profileColors(
+      CardProfiles.readProfiles(config.profiles),
+      undefined,
+    );
+    const [ben, cleo] = [resolved.get('ben')!, resolved.get('cleo')!];
+    // The theme's color only by chance would not prove the dot reads the profile's.
+    expect(new Set(['#e91e63', ben, cleo]).size).toBe(3);
+    const editor = await mountEditor(config);
+    await openAudit(editor);
+    const dots: Record<string, string> = {};
+    for (const group of editor.shadowRoot!.querySelectorAll<HTMLElement>(
+      '[data-heading="audit:calendars"] .audit-group',
+    )) {
+      const dot = group.querySelector<HTMLElement>('.cal-dot')!;
+      dots[text(group.querySelector('h4'))] = dot.style.getPropertyValue('--cal-dot');
+    }
+    expect(dots).toEqual({
+      Anna: '#e91e63',
+      'calendar.anna': '#e91e63',
+      Ben: ben,
+      'calendar.ben': ben,
+      'Ben’s Jobs': ben,
+      Cleo: cleo,
+      Pets: cleo,
+    });
+  });
+
+  it('flags a profile’s key left on a calendar or a list, which the card ignores there', async () => {
+    // A calendar's lane and chip and a list's conditions are the profile's (DESIGN A28): written on
+    // the child in YAML they draw nothing, so the line says so, opens the profile and removes.
+    const editor = await mountEditor({
+      config_version: VERSION,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [
+            { entity: 'calendar.anna', lane: 'Kids', show_in_legend: false },
+            { entity: 'calendar.school', link_calendar: 'calendar.anna' },
+          ],
+          todo_lists: [
+            { entity: 'todo.chores', visibility: [{ condition: 'user', users: ['a1'] }] },
+          ],
+        },
+        // Anna's calendar under Ben too, with its own stray chip switch.
+        { id: 'ben', name: 'Ben', calendars: [{ entity: 'calendar.anna', show_in_legend: false }] },
+      ],
+    });
+    await openAudit(editor);
+    const all = rows(editor);
+    const warning = (path: string) =>
+      text($(editor, `[data-audit="${CSS.escape(path)}"] .tag.warning`));
+    for (const path of [
+      'profiles[0].calendars[0].lane',
+      'profiles[0].calendars[0].show_in_legend',
+      'profiles[0].todo_lists[0].visibility',
+    ]) {
+      expect(all[path], path).toBeDefined();
+      expect(warning(path), path).toBe(
+        'Anna’s setting. The card ignores it here; set it on Anna’s page.',
+      );
+    }
+    expect((await strip(editor, 'profiles[0].calendars[0].lane')).map(({ id }) => id)).toEqual([
+      'open',
+      'remove',
+    ]);
+    // v7.1's link has no control anywhere: no page to open, only Remove.
+    expect(warning('profiles[0].calendars[1].link_calendar')).toBe(
+      'No longer read. The card ignores it.',
+    );
+    expect(
+      (await strip(editor, 'profiles[0].calendars[1].link_calendar')).map(({ id }) => id),
+    ).toEqual(['remove']);
+    await act(editor, 'profiles[0].calendars[0].lane', 'remove');
+    const after = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0];
+    expect((after.calendars as unknown[])[0]).toEqual({
+      entity: 'calendar.anna',
+      show_in_legend: false,
+    });
+
+    await act(editor, 'profiles[0].todo_lists[0].visibility', 'remove');
+    const lists = (lastConfig(editor)!.profiles as Array<Record<string, unknown>>)[0].todo_lists;
+    expect(lists).toEqual(['todo.chores']);
+    // Remove takes a chip switch off this calendar alone, never off Ben's entry of it.
+    await openAudit(editor);
+    await act(editor, 'profiles[0].calendars[0].show_in_legend', 'remove');
+    const profiles = lastConfig(editor)!.profiles as Array<Record<string, unknown>>;
+    expect((profiles[0].calendars as unknown[])[0]).toBe('calendar.anna');
+    expect(profiles[1].calendars).toEqual([{ entity: 'calendar.anna', show_in_legend: false }]);
+    // The control: a key the card reads on a calendar keeps its own row, not this one.
+    await openAudit(editor);
+    await act(editor, 'profiles[1].calendars[0].show_in_legend', 'open');
+    expect($(editor, '.page')!.dataset.page).toBe('profile:ben');
   });
 
   it('names the profile of each calendar it lists, one holding nothing of its own included', async () => {
