@@ -6,15 +6,22 @@
  * the sheets it always did.
  */
 
-import { type CSSResult, css } from 'lit';
+import { type CSSResult, css, unsafeCSS } from 'lit';
 
 import { originalOf } from './pointer-feedback';
 import type * as Types from '../config/types';
-import { avatarStyles } from '../todos/avatar';
+import { avatarRingStyles, avatarStyles } from '../todos/avatar';
 import * as Helpers from '../utils/helpers';
+
+/**
+ * The filter menu's faces, which the ring rule draws on (DESIGN A42). Out here rather than inline
+ * below: the build's comment stripper reads a stylesheet nested inside another as the end of it.
+ */
+const MENU_FACE_RINGS = avatarRingStyles(css, unsafeCSS('.legend-menu-face'));
 
 export const identityStyles: CSSResult = css`
   ${avatarStyles(css)}
+  ${MENU_FACE_RINGS}
 
   /* A tag: a label's words in a neutral gray tag, the text color mixed 9% into nothing behind the
      text color, smaller and medium weight. Compact lines and Grid inherit their smaller text. */
@@ -219,6 +226,17 @@ export const identityStyles: CSSResult = css`
     --ccp-avatar-size: 24px;
     inline-size: 24px;
     block-size: 24px;
+  }
+
+  /* The filter menu's avatar carries its profile's color as a ring, as the editor's Profiles list
+     does (DESIGN A42), so it is drawn larger than a chip's face: a picture keeps 18px inside its
+     gap and ring. One size with large controls too, where the rows are taller anyway. */
+  .legend-chip-face.legend-menu-face {
+    --ccp-avatar-size: 26px;
+    --ccp-ring: 3px;
+    --ccp-ring-pad: 4px;
+    inline-size: 26px;
+    block-size: 26px;
   }
 
   /* A faced chip draws no ring for its lists (todo-styles.ts): drawn on the face's rim it covered
