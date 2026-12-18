@@ -2271,6 +2271,11 @@ export class EventPopover extends Shell.PopoverShell {
     .cell.field:not(.merged, .time) > .field-value {
       white-space: nowrap;
     }
+    /* The label stops at 60%, so the value takes what is left before it: its chevron then ends
+       every row in one column, however short the value (a plain "None" left a gap after it). */
+    .cell.field:not(.time) > .field-value {
+      margin-inline-start: auto;
+    }
     .cell.field:not(.merged, .time) > .field-value > span:last-child:not(.dot) {
       min-inline-size: 0;
       overflow: hidden;
