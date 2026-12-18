@@ -10,12 +10,15 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { todoStyles } from '../src/todos/styles';
+import { dayHeading, dayHeadingParts } from '../src/todos/text';
 import { PAGE_ROWS, firstFutureHeading } from '../src/todos/view';
+import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -335,6 +338,78 @@ describe('Completed by date', () => {
       ),
     ).toEqual(['Sort the photos', 'Butter', 'Coffee']);
     expect(lineOf(none.querySelector('[data-key]')!)).toBe('Chores');
+  });
+
+  it('draws its sections as Reminders does: larger headings, a rule above each later section and day (DESIGN A31)', async () => {
+    const card = await mount(home(), 'completed');
+    const sections = $$(card, '.todo-pane-body section.todo-group:not(.todo-clear-menu)');
+    expect(sections.length).toBe(6);
+    for (const each of sections) expect(each.classList.contains('todo-done-group')).toBe(true);
+    // The look is Completed's; Scheduled keeps its own.
+    card.remove();
+    const scheduled = await mount(home(), 'scheduled');
+    expect($(scheduled, '.todo-done-group')).toBeNull();
+    const all = declarations(todoStyles(css).cssText);
+    const value = (selector: string, property: string) =>
+      all.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
+    const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
+    // A section's heading larger than a day's, which keeps its size.
+    expect(px(value('.todo-done-group > .todo-group-heading', 'font-size'))).toBeGreaterThan(
+      px(value('.todo-group-heading', 'font-size')),
+    );
+    expect(value('.todo-day-heading', 'font-size')).toBe('13px');
+    // Its first day sits right under it, as Reminders' does.
+    expect(
+      value(
+        '.todo-done-group > .todo-group-heading + .todo-day > .todo-day-heading',
+        'padding-block-start',
+      ),
+    ).toBe('0');
+    // A thicker rule above a section after the first, a thin one above a day after a section's
+    // first, and none between a heading and its first day: only those two selectors draw one.
+    const section = '.todo-done-group + .todo-done-group::before';
+    const day = '.todo-done-group .todo-day + .todo-day::before';
+    expect(value(section, 'border-block-start-width')).toBe('2px');
+    expect(value(day, 'border-block-start-width')).toBeUndefined();
+    for (const rule of [section, day]) {
+      // A border, which forced colors draw, as they would not a background.
+      expect(value(rule, 'border-block-start')).toBe(
+        '1px solid var(--divider-color, rgba(0, 0, 0, 0.12))',
+      );
+      expect(value(rule, 'content')).toBe("''");
+      expect(value(rule, 'margin-inline-start')).toBe('var(--todo-edge)');
+    }
+    expect(
+      [
+        ...new Set(
+          all
+            .filter((each) => /todo-done-group/.test(each.selectors.join()))
+            .flatMap((each) => each.selectors),
+        ),
+      ]
+        .filter((each) => each.includes('::before'))
+        .sort(),
+    ).toEqual([section, day].sort());
+  });
+
+  it('sets a day heading’s weekday apart, its comma gone, in every card language (DESIGN A31)', () => {
+    const key = 'day:2026-12-09';
+    expect(dayHeadingParts(key, 'en')).toEqual({ before: '', weekday: 'Wed', after: ' Dec 9' });
+    expect(dayHeadingParts(key, 'en-gb')).toEqual({ before: '', weekday: 'Wed', after: ' 9 Dec' });
+    expect(dayHeadingParts(key, 'de')).toEqual({ before: '', weekday: 'Mi.', after: ' 9. Dez.' });
+    // The weekday last, and inside its brackets, where the language puts it there.
+    expect(dayHeadingParts(key, 'ja')).toEqual({ before: '12月9日(', weekday: '水', after: ')' });
+    // Lower case first letters go up as the whole heading's do.
+    expect(dayHeadingParts(key, 'fr').weekday).toBe('Mer.');
+    const bare = (words: string) => words.replace(/[\s,،，]/gu, '');
+    for (const language of CARD_LANGUAGES) {
+      const { before, weekday, after } = dayHeadingParts(key, language);
+      expect(weekday, language).not.toBe('');
+      // No comma left beside the weekday, and nothing else lost or added.
+      expect(before, language).not.toMatch(/[,،，]\s*$/u);
+      expect(after, language).not.toMatch(/^\s*[,،，]/u);
+      expect(bare(`${before}${weekday}${after}`), language).toBe(bare(dayHeading(key, language)));
+    }
   });
 
   it('keeps seven days back in Previous 7 Days and thirty in Previous 30 Days', async () => {

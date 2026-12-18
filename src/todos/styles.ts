@@ -521,6 +521,20 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow: hidden;
     }
 
+    /* A list's counts at the title row's end, before Sort by, as the sidebar's rows draw them
+       (DESIGN A30), as close together as theirs: on the title's baseline, in Sort by's size, Sort
+       by after them at the pill's own padding. */
+    .todo-pane-title > .todo-counts {
+      align-self: baseline;
+      gap: 4px;
+      font-size: inherit;
+      line-height: max(20px, 1.4em);
+    }
+
+    .todo-pane-title > .todo-counts + .todo-sort {
+      margin-inline-start: 0;
+    }
+
     /* Expand both title-row pills (.todo-title-menu and .todo-sort) to a 44px vertical hit area
        while inheriting inset-inline: 0; .todo-pane-title clips any vertical overhang to the row. */
     .todo-pane-title .toolbar-month-button::before {
@@ -1182,10 +1196,55 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
     }
 
-    /* A grouped list's own mark after the profile's name sits beside it, not on the rings' axis. */
-    .todo-pane-sep + .todo-head-label,
-    .todo-pane-sep + .todo-dot {
+    /* A grouped list's own mark after the profile's name sits beside it, not on the rings' axis,
+       at a mark's size; its label sits close to its name, as on a tile's header on All. */
+    .todo-pane-whose > .todo-dot,
+    .todo-pane-own > .todo-dot {
+      align-self: center;
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
       margin-inline: 0 0.3333em;
+    }
+
+    .todo-pane-own > .todo-head-label {
+      align-self: center;
+    }
+
+    /* A grouped list's names (DESIGN A25): the profile's, then the list's, on one line. The list's
+       comes first in order, and the line runs backward and wraps, so where both do not fit the
+       profile's name, its separator and the dot wrap onto a second line, which is clipped, and
+       the list's label and name follow the avatar as a tile's header on All draws them; where the
+       list's alone does not fit, its name is cut with an ellipsis. Clipped to the first line's
+       height, which neither a name's line nor a mark exceeds. */
+    .todo-pane-fit {
+      display: flex;
+      flex: 0 1 auto;
+      flex-flow: row-reverse wrap;
+      justify-content: flex-end;
+      align-items: baseline;
+      column-gap: 0.3333em;
+      row-gap: 0;
+      min-inline-size: 0;
+      max-block-size: max(1.2em, var(--todo-mark));
+      overflow: hidden;
+      overflow: clip;
+    }
+
+    .todo-pane-own,
+    .todo-pane-whose {
+      display: flex;
+      align-items: baseline;
+      gap: 0.3333em;
+      min-inline-size: 0;
+    }
+
+    .todo-pane-own {
+      flex: 0 1 auto;
+      order: -1;
+    }
+
+    .todo-pane-whose {
+      flex: none;
     }
 
     .todo-pane-heading > .todo-dot,
@@ -1918,6 +1977,46 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-day + .todo-day {
       margin-block-start: 4px;
+    }
+
+    /* Completed, by date, as Reminders draws it (DESIGN A31): a section's heading larger than the
+       days under it, a rule above each section after the first and a thinner one above each day
+       after a section's first, none between a heading and its first day. A rule starts where the
+       headings do and runs to the pane's end. */
+    .todo-done-group > .todo-group-heading {
+      min-block-size: 0;
+      padding-block: 12px 4px;
+      font-size: 17px;
+    }
+
+    .todo-done-group > .todo-group-heading + .todo-day > .todo-day-heading {
+      padding-block-start: 0;
+    }
+
+    /* Borders, which forced colors draw in the text's color, as they would not a background. */
+    .todo-done-group + .todo-done-group::before,
+    .todo-done-group .todo-day + .todo-day::before {
+      content: '';
+      display: block;
+      margin-inline-start: var(--todo-edge);
+      border-block-start: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    }
+
+    .todo-done-group + .todo-done-group::before {
+      border-block-start-width: 2px;
+    }
+
+    .todo-done-group .todo-day + .todo-day::before {
+      margin-block-end: 4px;
+    }
+
+    /* "Wed Dec 9": the weekday bold, the date regular. */
+    .todo-day-weekday {
+      font-weight: 400;
+    }
+
+    .todo-weekday {
+      font-weight: 600;
     }
 
     .todo-group + .todo-group,
@@ -2723,17 +2822,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       outline-offset: 2px;
     }
 
-    /* On All's list cards the header keeps a column 36px wide empty after its count, where a +
-       once was; a list adds in its tile's add row (backlog item 848). A row's (i) takes that
-       column, and the faces before it end where the count ends (backlog item 846); with no count
-       the name takes the room. Every row of the view keeps the same column (DESIGN A30).
+    /* On All's list cards the count ends the header's line, as far from the tile's end as the
+       mark starts from its start (DESIGN A30): a list adds in its tile's add row, so no + stands
+       after it (backlog item 848). A row's (i) takes a column 36px wide at the row's end (backlog
+       item 846), and every row of the view keeps the same column (DESIGN A30).
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
        and fills the column, so the faces keep their place, a press beside them still lands, and a
        row opening for editing, whose (i) is drawn there, leaves its faces where they were. These
        name the view rather than ask whether a row has an (i) (:has), which every hover over a row
        would ask again: only the view's rows draw one. */
     .todo-card-head .todo-counts {
-      margin-inline-end: 36px;
+      margin-inline-end: calc(var(--todo-axis) - var(--todo-mark) / 2);
     }
 
     /* A tile's open add row draws its (i) in the same column, and whom the draft is for before it
