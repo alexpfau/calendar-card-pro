@@ -433,8 +433,8 @@ profiles:
 
 Ahead of every label comes the calendar's [profile avatar](/features/people#avatars-before-a-title),
 unless the calendar sets `show_avatar: false`. On a one-line entry, such as Month's wide lines and
-Grid's banners, a tag gives way first, then the avatar, so the title keeps at least six
-characters.
+Grid's banners, a tag gives way first, then the avatar together with an icon or picture label, so
+the title keeps at least six characters. A label of words stays.
 
 Existing configurations need no change: leave `label_type` out and the card reads the value
 as described above.

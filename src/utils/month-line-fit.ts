@@ -1,12 +1,13 @@
 /**
  * A one-line Month or Grid entry's title keeps six characters (backlog item 821): where an entry one line
- * high is too narrow for its avatar, its tags and six characters of its title, the tags give way
- * first, then the avatar. A title shorter than six characters keeps all of it; a longer one cut
- * short keeps room for its "…" too.
+ * high is too narrow for its avatars, its labels and six characters of its title, the tags give way
+ * first, then the avatars, a to-do's faces among them, and the icon and picture labels together
+ * (A24). Labels of words stay. A title shorter than six characters keeps all of it; a longer one
+ * cut short keeps room for its "…" too.
  *
- * Only lines that lead with an avatar or a tag are marked for it (`data-gives-way`); every other
- * line is never read or written. Reads every line, then writes every line, twice at most, so a
- * pass forces layout twice whatever the number of lines.
+ * Only lines that lead with an avatar, a tag or an icon or picture label are marked for it
+ * (`data-gives-way`); every other line is never read or written. Reads every line, then writes
+ * every line, twice at most, so a pass forces layout twice whatever the number of lines.
  */
 
 import { inlineContentBox } from './content-box';
@@ -14,8 +15,11 @@ import { inlineContentBox } from './content-box';
 /** Marks a line that leads with an avatar or a tag. */
 export const GIVES_WAY = 'data-gives-way';
 
-/** What a line has given way: `tag`, its tags; `all`, its tags and its avatar. */
+/** What a line has given way: `tag`, its tags; `all`, its tags, its avatars and its icon labels. */
 export const GIVEN = 'data-given';
+
+/** What gives way on a line, at either step. */
+const GIVES = '.label-tag, .row-avatar, .label-icon, .label-image';
 
 /** Characters a title keeps before anything ahead of it gives way. */
 export const TITLE_KEEPS = 6;
@@ -158,7 +162,7 @@ export function fitMonthLineLabels(root: ParentNode): void {
   if (lines.length === 0) return;
   for (const line of lines) line.removeAttribute(GIVEN);
   const squeezed = lines.filter(
-    (line) => line.querySelector('.label-tag, .row-avatar') !== null && titleSqueezed(line),
+    (line) => line.querySelector(GIVES) !== null && titleSqueezed(line),
   );
   if (squeezed.length === 0) return;
   for (const line of squeezed) {
