@@ -1008,7 +1008,7 @@ It opens with **From Anna**, as a calendar's page does, and **Back** goes to her
   calendar, else its first list.
 - **Show on Calendar Days** on a layout that draws lanes needs a lane, which is the profile's
   **Lane**; where the profile has none, the line under it says so.
-- **Remove**, in the page's ⋮ or at its foot, asks nothing; **Undo** on the line it leaves puts the
+- **Remove**, at the page's foot, asks nothing; **Undo** on the line it leaves puts the
   list back.
 - **A list missing from Home Assistant** reads **Not found in Home Assistant** on its page.
 
@@ -1079,11 +1079,11 @@ and the Sidebar Button's line go.
 
 ## 🏷️ Per-Calendar Labels
 
-A calendar's page opens **Name & Look** with **Own Color**, then **Name**, the
-calendar's [name on the card](/features/core-settings#naming-a-calendar-in-the-card), then **Show
-Avatar**, which draws the profile's avatar before each event's title, ahead of the calendar's own
-label. The control after it is **Label Type**. **Event Title Color** and **Text Scale** close the
-heading. A label is the mark shown before every event from that calendar, after the avatar, and it
+A calendar's page opens **Name & Look** with **Name**, the
+calendar's [name on the card](/features/core-settings#naming-a-calendar-in-the-card), then **Own
+Color**, then **Show Avatar**, which draws the profile's avatar before each event's title, ahead of
+the calendar's own label. The control after it is **Label Type**. **Event Title Color**, **Text
+Scale** and **Private** close the heading. A label is the mark shown before every event from that calendar, after the avatar, and it
 can be five things — nothing, text or an emoji, a tag, an icon, or an image — or several of them
 together.
 

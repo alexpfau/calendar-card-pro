@@ -4891,6 +4891,22 @@ describe('editor: per-calendar settings', () => {
     });
   });
 
+  it('neither carries nor drops a lane or conditions written on an entry, as Copy Settings To… does', () => {
+    const conditions = [{ condition: 'user', users: ['8a1c'] }];
+    const entities: Array<string | Types.EntityConfig> = [
+      { entity: 'calendar.a', label: 'Work', lane: 'office', visibility: conditions },
+      { entity: 'calendar.b', label: 'Home', lane: 'home' },
+    ];
+
+    copySettings(entities[0]);
+    expect(copiedSettings()).toEqual({ label: 'Work' });
+    expect(pasteSettings(entities, 1)[1]).toEqual({
+      entity: 'calendar.b',
+      label: 'Work',
+      lane: 'home',
+    });
+  });
+
   it('leaves the list alone when nothing has been copied', () => {
     const entities: Array<string | Types.EntityConfig> = ['calendar.a'];
 

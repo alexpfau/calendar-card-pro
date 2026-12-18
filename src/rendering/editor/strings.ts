@@ -148,7 +148,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.follow_card': 'Follow the card',
   'value.end_of_day': 'End of Day',
   'value.none': 'None',
-  'value.own_lane': 'Its Own',
   // An action set to `null`, worded before Home Assistant has named its `none`. "Nothing" is the
   // word Home Assistant's action editor uses for it, and each translation takes Home Assistant's
   // own word, so the editor says it one way in every language.

@@ -1337,7 +1337,7 @@ export class CalendarCardProEditor extends LitElement {
    * (`_conditionsFor`).
    */
   private _emittedConditions = new Map<
-    number | string,
+    string,
     { readonly entityId: string; readonly conditions: ReadonlyArray<unknown> }
   >();
 
@@ -15743,24 +15743,24 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A calendar's conditions as Home Assistant's Visibility editor is handed them: the very list it
-   * last sent for this entry, wherever the stored conditions still say the same.
+   * A profile's conditions as Home Assistant's Visibility editor is handed them: the very list it
+   * last sent for this profile, wherever the stored conditions still say the same.
    *
    * Its editor keeps a condition open by the identity of the condition's object, and hands that
    * identity on to the object it sends for a changed one, as Home Assistant's own card dialog
    * hands the list straight back. Every write here stores a copy (`_report`), so the stored
    * objects are new ones each time: handed those, the editor would take every condition for a new
    * one and draw it closed, after every change. A list that says something else, because the YAML
-   * changed under it, is handed over as stored. Kept by the entry's key, so a move, a removal
-   * above it or a re-point keeps the list with its entry.
+   * changed under it, is handed over as stored. Kept by the profile's id, so a move keeps the list
+   * with its profile.
    *
-   * @param key - The entry's key
-   * @param entityId - The calendar
+   * @param key - `profile:` and the profile's id
+   * @param entityId - The calendar the editor edits against
    * @param stored - Its `visibility` as stored
    * @returns The list, or undefined where only the YAML box can show it (`editableConditions`)
    */
   private _conditionsFor(
-    key: number | string,
+    key: string,
     entityId: string,
     stored: unknown,
   ): ReadonlyArray<unknown> | undefined {

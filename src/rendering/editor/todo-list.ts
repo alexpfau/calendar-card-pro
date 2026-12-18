@@ -37,7 +37,7 @@ import { isTodoListId as isListId } from '../../todos/id';
 import { READS_FROM, WRITES_FROM, atLeast, parseVersion } from '../../todos/version';
 import { FEATURE as LIST_FEATURE } from '../../todos/writes';
 import * as Helpers from '../../utils/helpers';
-import { buildLanes, canonicalEntries, laneKey, laneUniverse, listLanes } from '../../utils/lanes';
+import { laneUniverse } from '../../utils/lanes';
 
 /** The lists as stored: `todo_lists`, each entry as written, and a key per entry. */
 export interface TodoListState {
@@ -210,58 +210,6 @@ export function inheritedLabel(
   if (Helpers.isLabelType(own.label_type)) return undefined;
   const linked = linkedLists(config).find((list) => list.entity === own.entity)?.linked;
   return linked?.label === undefined ? undefined : linked;
-}
-
-/**
- * What the note under a list's lane name says (`laneNote`): that the lane takes the place of the one
- * the list takes from its linked calendar, that it is that one, or that the list joins a calendar's.
- */
-export type LaneNoteKind = 'replaces' | 'redundant' | 'joins';
-
-/**
- * What a list's page says under its lane's name where that lane is a calendar's (backlog item 504):
- * where the entry links a calendar the card shows, that the lane takes the place of the one the list
- * takes from that calendar, or, where it is that same lane, that the list takes it anyway (backlog
- * item 535); and where it links none the card shows, that the list joins the calendar's lane it
- * names. Each is read as the card reads it: the entry by `todos/config.ts` › `normalizeTodoLists`
- * and `resolveLinks`, a lane by `listLane`, over the calendars as `normalizeEntities` keeps them,
- * and only a lane the card draws (`buildLanes`, `listLanes`) is claimed: one naming a calendar the
- * card does not show puts the list in none, and so does one only a malformed entry names, which
- * goes for the lane the list would take from its calendar as for the one written. The two
- * notes beside a link speak of the lane the list takes from that calendar rather than of the
- * calendar's lane, since a calendar listed twice can have two. Each is written by hand: Belongs To
- * writes one of the two members and never both, and a lane of its own by a name no calendar's lane
- * uses.
- *
- * @param entry - The entry as written
- * @param config - The card's configuration, for its calendars' lanes
- * @returns The note's kind and the calendar it names; undefined for a lane of the list's own
- */
-export function laneNote(
-  entry: unknown,
-  config: Readonly<Types.Config>,
-): { readonly kind: LaneNoteKind; readonly calendar: string } | undefined {
-  const [list] = normalizeTodoLists([entry]);
-  const lane = list?.lane;
-  if (lane === undefined) return undefined;
-  const entities = normalizeEntities([...(config.entities ?? [])]);
-  const drawn = new Set(
-    [...buildLanes(entities), ...listLanes([{ entity: list.entity, lane }], entities)].map(
-      (each) => each.key,
-    ),
-  );
-  const here = listLane(lane, entities);
-  if (here === undefined || !drawn.has(here)) return undefined;
-  const { linked, lane: taken } = resolveLinks([{ ...list, lane: undefined }], entities)[0];
-  if (linked !== undefined) {
-    const inherited = listLane(taken, entities);
-    if (inherited === undefined || !drawn.has(inherited)) return undefined;
-    return { kind: inherited === here ? 'redundant' : 'replaces', calendar: linked.entity };
-  }
-  const entries = canonicalEntries(entities);
-  const calendar =
-    entries.find((each) => laneKey(each) === lane) ?? entries.find((each) => each.entity === lane);
-  return calendar === undefined ? undefined : { kind: 'joins', calendar: calendar.entity };
 }
 
 /**
@@ -577,47 +525,6 @@ export function linkedLists(config: Readonly<Types.Config>): Types.ResolvedTodoL
     undefined,
     config.accent_color,
   );
-}
-
-/** A calendar's ID as `todos/config.ts` reads a list's `link_calendar`: no other links anything. */
-const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
-
-/**
- * The calendars a list's Calendar offers (backlog item 548): the card's own, each once, since a
- * link to any other links nothing (`todos/config.ts` › `resolveLinks`); and the one the list's
- * entry writes where that is not among them, so Home Assistant's picker draws the value as itself
- * rather than as unknown, until another is picked.
- *
- * @param entry - The list's entry as written
- * @param config - The card's configuration
- * @returns The calendars' IDs, in the card's order, the written one last
- */
-export function linkChoices(entry: unknown, config: Readonly<Types.Config>): string[] {
-  const choices = new Set<string>();
-  for (const each of config.entities ?? []) {
-    const id = Helpers.isConfigBlock(each) ? each.entity : each;
-    if (typeof id === 'string' && CALENDAR_ID.test(id)) choices.add(id);
-  }
-  const written = Helpers.isConfigBlock(entry) ? entry.link_calendar : undefined;
-  if (typeof written === 'string' && written.trim() !== '') choices.add(written);
-  return [...choices];
-}
-
-/**
- * The calendar a list's entry links that links nothing, read as the card reads it
- * (`normalizeTodoLists`, `resolveLinks`): one the card does not show, or a value that is no
- * calendar's ID. Its page says so under Calendar (backlog item 548).
- *
- * @param entry - The list's entry as written
- * @param config - The card's configuration
- * @returns The value as written; undefined where the entry writes none or the card links it
- */
-export function offCardLink(entry: unknown, config: Readonly<Types.Config>): string | undefined {
-  const written = Helpers.isConfigBlock(entry) ? entry.link_calendar : undefined;
-  if (typeof written !== 'string' || written.trim() === '') return undefined;
-  const [list] = normalizeTodoLists([entry]);
-  if (list === undefined) return undefined;
-  return resolveLinks([list], config.entities)[0].linked === undefined ? written : undefined;
 }
 
 /**

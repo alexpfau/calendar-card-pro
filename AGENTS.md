@@ -2447,8 +2447,8 @@ first entry that sets them. So Remove leaves them on the entries that remain, Co
 not carry them, and a re-pointed entry takes the new calendar's where that calendar already has
 entries, saying so on its page. The page offers only `name` of the three: the chip's two switches
 are the profile's, as are a calendar's lane and who sees it (DESIGN A28). Nor does a paste or Copy
-Settings To… carry `private`: the target keeps its own either way, so a copy never makes a private
-calendar public.
+Settings To… carry `private`, or a `lane` or `visibility` written on an entry in YAML: the target
+keeps its own either way, so a copy never makes a private calendar public or changes who sees it.
 
 **Removal splits along the same seam.** **Remove** on an entry, from its strip or its page's foot,
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither
