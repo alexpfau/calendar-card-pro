@@ -34,6 +34,8 @@
   "addEvent": "Додати подію",
   "movedTo": "Перенесено на {time}",
   "undo": "Скасувати",
+  "notAddedTo": "Не додано – {calendars}: {reason}",
+  "notConfirmedIn": "Ще не підтверджено: {calendars}",
   "filterTotal": "Фільтр календарів, календарів: {count}",
   "showAll": "Показати всі",
   "hideAll": "Сховати всі",

@@ -47,6 +47,8 @@
   "addEvent": "เพิ่มเหตุการณ์",
   "movedTo": "ย้ายไปที่ {time}",
   "undo": "เลิกทำ",
+  "notAddedTo": "ไม่ได้เพิ่มไปยัง {calendars}: {reason}",
+  "notConfirmedIn": "ยังไม่ได้รับการยืนยัน: {calendars}",
   "filterTotal": "ตัวกรองปฏิทิน ปฏิทินทั้งหมด {count} รายการ",
   "showAll": "แสดงทั้งหมด",
   "hideAll": "ซ่อนทั้งหมด",

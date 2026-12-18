@@ -94,8 +94,10 @@ export interface DetailContext {
  * - a `uid`: Home Assistant's update and delete services address an event by it, so
  *   offering either for an event without one would fail at the point of use;
  * - a row that is not a `filter_duplicates` merge of copies from several calendars.
- *   Editing one copy of a shared event is ambiguous, and deleting one brings the row
- *   straight back from the other calendar, which reads as a failed delete;
+ *   Editing one copy of a shared event as the row is ambiguous, and deleting one brings the
+ *   row straight back from the other calendar, which reads as a failed delete. Each calendar's
+ *   own copy opens from the row's details instead (`MergedCalendar.copy`, backlog item 861),
+ *   and is changed or deleted there by these same rules;
  * - a calendar that loaded on the card's last attempt. A failing calendar's events are
  *   drawn from the cache, up to a day old, and Edit would save those values over whatever
  *   the calendar holds now.

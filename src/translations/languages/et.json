@@ -55,6 +55,8 @@
   "addEvent": "Lisa sündmus",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",
+  "notAddedTo": "Ei lisatud – {calendars}: {reason}",
+  "notConfirmedIn": "Pole veel kinnitatud: {calendars}",
   "filterTotal": "Kalendrite filter, {count} kalendrit",
   "showAll": "Näita kõiki",
   "hideAll": "Peida kõik",

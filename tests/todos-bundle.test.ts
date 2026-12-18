@@ -189,6 +189,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A choice may take several options, its menu staying open between them, an option that closes
   // it, and a tooltip on its button: Assigned to takes any number of profiles (backlog item 849).
   67: ['6a00763c252f43d8'],
+  // A merged duplicate carries each calendar's own copy, which its details open, and the card's
+  // strings gain the add form's words for a new event on several calendars (backlog item 861).
+  68: ['91122388d3555bda'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

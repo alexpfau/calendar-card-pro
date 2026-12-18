@@ -55,6 +55,8 @@
   "addEvent": "Lisää tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",
+  "notAddedTo": "Ei lisätty – {calendars}: {reason}",
+  "notConfirmedIn": "Ei vielä vahvistettu: {calendars}",
   "filterTotal": "Kalenterisuodatin, {count} kalenteria",
   "showAll": "Näytä kaikki",
   "hideAll": "Piilota kaikki",

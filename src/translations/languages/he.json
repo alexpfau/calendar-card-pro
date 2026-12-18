@@ -34,6 +34,8 @@
   "addEvent": "הוספת אירוע",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",
+  "notAddedTo": "לא נוסף – {calendars}: {reason}",
+  "notConfirmedIn": "טרם אושר: {calendars}",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "showAll": "הצגת הכל",
   "hideAll": "הסתרת הכל",

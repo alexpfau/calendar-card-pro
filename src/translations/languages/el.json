@@ -42,6 +42,8 @@
   "addEvent": "Προσθήκη γεγονότος",
   "movedTo": "Μετακινήθηκε: {time}",
   "undo": "Αναίρεση",
+  "notAddedTo": "Δεν προστέθηκε – {calendars}: {reason}",
+  "notConfirmedIn": "Δεν έχει επιβεβαιωθεί ακόμη: {calendars}",
   "filterTotal": "Φίλτρο ημερολογίων, {count} ημερολόγια",
   "showAll": "Εμφάνιση όλων",
   "hideAll": "Απόκρυψη όλων",

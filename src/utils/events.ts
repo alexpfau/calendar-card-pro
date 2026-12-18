@@ -1253,11 +1253,12 @@ function deduplicateEvents(
       // precisely what this has to remember. One entry per distinct calendar, taken from
       // the block that produced the first copy that calendar contributed — which is the
       // same "first listed wins" rule the survivor's own styling already follows.
+      // Each calendar's own copy rides along, so the merged row's details can open it alone.
       const contributing = contributors.get(signature);
       if (!contributing) {
-        contributors.set(signature, [{ entityId, config: event._matchedConfig }]);
+        contributors.set(signature, [{ entityId, config: event._matchedConfig, copy: event }]);
       } else if (!contributing.some((calendar) => calendar.entityId === entityId)) {
-        contributing.push({ entityId, config: event._matchedConfig });
+        contributing.push({ entityId, config: event._matchedConfig, copy: event });
       }
 
       // Every copy's location, the dropped ones included, for the same reason as the calendars
