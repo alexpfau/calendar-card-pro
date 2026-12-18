@@ -286,6 +286,29 @@ describe("a merged duplicate's copies (backlog item 861)", () => {
     expect(copy!('calendar.anna')!.canEdit).toBe(true);
   });
 
+  it('opens the occurrence pressed where a series shares one uid', async () => {
+    const day = (date: string) => ({
+      ...DENTIST,
+      uid: 'uid-series',
+      start: { dateTime: `${date}T14:00:00Z` },
+      end: { dateTime: `${date}T15:00:00Z` },
+    });
+    const { card, dialogs } = await mount(
+      {
+        entities: ['calendar.anna', 'calendar.ben'],
+        filter_duplicates: true,
+        ...DIALOG_CONFIG.details,
+      },
+      {},
+      () => [day('2026-06-16'), day('2026-06-17'), day('2026-06-18')],
+    );
+    await OPENERS.details(card);
+    const opened = dialogs[0].dialogParams;
+    const ben = opened.copy!('calendar.ben')!;
+    expect(ben.entry?.dtstart).toBe(opened.entry?.dtstart);
+    expect(ben.canEdit).toBe(true);
+  });
+
   it('never offers to move a copy to a calendar holding the event outside the row', async () => {
     const { card, dialogs } = await mount(
       {

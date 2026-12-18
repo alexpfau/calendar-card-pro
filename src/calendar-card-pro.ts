@@ -1628,10 +1628,12 @@ class CalendarCardPro extends LitElement {
     const drawn = mergedFrom.find((calendar) => calendar.entityId === calendarId)?.copy;
     if (!drawn) return undefined;
     const stored = (event: Types.CalendarEventData) => event._source ?? event;
+    const at = (edge: Types.CalendarEventData['start'] | undefined) =>
+      edge?.dateTime ? String(new Date(edge.dateTime).getTime()) : (edge?.date ?? '');
     const was = stored(drawn);
-    const fresh =
+    const candidates =
       was.uid && !this._failedEntities.includes(calendarId)
-        ? this.events.find((event) => {
+        ? this.events.filter((event) => {
             const now = stored(event);
             return (
               event._entityId === calendarId &&
@@ -1639,12 +1641,16 @@ class CalendarCardPro extends LitElement {
               (now.recurrence_id ?? '') === (was.recurrence_id ?? '')
             );
           })
-        : undefined;
+        : [];
+    // An integration may return every occurrence of a series under one uid and no recurrence id,
+    // so where several answer, the start tells them apart; none that matches it opens read-only.
+    const fresh =
+      candidates.length === 1
+        ? candidates[0]
+        : candidates.find((event) => at(stored(event).start) === at(was.start));
     const own = fresh ?? drawn;
     const params = this._detailsParams(own, color, origin);
     if (!params) return undefined;
-    const at = (edge: Types.CalendarEventData['start'] | undefined) =>
-      edge?.dateTime ? String(new Date(edge.dateTime).getTime()) : (edge?.date ?? '');
     const key = (event: Types.CalendarEventData) => {
       const source = stored(event);
       return JSON.stringify([source.summary ?? '', at(source.start), at(source.end)]);
