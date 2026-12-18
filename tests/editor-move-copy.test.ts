@@ -277,9 +277,10 @@ describe('the review', () => {
       tree,
     );
     // Show Avatar off draws none either side; B draws none, so the plain calendar loses its avatar.
+    // Neither profile writes a color, so each draws its own Automatic one (DESIGN A22).
     expect(review.items.map((item) => [item.entity, item.changes])).toEqual([
-      ['calendar.a', ['chip', 'lane']],
-      ['calendar.b', ['avatar', 'chip', 'lane']],
+      ['calendar.a', ['color', 'chip', 'lane']],
+      ['calendar.b', ['color', 'avatar', 'chip', 'lane']],
     ]);
     // B shares C's lane, and C shares D's: the card draws them in D's.
     expect(MoveCopy.laneOf(review.after.config, 'b', 'calendar')).toEqual({ profile: 'd' });
