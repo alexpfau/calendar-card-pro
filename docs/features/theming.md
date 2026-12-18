@@ -481,7 +481,7 @@ its element and classes. Select it as `.header-container h1.card-header`;
 | `.toolbar-button-label`    | a view's name on its view switcher segment, while the switcher shows words                                                                                                                                                                                                                                                                                   |
 | `.toolbar-legend`          | the calendar chips, in the middle of the month's row                                                                                                                                                                                                                                                                                                         |
 | `.legend-chip`             | one calendar's chip; `.hidden-calendar` while its events are hidden                                                                                                                                                                                                                                                                                          |
-| `.legend-menu`             | the menu the filter button opens; each calendar in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden, with its checkbox, `.legend-menu-check`, in the calendar's color                                                                                                                                                                        |
+| `.legend-menu`             | the menu the filter button opens; each profile in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden, with its check, `.legend-menu-check`, and its name, `.legend-menu-name`; each calendar and list in a profile's split is a `.legend-menu-member`                                                                                          |
 | `.view-switcher`           | the view switcher's track                                                                                                                                                                                                                                                                                                                                    |
 | `.view-switcher-segment`   | one view in it; `.selected` for the one picked, which a card too narrow for it draws as a list, `.icon-only` while it shows its pictogram rather than its word                                                                                                                                                                                               |
 | `.view-switcher-icon`      | a segment's pictogram                                                                                                                                                                                                                                                                                                                                        |
@@ -509,8 +509,8 @@ button beside it draws. The month's button, a menu's rows and the filter's **Sho
 
 Set them on `.card-toolbar`, with `ha-card` in front so the rule outweighs the card's own; a
 theme or a rule on `ha-card` does not reach them. The chips and the menu take them from the row
-they sit in, and each chip tints itself, and each menu row fills its checkbox, from
-`--calendar-card-legend-color`, its calendar's accent:
+they sit in, and each chip tints itself, and each menu row washes under the pointer, from
+`--calendar-card-legend-color`, the color of the profile, calendar or list it stands for:
 
 ```yaml
 type: custom:calendar-card-pro

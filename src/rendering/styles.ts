@@ -2448,6 +2448,47 @@ export const cardStyles = css`
     }
   }
 
+  /* Under the checks a profile's name is bold (A41), and every other row, the calendars and lists
+     in its split among them, regular, all in the text color. Where FILTER_MENU_COLORED_NAMES asks
+     for it (.colored), a name and each calendar and list in its split, a member, are in the
+     profile's color, since its avatar may be a photograph that carries none. The color is drawn as
+     an event's title draws its calendar's (the event ink, below), which holds where a mid-tone
+     color itself, an orange or a green on white, would not. A name or a member carries that ink
+     in text-decoration-color and its row's press wash in column-rule-color, which neither draws,
+     and paintMenu hands it the menu's text color where the ink would still not hold 3:1 on the
+     row, resting or pressed, as it does a check. A hidden row stays dimmed, as every hidden row
+     does. */
+  .legend-menu.checks .legend-menu-row {
+    font-weight: var(--ha-font-weight-normal, 400);
+  }
+
+  .legend-menu.checks .legend-menu-name {
+    font-weight: var(--ha-font-weight-bold, 700);
+  }
+
+  .legend-menu.checks.colored .legend-menu-name {
+    --calendar-card-accent-ink-source: var(
+      --calendar-card-legend-profile-color,
+      var(--calendar-card-legend-color)
+    );
+    text-decoration-color: var(--calendar-card-accent-ink);
+    column-rule-color: ${EVENT_WASH_PRESSED};
+  }
+
+  .legend-menu.checks.colored .legend-menu-row:not(.hidden-calendar) > .legend-menu-name {
+    color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink));
+  }
+
+  .legend-menu.checks.colored .legend-menu-member {
+    --calendar-card-accent-ink-source: var(--calendar-card-legend-profile-color);
+    text-decoration-color: var(--calendar-card-accent-ink);
+    column-rule-color: ${EVENT_WASH_PRESSED};
+  }
+
+  .legend-menu.checks.colored .legend-menu-row:not(.hidden-calendar) > .legend-menu-member {
+    color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink));
+  }
+
   /* Forced colors drop the fill, so the system's own checkbox comes back: checked, unchecked and
      mixed in system colors. */
   @media (forced-colors: active) {
@@ -2544,9 +2585,11 @@ export const cardStyles = css`
     --calendar-card-accent-ink-source: var(--primary-color);
   }
 
-  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' ink through this. */
+  /* The filter's check, where FILTER_MENU_CHECK draws one, reads the menus' tint through this,
+     before any fallback: each of its rows washes in its own color, so each check is tested on its
+     own row (paintMenu), not on the wash the menu-wide test assumes. */
   .legend-menu {
-    --calendar-card-menu-check-ink: ${MENU_CHECK_INK};
+    --calendar-card-menu-check-ink: ${MENU_CHECK_TINT};
   }
 
   @media (forced-colors: active) {
@@ -3402,8 +3445,9 @@ export const cardStyles = css`
    * and points each governed text property at this one, so the three tiers below are the
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
    * with the theme's primary as their source (backlog item 571), and so does the check that
-   * marks a menu's chosen row (THE CARD'S MENUS). accent-text.ts carries the other half of the reasoning,
-   * including why the progress bar is NOT painted from here.
+   * marks a menu's chosen row (THE CARD'S MENUS); a profile's name in the filter's menu takes it
+   * with its profile's color as the source (A41). accent-text.ts carries the other half of the
+   * reasoning, including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
    * floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma
@@ -3413,6 +3457,8 @@ export const cardStyles = css`
   .event,
   .legend-menu-action,
   .legend-menu,
+  .legend-menu-name,
+  .legend-menu-member,
   .custom-menu,
   .layout-menu,
   .choice-menu {
@@ -3430,6 +3476,8 @@ export const cardStyles = css`
     .event,
     .legend-menu-action,
     .legend-menu,
+    .legend-menu-name,
+    .legend-menu-member,
     .custom-menu,
     .layout-menu,
     .choice-menu {
@@ -3441,6 +3489,8 @@ export const cardStyles = css`
     .event,
     .legend-menu-action,
     .legend-menu,
+    .legend-menu-name,
+    .legend-menu-member,
     .custom-menu,
     .layout-menu,
     .choice-menu {
@@ -3458,6 +3508,8 @@ export const cardStyles = css`
     .event,
     .legend-menu-action,
     .legend-menu,
+    .legend-menu-name,
+    .legend-menu-member,
     .custom-menu,
     .layout-menu,
     .choice-menu {

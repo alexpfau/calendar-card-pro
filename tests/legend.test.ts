@@ -16,6 +16,7 @@
  */
 
 import { mdiCalendarFilter } from '@mdi/js';
+import { render as litRender } from 'lit';
 import {
   afterAll,
   afterEach,
@@ -33,8 +34,8 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
-import { LEGEND_CHANGED_EVENT } from '../src/rendering/legend';
-import { MENU_CHECK_INK } from '../src/rendering/menu-look';
+import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
+import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import {
@@ -54,11 +55,18 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
   loadTodos: () => new Promise(() => {}),
 }));
 
-// The filter menu's marks (A40, pending): `box` unless a test flips it, as the one-line switch would.
-const filterLook = vi.hoisted(() => ({ value: 'box' as 'box' | 'check' | 'accent' }));
+// The filter menu's marks, `check`, and its names uncolored, as A41 ships them, unless a test flips
+// a switch, as its one line would.
+const filterLook = vi.hoisted(() => ({
+  value: 'check' as 'box' | 'check' | 'accent',
+  colored: false,
+}));
 vi.mock('../src/rendering/filter-menu-check', () => ({
   get FILTER_MENU_CHECK() {
     return filterLook.value;
+  },
+  get FILTER_MENU_COLORED_NAMES() {
+    return filterLook.colored;
   },
 }));
 
@@ -387,7 +395,7 @@ function legendForm(card: CardUnderTest) {
 
 /** {@link legendForm} for the legend as a button and its menu, alone in the action row. */
 const MENU_FORM = {
-  start: ['toolbar-button legend-button', 'legend-menu'],
+  start: ['toolbar-button legend-button', 'legend-menu checks'],
   lane: false,
   chips: 0,
   heading: 'card-toolbar toolbar-heading',
@@ -698,7 +706,7 @@ describe('the calendar legend', () => {
     ]);
     expect(controls(withMenu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
   });
@@ -1164,7 +1172,7 @@ describe('chips too wide for the heading row', () => {
     ]);
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(card, '.toolbar-end')).toEqual(['toolbar-button refresh-button']);
@@ -1228,7 +1236,7 @@ describe('chips too wide for the heading row', () => {
     // words; reset, refresh and search end it; the month is in the form this width gives it.
     expect(controls(menu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(menu, '.toolbar-end')).toEqual([
@@ -1471,7 +1479,7 @@ describe('chips that do not all fit, while three of them do', () => {
     expect(lane(card)!.getAttribute('aria-label')).toBe('My calendars');
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
@@ -2663,7 +2671,7 @@ describe("the menu's Show all and Hide all", () => {
 // THE FILTER MENU'S CHECKS
 //-----------------------------------------------------------------------------
 
-describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DESIGN A37)", () => {
+describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
   const MENU: Types.ToolbarConfig = { ...LEGEND_ONLY, legend: 'menu' };
   const PEOPLE: Partial<Types.Config> = {
     entities: [
@@ -2677,6 +2685,14 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
   const TINT: Record<string, string> = { [ANNA]: 'rgb(150, 40, 40)', [BEN]: 'rgb(200, 200, 200)' };
   /** A row's press wash, in its profile's color. */
   const WASH = 'rgba(150, 40, 40, 0.18)';
+  /**
+   * Each name's ink: Anna's holds; Ben's holds 3.15:1 at rest and only 2.31:1 under the wash, so
+   * only the pressed test gives it up.
+   */
+  const NAME_TINT: Record<string, string> = {
+    [ANNA]: 'rgb(150, 40, 40)',
+    [BEN]: 'rgb(145, 145, 145)',
+  };
 
   const dialog = (card: CardUnderTest) =>
     root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
@@ -2686,6 +2702,10 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
     )!;
   const fallback = (card: CardUnderTest, id: string) =>
     check(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+  const nameOf = (card: CardUnderTest, id: string) =>
+    root(card).querySelector<HTMLElement>(
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-name`,
+    )!;
 
   /** A canvas that reads back the `rgb()` and `rgba()` colors these tests paint on it. */
   function stubCanvas(): void {
@@ -2737,11 +2757,14 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
             name === '--calendar-card-surface-value' ? WHITE : style.getPropertyValue(name),
         } as CSSStyleDeclaration;
       }
-      if (element.matches('.legend-menu-check')) {
-        const id = [ANNA, BEN].find((each) => element === check(card, each));
+      if (element.matches('.legend-menu-check, .legend-menu-name')) {
+        const id = [ANNA, BEN].find(
+          (each) => element === check(card, each) || element === nameOf(card, each),
+        );
+        const tint = element.matches('.legend-menu-name') ? NAME_TINT : TINT;
         return {
           ...style,
-          textDecorationColor: id ? TINT[id] : TEXT,
+          textDecorationColor: id ? tint[id] : TEXT,
           columnRuleColor: WASH,
         } as CSSStyleDeclaration;
       }
@@ -2751,7 +2774,8 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
 
   beforeEach(() => {
     onTestFinished(() => {
-      filterLook.value = 'box';
+      filterLook.value = 'check';
+      filterLook.colored = false;
     });
   });
 
@@ -2775,6 +2799,7 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
   }
 
   it('box: draws the boxes, and tests no row', async () => {
+    filterLook.value = 'box';
     const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
     stubCanvas();
     themeTheMenu(card);
@@ -2785,10 +2810,174 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
     expect([fallback(card, ANNA), fallback(card, BEN)]).toEqual(['', '']);
   });
 
+  it("colored names: draws a profile's name in its color, and a pale one's in the text color", async () => {
+    // A41's colored names, behind FILTER_MENU_COLORED_NAMES: an avatar may be a photograph without
+    // the profile's color, so the name carries it, held to 3:1 on its row as the check is, at rest
+    // and pressed. Ben's holds at rest and not under his row's wash.
+    filterLook.colored = true;
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    expect([...dialog(card).classList]).toEqual(['legend-menu', 'checks', 'colored']);
+    const own = (id: string) =>
+      nameOf(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+    expect([own(ANNA), own(BEN)]).toEqual(['', TEXT]);
+  });
+
+  it('names uncolored, as shipped: tests no name, and leaves every name in the text color', async () => {
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    expect([...dialog(card).classList]).toEqual(['legend-menu', 'checks']);
+    // Ben's pale check still falls back; his name, never colored, is never tested.
+    expect(fallback(card, BEN)).toBe(TEXT);
+    expect(
+      [ANNA, BEN].map((id) =>
+        nameOf(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback'),
+      ),
+    ).toEqual(['', '']);
+  });
+
+  it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
+    filterLook.colored = true;
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e53935',
+          calendars: [ANNA, FAMILY],
+        },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    legendButton(card)!.click();
+    await settle(card);
+    const disclose = root(card).querySelector<HTMLButtonElement>(
+      '.legend-menu-person-head .legend-menu-disclose',
+    )!;
+    disclose.click();
+    await settle(card);
+
+    const names = [...dialog(card).querySelectorAll('.legend-menu-name')].map((each) =>
+      each.textContent!.trim(),
+    );
+    expect(names).toEqual(['Anna', 'Ben']);
+    const split = [...dialog(card).querySelectorAll('.legend-menu-split .legend-menu-label')];
+    expect(split.map((each) => each.className)).toEqual([
+      'legend-menu-label legend-menu-member',
+      'legend-menu-label legend-menu-member',
+    ]);
+    // In Anna's color, whatever each of her calendars draws in: the split carries hers.
+    expect(
+      dialog(card)
+        .querySelector<HTMLElement>('.legend-menu-split')!
+        .style.getPropertyValue('--calendar-card-legend-profile-color'),
+    ).toBe('#e53935');
+
+    // A member whose ink would not hold on its row takes the text color, as a name does.
+    stubCanvas();
+    themeTheMenu(card);
+    const themed = vi.mocked(window.getComputedStyle).getMockImplementation()!;
+    vi.mocked(window.getComputedStyle).mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (element !== split[0] && element !== split[1]) return style;
+      return {
+        ...style,
+        // The second holds 3.15:1 at rest and not under its row's wash.
+        textDecorationColor: element === split[1] ? 'rgb(145, 145, 145)' : 'rgb(150, 40, 40)',
+        columnRuleColor: WASH,
+      } as CSSStyleDeclaration;
+    });
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(
+      split.map((each) =>
+        (each as HTMLElement).style.getPropertyValue('--calendar-card-menu-row-check-fallback'),
+      ),
+    ).toEqual(['', TEXT]);
+  });
+
+  it("names a profile of one list in the profile's color, and a lone list's chip not at all", () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    onTestFinished(() => container.remove());
+    const noop = () => {};
+    litRender(
+      renderLegendButton({
+        calendars: [
+          // A profile holding one list: its row is the list's, its name the profile's. Drawn as a
+          // list's chip, as a profile of lists alone is.
+          {
+            id: 'profile:cafe',
+            name: 'Café',
+            color: '#e53935',
+            shown: true,
+            bare: true,
+            listish: true,
+            parts: [{ id: 'todo.cafe', name: 'Orders', color: '#1e88e5', shown: true }],
+          },
+          // A list's chip among the profiles, as one whose profile the filter leaves out.
+          { id: 'todo.shop', name: 'Shop', color: '#43a047', shown: true, listish: true },
+        ],
+        name: 'Calendars',
+        folded: true,
+        inert: false,
+        showAllLabel: 'Show all',
+        hideAllLabel: 'Hide all',
+        onToggle: noop,
+        onSetAll: noop,
+      }),
+      container,
+    );
+    const label = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `.legend-menu-row[data-calendar="${id}"] .legend-menu-label`,
+      )!;
+    expect(label('todo.cafe').className).toBe('legend-menu-label legend-menu-name');
+    expect(label('todo.cafe').style.getPropertyValue('--calendar-card-legend-profile-color')).toBe(
+      '#e53935',
+    );
+    expect(label('todo.shop').className).toBe('legend-menu-label');
+  });
+
+  it("sets names bold and members regular, both in the ink of their profile's color where colored", () => {
+    const flat = cardStyles.cssText.replace(/\s+/g, ' ');
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-row { font-weight: var(--ha-font-weight-normal, 400); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-name { font-weight: var(--ha-font-weight-bold, 700); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks.colored .legend-menu-name { --calendar-card-accent-ink-source: var( --calendar-card-legend-profile-color, var(--calendar-card-legend-color) ); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks.colored .legend-menu-member { --calendar-card-accent-ink-source: var(--calendar-card-legend-profile-color); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
+    );
+    // A hidden row keeps its dimmed color.
+    for (const each of ['legend-menu-name', 'legend-menu-member']) {
+      expect(flat).toContain(
+        `.legend-menu.checks.colored .legend-menu-row:not(.hidden-calendar) > .${each} { color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink)); }`,
+      );
+    }
+  });
+
   it("reads the menus' ink for the check, and carries the tint and the wash it is tested on", () => {
     const flat = cardStyles.cssText.replace(/\s+/g, ' ');
     expect(flat).toContain(
-      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_INK.cssText.replace(/\s+/g, ' ')}; }`,
+      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_TINT.cssText.replace(/\s+/g, ' ')}; }`,
     );
     const checks = flat.slice(
       flat.indexOf('.legend-menu.checks .legend-menu-check { --calendar-card-filter-check-tint'),

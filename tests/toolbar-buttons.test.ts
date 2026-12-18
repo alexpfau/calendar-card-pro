@@ -417,7 +417,7 @@ describe("the configuration's own buttons", () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-button',
@@ -806,7 +806,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-button',
@@ -841,7 +841,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
       'toolbar-button custom-button',
       'toolbar-button custom-menu-button',
@@ -877,7 +877,7 @@ describe('the start group where the row runs out of room', () => {
 
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button custom-menu-button',
       'custom-menu',
     ]);

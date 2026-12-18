@@ -430,7 +430,7 @@ describe('the reset button', () => {
     expect(kinds(row)).toEqual(['toolbar-start', 'view-switcher-collapsed', 'toolbar-end']);
     expect(kinds(row.querySelector('.toolbar-start')!)).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     // Side by side, reset first, spaced as the filter and add at the start are.

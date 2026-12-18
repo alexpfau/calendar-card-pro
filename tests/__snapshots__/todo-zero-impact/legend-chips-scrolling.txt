@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 176712 a4296025ad83f85e
+      #adopted 177922 81620c03ba6c67ce
       #adopted 14625 f2a8254b7562dbef
       #comment ""
       #text "\n    "
@@ -44,7 +44,7 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n      "
                 #text "\n    "
               #text "\n    "
-              <dialog tabindex="-1" class="legend-menu" aria-label="My calendars">
+              <dialog tabindex="-1" class="legend-menu checks" aria-label="My calendars">
                 #text "\n      "
                 <div class="legend-menu-actions">
                   #comment "?lit$#$"
@@ -80,7 +80,7 @@ todos: policy and lock: dom 1, activity 1
                           <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
                             #comment "?lit$#$"
                             #text "A"
-                    <span class="legend-menu-label">
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "Anna"
                     #text "\n            "
@@ -102,7 +102,7 @@ todos: policy and lock: dom 1, activity 1
                           <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
                             #comment "?lit$#$"
                             #text "B"
-                    <span class="legend-menu-label">
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "Ben"
                     #text "\n            "
@@ -124,7 +124,7 @@ todos: policy and lock: dom 1, activity 1
                           <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
                             #comment "?lit$#$"
                             #text "F"
-                    <span class="legend-menu-label">
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "Family"
                     #text "\n            "
@@ -146,7 +146,7 @@ todos: policy and lock: dom 1, activity 1
                           <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
                             #comment "?lit$#$"
                             #text "C"
-                    <span class="legend-menu-label">
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "calendar.leo"
                     #text "\n            "
@@ -168,7 +168,7 @@ todos: policy and lock: dom 1, activity 1
                           <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
                             #comment "?lit$#$"
                             #text "C"
-                    <span class="legend-menu-label">
+                    <span class="legend-menu-label legend-menu-name">
                       #comment "?lit$#$"
                       #text "calendar.mia"
                     #text "\n            "

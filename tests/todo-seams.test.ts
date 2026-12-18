@@ -821,7 +821,7 @@ describe('a card with lists', () => {
     // After the folded filter, where + would be.
     expect($$(card, '.toolbar-start > *').map((each) => each.className)).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'todos-slot',
     ]);
     const writable = await mount({ ...LIST_CARD, view: 'month' }, 600);
