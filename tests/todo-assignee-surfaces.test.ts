@@ -1019,7 +1019,12 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(
       value('.todo-row:has(> .todo-info) > .todo-faces-hold', 'margin-inline-end', hover),
     ).toBe('0');
-    // A row open for editing draws its (i) on a touch screen too, so it takes the column there.
+    // Where no hover draws the (i), a row keeps its column, as a tile's does, and a row open for
+    // editing draws its (i) there, so its faces stay where they were.
+    const view = '.todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold';
+    expect(value(view, 'padding-inline-end')).toBe(tile);
+    expect(value(view, 'margin-inline-end')).toBe('0');
+    expect(value(view, 'padding-inline-end', hover)).toBe('0');
     expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
     expect(value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end')).toBe(
       '0',

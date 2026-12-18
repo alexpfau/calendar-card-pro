@@ -422,8 +422,9 @@ describe('the sidebar with several lists under one profile', () => {
       keptWidth('Errands'),
       keptWidth('家庭の用事リスト'),
       keptWidth('Bills'),
+      keptWidth('Errand'),
       keptWidth('Work'),
-    ]).toEqual(['3.2em', '4.8em', '3.2em', '']);
+    ]).toEqual(['3.2em', '4.8em', '', '3.2em', '']);
     // On the title's line the source asks for what it holds that cannot give way: its label, a
     // short name whole, and about four characters of a longer one, one line, cut anywhere.
     const rules = declarations(todoStyles(css).cssText)

@@ -203,16 +203,17 @@ const WIDE =
 /**
  * About how wide a name's first four characters and an ellipsis are drawn, in ems of its own
  * font (DESIGN A26): a wide character an em, any other six tenths, the ellipsis eight; nothing
- * for a name of four characters or fewer, which keeps all of it.
+ * for a name no wider than that, which keeps all of it.
  *
  * @param name - The name
  * @returns The width, or an empty string
  */
 export function keptWidth(name: string): string {
+  const ems = (characters: readonly string[]) =>
+    characters.reduce((sum, each) => sum + (WIDE.test(each) ? 1 : 0.6), 0);
   const characters = [...name];
-  if (characters.length <= 4) return '';
-  const ems = characters.slice(0, 4).reduce((sum, each) => sum + (WIDE.test(each) ? 1 : 0.6), 0.8);
-  return `${Math.round(ems * 100) / 100}em`;
+  const kept = ems(characters.slice(0, 4)) + 0.8;
+  return ems(characters) > kept ? `${Math.round(kept * 100) / 100}em` : '';
 }
 
 /**

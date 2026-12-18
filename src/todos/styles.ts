@@ -2746,9 +2746,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-end: 36px;
     }
 
+    /* Every row of the view keeps that column as a tile's row does (DESIGN A30): where no hover
+       draws the (i), its faces' box fills it, so a row opening for editing, whose (i) is drawn
+       there, leaves its faces where they were. */
+    .todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold {
+      margin-inline-end: 0;
+      padding-inline-end: 36px;
+    }
+
     @media (hover: hover) {
       .todo-board-card .todo-row > .todo-info {
         inline-size: 36px;
+      }
+
+      .todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold {
+        padding-inline-end: 0;
       }
 
       .todo-board-card .todo-row > .todo-faces-hold {
