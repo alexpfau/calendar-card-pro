@@ -537,12 +537,13 @@ describe('one field of several calendars', () => {
     const rows = resultRows(editor).filter(({ id }) => id === 'calendar:color');
     expect(rows.map(({ label, meta }) => [label, meta])).toEqual([
       ['Event Title Color', 'Set on Calendars: 6'],
-      ['Anna', '#e91e63 · Set'],
-      ['Ben', '#2196f3 · Set'],
-      ['Leo', '#4caf50 · Set'],
-      ['Family', '#ff9800 · Set'],
+      // A hex a swatch draws is named as the swatch (DESIGN A28); purple's is not Material's.
+      ['Anna', 'Pink · Set'],
+      ['Ben', 'Blue · Set'],
+      ['Leo', 'Green · Set'],
+      ['Family', 'Orange · Set'],
       ['Work', '#9c27b0 · Set'],
-      ['Bin Day', '#795548 · Set'],
+      ['Bin Day', 'Brown · Set'],
     ]);
     expect(text($(editor, `[data-focus="${rows[2].key}"] .result-go`))).toBe('Go to Setting');
 

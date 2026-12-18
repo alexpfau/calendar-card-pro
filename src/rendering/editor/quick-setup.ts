@@ -571,7 +571,11 @@ export function nestCalendars(
   for (const head of allHeads) {
     const blocks = byOwner.get(String(head.id)) ?? [];
     const entities = new Set(blocks.map((block) => block.entity));
-    if (entities.size !== 1 || listOwners.has(String(head.id)) || hasText(head.color)) continue;
+    // A color the profile only has from Automatic (DESIGN A22) gives way to the story's.
+    const chosen =
+      hasText(head.color) &&
+      !(heads.includes(head) && Profiles.hasAutomaticColor(opening, String(head.id)));
+    if (entities.size !== 1 || listOwners.has(String(head.id)) || chosen) continue;
     if (!storyColored.has(String([...entities][0]))) continue;
     const colors = new Set(blocks.map((block) => block.accent_color));
     if (colors.size !== 1) continue;
@@ -672,13 +676,20 @@ function asObject(entry: string | Types.EntityConfig): Types.EntityConfig {
   return typeof entry === 'string' ? { entity: entry } : entry;
 }
 
-/** Whether the profile an entry is under has a color, which its events take. */
+/**
+ * Whether the profile an entry is under has a color chosen for it, which its events take: one other
+ * than its Automatic color (DESIGN A22), which every profile has and a story may replace.
+ */
 function ownerColored(
   config: Readonly<Record<string, unknown>>,
   entry: string | Types.EntityConfig,
 ): boolean {
   const owner = Profiles.ownerOf(entry);
-  return owner !== undefined && hasText(Profiles.headOf(config, owner).color);
+  return (
+    owner !== undefined &&
+    hasText(Profiles.headOf(config, owner).color) &&
+    !Profiles.hasAutomaticColor(config, owner)
+  );
 }
 
 function hasColor(entry: string | Types.EntityConfig): boolean {

@@ -7,7 +7,8 @@
  * - On a card whose accent follows Home Assistant, a profile holding a calendar follows it too:
  *   each of its calendars draws its own registry color, as it did before profiles.
  * - Otherwise the first such profile takes the card's accent, Home Assistant's primary blue unless
- *   the card writes another, so a card of one calendar draws exactly as before.
+ *   the card writes another, so a card of one calendar draws exactly as before; unless a profile
+ *   writes that accent already.
  * - Every later one takes the swatch most distinct from every color already on the card
  *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included.
  *
@@ -136,7 +137,8 @@ export function automaticProfileColors(
     used.push(...profile.children);
   }
   const out = new Map<string, string>();
-  let first = !follows;
+  // The card's accent goes to one profile alone: none, where a profile writes it already.
+  let first = !follows && !profiles.some((profile) => profile.color === card);
   for (const profile of profiles) {
     if (profile.color !== undefined) continue;
     let color: string;

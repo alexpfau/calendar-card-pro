@@ -198,6 +198,8 @@ describe('the card element fills nested blocks on setConfig', () => {
       _ownerId: 'only',
       lane: 'profile:only',
       show_avatar: false,
+      // Its profile's color, the card's accent as the first profile's (DESIGN A22).
+      accent_color: 'var(--primary-color, #03a9f4)',
     });
   });
 });

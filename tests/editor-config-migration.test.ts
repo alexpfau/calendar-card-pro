@@ -48,10 +48,15 @@ const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
 
 /**
  * {@link PROFILES} as the profile upgrade writes the one calendar of a card from before profiles:
- * it drew no avatar there, so it is told not to draw one.
+ * it drew no avatar there, so it is told not to draw one, and its color is the card's accent, as
+ * every profile has one (DESIGN A22).
  */
 const UPGRADED_PROFILES = [
-  { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+  {
+    id: 'anna',
+    color: 'var(--primary-color, #03a9f4)',
+    calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+  },
 ];
 
 /** A configuration version newer than the editor's. */

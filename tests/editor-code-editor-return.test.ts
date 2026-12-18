@@ -49,7 +49,13 @@ describe('back from the code editor', () => {
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
         // The calendar becomes a profile of its own, which drew no avatar before.
-        profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }],
+        profiles: [
+          {
+            id: 'anna',
+            color: 'var(--primary-color, #03a9f4)',
+            calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+          },
+        ],
         view: 'list',
         list: { event_font_size: '18px', show_past_events: false },
       },

@@ -10336,20 +10336,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The color
    */
   private _automaticOf(id: string): string | undefined {
-    const config = this._config as unknown as Record<string, unknown>;
-    const heads = Array.isArray(config.profiles) ? (config.profiles as unknown[]) : [];
-    const without = {
-      ...config,
-      profiles: heads.map((head) => {
-        if (typeof head !== 'object' || head === null) return head;
-        const block = head as Record<string, unknown>;
-        if (block.id !== id) return block;
-        const rest = { ...block };
-        delete rest.color;
-        return rest;
-      }),
-    };
-    return this._profileColors(without).get(id);
+    return Profiles.automaticColorOf(this._config as unknown as Record<string, unknown>, id);
   }
 
   /**

@@ -383,7 +383,14 @@ describe('the upgrade on opening', () => {
   const PRE_V5 = { entities: ['calendar.anna'], event_font_size: '18px' };
   // The upgrade also reads the calendar into a profile of its own, which keeps it drawing as it
   // drew: with no avatar.
-  const PROFILES = [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }];
+  // Its color is the card's accent, as every profile has one (DESIGN A22).
+  const PROFILES = [
+    {
+      id: 'anna',
+      color: 'var(--primary-color, #03a9f4)',
+      calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+    },
+  ];
   const receipt = (editor: MountedEditor) => $(editor, '[data-upgrade-receipt]');
 
   /**
