@@ -3269,11 +3269,20 @@ export default css`
     }
   }
 
-  .src-head:first-child,
-  .src-head.stacked {
+  .src-head:first-child {
     border-top: none;
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
+  }
+
+  .src-head.stacked {
+    border-top: none;
+  }
+
+  .src-head.last {
+    border-bottom: none;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
   }
 
   .src-head-button {
@@ -3363,10 +3372,6 @@ export default css`
 
   .src-list > .cal-group.end::after {
     display: none;
-  }
-
-  .src-list > :last-child {
-    border-bottom: none;
   }
 
   /* The last row's hover and press fill keep to the frame's rounded corners. */

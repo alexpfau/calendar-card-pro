@@ -149,9 +149,16 @@ describe("All Calendars & Lists' rules, by the order drawn", () => {
     openName: key,
     onOpen: noop,
   });
-  const draw = (entries: SourceList['entries']) => {
+  const draw = (entries: SourceList['entries'], extra?: number) => {
     const host = document.createElement('div');
-    render(sourceList({ entries, dragging: false }), host);
+    render(
+      sourceList({
+        entries,
+        dragging: false,
+        ...(extra !== undefined && { extra: { order: extra, content: html`` } }),
+      }),
+      host,
+    );
     const classOf = (selector: string) => host.querySelector(selector)!.className.trim();
     return {
       row: (key: string) => classOf(`[data-src="${key}"]`),
@@ -181,5 +188,15 @@ describe("All Calendars & Lists' rules, by the order drawn", () => {
     const drawn = draw([head('anna', 0), row('a1', 2), row('a2', 1), head('ben', 3), row('b1', 4)]);
     expect(drawn.row('a1')).toBe('cal-group src-row end');
     expect(drawn.row('a2')).toBe('cal-group src-row');
+  });
+
+  it("leaves a row the grab's line follows unrounded, and rounds a head drawn last", () => {
+    // m1 previewed up into Ben's: Mia's bare head is drawn last, the grab's line after b1.
+    const drawn = draw([head('ben', 0), row('b1', 1), head('mia', 3), row('m1', 1.5)], 2);
+    expect(drawn.row('m1')).toBe('cal-group src-row');
+    expect(drawn.head('mia')).toBe('src-head last');
+    // The line drawn last: the row above it is not the frame's end.
+    const held = draw([head('ben', 0), row('b1', 1)], 2);
+    expect(held.row('b1')).toBe('cal-group src-row');
   });
 });

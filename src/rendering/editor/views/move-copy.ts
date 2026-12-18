@@ -591,17 +591,22 @@ const KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListCheck
 
 /**
  * Where each head and row sits among the others as drawn, by CSS order, which the keyboard grab
- * changes without moving anything in the DOM: a row that a head or the frame's end follows draws
- * no hairline, the last one rounds its corners, and a head under another head draws no top rule.
+ * changes without moving anything in the DOM, the line beside a held row included: a row that a
+ * head or the frame's end follows draws no hairline, a head under another head draws no top rule,
+ * and the row or head drawn last meets the frame's rounded end.
  */
 interface SourcePlaces {
   readonly ends: ReadonlySet<string>;
-  readonly last?: string;
   readonly stacked: ReadonlySet<string>;
+  /** The row's key, or the head's id, drawn last. */
+  readonly last?: string;
 }
 
-function drawnPlaces(entries: SourceList['entries']): SourcePlaces {
-  const drawn = [...entries].sort((a, b) => a.order - b.order);
+function drawnPlaces(list: SourceList): SourcePlaces {
+  const drawn = [
+    ...list.entries,
+    ...(list.extra ? [{ type: 'extra' as const, order: list.extra.order }] : []),
+  ].sort((a, b) => a.order - b.order);
   const ends = new Set<string>();
   const stacked = new Set<string>();
   drawn.forEach((entry, at) => {
@@ -610,12 +615,15 @@ function drawnPlaces(entries: SourceList['entries']): SourcePlaces {
     if (entry.type === 'head' && drawn[at - 1]?.type === 'head') stacked.add(entry.id);
   });
   const end = drawn[drawn.length - 1];
-  return { ends, stacked, ...(end?.type === 'row' && { last: end.key }) };
+  const last = end?.type === 'row' ? end.key : end?.type === 'head' ? end.id : undefined;
+  return { ends, stacked, ...(last !== undefined && { last }) };
 }
 
 function sourceHead(head: SourceHead, places: SourcePlaces): TemplateResult {
   return html`<h3
-    class="src-head${head.target ? ' target' : ''}${places.stacked.has(head.id) ? ' stacked' : ''}"
+    class="src-head${head.target ? ' target' : ''}${places.stacked.has(head.id) ? ' stacked' : ''}${
+      places.last === head.id ? ' last' : ''
+    }"
     style=${styleMap({ order: String(head.order), '--src-color': head.color ?? null })}
     data-order=${head.order}
     data-src-head=${head.id}
@@ -693,7 +701,7 @@ function sourceItem(row: SourceItemRow, places: SourcePlaces): TemplateResult {
  * @returns The list
  */
 export function sourceList(list: SourceList): TemplateResult {
-  const places = drawnPlaces(list.entries);
+  const places = drawnPlaces(list);
   return html`<div class="cal-list src-list${list.dragging ? ' dragging' : ''}" data-src-list>
     ${repeat(
       list.entries,
