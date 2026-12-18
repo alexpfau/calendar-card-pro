@@ -67,8 +67,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_routeOwner',
     // An Avatar choice held until its value is given, as a word list's mode is.
     '_avatarKinds',
-    // A profile's settings copied for Paste, as an entry's copy is kept outside Undo.
-    '_copiedProfile',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',

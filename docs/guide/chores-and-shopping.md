@@ -40,16 +40,16 @@ profiles:
 ```
 
 ::: tip Build It in the Editor
-Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, make a profile for each list with **Add** under **Calendars & Lists**, then remove the card's calendars. A profile's page sets its color and avatar, and its list's page the list's name and label. See [Adding a Profile](/features/people#adding-a-profile).
+Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, make a profile for each list with **Add** under **Profiles**, then remove the card's calendars. A profile's page sets its color and avatar, and its list's page the list's name and label. See [Adding a Profile](/features/people#adding-a-profile).
 :::
 
 ## 🧭 What It Adds
 
-| Editor                        | YAML                                               | What it adds                                                                           |
-| ----------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Calendars & Lists             | profiles holding `todo_lists` alone                | A card of the lists alone: it is its To-dos view                                       |
-| Calendars & Lists › each list | a list's `name` and `label`, its profile's `color` | Each list named, with a cart or a house in its color, so the two never read as one     |
-| Card & Header › Toolbar       | `show: true`                                       | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
+| Editor                  | YAML                                               | What it adds                                                                           |
+| ----------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Profiles                | profiles holding `todo_lists` alone                | A card of the lists alone: it is its To-dos view                                       |
+| Profiles › each list    | a list's `name` and `label`, its profile's `color` | Each list named, with a cart or a house in its color, so the two never read as one     |
+| Card & Header › Toolbar | `show: true`                                       | Add, refresh and search in a row of their own, and on a tablet the button for the rail |
 
 A card with lists and no calendars is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 

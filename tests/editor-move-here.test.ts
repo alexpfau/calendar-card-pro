@@ -134,9 +134,20 @@ describe('Move Here on a profile’s page', () => {
 });
 
 describe('Move & Copy’s review', () => {
+  /**
+   * Opens Move & Copy from All Calendars & Lists, its one home (A34).
+   *
+   * @param editor - The editor
+   */
+  async function openMoveCopy(editor: Editor): Promise<void> {
+    if ($(editor, '[data-sources-page]') === null)
+      await click(editor, '[data-focus="all-sources"]');
+    await click(editor, '[data-focus="sources-move-copy"]');
+  }
+
   /** Anna's calendar, through every step, to Ben. */
   async function reviewAnnaToBen(editor: Editor): Promise<void> {
-    await click(editor, '[data-focus="move-copy"]');
+    await openMoveCopy(editor);
     await click(editor, '[data-focus="move-action:move"]');
     await click(editor, '[data-focus="move-next"]');
     await click(editor, '[data-group="anna"] [data-source^="entry:"] input');
@@ -189,7 +200,7 @@ describe('Move & Copy’s review', () => {
     const editor = await mountEditor(CARD);
     const who = () => $(editor, '[data-review="who"] .move-review-text')!.textContent!;
     const through = async (action: string) => {
-      await click(editor, '[data-focus="move-copy"]');
+      await openMoveCopy(editor);
       await click(editor, `[data-focus="move-action:${action}"]`);
       await click(editor, '[data-focus="move-next"]');
       await click(editor, '[data-group="ben"] [data-source^="entry:"] input');
@@ -206,7 +217,7 @@ describe('Move & Copy’s review', () => {
 
   it('marks a pointer as the last input, which hides a moved-to title’s ring', async () => {
     const editor = await mountEditor(CARD);
-    const inside = $(editor, '[data-focus="move-copy"]')!;
+    const inside = $(editor, '[data-focus="add"]')!;
     inside.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
     expect(editor.hasAttribute('pointer')).toBe(true);
     inside.dispatchEvent(

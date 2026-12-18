@@ -67,7 +67,7 @@ profiles:
 - **Linking a Home Assistant person** gives a profile that person's name and picture. It changes
   nothing about who can see the card or a calendar; that is the profile's
   [Who Sees It](#who-sees-a-profile).
-- **In the visual editor**, **Add** on the overview's **Calendars & Lists** asks first who or what
+- **In the visual editor**, **Add** on the overview's **Profiles** asks first who or what
   the profile is, then offers its calendars and lists; see [the visual editor](/features/editor).
 
 ::: details Ids, Names & Lists Listed Twice

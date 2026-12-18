@@ -1290,6 +1290,45 @@ export async function goEntry(editor: EditorElement, key: number): Promise<void>
 }
 
 /**
+ * Opens the ⋮ of a calendar entry's row on its profile's page, where its actions live (A34),
+ * unless it is open.
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ */
+export async function openEntryMenu(editor: EditorElement, key: number): Promise<void> {
+  const owner = ownerOfEntryKey(editor, key);
+  if (openPage(editor) !== `profile:${owner}`) {
+    await goOverview(editor);
+    await press(editor, `[data-focus="profile-row:${owner}"]`, `row for the profile ${owner}`);
+  }
+  const more = editor.shadowRoot!.querySelector(`[data-focus="more:child:entry:${key}"]`);
+  if (more?.getAttribute('aria-expanded') !== 'true') {
+    await press(editor, `[data-focus="more:child:entry:${key}"]`, `⋮ of the entry keyed ${key}`);
+  }
+}
+
+/**
+ * Presses one action of a calendar entry's row ⋮ on its profile's page (A34).
+ *
+ * @param editor - Editor element
+ * @param key - The entry's key
+ * @param action - The action's id: `split`, `twice`, `move`, `copy` or `paste`
+ */
+export async function entryAction(
+  editor: EditorElement,
+  key: number,
+  action: string,
+): Promise<void> {
+  await openEntryMenu(editor, key);
+  await press(
+    editor,
+    `[data-focus="strip:child:entry:${key}:${action}"]`,
+    `${action} of the entry keyed ${key}`,
+  );
+}
+
+/**
  * The profile a calendar entry is under, by the entry's key (backlog item 821): the landing lists
  * profiles, and an entry's page opens from its profile's.
  *

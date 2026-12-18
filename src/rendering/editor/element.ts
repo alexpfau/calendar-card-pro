@@ -10,15 +10,14 @@ import {
   mdiArrowUp,
   mdiCallSplit,
   mdiCheck,
-  mdiChevronRight,
   mdiClose,
   mdiContentCopy,
   mdiContentDuplicate,
   mdiContentPaste,
   mdiCreation,
   mdiDeleteOutline,
+  mdiFormatListBulleted,
   mdiFormatListChecks,
-  mdiFormatVerticalAlignTop,
   mdiInformationOutline,
   mdiPlus,
   mdiRestore,
@@ -6722,9 +6721,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Alt+ArrowUp and Alt+ArrowDown move the profile of a focused row on the overview, the calendar
-   * of a focused row, or of the entry page open where it is its calendar's only entry, or a toolbar
-   * button from its row's head: wherever the editor's own controls carry `data-move-profile`,
-   * `data-move-calendar` or `data-move-button`, never inside a field's form or a text field.
+   * or the list of a focused row on a profile's page, or a toolbar button from its row's head:
+   * wherever the editor's own controls carry `data-move-profile`, `data-move-calendar`,
+   * `data-move-todo-list` or `data-move-button`, never inside a field's form or a text field.
    *
    * @param event - A `keydown`
    * @returns Whether it moved a row, the key then taken
@@ -6785,11 +6784,8 @@ export class CalendarCardProEditor extends LitElement {
       return true;
     }
     const entityId = mover.dataset.moveCalendar!;
-    // On an entry's page, within the profile that entry stands under.
-    const route = this._nav.route;
-    const owner =
-      (route.kind === 'entry' ? this._entryOwner(route.key) : undefined) ??
-      this._calendarOwner(entityId);
+    // On a profile's page, within that profile.
+    const owner = this._pageProfile() ?? this._calendarOwner(entityId);
     const place = this._calendarSiblings(entityId, owner).findIndex(
       (calendar) => calendar.entityId === entityId,
     );
@@ -7707,7 +7703,7 @@ export class CalendarCardProEditor extends LitElement {
         marks: Search.highlight(first.entry.label, query),
         // Each calendar's trail opens with its profile and its own name (`search.ts`), which a
         // row for them all leaves to the rows it opens to.
-        crumbs: [this._string(ctx, 'panel.calendars'), ...first.entry.crumbs.slice(2)],
+        crumbs: [this._string(ctx, CALENDARS_BLOCK.titleKey), ...first.entry.crumbs.slice(2)],
         meta:
           first.entry.target.kind === 'split'
             ? t('calendars.entries', { count: item.hits.length })
@@ -9288,133 +9284,123 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The actions a row's strip offers, on the overview or in an entry page's menu.
+   * What a calendar entry's row offers on its profile's page (A34): Split This Calendar, Show
+   * Twice Here, Move To…, and Copy and Paste Settings. Show Twice Here lists the entry again right
+   * after it and opens the copy; Move To… opens Move & Copy at its Where step with it chosen.
    *
-   * @param rowKey - The strip's key
-   * @param entityId - The row's calendar
-   * @param entryKey - The entry, for a row that is one; absent for a calendar's own row
-   * @param onPage - Whether the strip is an entry page's menu, which names the moves' keys
+   * @param rowKey - The row's strip key
+   * @param key - The entry's key
    * @param ctx - Schema context
    * @returns The actions
    */
-  private _stripActions(
+  private _childEntryActions(
     rowKey: string,
-    entityId: string,
-    entryKey: number | undefined,
-    onPage: boolean,
+    key: number,
     ctx: SchemaCtx,
   ): CalendarView.StripAction[] {
-    // Moves stay among the calendars of the profile holding it, the order the card is written in.
-    const owner = entryKey === undefined ? undefined : this._entryOwner(entryKey);
-    const calendars = this._calendarSiblings(entityId, owner ?? this._calendarOwner(entityId));
-    const place = calendars.findIndex((calendar) => calendar.entityId === entityId);
-    const total = calendars[place]?.rows.length ?? 0;
-    const name = this._calendarName(entityId);
-    const focus = `strip:${rowKey}:`;
-    const actions: CalendarView.StripAction[] = [];
-    if ((entryKey === undefined || total === 1) && calendars.length > 1) {
-      const last = place === calendars.length - 1;
-      actions.push(
-        {
-          id: 'up',
-          label: this._string(ctx, 'toolbar.buttons.move_up'),
-          icon: mdiArrowUp,
-          name: this._string(ctx, 'strip.move_up', { name }),
-          keys: onPage ? this._string(ctx, 'strip.key_up') : undefined,
-          disabled: place === 0,
-          onPress: () => this._moveCalendar(entityId, place - 1, `${focus}up`, owner),
-        },
-        {
-          id: 'down',
-          label: this._string(ctx, 'toolbar.buttons.move_down'),
-          icon: mdiArrowDown,
-          name: this._string(ctx, 'strip.move_down', { name }),
-          keys: onPage ? this._string(ctx, 'strip.key_down') : undefined,
-          disabled: last,
-          onPress: () => this._moveCalendar(entityId, place + 1, `${focus}down`, owner),
-        },
-        {
-          id: 'top',
-          label: this._string(ctx, 'strip.move_top_label'),
-          icon: mdiFormatVerticalAlignTop,
-          name: this._string(ctx, 'strip.move_top', { name }),
-          disabled: place === 0,
-          onPress: () => this._moveCalendar(entityId, 0, `${focus}top`, owner),
-        },
-      );
-    }
-    if (entryKey === undefined) {
-      const remove = this._string(ctx, 'strip.remove_calendar', { name, count: total });
-      actions.push({
-        id: 'remove',
-        // A calendar's row stands over several entries, and Remove takes all of them.
-        label: total > 1 ? remove : this._string(ctx, 'entity.remove'),
-        icon: mdiDeleteOutline,
-        name: total > 1 ? remove : interpolate(this._string(ctx, 'strip.remove'), { name }),
-        danger: true,
-        onPress: () => this._removeCalendar(entityId),
-      });
-      return actions;
-    }
-    const entry = this._entryOf(entryKey)!;
-    const entryName = this._entryName(entryKey);
-    if (onPage) {
-      // First in the page's ⋮, as the row under Which Events opens it too (D12).
-      actions.unshift({
+    const entry = this._entryOf(key);
+    if (entry === undefined) return [];
+    const name = this._entryName(key);
+    const from = Entities.copiedFrom();
+    const copied = Entities.copiedSettings() !== undefined;
+    return [
+      {
         id: 'split',
         label: this._string(ctx, 'split.title'),
         icon: mdiCallSplit,
-        name: this._string(ctx, 'split.named_row', { name: entryName }),
-        onPress: () => this._openSplit(entryKey),
-      });
-    }
-    const from = Entities.copiedFrom();
-    const copied = Entities.copiedSettings() !== undefined;
-    actions.push(
+        name: this._string(ctx, 'split.named_row', { name }),
+        onPress: () => {
+          this._open({ kind: 'entry', key }, `more:${rowKey}`);
+          this._openSplit(key);
+        },
+      },
       {
-        id: 'duplicate',
-        label: this._string(ctx, 'entity.duplicate'),
+        id: 'twice',
+        label: this._string(ctx, 'profiles.twice_here'),
         icon: mdiContentDuplicate,
-        name: this._string(ctx, 'strip.duplicate', { name: entryName }),
-        onPress: () => this._duplicateEntry(entryKey),
+        name: this._string(ctx, 'profiles.twice_here_named', { name }),
+        onPress: () => this._duplicateEntry(key),
+      },
+      {
+        id: 'move',
+        label: this._string(ctx, 'profiles.move_to'),
+        icon: mdiSwapHorizontal,
+        name: this._string(ctx, 'profiles.move_to_named', { name }),
+        onPress: () =>
+          this._openMoveCopy({
+            opener: `more:${rowKey}`,
+            picked: [{ kind: 'entry', key }],
+            action: 'move',
+            step: 'target',
+          }),
       },
       {
         id: 'copy',
         label: this._string(ctx, 'entity.copy'),
         icon: mdiContentCopy,
-        name: this._string(ctx, 'strip.copy', { name: entryName }),
+        name: this._string(ctx, 'strip.copy', { name }),
         disabled: !Entities.hasTransferableSettings(entry),
-        onPress: () => this._copyEntry(entryKey),
+        onPress: () => this._copyEntry(key),
       },
       {
         id: 'paste',
         label: this._string(ctx, 'entity.paste'),
         icon: mdiContentPaste,
-        name: this._string(ctx, 'strip.paste', { name: entryName }),
+        name: this._string(ctx, 'strip.paste', { name }),
         note: !copied
           ? this._string(ctx, 'strip.paste_empty')
           : from === undefined
             ? undefined
             : this._string(ctx, 'strip.paste_from', { name: from }),
         disabled: !copied,
-        onPress: () => this._pasteEntry(entryKey),
+        onPress: () => this._pasteEntry(key),
+      },
+    ];
+  }
+
+  /**
+   * What a list's row offers on its profile's page (A34): Move To… and Copy Settings To…, each
+   * opening Move & Copy at its Where step with the list chosen.
+   *
+   * @param rowKey - The row's strip key
+   * @param entity - The list
+   * @param ctx - Schema context
+   * @returns The actions
+   */
+  private _childListActions(
+    rowKey: string,
+    entity: string,
+    ctx: SchemaCtx,
+  ): CalendarView.StripAction[] {
+    const item = MoveCopy.itemOf(MoveCopy.itemsOf(this._moveTree()), { kind: 'list', entity });
+    const name = item === undefined ? entity : this._itemName(item);
+    const open = (action: 'move' | 'copy') => () =>
+      this._openMoveCopy({
+        opener: `more:${rowKey}`,
+        picked: [{ kind: 'list', entity }],
+        action,
+        step: 'target',
+      });
+    return [
+      {
+        id: 'move',
+        label: this._string(ctx, 'profiles.move_to'),
+        icon: mdiSwapHorizontal,
+        name: this._string(ctx, 'profiles.move_to_named', { name }),
+        onPress: open('move'),
       },
       {
-        id: 'remove',
-        label:
-          total > 1 ? this._string(ctx, 'strip.remove_entry') : this._string(ctx, 'entity.remove'),
-        icon: mdiDeleteOutline,
-        name: interpolate(
-          total > 1
-            ? this._string(ctx, 'strip.remove_entry_named')
-            : this._string(ctx, 'strip.remove'),
-          { name: entryName },
-        ),
-        danger: true,
-        onPress: () => this._removeEntry(entryKey),
+        id: 'copy',
+        label: this._string(ctx, 'profiles.copy_to'),
+        icon: mdiContentCopy,
+        name: this._string(ctx, 'profiles.copy_to_named', { name }),
+        // As Move & Copy's pick step: a list with no settings of its own has none to copy.
+        ...(item !== undefined && MoveCopy.hasOwnSettings(this._sourceBlock(item))
+          ? {}
+          : { disabled: true, note: this._whyWords(ctx, 'no_settings') }),
+        onPress: open('copy'),
       },
-    );
-    return actions;
+    ];
   }
 
   /**
@@ -9458,17 +9444,53 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The keys of a list that reorders: each calendar's (its first entry's), or each button's.
+   * The keys of a list that reorders: each profile's; each calendar's (its first entry's) or each
+   * list's, among those of the profile whose page is open; or each button's.
    *
    * @param list - Which list
    * @returns The keys, in list order
    */
   private _reorderKeys(list: ReorderList): number[] {
     if (list === 'profile') return this._profileList().map((each) => this._profileKeyFor(each.id));
-    if (list === 'todo_list') return TodoList.listRows(this._todoListState()).map((row) => row.key);
+    if (list === 'todo_list') return this._ownedLists().map((row) => row.key);
     return list === 'calendar'
-      ? this._calendarKeys()
+      ? this._calendarKeys(this._ownedCalendars())
       : [...this._buttonKeysFor(Buttons.writtenButtons(this._config!).length)];
+  }
+
+  /**
+   * The profile whose page is open, whose calendars and lists its handles reorder among.
+   *
+   * @returns Its id, else undefined
+   */
+  private _pageProfile(): string | undefined {
+    const route = this._nav.route;
+    return route.kind === 'profile' ? route.id : undefined;
+  }
+
+  /**
+   * The calendars a handle reorders among: the open profile's, each with its entries there.
+   *
+   * @returns The calendars, in the order written
+   */
+  private _ownedCalendars(): ReadonlyArray<CalendarList.CalendarGroup> {
+    const owner = this._pageProfile();
+    return owner === undefined
+      ? CalendarList.groups(this._listState())
+      : this._calendarSiblings('', owner);
+  }
+
+  /**
+   * The lists a handle reorders among: the open profile's.
+   *
+   * @returns Their rows, in the order written
+   */
+  private _ownedLists(): ReturnType<typeof TodoList.listRows> {
+    const rows = TodoList.listRows(this._todoListState());
+    const owner = this._pageProfile();
+    if (owner === undefined) return rows;
+    const config = this._config as unknown as Record<string, unknown>;
+    return rows.filter((row) => Profiles.ownerOfList(config, row.entity)?.id === owner);
   }
 
   /**
@@ -9583,7 +9605,7 @@ export class CalendarCardProEditor extends LitElement {
         this._moveTodoList(entity, grab.at, handleFocus(list, entity));
       } else {
         const entityId = this._grabbedCalendar(grab);
-        this._moveCalendar(entityId, grab.at, handleFocus(list, entityId));
+        this._moveCalendar(entityId, grab.at, handleFocus(list, entityId), this._pageProfile());
       }
       return;
     }
@@ -9599,7 +9621,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns Its entity id
    */
   private _grabbedCalendar(grab: Reorder.GrabState): string {
-    return CalendarList.groups(this._listState())[grab.from].entityId;
+    return this._ownedCalendars()[grab.from].entityId;
   }
 
   /**
@@ -9609,7 +9631,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns Its entity id
    */
   private _grabbedList(grab: Reorder.GrabState): string {
-    return TodoList.listRows(this._todoListState())[grab.from].entity;
+    return this._ownedLists()[grab.from].entity;
   }
 
   /**
@@ -9767,7 +9789,7 @@ export class CalendarCardProEditor extends LitElement {
         return;
       }
       if (list === 'todo_list') {
-        const rows = TodoList.listRows(this._todoListState());
+        const rows = this._ownedLists();
         const lists = rows.map((row) => row.entity);
         if (!outcome.dropped) {
           // A list a change from outside took off the card goes nowhere to be put back.
@@ -9784,7 +9806,7 @@ export class CalendarCardProEditor extends LitElement {
         }
         return;
       }
-      const all = CalendarList.groups(this._listState()).map((calendar) => calendar.entityId);
+      const all = this._ownedCalendars().map((calendar) => calendar.entityId);
       if (!outcome.dropped) {
         // A calendar a change from outside took off the card goes nowhere to be put back.
         if (all.includes(id)) {
@@ -9795,17 +9817,19 @@ export class CalendarCardProEditor extends LitElement {
           id,
           Reorder.placeIn(all, outcome.ids, id, outcome.at),
           handleFocus(list, id),
+          this._pageProfile(),
         );
       }
     });
   }
 
   /**
-   * The landing's Calendars & Lists block (backlog item 821, DESIGN §8): a row per profile in card
-   * order, which is the order of its chips, lanes and Assigned To, each with its handle, avatar,
-   * name and the calendars and lists it holds (a lock after a private calendar), a chevron to its
-   * page and its ⋮; the line a removal left where the row was; then what a card with lists needs
-   * said. Its header holds Add, Move & Copy and All Calendars & Lists.
+   * The landing's Profiles block (backlog item 821, DESIGN §8 and A34): its title and the line
+   * under it, Add alone in its header, then a row per profile in card order, which is the order of
+   * its chips, lanes and Assigned To, each with its handle, avatar, name and the calendars and
+   * lists it holds (a lock after a private calendar), a chevron to its page and its ⋮; the line a
+   * removal left where the row was; then All Calendars & Lists, a row shaped like the overview's
+   * other rows, where Move & Copy lives; then what a card with lists needs said.
    *
    * @param ctx - Schema context
    * @returns The block
@@ -9830,41 +9854,33 @@ export class CalendarCardProEditor extends LitElement {
     return html`<section class="page-group cal-block profiles-block" data-heading="calendars">
         <div class="profiles-head">
           <h3 class="heading" tabindex="-1">${this._string(ctx, CALENDARS_BLOCK.titleKey)}</h3>
-          <div class="profiles-actions">
-            ${CalendarView.textButton(
-              {
-                label: this._string(ctx, 'profiles.add'),
-                focus: 'add',
-                iconPath: mdiPlus,
-                onPress: () => this._openAdd('add'),
-              },
-              ' add-action',
-            )}
-            ${CalendarView.textButton(
-              {
-                label: this._string(ctx, 'profiles.move_copy'),
-                focus: 'move-copy',
-                iconPath: mdiSwapHorizontal,
-                onPress: () => this._openMoveCopy({ opener: 'move-copy' }),
-              },
-              ' link-button',
-            )}
-          </div>
+          ${CalendarView.textButton(
+            {
+              label: this._string(ctx, 'profiles.add'),
+              focus: 'add',
+              iconPath: mdiPlus,
+              onPress: () => this._openAdd('add'),
+            },
+            ' add-action',
+          )}
         </div>
+        <p class="hint profiles-hint">${this._string(ctx, 'profiles.hint')}</p>
         ${this._renderStatusLines(ctx, kinds)} ${this._renderStartedWith(ctx)}
         ${this._renderProfilesUpgrade(ctx)} ${body} ${this._renderGrabStatus(ctx, 'profile')}
         ${
           rows.length === 0
             ? nothing
-            : CalendarView.textButton(
-                {
-                  label: this._string(ctx, 'profiles.all_sources'),
-                  focus: 'all-sources',
-                  iconPath: mdiChevronRight,
-                  onPress: () => this._openAllSources('all-sources'),
-                },
-                ' link-button profiles-all',
-              )
+            : html`<div class="profiles-all">
+                ${Overview.navRow(
+                  {
+                    key: 'all-sources',
+                    iconPath: mdiFormatListBulleted,
+                    title: this._string(ctx, 'profiles.all_sources'),
+                    summary: this._string(ctx, 'profiles.all_sources.summary'),
+                  },
+                  () => this._openAllSources('all-sources'),
+                )}
+              </div>`
         }
         ${lists ? this._renderListProblems(ctx) : nothing}
       </section>
@@ -10445,8 +10461,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * What a profile's ⋮ offers: Move Up, Down and to the Top, Duplicate, Copy and Paste Settings,
-   * Move To…, and Remove.
+   * What a profile's ⋮ offers (A34): Move Up and Move Down, Duplicate, and Remove.
    *
    * @param profile - The profile
    * @param ctx - Schema context
@@ -10457,7 +10472,6 @@ export class CalendarCardProEditor extends LitElement {
     const place = profiles.findIndex((each) => each.id === profile.id);
     const name = this._profileName(profile);
     const focus = `strip:profile:${profile.id}:`;
-    const copied = this._copiedProfile;
     return [
       {
         id: 'up',
@@ -10476,46 +10490,11 @@ export class CalendarCardProEditor extends LitElement {
         onPress: () => this._moveProfile(profile.id, place + 1, `${focus}down`),
       },
       {
-        id: 'top',
-        label: this._string(ctx, 'strip.move_top_label'),
-        icon: mdiFormatVerticalAlignTop,
-        name: this._string(ctx, 'strip.move_top', { name }),
-        disabled: place === 0,
-        onPress: () => this._moveProfile(profile.id, 0, `${focus}top`),
-      },
-      {
         id: 'duplicate',
         label: this._string(ctx, 'entity.duplicate'),
         icon: mdiContentDuplicate,
         name: this._string(ctx, 'strip.duplicate', { name }),
         onPress: () => this._duplicateProfile(profile.id),
-      },
-      {
-        id: 'copy',
-        label: this._string(ctx, 'entity.copy'),
-        icon: mdiContentCopy,
-        name: this._string(ctx, 'strip.copy', { name }),
-        onPress: () => this._copyProfile(profile.id),
-      },
-      {
-        id: 'paste',
-        label: this._string(ctx, 'entity.paste'),
-        icon: mdiContentPaste,
-        name: this._string(ctx, 'strip.paste', { name }),
-        note:
-          copied === undefined
-            ? this._string(ctx, 'strip.paste_empty')
-            : this._string(ctx, 'strip.paste_from', { name: copied.name }),
-        disabled: copied === undefined || copied.id === profile.id,
-        onPress: () => this._pasteProfile(profile.id),
-      },
-      {
-        id: 'move-to',
-        label: this._string(ctx, 'profiles.move_to'),
-        icon: mdiSwapHorizontal,
-        name: this._string(ctx, 'profiles.move_to_named', { name }),
-        disabled: profile.calendars.length === 0 && profile.lists.length === 0,
-        onPress: () => this._openMoveCopy({ opener: `${focus}move-to`, from: profile.id }),
       },
       {
         id: 'remove',
@@ -10645,53 +10624,6 @@ export class CalendarCardProEditor extends LitElement {
     this._openStrip = undefined;
     this._say(this._string(this._ctx, 'entry.duplicated', { name }));
     this._open({ kind: 'profile', id: copy }, `profile-row:${id}`);
-  }
-
-  /** A profile's shared settings, copied for pasting into another (`Profiles.SHARED_HEAD_KEYS`). */
-  @state() private _copiedProfile?: {
-    readonly id: string;
-    readonly name: string;
-    readonly settings: Readonly<Record<string, unknown>>;
-  };
-
-  /**
-   * Copies a profile's shared settings: its color, avatar, lane, chip and Who Sees It, never its
-   * name, person or what it holds.
-   *
-   * @param id - The profile's id
-   */
-  private _copyProfile(id: string): void {
-    const profile = this._profileList().find((each) => each.id === id);
-    if (profile === undefined) return;
-    const head = Profiles.headOf(this._rawConfig, id);
-    const settings: Record<string, unknown> = {};
-    for (const key of Profiles.SHARED_HEAD_KEYS) {
-      if (head[key] !== undefined) settings[key] = structuredClone(head[key]);
-    }
-    this._copiedProfile = { id, name: this._profileName(profile), settings };
-    this._say(this._string(this._ctx, 'announce.copied', { name: this._profileName(profile) }));
-  }
-
-  /**
-   * Pastes the copied settings into a profile, as one undo step: every shared setting the copy
-   * leaves unset is taken away here too, so the two match.
-   *
-   * @param id - The profile's id
-   */
-  private _pasteProfile(id: string): void {
-    const copied = this._copiedProfile;
-    const profile = this._profileList().find((each) => each.id === id);
-    if (copied === undefined || profile === undefined) return;
-    const name = this._profileName(profile);
-    const patch: Record<string, unknown> = {};
-    for (const key of Profiles.SHARED_HEAD_KEYS) patch[key] = copied.settings[key];
-    const pasted = this._commit(
-      this._string(this._ctx, 'history.paste', { name }),
-      undefined,
-      () => this._writeYaml((raw) => Profiles.setHead(raw, id, patch)),
-      `profile:${id}`,
-    );
-    if (pasted) this._say(this._string(this._ctx, 'announce.pasted', { name }));
   }
 
   /**
@@ -10830,9 +10762,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Closes Move & Copy, writing nothing, focus back on what opened it. */
   private _closeMoveCopy = (): void => {
-    const opener = this._moveCopy?.opener ?? 'move-copy';
+    const opener = this._moveCopy?.opener ?? 'all-sources';
     this._moveCopy = undefined;
-    this._focusSoon([Focus.byFocusKey(opener), Focus.byFocusKey('move-copy')]);
+    this._focusSoon([Focus.byFocusKey(opener), Focus.byFocusKey('all-sources')]);
   };
 
   /**
@@ -11673,7 +11605,7 @@ export class CalendarCardProEditor extends LitElement {
     if (this._nav.route.kind !== 'overview') {
       this._nav = Navigation.OVERVIEW;
     }
-    this._focusSoon([Focus.byFocusKey('move-copy'), Focus.byFocusKey(flow.opener)]);
+    this._focusSoon([Focus.byFocusKey('all-sources'), Focus.byFocusKey(flow.opener)]);
   }
 
   /**
@@ -12168,8 +12100,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * What a row's ⋮ offers: Move Up and Move Down among its profile's, Move To…, Show Twice… for a
-   * calendar, and Copy Settings…, the last three opening Move & Copy with it chosen.
+   * What a row's ⋮ offers: Move Up and Move Down among its profile's, Move To…, Show Twice for a
+   * calendar, and Copy Settings To…, the last three opening Move & Copy with it chosen.
    *
    * @param item - The row
    * @param ctx - Schema context
@@ -12221,7 +12153,7 @@ export class CalendarCardProEditor extends LitElement {
             {
               id: 'twice',
               label: this._string(ctx, 'profiles.flow.apply.twice'),
-              icon: mdiContentCopy,
+              icon: mdiContentDuplicate,
               name: this._string(ctx, 'profiles.sources.twice_named', { name }),
               onPress: () =>
                 this._openMoveCopy({
@@ -12235,9 +12167,9 @@ export class CalendarCardProEditor extends LitElement {
         : []),
       {
         id: 'copy',
-        label: this._string(ctx, 'profiles.flow.apply.copy'),
-        icon: mdiContentDuplicate,
-        name: this._string(ctx, 'profiles.sources.copy_named', { name }),
+        label: this._string(ctx, 'profiles.copy_to'),
+        icon: mdiContentCopy,
+        name: this._string(ctx, 'profiles.copy_to_named', { name }),
         // As Move & Copy's pick step: a calendar or list with no settings of its own has none to copy.
         ...(MoveCopy.hasOwnSettings(this._sourceBlock(item))
           ? {}
@@ -13023,9 +12955,11 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A profile's Calendars & Lists on its page: a row per calendar entry and list it holds, each
-   * opening its own page, then Add Here, which puts a calendar under it as a new entry, or a list
-   * not on the card yet; a list already under another profile is offered Move Here.
+   * A profile's Calendars & Lists on its page (A34): its calendars, then its lists, each a list of
+   * its own whose rows carry a drag handle and a ⋮, as the landing's profiles do. A calendar's
+   * handle moves it with all its entries under the profile; a row opens its page. Then Add Here,
+   * which puts a calendar under it as a new entry, or a list not on the card yet; a list already
+   * under another profile is offered Move Here.
    *
    * @param profile - The profile
    * @param ctx - Schema context
@@ -13037,42 +12971,91 @@ export class CalendarCardProEditor extends LitElement {
     const state = this._listState();
     const children = Profiles.childrenOf(config, profile.id);
     const listRows = TodoList.listRows(this._todoListState());
-    const rows: ProfilesView.ChildRowModel[] = [
-      ...children.entries.map((index): ProfilesView.ChildRowModel => {
-        const entry = state.entities[index];
-        const key = state.keys[index];
-        // A copy that keeps the very events an earlier entry keeps says so.
-        const same = CalendarList.sameEventsAs(state, index);
-        return {
-          key: `entry:${key}`,
-          kind: 'calendar',
-          name: CalendarList.rowName(state, index, ctx.language, hass),
-          tag: this._newEntries.has(key) ? this._string(ctx, 'split.new') : undefined,
-          summary: [
-            Synthetic.entityIdOf(entry),
-            ...this._rowParts(entry, ctx),
-            ...(same === undefined
-              ? []
-              : [this._string(ctx, 'row.same_events', { position: same })]),
-          ].join(Summary.SUMMARY_SEPARATOR),
-          private: Entities.asEntityConfig(entry).private === true,
-          onOpen: () => this._open({ kind: 'entry', key }, `child:entry:${key}`),
-        };
-      }),
-      ...children.lists.flatMap((entity): ProfilesView.ChildRowModel[] => {
-        const row = listRows.find((each) => each.entity === entity);
-        if (row === undefined) return [];
-        return [
+    const strip = (rowKey: string, name: string, actions: () => CalendarView.StripAction[]) => {
+      const open = this._openStrip === rowKey;
+      const label = this._string(ctx, 'calendars.actions', { name });
+      return {
+        more: { key: rowKey, name: label, open, onToggle: () => this._toggleStrip(rowKey) },
+        strip: open ? CalendarView.strip(rowKey, label, actions()) : undefined,
+      };
+    };
+    const calendars = this._calendarSiblings('', profile.id);
+    const calendarGrab = this._grabbed('calendar');
+    const calendarPreview =
+      calendarGrab === undefined
+        ? undefined
+        : Reorder.order(this._calendarKeys(calendars), calendarGrab);
+    const calendarGroups = calendars.map((calendar): ProfilesView.ChildGroupModel => {
+      const first = calendar.rows[0].key;
+      const calendarName = this._calendarName(calendar.entityId);
+      return {
+        id: calendar.entityId,
+        kind: 'calendar',
+        grabbed: calendarGrab?.key === first,
+        place: calendarPreview?.indexOf(first),
+        rows: calendar.rows.map((row, at): ProfilesView.ChildRowModel => {
+          const key = row.key;
+          const index = state.keys.indexOf(key);
+          const entry = state.entities[index];
+          // A copy that keeps the very events an earlier entry keeps says so.
+          const same = CalendarList.sameEventsAs(state, index);
+          const name = CalendarList.rowName(state, index, ctx.language, hass);
+          const rowKey = `child:entry:${key}`;
+          return {
+            key: `entry:${key}`,
+            kind: 'calendar',
+            name,
+            tag: this._newEntries.has(key) ? this._string(ctx, 'split.new') : undefined,
+            summary: [
+              Synthetic.entityIdOf(entry),
+              ...this._rowParts(entry, ctx),
+              ...(same === undefined
+                ? []
+                : [this._string(ctx, 'row.same_events', { position: same })]),
+            ].join(Summary.SUMMARY_SEPARATOR),
+            private: Entities.asEntityConfig(entry).private === true,
+            handle:
+              at === 0
+                ? this._handle('calendar', calendar.entityId, first, calendarName, ctx)
+                : undefined,
+            ...strip(rowKey, this._entryName(key), () => this._childEntryActions(rowKey, key, ctx)),
+            onOpen: () => this._open({ kind: 'entry', key }, `child:entry:${key}`),
+          };
+        }),
+      };
+    });
+    const owned = listRows.filter((row) => children.lists.includes(row.entity));
+    const listGrab = this._grabbed('todo_list');
+    const listPreview =
+      listGrab === undefined
+        ? undefined
+        : Reorder.order(
+            owned.map((row) => row.key),
+            listGrab,
+          );
+    const listGroups = owned.map((row): ProfilesView.ChildGroupModel => {
+      const name = this._listName(row.key);
+      const rowKey = `child:list:${row.entity}`;
+      return {
+        id: row.entity,
+        kind: 'list',
+        grabbed: listGrab?.key === row.key,
+        place: listPreview?.indexOf(row.key),
+        rows: [
           {
-            key: `list:${entity}`,
+            key: `list:${row.entity}`,
             kind: 'list',
-            name: this._listName(row.key),
-            summary: entity,
-            onOpen: () => this._open({ kind: 'todo_list', key: row.key }, `child:list:${entity}`),
+            name,
+            summary: row.entity,
+            handle: this._handle('todo_list', row.entity, row.key, name, ctx),
+            ...strip(rowKey, name, () => this._childListActions(rowKey, row.entity, ctx)),
+            onOpen: () =>
+              this._open({ kind: 'todo_list', key: row.key }, `child:list:${row.entity}`),
           },
-        ];
-      }),
-    ];
+        ],
+      };
+    });
+    const empty = calendarGroups.length === 0 && listGroups.length === 0;
     const schema = this._keep(
       'profile.pick.schema',
       [profile.id],
@@ -13082,11 +13065,11 @@ export class CalendarCardProEditor extends LitElement {
     const note = this._attachNote?.id === profile.id ? this._attachNote : undefined;
     return html`<section class="page-group" data-heading="profile-children">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.children')}</h3>
-      ${
-        rows.length === 0
-          ? html`<p class="hint">${this._string(ctx, 'profiles.children.none')}</p>`
-          : ProfilesView.childRows(rows)
-      }
+      ${empty ? html`<p class="hint">${this._string(ctx, 'profiles.children.none')}</p>` : nothing}
+      ${calendarGroups.length === 0 ? nothing : ProfilesView.childList(calendarGroups)}
+      ${this._renderGrabStatus(ctx, 'calendar')}
+      ${listGroups.length === 0 ? nothing : ProfilesView.childList(listGroups)}
+      ${this._renderGrabStatus(ctx, 'todo_list')}
       <div
         class="field"
         data-focus="profile-picker"
@@ -13595,54 +13578,6 @@ export class CalendarCardProEditor extends LitElement {
     return EntityColors.isEntityColorSentinel(color)
       ? Colors.DEFAULT_ACCENT_COLOR
       : this._calendarColor(color);
-  }
-
-  /**
-   * A list row's ⋮, on the overview or a list's page: Move Up and Move Down, as a calendar's row
-   * has them, and Remove.
-   *
-   * @param rowKey - The strip's key
-   * @param key - The list's key
-   * @param ctx - Schema context
-   * @returns The actions
-   */
-  private _listStripActions(
-    rowKey: string,
-    key: number,
-    ctx: SchemaCtx,
-  ): CalendarView.StripAction[] {
-    const entity = TodoList.listRows(this._todoListState()).find((row) => row.key === key)?.entity;
-    // Moves stay among the lists of the profile holding it.
-    const rows = entity === undefined ? [] : this._listSiblings(entity);
-    const place = rows.findIndex((row) => row.key === key);
-    const name = this._listName(key);
-    const focus = `strip:${rowKey}:`;
-    return [
-      {
-        id: 'up',
-        label: this._string(ctx, 'toolbar.buttons.move_up'),
-        icon: mdiArrowUp,
-        name: this._string(ctx, 'strip.move_up', { name }),
-        disabled: place <= 0,
-        onPress: () => this._moveTodoList(entity ?? '', place - 1, `${focus}up`),
-      },
-      {
-        id: 'down',
-        label: this._string(ctx, 'toolbar.buttons.move_down'),
-        icon: mdiArrowDown,
-        name: this._string(ctx, 'strip.move_down', { name }),
-        disabled: place < 0 || place === rows.length - 1,
-        onPress: () => this._moveTodoList(entity ?? '', place + 1, `${focus}down`),
-      },
-      {
-        id: 'remove',
-        label: this._string(ctx, 'entity.remove'),
-        icon: mdiDeleteOutline,
-        name: this._string(ctx, 'strip.remove', { name }),
-        danger: true,
-        onPress: () => this._removeTodoList(key),
-      },
-    ];
   }
 
   /**
@@ -14341,41 +14276,6 @@ export class CalendarCardProEditor extends LitElement {
     if (!removed) return;
     this._afterRemove(
       this._string(ctx, 'status.removed', { name }),
-      at,
-      this._string(ctx, 'announce.removed', { name }),
-    );
-  }
-
-  /**
-   * Removes a calendar with every entry it has, as one undo step, leaving the line "Removed
-   * Family · Entries: 2 · Undo" where it was.
-   *
-   * @param entityId - The calendar
-   */
-  private _removeCalendar(entityId: string): void {
-    if (!this._config) return;
-    const ctx = this._ctx;
-    const name = this._calendarName(entityId);
-    const calendar = CalendarList.groups(this._listState()).find(
-      (each) => each.entityId === entityId,
-    );
-    if (calendar === undefined) return;
-    const at = this._calendarPlace(entityId);
-    const removed = this._commit(
-      this._string(ctx, 'history.remove', { name }),
-      undefined,
-      () => {
-        if (!this._prepareForWrite()) return;
-        this._writeList(CalendarList.removeCalendar(this._listState(), entityId));
-      },
-      `entry:${calendar.rows[0].key}`,
-    );
-    if (!removed) return;
-    this._afterRemove(
-      this._string(ctx, 'status.removed_calendar', {
-        name,
-        count: calendar.rows.length,
-      }),
       at,
       this._string(ctx, 'announce.removed', { name }),
     );
@@ -15589,7 +15489,7 @@ export class CalendarCardProEditor extends LitElement {
     const calendars = CalendarList.groups(state);
     const calendar = calendars.find((each) => each.entityId === entityId)!;
     const row = calendar.rows.find((each) => each.key === key)!;
-    // The only entry of its calendar in its profile, which moves among the profile's calendars.
+    // The only entry of its calendar in its profile.
     const single =
       this._calendarSiblings(entityId, this._entryOwner(key)).find(
         (each) => each.entityId === entityId,
@@ -15604,16 +15504,6 @@ export class CalendarCardProEditor extends LitElement {
       onPress: () => {
         if (other !== undefined) this._showEntry(other);
       },
-    });
-    const pageOpen = this._openStrip === 'page';
-    const actionsName = this._string(ctx, 'calendars.actions', {
-      name: this._entryName(key),
-    });
-    const more = CalendarView.moreButton({
-      key: 'page',
-      name: actionsName,
-      open: pageOpen,
-      onToggle: () => this._toggleStrip('page'),
     });
     // Inside a calendar listed more than once, the line under the heading says which entry this
     // is, before the calendar's id, so the heading keeps to one line on a phone.
@@ -15649,34 +15539,19 @@ export class CalendarCardProEditor extends LitElement {
       // Split This Calendar, at Which Events (D12): its row, or the task while it is open.
       (heading) => (heading.extras?.includes('split') ? this._renderSplit(key, ctx) : nothing),
     );
-    return html`<div
-      class="page entry-page"
-      data-page=${`entry:${key}`}
-      data-entry-key=${key}
-      data-move-calendar=${single ? entityId : nothing}
-    >
+    return html`<div class="page entry-page" data-page=${`entry:${key}`} data-entry-key=${key}>
       ${PageView.pageHead(
         title,
         t,
         this._back,
-        html`${this._renderHeadActions(
+        this._renderHeadActions(
           ctx,
           occurrence === undefined ? title : `${title}${Summary.SUMMARY_SEPARATOR}${occurrence}`,
-        )}
-        ${more}`,
+        ),
         sub,
         this._string(ctx, 'entry.back'),
       )}
       ${this._renderPickBanner(ctx)} ${this._renderPreviewLine(ctx)}
-      ${
-        pageOpen
-          ? CalendarView.strip(
-              'page',
-              actionsName,
-              this._stripActions('page', entityId, key, true, ctx),
-            )
-          : nothing
-      }
       ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
       ${CalendarView.previousNext(
         step(
@@ -15772,14 +15647,6 @@ export class CalendarCardProEditor extends LitElement {
     const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
     const resting = this._profileKept(present, Profiles.LIST_PROFILE_KEYS);
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
-    const pageOpen = this._openStrip === 'page';
-    const actionsName = this._string(ctx, 'calendars.actions', { name });
-    const more = CalendarView.moreButton({
-      key: 'page',
-      name: actionsName,
-      open: pageOpen,
-      onToggle: () => this._toggleStrip('page'),
-    });
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
       Plan.planTodoList(config, new Map([...present].filter(([id]) => !resting.has(id))), entry),
@@ -15802,17 +15669,11 @@ export class CalendarCardProEditor extends LitElement {
         name,
         t,
         this._back,
-        html`${this._renderHeadActions(ctx, name)} ${more}`,
+        this._renderHeadActions(ctx, name),
         entity,
         this._string(ctx, 'entry.back'),
       )}
-      ${this._renderPickBanner(ctx)}
-      ${
-        pageOpen
-          ? CalendarView.strip('page', actionsName, this._listStripActions('page', key, ctx))
-          : nothing
-      }
-      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
+      ${this._renderPickBanner(ctx)} ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
       ${
         missing
           ? CalendarView.entryNotice(this._string(ctx, 'calendars.missing'), true)
@@ -17757,7 +17618,7 @@ export class CalendarCardProEditor extends LitElement {
       ${
         held.length > 0
           ? html`<section class="page-group" data-heading="audit:calendars">
-              <h3 class="heading" tabindex="-1">${t('panel.calendars')}</h3>
+              <h3 class="heading" tabindex="-1">${t(CALENDARS_BLOCK.titleKey)}</h3>
               ${held.map(view)}
             </section>`
           : nothing

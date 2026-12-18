@@ -32,6 +32,7 @@ import {
   goOverview,
   keysOf,
   mountEditor,
+  openEntryMenu,
   openPanels,
   valueOf,
 } from './helpers/editor-host';
@@ -432,15 +433,11 @@ describe('the Name field in the rendered editor', () => {
         await goOverview(element);
         return [row?.trim(), page?.trim()];
       },
-      /** Whether the Copy Settings button in one entry page's ⋮ is enabled. */
+      /** Whether the Copy Settings button in one entry's row ⋮ is enabled. */
       copy: async (calendar: number) => {
         const key = keysOf(element, 'entry')[calendar];
-        await goEntry(element, key);
-        if (root.querySelector('[data-focus="strip:page:copy"]') === null) {
-          root.querySelector<HTMLButtonElement>('[data-focus="more:page"]')!.click();
-          await element.updateComplete;
-        }
-        const copy = root.querySelector('[data-focus="strip:page:copy"]');
+        await openEntryMenu(element, key);
+        const copy = root.querySelector(`[data-focus="strip:child:entry:${key}:copy"]`);
         if (copy === null) throw new Error(`no Copy Settings on calendar ${calendar}`);
         return copy.hasAttribute('disabled') ? 'off' : 'on';
       },

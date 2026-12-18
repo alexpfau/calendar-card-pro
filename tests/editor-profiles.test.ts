@@ -86,7 +86,7 @@ describe('writing', () => {
     const more = root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!;
     more.click();
     await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:up"]')!.click();
     await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(lastConfig(editor)).toEqual({
       type: 'custom:calendar-card-pro',
@@ -121,7 +121,7 @@ describe('writing', () => {
     // One edit first, so the Undo lands on a state the editor wrote rather than the opening YAML,
     // which an Undo back to it sends as it was.
     await press('more:profile:work');
-    await press('strip:profile:work:top');
+    await press('strip:profile:work:up');
     // The strip stays open on the moved profile.
     await press('strip:profile:work:remove');
     const removed = lastConfig(editor);
@@ -303,7 +303,7 @@ describe('writing', () => {
     const element = editor as unknown as { updateComplete: Promise<unknown> };
     root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!.click();
     await element.updateComplete;
-    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:up"]')!.click();
     await element.updateComplete;
     expect(lastConfig(editor)?.config_version).toBe(7);
     const undo = [...root(editor).querySelectorAll<HTMLButtonElement>('[data-focus^="history"]')]
@@ -424,22 +424,17 @@ describe('writing', () => {
       ],
     });
     const element = editor as unknown as {
-      _todoListKeys: number[];
-      _listStripActions(
-        row: string,
-        key: number,
-        ctx: unknown,
-      ): Array<{ id: string; disabled?: boolean }>;
       _moveTodoList(entity: string, to: number): void;
-      _ctx: unknown;
       updateComplete: Promise<unknown>;
     };
-    const up = (at: number) =>
-      element
-        ._listStripActions('page', element._todoListKeys[at], element._ctx)
-        .find((action) => action.id === 'up')?.disabled;
-    // Ben's first list is first among Ben's, whatever stands above it.
-    expect([up(0), up(1), up(2)]).toEqual([true, true, false]);
+    // Ben's page draws a handle for each of his lists, and none for Anna's.
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:ben"]')!.click();
+    await element.updateComplete;
+    expect(
+      [...root(editor).querySelectorAll('[data-focus^="handle:todo:"]')].map((handle) =>
+        handle.getAttribute('data-focus'),
+      ),
+    ).toEqual(['handle:todo:todo.b', 'handle:todo:todo.c']);
     element._moveTodoList('todo.c', 0);
     await element.updateComplete;
     expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[1].todo_lists).toEqual([

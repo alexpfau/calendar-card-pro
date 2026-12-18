@@ -6,7 +6,7 @@ read about a setting where the editor puts it.
 
 ## 🗂️ Calendars
 
-The editor's **Calendars & Lists** rows: a page for each profile, and one for each of its calendars and lists.
+The editor's **Profiles** rows: a page for each profile, and one for each of its calendars and lists.
 
 | Page                                                | What it covers                                                                                   |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

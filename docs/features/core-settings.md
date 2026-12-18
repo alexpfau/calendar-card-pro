@@ -114,7 +114,7 @@ The name is used wherever the card itself names a calendar:
 - the "Couldn't load: …" line at the foot of the card when a calendar
   [fails to load](/features/performance#when-a-calendar-fails-to-load);
 - the names [grid view](/features/grid-view) gives icon and picture labels for screen readers;
-- the [visual editor's](/features/editor) **Calendars & Lists** rows and each calendar's page.
+- the [visual editor's](/features/editor) **Profiles** rows and each calendar's page.
 
 Left unset, each of these keeps Home Assistant's name for the calendar, or its entity ID where
 Home Assistant has none. Home Assistant's own controls keep Home Assistant's name either way:
@@ -251,7 +251,7 @@ profiles:
 ```
 
 `private` belongs to the calendar, not its profile, so Ben's own calendar reads in full beside it,
-and the [visual editor's](/features/editor) **Calendars & Lists** shows a lock after the private one
+and the [visual editor's](/features/editor) **Profiles** shows a lock after the private one
 in his row.
 
 In the visual editor, switch on **Private** on the calendar's page, under **Who Sees It**.

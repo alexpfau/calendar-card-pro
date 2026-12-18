@@ -23,7 +23,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { type EditorElement, goEntry, keysOf } from './helpers/editor-host';
+import { type EditorElement, keysOf, openEntryMenu } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import * as Entities from '../src/rendering/editor/entities';
@@ -103,19 +103,14 @@ async function renderEditor(profiles: ReadonlyArray<unknown>): Promise<Harness> 
   });
 
   const root = element.shadowRoot!;
-  // One page's strip, and nothing outside it: the chassis has buttons of its own, such as Quick
-  // Setup's, that are no part of what this file pins.
+  // One row's strip on its profile's page, and nothing outside it: the chassis has buttons of its
+  // own, such as Quick Setup's, that are no part of what this file pins.
   const strip = async (calendar: number) => {
     const key = keysOf(element as unknown as EditorElement, 'entry')[calendar];
-    await goEntry(element as unknown as EditorElement, key);
-    const selector = '[data-focus^="strip:page:"]';
-    if (root.querySelector(selector) === null) {
-      const more = root.querySelector<HTMLButtonElement>('[data-focus="more:page"]');
-      if (more === null) throw new Error(`no page for calendar ${calendar}`);
-      more.click();
-      await element.updateComplete;
-    }
-    return Array.from(root.querySelectorAll<HTMLButtonElement>(selector));
+    await openEntryMenu(element as unknown as EditorElement, key);
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>(`[data-focus^="strip:child:entry:${key}:"]`),
+    );
   };
 
   return {
@@ -150,25 +145,19 @@ describe('editor copy/paste buttons', () => {
   it('offers Copy only for a calendar that has settings of its own', async () => {
     const harness = await renderEditor(HOME_AB);
 
-    // Each page's whole strip, both calendars, so a button appearing or disappearing shows up
+    // Each row's whole strip, both calendars, so a button appearing or disappearing shows up
     // here rather than silently shifting the offsets the rest of this file used to read.
     expect(await harness.states()).toEqual([
       'Split This Calendar:on',
-      'Move Up:off',
-      'Move Down:on',
-      'Move to Top:off',
-      'Duplicate:on',
+      'Show Twice Here:on',
+      'Move To…:on',
       'Copy Settings:on',
       'Paste Settings:off',
-      'Remove:on',
       'Split This Calendar:on',
-      'Move Up:on',
-      'Move Down:off',
-      'Move to Top:on',
-      'Duplicate:on',
+      'Show Twice Here:on',
+      'Move To…:on',
       'Copy Settings:off',
       'Paste Settings:off',
-      'Remove:on',
     ]);
   });
 

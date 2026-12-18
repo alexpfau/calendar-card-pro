@@ -16,12 +16,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  entryAction,
   fakeHass,
   goEntry,
   goOverview,
   keysOf,
   lastConfig,
   mountEditor,
+  openEntryMenu,
   reportsOf,
   storedEntries,
 } from './helpers/editor-host';
@@ -366,7 +368,7 @@ const text = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 describe('Split This Calendar on an entry’s page', () => {
-  it('opens from the row under Which Events and as the first item of the page’s ⋮', async () => {
+  it('opens from the row under Which Events and as the first item of its row’s ⋮', async () => {
     const { editor } = await onBensPage();
 
     expect(
@@ -374,14 +376,19 @@ describe('Split This Calendar on an entry’s page', () => {
         .querySelector('[data-heading="page.which_events"] .split-row')
         ?.getAttribute('aria-label'),
     ).toBe('Split This Calendar: Ben');
-    await press(editor, 'more:page');
+    // On its profile's page, the row's ⋮ offers it first (A34), and opens it on the entry's page.
+    const ben = Number(root(editor).querySelector('.entry-page')!.getAttribute('data-entry-key'));
+    await openEntryMenu(editor, ben);
     const first = root(editor).querySelector('.strip button');
-    expect(first?.getAttribute('data-focus')).toBe('strip:page:split');
+    expect(first?.getAttribute('data-focus')).toBe(`strip:child:entry:${ben}:split`);
     // Starting with the words it shows, so a speech user can say them (WCAG 2.5.3).
     expect(first?.textContent?.trim()).toBe('Split This Calendar');
     expect(first?.getAttribute('aria-label')).toBe('Split This Calendar: Ben');
 
-    await press(editor, 'strip:page:split');
+    await press(editor, `strip:child:entry:${ben}:split`);
+    expect(root(editor).querySelector('.entry-page')?.getAttribute('data-entry-key')).toBe(
+      String(ben),
+    );
     expect(task(editor)?.getAttribute('role')).toBe('group');
     expect(task(editor)?.getAttribute('aria-label')).toBe('Split This Calendar');
     expect(root(editor).querySelector('.split-steps')?.getAttribute('aria-label')).toBe(
@@ -763,8 +770,9 @@ describe('Split This Calendar on an entry’s page', () => {
     await press(editor, 'split-row');
     await press(editor, 'split-next');
 
-    await press(editor, 'more:page');
-    await press(editor, 'strip:page:duplicate');
+    // Any other change: here the calendar's Show Twice Here, from its row on its profile's page.
+    const ben = Number(root(editor).querySelector('.entry-page')!.getAttribute('data-entry-key'));
+    await entryAction(editor, ben, 'twice');
 
     expect(task(editor)).toBeNull();
     expect(written(editor)).toEqual([

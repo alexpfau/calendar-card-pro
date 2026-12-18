@@ -158,45 +158,77 @@ export interface ChildRowModel {
   /** The line under its name: its entity id, and its key facts. */
   readonly summary: string;
   readonly private?: boolean;
+  /** Its drag handle, on the first row of its calendar or list; later entries keep its place. */
+  readonly handle?: TemplateResult;
+  readonly more: MoreButton;
+  /** Its strip, while open. */
+  readonly strip?: TemplateResult;
   readonly onOpen: () => void;
 }
 
+/** A calendar with its entries under the profile, or a list: what a handle moves as one. */
+export interface ChildGroupModel {
+  /** The calendar's or the list's entity id, which a pointer drag reports. */
+  readonly id: string;
+  readonly kind: 'calendar' | 'list';
+  /** Whether the keyboard grab holds it, which marks it. */
+  readonly grabbed?: boolean;
+  /** Its place in the keyboard grab's preview order, drawn by CSS `order`. */
+  readonly place?: number;
+  readonly rows: ReadonlyArray<ChildRowModel>;
+}
+
 /**
- * A profile's calendars and lists on its page, one row each: an icon for its kind, its name and
- * summary, and a chevron to its page.
+ * A profile's calendars, or its lists, on its page (A34): each calendar or list a group that its
+ * handle moves, by pointer, keyboard grab or Alt+Arrow, among the profile's others of its kind;
+ * each row an icon for its kind, its name and summary, a chevron to its page, and its ⋮.
  *
- * @param rows - The children, calendars first
- * @returns The rows
+ * @param groups - The calendars or the lists, in the order written
+ * @returns The list
  */
-export function childRows(rows: ReadonlyArray<ChildRowModel>): TemplateResult {
-  return html`<div class="people-sources-list profile-child-list">
+export function childList(groups: ReadonlyArray<ChildGroupModel>): TemplateResult {
+  return html`<div class="cal-list profile-child-list">
     ${repeat(
-      rows,
-      (row) => row.key,
-      (row) =>
-        html`<div class="people-source-row" data-child=${row.key}>
-          <div class="cal-row">
-            <button
-              type="button"
-              class="cal-body"
-              data-focus=${`child:${row.key}`}
-              @click=${row.onOpen}
-            >
-              ${icon(
-                row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-                'people-source-icon',
-              )}
-              <span class="cal-text">
-                <span class="cal-title"
-                  >${row.name}${
-                    row.tag ? html` <span class="tag">${row.tag}</span>` : nothing
-                  }${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
-                >
-                <span class="cal-summary">${row.summary}</span>
-              </span>
-              ${icon(mdiChevronRight, 'nav-chevron')}
-            </button>
-          </div>
+      groups,
+      (group) => group.id,
+      (group) =>
+        html`<div
+          class="cal-group${group.grabbed ? ' grabbed' : ''}"
+          style=${group.place === undefined ? nothing : `order: ${2 * group.place + 1}`}
+          data-reorder=${group.id}
+          data-move-calendar=${group.kind === 'calendar' ? group.id : nothing}
+          data-move-todo-list=${group.kind === 'list' ? group.id : nothing}
+        >
+          ${repeat(
+            group.rows,
+            (row) => row.key,
+            (row) =>
+              html`<div class="cal-row" data-child=${row.key}>
+                  ${row.handle ?? html`<span class="drag-spacer" aria-hidden="true"></span>`}
+                  <button
+                    type="button"
+                    class="cal-body"
+                    data-focus=${`child:${row.key}`}
+                    @click=${row.onOpen}
+                  >
+                    ${icon(
+                      row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
+                      'people-source-icon',
+                    )}
+                    <span class="cal-text">
+                      <span class="cal-title"
+                        >${row.name}${
+                          row.tag ? html` <span class="tag">${row.tag}</span>` : nothing
+                        }${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
+                      >
+                      <span class="cal-summary">${row.summary}</span>
+                    </span>
+                    ${icon(mdiChevronRight, 'nav-chevron')}
+                  </button>
+                  ${moreButton(row.more)}
+                </div>
+                ${row.strip ?? nothing}`,
+          )}
         </div>`,
     )}
   </div>`;

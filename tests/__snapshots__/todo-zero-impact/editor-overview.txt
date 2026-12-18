@@ -7,7 +7,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 73116 aa817dae531c06f0
+      #adopted 73766 c302a32b9d992780
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -94,35 +94,24 @@ dom 3: todo_lists: [{ name }]
               #text "\n          "
               <h3 class="heading" tabindex="-1">
                 #comment "?lit$#$"
-                #text "Calendars & Lists"
+                #text "Profiles"
               #text "\n          "
-              <div class="profiles-actions">
-                #text "\n            "
+              #comment "?lit$#$"
+              <button type="button" class="text-button with-icon add-action" data-focus="add">
+                #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon add-action" data-focus="add">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                   #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Add"
+                  <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
                   #text "\n  "
-                #text "\n            "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon link-button" data-focus="move-copy">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Move & Copy"
-                  #text "\n  "
-                #text "\n          "
+                #text "Add"
+                #text "\n  "
               #text "\n        "
+            #text "\n        "
+            <p class="hint profiles-hint">
+              #comment "?lit$#$"
+              #text "Each person or topic, with its calendars and lists."
             #text "\n        "
             #comment "?lit$#$"
             #text " "
@@ -298,16 +287,36 @@ dom 3: todo_lists: [{ name }]
             #comment "?lit$#$"
             #text "\n        "
             #comment "?lit$#$"
-            <button type="button" class="text-button with-icon link-button profiles-all" data-focus="all-sources">
-              #text "\n    "
+            <div class="profiles-all">
+              #text "\n                "
               #comment "?lit$#$"
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+              <button type="button" class="nav-row" data-focus="all-sources" aria-labelledby="nav-all-sources-title" aria-describedby="nav-all-sources-summary">
                 #text "\n    "
-                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-all-sources-title">
+                    #comment "?lit$#$"
+                    #text "All Calendars & Lists"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-all-sources-summary">
+                    #comment "?lit$#$"
+                    #text "Search, reorder, move and copy every calendar and list"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
                 #text "\n  "
-              #comment "?lit$#$"
-              #text "All Calendars & Lists"
-              #text "\n  "
+              #text "\n              "
             #text "\n        "
             #comment "?lit$#$"
             #text "\n      "
@@ -776,7 +785,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 73116 aa817dae531c06f0
+      #adopted 73766 c302a32b9d992780
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -863,35 +872,24 @@ dom 3: todo_lists: [{ name }]
               #text "\n          "
               <h3 class="heading" tabindex="-1">
                 #comment "?lit$#$"
-                #text "Calendars & Lists"
+                #text "Profiles"
               #text "\n          "
-              <div class="profiles-actions">
-                #text "\n            "
+              #comment "?lit$#$"
+              <button type="button" class="text-button with-icon add-action" data-focus="add">
+                #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon add-action" data-focus="add">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                   #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Add"
+                  <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
                   #text "\n  "
-                #text "\n            "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon link-button" data-focus="move-copy">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Move & Copy"
-                  #text "\n  "
-                #text "\n          "
+                #text "Add"
+                #text "\n  "
               #text "\n        "
+            #text "\n        "
+            <p class="hint profiles-hint">
+              #comment "?lit$#$"
+              #text "Each person or topic, with its calendars and lists."
             #text "\n        "
             #comment "?lit$#$"
             #text " "
@@ -1073,16 +1071,36 @@ dom 3: todo_lists: [{ name }]
             #comment "?lit$#$"
             #text "\n        "
             #comment "?lit$#$"
-            <button type="button" class="text-button with-icon link-button profiles-all" data-focus="all-sources">
-              #text "\n    "
+            <div class="profiles-all">
+              #text "\n                "
               #comment "?lit$#$"
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+              <button type="button" class="nav-row" data-focus="all-sources" aria-labelledby="nav-all-sources-title" aria-describedby="nav-all-sources-summary">
                 #text "\n    "
-                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-all-sources-title">
+                    #comment "?lit$#$"
+                    #text "All Calendars & Lists"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-all-sources-summary">
+                    #comment "?lit$#$"
+                    #text "Search, reorder, move and copy every calendar and list"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
                 #text "\n  "
-              #comment "?lit$#$"
-              #text "All Calendars & Lists"
-              #text "\n  "
+              #text "\n              "
             #text "\n        "
             #comment "?lit$#$"
             #text "\n      "
@@ -1551,7 +1569,7 @@ dom 3: todo_lists: [{ name }]
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 73116 aa817dae531c06f0
+      #adopted 73766 c302a32b9d992780
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -1638,35 +1656,24 @@ dom 3: todo_lists: [{ name }]
               #text "\n          "
               <h3 class="heading" tabindex="-1">
                 #comment "?lit$#$"
-                #text "Calendars & Lists"
+                #text "Profiles"
               #text "\n          "
-              <div class="profiles-actions">
-                #text "\n            "
+              #comment "?lit$#$"
+              <button type="button" class="text-button with-icon add-action" data-focus="add">
+                #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon add-action" data-focus="add">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                   #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Add"
+                  <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
                   #text "\n  "
-                #text "\n            "
                 #comment "?lit$#$"
-                <button type="button" class="text-button with-icon link-button" data-focus="move-copy">
-                  #text "\n    "
-                  #comment "?lit$#$"
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                    #text "\n    "
-                    <path d="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z">
-                    #text "\n  "
-                  #comment "?lit$#$"
-                  #text "Move & Copy"
-                  #text "\n  "
-                #text "\n          "
+                #text "Add"
+                #text "\n  "
               #text "\n        "
+            #text "\n        "
+            <p class="hint profiles-hint">
+              #comment "?lit$#$"
+              #text "Each person or topic, with its calendars and lists."
             #text "\n        "
             #comment "?lit$#$"
             #text " "
@@ -1848,16 +1855,36 @@ dom 3: todo_lists: [{ name }]
             #comment "?lit$#$"
             #text "\n        "
             #comment "?lit$#$"
-            <button type="button" class="text-button with-icon link-button profiles-all" data-focus="all-sources">
-              #text "\n    "
+            <div class="profiles-all">
+              #text "\n                "
               #comment "?lit$#$"
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+              <button type="button" class="nav-row" data-focus="all-sources" aria-labelledby="nav-all-sources-title" aria-describedby="nav-all-sources-summary">
                 #text "\n    "
-                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-icon">
+                  #text "\n    "
+                  <path d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z">
+                  #text "\n  "
+                #text "\n    "
+                <span class="nav-text">
+                  #text "\n      "
+                  <span class="nav-title" id="nav-all-sources-title">
+                    #comment "?lit$#$"
+                    #text "All Calendars & Lists"
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <span class="nav-summary" id="nav-all-sources-summary">
+                    #comment "?lit$#$"
+                    #text "Search, reorder, move and copy every calendar and list"
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
+                  #text "\n    "
+                  <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                  #text "\n  "
                 #text "\n  "
-              #comment "?lit$#$"
-              #text "All Calendars & Lists"
-              #text "\n  "
+              #text "\n              "
             #text "\n        "
             #comment "?lit$#$"
             #text "\n      "

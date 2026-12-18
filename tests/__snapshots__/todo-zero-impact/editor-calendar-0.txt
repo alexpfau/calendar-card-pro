@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 73116 aa817dae531c06f0
+      #adopted 73766 c302a32b9d992780
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -13,7 +13,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
-        <div class="page entry-page" data-page="entry:0" data-entry-key="0" data-move-calendar="calendar.anna">
+        <div class="page entry-page" data-page="entry:0" data-entry-key="0">
           #text "\n      "
           #comment "?lit$#$"
           <div class="page-head">
@@ -40,7 +40,6 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n    "
             #comment "?lit$#$"
             <div class="head-actions">
-              #comment "?lit$#$"
               #comment "?lit$#$"
               #comment "?lit$#$"
               <button type="button" class="icon-button head-search" data-focus="search-open" aria-label="Search Settings" title="Search Settings">
@@ -74,23 +73,10 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n    "
                 #text "\n  "
               #comment "?"
-              #text "\n        "
-              #comment "?lit$#$"
-              <button type="button" class="icon-button row-more" data-focus="more:page" aria-label="Actions for Anna" title="Actions for Anna" aria-expanded="false">
-                #text "\n    "
-                #comment "?lit$#$"
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                  #text "\n    "
-                  <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
-                  #text "\n  "
-                #text "\n  "
-              #comment "?"
             #text "\n  "
           #text "\n      "
           #comment "?lit$#$"
           #text " "
-          #comment "?lit$#$"
-          #text "\n      "
           #comment "?lit$#$"
           #text "\n      "
           #comment "?lit$#$"
