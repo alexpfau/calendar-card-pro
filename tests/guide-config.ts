@@ -78,7 +78,7 @@ export function parseGuideCard(yaml: string, path: string): GuideCard {
   const config = parsed as Record<string, unknown>;
   const written = Array.isArray(config.entities) ? config.entities : [];
   const read = Array.isArray(config.profiles)
-    ? flattenProfiles(config.profiles).entities.map(
+    ? flattenProfiles(config.profiles, config.accent_color).entities.map(
         (entry) =>
           Object.fromEntries(
             Object.entries(entry).filter(

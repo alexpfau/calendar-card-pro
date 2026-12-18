@@ -127,13 +127,13 @@ card_mod:
     }
 ```
 
-| Custom Property                       | Default                                                   | Affects                                                                                              |
-| ------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `--calendar-card-todo-overdue`        | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, the sidebar button's dot, and the hover on what is drawn in it |
-| `--calendar-card-todo-completed-ink`  | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view                               |
-| `--calendar-card-todo-marker`         | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view                                        |
-| `--calendar-card-todo-priority-color` | a blue mixed toward `--primary-text-color`                | A to-do's [priority](/features/todos#assignees-priority) marks                                       |
-| `--calendar-card-day-line-color`      | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days                           |
+| Custom Property                       | Default                                                   | Affects                                                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--calendar-card-todo-overdue`        | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, an overdue to-do's title on calendar days, the sidebar button's dot, and the hover on what is drawn in it |
+| `--calendar-card-todo-completed-ink`  | `--secondary-text-color` at 60%                           | A completed to-do's title in every row: the sidebar, the To-dos view, calendar days, a month's line and grid view                               |
+| `--calendar-card-todo-marker`         | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view                                                                                   |
+| `--calendar-card-todo-priority-color` | a blue mixed toward `--primary-text-color`                | A to-do's [priority](/features/todos#assignees-priority) marks                                                                                  |
+| `--calendar-card-day-line-color`      | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days                                                                      |
 
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
@@ -333,6 +333,7 @@ A few more classes mark something the card draws only some of the time:
 | `title-wrap`        | `.summary-row`, with `time-beside-title`                                                             | the title wraps beside the time: no `title_max_lines: 1` or `scroll_long_titles`. `.summary` ends in `.title-room`, kept for the time                                                                        |
 | `title-capped`      | `.summary-row`, with `title-wrap`                                                                    | `title_max_lines` is two or more                                                                                                                                                                             |
 | `fetch-error`       | the line below the events naming the calendars that failed                                           | a calendar [fails to load](/features/performance#when-a-calendar-fails-to-load)                                                                                                                              |
+| `calendar-waiting`  | the line below the events naming the calendars a load still waits for, with `shown` once in view     | a calendar has not answered within 2 seconds of the card asking for its events; hidden, and no part of the layout, before that                                                                               |
 | `page-pending`      | `.content-container`                                                                                 | the days on screen wait for another page's events, dimmed to 50%                                                                                                                                             |
 
 Inside the card and its events, these parts have selectors of their own:

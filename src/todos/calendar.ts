@@ -19,7 +19,7 @@ import { deepActive, inClosedDialog } from './checkoff';
 import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
-import { ICON_CLOCK, ICON_OVERDUE } from './icons';
+import { ICON_OVERDUE } from './icons';
 import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { isListOwner, listAvatar } from './list-avatar';
@@ -494,14 +494,14 @@ export function createCalendar(
     session.inDirection(session.t().moreEvents.replace('{count}', () => String(count)));
 
   /**
-   * A to-do's meta line: its time, an overdue one's after the overdue mark in overdue ink, "⊙ 8:00"
-   * (backlog item 553), its word left to the row's name and description, which say it already
+   * A to-do's meta line: its time, an overdue one's as any other's, since its title says it is
+   * overdue in the overdue ink (decision A33) and its name and description say it in words
    * (`rowTemplate`). On a List or Columns day (`time`) its time is written as the day's events write
    * theirs: by the card's clock, not at all where they show none, and under the title after the
-   * event's clock, which the mark takes the place of, unless it is beside the title (backlog item
-   * 493). There it is the event's own time row, `.time` around `.time-actual` around the clock and
-   * the text (`leaves.ts` › `renderEventContent`), so the card's rules set the clock or the mark
-   * against the text as they set an event's, whatever line height the page has (backlog item 520).
+   * event's clock, unless it is beside the title (backlog item 493). There it is the event's own
+   * time row, `.time` around `.time-actual` around the clock and the text (`leaves.ts` ›
+   * `renderEventContent`), so the card's rules set the clock against the text as they set an
+   * event's, whatever line height the page has (backlog item 520).
    */
   const meta = (
     session: Session,
@@ -510,46 +510,22 @@ export function createCalendar(
   ): TemplateResult | string => {
     const { row } = todo;
     const due = row.item.due;
-    const overdue = row.due.overdue && !row.done;
     const clock = session.clock();
     const at = due.kind === 'datetime' ? timeText(due.at, clock) : '';
     if (!time) {
-      if (!overdue) {
-        const words = timePassedText(due, row.due, clock, session.strings().timePassed) || at;
-        return words ? session.inDirection(laidOut(words)) : '';
-      }
-      return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(laidOut(at))}</bdi>` : ''}`;
+      const words = timePassedText(due, row.due, clock, session.strings().timePassed) || at;
+      return words ? session.inDirection(laidOut(words)) : '';
     }
     const words = time.show
       ? timePassedText(due, row.due, clock, session.strings().timePassed) || at
       : '';
-    if (!words && !overdue) return '';
-    const icon = overdue
-      ? overdueMark()
-      : words && !time.beside
-        ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>`
-        : nothing;
+    if (!words) return '';
+    const icon = time.beside ? nothing : html`<ha-icon icon="mdi:clock-outline"></ha-icon>`;
     // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
     // meta's text, which is its time and that time's direction marks alone.
     // prettier-ignore
     return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(laidOut(words))}</span></div></div>`;
   };
-
-  /**
-   * Whether a List, Columns or Day row's time line is the overdue mark alone (backlog item 569): an
-   * overdue to-do with no time to show, due on a date alone or under `show_time: false`. Such a line
-   * holds no text, so it is laid out beside the title, where it fits on the title's first line
-   * (`styles.ts` › `.todo-mark-only`).
-   */
-  const markOnly = (todo: DayTodo, time: CalendarDay['time'] | undefined) =>
-    !!time &&
-    todo.row.due.overdue &&
-    !todo.row.done &&
-    !(todo.row.item.due.kind === 'datetime' && time.show);
-
-  /** The mark an overdue to-do's time line starts with, in its ink, as today's count shows it. */
-  const overdueMark = () =>
-    svg`<svg class="todo-overdue-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`;
 
   /** The glyph of the overdue entry. */
   const glyph = () =>
@@ -905,15 +881,13 @@ export function createCalendar(
           : undefined;
         const people = dayPeople(day.session, item.todo, !!rows.lane);
         const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar)}${at === firstTodo ? edit : nothing}`;
-        const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
           'todo-cal': true,
           'todo-cell': true,
           'todo-target': true,
           [`todo-cell-${item.kind}`]: true,
-          'todo-time-beside': !!time?.beside || bare,
-          'todo-mark-only': bare,
+          'todo-time-beside': !!time?.beside,
           'event-first': at === 0,
           'event-last': at === count - 1,
           // The day's last item, where the day line ends (`styles.ts` › "The day line").
@@ -971,19 +945,6 @@ export function createCalendar(
   // WIDE MONTH
   //---------------------------------------------------------------------------
 
-  /** The status goes before the title in Month and Grid, outside the text that can clip. */
-  const rowMark = (row: RowModel) => {
-    if (row.due.overdue)
-      return svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`;
-    if (row.due.timePassed)
-      return svg`<svg class="todo-line-clock" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_CLOCK}></path></svg>`;
-    return nothing;
-  };
-
-  /**
-   * The status and list label that lead a wide month's line after its ring: an assigned shared
-   * to-do's first face, then "+N", in the label's place (decision D11), and its priority's marks.
-   */
   /**
    * Whether a wide month's line leads with what gives way to its title (`utils/month-line-fit.ts`
    * in the card): its list's avatar, or the faces in its place, and its list's label, whose tags,
@@ -995,8 +956,13 @@ export function createCalendar(
       (listAvatar(session, todo.list.id) !== undefined ||
         labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).length > 0));
 
+  /**
+   * The list label that leads a wide month's line after its ring: an assigned shared to-do's first
+   * face, then "+N", in the label's place (decision D11), and its priority's marks. No status mark
+   * leads it: an overdue line says so in its title's ink, and one due earlier today by its time
+   * (decision A33).
+   */
   const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
-    const mark = rowMark(todo.row);
     const who = dayPeople(session, todo, false)?.tokens;
     // The faces take the avatar's place, and the list's own label follows either.
     const unassigned = showLabels ? listAvatar(session, todo.list.id, { small: true }) : undefined;
@@ -1006,8 +972,7 @@ export function createCalendar(
     const own = showLabels ? session.label(todo.list) : nothing;
     const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const priority = priorityShown(todo.list, todo.row);
-    const lead =
-      label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
+    const lead = label === nothing ? nothing : html`<span class="month-line-label">${label}</span>`;
     return priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`;
   };
 
@@ -1034,6 +999,10 @@ export function createCalendar(
   /** The tracks each of a day's to-dos holds: as many as a line at its list's scale is tall. */
   const linesOf = (cell: Pick<TodoMonthDay, 'linesAt'>) => (todo: DayTodo) =>
     cell.linesAt(todo.list.scale);
+
+  /** The first timed to-do still open at the provider, including a reversible check-off. */
+  const firstOpenTimed = (day: CalendarDay) =>
+    day.todos.find(({ row }) => row.item.state === 'open' && row.item.due.kind === 'datetime');
 
   /**
    * A to-do's own sizes at its list's scale, as an event of its linked calendar writes them where
@@ -1096,9 +1065,14 @@ export function createCalendar(
     const day = todos as CalendarDay;
     const { session } = day;
     const language = session.host.language();
+    const promoted = cell.promotedTrack === undefined ? undefined : firstOpenTimed(day);
+    // The yielded track is the only free one. Keep skipped to-dos in the overflow count.
+    const ordered = promoted
+      ? [promoted, ...day.todos.filter((todo) => todo !== promoted)]
+      : day.todos;
     const plan = planMonthDay(
       room(cell),
-      day.todos,
+      ordered,
       day.overdue,
       day.sidebarOpen,
       day.entryPlace,
@@ -1307,7 +1281,6 @@ export function createCalendar(
     moreParts,
     denseName,
     denseStatus,
-    rowMark,
     glyph,
     laneOf: (session, listId) => session.laneOf(listId),
   });
@@ -1336,19 +1309,14 @@ export function createCalendar(
     },
     monthPromotes: (todos, cell, firstStart) => {
       const day = todos as CalendarDay;
-      const first = day.todos[0];
-      if (
-        !first ||
-        (day.entryPlace && !day.sidebarOpen) ||
-        // The provider state keeps the line in place throughout a reversible check-off.
-        first.row.item.state !== 'open' ||
-        linesOf(cell)(first) !== 1
-      )
-        return false;
-      const due = first.row.item.due;
+      if (day.entryPlace && !day.sidebarOpen) return false;
+      const first = firstOpenTimed(day);
+      const due = first?.row.item.due;
       return (
-        due.kind === 'datetime' &&
-        Math.floor(due.at / 60000) < Math.floor(firstStart / 60000) &&
+        first !== undefined &&
+        due?.kind === 'datetime' &&
+        due.at < firstStart &&
+        linesOf(cell)(first) === 1 &&
         freeTracks(room(cell)).length === 0
       );
     },

@@ -515,10 +515,11 @@ function placeLines(
 
 /**
  * Where a wide month day's to-dos go (spec §4.5). They take the tracks the event layout left free
- * or yielded to the first timed to-do, the overdue entry first on today, then the day's to-dos in order. What
- * they cannot hold goes to the day's drawn "+N more" where an event is hidden, else to a "+N more"
- * on the last free track, else the day asks its week to keep its last line for "+N more" (`keep`),
- * which then counts them with the event it took that line from; at zero capacity, nowhere visible.
+ * or yielded to the first open timed to-do, the overdue entry first on today, then the day's to-dos
+ * in order. What they cannot hold goes to the day's drawn "+N more" where an event is hidden, else
+ * to a "+N more" on the last free track, else the day asks its week to keep its last line for
+ * "+N more" (`keep`), which then counts them with the event it took that line from; at zero
+ * capacity, nowhere visible.
  *
  * The entry takes a track while the lists as Home Assistant holds them have an overdue to-do
  * (`track`), so a check-off or a reopen that can still be taken back moves no line: the last

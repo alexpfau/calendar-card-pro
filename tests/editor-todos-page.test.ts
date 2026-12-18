@@ -63,6 +63,8 @@ function todoOnlyWritten(extra: Record<string, unknown> = {}): Record<string, un
       {
         id: 'chores',
         lane: false,
+        // The palette color the list drew, now its profile's, as every profile has one (A22).
+        color: 'var(--purple-color)',
         todo_lists: [{ entity: 'todo.chores', show_avatar: false }],
       },
     ],

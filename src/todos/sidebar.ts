@@ -224,6 +224,25 @@ export interface SidebarSurface extends TodoSurfaceHandle {
  *   or to the part of it named by the section the handoff started from
  * @returns The sidebar
  */
+
+/**
+ * A profile's color as CSS: as its avatar draws it, resolved by the card, else as written where
+ * that is a color the browser reads (not `home-assistant` or a template), which a profile drawing
+ * no avatar needs.
+ *
+ * @param profile - The profile
+ * @returns The color, or undefined
+ */
+function profileInk(profile: GroupProfile): string | undefined {
+  const written = profile.color;
+  return (
+    profile.avatar?.color ??
+    (written === undefined || written === 'home-assistant' || written.includes('{{')
+      ? undefined
+      : written)
+  );
+}
+
 export function createSidebar(
   session: Session,
   handoff: (destination: string, anchor?: string) => void,
@@ -1287,8 +1306,7 @@ export function createSidebar(
    * @param more - The rows it holds and does not draw
    * @param title - Its list's name or its section's word, which names the line
    * @param key - Its block's key
-   * @param color - Its list's color, passed on as the ring; none for a section or a profile's block,
-   *   whose header passes none either
+   * @param color - Its list's or its profile's color, passed on as the ring; none for a section
    * @returns The line
    */
   const moreLine = (more: number, title: string, key: string, color?: string) => {
@@ -1490,8 +1508,11 @@ export function createSidebar(
     ].filter(Boolean);
     const name = [profile.name, ...said].join(', ');
     const adds = lists.filter((list) => list.can.add);
+    // Named in its color, as a list's header names it in the list's (DESIGN A22).
+    const color = profileInk(profile);
     const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
         class="todo-list-name todo-list-heading"
+        style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
         dir="auto"
         >${profile.name}</span
       >`;
@@ -2225,7 +2246,11 @@ export function createSidebar(
                                   ? (block.profile?.name ?? block.list!.name)
                                   : sectionWord(block.key, !!block.tomorrow),
                                 block.key,
-                                mode === 'lists' && !block.profile ? block.list!.color : undefined,
+                                mode !== 'lists'
+                                  ? undefined
+                                  : block.profile
+                                    ? profileInk(block.profile)
+                                    : block.list!.color,
                               )
                             : nothing
                         }

@@ -172,7 +172,7 @@ function settings(editor: Editor): Array<string | undefined> {
 }
 
 describe('adding a to-do list', () => {
-  it('is Add’s, one button under Calendars & Lists, whose picker finds calendars and lists', async () => {
+  it('is Add’s, one button under Profiles, whose picker finds calendars and lists', async () => {
     const editor = await mountEditor(profiled(), { hass: hass() });
     const button = control(editor, 'add')!;
     expect(button.textContent?.trim()).toBe('Add');
@@ -284,7 +284,7 @@ describe('adding a to-do list', () => {
 });
 
 describe('lists on the overview and in search', () => {
-  it('draws Calendars & Lists first on a card of lists alone, and withholds Layouts', async () => {
+  it('draws Profiles first on a card of lists alone, and withholds Layouts', async () => {
     const editor = await mountEditor(listsAlone(['todo.chores', 'todo.groceries']), {
       hass: hass(),
     });
@@ -335,8 +335,8 @@ describe('lists on the overview and in search', () => {
     const rowsFor = (id: string) => resultRows(editor).filter((row) => row.id === id);
     expect(rowsFor('todo_list:show_in_calendar').map((row) => row.crumbs)).toEqual([
       // Each list under a profile named after it, which the trail does not say twice.
-      'Calendars & Lists › Chores',
-      'Calendars & Lists › Groceries',
+      'Profiles › Chores',
+      'Profiles › Groceries',
     ]);
     await chooseResult(editor, 'result:todo_list:show_in_calendar:1');
     expect(editor.shadowRoot!.querySelector('[data-page="todo_list:1"]')).not.toBeNull();
@@ -348,10 +348,10 @@ describe('lists on the overview and in search', () => {
     await goOverview(editor);
     await searchFor(editor, 'picture');
     expect(rowsFor('todo_list:label_image_source').map((row) => row.crumbs)).toEqual([
-      'Calendars & Lists › Groceries',
+      'Profiles › Groceries',
     ]);
 
-    // On a card with lists alone, what needs a calendar is sent to the Calendars & Lists block.
+    // On a card with lists alone, what needs a calendar is sent to the Profiles block.
     const alone = await mountEditor(listsAlone(['todo.chores']), { hass: hass() });
     await searchFor(alone, 'Show on Calendar Days');
     const wait = resultRows(alone).find((row) => row.id === 'todo_list:show_in_calendar')!;
@@ -415,7 +415,7 @@ describe('lists on the overview and in search', () => {
 
 describe('removing the last list', () => {
   /**
-   * The overview's blocks, one node to a line, from Calendars & Lists down: what a card draws,
+   * The overview's blocks, one node to a line, from Profiles down: what a card draws,
    * without the search row above them, whose Undo names the session's last step. A style a later
    * render set reads with a space after its colon, which its first render does not write; that is
    * Lit's, not the card's.
@@ -520,10 +520,10 @@ describe('a list’s page', () => {
       'todo_list:show_in_calendar',
     ]);
     expect(control(editor, 'edit-owner')).not.toBeNull();
-    // The color the card picks, named until one is chosen.
+    // Until one is chosen, its profile's, followed by name (DESIGN A28).
     expect(
       editor.shadowRoot!.querySelector('[data-field="todo_list:color"]')?.textContent,
-    ).toContain('Automatic · Purple');
+    ).toContain('Same as Chores');
     expect(
       editor.shadowRoot!.querySelector('[data-todo-facts]')?.textContent?.replace(/\s+/g, ' '),
     ).toContain(
@@ -726,7 +726,7 @@ describe('a list’s page', () => {
 });
 
 describe('the hints a card with lists can need', () => {
-  it('offers To-dos for the switcher where it leaves it out, under Calendars & Lists and on the To-dos page', async () => {
+  it('offers To-dos for the switcher where it leaves it out, under Profiles and on the To-dos page', async () => {
     const editor = await mountEditor(
       profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
@@ -864,7 +864,7 @@ describe('the hints a card with lists can need', () => {
       '[data-field="card:todos.allow_edit"]',
     ],
     [
-      'Add To-dos to Switcher under Calendars & Lists',
+      'Add To-dos to Switcher under Profiles',
       profiled(['todo.chores'], {
         toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
       }),
@@ -1014,7 +1014,7 @@ describe('the hints a card needs before it has a list (backlog item 583)', () =>
       (hint) => `${hint.dataset.hint}: ${hint.textContent?.replace(/\s+/g, ' ').trim()}`,
     );
 
-  it('says a to-do list is listed among the calendars, under Calendars & Lists, and moves it in one step', async () => {
+  it('says a to-do list is listed among the calendars, under Profiles, and moves it in one step', async () => {
     const editor = await mountEditor(
       {
         config_version: V,
@@ -1110,7 +1110,7 @@ describe('a to-do part picked in the preview', () => {
     }
   });
 
-  it('opens the To-dos page for the view, or Calendars & Lists on a card without a calendar', async () => {
+  it('opens the To-dos page for the view, or Profiles on a card without a calendar', async () => {
     const mixed = await mountEditor(profiled(['todo.chores']), { hass: hass() });
     await pick(mixed, part({ class: 'todo-rail' }));
     expect(open(mixed)).toBe('todos');

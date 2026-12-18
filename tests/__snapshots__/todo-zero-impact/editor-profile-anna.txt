@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 72740 6ee54ee6ed4a329d
+      #adopted 73766 c302a32b9d992780
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
@@ -87,7 +87,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             <div class="people-page-face">
               #text "\n        "
               #comment "?lit$#$"
-              <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar">
+              <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: var(--primary-color, #03a9f4)">
                 #comment "?lit$#$"
                 <svg viewBox="0 0 100 100" focusable="false" class="ccp-avatar-letters">
                   <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="56">
@@ -142,12 +142,12 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   @indeterminate false
                 #text "\n      "
                 #comment "?lit$#$"
-                <span class="color-dot crossed" aria-hidden="true">
+                <span class="color-dot" aria-hidden="true" style="--dot: var(--primary-color, #03a9f4)">
                 #text "\n      "
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "None"
+                    #text "Automatic · Home Assistant's primary color"
                 #text "\n      "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon color-check">
@@ -501,14 +501,34 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                     #text "Blue gray"
                   #text "\n          "
                 #comment ""
+                #text "\n      "
+                #comment "?lit$#$"
+                <label data-swatch="custom" class="color-swatch custom-swatch add">
+                  #text "\n    "
+                  <input type="color" aria-label="Choose a color of your own" data-focus="profile-color:custom">
+                    @checked false
+                    @value "#03a9f4"
+                    @indeterminate false
+                  #text "\n    "
+                  <span class="color-dot" aria-hidden="true">
+                    #text "\n      "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                      #text "\n  "
+                    #text "\n    "
+                  #text "\n    "
+                  <span class="color-tip" aria-hidden="true">
+                    #comment "?lit$#$"
+                    #text "Choose a color of your own"
+                  #text "\n  "
                 #text "\n    "
-              #text "\n    "
-              #comment "?lit$#$"
               #text "\n  "
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral."
+              #text "Its chip, lane, avatar and the bar beside its events."
             #text "\n    "
           #text "\n      "
           #comment "?lit$#$"
@@ -519,45 +539,79 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "Calendars & Lists"
             #text "\n      "
             #comment "?lit$#$"
-            <div class="people-sources-list profile-child-list">
+            #text "\n      "
+            #comment "?lit$#$"
+            <div class="cal-list profile-child-list">
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
-              <div class="people-source-row" data-child="entry:0">
+              <div class="cal-group" data-reorder="calendar.anna" data-move-calendar="calendar.anna">
                 #text "\n          "
-                <div class="cal-row">
-                  #text "\n            "
+                #comment "?lit$#$"
+                #comment ""
+                <div class="cal-row" data-child="entry:0">
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:calendar.anna" data-move-calendar="calendar.anna" aria-label="Move Anna" title="Drag to move Anna, or press Space" aria-pressed="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M21 11H3V9H21V11M21 13H3V15H21V13Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n                  "
                   <button type="button" class="cal-body" data-focus="child:entry:0">
-                    #text "\n              "
+                    #text "\n                    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon people-source-icon">
                       #text "\n    "
                       <path d="M19 3H18V1H16V3H8V1H6V3H5C3.89 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.9 20.11 3 19 3M19 19H5V9H19V19M19 7H5V5H19V7Z">
                       #text "\n  "
-                    #text "\n              "
+                    #text "\n                    "
                     <span class="cal-text">
-                      #text "\n                "
+                      #text "\n                      "
                       <span class="cal-title">
                         #comment "?lit$#$"
                         #text "Anna"
                         #comment "?lit$#$"
                         #comment "?lit$#$"
-                      #text "\n                "
+                      #text "\n                      "
                       <span class="cal-summary">
                         #comment "?lit$#$"
                         #text "calendar.anna · All events"
-                      #text "\n              "
-                    #text "\n              "
+                      #text "\n                    "
+                    #text "\n                    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
                       #text "\n    "
                       <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
                       #text "\n  "
-                    #text "\n            "
-                  #text "\n          "
+                    #text "\n                  "
+                  #text "\n                  "
+                  #comment "?lit$#$"
+                  <button type="button" class="icon-button row-more" data-focus="more:child:entry:0" aria-label="Actions for Anna" title="Actions for Anna" aria-expanded="false">
+                    #text "\n    "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
+                      #text "\n  "
+                    #text "\n  "
+                  #text "\n                "
+                #text "\n                "
+                #comment "?lit$#$"
+                #comment "?"
+                #comment ""
                 #text "\n        "
               #comment ""
               #text "\n  "
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
+            #text "\n      "
+            #comment "?lit$#$"
             #text "\n      "
             <div class="field" data-focus="profile-picker" tabindex="-1" role="group" aria-label="Add Here">
               #text "\n        "

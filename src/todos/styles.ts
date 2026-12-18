@@ -78,6 +78,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         var(--error-color, #db4437) 30%,
         var(--primary-text-color)
       );
+      /* A completed to-do's title (decision A33): the secondary ink at 60%, so it reads as done,
+         fainter than an event's time and a past event's title. Drawn see-through, so it holds on
+         Grid's wash and a day's tint as on the card. */
+      --todo-done-ink: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
       --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
       /* The inline editor's rows, adding and editing alike (backlog item 755). */
       --todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
@@ -169,6 +173,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .day-panel-title {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
+        --todo-done-ink: var(--secondary-text-color);
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-editor-shade: rgba(127, 127, 127, 0.12);
@@ -519,6 +524,20 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       align-self: baseline;
       inline-size: 0;
       overflow: hidden;
+    }
+
+    /* A list's counts at the title row's end, before Sort by, as the sidebar's rows draw them
+       (DESIGN A30), as close together as theirs: on the title's baseline, in Sort by's size, Sort
+       by after them at the pill's own padding. */
+    .todo-pane-title > .todo-counts {
+      align-self: baseline;
+      gap: 4px;
+      font-size: inherit;
+      line-height: max(20px, 1.4em);
+    }
+
+    .todo-pane-title > .todo-counts + .todo-sort {
+      margin-inline-start: 0;
     }
 
     /* Expand both title-row pills (.todo-title-menu and .todo-sort) to a 44px vertical hit area
@@ -1182,10 +1201,55 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
     }
 
-    /* A grouped list's own mark after the profile's name sits beside it, not on the rings' axis. */
-    .todo-pane-sep + .todo-head-label,
-    .todo-pane-sep + .todo-dot {
+    /* A grouped list's own mark after the profile's name sits beside it, not on the rings' axis,
+       at a mark's size; its label sits close to its name, as on a tile's header on All. */
+    .todo-pane-whose > .todo-dot,
+    .todo-pane-own > .todo-dot {
+      align-self: center;
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
       margin-inline: 0 0.3333em;
+    }
+
+    .todo-pane-own > .todo-head-label {
+      align-self: center;
+    }
+
+    /* A grouped list's names (DESIGN A25): the profile's, then the list's, on one line. The list's
+       comes first in order, and the line runs backward and wraps, so where both do not fit the
+       profile's name, its separator and the dot wrap onto a second line, which is clipped, and
+       the list's label and name follow the avatar as a tile's header on All draws them; where the
+       list's alone does not fit, its name is cut with an ellipsis. Clipped to the first line's
+       height, which neither a name's line nor a mark exceeds. */
+    .todo-pane-fit {
+      display: flex;
+      flex: 0 1 auto;
+      flex-flow: row-reverse wrap;
+      justify-content: flex-end;
+      align-items: baseline;
+      column-gap: 0.3333em;
+      row-gap: 0;
+      min-inline-size: 0;
+      max-block-size: max(1.2em, var(--todo-mark));
+      overflow: hidden;
+      overflow: clip;
+    }
+
+    .todo-pane-own,
+    .todo-pane-whose {
+      display: flex;
+      align-items: baseline;
+      gap: 0.3333em;
+      min-inline-size: 0;
+    }
+
+    .todo-pane-own {
+      flex: 0 1 auto;
+      order: -1;
+    }
+
+    .todo-pane-whose {
+      flex: none;
     }
 
     .todo-pane-heading > .todo-dot,
@@ -1867,9 +1931,53 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       transition: color 200ms ease;
     }
 
-    /* Done reads in the completed ink, dimmed, never struck through. */
+    /* Done reads in the completed ink, dimmed, never struck through (decision A33): the title in
+       the done ink, its avatar and faces as a hidden chip's face, and its ring and check half its
+       owner's color, half the secondary gray, so it still says whose it was. The mix is taken on
+       the row, where its ring color is set, and paints the ring's border and check; the hover
+       disc keeps the owner's color, and the system's colors replace both (forced-colors, below). */
     .todo-completed .todo-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
+    }
+
+    .todo-completed {
+      --todo-done-ring: color-mix(
+        in srgb,
+        var(--calendar-card-todo-ring, var(--primary-color)) 50%,
+        var(--secondary-text-color)
+      );
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-completed {
+        --todo-done-ring: var(--calendar-card-todo-ring, var(--primary-color));
+      }
+    }
+
+    .todo-completed .todo-ring,
+    .todo-completed .todo-line-ring {
+      border-color: var(--todo-done-ring);
+    }
+
+    .todo-completed input.todo-ring::before,
+    .todo-completed .todo-ring.done::before,
+    .todo-completed .todo-line-ring.done::before {
+      background: var(--todo-done-ring);
+    }
+
+    .todo-completed .ccp-avatar,
+    .todo-completed .todo-face,
+    .todo-completed .todo-slot-stack,
+    .todo-completed .todo-faces-stack {
+      filter: grayscale(1);
+      opacity: 0.6;
+    }
+
+    /* A stack fades as one, so its faces don't show through each other. */
+    .todo-completed .todo-slot-stack > .ccp-avatar,
+    .todo-completed .todo-faces-stack > .todo-face {
+      filter: none;
+      opacity: 1;
     }
 
     .todo-busy {
@@ -1918,6 +2026,46 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-day + .todo-day {
       margin-block-start: 4px;
+    }
+
+    /* Completed, by date, as Reminders draws it (DESIGN A31): a section's heading larger than the
+       days under it, a rule above each section after the first and a thinner one above each day
+       after a section's first, none between a heading and its first day. A rule starts where the
+       headings do and runs to the pane's end. */
+    .todo-done-group > .todo-group-heading {
+      min-block-size: 0;
+      padding-block: 12px 4px;
+      font-size: 17px;
+    }
+
+    .todo-done-group > .todo-group-heading + .todo-day > .todo-day-heading {
+      padding-block-start: 0;
+    }
+
+    /* Borders, which forced colors draw in the text's color, as they would not a background. */
+    .todo-done-group + .todo-done-group::before,
+    .todo-done-group .todo-day + .todo-day::before {
+      content: '';
+      display: block;
+      margin-inline-start: var(--todo-edge);
+      border-block-start: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    }
+
+    .todo-done-group + .todo-done-group::before {
+      border-block-start-width: 2px;
+    }
+
+    .todo-done-group .todo-day + .todo-day::before {
+      margin-block-end: 4px;
+    }
+
+    /* "Wed Dec 9": the weekday bold, the date regular. */
+    .todo-day-weekday {
+      font-weight: 400;
+    }
+
+    .todo-weekday {
+      font-weight: 600;
     }
 
     .todo-group + .todo-group,
@@ -2673,9 +2821,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       cursor: pointer;
     }
 
-    /* A row's (i) is for a pointer that hovers, shown while the row is hovered or holds focus; it
-       keeps its room meanwhile, so nothing moves under the pointer. Without hover the row's press
-       is the way in, and the (i) is not drawn. */
+    /* A row's (i) is for a pointer that hovers. It shows while the row is hovered, holds focus, or
+       has its details open, and keeps its room otherwise, so nothing moves under the pointer.
+       Without hover the row's press is the way in, and the (i) is not drawn. */
     .todo-row > .todo-info {
       display: none;
       align-self: center;
@@ -2687,7 +2835,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         visibility: hidden;
       }
       .todo-row:hover > .todo-info,
-      .todo-row:focus-within > .todo-info {
+      .todo-row:focus-within > .todo-info,
+      .todo-row > .todo-info[aria-expanded='true'] {
         visibility: visible;
       }
     }
@@ -2723,17 +2872,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       outline-offset: 2px;
     }
 
-    /* On All's list cards the header keeps a column 36px wide empty after its count, where a +
-       once was; a list adds in its tile's add row (backlog item 848). A row's (i) takes that
-       column, and the faces before it end where the count ends (backlog item 846); with no count
-       the name takes the room. Every row of the view keeps the same column (DESIGN A30).
+    /* On All's list cards the count ends the header's line, as far from the tile's end as the
+       mark starts from its start (DESIGN A30): a list adds in its tile's add row, so no + stands
+       after it (backlog item 848). A row's (i) takes a column 36px wide at the row's end (backlog
+       item 846), and every row of the view keeps the same column (DESIGN A30).
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
        and fills the column, so the faces keep their place, a press beside them still lands, and a
        row opening for editing, whose (i) is drawn there, leaves its faces where they were. These
        name the view rather than ask whether a row has an (i) (:has), which every hover over a row
        would ask again: only the view's rows draw one. */
     .todo-card-head .todo-counts {
-      margin-inline-end: 36px;
+      margin-inline-end: calc(var(--todo-axis) - var(--todo-mark) / 2);
     }
 
     /* A tile's open add row draws its (i) in the same column, and whom the draft is for before it
@@ -4285,9 +4434,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       pointer-events: none;
     }
 
+    .day-table td.todo-cell > .todo-row::before,
+    .column-events > .todo-cell > .todo-row::before {
+      border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
     .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
     .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
       inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
+      border-start-start-radius: inherit;
+      border-end-start-radius: inherit;
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -4455,7 +4612,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .day-table td.todo-cell .todo-completed .todo-title,
     .month-day-table td.todo-cell .todo-completed .todo-title,
     .column-events > .todo-cell .todo-completed .todo-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
+    }
+
+    /* An open to-do on a past day is never dimmed as a past event is; its title takes the overdue
+       ink instead, as a wide month's line and Grid's pill do, with no mark (decision A33). */
+    .day-table td.todo-cell .todo-overdue .todo-title,
+    .month-day-table td.todo-cell .todo-overdue .todo-title,
+    .column-events > .todo-cell .todo-overdue .todo-title {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
     /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
@@ -4543,64 +4708,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-top: 0;
     }
 
-    /* An overdue to-do's time line (backlog item 553): the overdue mark where an event's clock is,
-       or before the time where it is beside the title, at the clock's size, and the time in the
-       overdue ink; the word is the row's name's and description's (calendar.ts, meta). */
-    .todo-cell .todo-row.todo-overdue .todo-meta,
-    .todo-cell .todo-row.todo-overdue .todo-meta .time {
-      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-    }
-
-    .todo-cell .todo-overdue-glyph {
-      flex: none;
-      inline-size: 1.15em;
-      block-size: 1.15em;
-      margin-inline-end: 0.25em;
-      vertical-align: -0.2em;
-      fill: currentColor;
-    }
-
-    .todo-cell .todo-meta .time .todo-overdue-glyph {
-      inline-size: var(--calendar-card-icon-size-time, 14px);
-      block-size: var(--calendar-card-icon-size-time, 14px);
-      margin-inline-end: 4px;
-      vertical-align: top;
-    }
-
-    /* Beside the title, the time's text gives the line its baseline, which the title's meets: the
-       mark has none, so as the first box it would lend its bottom edge and raise the time 3px. */
+    /* Beside the title, the time's text gives the line its baseline, which the title's meets. */
     .todo-cell.todo-time-beside .todo-meta .time-actual > span {
       align-self: baseline;
-    }
-
-    .todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph {
-      align-self: center;
-    }
-
-    /* The overdue mark alone, with no time to show (backlog item 569; calendar.ts › markOnly), is
-       laid out as a time beside the title wherever the time is: with no text its line had no
-       baseline, so beside the title the mark fell by its own height below the title's line, and
-       under it took a line of its own, either way a row twice as tall as it needs. A zero-width
-       space gives its empty time text the time font's baseline, on which the mark centers as it
-       does before a time, and the title takes all the row leaves it, so the mark stays at the end
-       of its first line and a long title wraps beside it rather than pushing the mark under it. */
-    .todo-cell.todo-mark-only .todo-meta .time-actual > span::before {
-      content: '\\200B';
-    }
-
-    .day-table td.todo-cell.todo-mark-only .todo-title,
-    .month-day-table td.todo-cell.todo-mark-only .todo-title,
-    .column-events > .todo-cell.todo-mark-only .todo-title {
-      flex: 1 1 0%;
-    }
-
-    /* A check-off's status, which a title with no room of its own would leave all of the line,
-       takes a line of its own under the title and the mark, as it follows a time line under the
-       title. The Day List keeps its row to one line (below), and its status beside the title. */
-    .day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
-    .day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
-    .column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status {
-      flex-basis: 100%;
     }
 
     /* time_position: title: the time without its clock at the end of the title's line, or of a
@@ -4728,7 +4838,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
       .todo-cell .todo-completed .todo-body::before {
         border: none;
-        background: var(--calendar-card-todo-ring, var(--primary-color));
+        background: var(--todo-done-ring, var(--calendar-card-todo-ring, var(--primary-color)));
         --todo-narrow-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='4'/%3E%3Cpath d='M7 12l3.5 3.5L17 9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
         -webkit-mask: var(--todo-narrow-check) center / contain no-repeat;
         mask: var(--todo-narrow-check) center / contain no-repeat;
@@ -5486,23 +5596,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       visibility: hidden;
     }
 
-    .todo-line-bang,
+    /* An overdue line says so in its title's ink alone, with no mark (decision A33). */
     .todo-line.todo-overdue .month-line-title,
     .todo-entry-line {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    .todo-line-bang,
-    .todo-line-clock {
-      flex: none;
-      inline-size: 0.85em;
-      block-size: 0.85em;
-      font-size: var(--calendar-card-font-size-event);
-      fill: currentColor;
-    }
-
     .todo-line.todo-completed .month-line-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
     }
 
     .todo-entry-line {
@@ -5846,7 +5947,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        item 601). */
     .todo-grid-pill.todo-completed,
     .todo-grid-marker.todo-completed {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
     }
 
     .todo-grid-entry {
@@ -6447,7 +6548,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
       .todo-ring::before,
       .todo-line-ring.done::before,
-      .todo-cell .todo-completed .todo-body::before {
+      .todo-cell .todo-completed .todo-body::before,
+      .todo-completed input.todo-ring::before,
+      .todo-completed .todo-ring.done::before,
+      .todo-completed .todo-line-ring.done::before {
         forced-color-adjust: none;
         background: Highlight;
       }

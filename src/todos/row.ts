@@ -27,6 +27,8 @@ import type { TodoPopoverSession } from '../interaction/popover-model';
 export interface RowOptions {
   /** A press on its checkbox. */
   readonly press: (ev: MouseEvent) => void;
+  /** Whether this row's info button has its details open. */
+  readonly infoOpen?: boolean;
   /**
    * A press on its details, beside the control pressed, with the click: its `detail` is 0 where
    * the keyboard or assistive technology pressed the focused control, not a pointer.
@@ -177,6 +179,7 @@ export function rowTemplate(
         class="todo-info"
         tabindex="-1"
         aria-label=${s.moreOptions}
+        aria-expanded=${options.infoOpen ? 'true' : nothing}
         aria-describedby=${described}
         title=${s.moreOptions}
         @click=${(ev: MouseEvent) =>

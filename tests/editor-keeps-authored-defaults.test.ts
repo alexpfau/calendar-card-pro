@@ -76,7 +76,12 @@ const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
  * calendar drew no avatar there, so it is told not to draw one.
  */
 const UPGRADED_PROFILES = [
-  { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+  // Its color is the card's accent, as every profile has one (DESIGN A22).
+  {
+    id: 'anna',
+    color: 'var(--primary-color, #03a9f4)',
+    calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+  },
 ];
 
 /**

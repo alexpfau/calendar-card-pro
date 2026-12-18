@@ -28,6 +28,7 @@
   "loading": "Loading calendar events...",
   "error": "Error: Calendar entity not found or improperly configured",
   "loadFailed": "Couldn't load:",
+  "stillLoading": "Still loading:",
   "newEvent": "New event",
   "eventTitle": "Title",
   "eventNotes": "Notes",

@@ -11,7 +11,7 @@
     {
       "id": "profile:ben_2",
       "name": "Ben",
-      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+      "color": "var(--purple-color)",
       "face": true,
       "sources": null,
       "state": "true"
@@ -26,7 +26,7 @@
     {
       "id": "todo.ben",
       "label": "Ben",
-      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
+      "color": "var(--purple-color)"
     },
     {
       "label": "Not assigned",
@@ -61,7 +61,7 @@
     {
       "id": "todo.ben",
       "name": "Ben",
-      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+      "color": "var(--purple-color)",
       "label": null,
       "avatar": null
     }

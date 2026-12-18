@@ -36,6 +36,7 @@
   "loading": "Egutegiko gertaerak kargatzen...",
   "error": "Errorea: ez da egutegi-entitatea aurkitu edo gaizki konfiguratuta dago",
   "loadFailed": "Ezin izan da kargatu:",
+  "stillLoading": "Oraindik kargatzen:",
   "newEvent": "Gertaera berria",
   "eventTitle": "Izenburua",
   "eventNotes": "Oharrak",

@@ -10,6 +10,8 @@
   "color.follow_ha.found": "Home Assistant's colour for {name}: {value}",
   "color.swatches": "Home Assistant colours",
   "color.custom.description": "Any colour the card can draw: #e91e63, a CSS name, or a theme variable",
+  "color.custom_swatch": "Choose a colour of your own",
+  "color.custom_swatch_named": "Your own colour, {color}",
   "color.invalid": "Not a colour the card can draw",
   "color.kept": "Kept until the text above is a colour",
   "color.theme.primary": "Home Assistant's primary colour",

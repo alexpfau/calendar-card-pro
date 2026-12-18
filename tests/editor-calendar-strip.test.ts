@@ -27,7 +27,15 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fakeHass, goEntry, keysOf, lastConfig, mountEditor } from './helpers/editor-host';
+import {
+  entryAction,
+  fakeHass,
+  goEntry,
+  keysOf,
+  lastConfig,
+  mountEditor,
+  openEntryMenu,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as Entities from '../src/rendering/editor/entities';
 import editorStyles from '../src/rendering/editor/styles';
@@ -131,7 +139,7 @@ async function press(editor: Editor, focus: string): Promise<void> {
 
 /**
  * Opens a strip and presses one of its actions: `profile:<id>` a profile row's on the landing,
- * `entry:<key>` the ⋮ of that entry's page, opened first.
+ * `entry:<key>` the ⋮ of that entry's row on its profile's page.
  *
  * @param editor - The editor
  * @param row - The strip's row
@@ -139,8 +147,8 @@ async function press(editor: Editor, focus: string): Promise<void> {
  */
 async function act(editor: Editor, row: string, action: string): Promise<void> {
   if (row.startsWith('entry:')) {
-    await goEntry(editor, Number(row.slice('entry:'.length)));
-    row = 'page';
+    await entryAction(editor, Number(row.slice('entry:'.length)), action);
+    return;
   }
   await press(editor, `more:${row}`);
   await press(editor, `strip:${row}:${action}`);
@@ -245,12 +253,13 @@ describe('rows of a calendar listed more than once', () => {
       { hass: fakeHass({ states: known('calendar.family', 'calendar.other') }) },
     );
 
-    // The two entries of one calendar need not be adjacent in the YAML; the page lists the
-    // profile's entries as written, each numbered among its calendar's.
+    // The two entries of one calendar need not be adjacent in the YAML; the page draws them
+    // together, as its handle moves them and every write keeps them, each numbered among its
+    // calendar's. Order across calendars is invisible to the card.
     expect(await rows(editor, 'home')).toEqual([
       'calendar.family, entry 1, All-day events / calendar.family · All-day events',
-      'calendar.other / calendar.other · All events',
       'calendar.family, entry 2, Events with a time / calendar.family · Events with a time',
+      'calendar.other / calendar.other · All events',
     ]);
   });
 });
@@ -341,29 +350,23 @@ describe("the calendar's own name on its row", () => {
 });
 
 describe('the strip', () => {
-  it('offers a calendar listed once every action, the moves first and Remove last', async () => {
+  it('offers a calendar’s row on its profile’s page its five actions, and no move or Remove', async () => {
     const editor = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
       profiles: [{ id: 'home', calendars: ['calendar.a', 'calendar.b'] }],
     });
     const [key] = keysOf(editor, 'entry');
-    await goEntry(editor, key);
-    await press(editor, 'more:page');
+    await openEntryMenu(editor, key);
 
     const strip = editor.shadowRoot!.querySelector('.strip')!;
+    // Its handle reorders it, and Remove is at the foot of its page (A34).
     expect(stripLabels(editor)).toEqual([
       'Split This Calendar',
-      'Move Up',
-      'Move Down',
-      'Move to Top',
-      'Duplicate',
+      'Show Twice Here',
+      'Move To…',
       'Copy Settings',
       'Paste Settings',
-      'Remove',
     ]);
-    // Remove is the one that takes something away: last, and in Home Assistant's
-    // destructive color. No confirmation; the line it leaves carries Undo.
-    expect(strip.lastElementChild!.classList.contains('destructive')).toBe(true);
     // Each action carries an icon of its own beside its label, hidden from assistive technology.
     const icons = [...strip.querySelectorAll('.strip-button')].map((each) =>
       each.querySelector(':scope > svg[aria-hidden="true"] path')?.getAttribute('d'),
@@ -372,21 +375,16 @@ describe('the strip', () => {
     expect(new Set(icons).size).toBe(icons.length);
   });
 
-  it('offers a profile every action of its own, the moves first and Remove last', async () => {
+  it('offers a profile its moves, Duplicate and Remove, Remove last', async () => {
     const editor = await mount(['calendar.a', 'calendar.b']);
     await press(editor, 'more:profile:a');
 
     const strip = editor.shadowRoot!.querySelector('.strip')!;
-    expect(stripLabels(editor)).toEqual([
-      'Move Up',
-      'Move Down',
-      'Move to Top',
-      'Duplicate',
-      'Copy Settings',
-      'Paste Settings',
-      'Move To…',
-      'Remove',
-    ]);
+    // No Move to Top, no clipboard of a profile's own, and no Move To…, which moves its calendars
+    // and lists rather than the profile (A34).
+    expect(stripLabels(editor)).toEqual(['Move Up', 'Move Down', 'Duplicate', 'Remove']);
+    // Remove is the one that takes something away: last, and in Home Assistant's
+    // destructive color. No confirmation; the line it leaves carries Undo.
     expect(strip.lastElementChild!.classList.contains('destructive')).toBe(true);
   });
 
@@ -409,7 +407,7 @@ describe('the strip', () => {
       ],
     });
 
-    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'duplicate');
+    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'twice');
 
     expect(stored(editor)).toEqual([
       {
@@ -432,7 +430,7 @@ describe('the strip', () => {
       },
     });
 
-    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'duplicate');
+    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'twice');
 
     expect(await rows(editor, 'family')).toEqual([
       'Family, entry 1, All-day events / calendar.family · All-day events',
@@ -447,7 +445,8 @@ describe('the strip', () => {
       { entity: 'calendar.family', event_type: 'timed' },
     ]);
 
-    await act(editor, `entry:${keysOf(editor, 'entry')[0]}`, 'remove');
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    await press(editor, 'entry-remove');
 
     // An entry of a calendar listed twice offers Remove This Entry, which takes it alone.
     expect(stored(editor)).toEqual([
@@ -499,21 +498,19 @@ describe('the strip', () => {
     ]);
   });
 
-  it('offers no move on the page of an entry of a calendar listed twice', async () => {
-    const editor = await mount([
-      { entity: 'calendar.family', event_type: 'all_day' },
-      { entity: 'calendar.family', event_type: 'timed' },
-    ]);
-    await goEntry(editor, keysOf(editor, 'entry')[1]);
-    await press(editor, 'more:page');
+  it('draws no ⋮ on a calendar’s page or a list’s: their actions are on the rows one level up', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'home', calendars: ['calendar.a'], todo_lists: ['todo.chores'] }],
+    });
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    expect(editor.shadowRoot!.querySelector('.entry-page')).not.toBeNull();
+    expect(editor.shadowRoot!.querySelector('.page .row-more, .page .strip')).toBeNull();
 
-    expect(stripLabels(editor)).toEqual([
-      'Split This Calendar',
-      'Duplicate',
-      'Copy Settings',
-      'Paste Settings',
-      'Remove This Entry',
-    ]);
+    await press(editor, 'back-top');
+    await press(editor, 'child:list:todo.chores');
+    expect(editor.shadowRoot!.querySelector('.todo-list-page')).not.toBeNull();
+    expect(editor.shadowRoot!.querySelector('.page .row-more, .page .strip')).toBeNull();
   });
 });
 

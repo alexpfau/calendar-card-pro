@@ -176,7 +176,13 @@ describe('a card the v5 editor saved', () => {
       compact_events_to_show: 4,
       title: 'Family',
       // The upgrade keeps titles as they drew: no avatar before them yet.
-      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] }],
+      profiles: [
+        {
+          id: 'anna',
+          color: 'var(--primary-color, #03a9f4)',
+          calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+        },
+      ],
     });
   });
 });

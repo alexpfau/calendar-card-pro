@@ -372,7 +372,7 @@ describe('the sidebar with several lists under one profile', () => {
     expect($(card, `[data-block-key="list:${BEN}"] .todo-source`)).toBeNull();
   });
 
-  it('leaves a profile’s "+N more" uncolored, as its header is', async () => {
+  it('colors a profile’s "+N more" and header name in its color (A22)', async () => {
     const card = await mount(FAMILY);
     await measure(card);
     for (const element of $$(card, '.todo-sb-scroll')) deliverWidth(element, 304, 150);
@@ -380,10 +380,10 @@ describe('the sidebar with several lists under one profile', () => {
     await settle([card]);
     const more = $(card, '[data-block-key="profile:anna"] > button.todo-sb-more')!;
     expect(text(more)).toMatch(/^\+\d+ more$/);
-    expect(more.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
-    expect(
-      $(card, '[data-block-key="profile:anna"] .todo-sb-head')!.getAttribute('style'),
-    ).toBeNull();
+    const ring = more.style.getPropertyValue('--calendar-card-todo-ring');
+    expect(ring).not.toBe('');
+    const name = $(card, '[data-block-key="profile:anna"] .todo-sb-head .todo-list-name')!;
+    expect(name.style.getPropertyValue('--calendar-card-todo-ring')).toBe(ring);
   });
 
   it("lets a label stand in for a list's name where the title would lose its room", async () => {
@@ -557,6 +557,70 @@ describe('the To-dos view with several lists under one profile', () => {
     expect($(card, '.todo-rail-fold')!.getAttribute('aria-expanded')).toBe('false');
     // Ben's one list stays a flat row.
     expect($(card, `.todo-rail > .todo-rail-row[data-at="list:${BEN}"]`)).not.toBeNull();
+  });
+
+  /** Opens a list's page from the rail. */
+  const openList = async (card: Card, id: string) => {
+    $(card, `.todo-rail-row[data-at="list:${id}"]`)!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([card]);
+  };
+
+  it('names a grouped list after Anna, her name first to go where both do not fit (DESIGN A25)', async () => {
+    const card = await mount({ ...FAMILY, view: 'todos' });
+    await openList(card, WORK);
+    const heading = $(card, '#todo-pane-title')!;
+    // Her avatar, then the names: hers with the separator, then the list's label and name.
+    expect(heading.querySelector(':scope > .ccp-avatar, :scope .todo-head-avatar')).not.toBeNull();
+    const fit = heading.querySelector('.todo-pane-fit')!;
+    expect([...fit.children].map((each) => each.className)).toEqual([
+      'todo-pane-whose',
+      'todo-pane-own',
+    ]);
+    expect(text(fit.querySelector('.todo-pane-whose .todo-pane-profile'))).toBe('Anna');
+    expect(fit.querySelector('.todo-pane-whose .todo-dot')).toBeNull();
+    expect(text(fit.querySelector('.todo-pane-own .todo-head-label'))).toBe('💼');
+    expect(text(fit.querySelector('.todo-pane-own .todo-pane-name'))).toBe('Work');
+    // A list with no label keeps its dot with her name, so the short line is a tile's header on
+    // All: the avatar, the label where one is, and the name.
+    await openList(card, ERRANDS);
+    const errands = $(card, '#todo-pane-title .todo-pane-fit')!;
+    expect(errands.querySelector('.todo-pane-whose .todo-dot')).not.toBeNull();
+    expect(errands.querySelector('.todo-pane-own .todo-head-label')).toBeNull();
+    // The list's part comes first along a line that runs backward and wraps, and only the first
+    // line is drawn, so her part is the one that goes, whole.
+    const all = declarations(todoStyles(css).cssText);
+    const value = (selector: string, property: string) =>
+      all.find((each) => each.selectors.includes(selector) && each.property === property)?.value;
+    expect(value('.todo-pane-fit', 'flex-flow')).toBe('row-reverse wrap');
+    expect(value('.todo-pane-fit', 'justify-content')).toBe('flex-end');
+    expect(value('.todo-pane-fit', 'max-block-size')).toBe('max(1.2em, var(--todo-mark))');
+    expect(value('.todo-pane-own', 'order')).toBe('-1');
+    expect(value('.todo-pane-whose', 'flex')).toBe('none');
+  });
+
+  it("puts a list's counts at its title row's end, before Sort by, as the sidebar does (DESIGN A30)", async () => {
+    const card = await mount({ ...FAMILY, view: 'todos' });
+    await openList(card, ERRANDS);
+    const counts = $(card, '.todo-pane-title > .todo-counts')!;
+    expect(text(counts.querySelector('.todo-badge'))).toBe('⊙ 1');
+    expect(text(counts.querySelector('.todo-count'))).toBe('2');
+    expect(counts.getAttribute('aria-hidden')).toBe('true');
+    expect(counts.nextElementSibling?.classList.contains('todo-sort')).toBe(true);
+    // None beside the name, which says them in words instead.
+    const heading = $(card, '#todo-pane-title')!;
+    expect(heading.querySelector('.todo-count')).toBeNull();
+    expect(text(heading.querySelector('.todo-visually-hidden'))).toBe(', 2 to-dos, 1 overdue');
+    // The same counts the rail's row draws.
+    const rail = $(card, `.todo-rail-row[data-at="list:${ERRANDS}"] .todo-counts`)!;
+    expect(text(counts)).toBe(text(rail));
+    card.remove();
+    // An empty list says its zero, as its rail row does.
+    const empty = await mount({ ...FAMILY, view: 'todos' }, []);
+    await openList(empty, WORK);
+    expect(text($(empty, '.todo-pane-title > .todo-counts'))).toBe('0');
+    expect(text($(empty, '#todo-pane-title .todo-visually-hidden'))).toBe(', 0 to-dos');
   });
 
   it("clamps notes on Anna's profile overview board to two lines, as All does", async () => {

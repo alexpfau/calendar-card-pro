@@ -976,18 +976,26 @@ describe('All’s rows under their header (backlog item 846)', () => {
         each.property === property &&
         (media ? each.at.includes(media) : each.at.length === 0),
     )?.value;
-  // The column the header keeps empty after its count, where its + once was (backlog item 848).
-  const column = () => value('.todo-card-head .todo-counts', 'margin-inline-end');
   const plus = '.todo-sb-head .todo-add-to';
   const info = '.todo-board-card .todo-row > .todo-info';
   const faces = '.todo-board-card .todo-row > .todo-faces-hold';
+  // The (i)'s column at a row's end, where the pointer draws it (backlog item 846).
+  const column = () => value(info, 'inline-size', '@media (hover: hover)');
   const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
 
-  it('puts a row’s (i) in the column the header keeps empty after its count', () => {
+  it('puts a row’s (i) in a column at its end, a tile’s add row’s too', () => {
     expect(px(column())).toBeGreaterThan(0);
-    expect(value(info, 'inline-size', '@media (hover: hover)')).toBe(column());
     // A tile's open add row draws its (i) there too (backlog item 848).
     expect(value('.todo-board-card .todo-add-row > .todo-add-info', 'inline-size')).toBe(column());
+  });
+
+  it('ends the header’s count as far from the tile’s end as its mark starts from its start (DESIGN A30)', () => {
+    // No + stands after the count any more, so it keeps no column for one.
+    const end = value('.todo-card-head .todo-counts', 'margin-inline-end');
+    expect(end).toBe('calc(var(--todo-axis) - var(--todo-mark) / 2)');
+    expect(value('.todo-route > .todo-head-label', 'margin-inline')?.startsWith(`${end} `)).toBe(
+      true,
+    );
   });
 
   it('draws the (i)’s hover on a circle the size of a list header’s +, not on its whole target', () => {
@@ -1033,7 +1041,7 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(value('.todo-faces-end', '--todo-face')).toBe(value('.todo-faces-due', '--todo-face'));
   });
 
-  it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
+  it('ends the faces at the (i)’s column, with the (i) drawn and without', () => {
     // With the (i) drawn the faces end at its column; without it their box fills that column.
     expect(value(faces, 'margin-inline-end')).toBe('0');
     expect(value(faces, 'padding-inline-end')).toBe(column());

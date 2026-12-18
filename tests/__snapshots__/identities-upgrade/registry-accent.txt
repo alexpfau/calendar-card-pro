@@ -37,7 +37,7 @@
       "entity": "calendar.leo",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
-      "avatar": "picture /api/image/person.leo.png",
+      "avatar": "picture /api/image/person.leo.png var(--primary-color, #03a9f4)",
       "lane": "profile:leo",
       "size": null,
       "scale": null

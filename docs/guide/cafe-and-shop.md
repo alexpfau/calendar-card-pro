@@ -104,7 +104,7 @@ icon, and Leo's the initial of his name. The shifts calendar has a profile of it
 café and the shop are profiles that each hold their list, with a color and an icon for an avatar.
 
 ::: tip Build It in the Editor
-In the visual editor, **Add** under **Calendars & Lists** makes each profile in one pass: its
+In the visual editor, **Add** under **Profiles** makes each profile in one pass: its
 name, its avatar and what it holds. Add Maya, Ben and Leo with nothing under them, linking Maya's
 Home Assistant person when the search offers it and choosing a coffee icon as Ben's avatar. Add
 the Café and the Shop each with its list, and the shifts calendar in a profile of its own. See
@@ -113,14 +113,14 @@ the Café and the Shop each with its list, and the shifts calendar in a profile 
 
 ## 🧭 What It Adds
 
-| Editor                                | YAML                                         | What it adds                                                                     |
-| ------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| Calendars & Lists › Maya, Ben and Leo | `profiles` with `name`, `person` or `avatar` | The staff, who hold no calendar or list but can be handed jobs                   |
-| Calendars & Lists › the Café and Shop | a profile's `color`, `avatar`                | The café and the shop, each with its own color, icon, lane and chip              |
-| Calendars & Lists › each list         | a profile's `todo_lists`                     | Each business's list under its profile, so its jobs can go to anyone on the card |
-| To-dos                                | nothing: it comes on with assigning          | Low, medium or high on any job, shown as one to three `!` before its title       |
-| A layout's page › Calendar Lanes      | `column: lanes: true`                        | A lane each for the shifts, the café and the shop across the week                |
-| Card & Header › Toolbar               | `show: true`, `legend: chips`, `reset`       | The chips, the filter button with **Only** in its menu, and Reset                |
+| Editor                           | YAML                                         | What it adds                                                                     |
+| -------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| Profiles › Maya, Ben and Leo     | `profiles` with `name`, `person` or `avatar` | The staff, who hold no calendar or list but can be handed jobs                   |
+| Profiles › the Café and Shop     | a profile's `color`, `avatar`                | The café and the shop, each with its own color, icon, lane and chip              |
+| Profiles › each list             | a profile's `todo_lists`                     | Each business's list under its profile, so its jobs can go to anyone on the card |
+| To-dos                           | nothing: it comes on with assigning          | Low, medium or high on any job, shown as one to three `!` before its title       |
+| A layout's page › Calendar Lanes | `column: lanes: true`                        | A lane each for the shifts, the café and the shop across the week                |
+| Card & Header › Toolbar          | `show: true`, `legend: chips`, `reset`       | The chips, the filter button with **Only** in its menu, and Reset                |
 
 - **Profiles with nothing under them.** Maya's chip shows her picture from Home Assistant, Ben's
   his coffee icon and Leo's his initial on a disc in his color. Their chips sit ahead of the

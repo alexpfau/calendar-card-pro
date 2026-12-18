@@ -41,7 +41,7 @@ profiles:
 
 - Lanes are drawn in list, column and grid view. Month view draws none, and with `lanes` off,
   which is the default, every layout draws the card as it always has.
-- A lane's order is the order of the profiles, on the editor's **Calendars & Lists**; a lane that
+- A lane's order is the order of the profiles, on the editor's **Profiles**; a lane that
   holds to-do lists and no calendar comes after the others.
 - Two profiles can share a lane, and a profile's to-do lists stand in its lane too; see
   [One Lane for Several Calendars](#one-lane-for-several-calendars) and

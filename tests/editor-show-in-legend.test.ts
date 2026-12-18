@@ -418,7 +418,7 @@ describe("the filter switch on a profile's page", () => {
       { show: true, legend: 'chips' },
     );
     const page = await editor.open('anna');
-    const rows = Array.from(page.querySelectorAll('[data-child^="entry:"] .cal-row')).map((row) => [
+    const rows = Array.from(page.querySelectorAll('.cal-row[data-child^="entry:"]')).map((row) => [
       row.querySelector('.cal-title')?.textContent?.trim(),
       row.querySelector('.cal-summary')?.textContent?.trim().split(' · ')[0],
     ]);

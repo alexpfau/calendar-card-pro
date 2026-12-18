@@ -16,6 +16,7 @@ import {
   goEntry,
   keysOf,
   mountEditor,
+  openEntryMenu,
   resultRows,
   searchFor,
 } from './helpers/editor-host';
@@ -128,13 +129,12 @@ describe('a row action is named by the words it shows, then whose it is', () => 
     const [, ben, family] = keysOf(editor, 'entry');
     const checked: string[] = [];
     for (const key of [ben, family]) {
-      await goEntry(editor, key);
-      if (editor.shadowRoot!.querySelector('.strip') === null) await press(editor, 'more:page');
+      await openEntryMenu(editor, key);
       checked.push(...checkStrip(editor));
     }
-    expect(checked).toContain('Move Up: Ben');
-    expect(checked).toContain('Move to Top: Ben');
-    expect(checked).toContain('Remove This Entry: Family, entry 1, All-day events');
+    expect(checked).toContain('Show Twice Here: Ben');
+    expect(checked).toContain('Move To…: Ben');
+    expect(checked).toContain('Move To…: Family, entry 1, All-day events');
   });
 
   it('in the strip of a profile’s row', async () => {
@@ -147,7 +147,7 @@ describe('a row action is named by the words it shows, then whose it is', () => 
     await press(editor, 'more:profile:ben');
     const checked = checkStrip(editor);
     expect(checked).toContain('Move Up: Ben');
-    expect(checked).toContain('Move to Top: Ben');
+    expect(checked).toContain('Duplicate Ben');
     expect(checked).toContain('Remove Ben');
   });
 

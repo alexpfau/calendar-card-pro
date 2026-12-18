@@ -86,15 +86,24 @@ describe('writing', () => {
     const more = root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!;
     more.click();
     await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:up"]')!.click();
     await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(lastConfig(editor)).toEqual({
       type: 'custom:calendar-card-pro',
       config_version: 7,
       // The upgrade keeps titles as they drew: no avatar before them yet.
+      // Each takes a color (DESIGN A22): the first the card's accent, the next the most distinct.
       profiles: [
-        { id: 'work', calendars: [{ entity: 'calendar.work', show_avatar: false }] },
-        { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+        {
+          id: 'work',
+          color: 'var(--red-color)',
+          calendars: [{ entity: 'calendar.work', show_avatar: false }],
+        },
+        {
+          id: 'anna',
+          color: 'var(--primary-color, #03a9f4)',
+          calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+        },
       ],
     });
     expect(rows(editor)).toEqual(['Work', 'Anna']);
@@ -112,7 +121,7 @@ describe('writing', () => {
     // One edit first, so the Undo lands on a state the editor wrote rather than the opening YAML,
     // which an Undo back to it sends as it was.
     await press('more:profile:work');
-    await press('strip:profile:work:top');
+    await press('strip:profile:work:up');
     // The strip stays open on the moved profile.
     await press('strip:profile:work:remove');
     const removed = lastConfig(editor);
@@ -127,7 +136,11 @@ describe('writing', () => {
     expect(JSON.stringify(restored)).not.toContain('_ownerId');
     expect(restored.profiles).toEqual([
       { id: 'work', color: 'red', calendars: [{ entity: 'calendar.work', show_avatar: false }] },
-      { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+      {
+        id: 'anna',
+        color: 'var(--primary-color, #03a9f4)',
+        calendars: [{ entity: 'calendar.anna', show_avatar: false }],
+      },
     ]);
   });
 
@@ -159,11 +172,12 @@ describe('writing', () => {
     await element.updateComplete;
     expect(lastConfig(editor)?.profiles).toEqual([
       { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
-      // Automatic: the card draws only its default accent, so the swatch farthest from it.
+      // Automatic: Anna draws the card's accent, so the swatch farthest from it, outside the lists'
+      // palette (DESIGN A22).
       {
         id: 'anna_work',
         name: 'Anna Work',
-        color: 'var(--pink-color)',
+        color: 'var(--red-color)',
         calendars: ['calendar.work'],
       },
     ]);
@@ -289,7 +303,7 @@ describe('writing', () => {
     const element = editor as unknown as { updateComplete: Promise<unknown> };
     root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!.click();
     await element.updateComplete;
-    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:up"]')!.click();
     await element.updateComplete;
     expect(lastConfig(editor)?.config_version).toBe(7);
     const undo = [...root(editor).querySelectorAll<HTMLButtonElement>('[data-focus^="history"]')]
@@ -410,22 +424,17 @@ describe('writing', () => {
       ],
     });
     const element = editor as unknown as {
-      _todoListKeys: number[];
-      _listStripActions(
-        row: string,
-        key: number,
-        ctx: unknown,
-      ): Array<{ id: string; disabled?: boolean }>;
       _moveTodoList(entity: string, to: number): void;
-      _ctx: unknown;
       updateComplete: Promise<unknown>;
     };
-    const up = (at: number) =>
-      element
-        ._listStripActions('page', element._todoListKeys[at], element._ctx)
-        .find((action) => action.id === 'up')?.disabled;
-    // Ben's first list is first among Ben's, whatever stands above it.
-    expect([up(0), up(1), up(2)]).toEqual([true, true, false]);
+    // Ben's page draws a handle for each of his lists, and none for Anna's.
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:ben"]')!.click();
+    await element.updateComplete;
+    expect(
+      [...root(editor).querySelectorAll('[data-focus^="handle:todo:"]')].map((handle) =>
+        handle.getAttribute('data-focus'),
+      ),
+    ).toEqual(['handle:todo:todo.b', 'handle:todo:todo.c']);
     element._moveTodoList('todo.c', 0);
     await element.updateComplete;
     expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[1].todo_lists).toEqual([
@@ -436,9 +445,9 @@ describe('writing', () => {
 });
 
 describe('a new profile’s Automatic color (DESIGN A21)', () => {
-  // Anna is teal; Ben writes no color, so his list draws the lists' palette, purple, which counts as
-  // a color on the card. The expected picks were worked out by hand in Oklab: farthest from the
-  // default accent, teal and purple is orange; without purple it would be pink.
+  // Anna is teal; Ben writes no color, so he and his list draw his Automatic one (DESIGN A22),
+  // pink, the farthest from the card's accent and teal. A new profile holding a calendar takes
+  // what the card would give it as Automatic: the card's accent, which no calendar's profile holds.
   const CARD = {
     type: 'custom:calendar-card-pro',
     config_version: 7,
@@ -460,7 +469,9 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     element._openAdd('add', ['calendar.work', 'todo.mia']);
     await element.updateComplete;
     const automatic = root(editor).querySelector('[data-add-dialog] [data-color-row="automatic"]')!;
-    expect(automatic.querySelector('.color-row-label')?.textContent).toBe('Automatic · Orange');
+    expect(automatic.querySelector('.color-row-label')?.textContent).toBe(
+      "Automatic · Home Assistant's primary color",
+    );
     expect(automatic.querySelector('input')?.checked).toBe(true);
     element._adding = { ...element._adding!, name: 'Mia' };
     await element.updateComplete;
@@ -470,10 +481,75 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--orange-color)',
+      color: 'var(--primary-color, #03a9f4)',
       calendars: ['calendar.work'],
       todo_lists: ['todo.mia'],
     });
+  });
+
+  it('shows the color Add wrote as Automatic on the new profile’s page', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await element.updateComplete;
+    element._confirmAdd();
+    await element.updateComplete;
+    const color = root(editor).querySelector(
+      '[data-page="profile:mia"] [data-focus="profile-color"]',
+    )!;
+    expect(
+      color.querySelector<HTMLInputElement>('[data-color-row="automatic"] input')!.checked,
+    ).toBe(true);
+    expect(color.querySelector('[data-swatch="custom"]')!.classList).toContain('add');
+  });
+
+  it('shows the colors the upgrade chose in order as Automatic on each page', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.a', 'calendar.b', 'calendar.c'],
+    });
+    for (const id of ['a', 'b', 'c']) {
+      root(editor).querySelector<HTMLButtonElement>(`[data-focus="profile-row:${id}"]`)!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      const automatic = root(editor).querySelector<HTMLInputElement>(
+        '[data-focus="profile-color"] [data-color-row="automatic"] input',
+      )!;
+      expect(automatic.checked, id).toBe(true);
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="back-top"]')!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    }
+  });
+
+  it('names the color Move & Copy gives a new profile as the card would read it after the move', async () => {
+    // The upgrade gives Anna the card's accent; once her one calendar moves, Mia holds it first.
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna', 'calendar.ben'],
+    });
+    const element = editor as unknown as {
+      _moveCopy?: unknown;
+      _applyMoveCopy(): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._moveCopy = {
+      opener: 'x',
+      step: 'review',
+      action: 'move',
+      picked: [{ kind: 'entry', key: 0 }],
+      target: ':new',
+      fresh: { name: 'Mia' },
+      copyTo: [],
+      query: '',
+      only: 'all',
+      acknowledged: false,
+    };
+    element._applyMoveCopy();
+    await element.updateComplete;
+    const mia = (lastConfig(editor)?.profiles as Array<Record<string, unknown>>).find(
+      (profile) => profile.id === 'mia',
+    );
+    expect(mia?.color).toBe('var(--primary-color, #03a9f4)');
   });
 
   it('writes a swatch picked in Add over Automatic', async () => {
@@ -517,18 +593,67 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--orange-color)',
+      color: 'var(--primary-color, #03a9f4)',
       calendars: ['calendar.anna'],
     });
   });
 
-  it('calls a profile’s unset color None on its page, where it means neutral', async () => {
+  it('names the color a profile’s unset color draws on its page: Automatic, never None (A22)', async () => {
     const editor = await mount(CARD);
-    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:ben"]')!.click();
-    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const open = async (id: string) => {
+      root(editor).querySelector<HTMLButtonElement>(`[data-focus="profile-row:${id}"]`)!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    };
+    await open('ben');
     const unset = root(editor).querySelector('[data-focus="profile-color"] [data-color-row]')!;
-    expect(unset.querySelector('.color-row-label')?.textContent).toBe('None');
-    expect(unset.querySelector('.color-dot.crossed')).not.toBeNull();
+    // A profile of lists alone without a color draws the swatch farthest from the card's.
+    expect(unset.querySelector('.color-row-label')?.textContent).toBe('Automatic · Pink');
+    expect(unset.querySelector('input')?.checked).toBe(true);
+    expect(unset.querySelector('.color-dot.crossed')).toBeNull();
+    expect(root(editor).textContent).not.toContain('None');
+  });
+
+  it('shows a hex a swatch draws as that swatch, and a color of its own as a swatch of its own (A28)', async () => {
+    const page = async (color: string) => {
+      const editor = await mount({
+        ...CARD,
+        profiles: [{ ...CARD.profiles[0], color }, CARD.profiles[1]],
+      });
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      return root(editor).querySelector('[data-focus="profile-color"]')!;
+    };
+    const pink = await page('#E91E63');
+    expect(
+      pink.querySelector<HTMLInputElement>('[data-swatch="var(--pink-color)"] input')!.checked,
+    ).toBe(true);
+    expect(pink.querySelector('[data-swatch="custom"]')!.classList).toContain('add');
+    const own = await page('#123456');
+    expect(
+      [...own.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
+        (each) => each.checked,
+      ),
+    ).toBe(false);
+    const swatch = own.querySelector<HTMLElement>('[data-swatch="custom"]')!;
+    expect(swatch.classList).not.toContain('add');
+    expect(swatch.getAttribute('style')).toBe('--dot: #123456');
+    const picker = swatch.querySelector<HTMLInputElement>('input[type="color"]')!;
+    expect(picker.value).toBe('#123456');
+  });
+
+  it('writes the color the browser’s picker gives from the swatch of its own (A28)', async () => {
+    const editor = await mount(CARD);
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const picker = root(editor).querySelector<HTMLInputElement>(
+      '[data-focus="profile-color"] [data-swatch="custom"] input[type="color"]',
+    )!;
+    picker.value = '#abcdef';
+    picker.dispatchEvent(new Event('change'));
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      '#abcdef',
+    );
   });
 });
 

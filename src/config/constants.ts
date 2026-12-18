@@ -195,6 +195,12 @@ export const TIMING = {
    */
   CALENDAR_REST_RESERVE: 5000,
 
+  /**
+   * How long a load waits before the line naming the calendars it waits for shows: the delay of
+   * `.calendar-waiting`'s animation, which reveals it (backlog item 837).
+   */
+  WAITING_NOTICE_DELAY: 2000,
+
   /** Shortest delay the refresh timer is armed with, so it can never spin. */
   REFRESH_MIN_DELAY: 1000,
 

@@ -145,11 +145,11 @@ async function press(editor: EditorElement, control: HTMLButtonElement): Promise
 
 /**
  * One button of an action strip, the strip opened from its ⋮ first where it is closed:
- * `profile:<id>` names a profile's row on the overview, and `page` an entry page's own ⋮.
+ * `profile:<id>` names a profile's row on the overview.
  *
  * @param editor - Editor element
  * @param row - The strip's row
- * @param id - The button: `up`, `down`, `top`, `duplicate`, `copy`, `paste` or `remove`
+ * @param id - The button: `up`, `down`, `duplicate` or `remove`
  * @returns The button
  */
 async function stripAction(
@@ -166,6 +166,18 @@ async function stripAction(
   }
   const found = find();
   if (found === null) throw new Error(`No ${id} on the strip of the row ${row}`);
+  return found;
+}
+
+/**
+ * The Remove at the foot of the open entry's page.
+ *
+ * @param editor - Editor element
+ * @returns The button
+ */
+function footRemove(editor: EditorElement): HTMLButtonElement {
+  const found = editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="entry-remove"]');
+  if (found === null) throw new Error('No Remove at the foot of the page');
   return found;
 }
 
@@ -235,7 +247,7 @@ describe('the entry in the middle', () => {
     const leoForm = formOf(editor, 'calendar:label', entry(2))!;
 
     await goEntry(editor, anna);
-    await press(editor, await stripAction(editor, 'page', 'remove'));
+    await press(editor, footRemove(editor));
 
     // Each page is drawn by its entry's key, and the harness holds the forms on it to that entry's
     // data: the first place's page is Ben's.
@@ -286,7 +298,7 @@ describe('the entry in the middle', () => {
 
     // Both changes arrive before the render the removal asks for, so nothing drawn since hands
     // either form a fresh listener: each finds its entry as the change arrives.
-    (await stripAction(editor, 'page', 'remove')).click();
+    footRemove(editor).click();
     emitChange(benForm, { 'calendar:name': 'Ben' });
     emitChange(leoForm, { 'calendar:name': 'Leo' });
     await editor.updateComplete;
@@ -394,7 +406,7 @@ describe('the calendar list', () => {
       profiles: [{ id: 'family', calendars: [ANNA, BEN, LEO] }],
       act: async (editor: EditorElement, keys: number[]) => {
         await goEntry(editor, keys[1]);
-        await press(editor, await stripAction(editor, 'page', 'remove'));
+        await press(editor, footRemove(editor));
       },
       from: [0, 2],
     },
@@ -410,15 +422,15 @@ describe('the calendar list', () => {
       from: [0, 3],
     },
     {
-      path: 'Move to Top on a profile’s row reorders profiles, each entry keeping its own key',
+      path: 'Move Up on a profile’s row reorders profiles, each entry keeping its own key',
       profiles: [
         { id: 'anna', calendars: [ANNA] },
         { id: 'ben', calendars: [BEN] },
         { id: 'leo', calendars: [LEO] },
       ],
       act: async (editor: EditorElement) =>
-        press(editor, await stripAction(editor, 'profile:leo', 'top')),
-      from: [2, 0, 1],
+        press(editor, await stripAction(editor, 'profile:leo', 'up')),
+      from: [0, 2, 1],
     },
     {
       path: 'Move Down on a profile with two entries moves both, each keeping its own key',
@@ -477,7 +489,7 @@ describe('the calendar list', () => {
     });
   });
 
-  it('keeps an entry’s page, its very forms, through a move made from it, and its edits its own', async () => {
+  it('keeps an entry’s page, its very forms, through a move of its calendar, and its edits its own', async () => {
     const { editor, reports } = await mount(family([ANNA, BEN, LEO]));
     const [anna, ben, leo] = keysOf(editor, 'entry');
     await openPageOf(editor, 'calendar:color', entry({ key: leo }));
@@ -488,7 +500,13 @@ describe('the calendar list', () => {
     const color = formOf(editor, 'calendar:color', entry({ key: leo }))!;
     expect(forms.length).toBeGreaterThan(5);
 
-    await press(editor, await stripAction(editor, 'page', 'top'));
+    // A move its page no longer offers (A34) but its profile's page, another tab or an undo can
+    // make while it is open.
+    (editor as unknown as { _moveCalendar(entity: string, to: number): void })._moveCalendar(
+      LEO,
+      0,
+    );
+    await editor.updateComplete;
 
     expect(keysOf(editor, 'entry')).toEqual([leo, anna, ben]);
     expect(lastConfig(editor)).toEqual({ config_version: VERSION, ...family([LEO, ANNA, BEN]) });
@@ -720,7 +738,7 @@ describe('a late change from an owner that has left', () => {
     const annaForm = formOf(editor, 'calendar:label', entry(0))!;
 
     await goEntry(editor, anna);
-    await press(editor, await stripAction(editor, 'page', 'remove'));
+    await press(editor, footRemove(editor));
     emitChange(annaForm, { 'calendar:label': 'Late' });
     await editor.updateComplete;
 

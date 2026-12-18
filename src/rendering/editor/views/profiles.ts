@@ -17,6 +17,7 @@ import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
+import { type CustomSwatch, customSwatch } from './color';
 import { icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
 import { renderPicture } from '../../picture';
@@ -157,45 +158,77 @@ export interface ChildRowModel {
   /** The line under its name: its entity id, and its key facts. */
   readonly summary: string;
   readonly private?: boolean;
+  /** Its drag handle, on the first row of its calendar or list; later entries keep its place. */
+  readonly handle?: TemplateResult;
+  readonly more: MoreButton;
+  /** Its strip, while open. */
+  readonly strip?: TemplateResult;
   readonly onOpen: () => void;
 }
 
+/** A calendar with its entries under the profile, or a list: what a handle moves as one. */
+export interface ChildGroupModel {
+  /** The calendar's or the list's entity id, which a pointer drag reports. */
+  readonly id: string;
+  readonly kind: 'calendar' | 'list';
+  /** Whether the keyboard grab holds it, which marks it. */
+  readonly grabbed?: boolean;
+  /** Its place in the keyboard grab's preview order, drawn by CSS `order`. */
+  readonly place?: number;
+  readonly rows: ReadonlyArray<ChildRowModel>;
+}
+
 /**
- * A profile's calendars and lists on its page, one row each: an icon for its kind, its name and
- * summary, and a chevron to its page.
+ * A profile's calendars, or its lists, on its page (A34): each calendar or list a group that its
+ * handle moves, by pointer, keyboard grab or Alt+Arrow, among the profile's others of its kind;
+ * each row an icon for its kind, its name and summary, a chevron to its page, and its ⋮.
  *
- * @param rows - The children, calendars first
- * @returns The rows
+ * @param groups - The calendars or the lists, in the order written
+ * @returns The list
  */
-export function childRows(rows: ReadonlyArray<ChildRowModel>): TemplateResult {
-  return html`<div class="people-sources-list profile-child-list">
+export function childList(groups: ReadonlyArray<ChildGroupModel>): TemplateResult {
+  return html`<div class="cal-list profile-child-list">
     ${repeat(
-      rows,
-      (row) => row.key,
-      (row) =>
-        html`<div class="people-source-row" data-child=${row.key}>
-          <div class="cal-row">
-            <button
-              type="button"
-              class="cal-body"
-              data-focus=${`child:${row.key}`}
-              @click=${row.onOpen}
-            >
-              ${icon(
-                row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-                'people-source-icon',
-              )}
-              <span class="cal-text">
-                <span class="cal-title"
-                  >${row.name}${
-                    row.tag ? html` <span class="tag">${row.tag}</span>` : nothing
-                  }${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
-                >
-                <span class="cal-summary">${row.summary}</span>
-              </span>
-              ${icon(mdiChevronRight, 'nav-chevron')}
-            </button>
-          </div>
+      groups,
+      (group) => group.id,
+      (group) =>
+        html`<div
+          class="cal-group${group.grabbed ? ' grabbed' : ''}"
+          style=${group.place === undefined ? nothing : `order: ${2 * group.place + 1}`}
+          data-reorder=${group.id}
+          data-move-calendar=${group.kind === 'calendar' ? group.id : nothing}
+          data-move-todo-list=${group.kind === 'list' ? group.id : nothing}
+        >
+          ${repeat(
+            group.rows,
+            (row) => row.key,
+            (row) =>
+              html`<div class="cal-row" data-child=${row.key}>
+                  ${row.handle ?? html`<span class="drag-spacer" aria-hidden="true"></span>`}
+                  <button
+                    type="button"
+                    class="cal-body"
+                    data-focus=${`child:${row.key}`}
+                    @click=${row.onOpen}
+                  >
+                    ${icon(
+                      row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
+                      'people-source-icon',
+                    )}
+                    <span class="cal-text">
+                      <span class="cal-title"
+                        >${row.name}${
+                          row.tag ? html` <span class="tag">${row.tag}</span>` : nothing
+                        }${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
+                      >
+                      <span class="cal-summary">${row.summary}</span>
+                    </span>
+                    ${icon(mdiChevronRight, 'nav-chevron')}
+                  </button>
+                  ${moreButton(row.more)}
+                </div>
+                ${row.strip ?? nothing}`,
+          )}
         </div>`,
     )}
   </div>`;
@@ -291,13 +324,14 @@ export interface Swatch {
 
 /**
  * A color as the color control's panel draws its choices: Automatic as a row, then Home
- * Assistant's swatches, each a radio named for its color.
+ * Assistant's swatches, each a radio named for its color, then a swatch of the user's own, which
+ * opens the browser's color picker and draws a color written in YAML that no swatch is.
  *
  * @param name - The radios' name, unique on the page
  * @param legend - The group's name: "Color"
  * @param automatic - Automatic's words, the color it stands for and whether it is chosen
  * @param swatches - Each color
- * @param kept - A line naming a color written in YAML that no swatch is, where one is
+ * @param custom - The swatch of a color of the user's own
  * @param onPick - A choice was made: its value, empty for Automatic
  * @returns The group
  */
@@ -306,7 +340,7 @@ export function swatchChoice(
   legend: string,
   automatic: { readonly label: string; readonly color?: string; readonly checked: boolean },
   swatches: ReadonlyArray<Swatch>,
-  kept: string | undefined,
+  custom: CustomSwatch,
   onPick: (value: string) => void,
 ): TemplateResult {
   return html`<fieldset class="color-panel people-color" data-focus=${name} tabindex="-1">
@@ -353,7 +387,7 @@ export function swatchChoice(
             <span class="color-tip" aria-hidden="true">${swatch.name}</span>
           </label>`,
       )}
+      ${customSwatch(custom, `${name}:custom`)}
     </div>
-    ${kept ? html`<p class="hint">${kept}</p>` : nothing}
   </fieldset>`;
 }

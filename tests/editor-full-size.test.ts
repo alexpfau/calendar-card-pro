@@ -590,7 +590,7 @@ describe('the preview on Full-Size Settings', () => {
     // The preview's card holds the lists and no calendar, so it draws its to-dos, as the full-size
     // card of a card without calendars does whatever its switcher leaves out.
     // Read as the card reads it: its profiles flattened into calendars and lists.
-    const flat = flattenProfiles(kept.config.profiles);
+    const flat = flattenProfiles(kept.config.profiles, kept.config.accent_color);
     const shown = {
       ...kept.config,
       entities: flat.entities,

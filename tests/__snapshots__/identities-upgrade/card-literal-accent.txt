@@ -19,7 +19,7 @@
       "entity": "calendar.leo",
       "accent": "#009ac7",
       "marks": [],
-      "avatar": "picture /api/image/person.leo.png",
+      "avatar": "picture /api/image/person.leo.png #009ac7",
       "lane": "profile:leo",
       "size": null,
       "scale": null
