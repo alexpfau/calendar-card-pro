@@ -1460,7 +1460,7 @@ describe('a press on a Grid pill or marker', () => {
     expect(pills(card)).toEqual(['3/1 1 overdue', '4/1 Pack the swim bag']);
   });
 
-  it('marks a passed time in place without adding an overdue entry or toolbar dot', async () => {
+  it('says a passed time in its name, with no clock, without adding an overdue entry or toolbar dot (A33)', async () => {
     vi.setSystemTime(new Date('2026-06-17T08:59:00Z'));
     unlayOut = layOutGrid();
     lists = {
@@ -1476,7 +1476,6 @@ describe('a press on a Grid pill or marker', () => {
       markers().map((marker) => [text(marker.querySelector('.todo-grid-title')), topOf(marker)]);
     const before = positions();
     expect(before.map(([title]) => title)).toEqual(['Feed the cat', 'Walk the dog']);
-    expect($(card, '.todo-line-clock')).toBeNull();
 
     vi.advanceTimersByTime(60_000);
     await play(card, 100);
@@ -1484,9 +1483,12 @@ describe('a press on a Grid pill or marker', () => {
     expect(positions()).toEqual(before);
     const [early, late] = markers();
     expect(early.getAttribute('aria-label')).toContain('9:00 has passed');
-    expect(early.querySelector('svg.todo-line-clock path')).not.toBeNull();
-    expect(early.classList.contains('todo-overdue')).toBe(false);
-    expect(late.querySelector('.todo-line-clock')).toBeNull();
+    expect(late.getAttribute('aria-label')).not.toContain('has passed');
+    // Its place on the hours says when; a status mark beside its ring would be a third circle.
+    for (const marker of [early, late]) {
+      expect(marker.querySelector('svg')).toBeNull();
+      expect(marker.classList.contains('todo-overdue')).toBe(false);
+    }
     expect(pills(card)).toEqual([]);
     expect($(card, '.todos-button.overdue')).toBeNull();
   });
@@ -1843,7 +1845,7 @@ describe('a Grid pill’s and marker’s box and picture (backlog item 601)', ()
       ),
     ).toEqual([]);
     expect(of('.todo-grid-marker.todo-completed')).toEqual([
-      'color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color))',
+      'color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink))',
     ]);
   });
 

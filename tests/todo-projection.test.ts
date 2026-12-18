@@ -972,13 +972,19 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(text(card.shadowRoot!.getElementById(about.split(' ')[1])!)).toContain('18:00');
   });
 
-  it('lays the overdue mark alone out beside the title, wherever the time goes (569)', async () => {
-    /** The classes that place a to-do's time line, of the cell of the to-do titled so. */
-    const placeOf = (card: Card, title: string) => {
-      const cell = detailsOf(card, title).closest('.todo-cell')!;
-      return ['todo-time-beside', 'todo-mark-only'].filter((name) => cell.classList.contains(name));
-    };
-    const alone = ['todo-time-beside', 'todo-mark-only'];
+  it('draws an overdue to-do with no mark, its time as any to-do’s, wherever the time goes (A33)', async () => {
+    /** The cell of the to-do titled so. */
+    const cellOf = (card: Card, title: string) => detailsOf(card, title).closest('.todo-cell')!;
+    /** What once marked an overdue to-do in a cell: its mark, and the layout it took alone. */
+    const marks = (cell: Element) => [
+      ...cell.querySelectorAll('svg.todo-overdue-glyph, svg.todo-line-bang, svg.todo-line-clock'),
+      ...(cell.classList.contains('todo-mark-only') ? [cell] : []),
+    ];
+    // Due on Tuesday the 16th at 9:00, so overdue with a time to show.
+    lists[CHORES] = [
+      ...lists[CHORES],
+      pushed('gate', 'Fix the gate latch', { due: '2026-06-16T09:00:00Z' }),
+    ];
     // In lanes, Chores in Ben's.
     const lanes = { lanes: true, todo_lists: [{ entity: CHORES, link_calendar: BEN }] };
     for (const [view, extra] of [
@@ -986,6 +992,8 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       ['column', {}],
       ['list', lanes],
       ['column', lanes],
+      ['list', { time_position: 'title' }],
+      ['list', { show_time: false }],
     ] as const) {
       // From Tuesday the 16th, which "Water the plants" was due on, with no time.
       const card = await mount(
@@ -1001,35 +1009,26 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       );
       expect(drewColumns(card)).toBe(view === 'column');
       expect($$(card, '.lane-cell .todo-cell').length > 0).toBe(extra === lanes);
-      expect(placeOf(card, 'Water the plants')).toEqual(alone);
-      // A time to show keeps its line under the title, and a to-do neither timed nor overdue has
-      // no line to place.
-      expect(placeOf(card, 'Feed the cat')).toEqual([]);
-      expect(placeOf(card, 'Take out the recycling')).toEqual([]);
-      expect(placeOf(card, 'Call the dentist')).toEqual([]);
+      const water = cellOf(card, 'Water the plants');
+      const gate = cellOf(card, 'Fix the gate latch');
+      // Overdue, which its title's ink and its name say (styles.ts, rowTemplate), and no mark.
+      for (const cell of [water, gate]) {
+        expect(cell.querySelector('.todo-row')!.classList.contains('todo-overdue')).toBe(true);
+        expect(marks(cell)).toEqual([]);
+      }
+      expect(water.querySelector('.todo-meta')).toBeNull();
+      // A time to show is written as any to-do's: after its clock under the title, alone beside it.
+      const time = gate.querySelector('.todo-meta');
+      if ('show_time' in extra) {
+        expect(time).toBeNull();
+      } else {
+        expect(text(time)).toBe('9:00');
+        expect(!!time!.querySelector('ha-icon[icon="mdi:clock-outline"]')).toBe(
+          !('time_position' in extra),
+        );
+      }
       card.remove();
     }
-    const hidden = await mount({
-      view: 'list',
-      start_date: '2026-06-16',
-      days_to_show: 3,
-      show_past_events: true,
-      show_time: false,
-    });
-    expect(placeOf(hidden, 'Water the plants')).toEqual(alone);
-    expect(placeOf(hidden, 'Feed the cat')).toEqual([]);
-    expect(placeOf(hidden, 'Empty the dishwasher')).toEqual([]);
-    hidden.remove();
-    // Where times sit beside the title, a time with the mark is not the mark alone.
-    const beside = await mount({
-      view: 'list',
-      start_date: '2026-06-16',
-      days_to_show: 3,
-      show_past_events: true,
-      time_position: 'title',
-    });
-    expect(placeOf(beside, 'Feed the cat')).toEqual(['todo-time-beside']);
-    expect(placeOf(beside, 'Water the plants')).toEqual(alone);
   });
 });
 
@@ -1087,22 +1086,33 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     ]);
   });
 
-  it('keeps the overdue mark alone on the title’s line in the Day Panel and the Day List (569)', async () => {
-    /** The classes that place the time line of a to-do's row, by its title. */
-    const placeOf = (root: ParentNode, title: string) =>
-      ['todo-time-beside', 'todo-mark-only'].filter((name) =>
-        cellOf(root, title).classList.contains(name),
-      );
-    const alone = ['todo-time-beside', 'todo-mark-only'];
+  it('draws an overdue to-do with no mark in the Day Panel and the Day List, nor a passed one (A33)', async () => {
+    /** What once marked an overdue to-do in a row: its mark, and the layout it took alone. */
+    const marks = (cell: Element) => [
+      ...cell.querySelectorAll('svg.todo-overdue-glyph, svg.todo-line-bang, svg.todo-line-clock'),
+      ...(cell.classList.contains('todo-mark-only') ? [cell] : []),
+    ];
     lists[CHORES] = [...BUSY, pushed('late', 'Feed the cat', { due: '2026-06-17T08:00:00Z' })];
     // The panel of Tuesday the 16th, which "Water the plants" was due on, with no time.
     const wide = await mount({ view: 'month' }, 1200);
     const tuesday = (await openPanelOn(wide, '2026-06-16')).shadowRoot!;
-    expect(placeOf(tuesday, 'Water the plants')).toEqual(alone);
+    const water = cellOf(tuesday, 'Water the plants');
+    expect(water.querySelector('.todo-row')!.classList.contains('todo-overdue')).toBe(true);
+    expect(marks(water)).toEqual([]);
+    expect(water.querySelector('.todo-meta')).toBeNull();
     wide.remove();
     document.body.replaceChildren();
-    // Today's Day List and the staged copy it fits from: the passed time stays beside the title,
-    // but hiding the time leaves no overdue mark behind.
+    // The Day List of Tuesday the 16th, picked under a narrow month, and the copy it fits from.
+    const past = await mount({ view: 'month', start_date: '2026-06-16' }, 375);
+    for (const list of ['.month-day-list', '.month-day-list-probe']) {
+      const row = cellOf($(past, list)!, 'Water the plants');
+      expect(row.querySelector('.todo-row')!.classList.contains('todo-overdue')).toBe(true);
+      expect(marks(row)).toEqual([]);
+      expect(row.querySelector('.todo-meta')).toBeNull();
+    }
+    past.remove();
+    document.body.replaceChildren();
+    // Today's Day List and the staged copy it fits from: the passed time stays beside the title.
     for (const [config, meta] of [
       [{}, '8:00 has passed.'],
       [{ show_time: false }, ''],
@@ -1111,9 +1121,9 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
       for (const list of ['.month-day-list', '.month-day-list-probe']) {
         const root = $(narrow, list)!;
         const feed = cellOf(root, 'Feed the cat');
-        expect(placeOf(root, 'Feed the cat')).toEqual(['todo-time-beside']);
+        expect(feed.classList.contains('todo-time-beside')).toBe(true);
         expect(text(feed.querySelector('.todo-meta'))).toBe(meta);
-        expect(placeOf(root, 'Take out the recycling')).not.toContain('todo-mark-only');
+        expect(marks(feed)).toEqual([]);
       }
       narrow.remove();
       document.body.replaceChildren();
@@ -2622,7 +2632,7 @@ describe('a wide month’s lines as a status changes', () => {
     expect(linesOn(card, '2026-06-18')).toEqual(['2 overdue@7']);
   });
 
-  it('adds a clock and its wording at 9:00 without moving the line or changing any count', async () => {
+  it('adds its wording at 9:00, and no clock, without moving the line or changing any count (A33)', async () => {
     vi.setSystemTime(new Date('2026-06-17T08:59:00Z'));
     const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17T09:00:00Z' }), WALK]);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
@@ -2632,9 +2642,9 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
     const line = lineOf(card, 'Feed the cat');
-    const clock = line.querySelector('.todo-line-ring + svg.todo-line-clock');
-    expect(clock?.getAttribute('aria-hidden')).toBe('true');
-    expect(clock?.querySelector('path')?.getAttribute('d')).toBeTruthy();
+    // Its time after its title says when; a status mark before it would be a third circle.
+    expect(line.querySelector('svg')).toBeNull();
+    expect(text(line.querySelector('.month-line-time'))).toBe('9:00');
     expect(line.getAttribute('aria-label')).toContain('9:00 has passed');
     expect(line.classList.contains('todo-overdue')).toBe(false);
     expect($(card, '.todos-button.overdue')).toBeNull();
@@ -4395,35 +4405,103 @@ describe('what the to-do stylesheet keeps', () => {
     return out;
   };
 
-  it('sets the overdue mark alone on the time’s baseline, beside a title that takes the rest (569)', () => {
+  it('marks an overdue to-do by its title’s ink alone, and a completed one as done, on every surface (A33)', () => {
     const all = rules();
-    const of = (selector: string) =>
+    const of = (selector: string, at = '') =>
       all
-        .filter((rule) => rule.selector === selector && rule.at === '')
+        .filter((rule) => rule.selector === selector && rule.at === at)
         .map((rule) => rule.declarations);
-    // With no time, the line had no baseline: beside the title the mark hung below the title's
-    // line, and under it took a line of its own. A zero-width space gives it the time font's.
-    expect(of('.todo-cell.todo-mark-only .todo-meta .time-actual > span::before')).toEqual([
-      ["content: '\\200B'"],
+    // No mark is drawn, so nothing styles one, and no row lays a mark out alone.
+    expect(
+      all.filter((rule) =>
+        /todo-overdue-glyph|todo-mark-only|todo-line-bang|todo-line-clock/.test(rule.selector),
+      ),
+    ).toEqual([]);
+    // An open to-do on a past day: its title in the overdue ink in every layout, its time not.
+    const overdueInk = ['color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink))'];
+    for (const title of [
+      '.day-table td.todo-cell .todo-overdue .todo-title',
+      '.month-day-table td.todo-cell .todo-overdue .todo-title',
+      '.column-events > .todo-cell .todo-overdue .todo-title',
+      '.todo-line.todo-overdue .month-line-title',
+      '.todo-grid-pill.todo-overdue .todo-grid-title',
+      '.todo-grid-marker.todo-overdue .todo-grid-title',
+    ]) {
+      expect(of(title)).toEqual([overdueInk]);
+    }
+    expect(
+      all.filter((rule) => /todo-cell.*todo-overdue.*(todo-meta|\.time)/.test(rule.selector)),
+    ).toEqual([]);
+    // A completed one's title in the done ink, the secondary ink at 60%, wherever it is drawn:
+    // the To-dos view and the sidebar (the first) as the calendar's days.
+    const doneInk = ['color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink))'];
+    for (const title of [
+      '.todo-completed .todo-title',
+      '.day-table td.todo-cell .todo-completed .todo-title',
+      '.todo-line.todo-completed .month-line-title',
+      '.todo-grid-pill.todo-completed',
+    ]) {
+      expect(of(title)).toEqual([doneInk]);
+    }
+    for (const surface of ['.todo-surface', '.todo-panel', '.todo-cal']) {
+      expect(of(surface).flat()).toContain(
+        '--todo-done-ink: color-mix(in srgb, var(--secondary-text-color) 60%, transparent)',
+      );
+      expect(of(surface, '@supports not (color: color-mix(in srgb, red, blue))').flat()).toContain(
+        '--todo-done-ink: var(--secondary-text-color)',
+      );
+    }
+    // Its ring and check half its owner's color, half gray, taken where the row sets its color;
+    // plain where the browser cannot mix, and the system's own colors in forced colors.
+    expect(of('.todo-completed')).toEqual([
+      [
+        '--todo-done-ring: color-mix( in srgb, var(--calendar-card-todo-ring, var(--primary-color)) 50%, var(--secondary-text-color) )',
+      ],
     ]);
-    // The title takes all the row leaves, so the mark ends its first line and never wraps.
-    const titles = [
-      '.day-table td.todo-cell.todo-mark-only .todo-title',
-      '.month-day-table td.todo-cell.todo-mark-only .todo-title',
-      '.column-events > .todo-cell.todo-mark-only .todo-title',
-    ];
-    expect(titles.map(of)).toEqual(titles.map(() => [['flex: 1 1 0%']]));
-    // A check-off's status then takes a line of its own, or it left the title none; not in the
-    // Day List, which keeps its row to one line.
-    const statuses = [
-      '.day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status',
-      '.day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status',
-      '.column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status',
-    ];
-    expect(statuses.map(of)).toEqual(statuses.map(() => [['flex-basis: 100%']]));
-    expect(all.filter((rule) => /month-day-list.*todo-line-status/.test(rule.selector))).toEqual(
-      [],
+    // A Columns row too narrow for its check draws the ring itself, in the same mix.
+    expect(
+      all
+        .filter(
+          (rule) =>
+            rule.selector === '.todo-cell .todo-completed .todo-body::before' &&
+            rule.at === '@container todo-cell (width < 140px)',
+        )
+        .flatMap((rule) => rule.declarations),
+    ).toContain(
+      'background: var(--todo-done-ring, var(--calendar-card-todo-ring, var(--primary-color)))',
     );
+    expect(of('.todo-completed', '@supports not (color: color-mix(in srgb, red, blue))')).toEqual([
+      ['--todo-done-ring: var(--calendar-card-todo-ring, var(--primary-color))'],
+    ]);
+    for (const ring of ['.todo-completed .todo-ring', '.todo-completed .todo-line-ring']) {
+      expect(of(ring)).toEqual([['border-color: var(--todo-done-ring)']]);
+    }
+    const checks = [
+      '.todo-completed input.todo-ring::before',
+      '.todo-completed .todo-ring.done::before',
+      '.todo-completed .todo-line-ring.done::before',
+    ];
+    for (const check of checks) {
+      expect(of(check)).toEqual([['background: var(--todo-done-ring)']]);
+      expect(of(check, '@media (forced-colors: active)')).toEqual([
+        ['forced-color-adjust: none', 'background: Highlight'],
+      ]);
+    }
+    // Its avatar and faces as a hidden chip's face; a stack fades as one.
+    for (const face of [
+      '.todo-completed .ccp-avatar',
+      '.todo-completed .todo-face',
+      '.todo-completed .todo-slot-stack',
+      '.todo-completed .todo-faces-stack',
+    ]) {
+      expect(of(face)).toEqual([['filter: grayscale(1)', 'opacity: 0.6']]);
+    }
+    for (const face of [
+      '.todo-completed .todo-slot-stack > .ccp-avatar',
+      '.todo-completed .todo-faces-stack > .todo-face',
+    ]) {
+      expect(of(face)).toEqual([['filter: none', 'opacity: 1']]);
+    }
   });
 
   it('backs a ring on a panel’s glass with the glass as it shows over the card (backlog item 513)', () => {
@@ -4967,7 +5045,7 @@ describe('what the to-do stylesheet keeps', () => {
         'color: var(--calendar-card-color-event, var(--primary-text-color))',
       ]);
       expect(of(`${cell} .todo-completed .todo-title`)).toEqual([
-        'color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color))',
+        'color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink))',
       ]);
       // The time line is the event's own time row, which the card's rules lay out: the box around
       // it is an event's .time-location, and nothing here sets the clock, its size, the text's line
@@ -5011,25 +5089,10 @@ describe('what the to-do stylesheet keeps', () => {
         of(`${cell} .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon)`),
       ).toEqual(['text-indent: calc(-1 * (1em + 4px))', 'padding-inline-start: calc(1em + 4px)']);
     }
-    // Overdue, the overdue mark at the clock's size where the clock is, and the time line in the
-    // overdue ink (backlog item 553).
-    expect(of('.todo-cell .todo-meta .time .todo-overdue-glyph')).toEqual([
-      'inline-size: var(--calendar-card-icon-size-time, 14px)',
-      'block-size: var(--calendar-card-icon-size-time, 14px)',
-      'margin-inline-end: 4px',
-      'vertical-align: top',
-    ]);
-    expect(of('.todo-cell .todo-row.todo-overdue .todo-meta .time')).toEqual([
-      'color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
-    ]);
-    // Beside the title the time's text sets the line's baseline, the title's, not the mark, which
-    // has none and would lend its bottom edge: measured 3px high in a browser without these.
+    // Beside the title the time's text sets the line's baseline, the title's.
     expect(of('.todo-cell.todo-time-beside .todo-meta .time-actual > span')).toEqual([
       'align-self: baseline',
     ]);
-    expect(of('.todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph')).toEqual(
-      ['align-self: center'],
-    );
     // The clips at the Day List's and the Day Panel's start open for the ring's target, which
     // has no gutter there, alike now both draw it on one axis, so nothing inside them moves.
     expect(
