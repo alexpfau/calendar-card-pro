@@ -2879,13 +2879,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* On All's list cards the count ends the header's line, as far from the tile's end as the
        mark starts from its start (DESIGN A30): a list adds in its tile's add row, so no + stands
-       after it (backlog item 848). A row's (i) takes a column 36px wide at the row's end (backlog
-       item 846), and every row of the view keeps the same column (DESIGN A30).
-       Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
-       and fills the column, so the faces keep their place, a press beside them still lands, and a
-       row opening for editing, whose (i) is drawn there, leaves its faces where they were. These
-       name the view rather than ask whether a row has an (i) (:has), which every hover over a row
-       would ask again: only the view's rows draw one. */
+       after it (backlog item 848). A row of the view keeps no column for its (i) (DESIGN A35): its
+       faces stand at its end, 8px in. The faces' own box, which opens the row, runs the row's
+       height and on to its edge, so a press beside them still lands. Where no hover draws the (i),
+       as on a touch screen, that is all; a row opening for editing draws its (i) after its faces.
+       These name the view rather than ask whether a row has an (i) (:has), which every hover over
+       a row would ask again: only the view's rows draw one. */
     .todo-card-head .todo-counts {
       margin-inline-end: calc(var(--todo-axis) - var(--todo-mark) / 2);
     }
@@ -2901,23 +2900,158 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-end: 0;
     }
 
-    .todo-board-card .todo-row > .todo-faces-hold,
     .todo-view-surface .todo-row > .todo-faces-hold {
       align-self: stretch;
       align-items: center;
       margin-inline-end: 0;
-      padding-inline-end: 36px;
+      padding-inline-end: 8px;
     }
 
+    /* A pointer that hovers but is not fine, forced colors (whose outline under the pointer a
+       fade would cut), or a browser without :dir() or :has(): the (i) keeps a column 36px wide
+       after the faces, as before A35. */
     @media (hover: hover) {
-      .todo-board-card .todo-row > .todo-info,
       .todo-view-surface .todo-row > .todo-info {
         inline-size: 36px;
       }
 
-      .todo-board-card .todo-row > .todo-faces-hold,
       .todo-view-surface .todo-row > .todo-faces-hold {
         padding-inline-end: 0;
+      }
+    }
+
+    /* A fine pointer that hovers (DESIGN A35): the row keeps no column for its (i). Hovered, its
+       faces slide 28px inward, to where the (i)'s column would have put them, and the (i) fades in
+       over the row's end; leaving, both go back. Only a transform and an opacity move, and only
+       their values: the faces carry a transform and the text a mask at rest too, so a hover lays
+       out nothing (taking either away at rest costs a layout per row hovered). None of this
+       reaches a touch screen, which never hovers.
+       The faces' box stays where it is and only the faces in it move, so a press where the
+       pointer came to rest on a face still opens the row; a pointer that came onto the faces from
+       outside the row holds the (i) out of reach until it moves (row.ts › holdInfo). The text's
+       end fades where the faces or the (i) come over it. A title or notes reading against the row
+       start that far in, so it is their tail, never their first word, that fades. */
+    @supports selector(:dir(ltr)) and selector(:has(*)) {
+      @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+        .todo-view-surface .todo-row > .todo-faces-hold {
+          padding-inline-end: 8px;
+        }
+
+        /* Hidden once faded out, so it is no control at rest to assistive technology either. */
+        .todo-view-surface .todo-row > .todo-info {
+          position: absolute;
+          inset-block: 0;
+          inset-inline-end: 0;
+          margin-block: auto;
+          visibility: hidden;
+          opacity: 0;
+          pointer-events: none;
+          transition:
+            opacity 160ms linear,
+            visibility 0s linear 160ms;
+        }
+
+        .todo-view-surface .todo-row > .todo-faces-hold > .todo-faces {
+          transform: translateX(0);
+          transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+        }
+
+        /* The body's end fades where the slid faces come over it, or on a row without faces the
+           (i)'s circle, with 4px to spare and over 12px more: slid, the faces start 24px before
+           the body's end, the circle 30px. The body, not its text, which is only as wide as its
+           words. At rest the mask's clear part lies beyond the body's end; hovered, it moves over
+           it. The body's own wash is the row's here (:has), so the mask never fades a wash. */
+        .todo-view-surface .todo-row {
+          --todo-fade-end: 40px;
+        }
+
+        .todo-view-surface .todo-row:not(.todo-faced) {
+          --todo-fade-end: 46px;
+        }
+
+        .todo-view-surface .todo-row > .todo-body {
+          --todo-fade: linear-gradient(
+            to left,
+            transparent calc(var(--todo-fade-end) - 12px),
+            #000 var(--todo-fade-end)
+          );
+          -webkit-mask: var(--todo-fade) no-repeat left top / calc(100% + var(--todo-fade-end)) 100%;
+          mask: var(--todo-fade) no-repeat left top / calc(100% + var(--todo-fade-end)) 100%;
+        }
+
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body {
+          --todo-fade: linear-gradient(
+            to right,
+            transparent calc(var(--todo-fade-end) - 12px),
+            #000 var(--todo-fade-end)
+          );
+          -webkit-mask-position: right top;
+          mask-position: right top;
+        }
+
+        .todo-view-surface .todo-row:hover > .todo-info,
+        .todo-view-surface .todo-row:focus-within > .todo-info {
+          visibility: visible;
+          opacity: 1;
+          pointer-events: auto;
+          transition-delay: 0s;
+        }
+
+        .todo-view-surface .todo-row[data-info-held] > .todo-info {
+          pointer-events: none;
+        }
+
+        .todo-view-surface .todo-row:hover > .todo-faces-hold > .todo-faces,
+        .todo-view-surface .todo-row:focus-within > .todo-faces-hold > .todo-faces {
+          transform: translateX(-28px);
+        }
+
+        .todo-view-surface .todo-row:dir(rtl):hover > .todo-faces-hold > .todo-faces,
+        .todo-view-surface .todo-row:dir(rtl):focus-within > .todo-faces-hold > .todo-faces {
+          transform: translateX(28px);
+        }
+
+        .todo-view-surface .todo-row:hover > .todo-body,
+        .todo-view-surface .todo-row:focus-within > .todo-body {
+          -webkit-mask-position: right top;
+          mask-position: right top;
+        }
+
+        .todo-view-surface .todo-row:dir(rtl):hover > .todo-body,
+        .todo-view-surface .todo-row:dir(rtl):focus-within > .todo-body {
+          -webkit-mask-position: left top;
+          mask-position: left top;
+        }
+
+        /* A title, notes or a source's name reading against the row starts where the fade
+           ends, the body's 8px end padding in, so its first word stays clear of it: an English
+           title in a Hebrew row starts at the row's end, where the faces come. */
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-title:dir(ltr),
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-notes:dir(ltr),
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text .todo-source-name:dir(ltr),
+        .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-title:dir(rtl),
+        .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-notes:dir(rtl),
+        .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text .todo-source-name:dir(rtl) {
+          padding-inline-start: calc(var(--todo-fade-end) - 8px);
+        }
+
+        /* The keyboard's focus shows the (i) without motion, and leaving it takes it away the
+           same way (row.ts › stillOnBlur). Asked of the row: asked of the view (:has()), it is
+           matched again across every row on every hover, which made a long list's style work
+           several times heavier on a slow processor. */
+        .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info,
+        .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces,
+        .todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-info,
+        .todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-faces-hold > .todo-faces {
+          transition: none;
+        }
+      }
+
+      @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: reduce) {
+        .todo-view-surface .todo-row > .todo-info,
+        .todo-view-surface .todo-row > .todo-faces-hold > .todo-faces {
+          transition: none;
+        }
       }
     }
 
