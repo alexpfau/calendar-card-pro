@@ -183,6 +183,35 @@ describe('the menu', () => {
     }
   });
 
+  it('lets Space pick or toggle immediately after type-ahead and resets type-ahead on arrow navigation', () => {
+    const now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const { choice, key, focused } = draw(
+        OPTIONS.map((o) => ({ ...o, selected: o.key === 'ben' })),
+        true,
+      );
+      choice().trigger.focus();
+      key('ArrowDown', choice().trigger);
+      key('a');
+      expect(focused()).toBe('anna');
+      // Space right after typing a letter must not be swallowed by type-ahead.
+      const space = key(' ');
+      expect(space.defaultPrevented).toBe(false);
+      // Typing again starts a fresh search, not "a b".
+      key('b');
+      expect(focused()).toBe('ben');
+      // Arrow navigation clears the type-ahead buffer too.
+      key('ArrowDown');
+      expect(focused()).toBe('bruno');
+      key('m');
+      expect(focused()).toBe('mia');
+      expect(key(' ').defaultPrevented).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('picks with a press, closes, and hands the key back', () => {
     const { choice, picked } = draw();
     choice().trigger.click();

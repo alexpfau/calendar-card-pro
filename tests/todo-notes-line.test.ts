@@ -30,6 +30,7 @@ import {
   notesToSend,
   notesWith,
   priorityWrite,
+  showsChange,
 } from '../src/todos/writes';
 
 const LINE = 'CCP-META/1: assignee=person.anna,person.ben; priority=high';
@@ -258,6 +259,30 @@ describe('a change of the notes', () => {
     });
     expect(editedNotes({ summary: 'Tap' }, 'Kitchen sink')).toEqual({ summary: 'Tap' });
   });
+
+  it('requires pick order when checking whether a snapshot shows an assignee change', () => {
+    const change = {
+      assignees: { from: ['person.anna', 'person.ben'], to: ['person.ben', 'person.anna'] },
+    };
+    expect(showsChange('CCP-META/1: assignee=person.anna,person.ben', change)).toBe(false);
+    expect(showsChange('CCP-META/1: assignee=person.ben,person.anna', change)).toBe(true);
+  });
+
+  it('keeps CRLF line endings on a single-line body across parse, edit, and compose', () => {
+    const crlf = 'Kitchen sink\r\nCCP-META/1: priority=high';
+    const parsed = parseNotes(crlf);
+    expect(composeNotes(parsed.body, parsed.line)).toBe(crlf);
+    expect(composeNotes(parsed.body, withPriority(parsed.line, 1))).toBe(
+      'Kitchen sink\r\nCCP-META/1: priority=low',
+    );
+    expect(
+      composeChange(crlf, {
+        assignees: { from: [], to: ['person.anna'] },
+      }),
+    ).toEqual({
+      description: 'Kitchen sink\r\nCCP-META/1: priority=high; assignee=person.anna',
+    });
+  });
 });
 
 describe('the one write contract for the notes line (DESIGN A3)', () => {
@@ -292,7 +317,7 @@ describe('the one write contract for the notes line (DESIGN A3)', () => {
     // A bare carriage return closing the notes is part of the line as written.
     const closed = 'Tap\r\nCCP-META/1: priority=low\r';
     expect(notesToSend(closed, {})).toBe(closed);
-    expect(notesToSend(closed, { body: 'Sink' })).toBe('Sink\nCCP-META/1: priority=low\r');
+    expect(notesToSend(closed, { body: 'Sink' })).toBe('Sink\r\nCCP-META/1: priority=low\r');
     // An edit that leaves it with nothing to say drops it.
     expect(notesToSend('Tap\nCCP-META/1: priority=low', { priority: null })).toBe('Tap');
   });

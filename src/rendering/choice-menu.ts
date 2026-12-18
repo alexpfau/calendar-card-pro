@@ -191,6 +191,7 @@ function menuKeys(ev: KeyboardEvent): void {
     ev.stopPropagation();
   };
   const go = (option: HTMLElement | undefined) => {
+    typed = { text: '', at: 0 };
     handled();
     focusOption(option);
   };
@@ -219,10 +220,13 @@ function menuKeys(ev: KeyboardEvent): void {
       break;
   }
   if (ev.key.length !== 1 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  // Space picks or toggles the focused option, even right after typing a letter.
+  if (ev.key === ' ') {
+    typed = { text: '', at: 0 };
+    return;
+  }
   const now = Date.now();
   const text = (now - typed.at > TYPE_AHEAD_MS ? '' : typed.text) + ev.key.toLocaleLowerCase();
-  // A space with nothing typed before it picks, as it does on any button.
-  if (text === ' ') return;
   typed = { text, at: now };
   handled();
   focusOption(typedOption(options, at, text));
