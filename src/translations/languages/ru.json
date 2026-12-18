@@ -42,6 +42,8 @@
   "addEvent": "Добавить событие",
   "movedTo": "Перенесено на {time}",
   "undo": "Отменить",
+  "notAddedTo": "Не добавлено – {calendars}: {reason}",
+  "notConfirmedIn": "Ещё не подтверждено: {calendars}",
   "filterTotal": "Фильтр календарей, календарей: {count}",
   "showAll": "Показать все",
   "hideAll": "Скрыть все",

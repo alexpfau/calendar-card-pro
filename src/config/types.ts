@@ -2114,6 +2114,12 @@ export type SourceEvent = Pick<
 export interface MergedCalendar {
   entityId: string;
   config?: EntityConfig;
+  /**
+   * This calendar's own copy of the event, the first it contributed, as processing left it: a
+   * merged row's details open it on its own, to change or delete as its calendar allows (backlog
+   * item 861). Unset on a location `MergedLocation` lists.
+   */
+  copy?: CalendarEventData;
 }
 
 /**
@@ -2538,6 +2544,19 @@ export interface Translations {
   movedTo: string;
   /** The notification's button that moves the event back where it was. */
   undo: string;
+  /**
+   * The add form's word when a new event went to some of its calendars and not others (backlog
+   * item 861), with `{calendars}` where the calendars it was not added to go, joined as a list
+   * ("Ben and Mia"), and `{reason}` where Home Assistant's own words go. A language whose
+   * preposition would have to agree with the names writes a form that takes any, as Polish does
+   * with "Nie dodano – {calendars}: {reason}".
+   */
+  notAddedTo: string;
+  /**
+   * The add form's word for the calendars a new event on several went to without an answer, as
+   * the connection dropped (backlog item 861), with `{calendars}` where they go, joined as a list.
+   */
+  notConfirmedIn: string;
   allDay: string;
   multiDay: string;
   /**

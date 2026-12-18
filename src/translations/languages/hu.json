@@ -34,6 +34,8 @@
   "addEvent": "Esemény hozzáadása",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",
+  "notAddedTo": "Nem sikerült hozzáadni – {calendars}: {reason}",
+  "notConfirmedIn": "Még nincs megerősítve: {calendars}",
   "filterTotal": "Naptárszűrő, {count} naptár",
   "showAll": "Összes megjelenítése",
   "hideAll": "Összes elrejtése",
