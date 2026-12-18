@@ -261,7 +261,8 @@ arrives, takes the renderer's own path, untouched.
   every card's and keeps the to-do stylesheet once a card with lists has attached it, which a card
   whose days take to-dos does for every panel it opens (`DayPanelSource.axis`). The Day Panel's
   styles are Month's whichever layout opened it.
-  An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
+  An overdue row draws no mark: its title takes the overdue ink (`styles.ts`) and its time line is
+  any row's (`meta`), as Month's lines and Grid's pills draw it (decision A33); today's
   count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
   button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
 - **Month.** After laying out events, `monthWeeks` may free the first timed track for an earlier

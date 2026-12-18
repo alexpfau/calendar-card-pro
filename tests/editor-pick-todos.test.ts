@@ -453,14 +453,17 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-group[data-group^="fold:"] ⊃ svg.todo-icon.todo-chevron',
         // A to-do's line on a wide month: its list.
         '.todo-line[data-key] ⊃ span.todo-line-ring',
-        '.todo-line[data-key] ⊃ svg.todo-line-bang',
         '.todo-month-mark ⊃ span.todo-mark-overdue-n',
         '.todo-month-mark ⊃ span.todo-mark-room-day',
         '.todo-month-mark ⊃ svg.todo-entry-glyph',
+        // A list's counts at its title row's end, and what its heading says of them (DESIGN A30).
+        '.todo-pane-title ⊃ span.todo-badge',
         '.todo-pane-title ⊃ span.todo-count',
+        '.todo-pane-title ⊃ span.todo-count-sep',
         '.todo-pane-title ⊃ span.todo-dot',
         '.todo-pane-title ⊃ span.todo-pane-name',
         '.todo-pane-title ⊃ span.todo-pane-name.todo-list-heading',
+        '.todo-pane-title ⊃ span.todo-visually-hidden',
         '.todo-rail ⊃ h3.todo-rail-heading',
         '.todo-rail-row[data-at^="list:"] ⊃ span.todo-badge',
         '.todo-rail-row[data-at^="list:"] ⊃ span.todo-count',

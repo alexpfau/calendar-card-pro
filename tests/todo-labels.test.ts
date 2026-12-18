@@ -686,10 +686,9 @@ describe('a labeled list’s to-dos on calendar days', () => {
     expect(parts($(line('Pick up the parcel'), '.month-line-label'))).toEqual([
       `img:${ANNA_PICTURE}`,
     ]);
-    // After the overdue mark, before the title.
+    // After the ring, before the title, with no overdue mark between (A33).
     expect([...line('Return the library books').children].map((child) => child.className)).toEqual([
       'todo-line-ring',
-      'todo-line-bang',
       'month-line-label',
       'month-line-title',
     ]);

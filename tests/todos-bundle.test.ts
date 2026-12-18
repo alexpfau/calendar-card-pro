@@ -192,8 +192,13 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A merged duplicate carries each calendar's own copy, which its details open, and the card's
   // strings gain the add form's words for a new event on several calendars (backlog item 861).
   68: ['91122388d3555bda'],
+  // v7.2 takes v7.1's Wide Month track for the to-do leaves (kit 101, backlog item 830) beside its
+  // own contract at 68.
+  69: ['0259525539dcf5ea'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
+  // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
+  101: ['b7b0c1772895e098'],
 };
 
 describe('the kit version', () => {

@@ -138,7 +138,28 @@
  * Aligning List lanes' countdown with Columns (backlog item 841) changes only the card's
  * stylesheet fingerprint; these fixtures leave `show_countdown` off.
  *
+ * The line naming the calendars a first load still waits for (backlog item 837), and List lanes'
+ * lines starting a pixel up under the band's rule, change only the card's stylesheet fingerprint.
+ * The line is drawn hidden and empty while a load is out, which no record holds, and these
+ * fixtures' calendars answer long before the animation that would reveal it; it arms no timer and
+ * reads nothing of `hass` until then. A card whose calendar answered beside one that failed now
+ * draws its days beside the notice; no fixture here has a failing calendar.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ *
+ * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
+ * calendar.ben]` and no color, so Anna, the first profile without one, takes the card's accent and
+ * draws byte for byte as before, and Ben takes the swatch most distinct from it outside the lists'
+ * palette, red: his events' accent bars, banners, month lines and marks, and his filter row, chip
+ * and menu row, move from the card's accent to `var(--red-color)`, and the faces drawn neutral take
+ * their profile's color. Storage keys move with the configuration, whose upgrade now writes both
+ * colors. The editor records show the same upgrade: the profile page's Color reads "Automatic ·
+ * Home Assistant's primary color" where it read "None", its hint no longer says a profile without
+ * a color stays neutral, a swatch of one's own follows Home
+ * Assistant's, Own Color reads "Same as Anna", and the editor's sheet fingerprint changes with that
+ * swatch's rules. Ben's `#64b5f6` draws there as a swatch of its own, checked, where a line said it
+ * was kept from YAML, and the editor reads each calendar's name and Home Assistant's color names
+ * once more, for those words.
  */
 
 import { readFileSync } from 'node:fs';
@@ -985,11 +1006,8 @@ const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, st
   [
     ['opacity', 'null', undefined],
     ['height', '760px', undefined],
-    [
-      'background-color',
-      undefined,
-      'color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent)',
-    ],
+    // Ben's bar, in his Automatic color, the card's second profile's (DESIGN A22).
+    ['background-color', undefined, 'color-mix(in srgb, var(--red-color) 20%, transparent)'],
   ];
 
 const OBSERVER_LINE =

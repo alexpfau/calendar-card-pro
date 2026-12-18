@@ -268,9 +268,9 @@ describe('Stored Settings, its groups', () => {
       ],
       'audit:kept': ['grid_options', 'card_mod'],
     });
-    // Calendars sit under Calendars & Lists, each titled as its row (backlog item 821).
+    // Calendars sit under Profiles, each titled as its row (backlog item 821).
     const calendars = $(editor, '[data-heading="audit:calendars"]')!;
-    expect(text(calendars.querySelector('h3'))).toBe('Calendars & Lists');
+    expect(text(calendars.querySelector('h3'))).toBe('Profiles');
     expect([...calendars.querySelectorAll('h4')].map((title) => text(title))).toEqual([
       'calendar.anna',
       'calendar.bin_day',
@@ -278,14 +278,7 @@ describe('Stored Settings, its groups', () => {
     // Group titles in that order, and no counts anywhere: the scope chips have none to match.
     expect(
       [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
-    ).toEqual([
-      'Whole Card',
-      'Layout Defaults',
-      'List',
-      'Grid',
-      'Calendars & Lists',
-      'Kept as Written',
-    ]);
+    ).toEqual(['Whole Card', 'Layout Defaults', 'List', 'Grid', 'Profiles', 'Kept as Written']);
     expect(editor.shadowRoot!.querySelector('.audit-count')).toBeNull();
     expect(text($(editor, '.audit'))).not.toMatch(/Set: \d/);
   });
@@ -309,11 +302,11 @@ describe('Stored Settings, its groups', () => {
       ],
     });
     const lists = $(editor, '[data-heading="audit:calendars"]')!;
-    expect(text(lists.querySelector('h3'))).toBe('Calendars & Lists');
+    expect(text(lists.querySelector('h3'))).toBe('Profiles');
     expect([...lists.querySelectorAll('h4')].map((title) => text(title))).toEqual(['Chores']);
     expect(
       [...editor.shadowRoot!.querySelectorAll('.audit h3')].map((title) => text(title)),
-    ).toEqual(['Whole Card', 'Calendars & Lists']);
+    ).toEqual(['Whole Card', 'Profiles']);
     // Its own lines are worded as its page words them, each one stop; one it does not know is
     // read-only, as a calendar's is.
     expect(all['profiles[1].todo_lists[0].name'].value).toBe('Chores');

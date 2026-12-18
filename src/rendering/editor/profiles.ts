@@ -28,7 +28,14 @@
  */
 
 import { type MigrationReceipt, migrate } from '../../config/migrate';
-import { PROFILE_ID, objectIdOf, profileIds, readProfiles, slugId } from '../../config/profiles';
+import {
+  PROFILE_ID,
+  objectIdOf,
+  profileColors,
+  profileIds,
+  readProfiles,
+  slugId,
+} from '../../config/profiles';
 import type * as Types from '../../config/types';
 
 /** The key a working entry or list names its profile by. Never written to the YAML. */
@@ -439,6 +446,66 @@ export function profileOf(config: Raw, id: string): Types.Profile | undefined {
 }
 
 /**
+ * A profile's color as the card reads it: as written, else its Automatic one (DESIGN A22).
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @returns The color, or undefined where the profile is gone
+ */
+export function colorOf(config: Raw, id: string): string | undefined {
+  return profileColors(
+    readProfiles(toNested(config).profiles),
+    config.accent_color,
+    config.duplicate_accent_color,
+  ).get(id);
+}
+
+/**
+ * The color a profile takes from Automatic (DESIGN A22): the one the card gives it where it writes
+ * none, read with its own color taken away.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @param later - Take every later profile's color away too, as the upgrade chose them: in order,
+ *   each before the next was written
+ * @returns The color, or undefined where the profile is gone
+ */
+export function automaticColorOf(config: Raw, id: string, later = false): string | undefined {
+  const nested = toNested(config);
+  const heads = Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [];
+  const at = heads.findIndex((head) => isBlock(head) && head.id === id);
+  const without = heads.map((head, index) => {
+    if (!isBlock(head) || !(index === at || (later && at >= 0 && index > at))) return head;
+    const rest = { ...head };
+    delete rest.color;
+    return rest;
+  });
+  return profileColors(
+    readProfiles(without),
+    config.accent_color,
+    config.duplicate_accent_color,
+  ).get(id);
+}
+
+/**
+ * Whether a profile's color is what Automatic would give it, so a choice of colors made for the
+ * whole card, such as a Quick Setup story's, may replace it: written by the upgrade or by Add, or
+ * not written at all.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @returns True where its color is its Automatic one
+ */
+export function hasAutomaticColor(config: Raw, id: string): boolean {
+  const written = text(headOf(config, id).color);
+  return (
+    written === undefined ||
+    written === automaticColorOf(config, id) ||
+    written === automaticColorOf(config, id, true)
+  );
+}
+
+/**
  * A profile's own keys as the working form holds them.
  *
  * @param config - The working form
@@ -824,21 +891,6 @@ export function moveEntry(tree: Tree, index: number, id: string): Tree {
     keys: [...keys, tree.keys[index]],
   });
 }
-
-/**
- * A profile's shared settings, as Copy Settings carries them from one profile to another: its
- * color, avatar and its size, lane, chip switches and Who Sees It; never its id, name, person or
- * children.
- */
-export const SHARED_HEAD_KEYS: ReadonlyArray<string> = [
-  'color',
-  'avatar',
-  'avatar_size',
-  'lane',
-  'show_in_legend',
-  'hidden_by_default',
-  'visibility',
-];
 
 /**
  * The tree with a copy of a profile after it: its own keys under a new id and the next free

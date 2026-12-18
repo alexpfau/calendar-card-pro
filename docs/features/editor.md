@@ -23,7 +23,7 @@ calendars and lists, the settings the whole card shares, and its layouts, each l
 | **Quick Setup**                | On a fresh card, a banner offering [Quick Setup](#quick-setup), which takes focus as the editor opens                                                                            |
 | **Search**, **Undo**, **Redo** | [Search](#search) every setting; [Undo and Redo](#undo-redo) the last change                                                                                                     |
 | **⋯ Editor Preferences**       | Show YAML Option Names, at the end of the search row                                                                                                                             |
-| **Calendars & Lists**          | The card's [profiles](#profiles), a row each with its calendars and lists, and Add, Move & Copy and All Calendars & Lists                                                        |
+| **Profiles**                   | The card's [profiles](#profiles), a row each with its calendars and lists, then Add and All Calendars & Lists                                                                    |
 | **Whole Card**                 | The pages whose settings are the same in every layout, a row each saying in one line what the page holds                                                                         |
 | **Layouts**                    | List, Columns, Grid and Month, a row each with its picture, then Layout Defaults; see [Options for the Selected View](#options-for-the-selected-view)                            |
 | **Full Size**                  | **Full-Size Settings**, what the card opens with full size; see [Full-Size Settings](#full-size-settings)                                                                        |
@@ -274,7 +274,7 @@ list:
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
   color-coded calendars with current or upcoming events. If none report an event in that
   window, the picker suggests one available calendar. Use **Change Calendar** or **Change
-  Calendars** under **Calendars & Lists** to make your own choices, or **Start From an Example**
+  Calendars** under **Profiles** to make your own choices, or **Start From an Example**
   to start without the suggested calendars.
   Saving without editing may leave `_ccp_picker_calendar` in the YAML. It records which
   calendars the picker suggested. Removing it does not change the card, but Quick Setup
@@ -619,28 +619,25 @@ and Month's three in
 
 ## 👥 Profiles
 
-The overview's **Calendars & Lists** block holds everything the card shows, as
+The overview's **Profiles** block holds everything the card shows, as
 [profiles](/features/people): a person, a place or anything else that holds calendars and to-do
 lists, with one color, avatar, chip, lane and Who Sees It for all of them. Each profile is a row, in
 the card's order, which is also the order of its chips, its lanes and Assigned To.
 
-A row shows the profile's drag handle, its avatar and its name, and on a second line each calendar
-and list it holds, after the icon of its kind, with a lock after a private calendar, or **No
-calendars or lists**. Pressing the row opens [the profile's page](#a-profiles-page). **Add** and
-**Move & Copy** head the block, and **All Calendars & Lists** follows the rows. On a card with
-nothing yet, the block says **Nothing on This Card Yet** and **Add a calendar or to-do list to
-start.**
+A row shows the profile's drag handle, its avatar and its name in bold, and on a second line each
+calendar and list it holds, after the icon of its kind, with a lock after a private calendar, or
+**No calendars or lists**. Pressing the row opens [the profile's page](#a-profiles-page). **Add**
+sits at the end of the block's header, and **All Calendars & Lists** follows the rows, where
+[Move & Copy](#move-copy) is. On a card with nothing yet, the block says **Nothing on This Card
+Yet** and **Add a calendar or to-do list to start.**
 
 A row's ⋮ opens its actions:
 
-| Action                                      | What it does                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Move Up**, **Move Down**, **Move to Top** | Moves the profile with its calendars and lists, so its chip, its lane and its place in Assigned To move too                           |
-| **Duplicate**                               | Adds a copy after it under the next free name, such as **Anna 2**, with a copy of each of its calendars, and opens it; lists stay put |
-| **Copy Settings**                           | Takes its color, avatar and Picture Size, lane, Show in Calendar Filter, Hidden by Default and Who Sees It                            |
-| **Paste Settings**                          | Gives this profile those settings, and clears any the copied profile leaves unset, so the two match; it names where they came from    |
-| **Move To…**                                | Opens [Move & Copy](#move-copy) with this profile's calendars and lists chosen                                                        |
-| **Remove**                                  | Removes the profile with every calendar and list under it                                                                             |
+| Action                     | What it does                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Move Up**, **Move Down** | Moves the profile with its calendars and lists, so its chip, its lane and its place in Assigned To move too                           |
+| **Duplicate**              | Adds a copy after it under the next free name, such as **Anna 2**, with a copy of each of its calendars, and opens it; lists stay put |
+| **Remove**                 | Removes the profile with every calendar and list under it                                                                             |
 
 - **Reorder without dragging, too.** **Alt+↑** and **Alt+↓** move a focused row; Space on the
   handle grabs the profile, the arrow keys move it, Space drops it and Escape puts it back. Every
@@ -648,8 +645,6 @@ A row's ⋮ opens its actions:
 - **Remove asks nothing.** A line takes the row's place, such as **Removed Ben, with 1 calendar
   and 1 list, from this card.**, and focus moves to the profile drawn in its place. **Undo** puts
   Ben back and focuses his row. Nothing is deleted in Home Assistant.
-- **Copy and Paste Settings never carry what a profile is**: its name, its Home Assistant Person
-  and what it holds stay.
 - **Duplicate leaves the lists alone**, since a list is on a card once; the copy's calendars are
   second entries of the same calendars.
 
@@ -715,7 +710,7 @@ does on the card.
 | Heading                    | What it holds                                                                                                                                            |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Profile**                | Its avatar and name, then **Name**, **Home Assistant Person**, **Avatar** with the value its choice needs, **Picture Size** for a picture, and **Color** |
-| **Calendars & Lists**      | A row for each calendar entry and list it holds, opening that one's page, then **Add a calendar or list**                                                |
+| **Calendars & Lists**      | Its calendars, then its lists, a row each with a drag handle and a ⋮, opening that one's page, then **Add a calendar or list**                           |
 | **Calendar Filter & Lane** | **Show in Calendar Filter** and **Hidden by Default**, then **Lane**                                                                                     |
 | **Who Sees It**            | Its [conditions](/features/people#who-sees-a-profile), in Home Assistant's own Visibility editor, for its calendars, its lists, its chip and its lane    |
 
@@ -728,7 +723,20 @@ First** beside it opens [Move & Copy](#move-copy) with her calendars and lists c
 - **Avatar** and **Color** are explained under [Name, Color & Avatar](/features/people#name-color-avatar).
   **Picture Size** appears for **Picture** and **A Person’s Picture**.
 - **A calendar's row** names its entity id and what it shows, a lock for a private one, **New** for
-  an entry a split wrote, and **Same events as entry 1** for a copy that shows the same events.
+  an entry a split wrote, and **Same events as entry 1** for a copy that shows the same events. A
+  calendar listed twice under the profile draws its entries together.
+- **A handle** moves its calendar, with every entry of it under this profile, among the profile's
+  calendars, or its list among the profile's lists. Space on the handle grabs it, the arrow keys
+  move it, Space drops it and Escape puts it back; **Alt+↑** and **Alt+↓** move a focused row at
+  once. Another profile's order stays as it is, the same calendar's included.
+- **A row's ⋮** holds what acts on that one, as the table below says. A calendar's or a list's own
+  page has no ⋮: its actions are here, one level up, and **Remove** is at its page's foot.
+
+| Row          | Its ⋮                                                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Calendar** | **Split This Calendar**, **Show Twice Here**, **Move To…**, **Copy Settings** and **Paste Settings**; see [Calendar Actions](#calendar-actions) |
+| **List**     | **Move To…** and **Copy Settings To…**, each opening [Move & Copy](#move-copy) with the list chosen                                             |
+
 - **Add a calendar or list** puts a calendar under the profile as an entry of its own, one already
   on the card included, and a list not on the card yet. A list already under another profile says
   **Chores is under Ben. A list can be on the card once.**, with **Move Here**, which opens Move &
@@ -745,10 +753,10 @@ First** beside it opens [Move & Copy](#move-copy) with her calendars and lists c
 ### Move & Copy
 
 **Move & Copy** moves calendars and lists to another profile, shows a calendar a second time, or
-copies one calendar's or list's settings onto others. Open it from the head of Calendars & Lists,
-from a profile's **Move To…** or **Move Them First** with its calendars and lists already chosen, or
-from [All Calendars & Lists](#all-calendars-lists), with a row chosen or with the search shown
-there. Nothing is written until its last step, and that step is one undo step.
+copies one calendar's or list's settings onto others. Open it from
+[All Calendars & Lists](#all-calendars-lists), with a row chosen or with the search shown there;
+from a row's **Move To…** or **Copy Settings To…** on a profile's page, with that row chosen; or from
+a profile's **Move Them First**, with its calendars and lists chosen. Nothing is written until its last step, and that step is one undo step.
 
 | Step       | What it asks                                                                                                                                                                                                                  |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -801,7 +809,7 @@ profile's head opens the profile's page, and Back returns here.
   other conditions in **Who Sees It**, or none: **Cancel** (or Escape) puts it back, writing
   nothing, and **Move** moves it. Changing the search or a chip while it asks puts it back too.
 - **A row's ⋮** offers **Move Up** and **Move Down** within its profile, and **Move To…**, **Show
-  Twice** and **Copy Settings**, each opening [Move & Copy](#move-copy) with that row chosen.
+  Twice** and **Copy Settings To…**, each opening [Move & Copy](#move-copy) with that row chosen.
   **Move & Copy** beside the chips opens it with the search and chip shown here, to move several
   at once.
 - **While a search or a chip narrows the list, the handles hide**, since a place among hidden
@@ -810,8 +818,8 @@ profile's head opens the profile's page, and Back returns here.
 ### Upgrading to Profiles
 
 A card written before profiles, with its calendars under `entities:` and its lists under
-`todo_lists:`, opens read as profiles, and the card looks the same. A line at the top of Calendars &
-Lists says **This card was written in an older format. It looks the same, and Save writes the new
+`todo_lists:`, opens read as profiles, and the card looks the same. A line at the top of Profiles
+says **This card was written in an older format. It looks the same, and Save writes the new
 one.**, with **What Changed**, which opens
 [Older Configurations](/features/people#older-configurations).
 
@@ -896,44 +904,44 @@ filtering events.
 
 ### Calendar Actions
 
-A calendar's page has a ⋮ of its own, which acts on that entry, within the profile it is under:
+A calendar entry's row on [its profile's page](#a-profiles-page) has a ⋮, which acts on that
+entry, within the profile it is under. Its own page has none.
 
-| Action                                      | What it does                                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Split This Calendar**                     | Opens [Split This Calendar](#split-this-calendar)                                                                             |
-| **Move Up**, **Move Down**, **Move to Top** | Moves the calendar among its profile's calendars; see [Reordering](#reordering)                                               |
-| **Duplicate**                               | Adds a second entry for the calendar under the same profile, carrying this one's settings                                     |
-| **Copy Settings**                           | Takes this entry's settings, without the calendar itself, its name or its profile                                             |
-| **Paste Settings**                          | Applies them to this entry, keeping the calendar it reads, its name and its profile                                           |
-| **Remove**                                  | Drops this entry, or **Remove This Entry** where the profile holds the calendar more than once; the profile and the rest stay |
+| Action                  | What it does                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| **Split This Calendar** | Opens the entry's page at [Split This Calendar](#split-this-calendar)                           |
+| **Show Twice Here**     | Adds a second entry for the calendar right after it, under the same profile, and opens the copy |
+| **Move To…**            | Opens [Move & Copy](#move-copy) at its Where step, with this entry chosen                       |
+| **Copy Settings**       | Takes this entry's settings, without the calendar itself, its name or its profile               |
+| **Paste Settings**      | Applies them to this entry, keeping the calendar it reads, its name and its profile             |
 
-- **Remove asks nothing.** A line on the overview names what went, such as **Removed Ben**, and
-  **Undo** puts it back exactly. **Remove Ben** at the foot of the page does the same.
+- **Remove** is at the foot of the entry's page: **Remove Ben**, or **Remove This Entry** where the
+  profile holds the calendar more than once, which leaves the profile and the rest. It asks
+  nothing: a line on the overview names what went, such as **Removed Ben**, and **Undo** puts it
+  back exactly.
 - **The copied settings outlive the dialog**, so settings copied while editing one card can be
   pasted into another; **Paste Settings** names where they came from.
-- **A duplicated entry shows the same events as the first** until one of the two sets Event Type
+- **A second entry shows the same events as the first** until one of the two sets Event Type
   or a word list, so until then every event shows twice, unless Filter Duplicates is on; the page
   says so.
 - **The calendar an entry reads can change**: its page's **Calendar** field points it at another
   calendar and keeps its settings, except its Name, which belongs to the calendar, so an entry
   pointed at a calendar already on the card takes that calendar's, and its page says so.
-- **To put a calendar under another profile**, or show it under a second one, use
-  [Move & Copy](#move-copy).
+- **To show it under a second profile**, use **Show Twice** on
+  [All Calendars & Lists](#all-calendars-lists), or [Move & Copy](#move-copy).
 
 ### Reordering
 
 A profile's calendars keep the order they are written in, which decides which of them keeps an
 event several of them hold, under [Filter Duplicates](/features/filtering#filtering-duplicate-events),
-together with the order of the profiles themselves. Move a calendar among its profile's calendars
-from its page:
+together with the order of the profiles themselves. Move a calendar among its profile's calendars,
+or a list among its lists, by its handle on [the profile's page](#a-profiles-page): drag it, or
+grab it with Space and move it with the arrow keys, or press **Alt+↑** or **Alt+↓** on its row.
+[All Calendars & Lists](#all-calendars-lists) moves them too, there with **Move Up** and **Move
+Down** in a row's ⋮ as well, and into another profile.
 
-- **Move Up**, **Move Down** and **Move to Top** in the page's ⋮, shown where the profile holds
-  the calendar once and holds other calendars;
-- **Alt+↑** and **Alt+↓** on the page, outside its fields, where those three are offered.
-
-A list moves among its profile's lists the same way, with **Move Up** and **Move Down** in its
-page's ⋮. To reorder the profiles, see [Profiles](#profiles). An entry keeps its place among its
-calendar's other entries, because the first entry decides how a duplicated event looks.
+To reorder the profiles, see [Profiles](#profiles). An entry keeps its place among its calendar's
+other entries, because the first entry decides how a duplicated event looks.
 
 ### Split This Calendar
 
@@ -942,7 +950,8 @@ both in one step that **Undo** takes back. From its Colors step on, the preview 
 parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
 [Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
-row under an entry page's **Which Events**, and the first action in its ⋮. Both parts stay under
+row under an entry page's **Which Events**, and the first action in its row's ⋮ on its profile's
+page. Both parts stay under
 the entry's profile, and its page lists them with **New**.
 
 It takes three steps:
@@ -963,7 +972,7 @@ missing. Where two entries could not promise that, Split refuses and says why, w
 forward:
 
 - an entry that already shows only all-day events, or only timed ones, cannot split on that;
-  **Duplicate** it and change the copy's Event Type instead;
+  use **Show Twice Here** on it and change the copy's Event Type instead;
 - an entry with its own Only Show Events Containing cannot split by words, since one entry holds
   one list;
 - an entry with its own Hide Events Containing can split by words, but **Match Against** and
@@ -1024,26 +1033,26 @@ headings they leave out.
 
 Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls, and Full-Size
 Settings one for the card opened full size. Where a layout switcher written without To-dos leaves
-the card no To-dos view, the To-dos page and Calendars & Lists say so and offer **Add To-dos to
+the card no To-dos view, the To-dos page and Profiles say so and offer **Add To-dos to
 Switcher**.
 
 Under **Full Size Only** the card leaves the view out by choice, and the To-dos row's radio cannot be
 picked. Card & Header keeps its To-dos checkbox, unchecked and reading **Full Size Only**;
 Full-Size Settings shows the setting as **To-dos View** beside its own switcher; and To-dos View
 leads to Full-Size Settings. Where the full-size card offers no To-dos view either, the To-dos page
-and Calendars & Lists say so: nothing opens the card full size, with **Card Tap Action** and the
+and Profiles say so: nothing opens the card full size, with **Card Tap Action** and the
 **Open Full Size Button** to open it, or its own switcher leaves To-dos out, with **Add To-dos to
 Full-Size Switcher**.
 
 ::: details What the Editor Points Out
 
 - A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
-  Lists**, under Calendars & Lists.
+  Lists**, under Profiles.
 - A `todo_lists` written as something other than a list, which the card reads as none.
 - A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
   From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
 - A list named twice, which the card reads from its first entry, and entries that name no to-do
-  list, which it skips. Both are named under Calendars & Lists, once the card has a list.
+  list, which it skips. Both are named under Profiles, once the card has a list.
 - A lock written as something other than on or off, which reads as on.
 - A Home Assistant too old to show to-do lists, before 2023.12, or to change them, before 2024.1.
 
@@ -1117,18 +1126,23 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 - **Custom…** takes any color the card can draw: a hex value such as `#e91e63`, a CSS color name,
   or a theme variable such as `var(--primary-color)`. Text the card cannot draw is flagged and
   not written; the color in use stays until the text is a color.
-- **Own Color** on a calendar reads **Same as Its Profile** until you choose one: the calendar
-  draws in its profile's color, else the card's accent. **Follow Home Assistant** there uses the
+- **Own Color** on a calendar or a list reads **Same as Anna**, with its profile's name, until you
+  choose one: it draws in its profile's color. **Follow Home Assistant** on a calendar uses the
   color Home Assistant holds for that calendar, under Settings › Devices & Services › Entities,
   and names it; a calendar Home Assistant holds no color for falls back to the card.
 - **A named swatch** writes Home Assistant's theme variable for that color, such as
-  `var(--pink-color)`, so the color follows the theme.
+  `var(--pink-color)`, so the color follows the theme. A hex value equal to a swatch's color, such
+  as `#e91e63`, is shown as that swatch.
+- **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
+  the color you pick is written as a hex value. A color written in YAML that no swatch is shows
+  there, chosen.
 - **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
   already draws, those it takes from Home Assistant included, leaving out the grays and the palest
   yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in
-  it; a list Add moves here keeps a color of its own. On the profile's page the choices are
-  **None**, which leaves its chip and avatar neutral gray, or a named swatch.
+  it; a list Add moves here keeps a color of its own. On the profile's page, **Automatic** names
+  the color a profile written without one draws, such as **Automatic · Teal**, and choosing it
+  removes the profile's `color`. There is no choice without a color: every profile has one.
 
 **→ [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant)**
 — what Follow Home Assistant reads.
@@ -1184,10 +1198,10 @@ under the field, so the field keeps room to type in.
 
 Profiles are found by name, and so is each of a profile's own settings, under the profile's name,
 such as **Lane** under **Anna**. A calendar's or a to-do list's settings are found under its
-profile and its own name, or under Calendars & Lists where the two names are the same. With Show
+profile and its own name, or under Profiles where the two names are the same. With Show
 YAML Option Names on, each shows where it is written, as `profiles[0].calendars[1].label`. A list
 setting that waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens
-Calendars & Lists, where **Add** is.
+Profiles, where **Add** is.
 
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,
@@ -1293,7 +1307,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-**Calendars & Lists**, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
+**Profiles**, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -1315,7 +1329,7 @@ open their actions as any line does; the other lines are named and tagged as
 [Also Set for Full Size](#full-size-settings) names and tags them, and **Go to Full-Size Settings**
 removes them there.
 
-**Calendars & Lists** holds each profile in card order: its own settings, such as its color and
+**Profiles** holds each profile in card order: its own settings, such as its color and
 lane, with **Its calendars and lists follow. Change these on its page.** and **Go to Anna**, then
 each of its calendar entries and lists, with **Go to** and the name of each. A profile that stores
 nothing of its own is named, with **Go to**, where it holds a calendar another profile holds too.
@@ -1456,7 +1470,7 @@ nothing, and are explained below. What moved when profiles arrived is under
 
 | Before v6                | Now                                                                                                 |
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
-| **Calendars**            | The overview's Calendars & Lists, a page per profile, and a page per calendar entry                 |
+| **Calendars**            | The overview's Profiles, a page per profile, and a page per calendar entry                          |
 | **Layout**               | The layouts' rows under Layouts; Size & Spacing; Grid's settings on Grid's topic pages              |
 | **Time Range & Content** | Which Events, with Days to Show; Start Date, Time Format and Language on Events, Weather & Language |
 | **Card & Header**        | Card & Header                                                                                       |
@@ -1491,9 +1505,9 @@ place, each with Change Here and Reset.
 ### Per-Calendar Panels & Actions
 
 The calendar picker and the panel per calendar under it became
-[Calendars & Lists](#profiles), with a [page per entry](#entry-pages). Copy Settings, Paste
-Settings, Duplicate and Remove are in a calendar page's [actions](#calendar-actions), Remove no
-longer needs care because Undo takes it back, and splitting a calendar by event type is one step:
+[Profiles](#profiles), with a [page per entry](#entry-pages). Copy Settings, Paste Settings and
+Show Twice Here (once Duplicate) are a calendar's [actions](#calendar-actions) on its profile's page,
+and Remove is at the foot of its own page. Remove no longer needs care because Undo takes it back, and splitting a calendar by event type is one step:
 [Split This Calendar](#split-this-calendar).
 
 ### Calendars, To-do Lists & Belongs To
@@ -1502,17 +1516,17 @@ Up to v7.1 the overview listed calendars and to-do lists in blocks of their own,
 page chose what it **Belongs To**. With [profiles](/features/people), each of those controls has
 another home:
 
-| Up to v7.1                                                         | Now                                                                                                                  |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| **+ Add Calendar** and **Add To-do List**                          | **Add**, which adds a profile with its calendars and lists; or **Add a calendar or list** on a profile's page        |
-| The **Calendars** block and **Filter Calendars**                   | [Calendars & Lists](#profiles), a row per profile, and [All Calendars & Lists](#all-calendars-lists) with its search |
-| The **To-do Lists** block                                          | Each list on its profile's page, under **Calendars & Lists**                                                         |
-| A list's **Belongs To**: **A calendar** and its **Calendar**       | The profile the list is under, which gives it its avatar, color, chip and lane                                       |
-| A list's **Belongs To**: **A lane of its own** and **Lane Name**   | The profile's **Lane**; a list can share a lane through its profile's **Share a Lane**                               |
-| A calendar's **Show in Calendar Filter** and **Hidden by Default** | **Calendar Filter & Lane** on the profile's page                                                                     |
-| A calendar's or a list's **Who Sees It** conditions                | **Who Sees It** on the profile's page; a calendar keeps **Private**                                                  |
-| A calendar's **Lane**                                              | The profile's **Lane**                                                                                               |
-| A calendar's **Accent Color** and **Event Color**                  | **Own Color**, unset **Same as Its Profile**, and **Event Title Color**                                              |
+| Up to v7.1                                                         | Now                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| **+ Add Calendar** and **Add To-do List**                          | **Add**, which adds a profile with its calendars and lists; or **Add a calendar or list** on a profile's page |
+| The **Calendars** block and **Filter Calendars**                   | [Profiles](#profiles), a row per profile, and [All Calendars & Lists](#all-calendars-lists) with its search   |
+| The **To-do Lists** block                                          | Each list on its profile's page, under **Calendars & Lists**                                                  |
+| A list's **Belongs To**: **A calendar** and its **Calendar**       | The profile the list is under, which gives it its avatar, color, chip and lane                                |
+| A list's **Belongs To**: **A lane of its own** and **Lane Name**   | The profile's **Lane**; a list can share a lane through its profile's **Share a Lane**                        |
+| A calendar's **Show in Calendar Filter** and **Hidden by Default** | **Calendar Filter & Lane** on the profile's page                                                              |
+| A calendar's or a list's **Who Sees It** conditions                | **Who Sees It** on the profile's page; a calendar keeps **Private**                                           |
+| A calendar's **Lane**                                              | The profile's **Lane**                                                                                        |
+| A calendar's **Accent Color** and **Event Color**                  | **Own Color**, unset **Same as** its profile, and **Event Title Color**                                       |
 
 To put a calendar or a list under another profile, use [Move & Copy](#move-copy). How the card
 reads a configuration written for the old blocks is on

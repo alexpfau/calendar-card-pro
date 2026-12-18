@@ -2120,7 +2120,7 @@ describe('the (i)', () => {
     // Centered in the row, as the row's text and ring stand on their baseline (backlog item 512).
     expect(sheet).toContain('.todo-row > .todo-info { display: none; align-self: center; }');
     expect(sheet).toContain(
-      '@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info { visibility: visible; } }',
+      "@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info, .todo-row > .todo-info[aria-expanded='true'] { visibility: visible; } }",
     );
   });
 });

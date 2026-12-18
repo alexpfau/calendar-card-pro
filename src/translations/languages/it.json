@@ -28,6 +28,7 @@
   "loading": "Caricamento eventi del calendario...",
   "error": "Errore: entità calendario non trovata o configurata in modo errato",
   "loadFailed": "Impossibile caricare:",
+  "stillLoading": "Ancora in caricamento:",
   "newEvent": "Nuovo evento",
   "eventTitle": "Titolo",
   "eventNotes": "Note",

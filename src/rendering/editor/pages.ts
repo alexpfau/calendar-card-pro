@@ -985,7 +985,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
 ];
 
 /** The overview's Calendars block: the calendar list (`views/calendars.ts`). */
-export const CALENDARS_BLOCK = { titleKey: 'panel.calendars' } as const;
+export const CALENDARS_BLOCK = { titleKey: 'panel.profiles' } as const;
 
 /**
  * The overview's Starting Layout block: the `view` control, whose label is the block's heading, so

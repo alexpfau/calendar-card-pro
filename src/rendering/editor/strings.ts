@@ -231,7 +231,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'announce.removed': 'Removed {name}.',
   'announce.applied': 'Applied {story}.',
   'announce.moved': 'Moved {name} to position {position} of {total}.',
-  'announce.copied': 'Copied {name}’s settings.',
   'announce.pasted': 'Pasted settings into {name}.',
   'announce.added': 'Added {label}.',
   'announce.removed_setting': 'Removed {label} and reset it.',
@@ -346,7 +345,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'pick.tap': '{label} · Tap to Edit',
   // The line a removal or an applied story leaves, beside its Undo, until the next change.
   'status.removed': 'Removed {name}',
-  'status.removed_calendar': 'Removed {name} · Entries: {count}',
   'status.applied': 'Applied {story}',
   // The jump list: its count line, the scope it shows values for, and what a row and a jump say.
   'search.results': 'Results for “{query}”: {count}',
@@ -397,6 +395,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.custom_swatch': 'Choose a color of your own',
+  'color.custom_swatch_named': 'Your own color, {color}',
   'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
@@ -764,12 +764,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'column.day_header_gap': 'Day Header Gap',
   'time_grid.day_header_gap': 'Day Header Gap',
 
-  // --- Calendars ------------------------------------------------------------
+  // --- Profiles -------------------------------------------------------------
   //
-  // The panel helper earns its line by naming the half of this panel the title does
-  // not: it is not only *which* calendars, it is where each one's label, colors and
-  // filters live. "The calendars this card shows" was *Calendars* with more words in it.
-  'panel.calendars': 'Calendars & Lists',
+  // The landing's block of profiles (A34), and the line under its title: the rows are profiles,
+  // each with its calendars and lists, so the title names the rows and the line names what they
+  // hold. It also heads the profiles' settings in Stored Settings.
+  'panel.profiles': 'Profiles',
+  'profiles.hint': 'Each person or topic, with its calendars and lists.',
   // --- Calendar list --------------------------------------------------------
   //
   // The overview's list of calendars (`views/calendars.ts`): a row per entry, a calendar row
@@ -786,11 +787,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.change_multiple': 'Change Calendars',
   // --- Profiles (backlog item 821) ----------------------------------------------------------
   //
-  // The landing's Calendars & Lists block, the Add dialog, a profile's page, and the From Anna
+  // The landing's Profiles block, the Add dialog, a profile's page, and the From Anna
   // facts a calendar's or a list's page opens with. Every key is looked up by a literal in code.
   'profiles.add': 'Add',
   'profiles.move_copy': 'Move & Copy',
   'profiles.all_sources': 'All Calendars & Lists',
+  'profiles.all_sources.summary': 'Search, reorder, move and copy every calendar and list',
   'profiles.empty': 'Nothing on This Card Yet',
   'profiles.empty_note': 'Add a calendar or to-do list to start.',
   'profiles.edit_row': 'Edit {row}',
@@ -804,6 +806,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.move_to': 'Move To…',
   // Named by the words it shows first, as the strip's other moves are (`strip.move_top`).
   'profiles.move_to_named': 'Move To…: {name}',
+  // A row's ⋮ on a profile's page and on All Calendars & Lists: Copy Settings To… opens Move &
+  // Copy with the row chosen; Show Twice Here lists a calendar again right after it.
+  'profiles.copy_to': 'Copy Settings To…',
+  'profiles.copy_to_named': 'Copy Settings To…: {name}',
+  'profiles.twice_here': 'Show Twice Here',
+  'profiles.twice_here_named': 'Show Twice Here: {name}',
   'profiles.move_first': 'Move Them First',
   'profiles.move_here': 'Move Here',
   // Move & Copy (A9): its steps, the three actions, why a row cannot be chosen, the review, and
@@ -937,7 +945,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.sources.ask_list':
     'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see its to-dos.',
   'profiles.sources.twice_named': 'Show Twice: {name}',
-  'profiles.sources.copy_named': 'Copy Settings: {name}',
   'profiles.removed': 'Removed {name}, with {count}, from this card.',
   'profiles.removed_empty': 'Removed {name} from this card.',
   'profiles.remove_hint':
@@ -980,8 +987,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.avatar_size': 'Picture Size',
   'profiles.avatar_size.helper': 'How tall its picture is where it leads an event’s title.',
   'profiles.color': 'Color',
-  'profiles.color_note':
-    'Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral.',
+  'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
   'profiles.lane': 'Lane',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',
@@ -1033,7 +1039,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'On hides {name}’s events until someone shows them in the calendar filter.',
   'profiles.remove': 'Remove {name}',
   'profiles.sources.remove': 'Remove {name} from this',
-  'profiles.label_kept': 'Kept from YAML: {label}',
   'profiles.color.automatic': 'Automatic',
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.
@@ -1149,20 +1154,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // the words the button shows, so a name a person speaks to reach it holds them (WCAG 2.5.3).
   'strip.move_up': 'Move Up: {name}',
   'strip.move_down': 'Move Down: {name}',
-  'strip.move_top': 'Move to Top: {name}',
-  'strip.move_top_label': 'Move to Top',
   'strip.duplicate': 'Duplicate {name}',
   'strip.copy': 'Copy settings from {name}',
   'strip.paste': 'Paste settings into {name}',
   'strip.paste_empty': 'Copy settings first',
   'strip.paste_from': 'From {name}',
   'strip.remove': 'Remove {name}',
-  'strip.remove_calendar': 'Remove {name} ({count} entries)',
   'strip.remove_entry': 'Remove This Entry',
   'strip.remove_entry_named': 'Remove This Entry: {name}',
   // The keys beside a move in an entry page's menu.
-  'strip.key_up': 'Alt ↑',
-  'strip.key_down': 'Alt ↓',
   // Reordering: a calendar's drag handle, and the keyboard grab's line under the
   // list, which the announcement queue also speaks. In `reorder.keys` each `{…}` is drawn as a key
   // cap: `{up}` and `{down}` as arrows, `{space}` and `{esc}` as `reorder.space` and `reorder.esc`.

@@ -5,6 +5,12 @@
  * records were updated for those changes alone: chips and lanes keyed `profile:<id>`, each chip
  * drawing its profile's avatar, Only offered on a card with two or more profiles, a calendar whose
  * entries draw in different lanes split into a profile per lane, and the lists in profile order.
+ * Every profile has a color (DESIGN A22): a calendar whose profile was the second or later without
+ * one draws its Automatic color, each avatar takes its profile's color, and a list that drew the
+ * lists' palette writes that color as its own, drawn as written where the palette drew it mixed for
+ * contrast. On the card whose accent follows Home Assistant, which holds no color for its calendars
+ * here, the lists' palette is kept in the order a registry holding every calendar's color gives,
+ * so its lists trade palette colors.
  *
  * Each card below is a shape a release before identities could hold: a café's shift calendar and
  * list, a family of four with personal and work calendars and a calendar split by a filter, lists

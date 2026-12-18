@@ -342,7 +342,7 @@ describe('the Example Stories cards', () => {
       expect(config.type).toBe('custom:calendar-card-pro');
       // A card of profiles holds its lists under them, read as the card reads them.
       const lists = Array.isArray(config.profiles)
-        ? flattenProfiles(config.profiles).todo_lists
+        ? flattenProfiles(config.profiles, config.accent_color).todo_lists
         : normalizeTodoLists(config.todo_lists);
       expect(entities.length + lists.length).toBeGreaterThan(0);
       // The current version, or the editor upgrades the card the reader has just pasted.

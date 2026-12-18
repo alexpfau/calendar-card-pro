@@ -995,21 +995,31 @@ describe('All’s rows under their header (backlog item 846)', () => {
         each.property === property &&
         (media ? each.at.includes(media) : each.at.length === 0),
     )?.value;
-  // The column the header keeps empty after its count, where its + once was (backlog item 848).
-  const column = () => value('.todo-card-head .todo-counts', 'margin-inline-end');
   const plus = '.todo-sb-head .todo-add-to';
   const info = '.todo-board-card .todo-row > .todo-info';
   const faces = '.todo-board-card .todo-row > .todo-faces-hold';
+  // The (i)'s column at a row's end, where a pointer that hovers without being fine draws it
+  // (backlog item 846, DESIGN A35).
+  const column = () =>
+    value('.todo-view-surface .todo-row > .todo-info', 'inline-size', '@media (hover: hover)');
   const px = (length: string | undefined) => Number(/^(\d+)px$/.exec(length ?? '')?.[1]);
   const HOVER = '@media (hover: hover)';
 
   it('draws a tile’s open add row’s (i) in the column a hovering row keeps for its own', () => {
-    expect(px(column())).toBeGreaterThan(0);
+    expect(px(column())).toBe(36);
     expect(value(info, 'inline-size', HOVER)).toBeUndefined();
-    const tile = value('.todo-view-surface .todo-row > .todo-info', 'inline-size', HOVER);
-    expect(px(tile)).toBe(36);
+    const tile = column();
     // A tile's open add row draws its (i) there too (backlog item 848).
     expect(value('.todo-board-card .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
+  });
+
+  it('ends the header’s count as far from the tile’s end as its mark starts from its start (DESIGN A30)', () => {
+    // No + stands after the count any more, so it keeps no column for one.
+    const end = value('.todo-card-head .todo-counts', 'margin-inline-end');
+    expect(end).toBe('calc(var(--todo-axis) - var(--todo-mark) / 2)');
+    expect(value('.todo-route > .todo-head-label', 'margin-inline')?.startsWith(`${end} `)).toBe(
+      true,
+    );
   });
 
   it('draws the (i)’s hover on a circle the size of a list header’s +, not on its whole target', () => {

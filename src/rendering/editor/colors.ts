@@ -29,9 +29,9 @@ import { interpolate } from './strings';
 import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
-import { flattenProfiles } from '../../config/profiles';
+import { SWATCH_TOKENS, swatchValue } from '../../config/profile-colors';
 import type * as Types from '../../config/types';
-import { calendarColors, distance, listColorTokens, parseColor } from '../../todos/colors';
+import { parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -43,6 +43,12 @@ import { isTemplate } from '../../utils/templates';
 import { ACCENT_TEXT_KEYS } from '../accent-text';
 
 export { isColorNode };
+export {
+  DEFAULT_ACCENT_COLOR,
+  SWATCH_TOKENS,
+  mostDistinctSwatch,
+  swatchValue,
+} from '../../config/profile-colors';
 
 /**
  * Where a color comes from, when it is not one the user picked. `automatic` is a to-do list's: the
@@ -75,45 +81,8 @@ export function acceptsTemplate(spec: ColorSpec, value: unknown): value is strin
   );
 }
 
-/**
- * The 19 hues of Home Assistant's color picker the control offers as swatches (D13), in its order:
- * every token of `entity-colors.ts` › `THEME_COLOR_TOKENS` that is a hue, without `light-grey` and
- * `dark-grey`. A swatch writes `var(--<token>-color)`, which follows the theme.
- */
-export const SWATCH_TOKENS: ReadonlyArray<string> = [
-  'red',
-  'pink',
-  'purple',
-  'deep-purple',
-  'indigo',
-  'blue',
-  'light-blue',
-  'cyan',
-  'teal',
-  'green',
-  'light-green',
-  'lime',
-  'yellow',
-  'amber',
-  'orange',
-  'deep-orange',
-  'brown',
-  'grey',
-  'blue-grey',
-];
-
 /** Home Assistant's own string for a theme color's name, its color picker's. */
 export const HA_COLOR_NAME_PREFIX = 'ui.components.color-picker.colors.';
-
-/**
- * What a swatch writes.
- *
- * @param token - One of `SWATCH_TOKENS`
- * @returns The CSS value
- */
-export function swatchValue(token: string): string {
-  return `var(--${token}-color)`;
-}
 
 /**
  * The English fallback key for a swatch's name, read when Home Assistant has none.
@@ -370,9 +339,64 @@ export function choiceOf(value: unknown, spec: ColorSpec, fallback?: unknown): C
   for (const { source } of spec.sources) {
     if (isSource(source, value, spec, fallback)) return { kind: 'source', source };
   }
+  const token = swatchOf(value);
+  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+}
+
+/** A hex color: `#rgb`, `#rrggbb`, or either with an alpha that is opaque. */
+const HEX = /^#(?:[0-9a-f]{3}f?|[0-9a-f]{6}(?:ff)?)$/i;
+
+/**
+ * An opaque hex color as `#rrggbb`.
+ *
+ * @param text - A hex color {@link HEX} reads
+ * @returns The six-digit form
+ */
+function sixDigits(text: string): string {
+  const digits = text.slice(1);
+  return digits.length <= 4
+    ? `#${[...digits.slice(0, 3)].map((digit) => digit + digit).join('')}`
+    : `#${digits.slice(0, 6)}`;
+}
+
+/**
+ * The swatch a value is (DESIGN A28): the one it writes (`var(--pink-color)`), or an opaque hex
+ * code equal to the swatch's color at Home Assistant's default, `#e91e63` or `#E91E63FF` for Pink.
+ *
+ * @param value - A stored value
+ * @returns The swatch's token, or undefined
+ */
+export function swatchOf(value: unknown): string | undefined {
   const text = typeof value === 'string' ? value.trim() : '';
   const token = SWATCH_TOKENS.find((each) => swatchValue(each) === text);
-  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+  if (token !== undefined || !HEX.test(text)) return token;
+  const rgb = parseColor(sixDigits(text))!;
+  return SWATCH_TOKENS.find((each) => {
+    const own = parseColor(swatchValue(each));
+    return (
+      own !== null &&
+      own.every((channel, at) => Math.round(channel * 255) === Math.round(rgb[at] * 255))
+    );
+  });
+}
+
+/**
+ * A color as the browser's color picker holds it, `#rrggbb`, where it can be read so: a hex code,
+ * `rgb()`, or a theme color at its default.
+ *
+ * @param value - A color
+ * @returns The hex code, or undefined
+ */
+export function hexOf(value: unknown): string | undefined {
+  const rgb = typeof value === 'string' ? parseColor(value) : null;
+  if (rgb === null) return undefined;
+  return `#${rgb
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /**
@@ -523,6 +547,9 @@ function describeText(
       percent: mix[2],
     });
   }
+  // A hex code a swatch draws reads as the swatch.
+  const swatch = HEX.test(text) ? swatchOf(text) : undefined;
+  if (swatch !== undefined) return swatchName(swatch, language, options.haName);
   const variable = VARIABLE.exec(text);
   if (variable) {
     const name = variable[1].toLowerCase();
@@ -558,107 +585,6 @@ export function freeSwatch(
   }
   const token = SWATCH_TOKENS.find((each) => !used.has(swatchValue(each))) ?? SWATCH_TOKENS[0];
   return swatchValue(token);
-}
-
-/**
- * Swatches a new profile's Automatic never picks: the two grays, which read as no color, and the
- * three palest, which wash out on a light card.
- */
-const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
-  'grey',
-  'blue-grey',
-  'yellow',
-  'lime',
-  'amber',
-]);
-
-/**
- * The colors a card draws, read as the card reads its profiles (`config/profiles.ts` ›
- * `flattenProfiles`): every calendar's accent, its own else its profile's else the card's, and its
- * title color; every profile's color, for its chip and avatar; every list's color, its own else its
- * profile's else the lists' palette color the card gives it (`todos/model.ts` › `buildModel`); and
- * the card's accent. A color that follows Home Assistant is read from its registry, and a template
- * as it draws now, by `resolve`.
- *
- * @param nested - The configuration as written, `profiles:` nested
- * @param resolve - A color as the card draws it for a calendar or list (`home-assistant` read from
- *   Home Assistant's registry for that calendar, a template as it draws now), else undefined
- * @returns The colors, each as `resolve` gave it
- */
-export function colorsDrawn(
-  nested: Readonly<Record<string, unknown>>,
-  resolve: (value: unknown, entity?: string) => string | undefined,
-): string[] {
-  const flat = flattenProfiles(nested.profiles);
-  const card =
-    typeof nested.accent_color === 'string' && nested.accent_color.trim() !== ''
-      ? nested.accent_color
-      : Config.DEFAULT_CONFIG.accent_color;
-  // A calendar whose accent draws nothing readable, as one following Home Assistant with no
-  // registry color, falls back to the card's accent, then to its default.
-  const fallback = Config.DEFAULT_CONFIG.accent_color;
-  const used: Array<string | undefined> = [resolve(card), resolve(nested.duplicate_accent_color)];
-  for (const entry of flat.entities) {
-    const from = entry._lookFrom ?? entry.entity;
-    used.push(resolve(entry.accent_color, from) ?? resolve(card, from) ?? fallback);
-    // A title in its calendar's accent adds no color of its own.
-    const title = entry.color ?? nested.event_color;
-    if (title !== ACCENT_TEXT_SENTINEL) used.push(resolve(title, from));
-  }
-  for (const profile of flat.projection.profiles) {
-    used.push(resolve(profile.color, flat.projection.firstSource[profile.id]));
-  }
-  const lists = flat.todo_lists.map((list): { entity: string; color?: unknown } =>
-    typeof list === 'string'
-      ? { entity: list }
-      : { entity: String(list.entity), color: list.color },
-  );
-  // What each list draws of its own, its profile's color included, read before the palette is
-  // handed out, as the card reads it (`todos/session.ts`).
-  const own = lists.map((list) => {
-    const look = flat.projection.lists[list.entity]?.look;
-    return typeof list.color === 'string'
-      ? resolve(list.color, list.entity)
-      : look === undefined
-        ? undefined
-        : resolve(look.accent_color, look.lookFrom ?? look.entity);
-  });
-  const tokens = listColorTokens(
-    own,
-    calendarColors({ accent_color: nested.accent_color, entities: flat.entities }),
-  );
-  lists.forEach((_, at) => {
-    const token = tokens[at];
-    used.push(token === undefined ? own[at] : swatchValue(token));
-  });
-  return used.filter((color): color is string => color !== undefined);
-}
-
-/**
- * The swatch a new profile's Automatic picks (DESIGN A21): the one whose nearest color on the card
- * is farthest away, measured as Oklab ΔE (`todos/colors.ts` › `distance`), so the most distinct
- * one. Colors it cannot read are left out; a tie goes to the swatch the picker shows first.
- *
- * @param used - The colors on the card, as written
- * @returns A swatch's value, `var(--teal-color)`
- */
-export function mostDistinctSwatch(used: ReadonlyArray<string>): string {
-  const taken = used
-    .map(parseColor)
-    .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
-  let best = '';
-  let farthest = -1;
-  for (const token of SWATCH_TOKENS) {
-    if (AUTOMATIC_SKIPS.has(token)) continue;
-    const own = parseColor(swatchValue(token));
-    if (own === null) continue;
-    const nearest = Math.min(Infinity, ...taken.map((rgb) => distance(rgb, own)));
-    if (nearest > farthest) {
-      farthest = nearest;
-      best = token;
-    }
-  }
-  return swatchValue(best);
 }
 
 /**

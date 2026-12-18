@@ -52,9 +52,9 @@ function found(query: string): string[] {
 describe('profiles in search', () => {
   it('finds a profile’s page by its name, its person and the calendars it holds', () => {
     for (const query of ['Anna', 'Anna Berg', 'Office', 'calendar.work']) {
-      expect(found(query), query).toContain('profile:anna | Calendars & Lists');
+      expect(found(query), query).toContain('profile:anna | Profiles');
     }
-    expect(found('groceries')).toContain('profile:family | Calendars & Lists');
+    expect(found('groceries')).toContain('profile:family | Profiles');
     // Control: a word nothing holds finds no profile.
     expect(found('zebra').filter((row) => row.startsWith('profile'))).toEqual([]);
   });

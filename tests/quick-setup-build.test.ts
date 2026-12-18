@@ -325,12 +325,18 @@ describe('buildQuickSetupConfig', () => {
       color: '#123456',
       calendars: [{ entity: 'calendar.ben', show_avatar: false }],
     };
-    const leo = { id: 'leo', calendars: [{ entity: 'calendar.leo', show_avatar: false }] };
+    // Leo wrote no color: the upgrade gave him his Automatic one (DESIGN A22), which stays.
+    const leo = {
+      id: 'leo',
+      color: 'var(--red-color)',
+      calendars: [{ entity: 'calendar.leo', show_avatar: false }],
+    };
     expect(profilesOf(without)).toEqual([ben, leo]);
     // Anna comes back under her own profile, in its place, with both blocks.
     expect(profilesOf(again)).toEqual([
       {
         id: 'anna',
+        color: 'var(--primary-color, #03a9f4)',
         calendars: [
           { entity: 'calendar.anna', show_avatar: false },
           { entity: 'calendar.anna', show_avatar: false, event_type: 'all_day' },
@@ -390,7 +396,12 @@ describe('storyColors', () => {
     expect(profilesOf(buildQuickSetupConfig(opening, answers))).toEqual([
       { id: 'a', color: '#f06292', calendars: [{ entity: 'calendar.a', show_avatar: false }] },
       { id: 'b', color: '#26a69a', calendars: [{ entity: 'calendar.b', show_avatar: false }] },
-      { id: 'c', calendars: [{ entity: 'calendar.c', show_avatar: false }] },
+      // Past the story's colors, c keeps the Automatic color the upgrade gave it (DESIGN A22).
+      {
+        id: 'c',
+        color: 'var(--deep-purple-color)',
+        calendars: [{ entity: 'calendar.c', show_avatar: false }],
+      },
     ]);
   });
 

@@ -277,6 +277,8 @@ describe('the review', () => {
       tree,
     );
     // Show Avatar off draws none either side; B draws none, so the plain calendar loses its avatar.
+    // Neither profile writes a color: B, the first holding a calendar once A holds none, draws
+    // the card's accent A drew (DESIGN A22), so the color is no change.
     expect(review.items.map((item) => [item.entity, item.changes])).toEqual([
       ['calendar.a', ['chip', 'lane']],
       ['calendar.b', ['avatar', 'chip', 'lane']],
