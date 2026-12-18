@@ -1781,7 +1781,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 1;
-      min-inline-size: 3em;
+      min-inline-size: var(--todo-source-keep, 3.2em);
       white-space: normal;
       word-break: break-all;
     }
@@ -2582,7 +2582,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-pill-clear::after {
         content: '';
         position: absolute;
-        inset-block: -8px;
+        inset-block: -12px;
         inset-inline: -4px;
       }
     }
@@ -2752,21 +2752,28 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
 
       .todo-board-card .todo-row > .todo-faces-hold {
-        align-self: center;
         padding-inline-end: 0;
       }
 
       /* Every row of the view draws its faces against its (i) in that column, as a tile's do
          (DESIGN A30), and a row open for editing keeps them where they were (backlog item 847). */
-      .todo-row > .todo-info,
-      .todo-view-surface .todo-add-row > .todo-add-info {
+      .todo-row > .todo-info {
         inline-size: 36px;
       }
 
-      .todo-row:has(> .todo-info) > .todo-faces-hold,
-      .todo-view-surface .todo-add-row > .todo-faces-hold {
+      .todo-row:has(> .todo-info) > .todo-faces-hold {
         margin-inline-end: 0;
       }
+    }
+
+    /* A row open for editing draws its (i) wherever the pointer, so its faces sit against it in
+       that column on a touch screen too, as a tile's open row does. */
+    .todo-view-surface .todo-add-row > .todo-add-info {
+      inline-size: 36px;
+    }
+
+    .todo-view-surface .todo-add-row > .todo-faces-hold {
+      margin-inline-end: 0;
     }
 
     .todo-pending-row {
@@ -6862,11 +6869,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* At a row's end, centered across its lines, where rows of several lists meet and on a shared
        list's assigned rows: the size a one-line row draws them at before its due, about 16px at
        the sidebar's title size and 17px at the view's, so every row draws whom it is for at one
-       size and the list's own avatar stays the smaller mark (DESIGN A24). */
+       size and the list's own avatar stays the smaller mark (DESIGN A24). Their box runs the
+       row's height and takes the gap before them, so the row stays washed from its body to its
+       (i) and a press anywhere there opens it (DESIGN A30). */
     .todo-row > .todo-faces-hold {
       display: inline-flex;
-      align-self: center;
-      margin-inline: 4px 8px;
+      align-self: stretch;
+      align-items: center;
+      margin-inline: 0 8px;
+      padding-inline-start: 4px;
       cursor: pointer;
     }
 

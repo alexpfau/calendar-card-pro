@@ -1010,19 +1010,23 @@ describe('All’s rows under their header (backlog item 846)', () => {
     ]);
   });
 
-  it('draws every row of the view against its (i) in that column, faces at one size (DESIGN A24, A30)', () => {
+  it('draws every row of the view against its (i) in a tile’s column, faces at one size (DESIGN A24, A30)', () => {
     const hover = '@media (hover: hover)';
-    // Today, Scheduled, a list's page and an open row, as a tile's rows do.
-    expect(value('.todo-row > .todo-info', 'inline-size', hover)).toBe(column());
-    expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size', hover)).toBe(
-      column(),
-    );
+    const tile = value(info, 'inline-size', hover);
+    expect(px(tile)).toBeGreaterThan(0);
+    // Today, Scheduled and a list's page, as a tile's rows do where the (i) is drawn.
+    expect(value('.todo-row > .todo-info', 'inline-size', hover)).toBe(tile);
     expect(
       value('.todo-row:has(> .todo-info) > .todo-faces-hold', 'margin-inline-end', hover),
     ).toBe('0');
-    expect(
-      value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end', hover),
-    ).toBe('0');
+    // A row open for editing draws its (i) on a touch screen too, so it takes the column there.
+    expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
+    expect(value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end')).toBe(
+      '0',
+    );
+    // The gap before the faces is theirs, so the row stays washed across it.
+    expect(value('.todo-row > .todo-faces-hold', 'margin-inline')).toBe('0 8px');
+    expect(value('.todo-row > .todo-faces-hold', 'padding-inline-start')).toBe('4px');
     // A row's faces at its end take the size a one-line row draws them at before its due.
     expect(value('.todo-faces-end', '--todo-face')).toBe(value('.todo-faces-due', '--todo-face'));
   });

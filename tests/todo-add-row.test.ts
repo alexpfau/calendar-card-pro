@@ -1407,12 +1407,18 @@ describe('the days the menu names', () => {
       ['Clear, Due date', 'date'],
       ['Clear, Time', 'time'],
     ]);
-    expect(picker(card, 'date')!.querySelector('svg.todo-pill-x')).not.toBeNull();
+    for (const which of ['date', 'time'] as const) {
+      expect(picker(card, which)!.lastElementChild?.classList.contains('todo-pill-x'), which).toBe(
+        true,
+      );
+    }
     const date = picker(card, 'date');
     $$(card, '.todo-pill-clear')[1].click();
     await settle([card]);
     expect(pickers(card)).toEqual(['Tomorrow', 'Add Time']);
     expect(card.shadowRoot!.activeElement).toBe(picker(card, 'time'));
+    // The date's × takes the time with it, as No date does.
+    await choose(card, 'time', 'Noon');
     $$(card, '.todo-pill-clear')[0].click();
     await settle([card]);
     expect(pickers(card)).toEqual(['Add Date']);
@@ -1420,6 +1426,9 @@ describe('the days the menu names', () => {
     expect(picker(card, 'date')).toBe(date);
     expect(card.shadowRoot!.activeElement).toBe(date);
     expect(clears()).toEqual([]);
+    await choose(card, 'date', 'Tomorrow');
+    expect(pickers(card)).toEqual(['Tomorrow', 'Add Time']);
+    await choose(card, 'date', 'No date');
     await key(card, field(card), 'Enter');
     expect(calls(at)).toEqual([['add_item', { item: 'Bins in' }]]);
   });
