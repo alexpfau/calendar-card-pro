@@ -531,3 +531,27 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect(unset.querySelector('.color-dot.crossed')).not.toBeNull();
   });
 });
+
+describe('avatars on a dark theme', () => {
+  it('lightens initials on a dark editor as the card does, and leaves a light one’s host as it was', async () => {
+    // The letters read --calendar-card-avatar-dark (todos/avatar.ts); the editor drew them in the
+    // light card's ink on a dark disc until it said whether it was dark.
+    const config = {
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'gw', name: 'Grandparents Weekend', color: '#ff9800', calendars: ['calendar.anna'] },
+      ],
+    };
+    const dark = (await mountEditor(config, {
+      hass: { ...hass, themes: { darkMode: true } } as never,
+    })) as unknown as HTMLElement;
+    roots.push(dark);
+    expect(dark.style.getPropertyValue('--calendar-card-avatar-dark')).toBe('1');
+    const light = (await mountEditor(config, {
+      hass: { ...hass, themes: { darkMode: false } } as never,
+    })) as unknown as HTMLElement;
+    roots.push(light);
+    expect(light.getAttribute('style')).toBeNull();
+  });
+});
