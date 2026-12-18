@@ -13112,10 +13112,19 @@ class CalendarCardPro extends LitElement {
    * delayed by the wait a load may take unremarked, has started (`.calendar-waiting`).
    *
    * @param event The animation's start, on that element
-   * @param generation The request the element was drawn for; another request's is left hidden
+   * @param generation The request the element was drawn for; another request's is never revealed,
+   *   and draws the current request's own in its place
    */
   private _revealWaiting(event: AnimationEvent, generation: number): void {
-    if (event.target !== event.currentTarget || this._waitingFor?.generation !== generation) return;
+    if (event.target !== event.currentTarget) return;
+    const current = this._waitingFor;
+    if (current === null) return;
+    // A replaced request's element, still drawn where nothing has drawn since: draw the current
+    // request's own, which starts its own wait.
+    if (current.generation !== generation) {
+      this.requestUpdate();
+      return;
+    }
     this._waitingShown = true;
     this.requestUpdate();
   }
@@ -13795,20 +13804,19 @@ class CalendarCardPro extends LitElement {
       this._todoSetup.kind !== 'none' &&
       !this._drawsSidebar &&
       !this._showsTodos;
-    if (failed.length === 0 && !todosUnsaid) {
-      return this._renderWaitingNotice();
+    let notice: TemplateResult | typeof nothing = nothing;
+    if (failed.length > 0 || todosUnsaid) {
+      const names = failed.map((entityId) =>
+        CalendarNames.failedCalendarName(entityId, this.config, this.hass),
+      );
+      if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
+      notice = Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
     }
-
-    const names = failed.map((entityId) =>
-      CalendarNames.failedCalendarName(entityId, this.config, this.hass),
-    );
-    if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
-
-    const notice = Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
-    // A load out while an earlier one's failures stand, as a retry or a page after a failure,
-    // names what it waits for above them.
-    const waiting = this._renderWaitingNotice();
-    return waiting === nothing ? notice : html`${waiting}${notice}`;
+    if (this._waitingFor === null) return notice;
+    // While a load waits, the line naming what it waits for stands above the notice, as a retry
+    // or a page after a failure has both, in one template whether the notice is drawn or not, so
+    // the line stays the element that waited when an earlier load's failures clear under it.
+    return html`${this._renderWaitingNotice()}${notice}`;
   }
 
   /**

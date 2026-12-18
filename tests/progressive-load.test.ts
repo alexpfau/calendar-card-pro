@@ -977,6 +977,46 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
   });
 
+  it('keeps the element that waited when the failures above it clear', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100, fail: true },
+      'calendar.ben': { after: 100, fail: true },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+
+    answers['calendar.anna'] = { after: 1000 };
+    answers['calendar.ben'] = { after: 10_000 };
+    await settleFor(card, 60_100);
+    const waited = waiting(card);
+    expect(failureNotice(card)).toContain('calendar.anna');
+
+    // Anna's answer is drawn, which clears the earlier failures under the line.
+    await settleFor(card, 1000);
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(failureNotice(card)).toBe('');
+    expect(waiting(card)).toBe(waited);
+  });
+
+  it("draws a request's own line when it starts while another's is out", async () => {
+    const { hass } = hassFor({ 'calendar.ben': { after: 10_000 } });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    // A second load while the first is out: the card is loading already, so nothing redraws.
+    void card.updateEvents('reload' as unknown as boolean);
+    await settleFor(card, 0);
+    replaced.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+
+    expect(waiting(card)).not.toBe(replaced);
+    expect(waiting(card)?.classList.contains('shown')).toBe(false);
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben');
+  });
+
   it('leaves no line behind on a load whose calendars answer in time', async () => {
     const { hass } = hassFor({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 300 } });
     const card = attach(hass, ['calendar.anna', 'calendar.ben']);
