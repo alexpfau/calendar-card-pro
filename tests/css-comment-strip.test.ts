@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(334_000);
+    expect(saved).toBeLessThan(336_000);
+    // Wave S's one look for the card's menus (DESIGN A37), the reasoning behind its check, its
+    // rows and its frame, and the filter's checks wired to it, move it to 336,000: the reading
+    // went to 335,275, taken with stripComments after the last comment was written.
     // Merging v7.1's notes on the line naming the calendars a load still waits for (backlog item
     // 837) into v7.2 with the profile colors, the editor's Profiles block and the overdue and
     // completed to-dos moves it to 334,000: the combined reading went to 333,081, taken with

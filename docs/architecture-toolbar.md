@@ -143,10 +143,15 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   them.
 - **Collapsed.** On a narrow card the switcher is one 60px button (`renderCollapsedSwitcher`):
   the pictogram of `ViewSwitcher.selected`, the layout drawn, and the month's caret, named
-  "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu rows are toggles
-  with `aria-pressed`, as the segments are, and only this menu moves focus with the arrows, Home
-  and End (`moveInLayoutMenu`): the filter's holds checkboxes and two actions. A key's pick
-  focuses the button again. Where a width swaps the forms while one holds focus, the other takes
+  "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu is a `listbox`
+  of options, the layout drawn `aria-selected`, since it picks one value, while the full-width
+  segments stay toggles with `aria-pressed`. The arrows, Home and End move focus through it
+  (`moveInLayoutMenu`), as they do through the start group's menu, a `menu` of items
+  (`moveInStartMenu`), and the to-do view's Sort by, a `listbox` too; the filter's holds
+  checkboxes and two actions. A key's pick focuses the button again. Every menu shares one frame
+  (`menu-look.ts`); the menus that pick a value, the switcher's, Sort by's, the add row's and the
+  choice menus, mark it as the choice menu does, a check first, tinted toward the primary color,
+  and the start group's rows mark nothing. The filter keeps its checkboxes. Where a width swaps the forms while one holds focus, the other takes
   it (`_handFocusAcrossSwitcher`).
 - **While editing**, the switcher shows `view` and ignores presses, and a width measured then never
   overwrites the dashboard's fit.

@@ -34,6 +34,8 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
 import { LEGEND_CHANGED_EVENT } from '../src/rendering/legend';
+import { MENU_CHECK_INK } from '../src/rendering/menu-look';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
@@ -50,6 +52,14 @@ import '../src/calendar-card-pro';
 vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/utils/todos-loader')>()),
   loadTodos: () => new Promise(() => {}),
+}));
+
+// The filter menu's marks (A40, pending): `box` unless a test flips it, as the one-line switch would.
+const filterLook = vi.hoisted(() => ({ value: 'box' as 'box' | 'check' | 'accent' }));
+vi.mock('../src/rendering/filter-menu-check', () => ({
+  get FILTER_MENU_CHECK() {
+    return filterLook.value;
+  },
 }));
 
 vi.mock('../src/utils/logger', () => ({
@@ -2646,5 +2656,150 @@ describe("the menu's Show all and Hide all", () => {
         /Show all|Hide all/,
       );
     });
+  });
+});
+
+//-----------------------------------------------------------------------------
+// THE FILTER MENU'S CHECKS
+//-----------------------------------------------------------------------------
+
+describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DESIGN A37)", () => {
+  const MENU: Types.ToolbarConfig = { ...LEGEND_ONLY, legend: 'menu' };
+  const PEOPLE: Partial<Types.Config> = {
+    entities: [
+      { entity: ANNA, accent_color: '#e53935' },
+      { entity: BEN, accent_color: '#f5f5f5' },
+    ],
+  };
+  const WHITE = 'rgb(255, 255, 255)';
+  const TEXT = 'rgb(33, 33, 33)';
+  /** Each check's tint, as a browser resolves it: Anna's holds 3:1 on white, Ben's pale one does not. */
+  const TINT: Record<string, string> = { [ANNA]: 'rgb(150, 40, 40)', [BEN]: 'rgb(200, 200, 200)' };
+  /** A row's press wash, in its profile's color. */
+  const WASH = 'rgba(150, 40, 40, 0.18)';
+
+  const dialog = (card: CardUnderTest) =>
+    root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
+  const check = (card: CardUnderTest, id: string) =>
+    root(card).querySelector<HTMLInputElement>(
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-check`,
+    )!;
+  const fallback = (card: CardUnderTest, id: string) =>
+    check(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+
+  /** A canvas that reads back the `rgb()` and `rgba()` colors these tests paint on it. */
+  function stubCanvas(): void {
+    let fill = '#000000';
+    let pixel = [0, 0, 0, 0];
+    const read = (value: string): number[] | undefined => {
+      const fn = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value);
+      if (!fn) return undefined;
+      return [Number(fn[1]), Number(fn[2]), Number(fn[3]), Math.round(Number(fn[4] ?? 1) * 255)];
+    };
+    const context = {
+      get fillStyle() {
+        return fill;
+      },
+      set fillStyle(value: string) {
+        if (read(value)) fill = value;
+      },
+      clearRect: () => {
+        pixel = [0, 0, 0, 0];
+      },
+      fillRect: () => {
+        pixel = read(fill)!;
+      },
+      getImageData: () => ({ data: Uint8ClampedArray.from(pixel) }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as RenderingContext,
+    );
+  }
+
+  /**
+   * The colors a browser resolves, which happy-dom does not: a white menu with dark text, its
+   * stand-in carrying the primary's tint, and each check its own tint and its row's wash.
+   */
+  function themeTheMenu(card: CardUnderTest): void {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      if (element === dialog(card)) {
+        return { ...style, backgroundColor: WHITE, color: TEXT } as CSSStyleDeclaration;
+      }
+      if (element.matches('.legend-menu-surface')) {
+        return {
+          ...style,
+          backgroundColor: WHITE,
+          color: 'rgb(0, 92, 161)',
+          outlineColor: 'rgba(11, 131, 185, 0.18)',
+          getPropertyValue: (name: string) =>
+            name === '--calendar-card-surface-value' ? WHITE : style.getPropertyValue(name),
+        } as CSSStyleDeclaration;
+      }
+      if (element.matches('.legend-menu-check')) {
+        const id = [ANNA, BEN].find((each) => element === check(card, each));
+        return {
+          ...style,
+          textDecorationColor: id ? TINT[id] : TEXT,
+          columnRuleColor: WASH,
+        } as CSSStyleDeclaration;
+      }
+      return style;
+    });
+  }
+
+  beforeEach(() => {
+    onTestFinished(() => {
+      filterLook.value = 'box';
+    });
+  });
+
+  for (const look of ['check', 'accent'] as const) {
+    it(`${look}: keeps each row's tint where it holds 3:1, and gives the text color where it does not`, async () => {
+      filterLook.value = look;
+      const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+      stubCanvas();
+      themeTheMenu(card);
+      legendButton(card)!.click();
+      await settle(card);
+
+      expect(dialog(card).open).toBe(true);
+      expect([...dialog(card).classList]).toEqual(
+        look === 'check' ? ['legend-menu', 'checks'] : ['legend-menu', 'checks', 'accent'],
+      );
+      // Measured on the menu's surface, resting and under the row's press wash.
+      expect(fallback(card, ANNA)).toBe('');
+      expect(fallback(card, BEN)).toBe(TEXT);
+    });
+  }
+
+  it('box: draws the boxes, and tests no row', async () => {
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    expect([...dialog(card).classList]).toEqual(['legend-menu']);
+    expect([fallback(card, ANNA), fallback(card, BEN)]).toEqual(['', '']);
+  });
+
+  it("reads the menus' ink for the check, and carries the tint and the wash it is tested on", () => {
+    const flat = cardStyles.cssText.replace(/\s+/g, ' ');
+    expect(flat).toContain(
+      `.legend-menu { --calendar-card-menu-check-ink: ${MENU_CHECK_INK.cssText.replace(/\s+/g, ' ')}; }`,
+    );
+    const checks = flat.slice(
+      flat.indexOf('.legend-menu.checks .legend-menu-check { --calendar-card-filter-check-tint'),
+    );
+    expect(checks).toMatch(/^[^}]*var\( --calendar-card-menu-check-ink,/);
+    expect(checks).toMatch(
+      /^[^}]*color: var\(--calendar-card-menu-row-check-fallback, var\(--calendar-card-filter-check-tint\)\);/,
+    );
+    expect(checks).toMatch(
+      /^[^}]*text-decoration-color: var\(--calendar-card-filter-check-tint\);/,
+    );
+    expect(checks).toMatch(/^[^}]*column-rule-color: var\(--calendar-card-wash-pressed\);/);
   });
 });

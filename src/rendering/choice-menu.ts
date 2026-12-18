@@ -24,6 +24,7 @@
 import { type CSSResult, type TemplateResult, css, html, nothing, svg } from 'lit';
 
 import { type MenuParts, closeMenu, closeOnPressOutside, openMenu } from './menu';
+import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -409,14 +410,14 @@ export const choiceStyles: CSSResult = css`
     padding: 4px;
     overflow: auto;
     overscroll-behavior: contain;
-    border: 1px solid var(--pop-edge, var(--divider-color, rgba(0, 0, 0, 0.12)));
-    border-radius: 11px;
+    border: ${MENU_EDGE};
+    border-radius: ${MENU_RADIUS};
     background-color: var(
       --calendar-card-legend-menu-surface,
       var(--choice-menu-surface, var(--ha-card-background, var(--card-background-color, #fff)))
     );
     color: var(--text, var(--primary-text-color));
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    box-shadow: ${MENU_SHADOW};
     font: inherit;
     line-height: 1.3;
     /* An option answers as the controls around it do: the popover's wash over a popover, the
@@ -456,6 +457,10 @@ export const choiceStyles: CSSResult = css`
       --choice-menu-surface,
       var(--ha-card-background, var(--card-background-color, #fff))
     );
+    /* The check's tinted ink and an option's press wash, which the controller reads here to test
+       the check on the surface. */
+    color: ${MENU_CHECK_TINT};
+    outline-color: var(--choice-wash-pressed);
   }
 
   .choice-menu-page {
@@ -479,12 +484,13 @@ export const choiceStyles: CSSResult = css`
     min-block-size: 36px;
     margin: 0;
     padding-block: 4px;
-    padding-inline: 4px 10px;
+    padding-inline: 8px 12px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 8px;
     background: none;
     color: inherit;
     font: inherit;
+    font-weight: var(--ha-font-weight-normal, 400);
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -539,10 +545,11 @@ export const choiceStyles: CSSResult = css`
     block-size: 18px;
   }
 
+  /* The check, tinted toward the theme's primary color (menu-look.ts). */
   .choice-check > svg {
     inline-size: 18px;
     block-size: 18px;
-    fill: currentColor;
+    fill: ${MENU_CHECK_INK};
   }
 
   .choice-word {
@@ -554,7 +561,7 @@ export const choiceStyles: CSSResult = css`
 
   .choice-menu-line {
     block-size: 1px;
-    margin: 4px 6px;
+    margin: 4px 8px;
     background: var(--pop-edge, var(--divider-color, rgba(0, 0, 0, 0.12)));
   }
 
@@ -579,6 +586,10 @@ export const choiceStyles: CSSResult = css`
 
     .choice-option:focus-visible {
       outline-color: Highlight;
+    }
+
+    .choice-check > svg {
+      fill: CanvasText;
     }
   }
 `;

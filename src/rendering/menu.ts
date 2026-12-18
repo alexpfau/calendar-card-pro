@@ -13,7 +13,7 @@
  * is painted when it opens and after every update while it is open (`paintMenu`).
  */
 
-import { setSurfaceColor, surfaceColor } from './surface';
+import { checkFallback, setSurfaceColor, surfaceColor } from './surface';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -76,6 +76,21 @@ const MENU_GAP = 4;
  * the legend, whose menu came first; every menu's background reads it.
  */
 const MENU_SURFACE = '--calendar-card-legend-menu-surface';
+
+/**
+ * The custom property a menu's check reads its ink from first, set to the menu's text color where
+ * the check's tinted ink would not hold 3:1 on the menu (`surface.ts` › `checkHolds`).
+ */
+const MENU_CHECK_FALLBACK = '--calendar-card-menu-check-fallback';
+
+/**
+ * The property a filter row's check reads its ink from first, set to the menu's text color where
+ * its tint would not hold 3:1 on that row, whose press wash is its profile's color.
+ */
+const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
+
+/** The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes. */
+const ROW_CHECKS = ':scope.checks .legend-menu-check';
 
 //-----------------------------------------------------------------------------
 // PLACEMENT
@@ -273,6 +288,38 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
     MENU_SURFACE,
     own && page ? (color ?? getComputedStyle(own).backgroundColor) : undefined,
   );
+  // The check's tinted ink and a row's press wash, as the stylesheet hands them to the surface's
+  // stand-in, against the surface just painted: the text color where it would not hold 3:1
+  // (menu-look.ts).
+  const menu = getComputedStyle(dialog);
+  const stand = own ? getComputedStyle(own) : undefined;
+  setSurfaceColor(
+    dialog,
+    MENU_CHECK_FALLBACK,
+    stand
+      ? checkFallback(dialog.ownerDocument, {
+          check: stand.color,
+          pressed: stand.outlineColor,
+          surface: menu.backgroundColor,
+          text: menu.color,
+        })
+      : undefined,
+  );
+  // The filter's checks, each tinted on its own and washed in its profile's color: each tested on
+  // its own row, its tint and its wash carried in two colors a checkbox never draws (styles.ts).
+  for (const check of dialog.querySelectorAll<HTMLElement>(ROW_CHECKS)) {
+    const row = getComputedStyle(check);
+    setSurfaceColor(
+      check,
+      ROW_CHECK_FALLBACK,
+      checkFallback(dialog.ownerDocument, {
+        check: row.textDecorationColor,
+        pressed: row.columnRuleColor,
+        surface: menu.backgroundColor,
+        text: menu.color,
+      }),
+    );
+  }
 }
 
 /**

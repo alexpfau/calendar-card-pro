@@ -2897,7 +2897,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     expect(at('.todo-overdue-toggle', 'color')).toBeGreaterThan(at('.todo-more', 'color'));
   });
 
-  it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {
+  it('sets My Lists’ rows 40px tall and 4px apart, so two never touch (544)', () => {
     const value = (sheet: typeof todo, selector: string, property: string) =>
       sheet
         .filter(
@@ -2905,9 +2905,14 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
             decl.at.length === 0 && decl.selectors.includes(selector) && decl.property === property,
         )
         .map((decl) => decl.value);
-    const height = value(card, '.layout-menu-row', 'min-height');
-    const gap = value(card, '.layout-menu-list', 'gap');
-    expect([height, gap]).toEqual([['40px'], ['4px']]);
+    const height = ['40px'];
+    const gap = ['4px'];
+    // The toolbar's menus set theirs as the choice menu does instead: rows that touch, washed
+    // within their own 8px corners, 36px tall under a mouse (styles.ts, THE CARD'S MENUS).
+    expect([
+      value(card, '.layout-menu-row', 'min-height'),
+      value(card, '.layout-menu-list', 'gap'),
+    ]).toEqual([['36px'], []]);
     expect(value(todo, '.todo-rail-row', 'min-block-size')).toEqual(height);
     expect(value(todo, '.todo-rail .todo-rail-row + .todo-rail-row', 'margin-block-start')).toEqual(
       gap,

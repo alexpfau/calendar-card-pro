@@ -29,6 +29,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { ChipStrip } from './chip-strip';
+import { FILTER_MENU_CHECK, type FilterMenuCheck } from './filter-menu-check';
 import * as Menu from './menu';
 import * as Profiles from '../config/profiles';
 
@@ -204,19 +205,20 @@ const UNLOCALIZED_LEGEND_NAME = 'Calendars';
 /** The window event a {@link LegendChange} travels on. */
 export const LEGEND_CHANGED_EVENT = 'calendar-card-pro-legend-changed';
 
-/**
- * How the filter's menu marks what it shows (A40, pending the maintainer's pick): `box`, a checkbox
- * filled in each profile's color; `check`, the other menus' check first with no fill, tinted
- * toward the theme's primary (A37); `accent`, that check tinted toward each profile's color.
- */
-export const FILTER_MENU_CHECK: 'box' | 'check' | 'accent' = 'box';
+export { FILTER_MENU_CHECK } from './filter-menu-check';
 
-/** The menu's class for {@link FILTER_MENU_CHECK}. */
-const MENU_CLASS = {
-  box: 'legend-menu',
-  check: 'legend-menu checks',
-  accent: 'legend-menu checks accent',
-}[FILTER_MENU_CHECK as string] as string;
+/**
+ * The menu's class for the filter menu's marks (`filter-menu-check.ts`), read as the menu is
+ * drawn.
+ *
+ * @param look - The marks
+ * @returns The dialog's class
+ */
+export function legendMenuClass(look: FilterMenuCheck): string {
+  return { box: 'legend-menu', check: 'legend-menu checks', accent: 'legend-menu checks accent' }[
+    look
+  ];
+}
 
 /** The legend's menu, to the controller: its kind, and the stand-ins its surface is read off. */
 const LEGEND_MENU: Menu.MenuParts = {
@@ -768,7 +770,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       </svg>
     </button>
     <dialog
-      class=${MENU_CLASS}
+      class=${legendMenuClass(FILTER_MENU_CHECK)}
       tabindex="-1"
       aria-label=${name}
       @pointerdown=${stopCardGesture}
