@@ -849,7 +849,10 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(waiting(card)?.classList.contains('shown')).toBe(false);
     expect(waiting(card)?.textContent).toBe('');
 
+    // The element that waited is the one revealed, so its live region reads the names.
+    const waited = waiting(card);
     await reveal(card);
+    expect(waiting(card)).toBe(waited);
     expect(waiting(card)?.classList.contains('shown')).toBe(true);
     expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben, calendar.leo');
 
@@ -908,6 +911,70 @@ describe('a calendar still out (backlog item 837)', () => {
 
     await reveal(card);
     expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+  });
+
+  it('names what a retry waits for above the failures that still stand', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100, fail: true },
+      'calendar.ben': { after: 100, fail: true },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+    expect(waiting(card)).toBeNull();
+
+    answers['calendar.anna'] = { after: 10_000 };
+    answers['calendar.ben'] = { after: 10_000 };
+    // The retry starts a minute after the failure.
+    await settleFor(card, 60_100);
+    expect(waiting(card)?.textContent).toBe('');
+    expect(failureNotice(card)).toContain('calendar.anna');
+
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws only the notice where the one calendar that answered is hidden in the legend', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 40_000 },
+      'calendar.ben': { after: 100, empty: true },
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
+      _hiddenCalendars: ReadonlySet<string>;
+    };
+    card.setConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      days_to_show: 1,
+      toolbar: { show: true, legend: true, view_switcher: false, add_event: false },
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    card._hiddenCalendars = new Set(['calendar.ben']);
+
+    await settleFor(card, 30_200);
+    expect(drawn(card)).toEqual([]);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('never names what a load waits for while the events on screen stay drawn', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100 },
+      'calendar.ben': { after: 100 },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+
+    answers['calendar.ben'] = { after: 10_000 };
+    void card.updateEvents('network' as unknown as boolean);
+    await settleFor(card, 200);
+    const line = waiting(card);
+    line?.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+
+    expect(waiting(card)?.classList.contains('shown') ?? false).toBe(false);
+    expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
   });
 
   it('leaves no line behind on a load whose calendars answer in time', async () => {

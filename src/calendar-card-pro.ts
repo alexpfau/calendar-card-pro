@@ -3585,13 +3585,15 @@ class CalendarCardPro extends LitElement {
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
    * its answer is still current. Then the days are drawn, empty ones included, beside the notice
    * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
-   * days say is true of every calendar but those the notice names.
+   * days say is true of every calendar but those the notice names. A calendar the legend hides
+   * does not count, since what it answered is not what the days show.
    */
   private get _shownCalendarAnswered(): boolean {
     const hidden = this._visibility.calendars;
+    const legendHides = this._activeHiddenCalendars;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId),
+      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !legendHides.has(entityId),
     );
   }
 
@@ -12678,12 +12680,10 @@ class CalendarCardPro extends LitElement {
     }
 
     try {
-      // A first load, or a load of another page, names the calendars it still waits for from its
-      // first draw, the loading one, hidden until it has waited a while; a load found not to be
-      // cold below drops it, and another cold load names them from its first partial draw.
-      if (this.isInitialLoad || page !== this._pageShown) {
-        this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
-      }
+      // Every load stages the line naming the calendars it waits for in its first draw, the
+      // loading one, hidden until it has waited a while; one found below to hold events on screen
+      // drops it before it can be revealed, so only a cold load is ever named.
+      this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
       this.isLoading = true;
       // Drawn loading first, except while the first draw waits for its language's file or
       // `todos.js`: the request starts at once then, rather than after the hold (`scheduleUpdate`).
@@ -12702,9 +12702,6 @@ class CalendarCardPro extends LitElement {
       // stay until every calendar has answered, so none of them vanishes and comes back.
       const cold = this.isInitialLoad || !this._drawsEventOn(page);
       if (!cold) this._waitingFor = null;
-      else if (!this._waitingFor) {
-        this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
-      }
       // What the card drew of its last complete load, before this one draws anything: a failing
       // calendar keeps its events from here, not from what a cold load has drawn by then.
       const drawnBefore = this._completeDrawing;
@@ -13783,8 +13780,9 @@ class CalendarCardPro extends LitElement {
    * Assistant does not know — the usual cause of a calendar that never loads — keeps its id
    * in view, after the name the configuration gives it or alone where it has none, because
    * the id is exactly what someone fixing the config needs to see
-   * (`CalendarNames.failedCalendarName`). Where nothing failed, the line naming what a cold load
-   * still waits for takes its place (`_renderWaitingNotice`).
+   * (`CalendarNames.failedCalendarName`). The line naming what a cold load still waits for
+   * (`_renderWaitingNotice`) takes its place where nothing failed, and stands above it where an
+   * earlier load's failures do.
    *
    * @returns The notice, the line, or `nothing`
    */
@@ -13806,7 +13804,11 @@ class CalendarCardPro extends LitElement {
     );
     if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
 
-    return Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
+    const notice = Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
+    // A load out while an earlier one's failures stand, as a retry or a page after a failure,
+    // names what it waits for above them.
+    const waiting = this._renderWaitingNotice();
+    return waiting === nothing ? notice : html`${waiting}${notice}`;
   }
 
   /**
@@ -13821,19 +13823,19 @@ class CalendarCardPro extends LitElement {
   private _renderWaitingNotice(): TemplateResult | typeof nothing {
     const waiting = this._waitingFor;
     if (waiting === null || waiting.calendars.length === 0) return nothing;
-    // One element per request, revealed only for it: a load that replaces another starts its own
-    // wait rather than inheriting what is left of the other's.
-    const reveal = (event: AnimationEvent): void => this._revealWaiting(event, waiting.generation);
-    if (!this._waitingShown) {
-      return html`${keyed(waiting.generation, Render.renderWaitingNotice(null, reveal))}`;
+    let shown: { names: string[]; language: string; hass?: Types.Hass | null } | null = null;
+    if (this._waitingShown) {
+      const hidden = this._visibility.calendars;
+      const names = waiting.calendars
+        .filter((entityId) => !hidden.has(entityId))
+        .map((entityId) => this._calendarName(entityId));
+      if (names.length === 0) return nothing;
+      shown = { names, language: this.effectiveLanguage, hass: this.hass };
     }
-
-    const hidden = this._visibility.calendars;
-    const names = waiting.calendars
-      .filter((entityId) => !hidden.has(entityId))
-      .map((entityId) => this._calendarName(entityId));
-    if (names.length === 0) return nothing;
-    const shown = { names, language: this.effectiveLanguage, hass: this.hass };
+    // One element per request, revealed only for it: a load that replaces another starts its own
+    // wait rather than inheriting what is left of the other's. Hidden and shown are the one
+    // template, so the live region revealed is the element that waited.
+    const reveal = (event: AnimationEvent): void => this._revealWaiting(event, waiting.generation);
     return html`${keyed(waiting.generation, Render.renderWaitingNotice(shown, reveal))}`;
   }
 

@@ -162,7 +162,8 @@ first [live update](#live-updates) included. The card then:
   Ben (calendar.bne)";
 - keeps showing that calendar's last loaded events, for up to 24 hours;
 - draws the days of the calendars that did answer, empty ones included, so the days say what
-  every calendar but the one named holds. Only where no calendar answered does the card show the
+  every calendar but the one named holds. Where no calendar answered, or only one the
+  [calendar filter](/features/header-toolbar#showing-hiding-calendars) hides, the card shows the
   line alone;
 - lets no one change or delete those events, which may be a day out of date, and never
   preselects that calendar for a [new event](/features/actions#add-event-button) (see
