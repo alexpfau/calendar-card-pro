@@ -86,6 +86,8 @@ export interface TodoMonthDay {
   /** The line tracks under a date. */
   readonly capacity: number;
   readonly layout: MonthWeekLayout;
+  /** The timed track yielded to the first open timed to-do, where the week promoted one. */
+  readonly promotedTrack?: number;
   /** Whether wide Month shows calendar and list labels. */
   readonly showLabels: boolean;
   /** The number the week's row is marked with in its first cell's corner, or null for none. */
@@ -210,7 +212,7 @@ export interface TodoLeaves {
     todos: unknown,
     day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
   ): boolean;
-  /** Whether the first to-do is earlier than the first timed line and needs that line to fit. */
+  /** Whether the first open timed to-do fits on one line and is earlier than the first timed line. */
   monthPromotes(
     todos: unknown,
     day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,

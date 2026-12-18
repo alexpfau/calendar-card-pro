@@ -151,6 +151,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   55: ['432157882c6dffb5'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
+  // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
+  101: ['b7b0c1772895e098'],
 };
 
 describe('the kit version', () => {
