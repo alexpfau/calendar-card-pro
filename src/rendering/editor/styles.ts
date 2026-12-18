@@ -2597,6 +2597,13 @@ export default css`
     margin: 0;
   }
 
+  /* A prompt in an empty field of the editor's own, in the secondary text color in every engine:
+     WebKit's default gray held 2.35:1 on the card, Chromium's 4.6:1. */
+  input::placeholder {
+    color: var(--secondary-text-color);
+    opacity: 1;
+  }
+
   .cal-filter {
     min-height: 44px;
     padding: 0 12px;
@@ -2777,6 +2784,12 @@ export default css`
   .add-dialog[open] {
     display: flex;
     flex-direction: column;
+  }
+
+  /* Home Assistant's own scrim. The browser's tenth of black left a dark theme's dialog the
+     page's own gray beside it (1.04:1), as if it were part of the editor. */
+  .add-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.32);
   }
 
   .add-dialog-head,
@@ -3496,8 +3509,12 @@ export default css`
     fill: currentcolor;
   }
 
+  /* Disabled, a filled button steps back as a plain one does: a faint fill of the text color and
+     the disabled ink. The theme's disabled color under white text read as enabled on a dark theme,
+     where it is a dark gray (9.4:1). */
   .text-button.filled:disabled {
-    background: var(--disabled-color, #bdbdbd);
+    background: rgba(127, 127, 127, 0.12);
+    color: var(--disabled-text-color);
   }
 
   /* An add action (Add Calendar, Add Button) is its list's one primary action, so it is a tonal

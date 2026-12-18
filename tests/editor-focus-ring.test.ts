@@ -140,7 +140,9 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     'var(--primary-text-color)',
     'var(--cal-dot, var(--primary-color))',
     'var(--dot)',
-    'var(--disabled-color, #bdbdbd)',
+    // A dialog's scrim, and a disabled filled button, which takes no focus.
+    'rgba(0, 0, 0, 0.32)',
+    'rgba(127, 127, 127, 0.12)',
     'var(--divider-color)',
     'rgba(var(--rgb-warning-color, 255, 166, 0), 0.24)',
     'linear-gradient( 135deg, transparent 46%, var(--secondary-text-color) 46% 54%, transparent 54% )',
