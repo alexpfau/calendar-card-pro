@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
-import { fakeViewport } from './helpers/visual-viewport';
+import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
@@ -4153,5 +4153,206 @@ describe('the words that step back', () => {
         expect(ratio(red, tinted)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('on a pinch-zoomed page (backlog item 859)', () => {
+  // A 1280 × 800 window magnified 2.5 times: 512 × 320 of it in sight, from (355, 274).
+  const ZOOM = { width: 1280, height: 800, scale: 2.5, left: 355, top: 274 };
+  const placed = (root: ShadowRoot) => ({
+    dialog: root.querySelector('dialog')!.getAttribute('style'),
+    className: root.querySelector('dialog')!.className,
+    maxHeight: root.querySelector<HTMLElement>('.panel')!.style.maxHeight,
+    arrow: root.querySelector('.arrow')?.className ?? null,
+  });
+
+  beforeEach(() => {
+    // happy-dom lays nothing out; the panel is given the height a browser would measure.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A press at a point of the page, in client coordinates as each browser measures them. */
+  const press = (webkit: boolean, x: number, y: number, at = ZOOM) =>
+    webkit ? { x: x - at.left, y: y - at.top } : { x, y };
+
+  for (const webkit of [false, true]) {
+    it(`opens beside the press inside the part in sight, as ${webkit ? 'Safari' : 'Chrome'} reports it`, async () => {
+      fakePinch({ ...ZOOM, webkit });
+      const { root } = await open({ anchor: press(webkit, 400, 300) });
+      // Not a sheet, however small Safari says the window is, and no taller than what is in sight.
+      expect(placed(root)).toEqual({
+        dialog: 'left:410px;top:286px;',
+        className: 'light popover',
+        maxHeight: '296px',
+        arrow: 'arrow left',
+      });
+    });
+  }
+
+  it('follows the part in sight as a pinch moves it, and comes back beside the press', async () => {
+    const viewport = fakePinch({ ...ZOOM, webkit: true });
+    const { el, root } = await open({ anchor: press(true, 400, 300) });
+
+    // Client coordinates move with the pan in Safari; where the panel opened beside does not.
+    viewport.pan(555, 274);
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:567px;top:286px;', arrow: null });
+
+    viewport.pan(355, 274);
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:286px;', arrow: 'arrow left' });
+  });
+
+  it('stays a panel on a tablet, where Safari would report a phone', async () => {
+    const tablet = { width: 820, height: 1180, scale: 2, left: 200, top: 300 };
+    fakePinch({ ...tablet, webkit: true });
+    const { root } = await open({ anchor: press(true, 300, 500, tablet) });
+    // Neither side of the press has room in the 410 pixels in sight: in the middle of them.
+    expect(placed(root)).toEqual({
+      dialog: 'left:235px;top:312px;',
+      className: 'light popover',
+      maxHeight: '566px',
+      arrow: null,
+    });
+  });
+
+  it('stands a sheet at the foot of the part in sight, and lowers it as the pinch lets go', async () => {
+    const viewport = fakePinch({
+      width: 390,
+      height: 844,
+      scale: 2,
+      left: 100,
+      top: 200,
+      webkit: true,
+    });
+    const { el, root } = await open({ anchor: { x: 150, y: 300 } });
+    // 422 pixels in sight from 200 down: its foot stands 844 - 622 above the screen's. Drawn at
+    // the screen's foot all the same, it keeps the strip a phone keeps clear there.
+    expect(placed(root)).toEqual({
+      dialog: 'bottom:222px;',
+      className: 'light sheet',
+      maxHeight: '410px',
+      arrow: null,
+    });
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    expect(placed(root)).toEqual({
+      dialog: '',
+      className: 'light sheet',
+      maxHeight: '',
+      arrow: null,
+    });
+  });
+
+  it('stays a panel where a scrollbar leaves the page just under a sheet’s width', async () => {
+    // Safari with a scrollbar that takes room: 610 wide with it, 595 without.
+    const narrow = { width: 610, height: 800, scale: 2, left: 100, top: 100, scrollbar: 15 };
+    fakePinch({ ...narrow, webkit: true });
+    const { root } = await open({ anchor: press(true, 150, 200, narrow) });
+    expect(placed(root).className).toBe('light popover');
+  });
+
+  it('keeps its form through a pinch where Safari’s media queries leave its scrollbar out', async () => {
+    // 610 wide with a scrollbar that takes 15; WebKit's media queries measure 595.
+    const viewport = fakePinch({
+      width: 610,
+      height: 800,
+      scale: 1,
+      left: 0,
+      top: 0,
+      scrollbar: 15,
+      media: 595,
+      webkit: true,
+    });
+    const { el, root } = await open({ anchor: { x: 150, y: 200 } });
+    expect(placed(root).className).toBe('light popover');
+
+    // Step by step, as a pinch goes: Safari's window narrows with every step.
+    for (const scale of [1.005, 1.5, 2]) {
+      viewport.zoom(scale, 100, 100);
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(placed(root).className).toBe('light popover');
+    }
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root).className).toBe('light popover');
+  });
+
+  it('opens where its press is now once the page has scrolled under a pinch', async () => {
+    const viewport = fakePinch({ ...ZOOM, webkit: true });
+    const { el, root } = await open({ anchor: press(true, 400, 300) });
+    const popover = el as unknown as { _anchorNow(): { x: number; y: number } };
+
+    // A pan moves Safari's client coordinates; a press handed on is where it is now.
+    viewport.pan(455, 274);
+    expect(popover._anchorNow()).toMatchObject({ x: 400 - 455, y: 300 - 274 });
+
+    // The page scrolls 100 down under the pinch, which then lets go: the press is 100 higher.
+    viewport.pan(355, 274);
+    viewport.scrollPage(0, 100);
+    await el.updateComplete;
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:12px;', arrow: 'arrow left' });
+  });
+
+  it('follows its press once it has been through a pinch, though it opened at rest', async () => {
+    const viewport = fakePinch({ ...ZOOM, scale: 1, left: 0, top: 0 });
+    const { el, root } = await open({ anchor: { x: 400, y: 300 } });
+    viewport.zoom(2.5, 355, 274);
+    await el.updateComplete;
+    viewport.scrollPage(0, 100);
+    await el.updateComplete;
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:12px;' });
+  });
+
+  it('places itself afresh as a pinch starts and as it ends', async () => {
+    const viewport = fakePinch({ ...ZOOM, scale: 1, left: 0, top: 0, webkit: true });
+    const { el, root } = await open({ anchor: { x: 400, y: 300 } });
+    const atRest = placed(root);
+    expect(atRest).toMatchObject({ dialog: 'left:410px;top:100px;', arrow: 'arrow left' });
+
+    viewport.zoom(2.5, 355, 274);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toMatchObject({ dialog: 'left:410px;top:286px;', maxHeight: '296px' });
+
+    viewport.zoom(1, 0, 0);
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(placed(root)).toEqual(atRest);
+  });
+
+  it('is placed at rest exactly as without a visual viewport', async () => {
+    const sizes = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: sizes.width });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: sizes.height });
+    });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    // Its right side fits a 1280 window and not the 1265 its root leaves beside a scrollbar.
+    const anchor = { x: 400, y: 700, rect: { left: 380, right: 912, top: 690, bottom: 710 } };
+    const before = placed((await open({ anchor })).root);
+    document.body.innerHTML = '';
+
+    // A scale of 1, a root narrower by a scrollbar, and offsets no page at rest has: none is read.
+    const viewport = fakePinch({ ...ZOOM, scale: 1, scrollbar: 15, webkit: true });
+    viewport.offsetLeft = 355;
+    viewport.offsetTop = 274;
+    expect(placed((await open({ anchor })).root)).toEqual(before);
+    expect(before.dialog).toBe('left:922px;top:388px;');
   });
 });
