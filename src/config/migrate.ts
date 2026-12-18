@@ -1082,7 +1082,8 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
         Array.isArray(profile.calendars) &&
         (profile.calendars as unknown[]).some(
           (child) =>
-            (typeof child === 'string' ? child : isBlock(child) ? child.entity : '') === entity,
+            text(typeof child === 'string' ? child : isBlock(child) ? child.entity : undefined) ===
+            entity,
         ),
     );
   const loose: unknown[] = [];

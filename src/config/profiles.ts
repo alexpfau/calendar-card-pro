@@ -133,6 +133,7 @@ export function objectIdOf(entity: string): string {
 function firstChildOf(item: Record<string, unknown>): string | undefined {
   for (const key of ['calendars', 'todo_lists'] as const) {
     const children = item[key];
+    if (key === 'todo_lists' && typeof children === 'string') return text(children);
     if (!Array.isArray(children)) continue;
     for (const child of children as unknown[]) {
       const entity = typeof child === 'string' ? child : isBlock(child) ? child.entity : undefined;
@@ -288,6 +289,19 @@ export function readProfiles(
  */
 export function profileKey(id: string): string {
   return PROFILE_PREFIX + id;
+}
+
+/** Conditions for chips with no calendar or list to carry them. Never used for fetching. */
+export function chipConditions(config: Pick<Types.Config, '_profiles'>): Types.EntityConfig[] {
+  return (config._profiles?.profiles ?? [])
+    .filter(
+      (profile) =>
+        profile.visibility &&
+        !profile.calendars.length &&
+        !profile.lists.length &&
+        profile.show_in_legend !== false,
+    )
+    .map((profile) => ({ entity: profileKey(profile.id), visibility: profile.visibility }));
 }
 
 /**
