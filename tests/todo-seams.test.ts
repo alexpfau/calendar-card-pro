@@ -1742,15 +1742,11 @@ describe('the seams’ stylesheet', () => {
       'font-weight',
       'var(--ha-font-weight-bold, 700)',
     ]);
-    // Its count, and a list's tag, quieter: three quarters of the name's size, regular, in the
-    // secondary color, on its baseline.
+    // A list's tag, quieter: three quarters of the name's size, regular, in the secondary color,
+    // on its baseline. No count is drawn there; a page's stand at its row's end (DESIGN A44).
     expect(
       todo
-        .filter(
-          (decl) =>
-            decl.selectors.join(', ') ===
-            '.todo-pane-heading .todo-count, .todo-pane-heading .todo-tag',
-        )
+        .filter((decl) => decl.selectors.join(', ') === '.todo-pane-heading .todo-tag')
         .map((decl) => [decl.property, decl.value]),
     ).toEqual([
       ['font-size', '0.75em'],

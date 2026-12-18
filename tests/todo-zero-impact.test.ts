@@ -185,6 +185,10 @@
  * stylesheet fingerprint changes with the names' bold and the colors kept behind their switch,
  * FILTER_MENU_COLORED_NAMES, which no record turns on. `reconfigured-from-a-list` takes both by
  * hand.
+ *
+ * The hue wheel of the swatch of a color of one's own, sized to its border box so it no longer
+ * repeats under the swatch's translucent border, changes only the editor's stylesheet fingerprint,
+ * in every editor record.
  */
 
 import { readFileSync } from 'node:fs';
