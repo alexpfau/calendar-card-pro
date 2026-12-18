@@ -524,7 +524,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #text "\n      "
             <p class="hint">
               #comment "?lit$#$"
-              #text "Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral."
+              #text "Its chip, lane, avatar and the bar beside its events."
             #text "\n    "
           #text "\n      "
           #comment "?lit$#$"
