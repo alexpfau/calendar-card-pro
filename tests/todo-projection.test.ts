@@ -5129,26 +5129,40 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('matches event wash corners only in Columns outside lanes, rounding both ends in List (864)', () => {
+  it('matches event wash corners on a tinted card as before, and rounds them up to the reach on an untinted one (864)', () => {
     const all = rules();
     const corners = (selector: string) =>
       all
         .filter((rule) => rule.selector === selector && rule.at === '')
         .flatMap((rule) => rule.declarations)
         .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration));
-    expect(corners('.column-events > .todo-cell > .todo-row::before')).toEqual([
-      'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
-      'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
-    ]);
-    // List's up to the wash's reach, which keeps the ring inside (864); Columns' lanes as 828 left
-    // them.
-    expect(corners('.day-table td.todo-cell > .todo-row::before')).toEqual([
-      'border-start-start-radius: calc( min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px)) )',
-      'border-end-start-radius: calc( min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach, 8px)) )',
-    ]);
-    expect(
-      corners('.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before'),
-    ).toEqual(['border-start-start-radius: inherit', 'border-end-start-radius: inherit']);
+    for (const selector of [
+      '.day-table td.todo-cell > .todo-row::before',
+      '.column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+        'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+      ]);
+    }
+    for (const selector of [
+      '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
+      '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: inherit',
+        'border-end-start-radius: inherit',
+      ]);
+    }
+    for (const selector of [
+      '.todo-days:not(.todo-days-tinted) .day-table td.todo-cell > .todo-row::before',
+      '.todo-days:not(.todo-days-tinted) .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: var(--todo-day-wash-start-radius)',
+        'border-end-start-radius: var(--todo-day-wash-start-radius)',
+      ]);
+    }
     expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);
   });
 

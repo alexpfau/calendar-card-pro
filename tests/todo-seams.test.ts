@@ -2446,9 +2446,11 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     // items 731 and 732).
     const tokens =
       /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
-    // An event's own wash, laid on its cell on a day with to-dos in List (backlog item 864).
+    // An event's own wash, laid on a layer of its own on an untinted card's days with to-dos: in
+    // List by the card's formula from its cell, in Columns by the event's own washes, its inset
+    // shadow kept clear (backlog item 864).
     const eventWash =
-      /^color-mix\( in srgb, var\(--todo-day-event-ink\) var\(--calendar-card-event-(hover|pressed)-share, var\(--calendar-card-wash-(hover|pressed)-share, \d+%\)\), transparent \)$/;
+      /^(color-mix\( in srgb, var\(--todo-day-event-ink\) var\(--calendar-card-event-(hover|pressed)-share, var\(--calendar-card-wash-(hover|pressed)-share, \d+%\)\), transparent \)|var\(--calendar-card-wash-(hover|pressed)\)|inset 0 0 0 100vmax transparent)$/;
     for (const decl of states) {
       // A wash cleared where the row takes it, the confirming button's own red pill (a
       // darker fixed red, backlog item 758), or a card token. Without color-mix() an accent cannot be made translucent,
