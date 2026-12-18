@@ -2184,17 +2184,18 @@ row of the editor's own in v6.
 **Never name an HA input element in a schema.** If a panel seems to need one, that is the
 signal to stop, not to reach for `static-html`.
 
-**The one exception: `ha-card-conditions-editor`, and only behind a guard.** A calendar's
+**The one exception: `ha-card-conditions-editor`, and only behind a guard.** A profile's
 visibility conditions are edited in Home Assistant's own Visibility editor, the element under
 every card's Visibility tab, because no selector reaches it: the `condition` selector edits an
-automation's conditions, which have no `user`, `screen`, `time` or `location`. It is named in
-`element.ts` alone, outside every schema, in an entry page's Who Sees It in place of the
-`calendar:visibility` field, and only where `customElements.get()` finds it **and** Lit's
-`elementProperties` on it declare the `hass` and `conditions` the editor sets. Anywhere else,
-including a Home Assistant that renames or removes it, the page keeps the `object` selector, a
-YAML box, which is how the conditions were edited before. So a rename costs the nicer editor and
-never a dead page; `tests/editor-visibility.test.ts` pins both sides. The page also tells the
-element which calendar it edits against, answering Lit's `context-request` for Home Assistant's
+automation's conditions, which have no `user`, `screen`, `time` or `location`. A calendar's page
+and a list's draw none: who sees them is their profile's. It is named in `element.ts` alone,
+outside every schema, under a profile's page's Who Sees It, and only where
+`customElements.get()` finds it **and** Lit's `elementProperties` on it declare the `hass` and
+`conditions` the editor sets. Anywhere else, including a Home Assistant that renames or removes
+it, the page keeps the `object` selector, a YAML box (`subforms.ts` ›
+`PROFILE_VISIBILITY_SCHEMA`). So a rename costs the nicer editor and never a dead page;
+`tests/editor-visibility.test.ts` pins both sides. The page also tells the element which calendar
+it edits against, where the profile holds one, answering Lit's `context-request` for Home Assistant's
 key `conditions-entity-context` as Home Assistant's own card dialog does for a card with one
 entity; should that key be renamed, nothing answers and the element works without an entity, as
 on a card that has none. Two facts it relies on:
@@ -2248,7 +2249,7 @@ Five things are easy to get wrong:
   keyed `repeat` by it, so a removal above either cannot hand it another's forms and listeners.
   Where a configuration from outside the editor changes either list, nothing says which member is
   which, so every key of that list retires instead (`write-frames.ts` › `keysFromOutside`).
-  What Home Assistant's Visibility editor last sent is kept by entry key too
+  What Home Assistant's Visibility editor last sent is kept by profile id
   (`_emittedConditions`), so a move keeps an open condition open. Its forms write through a frame
   (`write-frames.ts` › `OwnedFrame`) that resolves the key when the change arrives, re-reads the
   owner whole and lays over it only what that form changed. A control the editor draws itself
@@ -2352,7 +2353,7 @@ the card's rule above, with four consequences for new code and tests:
   `warmSchema`) holding a node for each element its schemas need that is not defined yet, and a node
   for each value its forms hold in a field whose element draws what that value picks, holding the
   value: a `navigate` or `assist` action draws a form of its own, a `perform-action` a service's
-  controls. Beside it, Home Assistant's Visibility editor holds every calendar's conditions, whose
+  controls. Beside it, Home Assistant's Visibility editor holds every profile's conditions, whose
   forms load the same way. It is drawn away once a search of everything below it finds no element
   left undefined, or after ten searches or ten seconds. It takes the live feed while it is drawn,
   and holds a value again once Home Assistant's services, or the attributes of an entity the value
@@ -2447,7 +2448,10 @@ takes each layout's value, so its Reset names one only where those agree (`reset
 `hidden_by_default` (`entities.ts` › `CALENDAR_OPTIONS`), which the card reads from a calendar's
 first entry that sets them. So Remove leaves them on the entries that remain, Copy Settings does
 not carry them, and a re-pointed entry takes the new calendar's where that calendar already has
-entries, saying so on its page.
+entries, saying so on its page. The page offers only `name` of the three: the chip's two switches
+are the profile's, as are a calendar's lane and who sees it (DESIGN A28). Nor does a paste or Copy
+Settings To… carry `private`, or a `lane` or `visibility` written on an entry in YAML: the target
+keeps its own either way, so a copy never makes a private calendar public or changes who sees it.
 
 **Removal splits along the same seam.** **Remove** on an entry, from its strip or its page's foot,
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither

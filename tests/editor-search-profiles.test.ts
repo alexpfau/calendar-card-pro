@@ -72,6 +72,52 @@ describe('profiles in search', () => {
   it('leads a calendar’s results with its profile', () => {
     expect(found('exclude')).toContain('entry-field | Anna › Office › Which Events');
   });
+
+  it('lands on no chip, lane or conditions of a calendar’s or a list’s own (DESIGN A28)', () => {
+    const targets = (query: string) =>
+      search(searchIndex(config, { workspace: 'list', hass, raw: working }), query).flatMap(
+        ({ entry }) =>
+          entry.target.kind === 'entry-field' || entry.target.kind === 'todo-list-field'
+            ? [entry.target.id]
+            : [],
+      );
+    const removed = [
+      'calendar:show_in_legend',
+      'calendar:hidden_by_default',
+      'calendar:lane',
+      'calendar:visibility',
+      'todo_list:lane_mode',
+      'todo_list:link_calendar',
+      'todo_list:lane',
+      'todo_list:visibility',
+    ];
+    for (const query of [
+      'lane',
+      'calendar filter',
+      'hidden by default',
+      'who sees',
+      'conditions',
+    ]) {
+      expect(
+        targets(query).filter((id) => removed.includes(id)),
+        query,
+      ).toEqual([]);
+    }
+    // The control: the same search still lands on a calendar's own fields.
+    expect(targets('exclude')).toContain('calendar:blocklist');
+    // And on the profile's own, where they now live.
+    expect(found('lane')).toContain('profile:anna.lane | Anna');
+    expect(found('who sees')).toContain('profile:anna.visibility | Anna');
+  });
+
+  it('says a calendar’s and a list’s unset Own Color is their profile’s, by name', () => {
+    const value = (query: string, kind: string, id: string) =>
+      search(searchIndex(config, { workspace: 'list', hass, raw: working }), query).find(
+        ({ entry }) => entry.target.kind === kind && 'id' in entry.target && entry.target.id === id,
+      )?.entry.value;
+    expect(value('own color', 'entry-field', 'calendar:accent_color_mode')).toBe('Same as Anna');
+    expect(value('own color', 'todo-list-field', 'todo_list:color')).toBe('Same as Family');
+  });
 });
 
 describe('Picture Size in search', () => {

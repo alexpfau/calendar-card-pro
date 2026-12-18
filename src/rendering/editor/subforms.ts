@@ -38,6 +38,8 @@ export interface ChassisSchemas {
   profileAvatarKind: ReadonlyArray<HaFormSchema>;
   /** A picture avatar's height where it leads a title */
   profileAvatarSize: ReadonlyArray<HaFormSchema>;
+  /** A profile's Who Sees It as YAML, where Home Assistant's Visibility editor cannot draw it */
+  profileVisibility: ReadonlyArray<HaFormSchema>;
 }
 
 /** The label path of Add's picker: `profiles.pick`. */
@@ -109,6 +111,15 @@ export const OFFER_KEYS: Readonly<Record<'person' | 'calendar' | 'list', string>
   list: 'profile_form.offer.list',
 };
 
+/**
+ * Who Sees It's YAML box on a profile's page, where Home Assistant's Visibility editor cannot draw
+ * it: the one place the editor edits conditions, a calendar's and a list's being their profile's
+ * (DESIGN A28).
+ */
+export const PROFILE_VISIBILITY_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'visibility', titleKey: 'profiles.who_sees_it', selector: { object: {} } },
+];
+
 /** A picture avatar's height where it leads a title. */
 const PROFILE_AVATAR_SIZE: ReadonlyArray<HaFormSchema> = [
   { name: 'avatar_size', selector: { text: {} } },
@@ -174,6 +185,7 @@ export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>)
     peopleFilter: PEOPLE_FILTER_SCHEMA,
     profileAvatarKind: [select(language, 'avatar_kind', AVATAR_KINDS, 'profile_form.avatar_kind')],
     profileAvatarSize: PROFILE_AVATAR_SIZE,
+    profileVisibility: PROFILE_VISIBILITY_SCHEMA,
   };
 }
 
@@ -195,6 +207,7 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
     peopleFilter,
     profileAvatarKind,
     profileAvatarSize,
+    profileVisibility,
   } = chassisSchemas(language, config);
   return [
     ...[displayView, filter].map((schema) => ({ path: [], schema })),
@@ -209,6 +222,7 @@ export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>
       ...Object.values(PROFILE_AVATAR_VALUE),
       profileAvatarSize,
       profileLaneSchema(language, [{ value: 'other', label: 'other' }], 'named'),
+      profileVisibility,
     ].map((schema) => ({
       path: [...PEOPLE_PATH],
       schema,

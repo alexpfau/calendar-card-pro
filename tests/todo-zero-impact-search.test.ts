@@ -21,6 +21,10 @@
  * each workspace's hash moved again and that row reads as it did before the indicator. Its color
  * then became the card's now ink, and Now Color's helper says so, which moves each workspace's hash
  * and that row's words once more; the counts are unchanged.
+ * A calendar's page then left its chip, lane and conditions to its profile (DESIGN A28), which search
+ * already found on the profile's page alone: Private moves under Name & Look and its trail with it,
+ * and an unset Own Color reads "Same as Anna" as its page does, which moves each workspace's hash;
+ * the counts are unchanged.
  *
  * Every name is invented.
  */

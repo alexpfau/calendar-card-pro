@@ -73,7 +73,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Week Numbers until this heading took the first day of the week as well.
   'heading.weeks': 'Weeks',
   'heading.name_and_look': 'Name & Look',
-  'heading.who_sees_it': 'Who Sees It',
   'heading.refresh': 'Refresh',
   // The first group of a page, a card of its own like every other heading.
   'heading.selection_and_order': 'Selection & Order',
@@ -149,7 +148,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.follow_card': 'Follow the card',
   'value.end_of_day': 'End of Day',
   'value.none': 'None',
-  'value.own_lane': 'Its Own',
   // An action set to `null`, worded before Home Assistant has named its `none`. "Nothing" is the
   // word Home Assistant's action editor uses for it, and each translation takes Home Assistant's
   // own word, so the editor says it one way in every language.
@@ -175,7 +173,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'nav.crumb': '{page} › {heading}',
   'nav.cross_link.past_days': 'Dates of past days:',
   'nav.cross_link.past_events': 'Whether past events show:',
-  'nav.cross_link.days_of_week': 'Which days its events show:',
   // Layout Defaults' page line.
   'settings_for.help_shared':
     'Every layout uses these unless it has its own value. Settings marked Whole Card have one value for every layout.',
@@ -475,8 +472,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.countdown_shown': 'this calendar shows countdowns',
   // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
   'gate.when.calendar': 'the card has a calendar',
-  // What a to-do list's Lane waits on (`gates.ts` › `LANES_DRAWN`).
-  'gate.when.lanes_drawn': 'a layout draws Calendar Lanes',
   // What a card with to-do lists withholds, as it ignores it there (`gates.ts` › `NO_TODO_LIST`).
   'gate.when.no_todo_list': 'the card has no to-do lists',
   // The same, as noun phrases for search's Needs tag, where the control's own label does not say
@@ -493,7 +488,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.needs.events_limit': 'an Events limit under Compact Mode',
   'gate.needs.calendar_filter': 'a calendar filter in the toolbar',
   'gate.needs.calendar': 'a calendar on the card',
-  'gate.needs.lanes_drawn': 'Calendar Lanes in a layout',
   'gate.needs.no_todo_list': 'a card without to-do lists',
 
   // --- View -----------------------------------------------------------------
@@ -996,6 +990,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.lane.with': 'Share With',
   'profiles.lane_note': 'Where its events and to-dos go while a layout draws lanes.',
   'profiles.lane.named': 'Its events share the lane {lane}, named in YAML.',
+  // A profile's page's heading over its conditions, and the words search finds it by.
+  'profiles.who_sees_it': 'Who Sees It',
+  'profiles.who_sees_it.aliases': 'conditions, visibility, specific users, per user, person',
   'profiles.visibility_note': 'Who sees its calendars, its lists, its chip and its lane, and when.',
   'profiles.children.none': 'No calendars or lists yet.',
   'profiles.add_here': 'Add Here',
@@ -1053,20 +1050,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.name': 'Name',
   'todo_list.name.helper':
     'What the card calls this list. Left empty, it takes Home Assistant’s name.',
-  // A list's lane in v7.1's YAML (backlog item 504), which the profile model reads as its
-  // profile's: a calendar's (backlog item 481) or a lane of its own by name (backlog item 494).
-  'todo_list.lane_mode': 'Lane',
-  'todo_list.lane_mode.helper':
-    'A list takes its profile’s lane. Choose it under the profile’s Lane.',
-  'todo_list.lane_mode.option.calendar.label': 'A calendar',
-  'todo_list.lane_mode.option.own.label': 'A lane of its own',
-  'todo_list.lane_mode.option.none.label': 'Neither',
-  'todo_list.link_calendar': 'Calendar',
-  'todo_list.link_calendar.helper':
-    'One of this card’s calendars. A label or color set below for the list takes the place of the calendar’s.',
-  // Under Calendar where the calendar written there is not one of the card's.
-  'todo_list.link_calendar.off_card':
-    '{calendar} isn’t on the card, so the list takes nothing from it.',
   'todo_list.color': 'Own Color',
   'todo_list.show_avatar': 'Show Avatar',
   'todo_list.show_avatar.helper':
@@ -1093,19 +1076,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
-  // A list's Who Sees It, worded as a calendar's (`entity.visibility`), and saying what it replaces.
-  'todo_list.visibility': 'Conditions',
-  'todo_list.visibility.helper':
-    'Shows this list only while all of these conditions hold. Without any, it follows the conditions of the calendar it belongs to. Not applied while you edit the card.',
-  'todo_list.lane': 'Lane Name',
-  'todo_list.lane.helper':
-    'Heads the list’s lane, after the calendars’ lanes. Lists with the same name share one.',
-  // Under the lane's name where a lane written by hand is a calendar's.
-  'todo_list.lane.joins': 'This is {calendar}’s lane, so the list joins it.',
-  'todo_list.lane.replaces':
-    'The list goes in this lane rather than the one it would take from {calendar}.',
-  'todo_list.lane.redundant':
-    'This is the lane the list takes from {calendar} anyway, so the name isn’t needed.',
   // What a list can do, read from Home Assistant: only what the card uses.
   'todo_list.fact.add': 'Add',
   'todo_list.fact.check_off': 'Check off',
@@ -1381,15 +1351,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.name': 'Name',
   'entity.name.helper':
     'Every entry for this calendar shares it. Left empty, the card uses Home Assistant’s name.',
-  'entity.lane': 'Lane',
-  'entity.lane.helper':
-    'Entries with the same lane share one. Left empty, this calendar keeps a lane of its own.',
-  'entity.show_in_legend': 'Show in Calendar Filter',
-  'entity.show_in_legend.helper':
-    'Off leaves this calendar out of the calendar filter, so its events always show. Every entry for it shares this.',
-  'entity.hidden_by_default': 'Hidden by Default',
-  'entity.hidden_by_default.helper':
-    'On hides its events until someone shows them in the calendar filter. Every entry for it shares this.',
   'entity.show_avatar': 'Show Avatar',
   'entity.show_avatar.helper':
     'Its profile’s avatar before each event’s title, ahead of its own label.',
@@ -1555,15 +1516,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_event_state: 'Event State',
   heading_toolbar: 'Toolbar',
 
-  // Home Assistant's own word for a card's conditions, under its own Visibility heading. The
-  // helper serves both editors: above Home Assistant's own Visibility editor, which carries no
-  // label, and under the YAML box where that editor is missing.
-  'entity.visibility': 'Conditions',
-  'entity.visibility.aliases': 'who sees it, specific users, per user, person',
-  'entity.visibility.helper':
-    'Shows this calendar’s events only while all of these conditions hold. Not applied while you edit the card.',
-  // Under Who Sees It, after the conditions: whether the events show at all, then what everyone
-  // who sees them reads. The word is the one the card draws on the events (`private` in the
+  // Last under Name & Look. The word is the one the card draws on the events (`private` in the
   // card's translations), so the switch and what it does read the same.
   'entity.private': 'Private',
   'entity.private.aliases': 'privacy, hide titles, hide details, confidential',

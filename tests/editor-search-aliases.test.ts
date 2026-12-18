@@ -55,11 +55,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'calendar',
     queries: ['text size', 'bigger text'],
   },
-  // Who Sees It is a profile's (backlog item 821): its words find the profile's own setting.
-  'entity.visibility.aliases': {
+  // Who Sees It is a profile's (backlog item 821, DESIGN A28): its words find the profile's own
+  // setting.
+  'profiles.who_sees_it.aliases': {
     field: 'visibility',
     scope: 'profile',
-    queries: ['who sees', 'specific users'],
+    queries: ['conditions', 'specific users'],
   },
   // The words for what the switch does, which its label, one adjective, leaves out.
   'entity.private.aliases': {

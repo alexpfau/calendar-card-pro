@@ -97,6 +97,16 @@ export function isCalendarOption(key: string): boolean {
   return Helpers.hasOwn(CALENDAR_OPTIONS, key);
 }
 
+/** Whether a calendar's events hide their titles, which no copy carries (DESIGN A36). */
+export const PRIVATE = 'private';
+
+/**
+ * A calendar entry's keys its profile holds, written on an entry only in YAML, which no page shows
+ * (DESIGN A28): a paste never carries them, nor takes the target's, as Copy Settings To… does not
+ * (`move-copy.ts` › `NOT_COPIED`). Who sees a calendar never changes by a paste.
+ */
+const PROFILE_HELD: ReadonlyArray<string> = ['lane', 'visibility'];
+
 /**
  * Keys that never travel through Copy and Paste: the id, and every option the calendar has once.
  *
@@ -111,6 +121,10 @@ const NON_TRANSFERABLE_KEYS: ReadonlySet<string> = new Set([
   // The profile an entry is under, in the editor's working form (`profiles.ts` › `OWNER`): a
   // paste never moves the calendar to another profile, which would change who sees it.
   '_ownerId',
+  // Whether its events' titles are hidden: a paste never makes a private calendar public, nor a
+  // public one private (DESIGN A36). The target keeps its own.
+  PRIVATE,
+  ...PROFILE_HELD,
   ...Object.keys(CALENDAR_OPTIONS),
 ]);
 
@@ -1152,7 +1166,8 @@ export function clearCopiedSettings(): void {
  *
  * The target keeps the options the calendar has once ({@link CALENDAR_OPTIONS}): its name, which
  * says which calendar it is rather than how it is shown, and whether the filter lists it, which
- * every block of the calendar shares. Everything else is replaced by what was copied.
+ * every block of the calendar shares. It keeps `private`, a lane and conditions written on it
+ * too, so a paste never changes who sees it or reads its titles. Everything else is replaced by what was copied.
  *
  * @param entities - The list as stored
  * @param index - Position of the calendar being pasted into
@@ -1171,7 +1186,7 @@ export function pasteSettings(
   const entityId = entityIdOf(entities[index]);
   const target = asEntityConfig(entities[index]) as unknown as Record<string, unknown>;
   const own = Object.fromEntries(
-    [...Object.keys(CALENDAR_OPTIONS), '_ownerId']
+    [...Object.keys(CALENDAR_OPTIONS), '_ownerId', PRIVATE, ...PROFILE_HELD]
       .filter((key) => target[key] !== undefined)
       .map((key) => [key, target[key]]),
   );

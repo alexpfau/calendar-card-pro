@@ -2556,6 +2556,13 @@ export default css`
     background: var(--secondary-background-color);
   }
 
+  /* On a phone a row's menu is one column, an action a line, rather than wrapping into ragged
+     columns of two. */
+  :host([narrow]) .strip {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
   .strip-button {
     display: inline-flex;
     align-items: center;
@@ -2810,6 +2817,13 @@ export default css`
     border: none;
     border-radius: 16px;
     background: var(--card-background-color, var(--primary-background-color));
+    /* Raised on a dark theme, as Material lifts a dialog there: a white overlay over the card's
+       surface, 6% while the editor is drawn dark (--calendar-card-avatar-dark is 1 then, and unset
+       in light). Home Assistant's dark card gray sat 28 against a page of 19 under the scrim. */
+    background-image: linear-gradient(
+      rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * 0.06)),
+      rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * 0.06))
+    );
     color: var(--primary-text-color);
   }
 
@@ -3269,8 +3283,13 @@ export default css`
     white-space: nowrap;
   }
 
+  /* The count keeps its room where the head is short of it, as on a phone, and the name gives way:
+     "Grandparents Weekend House" ellipsized rather than "· 1 list" lost. Capped, so the longer
+     words of a drag never take the name whole. */
   .src-head-count {
+    flex-shrink: 0;
     min-width: 0;
+    max-inline-size: 70%;
     margin-inline-start: auto;
     overflow: hidden;
     color: var(--secondary-text-color);
@@ -3434,10 +3453,14 @@ export default css`
     font-weight: 500;
   }
 
-  .people-color {
+  /* A profile's Color is a group of choices, not a box: no frame, as every field around it has
+     none. Doubled to win over .color-panel, which comes later and frames the Own Color panel; and
+     WebKit drew that frame broken beside the legend. */
+  .people-color.people-color {
     margin: 0;
     padding: 0;
     border: none;
+    border-radius: 0;
   }
 
   /* --- Converting an existing card (backlog item 822) ---------------------------
@@ -3935,7 +3958,12 @@ export default css`
     border: none;
     border-bottom: 1px solid var(--divider-color);
     border-radius: 4px 4px 0 0;
-    background: var(--secondary-background-color);
+    /* Home Assistant's own field fill, so Own Color reads as the Name field beside it does:
+       ha-input's since 2026.5, mwc's before it. */
+    background: var(
+      --ha-color-form-background,
+      var(--mdc-text-field-fill-color, var(--secondary-background-color))
+    );
     color: var(--primary-text-color);
     cursor: pointer;
     font: inherit;

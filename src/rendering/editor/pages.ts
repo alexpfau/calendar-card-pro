@@ -997,16 +997,12 @@ export const STARTING_LAYOUT_BLOCK = { titleKey: 'view' } as const;
 export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
   {
     key: 'heading.name_and_look',
-    // Accent Color first: a calendar's color is what most people open its page for.
+    // In a list's page's order: its name, then its color. Its chip, its lane and who sees it are
+    // its profile's, on the profile's page (DESIGN A28).
     fields: [
+      ['calendar:name', E],
       ['calendar:accent_color_mode', E],
       ['calendar:accent_color', withMode('calendar:accent_color_mode')],
-      ['calendar:name', E],
-      ['calendar:show_in_legend', A],
-      // Beside it: both say how the calendar filter treats this calendar.
-      ['calendar:hidden_by_default', A],
-      // Where the entry's events go while a layout draws lanes, before how they look.
-      ['calendar:lane', A],
       // Whether the profile's avatar leads its titles, before its own label.
       ['calendar:show_avatar', E],
       ['calendar:label_type', E],
@@ -1018,15 +1014,7 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:label_image_size', A],
       ['calendar:color', A],
       ['calendar:text_scale', A],
-    ],
-  },
-  {
-    key: 'heading.who_sees_it',
-    // Hiding a calendar on weekends is asked here, and answered under Which Events.
-    pointer: { field: 'calendar:days_of_week', textKey: 'nav.cross_link.days_of_week' },
-    // Whether the events show at all, then what everyone who sees them reads of them.
-    fields: [
-      ['calendar:visibility', A],
+      // Last of how its events look: whether everyone who sees them reads their titles at all.
       ['calendar:private', A],
     ],
   },
@@ -1091,16 +1079,13 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
 ];
 
 /**
- * A to-do list's page (spec §18.2). Who the list is comes first: its name, then whom it belongs to
- * (backlog item 504), a calendar it follows or a lane of its own, with that calendar or the lane's
- * name, which its choice calls for, both withheld on a card with lists alone and the lane's name
- * where no layout draws lanes (spec §5); then its color, drawn on every list's page since every list
- * has one, then its label as a calendar's page offers one, the fields its shape calls for
- * (`schemas/todo-list.ts` › `todoListSchemaFor`); then who sees it (backlog item 671), as a
- * calendar's page asks right after its look; then whether it leaves the card while it holds no
- * open to-do (#1365), and whether its dated to-dos appear on calendar days, which a card with
- * lists alone withholds; then what the list can do, which no setting here
- * changes, so it holds facts rather than fields.
+ * A to-do list's page (spec §18.2), in a calendar's page's order: its name, then its color, drawn on
+ * every list's page since every list has one, then its label as a calendar's page offers one, the
+ * fields its shape calls for (`schemas/todo-list.ts` › `todoListSchemaFor`); then whether it leaves
+ * the card while it holds no open to-do (#1365), and whether its dated to-dos appear on calendar
+ * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * changes, so it holds facts rather than fields. Its lane and who sees it are its profile's, on the
+ * profile's page, and no calendar is linked any more (DESIGN A28).
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   {
@@ -1110,12 +1095,6 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
     // the value, an icon's color.
     fields: [
       ['todo_list:name', E],
-      // Before the color and the label, which a calendar it follows fills where the list sets
-      // none: the choice, then the calendar or the lane's name it calls for, as the label's shape
-      // comes before what that shape needs.
-      ['todo_list:lane_mode', E],
-      ['todo_list:link_calendar', withMode('todo_list:lane_mode')],
-      ['todo_list:lane', withMode('todo_list:lane_mode')],
       ['todo_list:color', E],
       ['todo_list:show_avatar', E],
       ['todo_list:label_type', E],
@@ -1125,11 +1104,6 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
       ['todo_list:label_icon_color', A],
       ['todo_list:text_scale', A],
     ],
-  },
-  {
-    // A calendar's heading for the same question, after its name and look as on a calendar's page.
-    key: 'heading.who_sees_it',
-    fields: [['todo_list:visibility', A]],
   },
   {
     key: 'heading.where_it_appears',
