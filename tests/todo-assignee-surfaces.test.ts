@@ -1014,14 +1014,11 @@ describe('All’s rows under their header (backlog item 846)', () => {
     const hover = '@media (hover: hover)';
     const tile = value(info, 'inline-size', hover);
     expect(px(tile)).toBeGreaterThan(0);
-    // Today, Scheduled and a list's page, as a tile's rows do where the (i) is drawn.
-    expect(value('.todo-row > .todo-info', 'inline-size', hover)).toBe(tile);
-    expect(
-      value('.todo-row:has(> .todo-info) > .todo-faces-hold', 'margin-inline-end', hover),
-    ).toBe('0');
-    // Where no hover draws the (i), a row keeps its column, as a tile's does, and a row open for
-    // editing draws its (i) there, so its faces stay where they were.
-    const view = '.todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold';
+    // Today, Scheduled and a list's page, as a tile's rows do where the (i) is drawn; where no
+    // hover draws it, a row keeps its column, as a tile's does, and a row open for editing draws
+    // its (i) there, so its faces stay where they were.
+    const view = '.todo-view-surface .todo-row > .todo-faces-hold';
+    expect(value('.todo-view-surface .todo-row > .todo-info', 'inline-size', hover)).toBe(tile);
     expect(value(view, 'padding-inline-end')).toBe(tile);
     expect(value(view, 'margin-inline-end')).toBe('0');
     expect(value(view, 'padding-inline-end', hover)).toBe('0');

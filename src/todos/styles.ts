@@ -2726,66 +2726,45 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* On All's list cards the header keeps a column 36px wide empty after its count, where a +
        once was; a list adds in its tile's add row (backlog item 848). A row's (i) takes that
        column, and the faces before it end where the count ends (backlog item 846); with no count
-       the name takes the room.
+       the name takes the room. Every row of the view keeps the same column (DESIGN A30).
        Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
-       and fills the column, so the faces keep their place and a press beside them still lands. */
+       and fills the column, so the faces keep their place, a press beside them still lands, and a
+       row opening for editing, whose (i) is drawn there, leaves its faces where they were. These
+       name the view rather than ask whether a row has an (i) (:has), which every hover over a row
+       would ask again: only the view's rows draw one. */
     .todo-card-head .todo-counts {
       margin-inline-end: 36px;
     }
 
     /* A tile's open add row draws its (i) in the same column, and whom the draft is for before it
-       (backlog item 848). */
-    .todo-board-card .todo-add-row > .todo-add-info {
-      inline-size: 36px;
-    }
-
-    .todo-board-card .todo-row > .todo-faces-hold {
-      align-self: stretch;
-      align-items: center;
-      margin-inline-end: 0;
-      padding-inline-end: 36px;
-    }
-
-    /* Every row of the view keeps that column as a tile's row does (DESIGN A30): where no hover
-       draws the (i), its faces' box fills it, so a row opening for editing, whose (i) is drawn
-       there, leaves its faces where they were. */
-    .todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold {
-      margin-inline-end: 0;
-      padding-inline-end: 36px;
-    }
-
-    @media (hover: hover) {
-      .todo-board-card .todo-row > .todo-info {
-        inline-size: 36px;
-      }
-
-      .todo-view-surface .todo-row:has(> .todo-info) > .todo-faces-hold {
-        padding-inline-end: 0;
-      }
-
-      .todo-board-card .todo-row > .todo-faces-hold {
-        padding-inline-end: 0;
-      }
-
-      /* Every row of the view draws its faces against its (i) in that column, as a tile's do
-         (DESIGN A30), and a row open for editing keeps them where they were (backlog item 847). */
-      .todo-row > .todo-info {
-        inline-size: 36px;
-      }
-
-      .todo-row:has(> .todo-info) > .todo-faces-hold {
-        margin-inline-end: 0;
-      }
-    }
-
-    /* A row open for editing draws its (i) wherever the pointer, so its faces sit against it in
-       that column on a touch screen too, as a tile's open row does. */
+       (backlog item 848); so does every open row of the view, on a touch screen too. */
+    .todo-board-card .todo-add-row > .todo-add-info,
     .todo-view-surface .todo-add-row > .todo-add-info {
       inline-size: 36px;
     }
 
     .todo-view-surface .todo-add-row > .todo-faces-hold {
       margin-inline-end: 0;
+    }
+
+    .todo-board-card .todo-row > .todo-faces-hold,
+    .todo-view-surface .todo-row > .todo-faces-hold {
+      align-self: stretch;
+      align-items: center;
+      margin-inline-end: 0;
+      padding-inline-end: 36px;
+    }
+
+    @media (hover: hover) {
+      .todo-board-card .todo-row > .todo-info,
+      .todo-view-surface .todo-row > .todo-info {
+        inline-size: 36px;
+      }
+
+      .todo-board-card .todo-row > .todo-faces-hold,
+      .todo-view-surface .todo-row > .todo-faces-hold {
+        padding-inline-end: 0;
+      }
     }
 
     .todo-pending-row {
