@@ -27,6 +27,9 @@ const SHEET = declarations(styles.cssText);
 
 type Rgb = readonly [number, number, number];
 
+/** The white over a dialog's surface on a dark theme (`.add-dialog`'s background-image). */
+const DIALOG_LIFT = 0.06;
+
 /** Home Assistant's default theme, frontend `color.globals.ts` and `semantic.globals.ts` at dev 4d8eca22. */
 const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> = {
   light: {
@@ -35,6 +38,8 @@ const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> 
     '--card-background-color': [255, 255, 255],
     '--primary-background-color': [250, 250, 250],
     '--secondary-background-color': [229, 229, 229],
+    // Home Assistant's field fill, read in 2026.12.
+    '--ha-color-form-background': [243, 243, 243],
     // rgba(0, 0, 0, 0.12) over the card.
     '--divider-color': [224, 224, 224],
   },
@@ -44,6 +49,7 @@ const THEMES: Readonly<Record<'light' | 'dark', Readonly<Record<string, Rgb>>>> 
     '--card-background-color': [28, 28, 28],
     '--primary-background-color': [17, 17, 17],
     '--secondary-background-color': [40, 40, 40],
+    '--ha-color-form-background': [54, 54, 54],
     // rgba(225, 225, 225, 0.12) over the card.
     '--divider-color': [52, 52, 52],
   },
@@ -162,6 +168,10 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     );
     const theme =
       /^var\((--(?:card|primary|secondary)-background-color)(?:, var\(--[\w-]+\))?\)$/.exec(
+        declaration.value,
+      ) ??
+      // Home Assistant's field fill, with the fills before 2026.5 behind it.
+      /^var\( (--ha-color-form-background), var\(--mdc-text-field-fill-color, var\(--secondary-background-color\)\) \)$/.exec(
         declaration.value,
       );
     if (tint === null && theme === null) {
@@ -465,12 +475,17 @@ describe('the editor’s focus rings', () => {
       // The sheet paints the theme's three backgrounds and at least five primary tints.
       expect([...found.keys()].filter((key) => key.startsWith('--')).sort()).toEqual([
         '--card-background-color',
+        '--ha-color-form-background',
         '--secondary-background-color',
       ]);
       expect([...found.keys()].filter((key) => key.startsWith('tint')).length).toBeGreaterThan(4);
       // The dialog behind the editor, which no rule here paints.
       const painted: Array<[string, Rgb]> = [
         ['--primary-background-color', theme['--primary-background-color']],
+        // The editor's dialogs, raised on a dark theme by a white overlay (`.add-dialog`).
+        ...(name === 'dark'
+          ? [['raised dialog', over([255, 255, 255], DIALOG_LIFT, card)] as [string, Rgb]]
+          : []),
         // The rows' and cards' frames, which a ring drawn at its element's edge can touch.
         ['--divider-color', theme['--divider-color']],
         ...frameColors(theme, name),
@@ -540,6 +555,8 @@ describe('the editor’s focus rings', () => {
         const painted = [
           card,
           gray,
+          theme['--ha-color-form-background'],
+          ...(name === 'dark' ? [over([255, 255, 255], DIALOG_LIFT, card)] : []),
           theme['--primary-background-color'],
           theme['--divider-color'],
           ...frameColors(theme, name).map(([, color]) => color),
@@ -551,6 +568,15 @@ describe('the editor’s focus rings', () => {
       expect(failing).toEqual([]);
     },
   );
+
+  it('raises a dialog on a dark theme by the white the surface checks assume, and not in light', () => {
+    const lift = SHEET.filter(
+      (d) => d.property === 'background-image' && d.selectors.includes('.add-dialog'),
+    );
+    expect(lift.map((d) => d.value)).toEqual([
+      `linear-gradient( rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * ${DIALOG_LIFT})), rgba(255, 255, 255, calc(var(--calendar-card-avatar-dark, 0) * ${DIALOG_LIFT})) )`,
+    ]);
+  });
 
   it('names the frames of every ring that reaches its element’s edge', () => {
     // Every ring is 2px wide, so a ring reaches its edge at an offset above -4px.

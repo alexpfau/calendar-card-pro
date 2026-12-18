@@ -1,11 +1,8 @@
 /**
- * The per-calendar "Show in Calendar Filter" switch in the visual editor.
+ * "Show in Calendar Filter" in the visual editor.
  *
- * Two things are pinned here, each failing in a way the other cannot see.
- *
- * **Where the switch sits, what it says, and when it is offered.** Directly under Name, the
- * other option that belongs to the calendar rather than to one block; only while the card's
- * toolbar shows a calendar filter, since on any other card it would control nothing.
+ * **Where the switch is drawn.** Only on a profile's page: a calendar's page offers no chip, lane
+ * or Who Sees It (DESIGN A28).
  *
  * **That the setting belongs to the calendar.** A calendar listed twice is one chip, so each
  * entry's page shows the calendar's value, a change on any entry is written to every block, Remove
@@ -33,11 +30,9 @@ import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as Entities from '../src/rendering/editor/entities';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
-import { lookup } from '../src/rendering/editor/localize';
 import { walkSchema } from '../src/rendering/editor/panels';
-import { buildEntitySchema, entitySchemaFor } from '../src/rendering/editor/schemas/entity';
+import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
-import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations';
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
@@ -55,63 +50,14 @@ function fieldNames(schema: ReadonlyArray<HaFormSchema>): string[] {
     .map(({ node }) => node.name);
 }
 
-describe('the filter switch', () => {
-  it('follows Name, as a switch', () => {
-    const schema = entitySchema();
-    const names = fieldNames(schema);
-
-    // After the accent color, which leads the page, and before Hidden by Default and the lane,
-    // the last things said about the calendar rather than about how its events look.
-    const at = names.indexOf('name');
-    expect(names.slice(at, at + 4)).toEqual([
-      'name',
-      'show_in_legend',
-      'hidden_by_default',
-      'lane',
-    ]);
-    expect(schema.find((node) => node.name === 'show_in_legend')).toEqual({
-      name: 'show_in_legend',
-      selector: { boolean: {} },
-    });
-  });
-
-  it('is offered only on a card whose toolbar shows a calendar filter', () => {
-    const offered = (hasLegend: boolean) =>
-      fieldNames(
-        entitySchemaFor(entitySchema(), 'text', 'custom', 'custom', true, 'custom', hasLegend),
-      );
-
-    const filterOnly = new Set(['show_in_legend', 'hidden_by_default']);
-    expect(offered(true)).toContain('show_in_legend');
-    expect(offered(false)).not.toContain('show_in_legend');
-    // The control: nothing else on the panel comes or goes with it but Hidden by Default, which
-    // needs the filter too.
-    expect(offered(true).filter((name) => !filterOnly.has(name))).toEqual(offered(false));
-  });
-
-  it('is labeled and explained', () => {
-    expect({
-      label: lookup('en', 'entity.show_in_legend'),
-      helper: EDITOR_STRINGS['entity.show_in_legend.helper'],
-    }).toEqual({
-      label: 'Show in Calendar Filter',
-      helper:
-        'Off leaves this calendar out of the calendar filter, so its events always show. ' +
-        'Every entry for it shares this.',
-    });
-  });
-
-  it('is translated wherever the panel is, in every language that translates the name', () => {
-    const missing = Object.entries(EDITOR_LANGUAGE_STRINGS)
-      .filter(([, strings]) => strings['entity.name'] !== undefined)
-      .filter(
-        ([, strings]) =>
-          !strings['entity.show_in_legend'] || !strings['entity.show_in_legend.helper'],
-      )
-      .map(([language]) => language);
-
-    expect(Object.keys(EDITOR_LANGUAGE_STRINGS).length).toBeGreaterThan(5);
-    expect(missing).toEqual([]);
+describe('a calendar’s page', () => {
+  it('offers no chip, lane or Who Sees It: they are its profile’s (DESIGN A28)', () => {
+    const offered = fieldNames(entitySchema());
+    // The control: the page still opens on its name and color.
+    expect(offered.slice(0, 3)).toEqual(['name', 'accent_color_mode', 'accent_color']);
+    for (const removed of ['show_in_legend', 'hidden_by_default', 'lane', 'visibility']) {
+      expect(offered, removed).not.toContain(removed);
+    }
   });
 });
 

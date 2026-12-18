@@ -3883,7 +3883,9 @@ describe('editor: per-calendar settings', () => {
       .filter(Boolean);
 
     // Every member of `EntityConfig` except the entity id itself, which is the business of
-    // Add Calendar and the entry page's Calendar rather than a setting of the calendar's — plus
+    // Add Calendar and the entry page's Calendar rather than a setting of the calendar's, and
+    // the chip, Hidden by Default, the lane and the conditions, which are its profile's and set on
+    // the profile's page (DESIGN A28) — plus
     // `label_type`,
     // `accent_color_mode`, `label_icon_source`, `label_image_source` and `year_pattern_mode`, which are not config
     // keys at all. Each names which of several shapes one value holds, or where it comes
@@ -3909,9 +3911,7 @@ describe('editor: per-calendar settings', () => {
         'label_icon_source',
         'label_image_size',
         'label_image_source',
-        'hidden_by_default',
         'label_type',
-        'lane',
         'location_icon',
         'name',
         'private',
@@ -3922,7 +3922,6 @@ describe('editor: per-calendar settings', () => {
         'show_avatar',
         'show_countdown_allday',
         'show_description',
-        'show_in_legend',
         'show_location',
         'show_time',
         'show_time_left',
@@ -3932,7 +3931,6 @@ describe('editor: per-calendar settings', () => {
         'starts_before',
         'text_scale',
         'multiday_banners',
-        'visibility',
         'year_field',
         'year_pattern',
         'year_pattern_mode',
@@ -4102,7 +4100,7 @@ describe('editor: per-calendar settings', () => {
   it('offers the weather switch only on a card that draws weather beside events', () => {
     const declared = entitySchema().schema;
     const names = (showsEventWeather: boolean) =>
-      entitySchemaFor(declared, 'text', 'custom', 'custom', true, 'custom', true, showsEventWeather)
+      entitySchemaFor(declared, 'text', 'custom', 'custom', true, 'custom', showsEventWeather)
         .map((node) => node.name)
         .filter((name) => name === 'show_weather');
 
@@ -4870,6 +4868,43 @@ describe('editor: per-calendar settings', () => {
     copySettings(entities[0]);
 
     expect(pasteSettings(entities, 1)[1]).toEqual({ entity: 'calendar.b', label: 'Work' });
+  });
+
+  it('keeps the target’s own private on paste, in both directions (DESIGN A36)', () => {
+    const entities: Array<string | Types.EntityConfig> = [
+      { entity: 'calendar.a', label: 'Work', private: true },
+      { entity: 'calendar.b', label: 'Home' },
+      { entity: 'calendar.c', label: 'Gym', private: true },
+    ];
+
+    // A private calendar's settings never make a public one private.
+    copySettings(entities[0]);
+    expect(copiedSettings()).toEqual({ label: 'Work' });
+    expect(pasteSettings(entities, 1)[1]).toEqual({ entity: 'calendar.b', label: 'Work' });
+
+    // And a public calendar's never make a private one public.
+    copySettings(entities[1]);
+    expect(pasteSettings(entities, 2)[2]).toEqual({
+      entity: 'calendar.c',
+      label: 'Home',
+      private: true,
+    });
+  });
+
+  it('neither carries nor drops a lane or conditions written on an entry, as Copy Settings To… does', () => {
+    const conditions = [{ condition: 'user', users: ['8a1c'] }];
+    const entities: Array<string | Types.EntityConfig> = [
+      { entity: 'calendar.a', label: 'Work', lane: 'office', visibility: conditions },
+      { entity: 'calendar.b', label: 'Home', lane: 'home' },
+    ];
+
+    copySettings(entities[0]);
+    expect(copiedSettings()).toEqual({ label: 'Work' });
+    expect(pasteSettings(entities, 1)[1]).toEqual({
+      entity: 'calendar.b',
+      label: 'Work',
+      lane: 'home',
+    });
   });
 
   it('leaves the list alone when nothing has been copied', () => {

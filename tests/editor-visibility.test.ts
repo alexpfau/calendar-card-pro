@@ -8,7 +8,8 @@
  * defines it with the two properties the editor sets, and as YAML in Home Assistant's own code
  * editor (the `object` selector) wherever it does not.
  *
- * Pinned here: the calendar field's words and its form data; that conditions reach the stored
+ * Pinned here: that a calendar's page builds no conditions, Who Sees It's words, and a calendar's form
+ * data; that conditions reach the stored
  * profile as written and come back unchanged; that a cleared editor stores nothing, since an empty
  * object would read as one condition the card cannot judge and hide the profile; and which editor
  * shows when. Home Assistant's element cannot be unregistered once defined, so the tests without it
@@ -33,6 +34,7 @@ import { lookup } from '../src/rendering/editor/localize';
 import { ENTRY_GROUPS } from '../src/rendering/editor/pages';
 import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import * as Subforms from '../src/rendering/editor/subforms';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations';
 
 const ANNA = 'calendar.anna';
@@ -47,38 +49,21 @@ const CONDITIONS = [
 ];
 
 describe('the visibility field', () => {
-  it('is a code editor under a heading of its own', () => {
+  it('is a profile’s alone: a calendar’s page builds none (DESIGN A28)', () => {
     const schema = buildEntitySchema({ view: 'list', config: buildConfig(), language: 'en' });
-    const at = schema.findIndex((node) => node.name === 'visibility');
-
-    expect(schema[at]).toEqual({ name: 'visibility', selector: { object: {} } });
-    expect(
-      ENTRY_GROUPS.filter((group) => group.fields.some(([id]) => id === 'calendar:visibility')).map(
-        (group) => [group.key, group.fields.map(([id]) => id)],
-      ),
-    ).toEqual([['heading.who_sees_it', ['calendar:visibility', 'calendar:private']]]);
+    expect(schema.some((node) => node.name === 'visibility')).toBe(false);
+    expect(ENTRY_GROUPS.map((group) => group.key)).not.toContain('heading.who_sees_it');
+    // The profile's page draws it, as a code editor where Home Assistant's is missing.
+    expect(Subforms.PROFILE_VISIBILITY_SCHEMA).toEqual([
+      { name: 'visibility', titleKey: 'profiles.who_sees_it', selector: { object: {} } },
+    ]);
   });
 
-  it("is named in Home Assistant's words, and explained", () => {
-    expect({
-      heading: lookup('en', 'heading.who_sees_it'),
-      label: lookup('en', 'entity.visibility'),
-      helper: EDITOR_STRINGS['entity.visibility.helper'],
-    }).toEqual({
-      heading: 'Who Sees It',
-      label: 'Conditions',
-      helper:
-        'Shows this calendar\u2019s events only while all of these conditions hold. Not ' +
-        'applied while you edit the card.',
-    });
-  });
-
-  it('is translated in every language that translates the name', () => {
+  it('is named Who Sees It, in every language that translates a profile’s name', () => {
+    expect(lookup('en', 'profiles.who_sees_it')).toBe('Who Sees It');
     const missing = Object.entries(EDITOR_LANGUAGE_STRINGS)
-      .filter(([, strings]) => strings['entity.name'] !== undefined)
-      .filter(
-        ([, strings]) => !strings['entity.visibility'] || !strings['entity.visibility.helper'],
-      )
+      .filter(([, strings]) => strings['profiles.name'] !== undefined)
+      .filter(([, strings]) => !strings['profiles.who_sees_it'])
       .map(([language]) => language);
 
     expect(Object.keys(EDITOR_LANGUAGE_STRINGS).length).toBeGreaterThan(5);
@@ -188,7 +173,7 @@ describe("which editor a profile's page shows", () => {
 
     expect(await editor.editorOn('anna')).toBeNull();
     const form = await editor.yamlOn('anna');
-    expect(form?.schema).toEqual([{ name: 'visibility', selector: { object: {} } }]);
+    expect(form?.schema).toEqual(Subforms.PROFILE_VISIBILITY_SCHEMA);
     expect(form?.data).toEqual({ visibility: CONDITIONS });
     // Named after its heading, the group a screen reader announces.
     expect(
@@ -216,15 +201,14 @@ describe("which editor a profile's page shows", () => {
     const root = element.shadowRoot!;
     await goEntry(element, keysOf(element, 'entry')[0]);
     const page = root.querySelector('.entry-page');
-    // The denominator: the calendar's page is drawn, Who Sees It holding Private alone.
+    // The denominator: the calendar's page is drawn, Private under Name & Look, and no Who Sees It.
     expect(page).not.toBeNull();
     expect(
-      [
-        ...page!.querySelectorAll(
-          '.page-group[data-heading="heading.who_sees_it"] .setting[data-setting]',
-        ),
-      ].map((setting) => setting.getAttribute('data-setting')),
-    ).toEqual(['calendar:private']);
+      page!.querySelector(
+        '.page-group[data-heading="heading.name_and_look"] [data-setting="calendar:private"]',
+      ),
+    ).not.toBeNull();
+    expect(page!.querySelector('.page-group[data-heading="heading.who_sees_it"]')).toBeNull();
     expect(page!.querySelector('[data-field="calendar:visibility"]')).toBeNull();
     expect(page!.querySelector('ha-card-conditions-editor')).toBeNull();
 
@@ -527,34 +511,5 @@ describe("which editor a profile's page shows", () => {
     );
 
     expect(editor.emitted).toEqual([]);
-  });
-});
-
-describe('the line under Who Sees It', () => {
-  it('points to Days of the Week, which it adds and focuses as a search result does, writing nothing', async () => {
-    const editor = await mountEditor({
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA],
-    });
-    let reported = 0;
-    editor.addEventListener('config-changed', () => (reported += 1));
-    const [key] = keysOf(editor, 'entry');
-    await goEntry(editor, key);
-    const root = editor.shadowRoot!;
-    const group = root.querySelector('.page-group[data-heading="heading.who_sees_it"]')!;
-    const line = group.querySelector('.page-line')!;
-    expect(line.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Which days its events show: Which Events › Days of the Week',
-    );
-    // Days of the Week is folded to its head until something is stored.
-    expect(root.querySelector('.field[data-field="calendar:days_of_week"]')).toBeNull();
-
-    line.querySelector<HTMLElement>('button.link')!.click();
-    await editor.updateComplete;
-    await editor.updateComplete;
-    const field = root.querySelector('.field[data-field="calendar:days_of_week"]');
-    expect(field).not.toBeNull();
-    expect(root.activeElement).toBe(field);
-    expect(reported).toBe(0);
   });
 });

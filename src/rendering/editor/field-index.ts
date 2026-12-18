@@ -28,26 +28,18 @@ import {
   labelImageSourceOf,
   yearPatternModeOf,
 } from './schemas/entity';
-import {
-  TODO_LIST_PATH,
-  buildTodoListSchema,
-  todoListConfigKeys,
-  todoListSchemaFor,
-} from './schemas/todo-list';
+import { TODO_LIST_PATH, buildTodoListSchema, todoListSchemaFor } from './schemas/todo-list';
 import * as Synthetic from './synthetic';
 import * as Workspace from './workspace';
-import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import {
   VIEWS,
   appliesToView,
   entityScopeFor,
   reachableViews,
-  resolveEffectiveConfig,
   showsEventWeatherIn,
 } from '../../config/view';
 import * as Helpers from '../../utils/helpers';
-import * as Lanes from '../../utils/lanes';
 
 /**
  * A field's id: `<scope>:<data path>.<name>`.
@@ -397,14 +389,14 @@ const todoListIndexes = new Map<string, FieldIndex>();
 
 /**
  * Indexes a to-do list's fields, labeled under `schemas/todo-list.ts` › `TODO_LIST_PATH`. Every list
- * declares the same ones but its label's, which follow its shape and sources as a calendar's do,
- * and Belongs To's, which follow its choice (`todoListSchemaFor`), so an index is built once per
- * language and shape; a card without lists never asks for one. A field answers for the members
- * `todoListConfigKeys` names: a label field for a calendar's, Belongs To for the two it decides.
+ * declares the same ones but its label's, which follow its shape and sources as a calendar's do
+ * (`todoListSchemaFor`), so an index is built once per language and shape; a card without lists
+ * never asks for one. A field answers for the members `entityConfigKeys` names, a label field for a
+ * calendar's.
  *
  * @param language - Effective language code
- * @param label - The list's label shape and sources (`TodoList.labelShape`), and which of Belongs
- *   To's fields it draws; absent, every field as declared, the label's value as plain text
+ * @param label - The list's label shape and sources (`TodoList.labelShape`); absent, every field as
+ *   declared, the label's value as plain text
  * @returns Fields by id, scoped `todo_list`
  */
 export function todoListFieldIndex(
@@ -413,20 +405,19 @@ export function todoListFieldIndex(
     readonly type: string;
     readonly iconSource: string;
     readonly imageSource: string;
-    readonly lanes?: ReadonlyArray<string>;
   },
 ): FieldIndex {
   const key = label
-    ? `${language}|${label.type}|${label.iconSource}|${label.imageSource}|${label.lanes?.join() ?? '*'}`
+    ? `${language}|${label.type}|${label.iconSource}|${label.imageSource}`
     : language;
   let index = todoListIndexes.get(key);
   if (index === undefined) {
     const declared = buildTodoListSchema(language);
     const schema = label
-      ? todoListSchemaFor(declared, label.type, label.iconSource, label.imageSource, label.lanes)
+      ? todoListSchemaFor(declared, label.type, label.iconSource, label.imageSource)
       : declared;
     const fields = new Map<FieldId, IndexedField>();
-    indexLeaves(fields, 'todo_list', schema, TODO_LIST_PATH, todoListConfigKeys);
+    indexLeaves(fields, 'todo_list', schema, TODO_LIST_PATH, entityConfigKeys);
     index = { fields };
     todoListIndexes.set(key, index);
   }
@@ -517,7 +508,6 @@ function declaredEntitySchema(ctx: SchemaCtx): ReadonlyArray<HaFormSchema> {
  */
 export function entrySchema(entry: string | Types.EntityConfig, ctx: SchemaCtx): HaFormSchema[] {
   const own = Entities.asEntityConfig(entry);
-  const toolbar = Config.resolveToolbar(ctx.config);
   const destination =
     ctx.workspace === undefined ? ctx.view : Workspace.viewForWorkspace(ctx.workspace);
   const declared = entitySchemaFor(
@@ -527,13 +517,7 @@ export function entrySchema(entry: string | Types.EntityConfig, ctx: SchemaCtx):
     labelIconSourceOf(own.label),
     Entities.showsLocation(entry, ctx.config, destination),
     labelImageSourceOf(own.label),
-    toolbar.show && toolbar.legend !== false,
     showsEventWeatherIn(ctx.config, destination),
-    destination === undefined
-      ? ctx.config.lanes === true
-      : Lanes.lanesOn(resolveEffectiveConfig(ctx.config, destination), destination),
-    // The calendar's, read across the list: the first entry for it that sets one decides.
-    Config.configuredShowInLegend([...(ctx.config.entities ?? []), own], own.entity) !== false,
     Entities.countsDown(entry, ctx.config, destination),
     yearPatternModeOf(own.year_pattern),
   );

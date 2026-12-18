@@ -146,8 +146,9 @@ describe('field ids', () => {
     // 737). Then Taps & Refresh's Hover Highlight and
     // Press Animation (issue #1347). Then the Second Calendar (backlog item 406). Then the To-dos
     // page's To-dos Per List (issue #1352). Then a calendar's Match Words (backlog item 818). Then a
-    // calendar's Show Avatar (backlog item 821).
-    expect(EVERY_FIELD.size).toBe(301);
+    // calendar's Show Avatar (backlog item 821). Then a calendar's chip, Hidden by Default, Lane and
+    // conditions left its page for its profile's (DESIGN A28).
+    expect(EVERY_FIELD.size).toBe(297);
   });
 
   it('do not depend on the editor language', () => {

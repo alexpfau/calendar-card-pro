@@ -529,11 +529,16 @@ export const OWN_COLOR: Readonly<Record<Item['kind'], string>> = {
   list: 'color',
 };
 
-/** What a calendar or list is, and never copied: its entity, name and profile. */
+/**
+ * What a calendar or list is, and never copied: its entity, name and profile; and a calendar's
+ * `private`, which a target keeps either way, so a copy never makes a private calendar public
+ * (DESIGN A36).
+ */
 const NOT_COPIED: ReadonlySet<string> = new Set([
   'entity',
   'name',
   OWNER,
+  'private',
   ...Profiles.CALENDAR_PROFILE_KEYS,
   ...Profiles.LIST_PROFILE_KEYS,
 ]);

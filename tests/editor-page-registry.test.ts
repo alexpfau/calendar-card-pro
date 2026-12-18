@@ -717,12 +717,9 @@ const APPROVED_MAP: ReadonlyArray<
     'Name & Look',
     '',
     [
+      'calendar:name E',
       'calendar:accent_color_mode E',
       'calendar:accent_color W',
-      'calendar:name E',
-      'calendar:show_in_legend A',
-      'calendar:hidden_by_default A',
-      'calendar:lane A SLCG',
       'calendar:show_avatar E',
       'calendar:label_type E',
       'calendar:label_icon_source W',
@@ -732,9 +729,9 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:label_image_size A',
       'calendar:color A',
       'calendar:text_scale A',
+      'calendar:private A',
     ],
   ],
-  ['Calendar Entry', 'Who Sees It', '', ['calendar:visibility A', 'calendar:private A']],
   [
     'Calendar Entry',
     'Which Events',
@@ -787,19 +784,16 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_weather A LCGM',
     ],
   ],
-  // A list's page (spec §18.2): who the list is first, whom it belongs to, a calendar it follows or
-  // a lane of its own, with the one its choice calls for (backlog item 504), its label as a
-  // calendar's page offers one (backlog item 481), then where it appears: on calendar days. What
-  // This List Can Do draws facts and no field, so it holds no row here.
+  // A list's page (spec §18.2): who the list is first, in a calendar's page's order, its label as a
+  // calendar's page offers one (backlog item 481), then where it appears: on calendar days. Its
+  // lane and who sees it are its profile's (DESIGN A28). What This List Can Do draws facts and no
+  // field, so it holds no row here.
   [
     'To-do List',
     'Name & Look',
     '',
     [
       'todo_list:name E',
-      'todo_list:lane_mode E',
-      'todo_list:link_calendar W',
-      'todo_list:lane W',
       'todo_list:color E',
       'todo_list:show_avatar E',
       'todo_list:label_type E',
@@ -810,7 +804,6 @@ const APPROVED_MAP: ReadonlyArray<
       'todo_list:text_scale A',
     ],
   ],
-  ['To-do List', 'Who Sees It', '', ['todo_list:visibility A']],
   [
     'To-do List',
     'Where It Appears',
@@ -854,8 +847,10 @@ describe('the page registry places every built field exactly once', () => {
     // Then a list's Hide When Empty (#1365).
     // Then a calendar's Match Words, how its two word lists match (backlog item 818).
     // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
-    expect(BUILT.size).toBe(316);
-    expect(PLACED).toHaveLength(316);
+    // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
+    // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
+    expect(BUILT.size).toBe(308);
+    expect(PLACED).toHaveLength(308);
   });
 
   it('has no field built but unplaced', () => {
@@ -1072,7 +1067,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(28);
+    expect(modes).toHaveLength(26);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(
