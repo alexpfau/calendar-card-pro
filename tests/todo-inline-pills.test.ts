@@ -313,18 +313,56 @@ describe('a to-do edited in place', () => {
     ]);
   });
 
-  it('ends a pill of several faces as near its end as the first face starts (DESIGN A29)', () => {
-    const rules = todoStyles(css)
+  it('ends every set pill alike past its ×, a pill of faces padded alike at both ends (DESIGN A29)', () => {
+    const sheet = todoStyles(css)
       .cssText.replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\s+/g, ' ')
-      .match(/[^{}]*\btodo-picker-people[^{}]*\{[^}]*\}/g)!
-      .map((rule) => rule.trim());
-    expect(rules).toEqual([
+      .replace(/\s+/g, ' ');
+    const rule = (selector: string) =>
+      sheet.match(
+        new RegExp(`(?:^|\\}) ?${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`),
+      )?.[1] ?? '';
+    const px = (body: string, prop: string) => {
+      const value = new RegExp(`(?:^|;) ?${prop}: ([^;]+);`).exec(body)?.[1];
+      expect(value, prop).toMatch(/^\d+(\.\d+)?px$/);
+      return parseFloat(value!);
+    };
+    // The end padding is the bar's one value, read by every pill that clears and by the ×'s
+    // button alike; nothing else sets it, so no pill, an Assigned to pill of faces among them,
+    // ends nearer its × than another (backlog item 869).
+    const end = px(rule('.todo-add-pickers'), '--todo-pill-end');
+    expect(sheet.match(/--todo-pill-end:/g)).toHaveLength(1);
+    expect(rule('.todo-picker.todo-picker-clears')).toBe(
+      ' padding-inline-end: var(--todo-pill-end); ',
+    );
+    // A pill of faces has the same padding at its end as at its start.
+    expect(px(rule('.todo-picker-people'), 'padding-inline-start')).toBe(end);
+    // Its faces' box holds nothing but its circles, so the gap before the × is the pill's own, as
+    // after a date's words: every rule reaching an Assigned to pill or faces in a pill, pinned by
+    // value.
+    expect(
+      sheet
+        .match(
+          /[^{}@]*(?:todo-picker-(?:people|faces)|todo-picker\b[^{}]*todo-face)[^{}]*\{[^}]*\}/g,
+        )!
+        .map((each) => each.trim()),
+    ).toEqual([
       '.todo-picker-people { padding-inline-start: 4px; }',
       '.todo-picker-people .todo-picker-words { max-inline-size: 10em; overflow: hidden; text-overflow: ellipsis; }',
-      '.todo-picker-people.todo-picker-clears { --todo-pill-end: 0px; }',
-      '.todo-picker-people.todo-picker-clears + .todo-pill-clear, .todo-picker-people.todo-picker-clears + dialog + .todo-pill-clear { --todo-pill-end: 0px; }',
+      '.todo-picker .todo-faces { --todo-face: 1.45em; }',
     ]);
+    // The button over the × is centered on it: it comes back over the pill's end by the bar's
+    // gap, the pill's border, its end padding and its own size, then gives the end back.
+    const border = parseFloat(/border: (\d+)px solid/.exec(rule('.todo-picker'))![1]);
+    const x = rule('.todo-picker > .todo-pill-x');
+    const clear = rule('.todo-pill-clear');
+    expect(clear).toContain(
+      'margin-inline: calc(-1 * (var(--todo-pills-gap) + 1px + var(--todo-pill-end) + 20px)) calc(1px + var(--todo-pill-end));',
+    );
+    const size = px(clear, 'inline-size');
+    expect(size).toBe(20);
+    expect(border + end + size / 2).toBe(
+      border + end + px(x, 'margin-inline') + px(x, 'inline-size') / 2,
+    );
   });
 
   it('keeps a token that arrived meanwhile when a refused pick is sent again', async () => {
