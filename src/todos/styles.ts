@@ -1854,8 +1854,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* Done reads in the completed ink, dimmed, never struck through (decision A33): the title in
        the done ink, its avatar and faces as a hidden chip's face, and its ring and check half its
        owner's color, half the secondary gray, so it still says whose it was. The mix is taken on
-       the row, where its ring color is set, and handed to the ring as its color, so every rule
-       that draws a ring draws it, the system's colors included. */
+       the row, where its ring color is set, and paints the ring's border and check; the hover
+       disc keeps the owner's color, and the system's colors replace both (forced-colors, below). */
     .todo-completed .todo-title {
       color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
     }
@@ -1876,7 +1876,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-completed .todo-ring,
     .todo-completed .todo-line-ring {
-      --calendar-card-todo-ring: var(--todo-done-ring);
+      border-color: var(--todo-done-ring);
+    }
+
+    .todo-completed input.todo-ring::before,
+    .todo-completed .todo-ring.done::before,
+    .todo-completed .todo-line-ring.done::before {
+      background: var(--todo-done-ring);
     }
 
     .todo-completed .ccp-avatar,
@@ -6326,7 +6332,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
       .todo-ring::before,
       .todo-line-ring.done::before,
-      .todo-cell .todo-completed .todo-body::before {
+      .todo-cell .todo-completed .todo-body::before,
+      .todo-completed input.todo-ring::before,
+      .todo-completed .todo-ring.done::before,
+      .todo-completed .todo-line-ring.done::before {
         forced-color-adjust: none;
         background: Highlight;
       }

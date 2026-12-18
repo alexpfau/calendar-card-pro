@@ -1086,7 +1086,7 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     ]);
   });
 
-  it('draws an overdue to-do with no mark in the Day Panel and the Day List (A33)', async () => {
+  it('draws an overdue to-do with no mark in the Day Panel and the Day List, nor a passed one (A33)', async () => {
     /** What once marked an overdue to-do in a row: its mark, and the layout it took alone. */
     const marks = (cell: Element) => [
       ...cell.querySelectorAll('svg.todo-overdue-glyph, svg.todo-line-bang, svg.todo-line-clock'),
@@ -1101,6 +1101,16 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     expect(marks(water)).toEqual([]);
     expect(water.querySelector('.todo-meta')).toBeNull();
     wide.remove();
+    document.body.replaceChildren();
+    // The Day List of Tuesday the 16th, picked under a narrow month, and the copy it fits from.
+    const past = await mount({ view: 'month', start_date: '2026-06-16' }, 375);
+    for (const list of ['.month-day-list', '.month-day-list-probe']) {
+      const row = cellOf($(past, list)!, 'Water the plants');
+      expect(row.querySelector('.todo-row')!.classList.contains('todo-overdue')).toBe(true);
+      expect(marks(row)).toEqual([]);
+      expect(row.querySelector('.todo-meta')).toBeNull();
+    }
+    past.remove();
     document.body.replaceChildren();
     // Today's Day List and the staged copy it fits from: the passed time stays beside the title.
     for (const [config, meta] of [
@@ -4441,19 +4451,41 @@ describe('what the to-do stylesheet keeps', () => {
         '--todo-done-ink: var(--secondary-text-color)',
       );
     }
-    // Its ring and check half its owner's color, half gray, taken where the row sets its color
-    // and handed to the ring as its own, so every rule drawing a ring, the system's included,
-    // draws the mix; plain where the browser cannot mix.
+    // Its ring and check half its owner's color, half gray, taken where the row sets its color;
+    // plain where the browser cannot mix, and the system's own colors in forced colors.
     expect(of('.todo-completed')).toEqual([
       [
         '--todo-done-ring: color-mix( in srgb, var(--calendar-card-todo-ring, var(--primary-color)) 50%, var(--secondary-text-color) )',
       ],
     ]);
+    // A Columns row too narrow for its check draws the ring itself, in the same mix.
+    expect(
+      all
+        .filter(
+          (rule) =>
+            rule.selector === '.todo-cell .todo-completed .todo-body::before' &&
+            rule.at === '@container todo-cell (width < 140px)',
+        )
+        .flatMap((rule) => rule.declarations),
+    ).toContain(
+      'background: var(--todo-done-ring, var(--calendar-card-todo-ring, var(--primary-color)))',
+    );
     expect(of('.todo-completed', '@supports not (color: color-mix(in srgb, red, blue))')).toEqual([
       ['--todo-done-ring: var(--calendar-card-todo-ring, var(--primary-color))'],
     ]);
     for (const ring of ['.todo-completed .todo-ring', '.todo-completed .todo-line-ring']) {
-      expect(of(ring)).toEqual([['--calendar-card-todo-ring: var(--todo-done-ring)']]);
+      expect(of(ring)).toEqual([['border-color: var(--todo-done-ring)']]);
+    }
+    const checks = [
+      '.todo-completed input.todo-ring::before',
+      '.todo-completed .todo-ring.done::before',
+      '.todo-completed .todo-line-ring.done::before',
+    ];
+    for (const check of checks) {
+      expect(of(check)).toEqual([['background: var(--todo-done-ring)']]);
+      expect(of(check, '@media (forced-colors: active)')).toEqual([
+        ['forced-color-adjust: none', 'background: Highlight'],
+      ]);
     }
     // Its avatar and faces as a hidden chip's face; a stack fades as one.
     for (const face of [

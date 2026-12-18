@@ -367,8 +367,8 @@ todos:
   card offers it.
   In the day's panel, the count turns that panel to the overdue to-dos, and **Back** above them,
   Escape or Home Assistant's Back returns to the day. A to-do timed earlier today stays on today
-  and isn't overdue: List and Columns write **9:00 has passed** under its title, and Wide Month and
-  Grid show it as any to-do, its time saying when. Open the row to read the full wording in its
+  and isn't overdue: List and Columns write **9:00 has passed** under its title, Wide Month shows it
+  as any to-do with its time after the title, and Grid by where it sits on the hours. Open the row to read the full wording in its
   details.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
@@ -1207,8 +1207,8 @@ the card it came from would open on, and what you add with there is not remember
 ## ✅ Checking Off & Editing
 
 Press a to-do's circle to check it off, and press it again within 3 seconds to take that back:
-only then is it sent to Home Assistant. A completed to-do has a check inside its circle; an overdue
-mark is a bullseye. A checked to-do stays where it is until the list has been
+only then is it sent to Home Assistant. A completed to-do has a check inside its circle, and its title,
+avatar and circle fade. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
 rename it, give it notes or a due date, check it off or reopen it, or delete it. In the To-dos view,
 a press [edits it in place](#editing-in-place), and its **ⓘ** opens its details.
