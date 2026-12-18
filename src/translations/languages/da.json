@@ -28,6 +28,7 @@
   "loading": "Indlæser kalenderbegivenheder...",
   "error": "Fejl: Kalenderenheden blev ikke fundet eller er ikke konfigureret korrekt",
   "loadFailed": "Kunne ikke indlæses:",
+  "stillLoading": "Indlæses stadig:",
   "newEvent": "Ny begivenhed",
   "movedTo": "Flyttet til {time}",
   "undo": "Fortryd",

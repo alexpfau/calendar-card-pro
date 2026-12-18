@@ -803,6 +803,20 @@ class CalendarCardPro extends LitElement {
 
   private _partialTimer: number | null = null;
 
+  /**
+   * The calendars a cold load is still waiting for, and the request it belongs to; null while no
+   * cold load is out. Named under the days once the load has waited a while (`_waitingShown`).
+   */
+  private _waitingFor: { generation: number; calendars: ReadonlyArray<string> } | null = null;
+
+  /**
+   * Whether the line naming the calendars a cold load waits for is in view. It is drawn empty and
+   * hidden as the load starts, and a CSS animation delayed by the wait it allows reveals it
+   * (`_revealWaiting`), so a load whose calendars answer in time arms no timer, reads nothing of
+   * `hass` for it and draws nothing more than it did (backlog item 837).
+   */
+  private _waitingShown = false;
+
   private _language = '';
   /**
    * The language Home Assistant's `Intl` polyfill was last asked for, and whether with durations
@@ -3543,7 +3557,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
-   * told about, and the only ones that keep the card from hiding or from drawing its empty days.
+   * told about, and the only ones that keep the card from hiding, or from drawing its empty days
+   * where no calendar it shows answered (`_shownCalendarAnswered`).
    * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
    */
   private get _shownFailures(): string[] {
@@ -3555,13 +3570,28 @@ class CalendarCardPro extends LitElement {
   /**
    * Whether the card holds an event of an entry its visibility conditions show, whatever the
    * legend hides: what keeps an empty day drawn where a calendar failed. Holding none, the
-   * card draws nothing but the notice naming what failed, since an empty calendar would claim
+   * card draws its days only where a calendar it shows answered (`_shownCalendarAnswered`), and
+   * otherwise nothing but the notice naming what failed, since an empty calendar would claim
    * there was nothing to show.
    */
   private get _holdsShownEvent(): boolean {
     const visibility = this._visibility;
     if (visibility.hidden.size === 0) return this.events.length > 0;
     return this.events.some((event) => !Visibility.entryHidden(event, visibility));
+  }
+
+  /**
+   * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
+   * its answer is still current. Then the days are drawn, empty ones included, beside the notice
+   * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
+   * days say is true of every calendar but those the notice names.
+   */
+  private get _shownCalendarAnswered(): boolean {
+    const hidden = this._visibility.calendars;
+    const failed = new Set(this._failedEntities);
+    return EventUtils.calendarEntityIds(this.config.entities).some(
+      (entityId) => !failed.has(entityId) && !hidden.has(entityId),
+    );
   }
 
   /**
@@ -5494,6 +5524,7 @@ class CalendarCardPro extends LitElement {
     this._stopClockTimer();
     this._stopVisibilityWatch();
     this._cancelPartialCommit();
+    this._endWaiting();
     this._releaseLive();
 
     document.removeEventListener('visibilitychange', this._handleVisibilityChange);
@@ -12532,6 +12563,8 @@ class CalendarCardPro extends LitElement {
     // payload is at least never stamped as the current query's.
     const generation = ++this._eventRequestGeneration;
     const isSuperseded = (): boolean => generation !== this._eventRequestGeneration;
+    // A newer request owns the line naming what a load waits for; it names its own, or none.
+    this._endWaiting();
 
     // A retry is only ever armed because `hass` was missing. Now that it is present the
     // retry has nothing left to do, and it would fire 1.5 seconds after the card has
@@ -12644,6 +12677,11 @@ class CalendarCardPro extends LitElement {
     }
 
     try {
+      // A first load names the calendars it still waits for from its first draw, the loading
+      // line's, hidden until it has waited a while; another cold load from its first partial draw.
+      if (this.isInitialLoad) {
+        this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
+      }
       this.isLoading = true;
       // Drawn loading first, except while the first draw waits for its language's file or
       // `todos.js`: the request starts at once then, rather than after the hold (`scheduleUpdate`).
@@ -12661,6 +12699,10 @@ class CalendarCardPro extends LitElement {
       // the day after midnight or a configuration changed in place included, the events drawn
       // stay until every calendar has answered, so none of them vanishes and comes back.
       const cold = this.isInitialLoad || !this._drawsEventOn(page);
+      if (!cold) this._waitingFor = null;
+      else if (!this._waitingFor) {
+        this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
+      }
       // What the card drew of its last complete load, before this one draws anything: a failing
       // calendar keeps its events from here, not from what a cold load has drawn by then.
       const drawnBefore = this._completeDrawing;
@@ -12678,9 +12720,11 @@ class CalendarCardPro extends LitElement {
             ? (partial) =>
                 this._schedulePartialCommit(partial, instanceId, page, config, generation)
             : undefined,
+          cold ? (pending) => this._waitFor(pending, generation) : undefined,
         );
       } finally {
         this._cancelPartialCommit(generation);
+        this._endWaiting(generation);
       }
 
       if (isSuperseded()) {
@@ -13035,6 +13079,48 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Record the calendars a cold load still waits for (`fetchEventData`'s `onPending`), and redraw
+   * the line naming them where it is in view; while it is hidden, the draw that reveals it reads
+   * them (`_revealWaiting`).
+   *
+   * @param pending The calendars not yet answered
+   * @param generation The request they belong to; a newer one's are left alone
+   */
+  private _waitFor(pending: ReadonlyArray<string>, generation: number): void {
+    if (this._waitingFor?.generation !== generation) return;
+    this._waitingFor = { generation, calendars: pending };
+    if (this._waitingShown) this.requestUpdate();
+  }
+
+  /**
+   * Stop naming what a load waits for, once it has settled or a newer request has started.
+   *
+   * @param generation The settled request; a newer one's line is left alone. Omitted, whatever
+   *   request it was
+   */
+  private _endWaiting(generation?: number): void {
+    if (this._waitingFor === null) return;
+    if (generation !== undefined && this._waitingFor.generation !== generation) return;
+    this._waitingFor = null;
+    if (this._waitingShown) {
+      this._waitingShown = false;
+      this.requestUpdate();
+    }
+  }
+
+  /**
+   * Bring the line naming what a cold load waits for into view: its hidden element's animation,
+   * delayed by the wait a load may take unremarked, has started (`.calendar-waiting`).
+   *
+   * @param event The animation's start, on that element
+   */
+  private _revealWaiting = (event: AnimationEvent): void => {
+    if (event.target !== event.currentTarget || this._waitingFor === null) return;
+    this._waitingShown = true;
+    this.requestUpdate();
+  };
+
+  /**
    * Drop a partial commit still waiting for its timer, once its request has settled.
    *
    * @param generation The settled request; a newer one's pending commit is left alone
@@ -13273,9 +13359,14 @@ class CalendarCardPro extends LitElement {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
-    } else if (this._shownFailures.length > 0 && !this._holdsShownEvent) {
+    } else if (
+      this._shownFailures.length > 0 &&
+      !this._holdsShownEvent &&
+      !this._shownCalendarAnswered
+    ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
-      // calendar here would claim there was nothing to show.
+      // calendar here would claim there was nothing to show. Where a calendar did answer, its
+      // empty days are drawn beside the notice (backlog item 837).
       content = html``;
     } else {
       // No separate empty-events branch: `groupedEvents` groups `this.events`, which is
@@ -13689,9 +13780,10 @@ class CalendarCardPro extends LitElement {
    * Assistant does not know — the usual cause of a calendar that never loads — keeps its id
    * in view, after the name the configuration gives it or alone where it has none, because
    * the id is exactly what someone fixing the config needs to see
-   * (`CalendarNames.failedCalendarName`).
+   * (`CalendarNames.failedCalendarName`). Where nothing failed, the line naming what a cold load
+   * still waits for takes its place (`_renderWaitingNotice`).
    *
-   * @returns The notice, or `nothing`
+   * @returns The notice, the line, or `nothing`
    */
   private _renderFetchErrorNotice(): TemplateResult | typeof nothing {
     const failed = this.isInitialLoad ? [] : this._shownFailures;
@@ -13703,7 +13795,7 @@ class CalendarCardPro extends LitElement {
       !this._drawsSidebar &&
       !this._showsTodos;
     if (failed.length === 0 && !todosUnsaid) {
-      return nothing;
+      return this._renderWaitingNotice();
     }
 
     const names = failed.map((entityId) =>
@@ -13712,6 +13804,31 @@ class CalendarCardPro extends LitElement {
     if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
 
     return Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
+  }
+
+  /**
+   * The line naming the calendars a cold load still waits for, in the notice's place, or nothing
+   * (backlog item 837). Drawn empty and hidden from the load's first draw, so a load that ends in
+   * time leaves no trace; its delayed animation reveals it (`_revealWaiting`), and only then are
+   * the calendars named. Those the viewer's visibility conditions hide are left out, as they are
+   * from the notice.
+   *
+   * @returns The line, or `nothing`
+   */
+  private _renderWaitingNotice(): TemplateResult | typeof nothing {
+    const waiting = this._waitingFor;
+    if (waiting === null || waiting.calendars.length === 0) return nothing;
+    if (!this._waitingShown) return Render.renderWaitingNotice(null, this._revealWaiting);
+
+    const hidden = this._visibility.calendars;
+    const names = waiting.calendars
+      .filter((entityId) => !hidden.has(entityId))
+      .map((entityId) => this._calendarName(entityId));
+    if (names.length === 0) return nothing;
+    return Render.renderWaitingNotice(
+      { names, language: this.effectiveLanguage, hass: this.hass },
+      this._revealWaiting,
+    );
   }
 
   /**

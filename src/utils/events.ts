@@ -234,6 +234,11 @@ interface InFlightRequest {
   /** The calendars it asks for. */
   calendars: ReadonlyArray<string>;
   /**
+   * The calendars it asks Home Assistant for: all of them, less those a `live` load keeps as they
+   * are because they are not yet due (`notYetDue`). Those it waits for, until each has answered.
+   */
+  asked: ReadonlyArray<string>;
+  /**
    * Set by a write that may have touched one of its calendars after it started, so its answer
    * is stored already due; see `expireStoredCalendars`.
    */
@@ -424,6 +429,9 @@ export function readEventSnapshot(
  *   answered: the events of every calendar that has, processed for this caller. Never told
  *   about a request that ends at the cache, nor before some calendar has answered with events;
  *   whether those events put anything on screen is the caller's to judge
+ * @param onPending Told the calendars the request is still waiting for: once as the caller
+ *   starts or joins it, and again each time one answers or fails. Never told about a request
+ *   that ends at the cache
  * @returns Promise resolving to calendar event data array
  */
 export async function fetchEventData(
@@ -435,6 +443,7 @@ export async function fetchEventData(
   afterWrite?: number,
   store: CacheStore = 'persistent',
   onPartial?: (partial: Types.EventFetchResult) => void,
+  onPending?: (pending: ReadonlyArray<string>) => void,
 ): Promise<Types.EventFetchResult> {
   if (store === 'persistent') sweepStoredEvents();
   const request = resolveRequest(hass, config, instanceId, store);
@@ -481,6 +490,13 @@ export async function fetchEventData(
     inFlight.watchers.add(watcher);
     if (inFlight.settled.size > 0) watcher();
   }
+  const pending = onPending
+    ? () => onPending(inFlight.asked.filter((entityId) => !inFlight.settled.has(entityId)))
+    : undefined;
+  if (pending) {
+    inFlight.watchers.add(pending);
+    pending();
+  }
 
   try {
     const entry = await inFlight.promise;
@@ -493,6 +509,7 @@ export async function fetchEventData(
     };
   } finally {
     if (watcher) inFlight.watchers.delete(watcher);
+    if (pending) inFlight.watchers.delete(pending);
   }
 }
 
@@ -651,6 +668,7 @@ function startRawFetch(
     writeGeneration: currentWriteGeneration(),
     store: request.store,
     calendars: calendarEntityIds(config.entities) as ReadonlyArray<string>,
+    asked: calendarEntityIds(config.entities) as ReadonlyArray<string>,
     expired: false,
     settled: new Map(),
     watchers: new Set(),
@@ -707,6 +725,7 @@ async function fetchRawEvents(
     inFlight.load === 'live'
       ? notYetDue(hass, config, request, entityIds, Date.now())
       : new Set<string>();
+  inFlight.asked = entityIds.filter((id) => !carried.has(id));
   const entities = config.entities
     .map((e) => (typeof e === 'string' ? { entity: e, color: 'var(--primary-text-color)' } : e))
     .filter((e) => !carried.has(e.entity));

@@ -28,6 +28,7 @@
   "loading": "Načítání událostí z kalendáře...",
   "error": "Chyba: Entita kalendáře nebyla nalezena nebo je nesprávně nakonfigurována",
   "loadFailed": "Nepodařilo se načíst:",
+  "stillLoading": "Stále se načítá:",
   "newEvent": "Nová událost",
   "movedTo": "Přesunuto na {time}",
   "undo": "Zpět",

@@ -28,6 +28,7 @@
   "loading": "Laddar kalenderhändelser...",
   "error": "Fel: Kalenderentiteten hittades inte eller är felaktigt konfigurerad.",
   "loadFailed": "Kunde inte läsas in:",
+  "stillLoading": "Läses fortfarande in:",
   "newEvent": "Ny händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",

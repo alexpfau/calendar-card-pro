@@ -36,6 +36,7 @@
   "loading": "Ładowanie wydarzeń z kalendarza...",
   "error": "Błąd: encja kalendarza nie została znaleziona lub jest niepoprawnie skonfigurowana",
   "loadFailed": "Nie udało się wczytać:",
+  "stillLoading": "Nadal trwa wczytywanie:",
   "newEvent": "Nowe wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",

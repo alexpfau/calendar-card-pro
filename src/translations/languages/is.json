@@ -36,6 +36,7 @@
   "loading": "Hleður inn dagatal...",
   "error": "Villa: Dagatalseining finnst ekki eða er vanstillt",
   "loadFailed": "Tókst ekki að hlaða inn:",
+  "stillLoading": "Enn að hlaðast inn:",
   "newEvent": "Nýr viðburður",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",

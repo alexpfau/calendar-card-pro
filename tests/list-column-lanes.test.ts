@@ -779,6 +779,35 @@ describe('the lines a layout drawing lanes rules them with', () => {
     );
   });
 
+  it('starts every line of a list a pixel up, under the divider drawn over it', async () => {
+    // Lines that only met the divider's edge could round apart from it at a scale that is not
+    // whole, such as Safari's pinch zoom, and leave a pixel of paper between them.
+    const sheet = cssDeclarations(cardStyles.cssText);
+    const value = (selector: string, property: string) =>
+      sheet.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+    expect(value('.lane-matrix > :is(.lane-rule, .lane-rail)', 'inset-block')).toBe('-1px 0');
+    // While the lanes scroll the first day's date draws the rail, a pixel up as well, under the
+    // row naming the lanes, which stands over the dates for that.
+    for (const first of [
+      '.lane-matrix-scrolls > .lane-heads + .lane-day > .date-column::after',
+      '.lane-matrix-scrolls > .lane-heads + .lane-week-number + .lane-day > .date-column::after',
+    ]) {
+      expect(value(first, 'inset-block-start'), first).toBe('-1px');
+    }
+    expect(Number(value('.lane-matrix-scrolls > .lane-heads', 'z-index'))).toBeGreaterThan(
+      Number(value('.lane-matrix-scrolls > .lane-day > .date-column', 'z-index')),
+    );
+    // The divider is drawn over the lines because they come first.
+    const { card } = await mount();
+    const children = [...$(card, '.lane-matrix')!.children];
+    const heads = children.findIndex((child) => child.matches('.lane-heads'));
+    const ruled = children.flatMap((child, index) =>
+      child.matches('.lane-rule, .lane-rail') ? [index] : [],
+    );
+    expect(ruled.length).toBeGreaterThan(0);
+    expect(Math.max(...ruled)).toBeLessThan(heads);
+  });
+
   it('keeps the unit a width is written in, and draws no line between lanes at zero', async () => {
     const em = await mount({ lane_separator_width: '0.1em', lane_separator_color: 'red' });
     const matrix = $(em.card, '.lane-matrix')!.style;
