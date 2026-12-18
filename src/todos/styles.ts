@@ -2754,12 +2754,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* A pointer that hovers but is not fine, forced colors (whose outline under the pointer a
        fade would cut), or a browser without :dir() or :has(): the (i) keeps a column 36px wide
-       after the faces, and the count stands above it, as before A35. */
+       after the faces, as before A35. */
     @media (hover: hover) {
-      .todo-card-head .todo-counts {
-        margin-inline-end: 36px;
-      }
-
       .todo-view-surface .todo-row > .todo-info {
         inline-size: 36px;
       }
@@ -2782,10 +2778,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        start that far in, so it is their tail, never their first word, that fades. */
     @supports selector(:dir(ltr)) and selector(:has(*)) {
       @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-        .todo-card-head .todo-counts {
-          margin-inline-end: 8px;
-        }
-
         .todo-view-surface .todo-row > .todo-faces-hold {
           padding-inline-end: 8px;
         }
@@ -2879,17 +2871,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         /* A title, notes or a source's name reading against the row starts where the fade
            ends, the body's 8px end padding in, so its first word stays clear of it: an English
            title in a Hebrew row starts at the row's end, where the faces come. */
-        .todo-view-surface
-          .todo-row:dir(rtl)
-          > .todo-body
-          > .todo-text
-          > :is(.todo-title, .todo-notes):dir(ltr),
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-title:dir(ltr),
+        .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-notes:dir(ltr),
         .todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text .todo-source-name:dir(ltr),
-        .todo-view-surface
-          .todo-row:dir(ltr)
-          > .todo-body
-          > .todo-text
-          > :is(.todo-title, .todo-notes):dir(rtl),
+        .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-title:dir(rtl),
+        .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-notes:dir(rtl),
         .todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text .todo-source-name:dir(rtl) {
           padding-inline-start: calc(var(--todo-fade-end) - 8px);
         }

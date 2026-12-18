@@ -1034,16 +1034,14 @@ describe('All’s rows under their header (backlog item 846)', () => {
 
   it('keeps no (i) column where no hover draws one, and one where a coarse pointer hovers (DESIGN A35)', () => {
     const view = '.todo-view-surface .todo-row > .todo-faces-hold';
-    // A touch screen: the faces stand at the row's end, 8px in, and the count above them; their
+    // A touch screen: the faces stand at the row's end, 8px in; their
     // box runs on to the edge, so a press beside them still opens the row.
     expect(value(view, 'margin-inline-end')).toBe('0');
     expect(value(view, 'padding-inline-end')).toBe('8px');
-    expect(column()).toBe('8px');
     expect(value(faces, 'padding-inline-end')).toBeUndefined();
-    // A pointer that hovers but is not fine keeps the (i)'s column, and the count above it.
+    // A pointer that hovers but is not fine keeps the (i)'s column.
     const tile = value('.todo-view-surface .todo-row > .todo-info', 'inline-size', HOVER);
     expect(value(view, 'padding-inline-end', HOVER)).toBe('0');
-    expect(value('.todo-card-head .todo-counts', 'margin-inline-end', HOVER)).toBe(tile);
     // A row open for editing draws its (i) after its faces, in that column, on any screen.
     expect(value('.todo-view-surface .todo-add-row > .todo-add-info', 'inline-size')).toBe(tile);
     expect(value('.todo-view-surface .todo-add-row > .todo-faces-hold', 'margin-inline-end')).toBe(

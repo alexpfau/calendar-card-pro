@@ -90,8 +90,6 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     // The (i) over the row's end, as wide as the column it no longer has.
     expect(fine('.todo-view-surface .todo-row > .todo-info', 'position')).toBe('absolute');
     expect(fine('.todo-view-surface .todo-row > .todo-info', 'inset-inline-end')).toBe('0');
-    // The count above the faces at rest.
-    expect(fine('.todo-card-head .todo-counts', 'margin-inline-end')).toBe(rest);
   });
 
   it('keeps every hover of the slide when hover_highlight is off', () => {
@@ -138,9 +136,11 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     );
     expect(against.flatMap((each) => each.selectors).sort()).toEqual([
       '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text .todo-source-name:dir(rtl)',
-      '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > :is(.todo-title, .todo-notes):dir(rtl)',
+      '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-notes:dir(rtl)',
+      '.todo-view-surface .todo-row:dir(ltr) > .todo-body > .todo-text > .todo-title:dir(rtl)',
       '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text .todo-source-name:dir(ltr)',
-      '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > :is(.todo-title, .todo-notes):dir(ltr)',
+      '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-notes:dir(ltr)',
+      '.todo-view-surface .todo-row:dir(rtl) > .todo-body > .todo-text > .todo-title:dir(ltr)',
     ]);
     // As far in as the fade reaches, less the body's own end padding.
     expect(against[0].value).toBe('calc(var(--todo-fade-end) - 8px)');
