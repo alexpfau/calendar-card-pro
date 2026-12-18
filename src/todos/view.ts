@@ -247,7 +247,8 @@ export function createView(
   /** The frame that draws once the body's height moved the choice of panes. */
   let redrawFrame: number | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
-  let popoverOpen = false;
+  let popoverOpen: { readonly rowKey?: string } | undefined;
+  let detailsAfterEdit: { readonly row: RowModel; readonly seed: ItemSeed } | undefined;
   /** What the All board last measured: kept across bodies, so a return draws its plan at once. */
   let boardReadings: BoardReadings | undefined;
   /** The board's plan as last drawn, held while the viewer works in the pane (backlog item 545). */
@@ -337,12 +338,9 @@ export function createView(
   const addRows = createAddRows({
     session,
     openAdd: (seed, anchor, added) => openAdd(seed, anchor, added),
-    // Once the row is drawn closed, beside its body, as a press on its (i) would open them.
-    openDetails: (row, seed) =>
-      void Promise.resolve().then(() => {
-        const body = root()?.querySelector(`[data-key="${CSS.escape(row.key)}"] .todo-body`);
-        openItem(row, body ?? root() ?? document.body, undefined, seed);
-      }),
+    openDetails: (row, seed) => {
+      detailsAfterEdit = { row, seed };
+    },
     swapping: () => motion.skip(),
     checkOff: (key) => checkOffLater(key),
     changes: () => changes,
@@ -566,13 +564,16 @@ export function createView(
    * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
    * @param seed - What a row open for editing changed, which the details open on, unsaved
    */
-  const openItem = (row: RowModel, anchor: Element, moveTo?: string, seed?: ItemSeed) => {
-    if (host.inert()) return;
-    popoverOpen = true;
+  const openItem = (row: RowModel, anchor?: Element, moveTo?: string, seed?: ItemSeed) => {
+    if (disposed || host.inert()) return;
     host.openPopover(
-      ended(itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo, seed)),
+      ended(
+        itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo, seed),
+        row.key,
+      ),
       anchor,
     );
+    host.requestUpdate();
   };
 
   /**
@@ -616,14 +617,19 @@ export function createView(
    * A popover session that tells the pane when it ends, so the fold timer waits no longer.
    *
    * @param inner - The session
+   * @param rowKey - The row whose info stays visible, for item details only
    * @returns The same session
    */
-  const ended = (inner: TodoPopoverSession): TodoPopoverSession =>
-    whenEnded(inner, () => {
-      popoverOpen = false;
+  const ended = (inner: TodoPopoverSession, rowKey?: string): TodoPopoverSession => {
+    const current = { rowKey };
+    popoverOpen = current;
+    return whenEnded(inner, () => {
+      if (popoverOpen !== current) return;
+      popoverOpen = undefined;
       touch();
       host.requestUpdate();
     });
+  };
 
   /**
    * Opens the add form, seeded.
@@ -634,7 +640,6 @@ export function createView(
    */
   const openAdd = (seed: AddSeed, anchor?: Element, added?: (add: AddOperation) => void) => {
     if (host.inert()) return;
-    popoverOpen = true;
     host.openPopover(ended(addSession(session, seed, added)), anchor);
   };
 
@@ -680,7 +685,6 @@ export function createView(
         )
       : undefined;
     if (shared) {
-      popoverOpen = true;
       host.openShared(shared, start, anchor);
       return;
     }
@@ -910,6 +914,7 @@ export function createView(
       },
       prefix: 'todo',
       info: true,
+      infoOpen: popoverOpen?.rowKey === row.key,
       keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
       // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
       // its label beside its name under the title; a list's own page, a card on the board and
@@ -2682,9 +2687,27 @@ export function createView(
 
     updated(): void {
       cancelRedraw();
+      const surface = root();
+      const details = detailsAfterEdit;
+      detailsAfterEdit = undefined;
+      if (surface && details) {
+        // Measure the closed row before addRows.updated gives it the editor's height to glide from.
+        const rows = surface.querySelectorAll(
+          `.todo-row[data-key="${CSS.escape(details.row.key)}"]`,
+        );
+        const row = [...rows].find((candidate) => !leaving(candidate));
+        const info = row?.querySelector('.todo-info');
+        openItem(
+          details.row,
+          info && getComputedStyle(info).display !== 'none'
+            ? info
+            : (row?.querySelector('.todo-body') ?? undefined),
+          undefined,
+          details.seed,
+        );
+      }
       rowDrag.updated();
       addRows.updated();
-      const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
       if (paneArrival) {

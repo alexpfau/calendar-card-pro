@@ -1279,7 +1279,7 @@ function renderWeek(
   const tinted = tintedDays(week.starts, weekend, config);
   const weekNumber = monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
-  // A day's to-dos, on the tracks its events leave free or yield to its first timed to-do.
+  // A day's to-dos, on the tracks its events leave free or yield to its first open timed to-do.
   const todos = week.starts.map((date, column) => {
     const day = week.days[column]?.todos;
     return todoLeaves(day)?.month(day, {
@@ -1287,6 +1287,7 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      promotedTrack: week.promoted?.get(column),
       showLabels: config.show_labels !== false,
       scaled: TextScale.scalerFor(config),
       linesAt,
