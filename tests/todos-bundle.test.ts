@@ -201,9 +201,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // A search result carries who it is for, as its row draws them: an event's profiles, a to-do's
   // assignees or its list's profile; the host says whether the layout on screen shows labels (A43).
   71: ['3213f196494e5b5f'],
-  // The card's one holder of avatar pictures, which the to-dos hold theirs with; a person's
-  // picture names its person, whose next picture lets the old one go (backlog item 850).
-  72: ['78f456b8fed045d4'],
+  // The card's one holder of avatar pictures, which the to-dos hold theirs with; an avatar names
+  // the person it draws, whose next picture, or none, lets the old one go (backlog item 850).
+  72: ['6208ae2a788f2ac1'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

@@ -264,6 +264,33 @@ describe('a person’s new picture', () => {
     await settle([card]);
     expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/two/512x512' });
   });
+
+  it('reaches an open panel on a card without lists, its term kept', async () => {
+    const anna = (id: string) => ({
+      entity_id: 'person.anna',
+      state: 'home',
+      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/512x512` },
+    });
+    const params = await openSearch(
+      {
+        ...CARD,
+        profiles: [
+          { id: 'anna', name: 'Anna', person: 'person.anna', calendars: [ANNA] },
+          PROFILES[1],
+        ],
+      },
+      { 'person.anna': anna('one') },
+    );
+    const root = await showPanel(params, 'swim');
+    const src = () => option(root, 'Swim').querySelector('.row-avatar img')?.getAttribute('src');
+    expect(src()).toBe('/api/image/serve/one/512x512');
+    const { card, hass } = mounted;
+    card.hass = { ...hass, states: { ...hass.states, 'person.anna': anna('two') } } as Types.Hass;
+    await settle([card]);
+    const panel = document.querySelector(SEARCH_PANEL_TAG) as Panel;
+    await panel.updateComplete;
+    expect(src()).toBe('/api/image/serve/two/512x512');
+  });
 });
 
 describe('a to-do’s result', () => {

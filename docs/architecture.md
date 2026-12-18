@@ -368,13 +368,16 @@ was given, and the card finds its language file and `todos.js` the same way
 `npm run check:bundle` asserts the result after every build.
 
 One thing crosses between them at runtime: the holder of avatar pictures (`rendering/picture.ts` ›
-`holdPicture`, backlog item 850). A browser keeps one copy of a picture per address, shared by every
-`<img>` that draws it at any size; the holder keeps a reference no view owns, so a view drawn anew
-finds the picture still decoded. The card owns the holder, `todos.js` reaches it through the kit,
-and the editor through the property `getConfigElement` sets on the element it makes, so a page holds
-each picture once. It holds a person's picture by the person too, and lets the old address go when
-Home Assistant gives the person a new picture. An editor made without that property holds with its
-own copy of the module, which costs a second reference to the same picture and nothing more.
+`holdPicture`, backlog item 850). The browser itself shares a picture between every `<img>` that
+draws its address, at any size: Chromium and WebKit asked the server for each once per session, and
+Chromium's memory held one copy of each. The holder keeps a reference no view owns, so a view drawn
+anew finds the picture still in memory. The card owns the holder, `todos.js` reaches it through the
+kit, and the editor through the property `getConfigElement` sets on the element it makes, so a page
+holds each address once. An avatar names the person it draws, so when Home Assistant gives that
+person a new picture, at a new address, or takes it away, the old address is let go the next time
+the person is drawn, unless something else still draws it. An editor made without that property
+holds with its own copy of the module, which costs a second reference to the same picture and
+nothing more.
 
 ### Editor Languages
 

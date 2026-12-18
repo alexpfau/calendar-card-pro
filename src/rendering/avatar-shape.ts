@@ -72,14 +72,8 @@ function personShape(
 ): AvatarShape {
   const src = PersonPictures.personPicture(person, hass);
   const letters = lettersShape(name, locale);
-  // A picture is always a person's here: `personPicture` reads none without one.
-  if (src === undefined || person === undefined) return letters;
-  return {
-    kind: 'picture',
-    src,
-    letters: letters.kind === 'initials' ? letters.letters : '',
-    person,
-  };
+  if (src === undefined) return letters;
+  return { kind: 'picture', src, letters: letters.kind === 'initials' ? letters.letters : '' };
 }
 
 /**
@@ -97,11 +91,26 @@ export function resolveAvatar(
 ): AvatarData | undefined {
   const shape = avatarShape(profile, hass, locale);
   if (shape === undefined) return undefined;
+  const person = drawnPerson(profile);
   return {
     shape,
     name: profile.name,
     ...(profile.color !== undefined && { color: profile.color }),
+    ...(person !== undefined && { person }),
   };
+}
+
+/**
+ * The person an avatar draws the picture of, or would with one: Automatic's linked person, or a
+ * `person.*` written as the avatar.
+ *
+ * @param profile - The profile
+ * @returns The person's entity id, or undefined
+ */
+function drawnPerson(profile: AvatarProfile): string | undefined {
+  const written = typeof profile.avatar === 'string' ? profile.avatar.trim() : '';
+  if (written === '') return profile.person;
+  return PersonPictures.isPersonEntityId(written) ? written : undefined;
 }
 
 /**

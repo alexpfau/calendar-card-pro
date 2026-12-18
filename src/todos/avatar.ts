@@ -16,17 +16,8 @@ import type { holdPicture, renderPicture } from '../rendering/picture';
 
 /** What an avatar draws inside its circle. */
 export type AvatarShape =
-  /**
-   * A picture filling the circle; `letters` take its place where it fails to load. `person` is
-   * the Home Assistant person it is the picture of, where it is one: a new address for the same
-   * person lets the old picture go (`rendering/picture.ts` › `holdPicture`).
-   */
-  | {
-      readonly kind: 'picture';
-      readonly src: string;
-      readonly letters: string;
-      readonly person?: string;
-    }
+  /** A picture filling the circle; `letters` take its place where it fails to load. */
+  | { readonly kind: 'picture'; readonly src: string; readonly letters: string }
   /** An `mdi:` icon, `home-assistant` already resolved, on a disc filled in the color. */
   | { readonly kind: 'icon'; readonly icon: string }
   /** An emoji in its own colors, on a disc filled in the color. */
@@ -41,6 +32,12 @@ export interface AvatarData {
   readonly color?: string;
   /** The profile's name, which the avatar never says aloud: it is decorative beside it. */
   readonly name: string;
+  /**
+   * The Home Assistant person whose picture it draws, or would draw if they had one: what it draws
+   * is that person's now, so a new picture, or none, lets the old one go
+   * (`rendering/picture.ts` › `holdPicture`).
+   */
+  readonly person?: string;
 }
 
 /**
@@ -206,7 +203,8 @@ export function renderAvatar(
     drawn,
     count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
   );
-  if (shape.kind === 'picture') hold(shape.src, shape.person);
+  if (shape.kind === 'picture') hold(shape.src, data.person);
+  else if (data.person !== undefined) hold(undefined, data.person);
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {

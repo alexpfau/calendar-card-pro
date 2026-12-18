@@ -15988,10 +15988,14 @@ class CalendarCardPro extends LitElement {
   /**
    * Keeps an open search panel true to the to-dos, after every update: it reads its results again
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
-   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673).
+   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
+   * same for its events' faces, where a profile's name, color or picture changed
+   * (`SearchSession.facesChanged`, backlog item 850).
    */
   private _syncSearchBody(): void {
-    if (this._search?.isOpen) this._search.todosChanged();
+    if (!this._search?.isOpen) return;
+    this._search.todosChanged();
+    this._search.facesChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

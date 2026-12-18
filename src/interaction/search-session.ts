@@ -158,6 +158,9 @@ export class SearchSession implements SearchSource {
   /** The to-dos the panel last read (`todosChanged`). */
   private _todoRows?: ReadonlyArray<Search.SearchRow>;
 
+  /** The faces the events' rows were last described with (`facesChanged`). */
+  private _faces?: unknown;
+
   /**
    * @param _host - Reads what the search needs of the card
    * @param _events - Tells the card about a pick, and the panel closing
@@ -241,6 +244,19 @@ export class SearchSession implements SearchSource {
     const panel = this._panel;
     const rows = this._host().todos?.()?.rows ?? NO_TODOS;
     if (panel && this._todoRows && rows !== this._todoRows) panel.changed();
+  }
+
+  /**
+   * After the card updates: while the panel is open, it reads its results again where a profile's
+   * name, color or avatar changed since its events' rows were described, so a person's new picture
+   * reaches the results on screen, the term kept (backlog item 850).
+   */
+  facesChanged(): void {
+    const faces = this._host().faces;
+    if (this._panel && this._faces !== undefined && faces !== this._faces) {
+      this._faces = faces;
+      this._panel.changed();
+    }
   }
 
   /**
@@ -446,6 +462,7 @@ export class SearchSession implements SearchSource {
     }
 
     this._rows = { key, rows };
+    this._faces = host.faces;
     return rows;
   }
 

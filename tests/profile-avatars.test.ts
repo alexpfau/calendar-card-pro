@@ -71,12 +71,10 @@ describe('resolveAvatar', () => {
       ?.shape;
 
   it('draws the linked person’s picture by default, else the initials', () => {
-    // Named for the person too, whose next picture lets this one go (backlog item 850).
     expect(shape(undefined, { person: 'person.anna' })).toEqual({
       kind: 'picture',
       src: '/api/image/anna.png',
       letters: 'AW',
-      person: 'person.anna',
     });
     expect(shape(undefined, { person: 'person.ben' })).toEqual({
       kind: 'initials',
@@ -89,6 +87,19 @@ describe('resolveAvatar', () => {
     });
   });
 
+  it('names the person whose picture it draws, or would with one (backlog item 850)', () => {
+    // What it draws is that person's now, so a new picture, or none, lets the old one go.
+    const person = (avatar: string | undefined, extra: Record<string, string> = {}) =>
+      resolveAvatar({ name: 'Anna Work', ...(avatar !== undefined && { avatar }), ...extra }, hass)
+        ?.person;
+    expect(person(undefined, { person: 'person.anna' })).toBe('person.anna');
+    expect(person(undefined, { person: 'person.ben' })).toBe('person.ben');
+    expect(person('person.ben', { person: 'person.anna' })).toBe('person.ben');
+    expect(person('/local/anna.jpg', { person: 'person.anna' })).toBeUndefined();
+    expect(person('mdi:briefcase', { person: 'person.anna' })).toBeUndefined();
+    expect(person(undefined)).toBeUndefined();
+  });
+
   it('reads every written form', () => {
     expect(shape('none')).toBeUndefined();
     expect(shape('person.anna')).toMatchObject({ kind: 'picture', src: '/api/image/anna.png' });
@@ -99,8 +110,6 @@ describe('resolveAvatar', () => {
     });
     expect(shape('mdi:briefcase')).toEqual({ kind: 'icon', icon: 'mdi:briefcase' });
     expect(shape('/local/anna.jpg')).toMatchObject({ kind: 'picture', src: '/local/anna.jpg' });
-    // A written address names no person, so no person's new picture lets it go.
-    expect(shape('/local/anna.jpg')).not.toHaveProperty('person');
     // An inline picture, which an older card's image label moves to the avatar.
     expect(shape('data:image/png;base64,iVBORw0KGgo=')).toMatchObject({ kind: 'picture' });
     expect(shape('🗑️')).toEqual({ kind: 'emoji', text: '🗑️' });
@@ -151,17 +160,20 @@ describe('renderAvatar', () => {
     }
   });
 
-  it('lets a person’s old picture go once a new one is drawn, unless another person draws it', () => {
+  it('lets a person’s old picture go once they are drawn again, unless something else draws it', () => {
     // Backlog item 850: a picture is held by its person as events are cached by their calendar, so
-    // a new picture in Home Assistant, at a new address, releases the old one at once.
+    // a new picture in Home Assistant, at a new address, or none, releases the old one.
     const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function () {
       return { decoding: '', src: '', decode: () => Promise.resolve() };
     } as unknown as typeof Image);
     try {
-      const anna = (src: string) => ({
-        shape: { kind: 'picture' as const, src, letters: 'A', person: 'person.anna' },
+      const anna = (src?: string) => ({
+        shape: src
+          ? { kind: 'picture' as const, src, letters: 'A' }
+          : { kind: 'initials' as const, letters: 'A' },
         color: 'red',
         name: 'Anna',
+        person: 'person.anna',
       });
       draw(anna('/moved/anna-1.png'));
       draw(anna('/moved/anna-1.png'), true);
@@ -176,14 +188,19 @@ describe('renderAvatar', () => {
       expect(heldPictures()).toContain('/moved/anna-2.png');
       expect(heldPictures()).not.toContain('/moved/anna-1.png');
 
+      // Drawn with no picture, as when Home Assistant takes it away.
+      draw(anna());
+      expect(heldPictures()).not.toContain('/moved/anna-2.png');
+
       // Leo still draws the picture Ben leaves; it goes when Leo leaves it too.
       holdPicture('/moved/ben-2.png', 'person.ben');
       expect(heldPictures()).toContain('/moved/shared.png');
       holdPicture('/moved/leo-2.png', 'person.leo');
       expect(heldPictures()).not.toContain('/moved/shared.png');
 
-      // An address no person is named for stays until it is the one drawn longest ago.
-      draw(anna('/moved/anna-3.png'));
+      // An address written as an avatar draws it too, so a person leaving it does not let it go.
+      holdPicture('/moved/written.png', 'person.mia');
+      holdPicture('/moved/mia-2.png', 'person.mia');
       expect(heldPictures()).toContain('/moved/written.png');
     } finally {
       spy.mockRestore();
