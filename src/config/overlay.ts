@@ -275,7 +275,9 @@ function keptColors(
   return blocks.map((block, at) => {
     const color = colors.get(read[at].profile.id);
     if (color === undefined) return block;
-    return { ...block, id: read[at].profile.id, color: color === accent ? fullAccent : color };
+    // `home-assistant` is each calendar's own color in Home Assistant, which Full Size keeps.
+    const own = color === accent && color !== 'home-assistant' ? fullAccent : color;
+    return { ...block, id: read[at].profile.id, color: own };
   });
 }
 
