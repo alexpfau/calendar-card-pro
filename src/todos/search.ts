@@ -52,22 +52,42 @@ export function searchTodos(session: Session): TodoSearch {
     session.strings(),
     host.hour24(),
     host.twoDigitHours(),
-    // Who a result is for, as its calendar day's row draws them (A43).
+    // Who a result is for, as its calendar day's row draws them in the layout on screen (A43).
     host.profiles?.(),
     host.config(),
+    labelsShown(session),
   ];
   const memo = answers.get(session);
   if (memo && memo.key.every((part, index) => part === key[index])) return memo.search;
 
   const search = describe(session, model, new Set(hidden ? hidden.split('\n') : []), checked);
-  const drawn = JSON.stringify([search.loading, search.rows.map(drawnOf)]);
+  const drawn = JSON.stringify([
+    search.loading,
+    search.rows.map((row) => [
+      ...drawnOf(row),
+      row.people?.map((person) => [person.name, person.color, person.shape]),
+    ]),
+  ]);
   const kept = memo && memo.drawn === drawn ? memo.search : search;
   answers.set(session, { key, drawn, search: kept });
   return kept;
 }
 
 /**
- * What the panel draws of a found to-do, and where among the others.
+ * Whether the layout on screen leads titles with labels and avatars, which its rows' list avatar
+ * follows there (`show_labels`).
+ *
+ * @param session - The host's session
+ * @returns True where it does
+ */
+function labelsShown(session: Session): boolean {
+  const host = session.host;
+  return host.showLabels?.() ?? host.config().show_labels !== false;
+}
+
+/**
+ * What the panel draws of a found to-do, and where among the others: what tells a to-do without a
+ * uid from the next one (`stillThere`), so not who it is for, whose pictures can change meanwhile.
  *
  * @param row - The row
  * @returns Its parts
@@ -84,7 +104,6 @@ function drawnOf(row: SearchRow): unknown[] {
     row.color,
     row.todo?.done,
     row.todo?.overdue,
-    row.people?.map((person) => [person.name, person.color, person.shape]),
   ];
 }
 
@@ -181,8 +200,7 @@ function rowOf(
   const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
   // Who it is for, as its row on a calendar day without lanes draws them (decision D11): whoever
   // it is assigned to, or its list's avatar, which `show_labels: false` takes away there.
-  const unassigned =
-    session.host.config().show_labels === false ? undefined : listAvatarData(session, list.id);
+  const unassigned = labelsShown(session) ? listAvatarData(session, list.id) : undefined;
   const people = slotPeople(
     session,
     whoseRow(session, model, list, row),

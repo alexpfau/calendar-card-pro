@@ -286,6 +286,12 @@ export interface TodoHost {
    * to-do time follows, as the events beside it do (backlog item 594).
    */
   twoDigitHours(): boolean;
+  /**
+   * Whether the layout on screen leads a title with its labels and avatars (`show_labels`), which
+   * a search result's people follow as its row there does (A43); the card's own value where a host
+   * does not say.
+   */
+  showLabels?(): boolean;
   /** The card's width as last measured, or null before. */
   width(): number | null;
   /** Whether the card is being edited, when every to-do control is drawn and does nothing. */

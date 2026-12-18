@@ -245,6 +245,16 @@ describe('a to-do’s result', () => {
     expect(people(params, 'water the')).toEqual({ 'Water the plants': undefined });
     expect(people(params, 'buy a')).toEqual({ 'Buy a watering can': ['Ben'] });
   });
+
+  it('follows the show_labels of the layout on screen, not the card’s', async () => {
+    const off = await openSearch({ ...CARD, list: { show_labels: false } });
+    expect(people(off, 'water the')).toEqual({ 'Water the plants': undefined });
+    expect(people(off, 'swim')).toEqual({ Swim: undefined });
+    document.body.replaceChildren();
+    const on = await openSearch({ ...CARD, show_labels: false, list: { show_labels: true } });
+    expect(people(on, 'water the')).toEqual({ 'Water the plants': ['Anna'] });
+    expect(people(on, 'swim')).toEqual({ Swim: ['Anna'] });
+  });
 });
 
 describe('the panel', () => {

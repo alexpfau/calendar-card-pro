@@ -2171,6 +2171,7 @@ class CalendarCardPro extends LitElement {
       language: () => this.effectiveLanguage,
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
       twoDigitHours: () => Boolean(this.effectiveConfig.time_two_digit_hours),
+      showLabels: () => this.effectiveConfig.show_labels !== false,
       width: () => this._cardWidthPx,
       inert: () => this._isBeingEdited,
       fillsHeight: () => this._todoFills,
