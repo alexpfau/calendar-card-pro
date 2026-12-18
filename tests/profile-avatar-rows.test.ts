@@ -264,9 +264,62 @@ describe('a row several profiles hold', () => {
         'calendar.ben': [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }],
       },
     );
-    const avatars = [...summaryOf(root, 'Zoo')!.querySelectorAll(':scope > .ccp-avatar')];
-    expect(avatars.map((each) => each.getAttribute('aria-label'))).toEqual(['Anna', 'Ben Work']);
-    expect(avatars.every((each) => each.getAttribute('role') === 'img')).toBe(true);
+    // Overlapping as a to-do's assignees do (A32): one stack ahead of the title.
+    const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
+    expect(stack?.getAttribute('data-count')).toBe('2');
+    expect(stack?.querySelectorAll(':scope > .ccp-avatar.row-avatar')).toHaveLength(2);
+    // Read as one picture by both names, its avatars hidden, so every engine says them apart.
+    expect(stack?.getAttribute('role')).toBe('img');
+    expect(stack?.getAttribute('aria-label')).toBe('Anna, Ben Work');
+    expect([...stack!.children].every((each) => each.getAttribute('aria-hidden') === 'true')).toBe(
+      true,
+    );
+  });
+
+  it('draws a profile by its calendar that shows its avatar, past one that hides it', async () => {
+    const zoo = [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }];
+    const { root } = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        filter_duplicates: true,
+        profiles: [
+          {
+            id: 'anna',
+            name: 'Anna',
+            person: 'person.anna',
+            calendars: [{ entity: 'calendar.anna', show_avatar: false }, 'calendar.anna_work'],
+          },
+          { id: 'ben', name: 'Ben Work', calendars: ['calendar.ben'] },
+        ],
+      },
+      {},
+      { 'calendar.anna': zoo, 'calendar.anna_work': zoo, 'calendar.ben': zoo },
+    );
+    const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
+    expect(stack?.getAttribute('aria-label')).toBe('Anna, Ben Work');
+  });
+
+  it('stacks them on a Month line and in Grid too', async () => {
+    const payload = {
+      'calendar.anna': [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }],
+      'calendar.ben': [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }],
+    };
+    const profiles = [
+      { id: 'anna', name: 'Anna', person: 'person.anna', calendars: ['calendar.anna'] },
+      { id: 'ben', name: 'Ben Work', calendars: ['calendar.ben'] },
+    ];
+    for (const view of ['month', 'grid']) {
+      const { root } = await mount(
+        { view, days_to_show: 1, filter_duplicates: true, profiles },
+        {},
+        payload,
+      );
+      const stack = root.querySelector('.ccp-avatar-stack');
+      expect(stack?.getAttribute('data-count'), view).toBe('2');
+      expect(stack?.closest('.month-line, .grid-event'), view).not.toBeNull();
+      document.body.replaceChildren();
+    }
   });
 });
 
