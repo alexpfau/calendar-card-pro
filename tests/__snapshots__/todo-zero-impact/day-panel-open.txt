@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 174129 af457cd50c30c648
+      #adopted 174781 85452823d3345352
       #adopted 14125 0d6e9ec37a84c970
       #comment ""
       #text "\n    "
@@ -45,7 +45,7 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n      "
                 #text "\n    "
               #text "\n    "
-              <dialog class="legend-menu" tabindex="-1" aria-label="My calendars">
+              <dialog tabindex="-1" class="legend-menu" aria-label="My calendars">
                 #text "\n      "
                 <div class="legend-menu-actions">
                   #comment "?lit$#$"
@@ -1626,7 +1626,7 @@ todos: policy and lock: dom 1, activity 1
     #shadow-root
       #adopted 6744 d5eee0dfdb863a24
       #adopted 1617 1289ff5a29fb5f1c
-      #adopted 174129 af457cd50c30c648
+      #adopted 174781 85452823d3345352
       #adopted 2814 079ab50c7b00f21f
       #adopted 14125 0d6e9ec37a84c970
       #comment ""
@@ -2013,7 +2013,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 174129 af457cd50c30c648
+      #adopted 174781 85452823d3345352
       #adopted 14125 0d6e9ec37a84c970
       #comment ""
       #text "\n    "
@@ -2040,7 +2040,7 @@ todos: policy and lock: dom 1, activity 1
                   #text "\n      "
                 #text "\n    "
               #text "\n    "
-              <dialog class="legend-menu" tabindex="-1" aria-label="My calendars">
+              <dialog tabindex="-1" class="legend-menu" aria-label="My calendars">
                 #text "\n      "
                 <div class="legend-menu-actions">
                   #comment "?lit$#$"
