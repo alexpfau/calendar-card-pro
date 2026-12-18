@@ -563,11 +563,14 @@ export function renderFetchErrorNotice(
  *
  * @param shown The names and what marks the label, once revealed; null while hidden
  * @param onStart Told when the reveal's animation starts
+ * @param left Milliseconds the reveal waits where the line is drawn after its load started, in
+ *   place of the stylesheet's whole delay
  * @returns The line
  */
 export function renderWaitingNotice(
   shown: { names: string[]; language: string; hass?: Types.Hass | null } | null,
   onStart: (event: AnimationEvent) => void,
+  left?: number,
 ): TemplateResult {
   const label = shown
     ? TextDirection.inLanguageDirection(
@@ -579,7 +582,7 @@ export function renderWaitingNotice(
   // Empty while hidden, without even whitespace, so the live region has nothing to read until the
   // names arrive; Prettier would put the binding on a line of its own.
   // prettier-ignore
-  return html`<div class=${shown ? 'calendar-waiting shown' : 'calendar-waiting'} role="status" @animationstart=${onStart}>${
+  return html`<div class=${shown ? 'calendar-waiting shown' : 'calendar-waiting'} style=${left === undefined ? nothing : `animation-delay: ${left}ms`} role="status" @animationstart=${onStart}>${
     shown ? html`<span class="calendar-waiting-text">${label} ${shown.names.join(', ')}</span>` : nothing
   }</div>`;
 }

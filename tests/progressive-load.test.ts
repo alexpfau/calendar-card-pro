@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
+import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 
 interface CardUnderTest extends HTMLElement {
@@ -999,7 +1001,7 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(waiting(card)).toBe(waited);
   });
 
-  it("draws a request's own line when it starts while another's is out", async () => {
+  it("draws a request's own line when it starts while another's is out, for what is left of its wait", async () => {
     const { hass } = hassFor({ 'calendar.ben': { after: 10_000 } });
     const card = attach(hass, ['calendar.ben']);
     await settleFor(card, 200);
@@ -1008,13 +1010,24 @@ describe('a calendar still out (backlog item 837)', () => {
     // A second load while the first is out: the card is loading already, so nothing redraws.
     void card.updateEvents('reload' as unknown as boolean);
     await settleFor(card, 0);
+    // The first load's cue, 2 seconds after it started: the second has waited 1.8 of its own.
+    await settleFor(card, 1800);
     replaced.dispatchEvent(new Event('animationstart'));
     await card.updateComplete;
 
     expect(waiting(card)).not.toBe(replaced);
     expect(waiting(card)?.classList.contains('shown')).toBe(false);
+    expect(waiting(card)?.style.animationDelay).toBe('200ms');
     await reveal(card);
     expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben');
+  });
+
+  it('waits as long as the stylesheet delays the reveal', () => {
+    const delay =
+      /\.calendar-waiting\s*\{[^}]*animation:\s*calendar-card-waiting\s+1ms\s+(\d+)s;/.exec(
+        cardStyles.cssText,
+      );
+    expect(Number(delay?.[1]) * 1000).toBe(Constants.TIMING.WAITING_NOTICE_DELAY);
   });
 
   it('leaves no line behind on a load whose calendars answer in time', async () => {

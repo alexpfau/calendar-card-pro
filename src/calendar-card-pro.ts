@@ -808,7 +808,14 @@ class CalendarCardPro extends LitElement {
    * The calendars a cold load is still waiting for, and the request it belongs to; null while no
    * cold load is out. Named under the days once the load has waited a while (`_waitingShown`).
    */
-  private _waitingFor: { generation: number; calendars: ReadonlyArray<string> } | null = null;
+  private _waitingFor: {
+    generation: number;
+    calendars: ReadonlyArray<string>;
+    /** When the load started, epoch milliseconds. */
+    since: number;
+    /** What is left of its wait, where its line was drawn late (`_revealWaiting`). */
+    left?: number;
+  } | null = null;
 
   /**
    * Whether the line naming the calendars a cold load waits for is in view. It is drawn empty and
@@ -12683,7 +12690,11 @@ class CalendarCardPro extends LitElement {
       // Every load stages the line naming the calendars it waits for in its first draw, the
       // loading one, hidden until it has waited a while; one found below to hold events on screen
       // drops it before it can be revealed, so only a cold load is ever named.
-      this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
+      this._waitingFor = {
+        generation,
+        calendars: EventUtils.calendarEntityIds(config.entities),
+        since: Date.now(),
+      };
       this.isLoading = true;
       // Drawn loading first, except while the first draw waits for its language's file or
       // `todos.js`: the request starts at once then, rather than after the hold (`scheduleUpdate`).
@@ -13087,7 +13098,7 @@ class CalendarCardPro extends LitElement {
    */
   private _waitFor(pending: ReadonlyArray<string>, generation: number): void {
     if (this._waitingFor?.generation !== generation) return;
-    this._waitingFor = { generation, calendars: pending };
+    this._waitingFor = { ...this._waitingFor, calendars: pending };
     if (this._waitingShown) this.requestUpdate();
   }
 
@@ -13120,9 +13131,15 @@ class CalendarCardPro extends LitElement {
     const current = this._waitingFor;
     if (current === null) return;
     // A replaced request's element, still drawn where nothing has drawn since: draw the current
-    // request's own, which starts its own wait.
+    // request's own, to wait out what is left of its own wait, or none.
     if (current.generation !== generation) {
-      this.requestUpdate();
+      if (current.left === undefined) {
+        current.left = Math.max(
+          0,
+          Constants.TIMING.WAITING_NOTICE_DELAY - (Date.now() - current.since),
+        );
+        this.requestUpdate();
+      }
       return;
     }
     this._waitingShown = true;
@@ -13844,7 +13861,7 @@ class CalendarCardPro extends LitElement {
     // wait rather than inheriting what is left of the other's. Hidden and shown are the one
     // template, so the live region revealed is the element that waited.
     const reveal = (event: AnimationEvent): void => this._revealWaiting(event, waiting.generation);
-    return html`${keyed(waiting.generation, Render.renderWaitingNotice(shown, reveal))}`;
+    return html`${keyed(waiting.generation, Render.renderWaitingNotice(shown, reveal, waiting.left))}`;
   }
 
   /**
