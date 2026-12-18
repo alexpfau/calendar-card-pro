@@ -13,7 +13,7 @@
  * is painted when it opens and after every update while it is open (`paintMenu`).
  */
 
-import { setSurfaceColor, surfaceColor } from './surface';
+import { checkFallback, setSurfaceColor, surfaceColor } from './surface';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -76,6 +76,12 @@ const MENU_GAP = 4;
  * the legend, whose menu came first; every menu's background reads it.
  */
 const MENU_SURFACE = '--calendar-card-legend-menu-surface';
+
+/**
+ * The custom property a menu's check reads its ink from first, set to the menu's text color where
+ * the check's tinted ink would not hold 3:1 on the menu (`surface.ts` › `checkHolds`).
+ */
+const MENU_CHECK_FALLBACK = '--calendar-card-menu-check-fallback';
 
 //-----------------------------------------------------------------------------
 // PLACEMENT
@@ -272,6 +278,20 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
     dialog,
     MENU_SURFACE,
     own && page ? (color ?? getComputedStyle(own).backgroundColor) : undefined,
+  );
+  // The check's tinted ink, as the stylesheet hands it to the surface's stand-in, against the
+  // surface just painted: the text color where it would not hold 3:1 (menu-look.ts).
+  const menu = getComputedStyle(dialog);
+  setSurfaceColor(
+    dialog,
+    MENU_CHECK_FALLBACK,
+    own
+      ? checkFallback(dialog.ownerDocument, {
+          check: getComputedStyle(own).color,
+          surface: menu.backgroundColor,
+          text: menu.color,
+        })
+      : undefined,
   );
 }
 

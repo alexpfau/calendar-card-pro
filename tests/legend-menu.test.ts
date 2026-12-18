@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Rect, legendCalendarIds, placeMenu } from '../src/rendering/legend';
-import { type Rgba, gradientColors, opaqueSurface } from '../src/rendering/surface';
+import { type Rgba, checkHolds, gradientColors, opaqueSurface } from '../src/rendering/surface';
 
 /** A 36px button whose box starts at `left`, `top`. */
 function button(left: number, top: number): Rect {
@@ -137,6 +137,26 @@ describe("the menu's surface", () => {
     // A page color at 50% over black under light text, and over white under dark text.
     expect(opaqueSurface([0, 0, 0, 0], [20, 20, 20, 128], WHITE_INK)).toBe('rgb(10, 10, 10)');
     expect(opaqueSurface([0, 0, 0, 0], [20, 20, 20, 128], DARK_INK)).toBe('rgb(137, 137, 137)');
+  });
+});
+
+describe("a menu's check (DESIGN A37)", () => {
+  // The check's tinted ink as Chromium resolves it: the primary mixed 45% into the text color in
+  // Oklab, its chroma raised (styles.ts, the event ink).
+  const WHITE: Rgba = [255, 255, 255, 255];
+  const DARK_CARD: Rgba = [28, 28, 28, 255];
+
+  it('keeps the tint where it holds 3:1 resting and pressed, as on the default themes', () => {
+    // Home Assistant's primary, #03a9f4: over #212121 text on white, and #e1e1e1 on #1c1c1c.
+    expect(checkHolds([0, 92, 161, 255], WHITE)).toBe(true);
+    expect(checkHolds([77, 207, 255, 255], DARK_CARD)).toBe(true);
+    // A near-black primary on a dark card mixes to a mid gray, 3.97:1 resting and 3.43:1 pressed.
+    expect(checkHolds([122, 122, 122, 255], DARK_CARD)).toBe(true);
+  });
+
+  it('gives it up where a primary close to the card washes it out', () => {
+    // A white primary over #757575 text, which itself holds 4.61:1 on white: the mix is 2.15:1.
+    expect(checkHolds([177, 177, 177, 255], WHITE)).toBe(false);
   });
 });
 

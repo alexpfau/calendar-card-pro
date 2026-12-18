@@ -174,15 +174,21 @@ export const identityStyles: CSSResult = css`
      The same holds wherever initials sit on a surface tinted in their color, or on a gray one in
      a profile's without one, the neutral disc and "+N" included: Grid's and Month's blocks and
      banners, an all-day title pill, and a to-do's pill and marker in Grid. Measured there, the
-     tinted disc stood at 1.00 to 1.17:1 against its surface. A picture, an icon or an emoji keeps
-     its own disc. */
+     tinted disc stood at 1.00 to 1.17:1 against its surface. A filled pill is the color itself, on
+     which the pale tinted disc already stands apart and the deep tone would not. A picture, an
+     icon or an emoji keeps its own disc. */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     @media (forced-colors: none) {
       .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials,
       .legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed],
-      :is(.grid-event, .grid-banner, .allday-title-pill, .todo-grid-pill, .todo-grid-marker)
-        .ccp-avatar:is(.ccp-avatar-initials, .ccp-avatar-picture[data-avatar-failed]) {
+      :is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker)
+        .ccp-avatar.ccp-avatar-initials,
+      :is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker)
+        .ccp-avatar.ccp-avatar-picture[data-avatar-failed],
+      .allday-title-pill:not(.allday-pill-filled) .ccp-avatar.ccp-avatar-initials,
+      .allday-title-pill:not(.allday-pill-filled)
+        .ccp-avatar.ccp-avatar-picture[data-avatar-failed] {
         --ccp-chip-dark: var(--calendar-card-avatar-dark, 0);
         background: oklch(
           from var(--ccp-avatar-color)

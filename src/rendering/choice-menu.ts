@@ -24,7 +24,7 @@
 import { type CSSResult, type TemplateResult, css, html, nothing, svg } from 'lit';
 
 import { type MenuParts, closeMenu, closeOnPressOutside, openMenu } from './menu';
-import { MENU_CHECK_INK, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
+import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -457,6 +457,8 @@ export const choiceStyles: CSSResult = css`
       --choice-menu-surface,
       var(--ha-card-background, var(--card-background-color, #fff))
     );
+    /* The check's tinted ink, which the controller reads here to test it on the surface. */
+    color: ${MENU_CHECK_TINT};
   }
 
   .choice-menu-page {

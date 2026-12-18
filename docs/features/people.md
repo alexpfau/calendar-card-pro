@@ -366,8 +366,9 @@ What changes on screen:
   circle, an icon or an emoji on a disc filled in the profile's color, ahead of the titles where
   the label drew, or in a lane's header where the lane is the profile's alone; a
   `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
-  without a picture, and a `home-assistant` label for a calendar or list with no icon in Home
-  Assistant, show initials where they showed nothing.
+  without a picture shows their initials where it showed nothing. A `home-assistant` label that
+  became the avatar draws the icon Home Assistant holds for the profile's first calendar or list
+  on all of them, and initials where that one has none.
 - **Every profile gets a color.** A profile whose calendars and lists wrote none takes an
   Automatic one, which the card draws as soon as it loads and the editor writes as its `color`.
   The first such profile takes the card's `accent_color`, so a card of one calendar looks

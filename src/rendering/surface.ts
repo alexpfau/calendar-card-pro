@@ -245,3 +245,95 @@ export function setSurfaceColor(
     surface.style.setProperty(property, color);
   }
 }
+
+//-----------------------------------------------------------------------------
+// A MENU'S CHECK
+//-----------------------------------------------------------------------------
+
+/** The contrast a graphic needs against what it sits on, by WCAG 2.2's 1.4.11. */
+const GRAPHIC_CONTRAST = 3;
+
+/** The press wash's share over a menu row, as the card's (`--calendar-card-wash-pressed-share`). */
+const PRESS_SHARE = 0.18;
+
+/**
+ * A color's relative luminance, as WCAG 2 reads it.
+ *
+ * @param color - An opaque color
+ * @returns Its luminance, 0 to 1
+ */
+function luminance(color: Rgba): number {
+  const channel = (value: number) => {
+    const share = value / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2]);
+}
+
+/**
+ * The contrast of two colors, by WCAG 2.
+ *
+ * @param a - One opaque color
+ * @param b - The other
+ * @returns The ratio, 1 to 21
+ */
+function contrast(a: Rgba, b: Rgba): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/**
+ * Lays a color over an opaque one.
+ *
+ * @param top - The color laid over, with its alpha
+ * @param share - How much of it covers, 0 to 1, on top of its own alpha
+ * @param under - The opaque color under it
+ * @returns The opaque result
+ */
+function layOver(top: Rgba, share: number, under: Rgba): Rgba {
+  const alpha = (top[3] / 255) * share;
+  const [red, green, blue] = [0, 1, 2].map((i) => top[i] * alpha + under[i] * (1 - alpha));
+  return [red, green, blue, 255];
+}
+
+/**
+ * Whether a menu's check, tinted toward the theme's primary color, holds 3:1 on its menu, resting
+ * and under a press wash. Its ink mixes the primary with the text color, which every Home
+ * Assistant color clears on the default themes, light and dark; a theme whose primary sits close
+ * to its card's color, a white primary over gray text say, does not. The wash is taken in the
+ * check's own ink, which is nearer to the check than the card's wash is, so the answer errs on
+ * the side of the text color.
+ *
+ * @param check - The check's ink
+ * @param surface - The menu's opaque surface
+ * @returns True where it holds
+ */
+export function checkHolds(check: Rgba, surface: Rgba): boolean {
+  const ink = layOver(check, 1, surface);
+  const pressed = layOver(check, PRESS_SHARE, surface);
+  return Math.min(contrast(ink, surface), contrast(ink, pressed)) >= GRAPHIC_CONTRAST;
+}
+
+/**
+ * The ink a menu's check falls back to: the menu's text color, where the tinted ink would not
+ * hold ({@link checkHolds}), else undefined to keep the tint. Undefined too where a color cannot
+ * be read, the surface is see-through, or the browser has no 2D canvas.
+ *
+ * @param doc - The document the menu is in, which makes the canvas
+ * @param colors - The tinted ink, the menu's surface and its text color, as the browser computes them
+ * @returns The text color, or undefined
+ */
+export function checkFallback(
+  doc: Document,
+  colors: { check: string; surface: string; text: string },
+): string | undefined {
+  const canvas = doc.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext?.('2d', { willReadFrequently: true });
+  if (!context) return undefined;
+  const check = readColor(context, colors.check);
+  const surface = readColor(context, colors.surface);
+  if (!check || !surface || surface[3] !== 255) return undefined;
+  return checkHolds(check, surface) ? undefined : colors.text;
+}

@@ -945,7 +945,7 @@ describe('a faced chip', () => {
 
   it('gives initials on a pill or block tinted in their color the same fixed tone, and nowhere else', () => {
     // DESIGN A38: a letter keeps its circle on a Grid or Month block, a banner, an all-day title
-    // pill and a to-do's pill and marker in Grid, where the tinted disc measured 1.00 to 1.17:1
+    // pill but a filled one, and a to-do's pill and marker in Grid, where the tinted disc measured 1.00 to 1.17:1
     // against its surface. Pinned whole, so a surface dropped or a row on the card added both fail.
     const toned = declarations(faces).find(
       (each) =>
@@ -955,7 +955,10 @@ describe('a faced chip', () => {
     expect(toned?.selectors).toEqual([
       '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials',
       '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
-      ':is(.grid-event, .grid-banner, .allday-title-pill, .todo-grid-pill, .todo-grid-marker) .ccp-avatar:is(.ccp-avatar-initials, .ccp-avatar-picture[data-avatar-failed])',
+      ':is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker) .ccp-avatar.ccp-avatar-initials',
+      ':is(.grid-event, .grid-banner, .todo-grid-pill, .todo-grid-marker) .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
+      '.allday-title-pill:not(.allday-pill-filled) .ccp-avatar.ccp-avatar-initials',
+      '.allday-title-pill:not(.allday-pill-filled) .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
     ]);
   });
 

@@ -4,7 +4,7 @@ import { css } from 'lit';
 
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
-import { MENU_CHECK_INK, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
+import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -2206,6 +2206,12 @@ export const cardStyles = css`
     display: none;
     --calendar-card-surface-value: var(--ha-card-background, var(--card-background-color, #fff));
     background: var(--ha-card-background, var(--card-background-color, #fff));
+  }
+
+  /* The check's tinted ink, which paintMenu reads off the stand-in to test it on the surface. */
+  .custom-menu-surface,
+  .layout-menu-surface {
+    color: ${MENU_CHECK_TINT};
   }
 
   .legend-menu-page,
