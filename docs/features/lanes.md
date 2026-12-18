@@ -292,8 +292,8 @@ time_grid:
 
 - **List view**, `112` by default, which keeps a time range such as 12:00 - 13:30 on one line
   beside its clock: where the lanes no longer fit side by side, they scroll
-  sideways under the dates, which stay where they are, and a fade at the edge says more lanes
-  follow. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
+  sideways under the dates, which stay where they are. A fade at the far edge says more lanes
+  follow, and once you scroll, a fade beside the dates says some lie under them. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
   Once scrolling settles at an edge, a fresh swipe past that
   edge [turns the page](/features/header-toolbar#paging-through-dates). Every new page opens at
   the first lane, however you turn to it, and so does a switch from another layout. With
