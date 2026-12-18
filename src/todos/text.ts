@@ -578,6 +578,47 @@ export function dayHeading(key: string, language: string): string {
   );
 }
 
+/** A day's small heading in three parts, its weekday apart from what comes before and after it. */
+export interface DayHeadingParts {
+  readonly before: string;
+  readonly weekday: string;
+  readonly after: string;
+}
+
+/** The comma, and the spaces around it, that join a weekday to the date after it: ", ", "، ". */
+const COMMA_AFTER_WEEKDAY = /^\s*[,،，]\s*/u;
+
+/** The comma, and the spaces around it, that join a date to the weekday after it: "., ", ", ". */
+const COMMA_BEFORE_WEEKDAY = /\s*[,،，]\s*$/u;
+
+/**
+ * A day's small heading as Completed draws it, its weekday set apart so it can be drawn bold:
+ * "Wed" and "Dec 16", "Mi." and "16. Dez.", "dec. 16." and "Sze", in each language's own order.
+ * The comma that joins the weekday to its date becomes a space; any other mark stays, as the
+ * brackets round Japanese and Korean weekdays do.
+ *
+ * @param key - `day:YYYY-MM-DD`
+ * @param language - The card's language
+ * @returns The heading's parts, the whole in `after` where its format names no weekday
+ */
+export function dayHeadingParts(key: string, language: string): DayHeadingParts {
+  const parts = format(language, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).formatToParts(calendarDay(keyDay(key)));
+  const at = parts.findIndex((part) => part.type === 'weekday');
+  if (at < 0) return { before: '', weekday: '', after: dayHeading(key, language) };
+  const join = (each: readonly Intl.DateTimeFormatPart[]) =>
+    each.map((part) => part.value).join('');
+  const before = join(parts.slice(0, at)).replace(COMMA_BEFORE_WEEKDAY, ' ');
+  const after = join(parts.slice(at + 1)).replace(COMMA_AFTER_WEEKDAY, ' ');
+  const weekday = parts[at].value;
+  return before
+    ? { before: upperFirst(before, language), weekday, after }
+    : { before, weekday: upperFirst(weekday, language), after };
+}
+
 /**
  * A date as a Scheduled month group's row says it: "Dec 5".
  *
