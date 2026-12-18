@@ -4,6 +4,7 @@ import { css } from 'lit';
 
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
+import { MENU_CHECK_INK, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -1664,15 +1665,11 @@ export const cardStyles = css`
   }
 
   /* A row of the collapsed switcher's menu: the view's pictogram in the secondary color, as an
-     unselected segment draws it, and its word. The selected view's row takes the toolbar's wash
-     and its own text color, with a check at its end in the theme's primary color, so it is marked
-     by more than color. */
+     unselected segment draws it, and its word. The selected view's pictogram takes the text color,
+     as the raised segment's does, and its row a check ahead of the pictogram (THE CARD'S MENUS),
+     so it is marked by more than color. */
   .layout-menu-row .view-switcher-icon {
     color: var(--secondary-text-color);
-  }
-
-  .layout-menu-row.selected {
-    background: var(--calendar-card-toolbar-fill);
   }
 
   .layout-menu-row.selected .view-switcher-icon {
@@ -1681,13 +1678,6 @@ export const cardStyles = css`
 
   .layout-menu-label {
     flex: 1 1 auto;
-  }
-
-  .layout-menu-check {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    fill: var(--primary-color);
   }
 
   /* Touch targets. Every control answers a press 44px tall, as touch guidelines ask, through an
@@ -2173,21 +2163,30 @@ export const cardStyles = css`
     min-width: 200px;
     max-width: calc(100vw - 16px);
     margin: 0;
-    padding: 6px;
+    padding: 4px;
     overflow: auto;
-    border: none;
-    border-radius: var(--ha-card-border-radius, 12px);
+    border: ${MENU_EDGE};
+    border-radius: ${MENU_RADIUS};
     background: var(--ha-card-background, var(--card-background-color, #fff));
     background-color: var(
       --calendar-card-legend-menu-surface,
       var(--ha-card-background, var(--card-background-color, #fff))
     );
     color: var(--primary-text-color);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+    box-shadow: ${MENU_SHADOW};
     font-family: inherit;
     font-size: var(--ha-font-size-m, 14px);
     font-weight: var(--ha-font-weight-normal, 400);
-    line-height: 1.4;
+    line-height: 1.3;
+  }
+
+  /* Forced colors drop the shadow, and the hairline is what keeps the menu apart from the card. */
+  @media (forced-colors: active) {
+    .legend-menu,
+    .custom-menu,
+    .layout-menu {
+      border-color: CanvasText;
+    }
   }
 
   /* Nothing dims behind it: it is a menu, not a dialog asking for an answer. A press out there
@@ -2220,16 +2219,15 @@ export const cardStyles = css`
   .layout-menu-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
   }
 
   /* The filter's menu (backlog item 571): rows on the menu's own surface, 2px apart, a calendar's
      color carried by its checkbox alone, so the rows read as one list rather than a stack of
-     colored slabs. A hairline frames the menu, since its rows no longer do. */
+     colored slabs. It takes the menus' frame, and keeps its own padding and line height. */
   .legend-menu {
     min-width: 248px;
     padding: 8px;
-    border: 1px solid var(--divider-color);
+    line-height: 1.4;
   }
 
   .legend-menu-list {
@@ -2417,32 +2415,80 @@ export const cardStyles = css`
     overflow-wrap: anywhere;
   }
 
-  /* A row of the start group's menu: a folded control's icon and its name in words, across the
-     menu, on the menu's own surface rather than tinted as a calendar's row is, and washed under the
-     pointer and while pressed as every control is. Padded by inline side, so a right-to-left menu
-     mirrors it. */
+  /* THE CARD'S MENUS. A row of the start group's menu: a folded control's icon and its name in
+     words, across the menu, on the menu's own surface rather than tinted as a calendar's row is,
+     and washed under the pointer and while pressed as every control is. A row of a menu that
+     picks, the switcher's, Sort by's and the add row's, is the choice menu's (choice-menu.ts): no
+     fill on the chosen row, which washes as any row does, and a check ahead of everything else in
+     it, in a column of its own, so the words line up whichever is chosen. 36px under a mouse, 44px
+     where a finger presses it, in regular weight. Padded by inline side, so a right-to-left menu
+     mirrors it, and the check moves by order, which follows the reading direction. */
   .custom-menu-row,
   .layout-menu-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     box-sizing: border-box;
     width: 100%;
-    min-height: 40px;
+    min-height: 36px;
     margin: 0;
     padding-block: 4px;
-    padding-inline: 10px 12px;
+    padding-inline: 8px 12px;
     border: none;
-    border-radius: 10px;
+    border-radius: 8px;
     background: transparent;
     color: var(--primary-text-color);
     font-family: inherit;
     font-size: inherit;
-    font-weight: var(--ha-font-weight-medium, 500);
+    font-weight: var(--ha-font-weight-normal, 400);
     line-height: inherit;
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: coarse) {
+    .custom-menu-row,
+    .layout-menu-row {
+      min-height: 44px;
+    }
+  }
+
+  /* The check, and the empty column where a row draws none: the switcher's and Sort by's draw it
+     on the chosen row alone, the add row's in a holder on every row (.todo-add-mark). */
+  .layout-menu-check,
+  .layout-menu-row .view-switcher-check {
+    order: -1;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: ${MENU_CHECK_INK};
+    fill: ${MENU_CHECK_INK};
+  }
+
+  .layout-menu-row:not(.selected):not(.todo-add-choice)::before {
+    content: '';
+    order: -1;
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  /* The check's ink, as an event's title takes it (the event ink below), with the theme's primary
+     color as its source: 3:1 or more on the menu, resting or washed, for every Home Assistant
+     color on the default themes. */
+  .custom-menu,
+  .layout-menu,
+  .choice-menu {
+    --calendar-card-accent-ink-source: var(--primary-color);
+  }
+
+  @media (forced-colors: active) {
+    .layout-menu-check,
+    .layout-menu-row .view-switcher-check {
+      color: CanvasText;
+      fill: CanvasText;
+    }
   }
 
   /* Hover only where there is a real pointer: on touch a hover state sticks after the
@@ -2464,7 +2510,7 @@ export const cardStyles = css`
     }
 
     .custom-menu-row:hover,
-    .layout-menu-row:not(.selected):hover,
+    .layout-menu-row:hover,
     .legend-menu-row:hover,
     .legend-menu-action:not(.unavailable):hover,
     .toolbar-month-button:hover {
@@ -2482,7 +2528,7 @@ export const cardStyles = css`
   }
 
   .custom-menu-row:active,
-  .layout-menu-row:not(.selected):active,
+  .layout-menu-row:active,
   .legend-menu-row:active,
   .legend-menu-action:not(.unavailable):active,
   .toolbar-month-button:active {
@@ -2493,7 +2539,7 @@ export const cardStyles = css`
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
       .custom-menu-row:hover,
-      .layout-menu-row:not(.selected):hover,
+      .layout-menu-row:hover,
       .legend-menu-row:hover,
       .legend-menu-action:not(.unavailable):hover,
       .toolbar-month-button:hover {
@@ -2502,7 +2548,7 @@ export const cardStyles = css`
     }
 
     .custom-menu-row:active,
-    .layout-menu-row:not(.selected):active,
+    .layout-menu-row:active,
     .legend-menu-row:active,
     .legend-menu-action:not(.unavailable):active,
     .toolbar-month-button:active {
@@ -3289,7 +3335,8 @@ export const cardStyles = css`
    * The renderer writes the accent to --calendar-card-accent-ink-source on the event element
    * and points each governed text property at this one, so the three tiers below are the
    * only place the mix is stated. The filter menu's Show all and Hide all take the same ink,
-   * with the theme's primary as their source (backlog item 571). accent-text.ts carries the other half of the reasoning,
+   * with the theme's primary as their source (backlog item 571), and so does the check that
+   * marks a menu's chosen row (THE CARD'S MENUS). accent-text.ts carries the other half of the reasoning,
    * including why the progress bar is NOT painted from here.
    *
    * The weights are --badge-ink's, deliberately, and the tiers are the same three: an sRGB
@@ -3298,7 +3345,10 @@ export const cardStyles = css`
    * accent; deriving them by two different rules is a difference a user can see and cannot
    * explain. */
   .event,
-  .legend-menu-action {
+  .legend-menu-action,
+  .custom-menu,
+  .layout-menu,
+  .choice-menu {
     --calendar-card-accent-ink: color-mix(
       in srgb,
       var(--calendar-card-accent-ink-source) 30%,
@@ -3311,14 +3361,20 @@ export const cardStyles = css`
      the text stays as legible as the rest of the card and gives up only the hue. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: var(--primary-text-color);
     }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: color-mix(
         in oklab,
         var(--calendar-card-accent-ink-source) 45%,
@@ -3331,7 +3387,10 @@ export const cardStyles = css`
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
     .event,
-    .legend-menu-action {
+    .legend-menu-action,
+    .custom-menu,
+    .layout-menu,
+    .choice-menu {
       --calendar-card-accent-ink: oklab(
         from
           color-mix(in oklab, var(--calendar-card-accent-ink-source) 45%, var(--primary-text-color))

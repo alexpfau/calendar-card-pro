@@ -368,6 +368,54 @@ describe('the To-dos view', () => {
     ]);
   });
 
+  it('lists the sort choices as options, the active one selected, the arrows moving between them', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail [data-at="list:${CHORES}"]`);
+    await press(card, '.todo-sort');
+    const list = $(card, '.todo-sort-menu .layout-menu-list')!;
+    expect([list.getAttribute('role'), list.getAttribute('aria-label')]).toEqual([
+      'listbox',
+      'Sort by',
+    ]);
+    const options = $$(card, '.todo-sort-menu button');
+    expect(
+      options.map((option) => [
+        text(option),
+        option.getAttribute('role'),
+        option.getAttribute('aria-selected'),
+        option.hasAttribute('aria-pressed'),
+      ]),
+    ).toEqual([
+      ['Due date', 'option', 'true', false],
+      ['Alphabetical', 'option', 'false', false],
+      ['Custom order', 'option', 'false', false],
+    ]);
+    const key = (key: string) => {
+      const ev = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      (card.shadowRoot!.activeElement as HTMLElement).dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    const focused = () => options.indexOf(card.shadowRoot!.activeElement as HTMLElement);
+    options[0].focus();
+    expect(key('ArrowDown')).toBe(true);
+    expect(focused()).toBe(1);
+    key('End');
+    expect(focused()).toBe(2);
+    key('ArrowDown');
+    expect(focused()).toBe(0);
+    key('ArrowUp');
+    expect(focused()).toBe(2);
+    key('Home');
+    expect(focused()).toBe(0);
+    expect(key('a')).toBe(false);
+  });
+
   it('resets the mounted list sort as well as its stored choice on a card with only lists', async () => {
     const card = await mount(
       { ...LIST_CARD, entities: [], view: 'todos', toolbar: { show: true, reset: true } },

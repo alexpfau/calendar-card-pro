@@ -624,6 +624,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-inline-size: 0;
     }
 
+    /* The title menu takes the card's menu frame alone: its tiles and lists keep the padding and
+       line height they were drawn with. */
+    .layout-menu.todo-menu {
+      padding: 6px;
+      line-height: 1.4;
+    }
+
     .todo-menu .todo-menu-choices {
       display: flex;
       flex-direction: column;
@@ -2735,15 +2742,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
     }
 
-    /* The date and time menus: the card's own menu, each row its icon, its word, what it means at
-       its end in the secondary ink, and the chosen one's check in a column of its own, so the ends
-       line up. The date's icon writes the day of the month in a calendar. */
+    /* The date and time menus: the card's own menu, each row the chosen one's check in a column of
+       its own ahead of everything (the card's menus, styles.ts), its icon, its word, and what it
+       means at its end in the secondary ink. The date's icon writes the day of the month in a
+       calendar. */
     .todo-add-menu {
       min-inline-size: 240px;
-    }
-
-    .todo-add-menu .layout-menu-list {
-      gap: 2px;
     }
 
     .todo-add-choice .todo-icon {
@@ -2791,17 +2795,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-add-mark {
+      order: -1;
       flex: none;
       display: grid;
       place-items: center;
-      inline-size: 20px;
-      block-size: 20px;
+      inline-size: 18px;
+      block-size: 18px;
     }
 
     .todo-add-sep {
       display: block;
       block-size: 1px;
-      margin: 2px 10px;
+      margin: 4px 8px;
       background: var(--divider-color, rgba(127, 127, 127, 0.3));
     }
 

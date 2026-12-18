@@ -160,6 +160,15 @@
  * swatch's rules. Ben's `#64b5f6` draws there as a swatch of its own, checked, where a line said it
  * was kept from YAML, and the editor reads each calendar's name and Home Assistant's color names
  * once more, for those words.
+ *
+ * Every menu takes one look (DESIGN A37): the check first and tinted, no fill on the chosen row,
+ * one frame. That changes the card's stylesheet fingerprint in every record, the event popover's
+ * in `event-popover-open`, and the profiles' sheet's in `legend-chips`, `legend-chips-scrolling`,
+ * `choices-then-reset` and `todo-key-stored`, which also gives initials on Grid's and Month's
+ * tinted blocks the chips' fixed-tone disc (A38). The collapsed switcher's menu reads as a list of options, `role="option"` and
+ * `aria-selected` where its rows were toggles, in `switcher-collapsed` and `overlay-open`, and the
+ * start group's as a menu of items, in `toolbar-folded-own-buttons`. `reconfigured-from-a-list`
+ * carries the card's new fingerprint by hand, as it is compared through `beyondRebuild`.
  */
 
 import { readFileSync } from 'node:fs';

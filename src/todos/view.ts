@@ -198,6 +198,43 @@ const uncertain = (progress: ClearProgress) =>
   progress.unknown !== undefined || progress.unconfirmed.length > 0;
 
 /**
+ * The Sort by menu's keys: the arrows, Home and End move between its options, wrapping at either
+ * end, as the switcher's menu's do. Escape is the dialog's own and goes no further, so nothing
+ * around the heading also steps back; every other key keeps its meaning.
+ *
+ * @param ev - A key pressed in the menu
+ */
+function sortKeys(ev: KeyboardEvent): void {
+  if (ev.key === 'Escape') {
+    ev.stopPropagation();
+    return;
+  }
+  const rows = [
+    ...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.layout-menu-row'),
+  ];
+  if (rows.length === 0) return;
+  const at = rows.indexOf(ev.target as HTMLElement);
+  const next =
+    ev.key === 'ArrowDown'
+      ? at < 0
+        ? 0
+        : (at + 1) % rows.length
+      : ev.key === 'ArrowUp'
+        ? at < 0
+          ? rows.length - 1
+          : (at - 1 + rows.length) % rows.length
+        : ev.key === 'Home'
+          ? 0
+          : ev.key === 'End'
+            ? rows.length - 1
+            : undefined;
+  if (next === undefined) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  rows[next].focus();
+}
+
+/**
  * The heading of Scheduled's first section after today, which a handoff from Coming Up brings
  * into view: the section of the first day past today, never Overdue nor today's own. Every row
  * group is a day's (`day:YYYY-MM-DD`), a near day's alone in its section and a later day's under
@@ -2284,7 +2321,11 @@ export function createView(
     }`;
   };
 
-  /** The list heading's independent sort dialog, with the active order named on its button. */
+  /**
+   * The list heading's independent sort dialog, with the active order named on its button: a list
+   * of options, the active one selected, which the arrows, Home and End move through as the
+   * switcher's do.
+   */
   const renderSort = (list: ListModel): TemplateResult => {
     const s = strings();
     const labels: Record<TodoSortOrder, string> = {
@@ -2317,36 +2358,37 @@ export function createView(
         aria-label=${s.sortBy}
         @pointerdown=${(ev: Event) => ev.stopPropagation()}
         @click=${kit.menu.closeOnPressOutside}
-        @keydown=${(ev: KeyboardEvent) => {
-          if (ev.key === 'Escape') ev.stopPropagation();
-        }}
+        @keydown=${sortKeys}
       >
-        ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
-          (order) =>
-            html`<button
-              type="button"
-              class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
-              aria-pressed=${order === current ? 'true' : 'false'}
-              ?autofocus=${order === current}
-              @click=${(ev: MouseEvent) => {
-                const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
-                if (!dialog || host.inert() || rowDrag.busy()) return;
-                const live = display().lists.find((each) => each.id === list.id);
-                if (!live || !supportsSort(live, order)) return;
-                kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
-                if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
-                  dialog.previousElementSibling.focus({ preventScroll: true });
-                }
-                pickedSorts[list.id] = order;
-                host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
-                session.announce(fill(s.sortChanged, { order: labels[order] }));
-                host.requestUpdate();
-              }}
-            >
-              <span class="layout-menu-label">${labels[order]}</span>
-              ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
-            </button>`,
-        )}
+        <div class="layout-menu-list" role="listbox" aria-label=${s.sortBy}>
+          ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
+            (order) =>
+              html`<button
+                type="button"
+                class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
+                role="option"
+                aria-selected=${order === current ? 'true' : 'false'}
+                ?autofocus=${order === current}
+                @click=${(ev: MouseEvent) => {
+                  const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+                  if (!dialog || host.inert() || rowDrag.busy()) return;
+                  const live = display().lists.find((each) => each.id === list.id);
+                  if (!live || !supportsSort(live, order)) return;
+                  kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
+                  if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
+                    dialog.previousElementSibling.focus({ preventScroll: true });
+                  }
+                  pickedSorts[list.id] = order;
+                  host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
+                  session.announce(fill(s.sortChanged, { order: labels[order] }));
+                  host.requestUpdate();
+                }}
+              >
+                <span class="layout-menu-label">${labels[order]}</span>
+                ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
+              </button>`,
+          )}
+        </div>
         <span class="layout-menu-surface" aria-hidden="true"></span>
         <span class="layout-menu-page" aria-hidden="true"></span>
       </dialog>`;
