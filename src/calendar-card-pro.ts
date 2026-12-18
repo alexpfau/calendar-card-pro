@@ -16168,7 +16168,11 @@ class CalendarCardPro extends LitElement {
         listsName: this._haString('panel.todo') ?? 'To-do lists',
         todosLabel: translations.viewTodos,
       }),
-      calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
+      // Read only where a profile opens to its calendars, so a card whose profiles hold one asks
+      // Home Assistant for nothing more.
+      ...(chips.some((chip) => chip.calendars) && {
+        calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
+      }),
       sourcesName: translations.filterSources,
       opened: this._legendOpened,
       name: this._haString('ui.components.calendar.my_calendars'),
@@ -16256,17 +16260,25 @@ class CalendarCardPro extends LitElement {
         : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
     // Its calendars, each once, as rows of their own beside its lists: one alone keeps the profile's
     // key, as its chip's row always toggled it; two or more are hidden one at a time.
+    // A calendar the viewer's conditions hide has no row, as a profile they hide has no chip; each
+    // keeps the key it has while they show it.
+    const verdicts = this._visibility;
+    const split = this._splitSources.has(id);
     const entityIds = [
       ...new Set(
         entries
+          .filter(
+            (entry) =>
+              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+          )
           .map((entry) => (entry as Types.EntityConfig | null)?.entity)
           .filter((entity): entity is string => typeof entity === 'string'),
       ),
     ];
     const calendars =
-      entityIds.length > 1 || (entityIds.length === 1 && parts.length > 0)
+      entityIds.length > 1 || (entityIds.length === 1 && (parts.length > 0 || split))
         ? entityIds.map((entity) => {
-            const key = entityIds.length > 1 ? Profiles.sourceKey(id, entity) : id;
+            const key = split ? Profiles.sourceKey(id, entity) : id;
             const entry = entries.find(
               (each) => (each as Types.EntityConfig | null)?.entity === entity,
             ) as Types.EntityConfig;

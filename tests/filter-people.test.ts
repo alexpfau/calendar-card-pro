@@ -632,3 +632,35 @@ describe('a profile of several calendars on a card without lists (A23)', () => {
     expect(hidden(inner)).toEqual([P_ANNA]);
   });
 });
+
+describe('a calendar its viewer’s conditions hide, under a profile of several (A23)', () => {
+  it('has no row in the profile’s split, and leaves the profile hidden once the rest is', async () => {
+    const card = await mount({
+      ...MENU,
+      entities: undefined,
+      todo_lists: undefined,
+      config_version: 7,
+      // Ben's calendar under Anna is for another viewer alone, as Full Size writes a calendar's
+      // own conditions (`migrate.ts` › `overlayProfiles`).
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [
+            ANNA,
+            { entity: BEN, _visibility: [{ condition: 'user', users: ['u-ben'] }] },
+          ],
+        },
+        { id: 'leo', name: 'Leo', calendars: [LEO] },
+      ],
+    });
+    await press(card, disclose(card));
+    expect(split(card).map(([, id]) => id)).toEqual(['source:anna/calendar.anna']);
+    await press(
+      card,
+      $(card, `.legend-menu-split [data-calendar="source:anna/calendar.anna"] input`)!,
+    );
+    expect(head(card, P_ANNA).checked).toBe(false);
+    expect(head(card, P_ANNA).indeterminate).toBe(false);
+  });
+});
