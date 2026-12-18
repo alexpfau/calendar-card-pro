@@ -862,6 +862,54 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(drawn(card)).toEqual(['Leo football', 'Ben piano']);
   });
 
+  it('starts its own wait when a load replaces another, never the one it replaced', async () => {
+    const { hass } = hassFor({
+      'calendar.ben': { after: 10_000 },
+      'calendar.leo': { after: 300 },
+    });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    card.setConfig({ entities: ['calendar.leo'], days_to_show: 1 });
+    await settleFor(card, 0);
+    expect(waiting(card)).not.toBe(replaced);
+    // What is left of the replaced load's wait runs out: the new load is not named for it.
+    replaced.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+    expect(waiting(card)?.classList.contains('shown')).toBe(false);
+
+    await settleFor(card, 400);
+    expect(waiting(card)).toBeNull();
+    expect(drawn(card)).toEqual(['Leo football']);
+  });
+
+  it('names what a page of dates not shown before waits for, from its loading draw', async () => {
+    const hass = pagedHass({
+      'calendar.anna': { after: 100 },
+      'calendar.ben': { after: 100 },
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      days_to_show: 1,
+      toolbar: { show: true, navigation: true, view_switcher: false, add_event: false },
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+    expect(waiting(card)).toBeNull();
+
+    const slow = hass.callApi as unknown as ReturnType<typeof vi.fn>;
+    slow.mockImplementation(() => new Promise(() => {}));
+    card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settleFor(card, 200);
+    expect(waiting(card)?.textContent).toBe('');
+
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+  });
+
   it('leaves no line behind on a load whose calendars answer in time', async () => {
     const { hass } = hassFor({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 300 } });
     const card = attach(hass, ['calendar.anna', 'calendar.ben']);

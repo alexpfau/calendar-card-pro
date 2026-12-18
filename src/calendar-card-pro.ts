@@ -30,6 +30,7 @@ import {
   nothing,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Config from './config/config';
@@ -12677,9 +12678,10 @@ class CalendarCardPro extends LitElement {
     }
 
     try {
-      // A first load names the calendars it still waits for from its first draw, the loading
-      // line's, hidden until it has waited a while; another cold load from its first partial draw.
-      if (this.isInitialLoad) {
+      // A first load, or a load of another page, names the calendars it still waits for from its
+      // first draw, the loading one, hidden until it has waited a while; a load found not to be
+      // cold below drops it, and another cold load names them from its first partial draw.
+      if (this.isInitialLoad || page !== this._pageShown) {
         this._waitingFor = { generation, calendars: EventUtils.calendarEntityIds(config.entities) };
       }
       this.isLoading = true;
@@ -13113,12 +13115,13 @@ class CalendarCardPro extends LitElement {
    * delayed by the wait a load may take unremarked, has started (`.calendar-waiting`).
    *
    * @param event The animation's start, on that element
+   * @param generation The request the element was drawn for; another request's is left hidden
    */
-  private _revealWaiting = (event: AnimationEvent): void => {
-    if (event.target !== event.currentTarget || this._waitingFor === null) return;
+  private _revealWaiting(event: AnimationEvent, generation: number): void {
+    if (event.target !== event.currentTarget || this._waitingFor?.generation !== generation) return;
     this._waitingShown = true;
     this.requestUpdate();
-  };
+  }
 
   /**
    * Drop a partial commit still waiting for its timer, once its request has settled.
@@ -13818,17 +13821,20 @@ class CalendarCardPro extends LitElement {
   private _renderWaitingNotice(): TemplateResult | typeof nothing {
     const waiting = this._waitingFor;
     if (waiting === null || waiting.calendars.length === 0) return nothing;
-    if (!this._waitingShown) return Render.renderWaitingNotice(null, this._revealWaiting);
+    // One element per request, revealed only for it: a load that replaces another starts its own
+    // wait rather than inheriting what is left of the other's.
+    const reveal = (event: AnimationEvent): void => this._revealWaiting(event, waiting.generation);
+    if (!this._waitingShown) {
+      return html`${keyed(waiting.generation, Render.renderWaitingNotice(null, reveal))}`;
+    }
 
     const hidden = this._visibility.calendars;
     const names = waiting.calendars
       .filter((entityId) => !hidden.has(entityId))
       .map((entityId) => this._calendarName(entityId));
     if (names.length === 0) return nothing;
-    return Render.renderWaitingNotice(
-      { names, language: this.effectiveLanguage, hass: this.hass },
-      this._revealWaiting,
-    );
+    const shown = { names, language: this.effectiveLanguage, hass: this.hass };
+    return html`${keyed(waiting.generation, Render.renderWaitingNotice(shown, reveal))}`;
   }
 
   /**

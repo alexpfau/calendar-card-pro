@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(331_000);
+    expect(saved).toBeLessThan(332_000);
+    // The notes on the line naming the calendars a load still waits for, revealed by a delayed
+    // animation rather than a timer, and on List lanes' lines starting under the band's rule,
+    // move it to 332,000 (backlog item 837). The reading went to 331,368, taken with
+    // stripComments after the last comment was written.
     // The notes on the day's wash as a layer fitted to the lines around the day, on why a header's
     // layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip keeping a
     // translucent ground single and its ground in forced colors, and on browsers without :has(),
