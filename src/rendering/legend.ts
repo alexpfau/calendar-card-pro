@@ -204,6 +204,20 @@ const UNLOCALIZED_LEGEND_NAME = 'Calendars';
 /** The window event a {@link LegendChange} travels on. */
 export const LEGEND_CHANGED_EVENT = 'calendar-card-pro-legend-changed';
 
+/**
+ * How the filter's menu marks what it shows (A40, pending the maintainer's pick): `box`, a checkbox
+ * filled in each profile's color; `check`, the other menus' check first with no fill, tinted
+ * toward the theme's primary (A37); `accent`, that check tinted toward each profile's color.
+ */
+export const FILTER_MENU_CHECK: 'box' | 'check' | 'accent' = 'box';
+
+/** The menu's class for {@link FILTER_MENU_CHECK}. */
+const MENU_CLASS = {
+  box: 'legend-menu',
+  check: 'legend-menu checks',
+  accent: 'legend-menu checks accent',
+}[FILTER_MENU_CHECK as string] as string;
+
 /** The legend's menu, to the controller: its kind, and the stand-ins its surface is read off. */
 const LEGEND_MENU: Menu.MenuParts = {
   kind: 'legend',
@@ -754,7 +768,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       </svg>
     </button>
     <dialog
-      class="legend-menu"
+      class=${MENU_CLASS}
       tabindex="-1"
       aria-label=${name}
       @pointerdown=${stopCardGesture}
@@ -773,10 +787,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                 legend.lists.length > 0 ? section(legend.listsName ?? '', legend.lists) : nothing,
                 ...onlyTail,
               ]
-            : [
-                ...legend.calendars.map((calendar) => (only ? person(calendar) : row(calendar))),
-                ...onlyTail,
-              ]
+            : [...legend.calendars.map((calendar) => person(calendar)), ...onlyTail]
         }
       </div>
       <span class="legend-menu-surface" aria-hidden="true"></span>

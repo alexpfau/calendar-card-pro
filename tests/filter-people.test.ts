@@ -582,3 +582,53 @@ describe('a profile split into its calendars and lists, in the filter’s menu (
     expect([draws(again, ANNA), draws(again, BEN)]).toEqual([true, false]);
   });
 });
+
+describe('a profile of several calendars on a card without lists (A23)', () => {
+  const CALENDARS = {
+    ...MENU,
+    entities: undefined,
+    todo_lists: undefined,
+    config_version: 7,
+    profiles: [
+      { id: 'anna', name: 'Anna', calendars: [ANNA, BEN] },
+      { id: 'leo', name: 'Leo', calendars: [LEO] },
+    ],
+  };
+
+  it('opens to its calendars, each hidden on its own', async () => {
+    const card = await mount(CALENDARS);
+    expect($$(card, '.legend-menu-heading')).toEqual([]);
+    await press(card, disclose(card));
+    expect(split(card).map(([, id]) => id)).toEqual([
+      'source:anna/calendar.anna',
+      'source:anna/calendar.ben',
+    ]);
+    await press(
+      card,
+      $(card, `.legend-menu-split [data-calendar="source:anna/calendar.ben"] input`)!,
+    );
+    expect(hidden(card)).toEqual(['source:anna/calendar.ben']);
+    expect(head(card, P_ANNA).indeterminate).toBe(true);
+  });
+
+  it('keeps a calendar its opener hid on its own hidden in Full Size, where it is its profile’s only one', async () => {
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: ['source:anna/calendar.ben', 'source:leo/x.y'] };
+    inner.setConfig({
+      type: 'custom:calendar-card-pro',
+      ...CALENDARS,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: [BEN] },
+        { id: 'leo', name: 'Leo', calendars: [LEO] },
+      ],
+    });
+    inner.hass = hass();
+    document.body.appendChild(inner);
+    await settle([inner]);
+    // Anna holds Ben's calendar alone here, so it is Anna hidden; a calendar it doesn't hold is
+    // nothing to keep.
+    expect(hidden(inner)).toEqual([P_ANNA]);
+  });
+});

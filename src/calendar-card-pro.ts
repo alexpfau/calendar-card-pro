@@ -4333,16 +4333,23 @@ class CalendarCardPro extends LitElement {
 
   /**
    * A hidden set as the card holds it: only keys the filter can hide, a profile whose every
-   * calendar is hidden by its unit's key (`Profiles.collapseSources`).
+   * calendar is hidden by its unit's key (`Profiles.collapseSources`). A calendar hidden on its own
+   * where its profile holds it alone here, as the full-size card may hold one of its opener's
+   * several, is its profile hidden.
    *
    * @param hidden - Keys, as stored, announced or handed over
    * @returns The set's keys
    */
   private _keptHidden(hidden: Iterable<string>): string[] {
     const ids = this._hideableIds();
+    const alone = new Map(
+      Profiles.filterUnits(this.config.entities)
+        .filter((unit) => unit.profile !== undefined && unit.entityIds.length === 1)
+        .map((unit) => [Profiles.sourceKey(unit.key, unit.entityIds[0]), unit.key]),
+    );
     return [
       ...Profiles.collapseSources(
-        [...hidden].filter((id) => ids.has(id)),
+        [...hidden].map((id) => alone.get(id) ?? id).filter((id) => ids.has(id)),
         this._splitSources,
       ),
     ];
@@ -16158,12 +16165,12 @@ class CalendarCardPro extends LitElement {
       ...(lists.length > 0 && {
         lists: loose,
         profilesName: translations.filterProfiles,
-        sourcesName: translations.filterSources,
         listsName: this._haString('panel.todo') ?? 'To-do lists',
-        calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
         todosLabel: translations.viewTodos,
-        opened: this._legendOpened,
       }),
+      calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
+      sourcesName: translations.filterSources,
+      opened: this._legendOpened,
       name: this._haString('ui.components.calendar.my_calendars'),
       folded,
       ...(scrolls && { scrolls, strip: this._chipStrip }),
