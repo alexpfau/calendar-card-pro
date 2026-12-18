@@ -1423,7 +1423,6 @@
   "profiles.hidden_by_default_hint": "Attivato nasconde gli eventi di {name} finché qualcuno non li mostra nel filtro calendari.",
   "profiles.remove": "Rimuovi {name}",
   "profiles.sources.remove": "Rimuovi {name} da qui",
-  "profiles.label_kept": "Mantenuto dallo YAML: {label}",
   "profiles.color": "Colore",
   "profiles.color.automatic": "Automatico",
   "profiles.name": "Nome",

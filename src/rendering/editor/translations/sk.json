@@ -1425,7 +1425,6 @@
   "profiles.hidden_by_default_hint": "Zapnuté skryje udalosti profilu {name}, kým ich niekto nezobrazí vo filtri kalendárov.",
   "profiles.remove": "Odstrániť {name}",
   "profiles.sources.remove": "Odstrániť odtiaľto: {name}",
-  "profiles.label_kept": "Ponechané z YAML: {label}",
   "profiles.color": "Farba",
   "profiles.color.automatic": "Automatická",
   "profiles.name": "Meno",

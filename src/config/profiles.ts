@@ -22,6 +22,7 @@
  * locale into `editor.js`, which `check:bundle` refuses. Types only.
  */
 
+import { automaticProfileColors } from './profile-colors';
 import type * as Types from './types';
 import { isTodoListId } from '../todos/id';
 import { type WrittenLabel, readLabel } from '../todos/label-parts';
@@ -65,11 +66,6 @@ const NOT_ON_A_CALENDAR: ReadonlySet<string> = new Set([
   '_lookFrom',
   '_visibility',
 ]);
-
-/**
- * The colors a list draws in where neither it nor its profile writes one stay the to-do lists'
- * own palette (`todos/colors.ts`, rule P); nothing here picks one.
- */
 
 /** Non-empty text, trimmed, or `undefined`. */
 const text = (value: unknown): string | undefined =>
@@ -420,6 +416,35 @@ export function profileNameOn(
   });
 }
 
+/**
+ * Every profile's color, by id: as written, else its Automatic one (`config/profile-colors.ts`),
+ * resolved in profile order from the configuration alone. Every profile has one (DESIGN A22).
+ *
+ * @param read - The profiles, as {@link readProfiles} reads them
+ * @param cardAccent - The card's `accent_color` as written
+ * @returns Each profile's color, by id
+ */
+export function profileColors(
+  read: ReadonlyArray<ReadProfile>,
+  cardAccent: unknown,
+): Map<string, string> {
+  const own = (child: Record<string, unknown>) => text(child.color);
+  const automatic = automaticProfileColors(
+    read.map(({ profile, calendars, lists }) => ({
+      id: profile.id,
+      ...(profile.color !== undefined && { color: profile.color }),
+      calendars: calendars.length > 0,
+      children: [...calendars, ...lists].map(own).filter((color) => color !== undefined),
+      ...((calendars[0] ?? lists[0]) !== undefined &&
+        own(calendars[0] ?? lists[0]) !== undefined && { first: own(calendars[0] ?? lists[0]) }),
+    })),
+    cardAccent,
+  );
+  return new Map(
+    read.map(({ profile }) => [profile.id, profile.color ?? automatic.get(profile.id)!]),
+  );
+}
+
 //-----------------------------------------------------------------------------
 // THE PROJECTION
 //-----------------------------------------------------------------------------
@@ -440,15 +465,25 @@ export interface FlatProfiles {
  * own label and title color, stamped with its profile; each list child a list carrying the same,
  * with the look it draws under its profile. Pure; reads nothing but the configuration.
  *
+ * Every profile carries its color, an Automatic one where it writes none ({@link profileColors}),
+ * so its calendars and lists draw in it unless they write their own.
+ *
  * @param value - `profiles` as written
+ * @param cardAccent - The card's `accent_color` as written, which Automatic colors read
  * @param size - Reads `avatar_size` as the card reads a picture's height
  * @returns The flat model
  */
 export function flattenProfiles(
   value: unknown,
+  cardAccent: unknown,
   size: (value: unknown) => string | undefined = text,
 ): FlatProfiles {
-  const read = readProfiles(value, size);
+  const written = readProfiles(value, size);
+  const colors = profileColors(written, cardAccent);
+  const read = written.map((each) => ({
+    ...each,
+    profile: { ...each.profile, color: colors.get(each.profile.id) },
+  }));
   const byId = new Map(read.map(({ profile }) => [profile.id, profile]));
   const entities: Types.EntityConfig[] = [];
   const todoLists: Types.TodoListEntry[] = [];

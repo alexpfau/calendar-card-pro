@@ -148,6 +148,8 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     'linear-gradient( 135deg, transparent 46%, var(--secondary-text-color) 46% 54%, transparent 54% )',
     // A destructive text button pressed: its own pill, under its words, which no ring lies on.
     'color-mix(in srgb, var(--error-color, #db4437) 14%, transparent)',
+    // The hue wheel of the swatch of a color of one's own, a swatch's dot like `var(--dot)`.
+    'conic-gradient( from 90deg, #f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #9c27b0, #f44336 )',
   ]);
   const found = new Map<string, { selectors: string[]; tint?: number }>();
   for (const declaration of SHEET) {
@@ -373,13 +375,19 @@ describe('the editor’s focus rings', () => {
       '.color-toggle:focus-visible, .color-row:has(input:focus-visible), .color-swatch:has(input:focus-visible) | outline-offset: 2px',
       '.color-swatch:has(input:checked) .color-dot | outline: 2px solid var(--primary-text-color)',
       '.color-swatch:has(input:checked) .color-dot | outline-offset: 2px',
+      '.custom-swatch:not(.add) .color-dot | outline: 2px solid var(--primary-text-color)',
+      '.custom-swatch:not(.add) .color-dot | outline-offset: 2px',
     ]);
   });
 
   it('draws every ring in the ring color, never the primary color alone', () => {
     // A ring: an outline that draws, or a spread shadow with no blur (`0 0 0 2px`). A checked
     // swatch's mark is not a ring around a control; it is drawn in the text color it clears.
-    const MARKS = new Set(['.color-swatch:has(input:checked) .color-dot']);
+    const MARKS = new Set([
+      '.color-swatch:has(input:checked) .color-dot',
+      // A color of one's own is drawn only while it is chosen, marked as a checked swatch is.
+      '.custom-swatch:not(.add) .color-dot',
+    ]);
     const rings = SHEET.filter(
       (d) =>
         ((d.property === 'outline' || d.property === 'outline-color') && d.value !== 'none') ||

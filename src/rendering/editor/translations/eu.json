@@ -1415,7 +1415,6 @@
   "profiles.hidden_by_default_hint": "Aktibatuta, {name} profilaren gertaerak ezkutatzen ditu norbaitek egutegi-iragazkian erakutsi arte.",
   "profiles.remove": "Kendu {name}",
   "profiles.sources.remove": "Kendu {name} hemendik",
-  "profiles.label_kept": "YAMLtik mantendua: {label}",
   "profiles.color": "Kolorea",
   "profiles.color.automatic": "Automatikoa",
   "profiles.name": "Izena",

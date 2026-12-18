@@ -1426,7 +1426,6 @@
   "profiles.hidden_by_default_hint": "Når den er slått på, er hendelsene for {name} skjult til noen viser dem i kalenderfilteret.",
   "profiles.remove": "Fjern {name}",
   "profiles.sources.remove": "Fjern {name} herfra",
-  "profiles.label_kept": "Beholdt fra YAML: {label}",
   "profiles.color": "Farge",
   "profiles.color.automatic": "Automatisk",
   "profiles.name": "Navn",

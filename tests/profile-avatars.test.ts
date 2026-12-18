@@ -245,13 +245,16 @@ describe('the tag label', () => {
   });
 
   it('keeps a mixed label through a profile’s calendars and lists', () => {
-    const flat = flattenProfiles([
-      {
-        id: 'anna',
-        calendars: [{ entity: 'calendar.anna', label: structuredClone(MIXED) }],
-        todo_lists: [{ entity: 'todo.anna', label: structuredClone(MIXED) }],
-      },
-    ]);
+    const flat = flattenProfiles(
+      [
+        {
+          id: 'anna',
+          calendars: [{ entity: 'calendar.anna', label: structuredClone(MIXED) }],
+          todo_lists: [{ entity: 'todo.anna', label: structuredClone(MIXED) }],
+        },
+      ],
+      undefined,
+    );
     expect(flat.entities[0].label).toEqual(MIXED);
     expect(flat.todo_lists[0].label).toEqual(MIXED);
     expect(flat.projection.lists['todo.anna'].look.label).toEqual(MIXED);

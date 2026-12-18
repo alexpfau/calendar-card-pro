@@ -1536,7 +1536,11 @@ export interface Profile {
   readonly name?: string;
   /** A `person.*` id, whose name and picture it takes. */
   readonly person?: string;
-  /** Its color as written, a template or `home-assistant` included; unset is neutral chrome. */
+  /**
+   * Its color as written, a template or `home-assistant` included. The card's projection
+   * (`Config._profiles`) fills an unwritten one with its Automatic color
+   * (`config/profiles.ts` › `profileColors`), so every profile the card reads has one.
+   */
   readonly color?: string;
   /** Its avatar as written; unset is Automatic (the person's picture, else initials). */
   readonly avatar?: string;

@@ -1287,8 +1287,7 @@ export function createSidebar(
    * @param more - The rows it holds and does not draw
    * @param title - Its list's name or its section's word, which names the line
    * @param key - Its block's key
-   * @param color - Its list's color, passed on as the ring; none for a section or a profile's block,
-   *   whose header passes none either
+   * @param color - Its list's or its profile's color, passed on as the ring; none for a section
    * @returns The line
    */
   const moreLine = (more: number, title: string, key: string, color?: string) => {
@@ -1490,8 +1489,11 @@ export function createSidebar(
     ].filter(Boolean);
     const name = [profile.name, ...said].join(', ');
     const adds = lists.filter((list) => list.can.add);
+    // Named in its color, as a list's header names it in the list's (DESIGN A22).
+    const color = profile.avatar?.color;
     const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
         class="todo-list-name todo-list-heading"
+        style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
         dir="auto"
         >${profile.name}</span
       >`;
@@ -2225,7 +2227,11 @@ export function createSidebar(
                                   ? (block.profile?.name ?? block.list!.name)
                                   : sectionWord(block.key, !!block.tomorrow),
                                 block.key,
-                                mode === 'lists' && !block.profile ? block.list!.color : undefined,
+                                mode !== 'lists'
+                                  ? undefined
+                                  : block.profile
+                                    ? block.profile.avatar?.color
+                                    : block.list!.color,
                               )
                             : nothing
                         }

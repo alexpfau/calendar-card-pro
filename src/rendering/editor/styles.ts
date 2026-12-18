@@ -4043,6 +4043,30 @@ export default css`
     outline-offset: 2px;
   }
 
+  /* The swatch of a color of the user's own while none is chosen: a hue wheel behind a plus, in the
+     text color, which reads on its every hue. Chosen, it is that color, checked as a swatch is. */
+  .custom-swatch.add .color-dot {
+    background: conic-gradient(
+      from 90deg,
+      #f44336,
+      #ffeb3b,
+      #4caf50,
+      #00bcd4,
+      #3f51b5,
+      #9c27b0,
+      #f44336
+    );
+  }
+
+  .custom-swatch.add .color-dot .icon {
+    fill: #fff;
+  }
+
+  .custom-swatch:not(.add) .color-dot {
+    outline: 2px solid var(--primary-text-color);
+    outline-offset: 2px;
+  }
+
   /* Clear of a focused swatch's ring, which reaches 4px past it: the tip is the text color, which
      the ring does not clear. */
   .color-tip {

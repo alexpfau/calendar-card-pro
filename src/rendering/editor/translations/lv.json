@@ -1425,7 +1425,6 @@
   "profiles.hidden_by_default_hint": "Ja ieslēgts, „{name}“ notikumi ir paslēpti, līdz kāds tos parāda kalendāru filtrā.",
   "profiles.remove": "Noņemt „{name}“",
   "profiles.sources.remove": "Noņemt „{name}“ no šejienes",
-  "profiles.label_kept": "Saglabāts no YAML: {label}",
   "profiles.color": "Krāsa",
   "profiles.color.automatic": "Automātiska",
   "profiles.name": "Vārds vai nosaukums",

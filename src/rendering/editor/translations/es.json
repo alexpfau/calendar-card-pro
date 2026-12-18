@@ -1412,7 +1412,6 @@
   "profiles.hidden_by_default_hint": "Activado oculta los eventos de {name} hasta que alguien los muestre en el filtro de calendarios.",
   "profiles.remove": "Quitar {name}",
   "profiles.sources.remove": "Quitar {name} de aquí",
-  "profiles.label_kept": "Conservado del YAML: {label}",
   "profiles.color.automatic": "Automático",
   "profiles.name": "Nombre",
   "profiles.person": "Persona de Home Assistant",

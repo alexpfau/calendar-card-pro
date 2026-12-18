@@ -135,6 +135,11 @@ export interface Allowed {
   readonly splitUnits?: ReadonlyArray<string>;
   /** Whether the filter's order may change (disclosed on interleaved v7.2 cards). */
   readonly order?: boolean;
+  /**
+   * Entries and lists of a profile the upgrade gave an Automatic color other than the card's
+   * accent (DESIGN A22, `receipt.automatic`), by key: their color may differ.
+   */
+  readonly recolored?: ReadonlyArray<string>;
 }
 
 /**
@@ -159,6 +164,7 @@ export function differences(before: DrawnCard, after: DrawnCard, allowed: Allowe
     if (JSON.stringify(a) !== JSON.stringify(b))
       out.push(`${kind}: ${a.join(',')} → ${b.join(',')}`);
   }
+  const recolored = new Set(allowed.recolored ?? []);
   const field = <T extends { key: string }>(
     kind: string,
     olds: ReadonlyArray<T>,
@@ -169,6 +175,7 @@ export function differences(before: DrawnCard, after: DrawnCard, allowed: Allowe
       const now = news.find((each) => each.key === old.key);
       if (!now) continue;
       for (const name of names) {
+        if ((name === 'accent' || name === 'color') && recolored.has(old.key)) continue;
         if (JSON.stringify(old[name]) !== JSON.stringify(now[name])) {
           out.push(
             `${kind} ${old.key} ${String(name)}: ${JSON.stringify(old[name])} → ${JSON.stringify(now[name])}`,

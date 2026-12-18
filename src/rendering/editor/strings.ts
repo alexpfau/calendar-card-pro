@@ -397,6 +397,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.custom_swatch': 'Choose a color of your own',
+  'color.custom_swatch_named': 'Your own color, {color}',
   'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
@@ -1033,7 +1035,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'On hides {name}’s events until someone shows them in the calendar filter.',
   'profiles.remove': 'Remove {name}',
   'profiles.sources.remove': 'Remove {name} from this',
-  'profiles.label_kept': 'Kept from YAML: {label}',
   'profiles.color.automatic': 'Automatic',
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.

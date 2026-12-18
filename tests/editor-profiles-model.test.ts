@@ -319,8 +319,9 @@ describe('the swatch a new profile’s Automatic picks', () => {
   // Each color as written, as the card draws it where it is a plain color.
   const plain = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
-  it('counts what each list draws as the card does: its profile’s color, else the palette’s', () => {
-    // Anna's list draws teal, her profile's, so the palette's first color, purple, goes to Ben's.
+  it('counts what each list draws as the card does: its profile’s color, Automatic included', () => {
+    // Anna's list draws teal, her profile's; Ben writes no color, so he and his list draw his
+    // Automatic one, the card's accent as the first without one (DESIGN A22).
     const drawn = Colors.colorsDrawn(
       {
         profiles: [
@@ -335,9 +336,9 @@ describe('the swatch a new profile’s Automatic picks', () => {
       },
       plain,
     );
-    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)', 'var(--purple-color)']));
-    // Worked out by hand in Oklab: farthest from light blue, teal and purple.
-    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--orange-color)');
+    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)']));
+    // Worked out by hand in Oklab: farthest from light blue and teal.
+    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--pink-color)');
   });
 
   it('reads a color that follows Home Assistant through its registry', () => {
@@ -352,7 +353,8 @@ describe('the swatch a new profile’s Automatic picks', () => {
       { accent_color: 'home-assistant', profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] },
       resolve,
     );
-    expect(drawn).toEqual(['#f44336']);
+    // The calendar's, and its profile's, which follows Home Assistant as the card's accent does.
+    expect(drawn).toEqual(['#f44336', '#f44336']);
     expect(Colors.mostDistinctSwatch(drawn)).not.toBe('var(--red-color)');
     // Without a registry color, the calendar draws the card's default accent, as the card does.
     expect(
@@ -389,6 +391,6 @@ describe('the swatch a new profile’s Automatic picks', () => {
         },
         plain,
       ),
-    ).toEqual([ACCENT, ACCENT]);
+    ).toEqual([ACCENT, ACCENT, ACCENT]);
   });
 });

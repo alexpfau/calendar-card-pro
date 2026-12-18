@@ -5,7 +5,15 @@
  * (`colors.ts`, `element.ts`).
  */
 
-import { mdiCheck, mdiClose, mdiHomeAssistant, mdiMenuDown, mdiMenuUp, mdiPalette } from '@mdi/js';
+import {
+  mdiCheck,
+  mdiClose,
+  mdiHomeAssistant,
+  mdiMenuDown,
+  mdiMenuUp,
+  mdiPalette,
+  mdiPlus,
+} from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 
 import { icon } from './icon';
@@ -30,6 +38,49 @@ export interface ColorSwatch {
   readonly onPick: () => void;
 }
 
+/**
+ * The swatch after Home Assistant's (DESIGN A28): a color of the user's own. Where one is chosen it
+ * draws it, checked; otherwise it is a plus. Either way pressing it opens the browser's own color
+ * picker, starting at the color shown, and the color picked is written.
+ */
+export interface CustomSwatch {
+  /** Its name, for the tip and the picker's label: "Custom color". */
+  readonly name: string;
+  /** The color it shows: the one chosen, where it is the user's own and the browser can draw it. */
+  readonly color?: string;
+  readonly checked: boolean;
+  /** Where the picker starts, `#rrggbb`. */
+  readonly hex: string;
+  readonly onPick: (hex: string) => void;
+}
+
+/**
+ * The swatch of a color of the user's own, opening the browser's color picker.
+ *
+ * @param swatch - What it shows
+ * @param focusKey - Its `data-focus`, where the caller keys focus by it
+ * @returns The swatch
+ */
+export function customSwatch(swatch: CustomSwatch, focusKey?: string): TemplateResult {
+  return html`<label
+    class="color-swatch custom-swatch${swatch.color === undefined ? ' add' : ''}"
+    data-swatch="custom"
+    style=${swatch.color === undefined ? nothing : `--dot: ${swatch.color}`}
+  >
+    <input
+      type="color"
+      aria-label=${swatch.name}
+      data-focus=${focusKey ?? nothing}
+      .value=${swatch.hex}
+      @change=${(event: Event) => swatch.onPick((event.target as HTMLInputElement).value)}
+    />
+    <span class="color-dot" aria-hidden="true">
+      ${swatch.checked ? icon(mdiCheck) : swatch.color === undefined ? icon(mdiPlus) : nothing}
+    </span>
+    <span class="color-tip" aria-hidden="true">${swatch.name}</span>
+  </label>`;
+}
+
 /** Everything the control shows. */
 export interface ColorControlView {
   /** The radio group's name and the base of its ids, unique on the page. */
@@ -51,6 +102,8 @@ export interface ColorControlView {
   readonly rows: ReadonlyArray<ColorRow>;
   readonly swatchesLabel: string;
   readonly swatches: ReadonlyArray<ColorSwatch>;
+  /** The swatch of a color of the user's own, after Home Assistant's. */
+  readonly customSwatch?: CustomSwatch;
   readonly custom: {
     readonly label: string;
     readonly description: string;
@@ -169,6 +222,7 @@ export function colorControl(view: ColorControlView): TemplateResult {
                     <span class="color-tip" aria-hidden="true">${swatch.name}</span>
                   </label>`,
               )}
+              ${view.customSwatch ? customSwatch(view.customSwatch) : nothing}
             </fieldset>
             <label class="color-row" data-color-row="custom">
               ${radio(view.custom.checked, view.custom.onPick)}

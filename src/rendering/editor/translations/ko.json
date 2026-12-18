@@ -1425,7 +1425,6 @@
   "profiles.hidden_by_default_hint": "켜면 누군가 캘린더 필터에서 표시할 때까지 {name}의 이벤트를 숨깁니다.",
   "profiles.remove": "{name} 제거",
   "profiles.sources.remove": "여기에서 {name} 제거",
-  "profiles.label_kept": "YAML에서 유지됨: {label}",
   "profiles.color": "색상",
   "profiles.color.automatic": "자동",
   "profiles.name": "이름",

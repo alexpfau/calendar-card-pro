@@ -1425,7 +1425,6 @@
   "profiles.hidden_by_default_hint": "Kui seade on sees, on profiili {name} sündmused peidetud, kuni keegi need kalendrite filtris nähtavaks teeb.",
   "profiles.remove": "Eemalda {name}",
   "profiles.sources.remove": "Eemalda siit {name}",
-  "profiles.label_kept": "YAML-ist säilitatud: {label}",
   "profiles.color": "Värv",
   "profiles.color.automatic": "Automaatne",
   "profiles.name": "Nimi",

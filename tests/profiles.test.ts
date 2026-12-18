@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURES, mount, visible } from './helpers/identity-cards';
 import * as Config from '../src/config/config';
 import { migrate, overlayProfiles } from '../src/config/migrate';
+import { DEFAULT_ACCENT_COLOR, mostDistinctSwatch } from '../src/config/profile-colors';
 import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
@@ -196,7 +197,29 @@ describe('the projection', () => {
   });
 
   it('reads `color` as a calendar’s accent and `event_color` as its title color', () => {
-    expect(entry('calendar.desk')).toMatchObject({ color: 'red', accent_color: undefined });
+    // Its profile writes no color: the first such one draws the card's accent (DESIGN A22).
+    expect(entry('calendar.desk')).toMatchObject({
+      color: 'red',
+      accent_color: 'var(--primary-color, #03a9f4)',
+    });
+  });
+
+  it('gives every profile written without a color an Automatic one, in profile order (A22)', () => {
+    const colors = Object.fromEntries(
+      (config._profiles?.profiles ?? []).map((profile) => [profile.id, profile.color]),
+    );
+    // anna writes hers; anna_work is the first without, so it takes the card's accent; the rest
+    // take the swatch most distinct from every color before them.
+    expect(colors).toEqual({
+      anna: '#e91e63',
+      anna_work: 'var(--primary-color, #03a9f4)',
+      cafe: expect.stringMatching(/^var\(--[a-z-]+-color\)$/),
+      home: expect.stringMatching(/^var\(--[a-z-]+-color\)$/),
+    });
+    expect(new Set(Object.values(colors)).size).toBe(4);
+    // Its calendars and lists draw in it unless they write their own.
+    expect(entry('calendar.home').accent_color).toBe(colors.home);
+    expect(config._profiles?.lists['todo.cafe'].look.accent_color).toBe(colors.cafe);
   });
 
   it('shares a lane by another profile’s id or by text, and keeps lists out of a `false` one', () => {
@@ -295,7 +318,7 @@ describe('Full Size', () => {
       ],
       ['calendar.family'],
     );
-    expect(Profiles.flattenProfiles(full).entities).toMatchObject([
+    expect(Profiles.flattenProfiles(full, undefined).entities).toMatchObject([
       { _ownerId: 'anna', visibility },
     ]);
   });
@@ -320,7 +343,7 @@ describe('Full Size', () => {
         _source: 'calendar.anna',
       },
       // Named by no item, it draws no calendar here, and keeps the look its card's calendar gave.
-      { id: 'ben', calendars: [], _source: 'calendar.ben' },
+      { id: 'ben', color: 'var(--primary-color, #03a9f4)', calendars: [], _source: 'calendar.ben' },
       { id: 'zoe', calendars: [{ entity: 'calendar.zoe', show_avatar: false }] },
     ]);
   });
@@ -629,5 +652,96 @@ describe('device memory across the upgrade', () => {
         'calendar.family',
       ]);
     });
+  });
+});
+
+describe('Automatic profile colors (DESIGN A22)', () => {
+  it('reads the card’s default accent as the card does', () => {
+    expect(DEFAULT_ACCENT_COLOR).toBe(Config.DEFAULT_CONFIG.accent_color);
+  });
+
+  const colorsOf = (raw: Raw) =>
+    (read(raw)._profiles?.profiles ?? []).map((profile) => profile.color);
+
+  it('gives the first profile without a color the card’s accent, and the rest distinct swatches', () => {
+    const colors = colorsOf({
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'leo', todo_lists: ['todo.leo'] },
+      ],
+    });
+    expect(colors[0]).toBe(DEFAULT_ACCENT_COLOR);
+    expect(colors[1]).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR]));
+    expect(colors[2]).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR, colors[1]!]));
+  });
+
+  it('keeps clear of every color the card writes, a calendar’s own included', () => {
+    const pink = 'var(--pink-color)';
+    const colors = colorsOf({
+      accent_color: '#3f51b5',
+      profiles: [
+        { id: 'anna', color: pink, calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: [{ entity: 'calendar.ben', color: '#4caf50' }] },
+        { id: 'leo', calendars: ['calendar.leo'] },
+      ],
+    });
+    // ben takes his calendar's own color; leo, the first left, the card's accent of its own, so a
+    // calendar there draws as it did.
+    expect(colors).toEqual([pink, '#4caf50', '#3f51b5']);
+    expect(
+      colorsOf({
+        profiles: [
+          { id: 'anna', color: pink, calendars: ['calendar.anna'] },
+          { id: 'leo', calendars: ['calendar.leo'] },
+          { id: 'mia', calendars: ['calendar.mia'] },
+        ],
+      })[2],
+    ).toBe(mostDistinctSwatch([DEFAULT_ACCENT_COLOR, pink, DEFAULT_ACCENT_COLOR]));
+  });
+
+  it('follows Home Assistant for a profile holding a calendar where the card’s accent does', () => {
+    const colors = colorsOf({
+      accent_color: 'home-assistant',
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'leo', todo_lists: ['todo.leo'] },
+      ],
+    });
+    expect(colors.slice(0, 2)).toEqual(['home-assistant', 'home-assistant']);
+    expect(colors[2]).toMatch(/^var\(--[a-z-]+-color\)$/);
+  });
+
+  it('leaves a written color alone, and is the same however often it is read', () => {
+    const raw = { profiles: [{ id: 'a', calendars: ['calendar.a'] }, { id: 'b' }] };
+    expect(colorsOf(raw)).toEqual(colorsOf(raw));
+    expect(colorsOf({ profiles: [{ id: 'a', color: '#123456' }] })).toEqual(['#123456']);
+  });
+
+  it('is what the upgrade writes, so a v7.1 card reads the same either way', () => {
+    const raw = {
+      entities: [
+        'calendar.anna',
+        'calendar.ben',
+        { entity: 'calendar.leo', accent_color: '#e91e63' },
+      ],
+    };
+    const { config, receipt } = migrate(raw);
+    const written = (config.profiles as Raw[]).map((profile) => profile.color);
+    expect(written).toEqual([
+      DEFAULT_ACCENT_COLOR,
+      mostDistinctSwatch([DEFAULT_ACCENT_COLOR, '#e91e63']),
+      '#e91e63',
+    ]);
+    expect(receipt.automatic).toEqual([
+      { id: 'anna', color: DEFAULT_ACCENT_COLOR },
+      { id: 'ben', color: written[1] },
+    ]);
+    // The card reads the colorless v7 shape to the same colors.
+    const bare = (config.profiles as Raw[]).map(({ color: _, ...rest }, at) =>
+      at === 2 ? { ...rest, color: '#e91e63' } : rest,
+    );
+    expect(colorsOf({ profiles: bare })).toEqual(written);
   });
 });

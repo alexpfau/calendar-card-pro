@@ -51,7 +51,7 @@ profiles:
 | `profiles → id`         | string | from `name`, else its first calendar or list                        | Never shown. Assigned to-dos and each device's hidden chips name the profile by it                                                                         |
 | `profiles → name`       | string | its person's name, else its first calendar's, else its first list's | The name on its chip, its lane and in **Assigned to**                                                                                                      |
 | `profiles → person`     | string | -                                                                   | A Home Assistant `person.*` entity, whose name and picture the profile takes                                                                               |
-| `profiles → color`      | string | -                                                                   | The color of its chip, lane and avatar, and of every calendar and list under it that sets none                                                             |
+| `profiles → color`      | string | Automatic                                                           | The color of its chip, lane and avatar, and of every calendar and list under it that sets none                                                             |
 | `profiles → calendars`  | list   | -                                                                   | Its calendars, each an entity ID or an entry with [the calendar's own options](/features/core-settings#available-options-for-entity-configuration-objects) |
 | `profiles → todo_lists` | list   | -                                                                   | Its [to-do lists](/features/todos), each an entity ID or an entry with the list's own options                                                              |
 
@@ -120,17 +120,24 @@ profiles:
 - **Avatars are always round.** Letters are drawn in the profile's color on a disc of that color
   mixed lightly into the card, darkened or lightened only as far as they need to read. An icon or
   an emoji sits on a disc filled with the profile's color, the icon white or black, whichever
-  reads more clearly on it, the emoji in its own colors. A profile without a color draws a neutral gray disc.
+  reads more clearly on it, the emoji in its own colors.
 - **`home-assistant`** draws the icon Home Assistant holds for the profile's first calendar or
   list. **`none`** draws no avatar before titles or on the chip; a lane's header then shows a
   label of its calendars or lists, or the lane's initial, and a to-do assigned to the profile still shows
   its initial as the assignee's face.
 - **The color** colors the chip, the lane's header and the avatar, and every calendar's accent
-  and every list's dot under it that sets no color of its own. A profile without one keeps
-  neutral gray on its own chip and avatar, while its calendars keep the card's accent and its
-  lists the lists' palette. A [template](/features/title-templates#dynamic-calendar-colors) works
-  as on a calendar. `home-assistant` gives each calendar under it its own color in Home Assistant,
-  and the chip its first calendar's or list's.
+  and every list's dot under it that sets no color of its own. A
+  [template](/features/title-templates#dynamic-calendar-colors) works as on a calendar.
+  `home-assistant` gives each calendar under it its own color in Home Assistant, and the chip its
+  first calendar's or list's.
+- **Every profile has a color.** One that writes none draws an Automatic one, chosen in profile
+  order: its first calendar's own color, or its first list's where it holds no calendar; else, for
+  the first such profile, the card's `accent_color`, Home Assistant's primary blue unless you set
+  another, so a card of one calendar looks as it always did; else the named color farthest from
+  every color already on the card, leaving out the grays and the palest yellows. On a card whose
+  `accent_color` is `home-assistant`, a profile holding a calendar follows Home Assistant too.
+  Adding a profile, renaming or reordering profiles in YAML can move the Automatic colors after
+  it; write `color` to keep one.
 - **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
   and in Month's Day List and Day Panel. Unset, it is a picture label's size, the text's `1em`,
   and initials draw one letter there; written as `16px` or larger, or in any other unit, they draw
@@ -358,6 +365,12 @@ What changes on screen:
   the label drew, or in a lane's header where the lane is the profile's alone; a
   `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
   without a picture shows their initials where it showed nothing.
+- **Every profile gets a color.** A profile whose calendars and lists wrote none takes an
+  Automatic one, which the editor writes as its `color`. The first such profile takes the card's
+  `accent_color`, so a card of one calendar looks unchanged. Each later one takes the named color
+  most distinct from the colors on the card, so its events, chip and lane change from the card's
+  accent to that color. A profile of lists alone takes the color its first list drew. A list that
+  drew a color of the lists' palette keeps it as its own, where its profile's is another.
 - **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
   to nothing, rather than in the order `todo_lists` gave them.
 - **Shared lanes name their profiles.** Two calendars that shared a lane by name, such as

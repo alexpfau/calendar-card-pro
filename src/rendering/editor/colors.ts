@@ -29,9 +29,10 @@ import { interpolate } from './strings';
 import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
+import { SWATCH_TOKENS, swatchValue } from '../../config/profile-colors';
 import { flattenProfiles } from '../../config/profiles';
 import type * as Types from '../../config/types';
-import { calendarColors, distance, listColorTokens, parseColor } from '../../todos/colors';
+import { calendarColors, listColorTokens, parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -43,6 +44,12 @@ import { isTemplate } from '../../utils/templates';
 import { ACCENT_TEXT_KEYS } from '../accent-text';
 
 export { isColorNode };
+export {
+  DEFAULT_ACCENT_COLOR,
+  SWATCH_TOKENS,
+  mostDistinctSwatch,
+  swatchValue,
+} from '../../config/profile-colors';
 
 /**
  * Where a color comes from, when it is not one the user picked. `automatic` is a to-do list's: the
@@ -75,45 +82,8 @@ export function acceptsTemplate(spec: ColorSpec, value: unknown): value is strin
   );
 }
 
-/**
- * The 19 hues of Home Assistant's color picker the control offers as swatches (D13), in its order:
- * every token of `entity-colors.ts` › `THEME_COLOR_TOKENS` that is a hue, without `light-grey` and
- * `dark-grey`. A swatch writes `var(--<token>-color)`, which follows the theme.
- */
-export const SWATCH_TOKENS: ReadonlyArray<string> = [
-  'red',
-  'pink',
-  'purple',
-  'deep-purple',
-  'indigo',
-  'blue',
-  'light-blue',
-  'cyan',
-  'teal',
-  'green',
-  'light-green',
-  'lime',
-  'yellow',
-  'amber',
-  'orange',
-  'deep-orange',
-  'brown',
-  'grey',
-  'blue-grey',
-];
-
 /** Home Assistant's own string for a theme color's name, its color picker's. */
 export const HA_COLOR_NAME_PREFIX = 'ui.components.color-picker.colors.';
-
-/**
- * What a swatch writes.
- *
- * @param token - One of `SWATCH_TOKENS`
- * @returns The CSS value
- */
-export function swatchValue(token: string): string {
-  return `var(--${token}-color)`;
-}
 
 /**
  * The English fallback key for a swatch's name, read when Home Assistant has none.
@@ -370,9 +340,51 @@ export function choiceOf(value: unknown, spec: ColorSpec, fallback?: unknown): C
   for (const { source } of spec.sources) {
     if (isSource(source, value, spec, fallback)) return { kind: 'source', source };
   }
+  const token = swatchOf(value);
+  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+}
+
+/** A hex color: `#rgb` or `#rrggbb`. */
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/**
+ * The swatch a value is (DESIGN A28): the one it writes (`var(--pink-color)`), or a hex code equal
+ * to the swatch's color at Home Assistant's default, `#e91e63` for Pink.
+ *
+ * @param value - A stored value
+ * @returns The swatch's token, or undefined
+ */
+export function swatchOf(value: unknown): string | undefined {
   const text = typeof value === 'string' ? value.trim() : '';
   const token = SWATCH_TOKENS.find((each) => swatchValue(each) === text);
-  return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
+  if (token !== undefined || !HEX.test(text)) return token;
+  const rgb = parseColor(text)!;
+  return SWATCH_TOKENS.find((each) => {
+    const own = parseColor(swatchValue(each));
+    return (
+      own !== null &&
+      own.every((channel, at) => Math.round(channel * 255) === Math.round(rgb[at] * 255))
+    );
+  });
+}
+
+/**
+ * A color as the browser's color picker holds it, `#rrggbb`, where it can be read so: a hex code,
+ * `rgb()`, or a theme color at its default.
+ *
+ * @param value - A color
+ * @returns The hex code, or undefined
+ */
+export function hexOf(value: unknown): string | undefined {
+  const rgb = typeof value === 'string' ? parseColor(value) : null;
+  if (rgb === null) return undefined;
+  return `#${rgb
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 }
 
 /**
@@ -523,6 +535,9 @@ function describeText(
       percent: mix[2],
     });
   }
+  // A hex code a swatch draws reads as the swatch.
+  const swatch = HEX.test(text) ? swatchOf(text) : undefined;
+  if (swatch !== undefined) return swatchName(swatch, language, options.haName);
   const variable = VARIABLE.exec(text);
   if (variable) {
     const name = variable[1].toLowerCase();
@@ -561,18 +576,6 @@ export function freeSwatch(
 }
 
 /**
- * Swatches a new profile's Automatic never picks: the two grays, which read as no color, and the
- * three palest, which wash out on a light card.
- */
-const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
-  'grey',
-  'blue-grey',
-  'yellow',
-  'lime',
-  'amber',
-]);
-
-/**
  * The colors a card draws, read as the card reads its profiles (`config/profiles.ts` ›
  * `flattenProfiles`): every calendar's accent, its own else its profile's else the card's, and its
  * title color; every profile's color, for its chip and avatar; every list's color, its own else its
@@ -589,7 +592,7 @@ export function colorsDrawn(
   nested: Readonly<Record<string, unknown>>,
   resolve: (value: unknown, entity?: string) => string | undefined,
 ): string[] {
-  const flat = flattenProfiles(nested.profiles);
+  const flat = flattenProfiles(nested.profiles, nested.accent_color);
   const card =
     typeof nested.accent_color === 'string' && nested.accent_color.trim() !== ''
       ? nested.accent_color
@@ -632,33 +635,6 @@ export function colorsDrawn(
     used.push(token === undefined ? own[at] : swatchValue(token));
   });
   return used.filter((color): color is string => color !== undefined);
-}
-
-/**
- * The swatch a new profile's Automatic picks (DESIGN A21): the one whose nearest color on the card
- * is farthest away, measured as Oklab ΔE (`todos/colors.ts` › `distance`), so the most distinct
- * one. Colors it cannot read are left out; a tie goes to the swatch the picker shows first.
- *
- * @param used - The colors on the card, as written
- * @returns A swatch's value, `var(--teal-color)`
- */
-export function mostDistinctSwatch(used: ReadonlyArray<string>): string {
-  const taken = used
-    .map(parseColor)
-    .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
-  let best = '';
-  let farthest = -1;
-  for (const token of SWATCH_TOKENS) {
-    if (AUTOMATIC_SKIPS.has(token)) continue;
-    const own = parseColor(swatchValue(token));
-    if (own === null) continue;
-    const nearest = Math.min(Infinity, ...taken.map((rgb) => distance(rgb, own)));
-    if (nearest > farthest) {
-      farthest = nearest;
-      best = token;
-    }
-  }
-  return swatchValue(best);
 }
 
 /**

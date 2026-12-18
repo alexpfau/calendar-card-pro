@@ -1425,7 +1425,6 @@
   "profiles.hidden_by_default_hint": "När den är påslagen är händelserna för {name} dolda tills någon visar dem i kalenderfiltret.",
   "profiles.remove": "Ta bort {name}",
   "profiles.sources.remove": "Ta bort {name} härifrån",
-  "profiles.label_kept": "Behålls från YAML: {label}",
   "profiles.color": "Färg",
   "profiles.color.automatic": "Automatisk",
   "profiles.name": "Namn",

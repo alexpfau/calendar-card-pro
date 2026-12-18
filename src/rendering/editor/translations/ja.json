@@ -1430,7 +1430,6 @@
   "profiles.hidden_by_default_hint": "オンにすると、誰かがカレンダーフィルターで表示するまで{name}の予定を非表示にします。",
   "profiles.remove": "{name}を削除",
   "profiles.sources.remove": "{name}をここから削除",
-  "profiles.label_kept": "YAMLから保持: {label}",
   "profiles.color": "色",
   "profiles.color.automatic": "自動",
   "profiles.name": "名前",

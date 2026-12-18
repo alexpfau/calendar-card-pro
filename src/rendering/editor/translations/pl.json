@@ -1424,7 +1424,6 @@
   "profiles.hidden_by_default_hint": "Włączone ukrywa wydarzenia profilu {name}, dopóki ktoś nie pokaże ich w filtrze kalendarzy.",
   "profiles.remove": "Usuń: {name}",
   "profiles.sources.remove": "Usuń stąd: {name}",
-  "profiles.label_kept": "Zachowane z YAML: {label}",
   "profiles.color": "Kolor",
   "profiles.color.automatic": "Automatyczny",
   "profiles.name": "Nazwa",
