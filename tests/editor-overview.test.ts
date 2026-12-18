@@ -782,6 +782,7 @@ describe('section row descriptions', () => {
     });
     expect(rows(busy)).toEqual(rows(plain));
     expect(rows(plain)).toEqual([
+      ['all-sources', 'Search, reorder, move and copy every calendar and list'],
       ['nav:card_header', 'Title, colors and toolbar controls'],
       ['nav:events_weather_language', 'Start date, week start and time format'],
       ['nav:taps_refresh', 'Tap and hold actions, editing and refresh'],

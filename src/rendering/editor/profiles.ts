@@ -826,21 +826,6 @@ export function moveEntry(tree: Tree, index: number, id: string): Tree {
 }
 
 /**
- * A profile's shared settings, as Copy Settings carries them from one profile to another: its
- * color, avatar and its size, lane, chip switches and Who Sees It; never its id, name, person or
- * children.
- */
-export const SHARED_HEAD_KEYS: ReadonlyArray<string> = [
-  'color',
-  'avatar',
-  'avatar_size',
-  'lane',
-  'show_in_legend',
-  'hidden_by_default',
-  'visibility',
-];
-
-/**
  * The tree with a copy of a profile after it: its own keys under a new id and the next free
  * name, and a copy of each of its calendar entries. Its lists stay where they are, since a list
  * sits once on a card.

@@ -349,6 +349,8 @@ describe('the editor’s focus rings', () => {
       '.setting-target:focus-visible | outline-offset: -2px',
       `.cal-block .cal-group.grabbed | outline: 2px solid ${ring}`,
       '.cal-block .cal-group.grabbed | outline-offset: -2px',
+      `.profile-child-list > .cal-group.grabbed | outline: 2px solid ${ring}`,
+      '.profile-child-list > .cal-group.grabbed | outline-offset: 2px',
       // A row's body and its drag handle answer the pointer with a fill, not the keyboard's ring.
       `.cal-body:focus-visible, .cal-filter:focus-visible | outline: 2px solid ${ring}`,
       '.cal-body:focus-visible, .cal-filter:focus-visible | outline-offset: 2px',

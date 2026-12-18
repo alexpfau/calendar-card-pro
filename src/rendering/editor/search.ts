@@ -1065,6 +1065,9 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
     text: folded([
       [label, 'label'],
       [EditorLocalize.lookup('en', CALENDARS_BLOCK.titleKey), 'label'],
+      // What the block held before it was Profiles, and the page below it.
+      [ctx.t('profiles.heading.children'), 'helper'],
+      [ctx.t('profiles.all_sources'), 'helper'],
       ['entities', 'key'],
       [reorder, 'helper'],
     ]),
@@ -1228,7 +1231,9 @@ function ownerCrumbs(id: string | undefined, ctx: SearchCtx, itemName?: string):
   const name = Profiles.nameOf(profile, config, ctx.hass);
   const same = (a: string, b: string) =>
     a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
-  return itemName !== undefined && same(name, itemName) ? [ctx.t('panel.calendars')] : [name];
+  return itemName !== undefined && same(name, itemName)
+    ? [ctx.t(CALENDARS_BLOCK.titleKey)]
+    : [name];
 }
 
 /**

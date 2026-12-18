@@ -239,12 +239,10 @@ describe('a row', () => {
       'Family, entry 2, Events with a time',
       'Anna',
     ]);
-    await goEntry(editor, first);
-    expect(control(editor, 'more:page')?.getAttribute('aria-label')).toBe(
+    expect(control(editor, `more:child:entry:${first}`)?.getAttribute('aria-label')).toBe(
       'Actions for Family, entry 1, All-day events',
     );
-    await goEntry(editor, second);
-    expect(control(editor, 'more:page')?.getAttribute('aria-label')).toBe(
+    expect(control(editor, `more:child:entry:${second}`)?.getAttribute('aria-label')).toBe(
       'Actions for Family, entry 2, Events with a time',
     );
   });
@@ -255,15 +253,11 @@ describe('the strip', () => {
     const editor = await mountProfiles(apart(ANNA, BEN, LEO));
 
     await press(editor, 'more:profile:anna');
-    expect(actions(editor).slice(0, 3)).toEqual([
-      'Move Up (off)',
-      'Move Down',
-      'Move to Top (off)',
-    ]);
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up (off)', 'Move Down']);
     await press(editor, 'more:profile:ben');
-    expect(actions(editor).slice(0, 3)).toEqual(['Move Up', 'Move Down', 'Move to Top']);
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up', 'Move Down']);
     await press(editor, 'more:profile:leo');
-    expect(actions(editor).slice(0, 3)).toEqual(['Move Up', 'Move Down (off)', 'Move to Top']);
+    expect(actions(editor).slice(0, 2)).toEqual(['Move Up', 'Move Down (off)']);
     // One strip at a time.
     expect(editor.shadowRoot!.querySelectorAll('.strip')).toHaveLength(1);
   });
@@ -277,34 +271,37 @@ describe('the strip', () => {
     const copyPaste = () =>
       actions(editor).filter((action) => /^(Copy|Paste) Settings/.test(action));
 
-    await goEntry(editor, anna);
-    await press(editor, 'more:page');
+    await goProfile(editor, 'home');
+    await press(editor, `more:child:entry:${anna}`);
     // A name belongs to the calendar, so it is not copied.
     expect(copyPaste()).toEqual(['Copy Settings (off)', 'Paste Settings (off)']);
-    expect(control(editor, 'strip:page:paste')?.textContent).toContain('Copy settings first');
+    expect(control(editor, `strip:child:entry:${anna}:paste`)?.textContent).toContain(
+      'Copy settings first',
+    );
 
-    await goEntry(editor, ben);
-    await press(editor, 'more:page');
-    await press(editor, 'strip:page:copy');
-    await goEntry(editor, anna);
-    if (control(editor, 'strip:page:paste') === null) await press(editor, 'more:page');
+    await press(editor, `more:child:entry:${ben}`);
+    await press(editor, `strip:child:entry:${ben}:copy`);
+    if (control(editor, `strip:child:entry:${anna}:paste`) === null) {
+      await press(editor, `more:child:entry:${anna}`);
+    }
     expect(copyPaste()).toEqual(['Copy Settings (off)', 'Paste Settings']);
-    expect(control(editor, 'strip:page:paste')?.textContent).toContain('From Ben');
+    expect(control(editor, `strip:child:entry:${anna}:paste`)?.textContent).toContain('From Ben');
   });
 
   it('pastes in a second editor what was copied in the first', async () => {
     const first = await mount([{ entity: BEN, label: 'B', event_type: 'timed' }]);
-    await goEntry(first, keysOf(first, 'entry')[0]);
-    await press(first, 'more:page');
-    await press(first, 'strip:page:copy');
+    const [ben] = keysOf(first, 'entry');
+    await goProfile(first, 'home');
+    await press(first, `more:child:entry:${ben}`);
+    await press(first, `strip:child:entry:${ben}:copy`);
     first.remove();
 
     const second = await mount([{ entity: ANNA, name: 'Anna' }]);
     const [anna] = keysOf(second, 'entry');
-    await goEntry(second, anna);
-    await press(second, 'more:page');
-    expect(control(second, 'strip:page:paste')?.textContent).toContain('From Ben');
-    await press(second, 'strip:page:paste');
+    await goProfile(second, 'home');
+    await press(second, `more:child:entry:${anna}`);
+    expect(control(second, `strip:child:entry:${anna}:paste`)?.textContent).toContain('From Ben');
+    await press(second, `strip:child:entry:${anna}:paste`);
 
     expect(stored(second)).toEqual(
       home([{ entity: ANNA, name: 'Anna', label: 'B', event_type: 'timed' }]),
@@ -339,7 +336,8 @@ describe('focus and announcements', () => {
     expect(focused(editor)).toBe('handle:profile:leo');
 
     await press(editor, 'strip:profile:leo:down');
-    await press(editor, 'strip:profile:leo:top');
+    expect(stored(editor)).toEqual(apart(ANNA, LEO, BEN));
+    await press(editor, 'strip:profile:leo:up');
     expect(stored(editor)).toEqual(apart(LEO, ANNA, BEN));
     expect(said(editor)).toBe('Moved Leo to position 1 of 3.');
     expect(focused(editor)).toBe('handle:profile:leo');
@@ -373,13 +371,13 @@ describe('focus and announcements', () => {
     expect(stored(editor)).toEqual(apart(BEN, ANNA));
   });
 
-  it('says each event still shows once on Duplicate where duplicates are filtered', async () => {
+  it('says each event still shows once on Show Twice Here where duplicates are filtered', async () => {
     const notice = async (card: Record<string, unknown>) => {
       const editor = await mountProfiles(home([{ entity: ANNA, label: 'A' }, BEN]), NAMED, card);
       const [anna] = keysOf(editor, 'entry');
-      await goEntry(editor, anna);
-      await press(editor, 'more:page');
-      await press(editor, 'strip:page:duplicate');
+      await goProfile(editor, 'home');
+      await press(editor, `more:child:entry:${anna}`);
+      await press(editor, `strip:child:entry:${anna}:twice`);
       const line = editor.shadowRoot!.querySelector('.entry-page .entry-notice');
       const read = {
         text: line?.textContent?.replace(/\s+/g, ' ').trim(),
@@ -409,13 +407,13 @@ describe('focus and announcements', () => {
     });
   });
 
-  it('opens the copy’s page on Duplicate, warns that both show the same events, and Back lands on the copy’s row', async () => {
+  it('opens the copy’s page on Show Twice Here, warns that both show the same events, and Back lands on the copy’s row', async () => {
     const editor = await mount([{ entity: ANNA, label: 'A' }, BEN]);
     const [anna] = keysOf(editor, 'entry');
-    await goEntry(editor, anna);
-    await press(editor, 'more:page');
+    await goProfile(editor, 'home');
+    await press(editor, `more:child:entry:${anna}`);
 
-    await press(editor, 'strip:page:duplicate');
+    await press(editor, `strip:child:entry:${anna}:twice`);
 
     const copy = keysOf(editor, 'entry')[1];
     expect(stored(editor)).toEqual(
@@ -789,18 +787,5 @@ describe('across entries and places', () => {
     expect(escape.defaultPrevented).toBe(true);
     expect(editor.shadowRoot!.querySelector('.page')).toBeNull();
     expect(editor.shadowRoot!.querySelector('.strip')).toBeNull();
-  });
-
-  it('puts focus on the page’s menu when a move from it reaches the top', async () => {
-    const editor = await mount([ANNA, BEN]);
-    const [, ben] = keysOf(editor, 'entry');
-    await goEntry(editor, ben);
-    await press(editor, 'more:page');
-
-    await press(editor, 'strip:page:top');
-
-    expect(stored(editor)).toEqual(home([BEN, ANNA]));
-    expect(control(editor, 'strip:page:top')?.disabled).toBe(true);
-    expect(focused(editor)).toBe('more:page');
   });
 });

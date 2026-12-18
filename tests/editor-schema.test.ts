@@ -2339,7 +2339,7 @@ describe('editor: the calendar list', () => {
     const [, b] = keysOf(element, 'entry');
 
     await goEntry(element, b);
-    await press(element, 'more:page', 'strip:page:remove');
+    await press(element, 'entry-remove');
     expect(dispatched[dispatched.length - 1].profiles).toEqual([
       { id: 'home', calendars: ['calendar.a'] },
     ]);
@@ -2360,7 +2360,7 @@ describe('editor: the calendar list', () => {
     const b = { id: 'b', calendars: ['calendar.b'] };
     const { element, dispatched } = await mount([a, b]);
 
-    await press(element, 'more:profile:b', 'strip:profile:b:top');
+    await press(element, 'more:profile:b', 'strip:profile:b:up');
 
     expect(dispatched).toHaveLength(1);
     expect(dispatched[0]).toEqual({ profiles: [b, a] });

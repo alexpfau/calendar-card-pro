@@ -10,6 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   entry,
+  entryAction,
   fakeHass,
   goEntry,
   goOverview,
@@ -202,7 +203,7 @@ describe('focus', () => {
     expect(document.activeElement).toBe(outside);
   });
 
-  it('keeps Starting Layout’s option checked after Duplicate and Back', async () => {
+  it('keeps Starting Layout’s option checked after Show Twice Here and Back', async () => {
     const editor = await mount({
       profiles: [{ id: 'home', calendars: [ANNA, BEN] }],
       view: 'grid',
@@ -214,14 +215,12 @@ describe('focus', () => {
     const checked = (): string | undefined => radios().find((input) => input.checked)?.value;
     expect(checked()).toBe('grid');
 
-    await goEntry(editor, anna);
-    await press(editor, 'more:page');
-    await press(editor, 'strip:page:duplicate');
+    await entryAction(editor, anna, 'twice');
     await goOverview(editor);
     expect(checked()).toBe('grid');
 
     // The browser can uncheck a radio behind Lit's back, as Home Assistant showed after
-    // Duplicate and Back: the next render checks it again.
+    // Duplicate (now Show Twice Here) and Back: the next render checks it again.
     radios().find((input) => input.value === 'grid')!.checked = false;
     editor.requestUpdate();
     await editor.updateComplete;

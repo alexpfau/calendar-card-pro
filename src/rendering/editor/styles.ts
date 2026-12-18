@@ -2173,6 +2173,14 @@ export default css`
     outline-offset: -2px;
   }
 
+  /* A profile's page frames each of its calendars' and lists' rows on their own, so the one the
+     keyboard grab holds is ringed outside its rows, in the gap between them. */
+  .profile-child-list > .cal-group.grabbed {
+    border-radius: 12px;
+    outline: 2px solid var(--calendar-card-editor-focus-ring);
+    outline-offset: 2px;
+  }
+
   .cal-body {
     flex: 1;
     display: flex;
@@ -2190,7 +2198,8 @@ export default css`
     text-align: start;
   }
 
-  .drag-handle + .cal-body {
+  .drag-handle + .cal-body,
+  .drag-spacer + .cal-body {
     padding-inline-start: 4px;
   }
 
@@ -2715,9 +2724,10 @@ export default css`
   }
 
   /* --- Profiles (backlog item 821) --------------------------------------------------------
-     The landing's Calendars & Lists: its header with Add and Move & Copy, a profile's row with
-     its avatar and the calendars and lists it holds, a lock after a private one; and the Add
-     dialog, the editor's own, over Home Assistant's. */
+     The landing's Profiles block (A34): its title with Add at the header's end and the line under
+     it, a profile's row with its bold name, its avatar and the calendars and lists it holds, a
+     lock after a private one, then All Calendars & Lists as a row shaped like the overview's
+     others; and the Add dialog, the editor's own, over Home Assistant's. */
   .profiles-head {
     display: flex;
     flex-wrap: wrap;
@@ -2726,10 +2736,32 @@ export default css`
     gap: 4px 12px;
   }
 
-  .profiles-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
+  .profiles-block > .profiles-hint {
+    margin-block: -8px 0;
+  }
+
+  .profile-list .cal-title {
+    font-weight: 500;
+  }
+
+  /* All Calendars & Lists spans the block, as the profiles' rows do, 4px under the last one's
+     divider and 4px above the frame's edge, rounding its bottom corners as a list's last row does
+     (.row-group): the frame's radius less its border and those 4px. */
+  .cal-block > .profiles-all {
+    margin-inline: 0;
+    margin-block: -8px -8px;
+  }
+
+  .profiles-all > .nav-row {
+    border-bottom-left-radius: calc(var(--ha-card-border-radius, 12px) - 5px);
+    border-bottom-right-radius: calc(var(--ha-card-border-radius, 12px) - 5px);
+  }
+
+  /* A calendar's later entries on a profile's page keep the place of the handle its first one
+     carries, which moves them all. */
+  .drag-spacer {
+    flex: none;
+    width: 40px;
   }
 
   .profiles-upgrade {
