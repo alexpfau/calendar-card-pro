@@ -58,7 +58,6 @@ export interface GridHelpers {
   moreText(session: Session, count: number): string;
   moreParts(session: Session, events: number, todos: number): string;
   denseName(session: Session, todo: DayTodo): string;
-  rowMark(row: DayTodo['row']): TemplateResult | symbol;
   /** What a to-do's check-off ended with, unsaved or unconfirmed; empty while nothing. */
   denseStatus(session: Session, todo: DayTodo): string;
   glyph(): unknown;
@@ -251,10 +250,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       : (unassigned ?? nothing);
     const own = labeled ? session.label(todo.list) : nothing;
     const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
-    const mark = h.rowMark(todo.row);
     const priority = single ? priorityShown(todo.list, todo.row) : undefined;
-    const lead =
-      label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`;
+    // No status mark: an overdue to-do says so in its title's ink, one due earlier today by its
+    // place on the hours (decision A33).
+    const lead = label === nothing ? nothing : html`<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
         priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`

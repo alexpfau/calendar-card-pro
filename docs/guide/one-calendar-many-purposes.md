@@ -179,7 +179,7 @@ Collection day is only useful before the truck comes. The trash pickup calendar 
 A hallway is where the house is left, so the card carries one to-do list, **Errands**: what to take along or do while out, such as the parcel to post or Leo's rain boots for daycare. Each errand with a due date stands on its day among the events, after the all-day pills, led by its 👜 and with a circle to check it off as someone heads out. The list holds errands only; the chores and the shopping list belong on the [Family Hub](/guide/family-calendar#to-do-lists) and [Chores & Shopping](/guide/chores-and-shopping).
 
 - [`show_completed: false`](/features/todos#on-calendar-days) lets a checked errand leave its day after the 3 seconds it can be taken back, as collection day leaves at 11:00.
-- An overdue errand is marked ⊙, and today counts them, such as **⊙ 1**, opening a panel of them.
+- An overdue errand's title shows in the overdue color, and today counts them, such as **⊙ 1**, opening a panel of them.
 - [`view_in: full_size`](/features/todos#the-to-dos-view-full-size-only) keeps the To-dos view for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
 
 ### Three People, One Card

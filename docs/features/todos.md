@@ -307,6 +307,12 @@ todos:
 | `todo_lists → show_in_calendar` | boolean | `true`  | Whether the list's dated to-dos appear on calendar days |
 | `todos → show_completed`        | boolean | `true`  | Whether completed to-dos stay on their day, dimmed      |
 
+- An open to-do on a past day is never dimmed as a past event is. It stays as bright as any open
+  to-do, and its title takes the overdue color, the same in every layout. A checked-off to-do looks
+  done on any day: its title fainter, its avatar gray, as a hidden chip's is, and its circle and
+  check in a softer shade of its list's color. Sidebar and To-dos view rows show completed to-dos
+  the same way. Screen readers still hear an overdue to-do as **Overdue**, and a checked-off one
+  as checked or **Completed**.
 - A to-do with a date alone comes after the day's all-day events; one with a time sits at that
   time, after an event that starts the same minute. Events never move to make room, and under
   `event_order: latest_first` the to-dos run latest first, as the events do.
@@ -317,10 +323,7 @@ todos:
   in the event title's weight and `event_color`, its time on a line of its own after the event's
   clock, in `time_color`. Its time follows `time_24h`, `time_two_digit_hours`, `time_position`,
   `time_max_lines` and `event_icon_vertical_alignment` as an event's does, and `show_time: false`
-  leaves it out as it leaves out an event's. An overdue to-do's time line reads **⊙ 8:00** in the
-  overdue color, the mark in the clock's place, or the mark alone without a time, which stands at the
-  end of the title's first line, where a time beside the title would; screen readers
-  still hear **Overdue**. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
+  leaves it out as it leaves out an event's. Its circle stands where an event's colored bar stands. With its time under its title, its text sits in its row as an event's sits
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
@@ -363,9 +366,10 @@ todos:
   the panel closes. The panel's name opens Today in the [To-dos view](#the-to-dos-view), where the
   card offers it.
   In the day's panel, the count turns that panel to the overdue to-dos, and **Back** above them,
-  Escape or Home Assistant's Back returns to the day. A to-do timed earlier today stays on today,
-  with **9:00 has passed** instead of an overdue mark. The narrow lines in Wide Month and Grid use
-  a clock icon for that status. Open the row to read the full wording in its details.
+  Escape or Home Assistant's Back returns to the day. A to-do timed earlier today stays on today
+  and isn't overdue: List and Columns write **9:00 has passed** under its title, and Wide Month and
+  Grid show it as any to-do, its time saying when. Open the row to read the full wording in its
+  details.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
   [Compact Mode & Event Limits](/features/list-view#compact-mode-event-limits).

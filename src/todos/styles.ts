@@ -78,6 +78,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         var(--error-color, #db4437) 30%,
         var(--primary-text-color)
       );
+      /* A completed to-do's title (decision A33): the secondary ink at 60%, so it reads as done,
+         fainter than an event's time and a past event's title. Drawn see-through, so it holds on
+         Grid's wash and a day's tint as on the card. */
+      --todo-done-ink: color-mix(in srgb, var(--secondary-text-color) 60%, transparent);
       --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
       /* The inline editor's rows, adding and editing alike (backlog item 755). */
       --todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
@@ -169,6 +173,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .day-panel-title {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
+        --todo-done-ink: var(--secondary-text-color);
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-editor-shade: rgba(127, 127, 127, 0.12);
@@ -1846,9 +1851,47 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       transition: color 200ms ease;
     }
 
-    /* Done reads in the completed ink, dimmed, never struck through. */
+    /* Done reads in the completed ink, dimmed, never struck through (decision A33): the title in
+       the done ink, its avatar and faces as a hidden chip's face, and its ring and check half its
+       owner's color, half the secondary gray, so it still says whose it was. The mix is taken on
+       the row, where its ring color is set, and handed to the ring as its color, so every rule
+       that draws a ring draws it, the system's colors included. */
     .todo-completed .todo-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
+    }
+
+    .todo-completed {
+      --todo-done-ring: color-mix(
+        in srgb,
+        var(--calendar-card-todo-ring, var(--primary-color)) 50%,
+        var(--secondary-text-color)
+      );
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-completed {
+        --todo-done-ring: var(--calendar-card-todo-ring, var(--primary-color));
+      }
+    }
+
+    .todo-completed .todo-ring,
+    .todo-completed .todo-line-ring {
+      --calendar-card-todo-ring: var(--todo-done-ring);
+    }
+
+    .todo-completed .ccp-avatar,
+    .todo-completed .todo-face,
+    .todo-completed .todo-slot-stack,
+    .todo-completed .todo-faces-stack {
+      filter: grayscale(1);
+      opacity: 0.6;
+    }
+
+    /* A stack fades as one, so its faces don't show through each other. */
+    .todo-completed .todo-slot-stack > .ccp-avatar,
+    .todo-completed .todo-faces-stack > .todo-face {
+      filter: none;
+      opacity: 1;
     }
 
     .todo-busy {
@@ -4356,7 +4399,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .day-table td.todo-cell .todo-completed .todo-title,
     .month-day-table td.todo-cell .todo-completed .todo-title,
     .column-events > .todo-cell .todo-completed .todo-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
+    }
+
+    /* An open to-do on a past day is never dimmed as a past event is; its title takes the overdue
+       ink instead, as a wide month's line and Grid's pill do, with no mark (decision A33). */
+    .day-table td.todo-cell .todo-overdue .todo-title,
+    .month-day-table td.todo-cell .todo-overdue .todo-title,
+    .column-events > .todo-cell .todo-overdue .todo-title {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
     /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
@@ -4444,64 +4495,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-top: 0;
     }
 
-    /* An overdue to-do's time line (backlog item 553): the overdue mark where an event's clock is,
-       or before the time where it is beside the title, at the clock's size, and the time in the
-       overdue ink; the word is the row's name's and description's (calendar.ts, meta). */
-    .todo-cell .todo-row.todo-overdue .todo-meta,
-    .todo-cell .todo-row.todo-overdue .todo-meta .time {
-      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
-    }
-
-    .todo-cell .todo-overdue-glyph {
-      flex: none;
-      inline-size: 1.15em;
-      block-size: 1.15em;
-      margin-inline-end: 0.25em;
-      vertical-align: -0.2em;
-      fill: currentColor;
-    }
-
-    .todo-cell .todo-meta .time .todo-overdue-glyph {
-      inline-size: var(--calendar-card-icon-size-time, 14px);
-      block-size: var(--calendar-card-icon-size-time, 14px);
-      margin-inline-end: 4px;
-      vertical-align: top;
-    }
-
-    /* Beside the title, the time's text gives the line its baseline, which the title's meets: the
-       mark has none, so as the first box it would lend its bottom edge and raise the time 3px. */
+    /* Beside the title, the time's text gives the line its baseline, which the title's meets. */
     .todo-cell.todo-time-beside .todo-meta .time-actual > span {
       align-self: baseline;
-    }
-
-    .todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph {
-      align-self: center;
-    }
-
-    /* The overdue mark alone, with no time to show (backlog item 569; calendar.ts › markOnly), is
-       laid out as a time beside the title wherever the time is: with no text its line had no
-       baseline, so beside the title the mark fell by its own height below the title's line, and
-       under it took a line of its own, either way a row twice as tall as it needs. A zero-width
-       space gives its empty time text the time font's baseline, on which the mark centers as it
-       does before a time, and the title takes all the row leaves it, so the mark stays at the end
-       of its first line and a long title wraps beside it rather than pushing the mark under it. */
-    .todo-cell.todo-mark-only .todo-meta .time-actual > span::before {
-      content: '\\200B';
-    }
-
-    .day-table td.todo-cell.todo-mark-only .todo-title,
-    .month-day-table td.todo-cell.todo-mark-only .todo-title,
-    .column-events > .todo-cell.todo-mark-only .todo-title {
-      flex: 1 1 0%;
-    }
-
-    /* A check-off's status, which a title with no room of its own would leave all of the line,
-       takes a line of its own under the title and the mark, as it follows a time line under the
-       title. The Day List keeps its row to one line (below), and its status beside the title. */
-    .day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
-    .day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
-    .column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status {
-      flex-basis: 100%;
     }
 
     /* time_position: title: the time without its clock at the end of the title's line, or of a
@@ -4629,7 +4625,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
       .todo-cell .todo-completed .todo-body::before {
         border: none;
-        background: var(--calendar-card-todo-ring, var(--primary-color));
+        background: var(--todo-done-ring, var(--calendar-card-todo-ring, var(--primary-color)));
         --todo-narrow-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='4'/%3E%3Cpath d='M7 12l3.5 3.5L17 9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
         -webkit-mask: var(--todo-narrow-check) center / contain no-repeat;
         mask: var(--todo-narrow-check) center / contain no-repeat;
@@ -5387,23 +5383,14 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       visibility: hidden;
     }
 
-    .todo-line-bang,
+    /* An overdue line says so in its title's ink alone, with no mark (decision A33). */
     .todo-line.todo-overdue .month-line-title,
     .todo-entry-line {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    .todo-line-bang,
-    .todo-line-clock {
-      flex: none;
-      inline-size: 0.85em;
-      block-size: 0.85em;
-      font-size: var(--calendar-card-font-size-event);
-      fill: currentColor;
-    }
-
     .todo-line.todo-completed .month-line-title {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
     }
 
     .todo-entry-line {
@@ -5747,7 +5734,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        item 601). */
     .todo-grid-pill.todo-completed,
     .todo-grid-marker.todo-completed {
-      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+      color: var(--calendar-card-todo-completed-ink, var(--todo-done-ink));
     }
 
     .todo-grid-entry {
