@@ -48,6 +48,8 @@
   "filterTotal": "Kalenderfilter, {count} kalenders",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",
+  "filterProfiles": "Profielen",
+  "filterSources": "{name}: kalenders en lijsten",
   "groupSources": "Van {names}",
   "only": "Alleen",
   "showOnly": "Alleen weergeven",

@@ -899,25 +899,23 @@ describe('a faced chip', () => {
     ]) {
       expect(ruleOf(faces, selector).content, selector).toBe('none');
     }
-    const partly = ruleOf(
-      faces,
-      ".legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face",
-    );
+    // Any chip with members: a profile of calendars alone, one of them hidden from the menu, too.
+    const partly = ruleOf(faces, ".legend-chip.faced[aria-checked='mixed'] .legend-chip-face");
     expect(Number(partly.opacity)).toBeGreaterThan(0);
     expect(Number(partly.opacity)).toBeLessThan(1);
     // Partly shown whichever part is hidden: never gray, as a chip whose calendars alone are hidden
     // is drawn hidden-calendar; and gray once every member is hidden, as its checkbox counts them.
     expect(partly.filter).toBe('none');
-    expect(
-      ruleOf(faces, ".legend-chip.faced.person[aria-checked='false'] .legend-chip-face").filter,
-    ).toBe('grayscale(1)');
+    expect(ruleOf(faces, ".legend-chip.faced[aria-checked='false'] .legend-chip-face").filter).toBe(
+      'grayscale(1)',
+    );
   });
 
   it('sets initials on a fixed tone of the color, the letters the color moved only as needed', () => {
     // Backlog item 851, rule R: deep disc on a light card, pale on a dark one.
     const chip = declarations(faces).filter((each) =>
       each.selectors.includes(
-        '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-initials',
+        '.legend-chip-face:not(.legend-only-mark, .legend-menu-face) > .ccp-avatar.ccp-avatar-initials',
       ),
     );
     const at = chip.map((each) => each.at.join(' | '));
@@ -933,11 +931,12 @@ describe('a faced chip', () => {
     expect(value('color')).toBe(
       'oklch( from var(--ccp-avatar-color) calc(max(l, 0.86) * (1 - var(--ccp-chip-dark)) + min(l, 0.44) * var(--ccp-chip-dark)) calc( min(c, 0.1 + clamp(0, (l - 0.86) * 100000, 1)) * (1 - var(--ccp-chip-dark)) + min(c, 0.14 + clamp(0, (0.44 - l) * 100000, 1)) * var(--ccp-chip-dark) ) h )',
     );
-    // A failed picture's letters take it too; no other face does.
+    // A failed picture's letters take it too; no other face does, and not the menu's, which sits
+    // on the menu's untinted surface (A40).
     expect(
       declarations(faces).some((each) =>
         each.selectors.includes(
-          '.legend-chip-face:not(.legend-only-mark) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
+          '.legend-chip-face:not(.legend-only-mark, .legend-menu-face) > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
         ),
       ),
     ).toBe(true);

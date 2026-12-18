@@ -416,7 +416,7 @@ export class SearchSession implements SearchSource {
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
     ].filter(
       (event) =>
-        !host.hidden.has(Profiles.filterUnit(event._matchedConfig) || (event._entityId ?? '')) &&
+        !Profiles.entryFiltered(event._matchedConfig, host.hidden, event._entityId) &&
         !Visibility.entryHidden(event, host.visibility),
     );
 

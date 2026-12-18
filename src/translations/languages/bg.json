@@ -53,6 +53,8 @@
   "filterTotal": "Филтър на календарите, календари: {count}",
   "showAll": "Показване на всички",
   "hideAll": "Скриване на всички",
+  "filterProfiles": "Профили",
+  "filterSources": "{name}: календари и списъци",
   "groupSources": "Календари: {names}",
   "only": "Само",
   "showOnly": "Покажи само",

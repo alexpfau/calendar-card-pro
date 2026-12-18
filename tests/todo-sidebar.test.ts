@@ -2760,7 +2760,7 @@ describe('the filter’s list rows', () => {
     await measure(card);
     await press(card, '.legend-button');
     const row = $(card, filterRow(CHORES))!;
-    expect(text(row)).toBe('Chores');
+    expect(text(row.querySelector('.legend-menu-label')!)).toBe('Chores');
     const ring = $(card, `[data-block-key="list:${CHORES}"] .todo-dot`)!
       .getAttribute('style')!
       .replace('--calendar-card-todo-ring:', '');

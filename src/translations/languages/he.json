@@ -40,6 +40,8 @@
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "showAll": "הצגת הכל",
   "hideAll": "הסתרת הכל",
+  "filterProfiles": "פרופילים",
+  "filterSources": "{name}: לוחות שנה ורשימות",
   "groupSources": "לוחות שנה: {names}",
   "only": "רק",
   "showOnly": "להציג רק",

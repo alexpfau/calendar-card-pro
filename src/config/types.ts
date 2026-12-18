@@ -2674,6 +2674,13 @@ export interface Translations {
   showAll: string;
   hideAll: string;
   /**
+   * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
+   * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where
+   * the profile's name goes ("Anna: calendars and lists").
+   */
+  filterProfiles: string;
+  filterSources: string;
+  /**
    * The second line of a shared space's row in that menu when it has no look of its own, naming
    * the calendars and lists it holds, with `{names}` where the list goes ("From Anna, Ben and
    * Mia").

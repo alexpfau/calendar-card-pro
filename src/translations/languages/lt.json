@@ -48,6 +48,8 @@
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",
+  "filterProfiles": "Profiliai",
+  "filterSources": "{name}: kalendoriai ir sąrašai",
   "groupSources": "Kalendoriai: {names}",
   "only": "Tik",
   "showOnly": "Rodyti tik",

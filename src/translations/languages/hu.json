@@ -40,6 +40,8 @@
   "filterTotal": "Naptárszűrő, {count} naptár",
   "showAll": "Összes megjelenítése",
   "hideAll": "Összes elrejtése",
+  "filterProfiles": "Profilok",
+  "filterSources": "{name}: naptárak és listák",
   "groupSources": "Naptárak: {names}",
   "only": "Csak",
   "showOnly": "Csak egy megjelenítése",

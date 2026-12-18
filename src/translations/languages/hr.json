@@ -40,6 +40,8 @@
   "filterTotal": "Filtar kalendara, kalendari: {count}",
   "showAll": "Pokaži sve",
   "hideAll": "Sakrij sve",
+  "filterProfiles": "Profili",
+  "filterSources": "{name}: kalendari i popisi",
   "groupSources": "Iz kalendara: {names}",
   "only": "Samo",
   "showOnly": "Pokaži samo",
