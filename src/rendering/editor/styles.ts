@@ -3370,7 +3370,9 @@ export default css`
     pointer-events: none;
   }
 
-  .src-list > .cal-group.end::after {
+  /* Nor does a held row, whose ring it would cross. */
+  .src-list > .cal-group.end::after,
+  .src-list > .cal-group.grabbed::after {
     display: none;
   }
 
