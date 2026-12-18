@@ -286,6 +286,73 @@ export function faces(
   >`;
 }
 
+/** The list's own profile, drawn as the place draws the to-do given to nobody. */
+const OWNER = Symbol('owner');
+
+/**
+ * Who {@link slotAvatar} draws, in order: the list's own profile as the place draws the to-do given
+ * to nobody, where that draws anything; anyone else by their avatar, or their initials where their
+ * profile writes `avatar: none` (A12). The one rule for every surface that shows a to-do's people
+ * in its list's avatar's place, the search panel's results included (A43).
+ *
+ * @param session - The surface's session
+ * @param tokens - Their tokens, never empty
+ * @param listId - The to-do's list
+ * @param ownerDrawn - Whether the place draws anything for the to-do given to nobody
+ * @returns Each one drawn, the owner as {@link OWNER}
+ */
+function slotWho(
+  session: Session,
+  tokens: readonly string[],
+  listId: string,
+  ownerDrawn: boolean,
+): Array<AvatarData | typeof OWNER> {
+  const roster = session.model().notesLine?.roster;
+  const several = tokens.length > 1;
+  const drawn: Array<AvatarData | typeof OWNER> = [];
+  for (const token of tokens) {
+    const canonical = roster ? canonicalToken(roster, token) : token;
+    // Among several, an owner whose list draws nothing there is drawn as anyone else, so the
+    // stack names everyone it is for; alone, the owner draws as the to-do given to nobody (A17).
+    if (isListOwner(session, listId, canonical) && (!several || ownerDrawn)) {
+      if (ownerDrawn) drawn.push(OWNER);
+      continue;
+    }
+    const face = faceOf(session, token);
+    drawn.push(
+      face.avatar ?? {
+        shape: { kind: 'initials', letters: initialsOf(face.name) || initialOf(face.name) },
+        name: face.name,
+      },
+    );
+  }
+  return drawn;
+}
+
+/**
+ * The avatars a to-do's row draws in its list's avatar's place on a calendar day without lanes
+ * (decision D11), as data, for a surface that draws them apart from the row, as the search panel
+ * does (A43): whoever it is assigned to, as {@link slotAvatar} draws them; nobody, its list's
+ * avatar where the place draws one.
+ *
+ * @param session - The surface's session
+ * @param tokens - Who it is assigned to, as drawn; none for nobody
+ * @param listId - Its list
+ * @param unassigned - What the place draws for the to-do given to nobody; undefined for nothing
+ * @returns The avatars, in order; none where the place draws nobody
+ */
+export function slotPeople(
+  session: Session,
+  tokens: readonly string[],
+  listId: string,
+  unassigned: AvatarData | undefined,
+): AvatarData[] {
+  if (tokens.length === 0) return unassigned ? [unassigned] : [];
+  return slotWho(session, tokens, listId, unassigned !== undefined).map((each) =>
+    each === OWNER ? unassigned! : each,
+  );
+}
+
 /**
  * Whoever a to-do is assigned to, in its list's avatar's place on a calendar day without lanes
  * (decision D11), drawn exactly as that place draws the list's avatar (`list-avatar.ts`): the same
@@ -314,28 +381,16 @@ export function slotAvatar(
   unassigned: unknown,
 ): TemplateResult | undefined {
   const { html, nothing } = session.kit.lit;
-  const roster = session.model().notesLine?.roster;
-  const several = tokens.length > 1;
-  const drawable = (place: unknown) => place !== undefined && place !== nothing;
-  const drawn = (token: string): unknown => {
-    const canonical = roster ? canonicalToken(roster, token) : token;
-    // Among several, an owner whose list draws nothing there is drawn as anyone else, so the
-    // stack names everyone it is for; alone, the owner draws as the to-do given to nobody (A17).
-    if (isListOwner(session, listId, canonical) && (!several || drawable(unassigned))) {
-      return drawable(unassigned) ? unassigned : undefined;
-    }
-    const face = faceOf(session, token);
-    const data: AvatarData = face.avatar ?? {
-      shape: { kind: 'initials', letters: initialsOf(face.name) || initialOf(face.name) },
-      name: face.name,
-    };
-    return renderAvatar({ html, picture: session.kit.picture }, data, {
-      small: small || isSmallRowAvatar(listAvatarSize(session, listId)),
-      className: 'row-avatar',
-    });
-  };
+  const drawable = unassigned !== undefined && unassigned !== nothing;
+  const avatars = slotWho(session, tokens, listId, drawable).map((each) =>
+    each === OWNER
+      ? unassigned
+      : renderAvatar({ html, picture: session.kit.picture }, each, {
+          small: small || isSmallRowAvatar(listAvatarSize(session, listId)),
+          className: 'row-avatar',
+        }),
+  );
   // Four people read as three avatars and "+1", never as a fourth squeezed in.
-  const avatars = tokens.map(drawn).filter((avatar) => avatar !== undefined);
   if (avatars.length === 0) return undefined;
   const shown = avatars.slice(0, 3);
   const more = avatars.length - shown.length;

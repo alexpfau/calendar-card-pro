@@ -15660,6 +15660,9 @@ class CalendarCardPro extends LitElement {
               this.hass,
             ),
         ),
+      // Who each result is for, as its row draws them in the view on screen (A43).
+      peopleOf: (event) =>
+        Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
