@@ -813,7 +813,7 @@ class CalendarCardPro extends LitElement {
     calendars: ReadonlyArray<string>;
     /** When the load started, epoch milliseconds. */
     since: number;
-    /** What is left of its wait, where its line was drawn late (`_revealWaiting`). */
+    /** What was left of its wait when its line was first drawn (`_renderWaitingNotice`). */
     left?: number;
   } | null = null;
 
@@ -13133,13 +13133,7 @@ class CalendarCardPro extends LitElement {
     // A replaced request's element, still drawn where nothing has drawn since: draw the current
     // request's own, to wait out what is left of its own wait, or none.
     if (current.generation !== generation) {
-      if (current.left === undefined) {
-        current.left = Math.max(
-          0,
-          Constants.TIMING.WAITING_NOTICE_DELAY - (Date.now() - current.since),
-        );
-        this.requestUpdate();
-      }
+      if (current.left === undefined) this.requestUpdate();
       return;
     }
     this._waitingShown = true;
@@ -13861,6 +13855,11 @@ class CalendarCardPro extends LitElement {
     // wait rather than inheriting what is left of the other's. Hidden and shown are the one
     // template, so the live region revealed is the element that waited.
     const reveal = (event: AnimationEvent): void => this._revealWaiting(event, waiting.generation);
+    // Whenever its element is first drawn, it waits only what is left of the request's own wait.
+    waiting.left ??= Math.max(
+      0,
+      Constants.TIMING.WAITING_NOTICE_DELAY - (Date.now() - waiting.since),
+    );
     return html`${keyed(waiting.generation, Render.renderWaitingNotice(shown, reveal, waiting.left))}`;
   }
 

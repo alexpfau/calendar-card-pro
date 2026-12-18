@@ -1022,6 +1022,22 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben');
   });
 
+  it("waits only what is left of a request's wait when any draw shows its line late", async () => {
+    const { hass } = hassFor({ 'calendar.ben': { after: 10_000 } });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    void card.updateEvents('reload' as unknown as boolean);
+    await settleFor(card, 1500);
+    // Something else draws the card before the first load's cue fires.
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await card.updateComplete;
+
+    expect(waiting(card)).not.toBe(replaced);
+    expect(waiting(card)?.style.animationDelay).toBe('500ms');
+  });
+
   it('waits as long as the stylesheet delays the reveal', () => {
     const delay =
       /\.calendar-waiting\s*\{[^}]*animation:\s*calendar-card-waiting\s+1ms\s+(\d+)s;/.exec(
