@@ -358,10 +358,10 @@ describe('migrate()', () => {
     for (const glyph of ['🇺🇸', '👨‍👩‍👧‍👦']) {
       expect(upgrade(glyph), glyph).toMatchObject({ avatar: glyph, calendars: ['calendar.a'] });
     }
-    // home-assistant becomes the avatar and stays the label too: with no icon it drew nothing.
+    // home-assistant moves to the avatar alone, as every other icon does.
     expect(upgrade('home-assistant')).toMatchObject({
       avatar: 'home-assistant',
-      calendars: [{ entity: 'calendar.a', label: 'home-assistant', show_avatar: false }],
+      calendars: ['calendar.a'],
     });
     // A symbol and a run of emoji read as text: they stay the calendar's label.
     for (const text of ['€', '10€', '•', '→', '🎂🎉🎈🎁🎊🥳']) {
@@ -373,6 +373,30 @@ describe('migrate()', () => {
     const joined = upgrade('🎉Go');
     expect(joined.avatar).toBeUndefined();
     expect(joined.calendars).toEqual([{ entity: 'calendar.a', label: '🎉Go', show_avatar: false }]);
+  });
+
+  it('moves a home-assistant label to the avatar alone, from calendars, lists and a v7.2 look', () => {
+    const linked = (
+      migrate({
+        entities: [{ entity: 'calendar.ben', label: 'home-assistant' }],
+        todo_lists: [
+          { entity: 'todo.ben', link_calendar: 'calendar.ben', label: 'home-assistant' },
+        ],
+      }).config.profiles as Raw[]
+    )[0];
+    expect(linked).toMatchObject({ avatar: 'home-assistant' });
+    expect(linked.calendars).toEqual(['calendar.ben']);
+    // The list keeps the color it drew in, and neither a label nor show_avatar.
+    expect(linked.todo_lists).toEqual([{ entity: 'todo.ben', color: 'var(--purple-color)' }]);
+    const look = (
+      migrate({
+        identities: [{ id: 'ben', label: 'home-assistant' }],
+        entities: [{ entity: 'calendar.ben', belongs_to: 'ben' }],
+      }).config.profiles as Raw[]
+    )[0];
+    expect(look).toMatchObject({ id: 'ben' });
+    // The look drew an icon ahead of the titles, so nothing turns the avatar off or keeps a label.
+    expect(look.calendars).toEqual(['calendar.ben']);
   });
 
   it('never spreads a calendar’s emoji to its sibling', () => {

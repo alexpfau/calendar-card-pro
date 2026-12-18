@@ -2127,16 +2127,20 @@ describe('collapsing on a narrow card', () => {
       rows(card).map((row) => [
         row.dataset.view,
         row.textContent!.trim(),
-        row.getAttribute('aria-pressed'),
+        row.getAttribute('role'),
+        row.getAttribute('aria-selected'),
+        row.hasAttribute('aria-pressed'),
         row.hasAttribute('autofocus'),
         row.querySelector('.layout-menu-check') !== null,
       ]),
     ).toEqual([
-      ['list', 'List', 'true', true, true],
-      ['column', 'Columns', 'false', false, false],
-      ['grid', 'Grid', 'false', false, false],
-      ['month', 'Month', 'false', false, false],
+      ['list', 'List', 'option', 'true', false, true, true],
+      ['column', 'Columns', 'option', 'false', false, false, false],
+      ['grid', 'Grid', 'option', 'false', false, false, false],
+      ['month', 'Month', 'option', 'false', false, false, false],
     ]);
+    // It picks one value, so it reads as a list of options rather than a group of toggles.
+    expect(menu(card)!.querySelector('.layout-menu-list')!.getAttribute('role')).toBe('listbox');
   });
 
   it('switches to the view picked, closes, and shows that view on the button', async () => {

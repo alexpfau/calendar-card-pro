@@ -22,9 +22,9 @@
  *   another lacks. Each piece keeps the unit's look and lane. `private`, the title color and the
  *   text scale are a calendar's own now, so they split nothing; a linked list's scale becomes its
  *   own `text_scale`.
- * - **Labels.** A picture, a `person.*`, an icon or an emoji every source of a piece draws becomes
- *   the profile's avatar, and leaves the children's labels, so the avatar's circle draws where the
- *   label drew. Text never moves. Every child whose titles drew no avatar before gets
+ * - **Labels.** A picture, a `person.*`, an icon (`home-assistant` included) or an emoji every
+ *   source of a piece draws becomes the profile's avatar, and leaves the children's labels, so the
+ *   avatar's circle draws where the label drew. Text never moves. Every child whose titles drew no avatar before gets
  *   `show_avatar: false`, since a profile always has one.
  * - **Ids** come from the first source's object id (`calendar.demo_anna` → `demo_anna`), every id
  *   already on the card reserved first; v7.2 identities keep theirs. Names are written only for a
@@ -218,16 +218,6 @@ function avatarKind(part: string, type: unknown): 'picture' | 'glyph' | undefine
   if (ICON.test(part) || part === 'home-assistant') return 'glyph';
   return isGlyphLabel(part) && isOneEmoji(part) ? 'glyph' : undefined;
 }
-
-/**
- * Whether a label that became the avatar leaves the children's labels: all but `home-assistant`,
- * which with no icon in Home Assistant drew nothing, where an avatar draws initials, and the
- * upgrade cannot ask which. It stays each child's label beside the avatar, `show_avatar: false`.
- *
- * @param part - The label
- * @returns True where the avatar draws it alone
- */
-const avatarAlone = (part: unknown): boolean => part !== 'home-assistant';
 
 /** Calendar-entry keys a profile holds in the new shape. */
 const ENTRY_PROFILE_KEYS = ['lane', 'visibility', 'show_in_legend', 'hidden_by_default'];
@@ -920,8 +910,9 @@ function buildProfile(
     !first.list
       ? avatarKind((first.parts as string[])[0], first.label_type)
       : undefined;
-  // What the avatar draws alone leaves the children; anything else stays their label.
-  const childLabels = agreed === undefined || !avatarAlone((first!.parts as string[])[0]);
+  // What the avatar draws leaves the children, `home-assistant` included; anything else stays their
+  // label.
+  const childLabels = agreed === undefined;
   if (agreed !== undefined) {
     profile.avatar = (first.parts as string[])[0];
     const size = sized[0]?.label_image_size;
@@ -938,7 +929,7 @@ function buildProfile(
     const scalar = typeof label === 'string' ? avatarKind(label, flat.label_type) : undefined;
     // A picture, a person's, an icon or an emoji is the avatar alone; a tint written beside it,
     // inert there, stays as written on each child.
-    if (label === undefined || (scalar !== undefined && avatarAlone(label))) {
+    if (label === undefined || scalar !== undefined) {
       return text(flat.label_icon_color)
         ? { label_icon_color: text(flat.label_icon_color) }
         : undefined;
@@ -960,11 +951,7 @@ function buildProfile(
     const flat = each.flat!;
     const label = flat.label;
     if (label === undefined) return text(flat.person) !== undefined;
-    return (
-      typeof label === 'string' &&
-      avatarKind(label, flat.label_type) !== undefined &&
-      avatarAlone(label)
-    );
+    return typeof label === 'string' && avatarKind(label, flat.label_type) !== undefined;
   })();
 
   const carry = (
