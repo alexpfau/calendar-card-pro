@@ -32,6 +32,7 @@ import {
   html,
   nothing,
   render as renderInto,
+  unsafeCSS,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
@@ -174,7 +175,7 @@ import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
 import { resolveAvatar } from '../../rendering/avatar-shape';
-import { avatarStyles, initialsOf } from '../../todos/avatar';
+import { avatarRingStyles, avatarStyles, initialsOf } from '../../todos/avatar';
 import { linkedColor } from '../../todos/colors';
 import * as TodoConfig from '../../todos/config';
 import { loadIntlLocaleData } from '../../translations/intl-locale-data';
@@ -189,6 +190,12 @@ import { filterMatchOf } from '../../utils/word-match';
 
 /** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
 const PROFILE_AVATAR_STYLES = avatarStyles(css);
+
+/** The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42). */
+const PROFILE_RING_STYLES = avatarRingStyles(
+  css,
+  unsafeCSS(':is(.profile-list, .src-head, .people-page-face)'),
+);
 
 /** The settings Quick Setup's review lists Apply replacing before Show All. */
 const REVIEW_SHOWN = 5;
@@ -687,7 +694,7 @@ type Translate = (key: string, values?: Words) => string;
  */
 export class CalendarCardProEditor extends LitElement {
   static get styles() {
-    return [styles, PROFILE_AVATAR_STYLES];
+    return [styles, PROFILE_AVATAR_STYLES, PROFILE_RING_STYLES];
   }
 
   /** Whether the editor is narrower than `NARROW_WIDTH`, a phone's dialog: its `narrow` attribute. */
@@ -10220,7 +10227,7 @@ export class CalendarCardProEditor extends LitElement {
       this.hass ?? undefined,
       this._ctx.language,
     );
-    return ProfilesView.avatar(data, initialsOf(name, this._ctx.language));
+    return ProfilesView.avatar(data, initialsOf(name, this._ctx.language), color);
   }
 
   /**

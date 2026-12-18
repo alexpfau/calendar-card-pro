@@ -613,3 +613,76 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
     }
   `;
 }
+
+/**
+ * The ring a profile's color draws on its avatar wherever profiles are listed (DESIGN A42, backlog
+ * item 868): the editor's Profiles block, All Calendars & Lists and a profile's page, and the
+ * filter's menu. Only the card and the editor import it, so `todos.js` carries none of it.
+ *
+ * The color is shown once. An icon or an emoji sits on a disc filled in it already, so it takes
+ * only the edge; letters, the empty disc of `avatar: none` and a picture that failed sit on a disc
+ * that is no swatch, so the ring is drawn on the disc; a picture, which carries no color, is drawn
+ * smaller inside a gap, with the ring around it, so every avatar keeps one diameter. The edge is a
+ * 1px hairline of the color mixed toward the text color, which keeps a yellow or a white ring
+ * apart from a light surface and a black or a navy one from a dark surface; without color-mix()
+ * it is the divider, as the card's other mixes fall back to a neutral line.
+ *
+ * A surface sizes it through --ccp-ring (the ring's width, the edge included) and --ccp-ring-pad
+ * (a picture's inset).
+ *
+ * @param css - The css tag of the Lit adopting it
+ * @param scope - The avatars it rings: the selector of their ancestor, as Lit's unsafeCSS()
+ *   (a one-selector css template would be reformatted into a declaration)
+ * @returns The stylesheet
+ */
+export function avatarRingStyles(css: typeof cssTag, scope: CSSResult): CSSResult {
+  return css`
+    ${scope} .ccp-avatar {
+      --ccp-ring-edge: var(--divider-color);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      ${scope} .ccp-avatar {
+        --ccp-ring-edge: color-mix(in srgb, var(--ccp-avatar-color) 45%, var(--primary-text-color));
+      }
+    }
+
+    ${scope} .ccp-avatar::after {
+      box-shadow:
+        inset 0 0 0 1px var(--ccp-ring-edge),
+        inset 0 0 0 var(--ccp-ring, 3px) var(--ccp-avatar-color);
+    }
+
+    /* Only where the disc is filled in the color (avatarStyles), so a browser that tints it instead
+       keeps the ring. Its kinds weighed as no class, :where(), so the forced-colors edge below,
+       later and of the same weight, takes every avatar. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      ${scope} .ccp-avatar:where(.ccp-avatar-icon, .ccp-avatar-emoji)::after {
+        box-shadow: inset 0 0 0 1px var(--ccp-ring-edge);
+      }
+    }
+
+    ${scope} .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) {
+      padding: var(--ccp-ring-pad, 4px);
+      background: transparent;
+    }
+
+    ${scope} .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) .ccp-avatar-img {
+      border-radius: 50%;
+      box-shadow: 0 0 0 0.5px var(--ccp-ring-photo-edge, transparent);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      ${scope} .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) .ccp-avatar-img {
+        --ccp-ring-photo-edge: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
+      }
+    }
+
+    @media (forced-colors: active) {
+      ${scope} .ccp-avatar::after {
+        box-shadow: inset 0 0 0 1px CanvasText;
+      }
+    }
+  `;
+}

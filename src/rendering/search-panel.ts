@@ -23,9 +23,11 @@
  */
 
 import { mdiClose, mdiMagnify } from '@mdi/js';
-import { TemplateResult, css, html, nothing } from 'lit';
+import { type PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { drawAvatarRun } from './avatar';
+import { syncIdentityStyles } from './identity-styles';
 import { readViewport } from './pinch-zoom';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
@@ -278,6 +280,8 @@ export class SearchPanel extends Shell.PopoverShell {
   private _detach?: () => void;
   private _announceTimer?: ReturnType<typeof setTimeout>;
   private _found?: { term: string; version: number; results: Search.SearchResults };
+  /** Whether a result drawn last carries an avatar, which takes the profiles' stylesheet on. */
+  private _drawsPeople = false;
 
   protected readonly _logName = 'Search';
 
@@ -289,6 +293,19 @@ export class SearchPanel extends Shell.PopoverShell {
 
   protected get _feedback(): PointerFeedback {
     return this._params?.feedback ?? FULL_FEEDBACK;
+  }
+
+  protected updated(changed: PropertyValues): void {
+    // Before the shell draws every sheet with the card's answers to the pointer, so the profiles'
+    // sheet is drawn with them too. A search that finds nobody's results adopts nothing.
+    if (this.shadowRoot) {
+      syncIdentityStyles(
+        this.shadowRoot,
+        this._drawsPeople,
+        this._drawsPeople && this._params?.dark === true,
+      );
+    }
+    super.updated(changed);
   }
 
   protected _clear(): void {
@@ -581,6 +598,7 @@ export class SearchPanel extends Shell.PopoverShell {
     const rows = this._drawnRows();
     const active = rows.findIndex((row) => row.id === this._active);
     const term = this._term.trim();
+    this._drawsPeople = rows.some((row) => row.people !== undefined);
 
     return html`
       <dialog
@@ -727,9 +745,7 @@ export class SearchPanel extends Shell.PopoverShell {
   private _renderHit(hit: Search.SearchHit, index: number, active: boolean): TemplateResult {
     const row = hit.row;
     if (row.todo) return this._renderTodo(hit, row.todo, index, active);
-    const name = [row.title, row.dayText, row.timeText, row.calendar]
-      .filter((part) => part.trim() !== '')
-      .join(', ');
+    const name = withPeople([row.title, row.dayText, row.timeText, row.calendar], row.people);
     return html`<div
       class="cell group result"
       id="search-option-${index}"
@@ -742,7 +758,7 @@ export class SearchPanel extends Shell.PopoverShell {
       <span class="bar"></span>
       <span class="lines">
         <span class="result-title"
-          >${
+          >${people(row)}${
             row.privateTitle
               ? html`${PrivateLock.renderInlineLock()}${marked(row.title, hit.title)}`
               : marked(row.title, hit.title)
@@ -777,9 +793,7 @@ export class SearchPanel extends Shell.PopoverShell {
     active: boolean,
   ): TemplateResult {
     const row = hit.row;
-    const name = [row.title, todo.word, row.dayText, row.calendar]
-      .filter((part) => part.trim() !== '')
-      .join(', ');
+    const name = withPeople([row.title, todo.word, row.dayText, row.calendar], row.people);
     return html`<div
       class="cell group result todo${todo.done ? ' done' : ''}${todo.overdue ? ' overdue' : ''}"
       id="search-option-${index}"
@@ -791,7 +805,7 @@ export class SearchPanel extends Shell.PopoverShell {
     >
       <span class="bar"></span>
       <span class="lines">
-        <span class="result-title">${marked(row.title, hit.title)}</span>
+        <span class="result-title">${people(row)}${marked(row.title, hit.title)}</span>
         <span class="result-detail"
           >${row.dayText ? html`<span class="due">${isolateClockReadings(row.dayText)}</span> · ` : nothing}${row.location}</span
         >
@@ -1116,6 +1130,9 @@ export class SearchPanel extends Shell.PopoverShell {
     }
     .result-title {
       font-weight: 500;
+      /* Who a result is for, ahead of its title (A43), at the size a to-do's faces take in a
+         list (A24), which keeps two letters. */
+      --ccp-avatar-size: 17px;
     }
     .private-lock {
       width: 1em;
@@ -1174,6 +1191,33 @@ export class SearchPanel extends Shell.PopoverShell {
       color: var(--danger);
     }
   `;
+}
+
+/**
+ * Who a result is for, ahead of its title as its row draws them (A43): one avatar, or several
+ * overlapping, as a merged event's or a shared to-do's row stacks them.
+ *
+ * @param row - The result
+ * @returns The avatar or the stack, or nothing
+ */
+function people(row: Search.SearchRow): TemplateResult | typeof nothing {
+  return row.people?.length ? drawAvatarRun(row.people, { className: 'row-avatar' }) : nothing;
+}
+
+/**
+ * A result's accessible name: its parts that have words, then each person it is for whom they do
+ * not already name, as its avatars would be read beside its title.
+ *
+ * @param parts - Its title, day, time and calendar, as the result names them
+ * @param people - Who it is for
+ * @returns The name
+ */
+function withPeople(parts: string[], people: Search.SearchRow['people']): string {
+  const named = parts.filter((part) => part.trim() !== '');
+  for (const person of people ?? []) {
+    if (person.name !== '' && !named.includes(person.name)) named.push(person.name);
+  }
+  return named.join(', ');
 }
 
 /**

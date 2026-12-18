@@ -180,6 +180,9 @@ profiles:
   given to nobody; see [Assigning To-dos](#assigning-to-dos).
 - **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
   avatars, overlapping as a to-do's assignees do: up to three, then "+N".
+- **Search results** show the same avatars before their titles: an event's profiles, and a
+  to-do's assignees or, while nobody is assigned, its list's avatar. See
+  [Searching the Card](/features/header-toolbar#searching-the-card).
 
 ## 🛤️ One Lane per Profile
 

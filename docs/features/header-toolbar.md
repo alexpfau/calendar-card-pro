@@ -363,7 +363,8 @@ while the editor is open, else as a menu.
   holds, and the chips follow the order the profiles are written in.
 - **A profile with two or more calendars and lists opens in the menu**, by the chevron beside it,
   to each of them, as the editor's **All Calendars & Lists** lists them, each led by a calendar's
-  or a list's icon. Each one there hides on its own. While part of a profile is hidden its avatar
+  or a list's icon. Each one there hides on its own. A profile's avatar in the menu wears a ring
+  in its color, as in the editor, and every name is in the text color. While part of a profile is hidden its avatar
   fades, on its chip and in the menu, and its check becomes a dash; a press on the profile's own
   row or its chip shows all of it again.
 - **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown
@@ -823,6 +824,10 @@ toolbar:
   to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
   event picked there returns the card to its layout first. See
   [Searching To-dos](/features/todos#searching-to-dos).
+- **Each result shows who it is for,** as its row does: an event's
+  [profile avatar](/features/people#avatars-before-a-title) before its title, overlapping with the others
+  where `filter_duplicates` merged it from several profiles' calendars, and a to-do's assignees, or
+  its list's avatar while nobody is assigned.
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,
   and a calendar hidden with the [calendar filter](#showing-hiding-calendars) stays hidden.

@@ -674,7 +674,8 @@ profiles:
 
 In the To-dos view, **My Lists** draws such a profile as one row with its avatar, name and counts,
 its lists under it and a fold control beside it; folded, it still names the list you are on. The
-row opens the profile's overview, a board of its lists, whose **+** asks which list. A list of the
+row opens the profile's overview, a board of its lists, whose **+** asks which list. Its counts
+stand at the end of the overview's header, as on every page of the view, never beside the title. A list of the
 group opens under the title **Anna · Chores**, Anna's avatar before her name and the broom before
 the list's. What is folded is kept while the card is open, not on the device.
 
@@ -1582,7 +1583,8 @@ toolbar:
 - **Open to-dos with a due date** are listed among the upcoming events by when they are due, the
   overdue ones first with their due in red. Undated ones follow under **No date**, in each list's
   order, and checked ones come last under **Completed**, dimmed.
-  Each shows its list's name and a ring in its color.
+  Each shows its list's name and a ring in its color, and before its title its assignees' faces,
+  or its list's avatar while nobody is assigned, as on a calendar day.
 - A list the [filter](#hiding-lists-with-the-filter) hides is not searched. **In the To-dos view**
   the magnifier finds what it finds in a layout, events and to-dos alike. Picking an event there
   returns the card to the layout last shown, or the one it starts on, at that event's day, with

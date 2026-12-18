@@ -271,6 +271,7 @@ afterEach(() => {
 async function mount(
   config: Record<string, unknown>,
   workItems = [pushed('w1', 'Slides'), pushed('w2', 'Report', { due: '2026-11-21' })],
+  errandsLoad = true,
 ): Promise<Card> {
   const fake = fakeTodoHass({ lists: LISTS });
   const hass = {
@@ -302,7 +303,9 @@ async function mount(
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
   fake.push(WORK, workItems);
-  fake.push(ERRANDS, [pushed('e1', 'Stamps'), pushed('e2', 'Pharmacy', { due: '2026-11-19' })]);
+  if (errandsLoad) {
+    fake.push(ERRANDS, [pushed('e1', 'Stamps'), pushed('e2', 'Pharmacy', { due: '2026-11-19' })]);
+  }
   fake.push(BEN, [pushed('b1', 'Bike', { due: '2026-11-20' })]);
   await settle([card]);
   return card;
@@ -621,6 +624,45 @@ describe('the To-dos view with several lists under one profile', () => {
     await openList(empty, WORK);
     expect(text($(empty, '.todo-pane-title > .todo-counts'))).toBe('0');
     expect(text($(empty, '#todo-pane-title .todo-visually-hidden'))).toBe(', 0 to-dos');
+  });
+
+  it("puts a profile's counts, and every other page's, at the title row's end, none beside the title (DESIGN A44)", async () => {
+    const card = await mount({ ...FAMILY, view: 'todos' });
+    $(card, '.todo-rail-group-row[data-at="profile:anna"]')!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([card]);
+    const heading = $(card, '#todo-pane-title')!;
+    expect(text(heading.querySelector('.todo-pane-name'))).toBe('Anna');
+    expect(heading.querySelector('.todo-count')).toBeNull();
+    const counts = $(card, '.todo-pane-title > .todo-counts')!;
+    expect(counts.getAttribute('aria-hidden')).toBe('true');
+    // The same counts her rail row draws, said in words in the heading.
+    const rail = $(card, '.todo-rail-group-row[data-at="profile:anna"] .todo-counts')!;
+    expect(text(counts)).toBe(text(rail));
+    expect(text(heading.querySelector('.todo-visually-hidden'))).toMatch(/^, \d+ to-dos?/);
+    card.remove();
+    // A list still loading leaves her total open, "2+" at the end and "2 to-dos+" in words.
+    const loading = await mount({ ...FAMILY, view: 'todos' }, undefined, false);
+    $(loading, '.todo-rail-group-row[data-at="profile:anna"]')!.click();
+    await settle([loading]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([loading]);
+    expect(text($(loading, '.todo-pane-title > .todo-counts'))).toBe('2+');
+    expect(text($(loading, '#todo-pane-title .todo-visually-hidden'))).toBe(', 2 to-dos+');
+    loading.remove();
+    // Today, Scheduled and All say their totals at the end too, as their tiles do.
+    const tiles = await mount({ ...FAMILY, view: 'todos' });
+    for (const at of ['today', 'scheduled', 'all']) {
+      $(tiles, `.todo-tile[data-at="${at}"]`)!.click();
+      await settle([tiles]);
+      await vi.advanceTimersByTimeAsync(400);
+      await settle([tiles]);
+      expect($(tiles, '#todo-pane-title .todo-count'), at).toBeNull();
+      expect(text($(tiles, '.todo-pane-title > .todo-counts')), at).toBe(
+        text($(tiles, `.todo-tile[data-at="${at}"] .todo-tile-count`)),
+      );
+    }
   });
 
   it("clamps notes on Anna's profile overview board to two lines, as All does", async () => {
