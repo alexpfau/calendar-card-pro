@@ -7779,8 +7779,7 @@ export const cardStyles = css`
       var(--calendar-card-lane-room, 100%) - var(--calendar-card-lane-date-end, 0px) - max(
           var(--calendar-card-lane-gap),
           var(--calendar-card-lane-notice-fade, 0px)
-        ) -
-        48px
+        ) - var(--calendar-card-lane-fade, 48px)
     );
   }
 
