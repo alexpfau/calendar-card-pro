@@ -653,10 +653,14 @@ export function avatarRingStyles(css: typeof cssTag, scope: CSSResult): CSSResul
         inset 0 0 0 var(--ccp-ring, 3px) var(--ccp-avatar-color);
     }
 
-    /* Its kinds weighed as no class, :where(), so the forced-colors edge below, later and of the
-       same weight, takes every avatar. */
-    ${scope} .ccp-avatar:where(.ccp-avatar-icon, .ccp-avatar-emoji)::after {
-      box-shadow: inset 0 0 0 1px var(--ccp-ring-edge);
+    /* Only where the disc is filled in the color (avatarStyles), so a browser that tints it instead
+       keeps the ring. Its kinds weighed as no class, :where(), so the forced-colors edge below,
+       later and of the same weight, takes every avatar. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      ${scope} .ccp-avatar:where(.ccp-avatar-icon, .ccp-avatar-emoji)::after {
+        box-shadow: inset 0 0 0 1px var(--ccp-ring-edge);
+      }
     }
 
     ${scope} .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) {

@@ -40,7 +40,7 @@ export function avatar(
 ): TemplateResult {
   if (data === undefined) {
     return html`<span
-      class="ccp-avatar ccp-avatar-neutral ccp-avatar-none"
+      class="ccp-avatar ccp-avatar-neutral ccp-avatar-none profile-avatar"
       style=${color === undefined ? nothing : `--ccp-avatar-color: ${color}`}
       aria-hidden="true"
     ></span>`;

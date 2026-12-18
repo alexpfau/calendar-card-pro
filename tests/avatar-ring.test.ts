@@ -26,9 +26,14 @@ describe('the ring rule', () => {
 
   it('rings every avatar, and gives an icon or an emoji the edge alone', () => {
     expect(sheet).toContain(`.here .ccp-avatar::after { ${RING} }`);
-    expect(sheet).toContain(
-      `.here .ccp-avatar:where(.ccp-avatar-icon, .ccp-avatar-emoji)::after { ${EDGE} }`,
+    // Only where the disc is filled in the color, behind the same test as the fill: a browser that
+    // tints the disc instead keeps the ring.
+    const filled = sheet.indexOf(
+      '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px)) { .here .ccp-avatar:where(.ccp-avatar-icon, .ccp-avatar-emoji)::after',
     );
+    expect(filled).toBeGreaterThan(-1);
+    expect(sheet.split(EDGE)).toHaveLength(2);
+    expect(sheet.indexOf(EDGE)).toBeGreaterThan(filled);
     // A picture is drawn inside a gap, so the ring keeps one diameter for every kind.
     expect(sheet).toContain(
       '.here .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) { padding: var(--ccp-ring-pad, 4px); background: transparent; }',
@@ -114,6 +119,8 @@ describe('where the ring is drawn', () => {
     // The empty disc stays neutral, and carries the color its ring is drawn in.
     expect(disc('club').classList.contains('ccp-avatar-none')).toBe(true);
     expect(disc('club').classList.contains('ccp-avatar-neutral')).toBe(true);
+    // Sized as every profile's avatar, so the column keeps one diameter.
+    expect(disc('club').classList.contains('profile-avatar')).toBe(true);
     expect(disc('club').style.getPropertyValue('--ccp-avatar-color')).toBe('#0d1b3e');
     expect(disc('anna').style.getPropertyValue('--ccp-avatar-color')).toBe('#ffeb3b');
   });

@@ -3252,9 +3252,9 @@ export default css`
     border-radius: var(--ha-card-border-radius, 12px);
   }
 
-  /* A head is ruled above and below; one after a row covers that row's inset hairline. */
+  /* A head is ruled above and below, full width; the row before it draws no hairline of its own,
+     which would show through the head's translucent tint and rule. */
   .src-head {
-    position: relative;
     margin: 0;
     border-top: 1px solid var(--divider-color);
     border-bottom: 1px solid var(--divider-color);
@@ -3272,16 +3272,6 @@ export default css`
     border-top: none;
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
-  }
-
-  .src-head:not(:first-child) {
-    z-index: 1;
-    margin-top: -1px;
-  }
-
-  /* A row a pointer lifts passes over the heads, which sit a layer up. */
-  .src-list.dragging > .lifted {
-    z-index: 2;
   }
 
   .src-head-button {
@@ -3358,15 +3348,19 @@ export default css`
     gap: 0;
   }
 
+  /* A border rather than a fill, so forced colors keep it. */
   .src-list > .cal-group::after {
     content: '';
     position: absolute;
     inset-block-end: 0;
     inset-inline: 56px 16px;
-    height: 1px;
-    background: var(--divider-color);
+    border-bottom: 1px solid var(--divider-color);
     opacity: 0.65;
     pointer-events: none;
+  }
+
+  .src-list > .cal-group:has(+ .src-head)::after {
+    display: none;
   }
 
   .src-list > :last-child {
@@ -3375,6 +3369,12 @@ export default css`
 
   .src-list > :last-child::after {
     display: none;
+  }
+
+  /* The last row's hover and press fill keep to the frame's rounded corners. */
+  .src-list > .cal-group:last-child > .cal-row:last-child {
+    border-end-start-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+    border-end-end-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
   }
 
   .src-list .cal-row,
@@ -3452,11 +3452,11 @@ export default css`
     margin: 0 8px 8px;
   }
 
+  /* No rule under it: a head or the frame's edge always follows. */
   .src-empty {
     margin: 0;
     padding: 12px 16px;
     padding-inline-start: 48px;
-    border-bottom: 1px solid var(--divider-color);
     color: var(--secondary-text-color);
     font-size: 13px;
   }
