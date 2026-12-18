@@ -14,8 +14,9 @@
 
 import { deepActive } from './checkoff';
 import { type DragSource, type Drop, attachDrag, targetList } from './drag';
+import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
-import { type MoveDraft, matchesPayload, moveOffer, moveText, repeats } from './move';
+import { type MovePayload, matchesPayload, moveOffer, moveText, repeats } from './move';
 import type { Operation } from './ops';
 import { reasonText } from './popover';
 import {
@@ -25,7 +26,7 @@ import {
   canReorder,
   grabOrder,
   inOrder,
-  lossless,
+  losslessPayload,
   moveGrab,
   previousFor,
 } from './reorder';
@@ -90,7 +91,7 @@ export interface Landing {
 
 /** A landing under way: what its copy carries, and the uids its list held at the drop. */
 interface LiveLanding extends Landing {
-  readonly draft: MoveDraft;
+  readonly payload: MovePayload;
   readonly before: ReadonlySet<string>;
   /**
    * The copy an earlier move of the row left in that list, its delete refused or unconfirmed,
@@ -280,7 +281,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
         (row) =>
           !!row.item.uid &&
           !landing.before.has(row.item.uid) &&
-          matchesPayload(row.item, landing.draft),
+          matchesPayload(row.item, landing.payload),
       );
 
   const project = (model: Model): Model => {
@@ -307,7 +308,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
               ...landing.row,
               key: landing.key,
               listId: list.id,
-              item: { ...landing.row.item, providerIndex: last + 1 },
+              item: { ...landing.row.item, due: landing.payload.due, providerIndex: last + 1 },
+              due: dueState(landing.payload.due, !landing.row.done, model.now),
               intent: undefined,
               checkable: landing.row.checkable && list.can.check,
               moving: true,
@@ -509,7 +511,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     const target =
       offer.kind === 'move' ? offer.targets.find((each) => each.id === targetId) : undefined;
     if (!uid || !source || !target) return;
-    if (!lossless(row, target) || repeats(host.hass(), row.listId)) {
+    const payload = losslessPayload(row, target);
+    if (!payload || repeats(host.hass(), row.listId)) {
       options.openDetails(row, anchor, target.id);
       return;
     }
@@ -518,7 +521,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     // keeps notes; to one that does not, `lossless` has already sent it to its details, which say so.
     const { summary, due } = row.item;
     const description = notesToSend(row.item.description, {}, target.keeps.notes);
-    const draft: MoveDraft = { summary, due, description };
+    const draft = { summary, due, description };
     // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
     // by the list exactly once, as it was sent.
     const ops = session.consumer.ops;
@@ -529,7 +532,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       !ops?.list(target.id)?.behind &&
       there.length === 1 &&
       there[0].item.identity &&
-      matchesPayload(there[0].item, draft)
+      matchesPayload(there[0].item, payload)
         ? there[0].key
         : undefined;
     // Drawn in its new list from the drop, not once the move has run (backlog item 606). Each drop's
@@ -539,7 +542,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       row,
       target: target.id,
       key: `moving\n${target.id}\n${uid}\n${drops}`,
-      draft,
+      payload,
       before: new Set(target.rows.flatMap((each) => (each.item.uid ? [each.item.uid] : []))),
       kept,
     };

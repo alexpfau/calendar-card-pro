@@ -279,7 +279,15 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(327_000);
+    expect(saved).toBeLessThan(332_000);
+    // Merging v7.1's notes on the day's wash (backlog items 842 and 854) into v7.2 with the popover
+    // menu, avatar, All view and inline pill work moves it to 332,000: the combined reading went to
+    // 331,658, taken with stripComments after the merge.
+    // On v7.1, the notes on the day's wash as a layer fitted to the lines around the day, on why a
+    // header's layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip
+    // keeping a translucent ground single and its ground in forced colors, and on browsers without
+    // :has(), moved it to 331,000 (backlog items 842 and 854). The reading went to 330,258, taken
+    // with stripComments after the last comment was written.
     // Merging v7.1's list accents and List lanes' countdown notes (backlog items 838 to 841) into
     // v7.2 with the popover menu, avatar, All view, editor and inline pill work leaves it at
     // 327,000: the combined reading went to 326,136, taken with stripComments after the merge.

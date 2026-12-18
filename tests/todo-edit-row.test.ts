@@ -284,6 +284,36 @@ describe('a press on an open to-do in the To-dos view', () => {
 });
 
 describe('leaving the open row', () => {
+  it.each([
+    ['rename alone', '', { rename: 'Check the porch again' }],
+    ['change the date', 'Today', { due_date: '2026-11-20' }],
+    ['clear the date', 'No date', { due_date: null }],
+  ])('opens an end-of-day due without a time and can %s', async (_case, choice, change) => {
+    const at = home();
+    const card = await onTodos(at);
+    at.fake.push(CHORES, [pushed('s1', 'Check the porch', { due: '2026-11-21T23:59:59Z' })]);
+    await settle([card]);
+    await tap(card, row(card, CHORES, 's1')!.querySelector('.todo-title')!);
+    // No time: the pill is its icon alone, named by what it offers (backlog item 847).
+    const time = $(card, '.todo-edit-row .todo-picker[data-picker="time"]');
+    expect([
+      time?.classList.contains('todo-picker-bare'),
+      time?.getAttribute('aria-label'),
+    ]).toEqual([true, 'Add Time']);
+
+    if (choice) {
+      $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!.click();
+      await settle([card]);
+      const option = $$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row').find(
+        (each) => text(each.querySelector('.layout-menu-label')) === choice,
+      )!;
+      await tap(card, option);
+    } else await type(card, title(card), 'Check the porch again');
+
+    await key(card, title(card), 'Enter');
+    expect(updates(at)).toEqual([{ item: 's1', ...change }]);
+  });
+
   it('saves only what changed, once, on Return in the title, focus back on the row', async () => {
     const at = home();
     const card = await onTodos(at);
