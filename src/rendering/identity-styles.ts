@@ -69,30 +69,77 @@ export const identityStyles: CSSResult = css`
     --ccp-avatar-size: 1.16em;
   }
 
+  /* The avatars of an event several profiles' calendars hold (rendering/avatar.ts › drawAvatarRun,
+     A32), overlapping as a to-do's assignees do in the same place (todos/people.ts › slotAvatar):
+     each the size one draws there, nothing drawn between them, the gap after the last as after
+     one; "+N" is a neutral avatar of the same size. */
+  .ccp-avatar-stack {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-inline-end: 4px;
+    vertical-align: middle;
+    text-indent: 0;
+    isolation: isolate;
+  }
+
+  .month-line .ccp-avatar-stack,
+  .grid-event .ccp-avatar-stack,
+  .grid-banner .ccp-avatar-stack {
+    margin-inline-end: 3px;
+  }
+
+  .ccp-avatar-stack > .ccp-avatar.row-avatar {
+    margin-inline-end: 0;
+  }
+
+  .ccp-avatar-stack > .ccp-avatar.row-avatar:not(:last-child) {
+    margin-inline-end: calc(var(--ccp-avatar-diameter) * -0.23);
+  }
+
   /* A Month line or bar too narrow for six characters of its title gives way: its tags first, then its
-     avatar (utils/month-line-fit.ts). */
+     avatars, a to-do's faces among them, and its icon and picture labels (utils/month-line-fit.ts,
+     A24). */
   [data-gives-way][data-given] .label-tag,
   [data-gives-way][data-given='all'] .row-avatar,
-  [data-gives-way][data-given='all'] .todo-slot-more {
+  [data-gives-way][data-given='all'] .ccp-avatar-stack,
+  [data-gives-way][data-given='all'] .todo-slot-stack,
+  [data-gives-way][data-given='all'] .label-icon,
+  [data-gives-way][data-given='all'] .label-image {
     display: none;
   }
 
   /* A wrapped title hangs after an avatar, as it does after an icon label: weighed as one class,
      so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
      own indent and a scrolling title's below still win. */
-  .summary:where(:has(> .ccp-avatar.row-avatar)) {
-    text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) + 4px));
+  .summary:where(:has(> .ccp-avatar.row-avatar, > .ccp-avatar-stack)) {
+    text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) * var(--ccp-avatar-span, 1) + 4px));
     padding-inline-start: calc(
-      var(--ccp-avatar-size, 1em) + 4px + var(--calendar-card-summary-inline-room, 0px)
+      var(--ccp-avatar-size, 1em) * var(--ccp-avatar-span, 1) + 4px +
+        var(--calendar-card-summary-inline-room, 0px)
     );
   }
 
-  .summary.summary-scroll:where(:has(> .ccp-avatar.row-avatar)) {
+  /* Several overlapping are as wide as one plus 0.77 of one for each after it, which the hanging
+     indent above takes in. */
+  .summary:has(> .ccp-avatar-stack[data-count='2']) {
+    --ccp-avatar-span: 1.77;
+  }
+
+  .summary:has(> .ccp-avatar-stack[data-count='3']) {
+    --ccp-avatar-span: 2.54;
+  }
+
+  .summary:has(> .ccp-avatar-stack[data-count='4']) {
+    --ccp-avatar-span: 3.31;
+  }
+
+  .summary.summary-scroll:where(:has(> .ccp-avatar.row-avatar, > .ccp-avatar-stack)) {
     text-indent: 0;
     padding-inline-start: var(--calendar-card-summary-inline-room, 0px);
   }
 
-  .summary:where(:has(> .ccp-avatar.row-avatar)) > .event-title {
+  .summary:where(:has(> .ccp-avatar.row-avatar, > .ccp-avatar-stack)) > .event-title {
     vertical-align: middle;
   }
 

@@ -510,9 +510,13 @@ function avatarOf(
   for (const entry of entries) {
     const owner = entry?._ownerId;
     if (owner !== undefined && seen.has(owner)) continue;
-    if (owner !== undefined) seen.add(owner);
     const avatar = entryAvatar(entry, config, hass, language);
-    if (avatar !== undefined) drawn.push(avatar);
+    // A profile is drawn once, by its first calendar here that draws its avatar: one that sets
+    // `show_avatar: false` leaves the profile to its next calendar.
+    if (avatar !== undefined) {
+      drawn.push(avatar);
+      if (owner !== undefined) seen.add(owner);
+    }
     if (event._mergedFrom === undefined || event._mergedFrom.length < 2) break;
   }
   const [first, ...more] = drawn;
