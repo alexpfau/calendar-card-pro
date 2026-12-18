@@ -2950,10 +2950,11 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'min-block-size: 44px',
       'border-radius: 10px',
     ]);
-    // The text in its own column, even where a narrow row hides the check cell.
+    // The text in its own column, even where a narrow row hides the check cell, as tall as the
+    // row's own minimum: a percentage put a one-line row's title 10px high in WebKit.
     expect(of('.todo-row > .todo-body').filter((decl) => !decl.startsWith('transition'))).toEqual([
       'grid-column: 2',
-      'min-block-size: 100%',
+      'min-block-size: inherit',
     ]);
     // The dot lies over the ring, so the ring holds nothing to take a baseline from.
     expect(of('.todo-ring::before').slice(0, 4)).toEqual([

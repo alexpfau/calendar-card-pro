@@ -1286,10 +1286,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       border-radius: 10px;
     }
 
+    /* The row's own minimum, a length, rather than 100% of it: WebKit placed a body whose height
+       was a percentage of its grid area on the row's baseline before resolving that height, so a
+       one-line row's centered title sat 10px above the row's middle and out of its top edge. */
     .todo-row > .todo-body,
     .todo-row > .todo-text {
       grid-column: 2;
-      min-block-size: 100%;
+      min-block-size: inherit;
     }
 
     .todo-row > .todo-text {
@@ -2128,7 +2131,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* Whom the row holds, before its (i), as a closed row draws them at its end (backlog item
-       847): centered on the title's first line, in a column that takes no room while empty. */
+       847): centered on the title's first line, in a column that takes no room while empty, the
+       same gap before the (i) as a closed row's, so the faces stay put when a row opens. */
     .todo-add-row > .todo-faces-hold {
       grid-column: 3;
       grid-row: 1;
@@ -2136,7 +2140,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       display: inline-flex;
       align-items: center;
       block-size: 44px;
-      margin-inline-start: 4px;
+      margin-inline: 4px 8px;
+    }
+
+    /* A tile's rows draw their faces against the (i), as its open add row does. */
+    .todo-board-card .todo-add-row > .todo-faces-hold {
+      margin-inline-end: 0;
     }
 
     /* The title and the notes wrap and grow with their words, then scroll; nothing to drag, and
