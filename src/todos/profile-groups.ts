@@ -178,9 +178,15 @@ export function sourceOf(
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
   const label = named ? nothing : session.label(list);
+  // A name longer than four characters keeps about four where the title's line runs short; a
+  // shorter one keeps all of it (DESIGN A26).
   const name =
     label === nothing
-      ? html`<bdi class="todo-source-name" dir="auto">${list.name}</bdi>`
+      ? html`<bdi
+          class=${[...list.name].length > 4 ? 'todo-source-name todo-source-keep' : 'todo-source-name'}
+          dir="auto"
+          >${list.name}</bdi
+        >`
       : html`<span class="todo-visually-hidden">${list.name}</span>`;
   const own = named && !lead ? session.label(list) : nothing;
   return html`<span class="todo-source" style=${`--calendar-card-todo-ring:${list.color}`}
