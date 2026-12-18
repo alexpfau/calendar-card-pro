@@ -2928,6 +2928,35 @@ export function createView(
             .filter(Boolean)
             .join(', ')
         : '';
+      // Every page's counts stand at its title row's end, as its rail row draws them: a list's and a
+      // profile's overdue badge and total, a tile's total (DESIGN A30, A44). Never beside the title,
+      // which says them in words instead.
+      const totals = overview ? profileTotals(overview.lists) : undefined;
+      const ends = list
+        ? counted
+          ? { overdue: listOverdue, total: String(list.openCount) }
+          : undefined
+        : totals
+          ? {
+              overdue: totals.overdue,
+              total: totals.partial ? `${totals.count}+` : String(totals.count),
+            }
+          : count !== undefined
+            ? { overdue: 0, total: String(count) }
+            : undefined;
+      const said = list
+        ? listSaid
+        : totals
+          ? [
+              // "12 to-dos+" while a list is still loading or failed, as the sidebar's header says it.
+              `${countText(s.todoCount, host.language(), totals.count)}${totals.partial ? '+' : ''}`,
+              totals.overdue ? countText(s.overdueCount, host.language(), totals.overdue) : '',
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : count !== undefined
+            ? countText(s.todoCount, host.language(), count)
+            : '';
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const titled = (host.config().title ?? '').trim().toLocaleLowerCase();
@@ -2989,19 +3018,9 @@ export function createView(
                     >`
                 : html`<span class="todo-pane-name" dir="auto">${name}</span>`
       }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${
-        // A list's counts stand at the row's end, before Sort by, as the sidebar's rows draw them
-        // (DESIGN A30); the heading says them in words.
-        list
-          ? listSaid
-            ? html`<span class="todo-visually-hidden"
-                >${session.inDirection(`, ${listSaid}`)}</span
-              >`
-            : nothing
-          : count !== undefined
-            ? html`<span class="todo-count"
-                >${overview && profileTotals(overview.lists).partial ? `${count}+` : count}</span
-              >`
-            : nothing
+        said
+          ? html`<span class="todo-visually-hidden">${session.inDirection(`, ${said}`)}</span>`
+          : nothing
       }`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
@@ -3078,7 +3097,7 @@ export function createView(
                       style=${list ? `--calendar-card-todo-ring:${list.color}` : nothing}
                       aria-haspopup="dialog"
                       aria-expanded="false"
-                      aria-label=${session.inDirection(`${name}${list ? (listSaid ? `, ${listSaid}` : '') : count !== undefined ? `, ${count}` : ''}`)}
+                      aria-label=${session.inDirection(`${name}${said ? `, ${said}` : ''}`)}
                       @click=${(ev: MouseEvent) => {
                         const dialog = (ev.currentTarget as HTMLElement)
                           .closest('.todo-pane-title')
@@ -3109,11 +3128,11 @@ export function createView(
                   </dialog>`
             }
             ${
-              counted
+              ends
                 ? html`<span class="todo-counts" aria-hidden="true"
-                    >${listOverdue ? html`<span class="todo-badge">⊙ ${listOverdue}</span><span class="todo-count-sep">·</span>` : nothing}<span
+                    >${ends.overdue ? html`<span class="todo-badge">⊙ ${ends.overdue}</span><span class="todo-count-sep">·</span>` : nothing}<span
                       class="todo-count"
-                      >${list!.openCount}</span
+                      >${ends.total}</span
                     ></span
                   >`
                 : nothing

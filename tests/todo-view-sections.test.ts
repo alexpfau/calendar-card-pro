@@ -358,6 +358,11 @@ describe('Completed by date', () => {
       px(value('.todo-group-heading', 'font-size')),
     );
     expect(value('.todo-day-heading', 'font-size')).toBe('13px');
+    // In the text's own color, where a day's heading keeps the quieter gray (DESIGN A44).
+    expect(value('.todo-done-group > .todo-group-heading', 'color')).toBe(
+      'var(--primary-text-color)',
+    );
+    expect(value('.todo-day-heading', 'color')).toBe('var(--secondary-text-color)');
     // Its first day sits right under it, as Reminders' does.
     expect(
       value(

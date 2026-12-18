@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 73860 d46ed9622abd7b15
+      #adopted 73882 4d15aa3aec8d7ae2
       #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
