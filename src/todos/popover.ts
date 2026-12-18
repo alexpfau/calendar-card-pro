@@ -2092,6 +2092,8 @@ export function addSession(
       const kept: string[] = [];
       if (list && notes.trim() && !list.keeps.notes)
         kept.push(fill(strings.descriptionNotKept, { list: list.name }));
+      if (list && (assignees.length > 0 || priority !== undefined) && !list.keeps.notes)
+        kept.push(fill(strings.lineNotKept, { list: list.name }));
       if (list && due.on && dueSet && !list.keeps.date)
         kept.push(fill(strings.dateNotKept, { list: list.name }));
       else if (list && due.on && due.timeOn && list.keeps.date && !list.keeps.time) {
