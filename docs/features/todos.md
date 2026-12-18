@@ -1615,19 +1615,21 @@ toolbar:
   legend: chips
 ```
 
-- A profile of lists alone comes after the profiles with calendars, in the menu under a heading of
-  its own, **To-do lists**. As a chip without an avatar, it carries a small ring that tells it from
-  a calendar's. One that holds a single list is drawn as that list, by the list's name.
+- Every profile, those of lists alone included, takes its place in the order written, on the chips
+  and in the menu under its one heading, **Profiles**. As a chip without an avatar, a profile of
+  lists alone carries a small ring that tells it from a calendar's. One that holds a single list
+  is that list's switch. **Not assigned**, on a card that assigns to-dos, stands on its own after
+  the profiles.
 - **A profile with calendars and lists** has one chip. A press hides the profile, its events and
   its to-dos, and another shows them all again; one partly shown is shown in full. The chip's tint
   follows its events. Its avatar is dimmed while they are partly shown, whichever part is hidden,
   and gray while they are hidden. A chip without an avatar (`avatar: none`) carries a ring
   instead: open while they show in full, half filled ◐ while partly shown, and gray while hidden.
-- **One without the other** is in the filter's menu: the button beside a profile opens its
-  **Calendar** and each of its lists by name, **To-dos** for a list named as the profile is. It
-  opens by itself while the profile is partly shown, and its checkbox carries a dash. On a card
-  with such a chip, the filter's button stays beside the chips, so the menu is one press away at
-  every width.
+- **One without the other** is in the filter's menu: the chevron beside a profile opens each of
+  its calendars and lists by name, **Calendar** for a calendar and **To-dos** for a list named as
+  the profile is, and each hides on its own. It opens by itself while the profile is partly shown,
+  and its checkbox carries a dash. On a card with such a chip, the filter's button stays beside
+  the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the calendar's days, the sidebar and the
   [To-dos view](#the-to-dos-view), and out of every count, the sidebar button's overdue dot among
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
