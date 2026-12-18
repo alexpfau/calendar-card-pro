@@ -327,6 +327,9 @@ export function rowTemplate(
  */
 const HOLD_SLOP = 4;
 
+/** Where a row's faces slide aside for its (i), as the stylesheet asks. */
+const SLIDES = '(hover: hover) and (pointer: fine)';
+
 /**
  * Holds a row's (i) out of the pointer's reach while a pointer that came onto the row's faces from
  * outside the row has not moved (DESIGN A35). Hovered, a row's faces slide inward and its (i)
@@ -364,8 +367,8 @@ export function holdInfo(ev: PointerEvent): void {
 /**
  * Keeps a row the keyboard's focus leaves from sliding back (DESIGN A35): its faces and its (i)
  * return at once, as they came, rather than over the hover's 160 ms. Only where the pointer is
- * not over the row, so a hand leaving it still sees the slide; the pointer's next arrival brings
- * the slide back.
+ * not over the row, so a hand leaving it still sees the slide; the stylesheet asks it only of a
+ * row not under the pointer, and the pointer's next arrival lets it go.
  *
  * @param ev - Focus leaving somewhere in the row
  */
@@ -375,6 +378,8 @@ export function stillOnBlur(ev: FocusEvent): void {
   if ((to && row.contains(to)) || row.hasAttribute('data-info-still') || row.matches(':hover')) {
     return;
   }
+  // Only a fine pointer that hovers slides anything (styles.ts).
+  if (!window.matchMedia?.(SLIDES).matches) return;
   row.setAttribute('data-info-still', '');
   row.addEventListener('pointerenter', () => row.removeAttribute('data-info-still'), {
     once: true,

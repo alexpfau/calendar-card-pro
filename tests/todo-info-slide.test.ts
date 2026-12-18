@@ -7,7 +7,7 @@
  */
 
 import { css } from 'lit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { REVEALS, selectorWords } from '../src/rendering/pointer-feedback';
@@ -96,11 +96,10 @@ describe('the (i)’s slide (DESIGN A35)', () => {
 
   it('keeps every hover of the slide when hover_highlight is off', () => {
     const kept = new Set(REVEALS.map(selectorWords));
-    // A rule for a row the pointer is not over reads as it should with the pointer nowhere.
     const hovers = all
       .filter((each) => inFine(each.at))
       .flatMap((each) => each.selectors)
-      .filter((selector) => selector.includes(':hover') && !selector.includes(':not(:hover)'));
+      .filter((selector) => selector.includes(':hover'));
     expect(hovers.length).toBeGreaterThan(0);
     expect(hovers.filter((selector) => !kept.has(selectorWords(selector)))).toEqual([]);
   });
@@ -120,8 +119,8 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     ).toEqual([
       '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces',
       '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info',
-      '.todo-view-surface .todo-row[data-info-still] > .todo-faces-hold > .todo-faces',
-      '.todo-view-surface .todo-row[data-info-still] > .todo-info',
+      '.todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-faces-hold > .todo-faces',
+      '.todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-info',
     ]);
   });
 
@@ -210,8 +209,15 @@ describe('holdInfo', () => {
 });
 
 describe('stillOnBlur', () => {
+  afterEach(() => vi.restoreAllMocks());
+  /** A screen whose pointer hovers finely, or a touch screen. */
+  const screen = (fine: boolean) =>
+    vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) => ({ matches: fine, media: query }) as MediaQueryList);
   /** A row the keyboard can leave, its body and a control outside it. */
   function rowWithBody() {
+    screen(true);
     const row = document.createElement('div');
     row.innerHTML = '<button class="todo-body"></button><button class="todo-info"></button>';
     const outside = document.createElement('button');
@@ -233,6 +239,13 @@ describe('stillOnBlur', () => {
     expect(row.hasAttribute('data-info-still')).toBe(true);
     // The pointer's next arrival slides again.
     row.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(row.hasAttribute('data-info-still')).toBe(false);
+  });
+
+  it('does nothing on a touch screen, which slides nothing', () => {
+    const { row, body, outside } = rowWithBody();
+    screen(false);
+    leave(body, outside);
     expect(row.hasAttribute('data-info-still')).toBe(false);
   });
 

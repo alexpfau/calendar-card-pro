@@ -2900,8 +2900,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
            several times heavier on a slow processor. */
         .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info,
         .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces,
-        .todo-view-surface .todo-row[data-info-still] > .todo-info,
-        .todo-view-surface .todo-row[data-info-still] > .todo-faces-hold > .todo-faces {
+        .todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-info,
+        .todo-view-surface .todo-row[data-info-still]:not(:hover) > .todo-faces-hold > .todo-faces {
           transition: none;
         }
       }
