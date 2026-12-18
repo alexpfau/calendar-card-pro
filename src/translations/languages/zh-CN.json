@@ -53,6 +53,8 @@
   "filterTotal": "日历筛选，{count} 个日历",
   "showAll": "全部显示",
   "hideAll": "全部隐藏",
+  "filterProfiles": "个人档案",
+  "filterSources": "{name}：日历和列表",
   "groupSources": "来自 {names}",
   "only": "只看",
   "showOnly": "仅显示",

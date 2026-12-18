@@ -1474,7 +1474,7 @@ class CalendarCardPro extends LitElement {
       this._adoptOnly(ViewChoice.readOnlyChoice(this._configFingerprint) ?? null);
     }
 
-    const calendars = new Set(this._filterIds);
+    const calendars = this._hideableIds();
     // Lists storage did not take stay as this card holds them, as the calendars would.
     const lists = new Set(this._todoSetup.lists);
     const heldLists = this._listsMatchStorage
@@ -1493,8 +1493,7 @@ class CalendarCardPro extends LitElement {
    * @param hidden - Entity ids of the calendars hidden now
    */
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
-    const calendars = new Set(this._filterIds);
-    const shown = hidden.filter((id) => calendars.has(id));
+    const shown = this._keptHidden(hidden);
     if (sameCalendars(this._hiddenCalendars, shown)) return;
     this._hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
     this._search?.visibilityChanged();
@@ -3701,8 +3700,10 @@ class CalendarCardPro extends LitElement {
     event: Types.CalendarEventData,
     hidden: ReadonlySet<string> = this._activeHiddenCalendars,
   ): boolean {
-    const unit = Profiles.filterUnit(event._matchedConfig) || (event._entityId ?? '');
-    return !hidden.has(unit) && !Visibility.entryHidden(event, this._visibility);
+    return (
+      !Profiles.entryFiltered(event._matchedConfig, hidden, event._entityId) &&
+      !Visibility.entryHidden(event, this._visibility)
+    );
   }
 
   /**
@@ -4013,7 +4014,7 @@ class CalendarCardPro extends LitElement {
     return [
       ...new Set(
         shown.entries
-          .filter((entry) => !hidden.has(Profiles.filterUnit(entry)))
+          .filter((entry) => !Profiles.entryFiltered(entry, hidden))
           .map((entry) => entry.entity),
       ),
     ];
@@ -4231,7 +4232,7 @@ class CalendarCardPro extends LitElement {
     const hidden = this._activeHiddenCalendars;
     if (hidden.size === 0) return false;
     const gone = this._goneIds;
-    return gone.size === 0 || [...hidden].some((id) => !gone.has(id));
+    return gone.size === 0 || [...hidden].some((id) => !gone.has(Profiles.unitOfKey(id)));
   }
 
   /**
@@ -4247,7 +4248,7 @@ class CalendarCardPro extends LitElement {
       : [...this._startHiddenCalendars(), ...this._startHiddenLists()];
     const gone = this._goneIds;
     return (
-      [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
+      [...hidden].some((id) => !gone.has(Profiles.unitOfKey(id)) && !start.includes(id)) ||
       start.some((id) => !gone.has(id) && !hidden.has(id))
     );
   }
@@ -4305,6 +4306,46 @@ class CalendarCardPro extends LitElement {
     const people = this._sourcelessPeople();
     const kept = out.size === 0 ? ids : ids.filter((id) => !out.has(id));
     return people.length === 0 ? kept : [...people, ...kept];
+  }
+
+  /**
+   * The calendars of each profile the filter lists that holds two or more, by the profile's unit:
+   * those its menu hides one at a time (A23, `Profiles.sourceKey`).
+   */
+  private get _splitSources(): Map<string, string[]> {
+    const listed = new Set(this._filterIds);
+    const split = Profiles.splitUnits(Profiles.filterUnits(this.config.entities));
+    for (const unit of [...split.keys()]) if (!listed.has(unit)) split.delete(unit);
+    return split;
+  }
+
+  /**
+   * Every key the filter's hidden set may hold: `_filterIds`, and the calendars of a profile that
+   * holds two or more (`_splitSources`).
+   *
+   * @returns The keys
+   */
+  private _hideableIds(): Set<string> {
+    const ids = new Set(this._filterIds);
+    for (const sources of this._splitSources.values()) for (const key of sources) ids.add(key);
+    return ids;
+  }
+
+  /**
+   * A hidden set as the card holds it: only keys the filter can hide, a profile whose every
+   * calendar is hidden by its unit's key (`Profiles.collapseSources`).
+   *
+   * @param hidden - Keys, as stored, announced or handed over
+   * @returns The set's keys
+   */
+  private _keptHidden(hidden: Iterable<string>): string[] {
+    const ids = this._hideableIds();
+    return [
+      ...Profiles.collapseSources(
+        [...hidden].filter((id) => ids.has(id)),
+        this._splitSources,
+      ),
+    ];
   }
 
   /**
@@ -13074,16 +13115,16 @@ class CalendarCardPro extends LitElement {
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
 
-    const calendars = new Set(this._filterIds);
     // A device that chose nothing for this configuration, or whose storage cannot be read, starts
     // with the calendars the configuration starts hidden.
     const start = this._startHiddenCalendars();
     const stored = this._wantsLegend
       ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? this._startHiddenLists())].filter(
-      (id) => calendars.has(id),
-    );
+    const hidden = this._keptHidden([
+      ...(stored ?? start),
+      ...(todo.hiddenLists ?? this._startHiddenLists()),
+    ]);
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
     // What Only shows on this device, read beside the chips' choices (backlog item 823).
@@ -13141,8 +13182,7 @@ class CalendarCardPro extends LitElement {
     this._storedSidebar = frame.todos?.sidebarOpen;
     this._storedSidebarWidth = frame.todos?.sidebarWidth;
     this._heldSidebarMode = undefined;
-    const calendars = new Set(this._filterIds);
-    const hidden = frame.hidden.filter((id) => calendars.has(id));
+    const hidden = this._keptHidden(frame.hidden);
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     // The opener's Only, shown and never stored (backlog item 823).
     this._only = frame.only ?? null;
@@ -16063,13 +16103,14 @@ class CalendarCardPro extends LitElement {
           shown: !hidden.has(id),
         };
       });
-    // An identity whose calendars this viewer's conditions hide keeps its chip where they would
-    // be, while a list of it shows; one with only lists draws its chip among the lists, where its
-    // first list is.
+    // An identity whose calendars this viewer's conditions hide keeps its chip, while a list of it
+    // shows; one with only lists draws one too. Drawn as a list's chip, as they always were.
     const placed = new Set(calendars.map((calendar) => calendar.id));
-    const order = Profiles.listedUnits(this.config.entities);
-    const listed = new Set(order.filter((key) => Profiles.isProfileUnit(key)));
+    const listed = new Set(
+      Profiles.listedUnits(this.config.entities).filter((key) => Profiles.isProfileUnit(key)),
+    );
     const own: Legend.LegendCalendar[] = [];
+    const loose: Legend.LegendCalendar[] = [];
     for (const list of lists) {
       const id = owner(list.id);
       if (id !== undefined) {
@@ -16081,32 +16122,43 @@ class CalendarCardPro extends LitElement {
         const leftOut = units.has(key) ? !listed.has(key) : identity?.show_in_legend === false;
         if (identity && !leftOut) {
           placed.add(key);
-          const chip = { ...profileChip(identity, []), bare: true };
-          if (listed.has(key)) {
-            calendars.push(chip);
-            calendars.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-          } else {
-            own.push(chip);
-          }
+          const chip = { ...profileChip(identity, []), bare: true as const };
+          own.push(listed.has(key) ? chip : { ...chip, listish: true });
           continue;
         }
         if (identity?.show_in_legend === false) continue;
+        own.push({ ...list, listish: true });
+        continue;
       }
-      own.push(list);
+      loose.push(list);
     }
-    const signature = this._legendSignature(Legend.legendItems({ calendars, lists: own }));
+    // Every chip in the order the profiles are written, with no grouping by kind (A23): a list's
+    // chip at its profile's place, a person holding nothing at theirs.
+    const rank = new Map((projection?.profiles ?? []).map((profile, index) => [profile.id, index]));
+    const rankOf = (chip: Legend.LegendCalendar) => {
+      const profile = Profiles.isProfileUnit(chip.id)
+        ? chip.id.slice(Profiles.PROFILE_PREFIX.length)
+        : owner(chip.id);
+      return (profile === undefined ? undefined : rank.get(profile)) ?? rank.size;
+    };
+    const chips = projection
+      ? [...calendars, ...own].sort((a, b) => rankOf(a) - rankOf(b))
+      : [...calendars, ...own];
+    const signature = this._legendSignature(Legend.legendItems({ calendars: chips, lists: loose }));
     const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`_syncLegendFit`).
     const scrolls = !folded && this._legendStrip === signature;
     // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
     // one alone keeps the plain name, which "1 calendars" would read worse than.
-    const counts = calendars.length + own.length;
+    const counts = chips.length + loose.length;
     const counted = (folded || scrolls) && counts > 1;
 
     return {
-      calendars,
+      calendars: chips,
       ...(lists.length > 0 && {
-        lists: own,
+        lists: loose,
+        profilesName: translations.filterProfiles,
+        sourcesName: translations.filterSources,
         listsName: this._haString('panel.todo') ?? 'To-do lists',
         calendarLabel: this._haString('panel.calendar') ?? 'Calendar',
         todosLabel: translations.viewTodos,
@@ -16158,9 +16210,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The chip of a profile: one for everything under it, its lists split from its calendars in the
-   * menu. Named as the profile, colored in its color (else its first calendar's, as a calendar's
-   * chip always was), and drawing its avatar.
+   * The chip of a profile: one for everything under it, its calendars and lists each a row of their
+   * own in the menu where it holds two or more (A23). Named as the profile, colored in its color
+   * (else its first calendar's, as a calendar's chip always was), and drawing its avatar.
    *
    * @param profile - The profile
    * @param entries - Its calendar entries the filter lists, in order
@@ -16195,10 +16247,44 @@ class CalendarCardPro extends LitElement {
       (profile.color === undefined || EntityColors.isEntityColorSentinel(profile.color))
         ? parts[0].color
         : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
+    // Its calendars, each once, as rows of their own beside its lists: one alone keeps the profile's
+    // key, as its chip's row always toggled it; two or more are hidden one at a time.
+    const entityIds = [
+      ...new Set(
+        entries
+          .map((entry) => (entry as Types.EntityConfig | null)?.entity)
+          .filter((entity): entity is string => typeof entity === 'string'),
+      ),
+    ];
+    const calendars =
+      entityIds.length > 1 || (entityIds.length === 1 && parts.length > 0)
+        ? entityIds.map((entity) => {
+            const key = entityIds.length > 1 ? Profiles.sourceKey(id, entity) : id;
+            const entry = entries.find(
+              (each) => (each as Types.EntityConfig | null)?.entity === entity,
+            ) as Types.EntityConfig;
+            return {
+              id: key,
+              name: CalendarNames.calendarName(
+                entity,
+                { entities: entries as Types.EntityConfig[] },
+                this.hass,
+              ),
+              color: EventUtils.getEntryAccentColor(
+                entry,
+                this.effectiveConfig,
+                registryColors,
+                this.hass,
+              ),
+              shown: !Profiles.keyHidden(hidden, key),
+            };
+          })
+        : undefined;
     return {
       id,
       name,
       shown: !hidden.has(id),
+      ...(calendars && { calendars }),
       ...(parts.length > 0 && { parts }),
       // A profile of lists alone is its lists: its key hides nothing of its own.
       ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
@@ -16219,7 +16305,9 @@ class CalendarCardPro extends LitElement {
     const wanted =
       needsIdentityStyles(this.config) ||
       this._wantsOnly ||
-      this.shadowRoot.querySelector('.ccp-avatar, .label-tag, [data-gives-way]') !== null;
+      this.shadowRoot.querySelector(
+        '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind',
+      ) !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
   }
 
@@ -16329,16 +16417,15 @@ class CalendarCardPro extends LitElement {
    * @param id - The calendar's entity id
    */
   private _toggleCalendar(id: string): void {
-    const next = new Set(this._hiddenCalendars);
     // Under Only a chip turns from what it shows, and every other chip comes back as it was
-    // (backlog item 823): a press on a gray chip shows it.
-    const shown = this._onlyActive === null ? !next.has(id) : !this._activeHiddenCalendars.has(id);
-    if (shown) {
-      next.add(id);
-    } else {
-      next.delete(id);
-    }
-    this._hideCalendars(next, `${next.has(id) ? 'Hid' : 'Showed'} ${id}`);
+    // (backlog item 823): a press on a gray chip shows it. One calendar of a profile is hidden
+    // while it is, or while its profile is (A23).
+    const shown = !Profiles.keyHidden(
+      this._onlyActive === null ? this._hiddenCalendars : this._activeHiddenCalendars,
+      id,
+    );
+    const next = Profiles.withKeysShown(this._hiddenCalendars, [id], !shown, this._splitSources);
+    this._hideCalendars(next, `${shown ? 'Hid' : 'Showed'} ${id}`);
   }
 
   /**
@@ -16349,11 +16436,7 @@ class CalendarCardPro extends LitElement {
    * @param shown - True to show them, false to hide them
    */
   private _showCalendars(ids: ReadonlyArray<string>, shown: boolean): void {
-    const next = new Set(this._hiddenCalendars);
-    for (const id of ids) {
-      if (shown) next.delete(id);
-      else next.add(id);
-    }
+    const next = Profiles.withKeysShown(this._hiddenCalendars, ids, shown, this._splitSources);
     this._hideCalendars(next, `${shown ? 'Showed' : 'Hid'} ${ids.join(', ')}`);
   }
 
@@ -16369,7 +16452,9 @@ class CalendarCardPro extends LitElement {
   private _setAllCalendars(shown: boolean): void {
     const listed = this._legendCalendarIds();
     // A calendar the legend does not list now, its conditions hiding it, keeps what it was set to.
-    const kept = [...this._hiddenCalendars].filter((id) => !listed.includes(id));
+    const kept = [...this._hiddenCalendars].filter(
+      (id) => !listed.includes(Profiles.unitOfKey(id)),
+    );
     const next = new Set(shown ? kept : [...kept, ...listed]);
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
   }

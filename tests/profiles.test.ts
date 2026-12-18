@@ -614,19 +614,19 @@ describe('device memory across the upgrade', () => {
           chip.id,
           chip.state,
         ]);
-      // What this device chose, which replaces the start the YAML writes, as for every chip; the
-      // profiles that hold nothing lead, as their chips did.
+      // What this device chose, which replaces the start the YAML writes, as for every chip; every
+      // chip in the order the profiles are written.
       expect(states(await mount(config, fixture))).toEqual([
+        ['profile:cafe', 'true'],
         ['profile:maya', 'false'],
         ['profile:leo', 'true'],
-        ['profile:cafe', 'true'],
       ]);
       document.body.replaceChildren();
       localStorage.clear();
       expect(states(await mount(config, fixture))).toEqual([
+        ['profile:cafe', 'true'],
         ['profile:maya', 'true'],
         ['profile:leo', 'false'],
-        ['profile:cafe', 'true'],
       ]);
     });
 

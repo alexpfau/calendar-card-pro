@@ -40,6 +40,8 @@
   "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",
+  "filterProfiles": "Profily",
+  "filterSources": "{name}: kalendáre a zoznamy",
   "groupSources": "Kalendáre: {names}",
   "only": "Iba",
   "showOnly": "Zobraziť iba",

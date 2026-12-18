@@ -737,11 +737,13 @@ export function hiddenEntityIds(
     const id = typeof entry === 'string' ? entry : (entry as { entity?: unknown } | null)?.entity;
     if (typeof id !== 'string') continue;
     seen.add(id);
-    if (!hidden.has(filterUnit(entry)) && !unavailable?.(entry)) shown.add(id);
+    if (!entryFiltered(entry, hidden) && !unavailable?.(entry)) shown.add(id);
   }
 
   const derived = new Set<string>();
-  for (const key of hidden) if (isProfileUnit(key) === false && !seen.has(key)) derived.add(key);
+  for (const key of hidden) {
+    if (!isProfileUnit(key) && !key.startsWith(SOURCE_PREFIX) && !seen.has(key)) derived.add(key);
+  }
   for (const id of seen) if (!shown.has(id)) derived.add(id);
   return derived;
 }
@@ -755,6 +757,150 @@ export function hiddenEntityIds(
  */
 export function entryUnits(entries: ReadonlyArray<unknown>): string[] {
   return [...new Set(entries.map((entry) => filterUnit(entry)).filter((key) => key !== ''))];
+}
+
+//-----------------------------------------------------------------------------
+// ONE CALENDAR OF A PROFILE (A23)
+//-----------------------------------------------------------------------------
+
+/**
+ * Starts the key the filter's hidden set holds for one calendar of a profile that holds two or
+ * more, hidden on its own from the filter's menu: `source:<profile id>/<entity id>`. Not a
+ * profile's key, so nothing reading `profile:` keys mistakes it for a profile, and stored with the
+ * calendars, as a unit's key is.
+ */
+export const SOURCE_PREFIX = 'source:';
+
+/**
+ * The key of one calendar of a profile's unit.
+ *
+ * @param unit - The profile's unit key, `profile:<id>`
+ * @param entity - The calendar's entity id
+ * @returns `source:<id>/<entity>`
+ */
+export function sourceKey(unit: string, entity: string): string {
+  return `${SOURCE_PREFIX}${unit.slice(PROFILE_PREFIX.length)}/${entity}`;
+}
+
+/**
+ * The unit a key belongs to: a calendar's key its profile's unit, any other key itself.
+ *
+ * @param key - A key of the filter's hidden set
+ * @returns The unit's key
+ */
+export function unitOfKey(key: string): string {
+  if (!key.startsWith(SOURCE_PREFIX)) return key;
+  const rest = key.slice(SOURCE_PREFIX.length);
+  const slash = rest.indexOf('/');
+  return slash < 0 ? key : profileKey(rest.slice(0, slash));
+}
+
+/**
+ * Whether the filter hides what an entry admitted: its unit is hidden, or, under a profile, its
+ * calendar on its own ({@link sourceKey}).
+ *
+ * @param entry - An entry of `entities`, or the one an event matched
+ * @param hidden - The filter's hidden set
+ * @param entityId - The calendar, where the entry does not name it
+ * @returns True where it is hidden
+ */
+export function entryFiltered(
+  entry: unknown,
+  hidden: ReadonlySet<string>,
+  entityId?: string,
+): boolean {
+  if (hidden.size === 0) return false;
+  const unit = filterUnit(entry) || (entityId ?? '');
+  if (hidden.has(unit)) return true;
+  if (!isProfileUnit(unit)) return false;
+  const named = (entry as { entity?: unknown } | null)?.entity;
+  const id = typeof named === 'string' ? named : entityId;
+  return id !== undefined && hidden.has(sourceKey(unit, id));
+}
+
+/**
+ * Whether a key of the filter is hidden: in the set, or a calendar whose profile's unit is.
+ *
+ * @param hidden - The filter's hidden set
+ * @param key - A key
+ * @returns True where it is hidden
+ */
+export function keyHidden(hidden: ReadonlySet<string>, key: string): boolean {
+  return hidden.has(key) || (key.startsWith(SOURCE_PREFIX) && hidden.has(unitOfKey(key)));
+}
+
+/**
+ * The calendars of each profile's unit that holds two or more, by unit, as their keys: the ones
+ * the filter's menu hides one at a time.
+ *
+ * @param units - The card's filter units ({@link filterUnits})
+ * @returns Each such unit's calendar keys, in order
+ */
+export function splitUnits(units: ReadonlyArray<FilterUnit>): Map<string, string[]> {
+  return new Map(
+    units
+      .filter((unit) => unit.profile !== undefined && unit.entityIds.length > 1)
+      .map((unit) => [unit.key, unit.entityIds.map((id) => sourceKey(unit.key, id))]),
+  );
+}
+
+/**
+ * A hidden set written one way only: a profile whose every calendar is hidden holds its unit's
+ * key, never its calendars' keys, so every reader of `profile:` keys (Only, lanes, the to-dos'
+ * people) sees it as before; one partly hidden holds the keys of the calendars hidden.
+ *
+ * @param hidden - The filter's hidden set
+ * @param split - {@link splitUnits}
+ * @returns The set, written that way
+ */
+export function collapseSources(
+  hidden: Iterable<string>,
+  split: ReadonlyMap<string, ReadonlyArray<string>>,
+): Set<string> {
+  const next = new Set(hidden);
+  for (const [unit, sources] of split) {
+    if (next.has(unit) || sources.every((key) => next.has(key))) {
+      for (const key of sources) next.delete(key);
+      next.add(unit);
+    }
+  }
+  return next;
+}
+
+/**
+ * Shows or hides keys of the filter: a calendar's key acts on that calendar alone, a profile's
+ * unit key on every calendar of it, any other key on itself.
+ *
+ * @param hidden - The filter's hidden set
+ * @param keys - The keys to show or hide
+ * @param shown - True to show them, false to hide them
+ * @param split - {@link splitUnits}
+ * @returns The new set, written as {@link collapseSources} writes it
+ */
+export function withKeysShown(
+  hidden: ReadonlySet<string>,
+  keys: ReadonlyArray<string>,
+  shown: boolean,
+  split: ReadonlyMap<string, ReadonlyArray<string>>,
+): Set<string> {
+  const next = new Set(hidden);
+  // A profile hidden whole is its calendars hidden one by one, while one of them changes.
+  for (const key of keys) {
+    const unit = unitOfKey(key);
+    const sources = split.get(unit);
+    if (sources && next.has(unit)) {
+      next.delete(unit);
+      for (const source of sources) next.add(source);
+    }
+  }
+  for (const key of keys) {
+    for (const each of split.get(key) ?? [key]) {
+      if (shown) next.delete(each);
+      else next.add(each);
+    }
+    if (shown) next.delete(key);
+  }
+  return collapseSources(next, split);
 }
 
 /**

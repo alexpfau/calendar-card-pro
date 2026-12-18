@@ -40,6 +40,8 @@
   "filterTotal": "Takvim filtresi, {count} takvim",
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",
+  "filterProfiles": "Profiller",
+  "filterSources": "{name}: takvimler ve listeler",
   "groupSources": "Takvimler: {names}",
   "only": "Yalnızca",
   "showOnly": "Yalnızca göster",
