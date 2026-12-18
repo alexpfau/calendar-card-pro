@@ -123,6 +123,11 @@ export const todoSeamStyles: CSSResult = css`
     background: var(--divider-color, rgba(128, 128, 128, 0.3));
   }
 
+  /* Raised, To-dos separates itself, and the hairline would show at its rounded start. */
+  .view-switcher-segment.todos-entry.selected::before {
+    content: none;
+  }
+
   /* Collapsed with To-dos: the layout pill and the To-dos segment on one track, at most 90px. */
   .view-switcher.split {
     display: inline-flex;
