@@ -17,7 +17,6 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { ListModel, RowModel } from '../src/todos/model';
 import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
-import { todoStyles } from '../src/todos/styles';
 import {
   floorOf,
   listBlocks,
@@ -25,6 +24,7 @@ import {
   pickRows,
   profileTotals,
 } from '../src/todos/sidebar-model';
+import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
