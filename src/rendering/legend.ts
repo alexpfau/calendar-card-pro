@@ -29,11 +29,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { ChipStrip } from './chip-strip';
-import {
-  FILTER_MENU_CHECK,
-  FILTER_MENU_COLORED_NAMES,
-  type FilterMenuCheck,
-} from './filter-menu-check';
+import { FILTER_MENU_CHECK, type FilterMenuCheck } from './filter-menu-check';
 import * as Menu from './menu';
 import * as Profiles from '../config/profiles';
 
@@ -209,23 +205,21 @@ const UNLOCALIZED_LEGEND_NAME = 'Calendars';
 /** The window event a {@link LegendChange} travels on. */
 export const LEGEND_CHANGED_EVENT = 'calendar-card-pro-legend-changed';
 
-export { FILTER_MENU_CHECK, FILTER_MENU_COLORED_NAMES } from './filter-menu-check';
+export { FILTER_MENU_CHECK } from './filter-menu-check';
 
 /**
- * The menu's class for the filter menu's marks and names (`filter-menu-check.ts`), read as the
- * menu is drawn.
+ * The menu's class for the filter menu's marks (`filter-menu-check.ts`), read as the menu is
+ * drawn.
  *
  * @param look - The marks
- * @param colored - Whether its names and their members are drawn in their profile's color
  * @returns The dialog's class
  */
-export function legendMenuClass(look: FilterMenuCheck, colored: boolean): string {
-  const base = {
+export function legendMenuClass(look: FilterMenuCheck): string {
+  return {
     box: 'legend-menu',
     check: 'legend-menu checks',
     accent: 'legend-menu checks accent',
   }[look];
-  return colored && look !== 'box' ? `${base} colored` : base;
 }
 
 /** The legend's menu, to the controller: its kind, and the stand-ins its surface is read off. */
@@ -582,7 +576,6 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     lead: TemplateResult | typeof nothing = rowLead(calendar, list || listLike(legend, calendar) || split?.list === true),
     label: string = calendar.name,
     named = false,
-    profileColor?: string,
   ) =>
     html`<label
               class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (list || listLike(legend, calendar) || split?.list ? ' todo-list' : '')}
@@ -603,7 +596,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                   legend.onToggle(calendar.id);
                 }}
               />
-              ${lead}<span class=${named ? 'legend-menu-label legend-menu-name' : split ? 'legend-menu-label legend-menu-member' : 'legend-menu-label'} style=${profileColor ? styleMap({ '--calendar-card-legend-profile-color': profileColor }) : nothing}>${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
+              ${lead}<span class=${named ? 'legend-menu-label legend-menu-name' : split ? 'legend-menu-label legend-menu-member' : 'legend-menu-label'}>${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
             </label>`;
   // A person: a checkbox for all of them, mixed while partly shown, and a disclosure button that
   // opens their split, each of their calendars and lists by name, each hidden on its own (A23). It
@@ -628,10 +621,8 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       : nothing;
   let index = 0;
   // A profile's own name, `named`, as against a calendar or list in its split or a list no profile
-  // holds: bold under the menu's checks (A41), and in the profile's color where
-  // FILTER_MENU_COLORED_NAMES asks for it. A calendar or list in its split, a member, is regular,
-  // and in its profile's color with it; the split carries that color, since each member's row
-  // carries its own.
+  // holds: bold under the menu's checks (A41), in the text color, as is every row; the profile's
+  // color is the ring on its avatar (A42).
   const person = (calendar: LegendCalendar, inProfiles = true) => {
     // A list's chip among the profiles, as one whose profile the filter leaves out, is no profile;
     // a profile of lists alone, drawn as a list's chip too, carries its profile's key.
@@ -640,16 +631,8 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     // and Only beside it for the profile.
     const list = soleList(calendar);
     if (list) {
-      // Its row is the list's, its wash the list's color; its name is the profile's, in its color.
-      const own = row(
-        list,
-        undefined,
-        true,
-        rowLead(calendar, true),
-        calendar.name,
-        named,
-        calendar.color,
-      );
+      // Its row is the list's, its wash the list's color; its name is the profile's.
+      const own = row(list, undefined, true, rowLead(calendar, true), calendar.name, named);
       return only
         ? html`<div class="legend-menu-only-row">
             ${own}${onlyButton(calendar.id, calendar.name)}
@@ -718,7 +701,6 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         open
           ? html`<div
               class="legend-menu-split"
-              style=${styleMap({ '--calendar-card-legend-profile-color': calendar.color })}
               id=${splitId}
               role="group"
               aria-label=${calendar.name}
@@ -802,7 +784,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       </svg>
     </button>
     <dialog
-      class=${legendMenuClass(FILTER_MENU_CHECK, FILTER_MENU_COLORED_NAMES)}
+      class=${legendMenuClass(FILTER_MENU_CHECK)}
       tabindex="-1"
       aria-label=${name}
       @pointerdown=${stopCardGesture}

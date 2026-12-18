@@ -137,8 +137,11 @@ const OUTLINE_PROPERTIES = new Set([
   'box-shadow',
 ]);
 
+/** A surface the sheet paints: a theme's background, a tint of the primary, or of the text. */
+type Surface = { readonly selectors: string[]; readonly tint?: number; readonly ink?: number };
+
 /** The surfaces a ring can be drawn on: every background the sheet paints that is not a fill. */
-function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?: number }> {
+function surfaces(): Map<string, Surface> {
   // Fills of small marks a ring never touches: a badge, a dot, a check, a tooltip, a stripe.
   const FILLS = new Set([
     'none',
@@ -157,12 +160,23 @@ function surfaces(): Map<string, { readonly selectors: string[]; readonly tint?:
     // The hue wheel of the swatch of a color of one's own, a swatch's dot like `var(--dot)`.
     'conic-gradient( from 90deg, #f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #9c27b0, #f44336 ) border-box',
   ]);
-  const found = new Map<string, { selectors: string[]; tint?: number }>();
+  const found = new Map<string, Surface>();
   for (const declaration of SHEET) {
     if (declaration.property !== 'background' && declaration.property !== 'background-color') {
       continue;
     }
     if (FILLS.has(declaration.value)) continue;
+    // The text color laid thinly over what is below: All Calendars & Lists' heads.
+    const ink = /^color-mix\(in srgb, var\(--primary-text-color\) (\d+)%, transparent\)$/.exec(
+      declaration.value,
+    );
+    if (ink) {
+      const key = `ink ${ink[1]}`;
+      const entry = found.get(key) ?? { selectors: [], ink: Number(ink[1]) / 100 };
+      entry.selectors.push(...declaration.selectors);
+      found.set(key, entry);
+      continue;
+    }
     const tint = /^rgba\(var\(--rgb-primary-color, 3, 169, 244\), (0?\.\d+)\)$/.exec(
       declaration.value,
     );
@@ -204,9 +218,16 @@ const FRAMES: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>
   '.setting-target:focus-visible': [],
   '.cal-block .cal-group.grabbed': [['.cal-block .cal-group', 'border-bottom']],
   '.cal-block .cal-body:focus-visible': [['.cal-block .cal-group', 'border-bottom']],
-  // All Calendars & Lists' rows, framed as the overview's block frames its rows.
-  '.src-list .cal-body:focus-visible': [['.src-list > .cal-group', 'border-bottom']],
-  '.src-list > .cal-group.grabbed': [['.src-list > .cal-group', 'border-bottom']],
+  // All Calendars & Lists' rows: a head's rule above, the list's frame at the sides. The inset
+  // hairline between rows is the divider at 0.65, nearer the card than either.
+  '.src-list .cal-body:focus-visible': [
+    ['.src-head', 'border-bottom'],
+    ['.src-list', 'border'],
+  ],
+  '.src-list > .cal-group.grabbed': [
+    ['.src-head', 'border-bottom'],
+    ['.src-list', 'border'],
+  ],
 };
 
 /** The value that applies: the last declaration of a property under a selector. */
@@ -246,6 +267,8 @@ type Paint = { readonly color: Rgb; readonly alpha: number };
 function paint(value: string, theme: Readonly<Record<string, Rgb>>, name: 'light' | 'dark'): Paint {
   const tint = /^rgba\(var\(--rgb-primary-color, 3, 169, 244\), (0?\.\d+)\)$/.exec(value);
   if (tint) return { color: theme['--primary-color'], alpha: Number(tint[1]) };
+  const ink = /^color-mix\(in srgb, var\(--primary-text-color\) (\d+)%, transparent\)$/.exec(value);
+  if (ink) return { color: theme['--primary-text-color'], alpha: Number(ink[1]) / 100 };
   // Home Assistant's divider: rgba(0, 0, 0, 0.12) in light, rgba(225, 225, 225, 0.12) in dark.
   if (value === 'var(--divider-color)') {
     return { color: name === 'light' ? [0, 0, 0] : [225, 225, 225], alpha: 0.12 };
@@ -491,7 +514,12 @@ describe('the editor’s focus rings', () => {
         ...frameColors(theme, name),
       ];
       for (const [key, entry] of found) {
-        if (entry.tint === undefined) {
+        if (entry.ink !== undefined) {
+          painted.push([
+            `${key} over the card`,
+            over(theme['--primary-text-color'], entry.ink, card),
+          ]);
+        } else if (entry.tint === undefined) {
           painted.push([key, theme[key]]);
         } else {
           // A tint over the card, and over the gray it can also sit on.
@@ -545,6 +573,10 @@ describe('the editor’s focus rings', () => {
       const tints = [...surfaces().values()].flatMap((entry) =>
         entry.tint === undefined ? [] : [entry.tint],
       );
+      const inks = [...surfaces().values()].flatMap((entry) =>
+        entry.ink === undefined ? [] : [entry.ink],
+      );
+      expect(inks).toEqual([0.04]);
       expect(tints.length).toBeGreaterThan(4);
       const failing: string[] = [];
       for (const [hue, primary] of Object.entries(MATERIAL)) {
@@ -561,6 +593,7 @@ describe('the editor’s focus rings', () => {
           theme['--divider-color'],
           ...frameColors(theme, name).map(([, color]) => color),
           ...tints.flatMap((tint) => [over(primary, tint, card), over(primary, tint, gray)]),
+          ...inks.map((ink) => over(theme['--primary-text-color'], ink, card)),
         ];
         const weakest = Math.min(...painted.map((color) => contrast(ring, color)));
         if (weakest < 3) failing.push(`${hue} ${weakest.toFixed(2)}`);
