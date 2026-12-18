@@ -1,9 +1,9 @@
 /**
- * A walk over the gate corpus too long for one file, split across files that differ only in their
- * name, so that they run side by side: in one run's workers, and across CI's test jobs. Each file
- * reads its shard from its own name and takes every `count`th state from its own place; the walk's
- * main file checks that every shard has its file, so that a deleted or renamed one fails rather
- * than leaving its states unwalked.
+ * A walk too long for one file, over the gate corpus or a range of widths, split across files that
+ * differ only in their name, so that they run side by side: in one run's workers, and across CI's
+ * test jobs. Each file reads its shard from its own name and takes every `count`th state from its
+ * own place; the walk's main file checks that every shard has its file, so that a deleted or
+ * renamed one fails rather than leaving its states unwalked.
  */
 
 import { readdirSync } from 'node:fs';
