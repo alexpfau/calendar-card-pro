@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURES, mount, visible } from './helpers/identity-cards';
 import * as Config from '../src/config/config';
 import { migrate, overlayProfiles } from '../src/config/migrate';
+import { overlayConfig } from '../src/config/overlay';
 import { DEFAULT_ACCENT_COLOR, mostDistinctSwatch } from '../src/config/profile-colors';
 import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
@@ -768,5 +769,64 @@ describe('Automatic profile colors (DESIGN A22)', () => {
     expect(withLists.slice(1, 3)).toEqual(calendarsOnly);
     // An older card's list keeps the palette color it drew, which no calendar's ever takes.
     expect(new Set(withLists).size).toBe(4);
+  });
+
+  it('never picks a calendar’s color twice while a swatch is free', () => {
+    const colors = colorsOf({
+      profiles: Array.from({ length: 12 }, (_, at) => ({
+        id: `p${at}`,
+        calendars: [`calendar.p${at}`],
+      })),
+    });
+    expect(new Set(colors).size).toBe(12);
+  });
+
+  it('gives the card’s accent to a calendar even where a list writes it', () => {
+    const colors = colorsOf({
+      profiles: [
+        { id: 'a', calendars: ['calendar.a'] },
+        { id: 'shop', color: DEFAULT_ACCENT_COLOR, todo_lists: ['todo.shop'] },
+      ],
+    });
+    expect(colors[0]).toBe(DEFAULT_ACCENT_COLOR);
+  });
+
+  it('upgrades a list written alone beside an older card’s calendars', () => {
+    const raw = {
+      profiles: [
+        { id: 'shop', todo_lists: 'todo.shop' },
+        { id: 'x', todo_lists: [null] },
+      ],
+      entities: ['calendar.a'],
+    };
+    const profiles = migrate(raw).config.profiles as Raw[];
+    expect(profiles[0].todo_lists).toBe('todo.shop');
+    expect(profiles.every((profile) => typeof profile.color === 'string')).toBe(true);
+  });
+
+  it('draws each profile in Full Size in its card’s color, and the card’s accent as Full Size’s', () => {
+    const card = {
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'cleo', calendars: ['calendar.cleo'] },
+      ],
+      overlay: { entities: ['calendar.cleo', 'calendar.ben'], accent_color: '#773311' },
+    };
+    const onCard = colorsOf(card);
+    const full = read(overlayConfig(card));
+    const byId = Object.fromEntries(
+      (full._profiles?.profiles ?? []).map((profile) => [profile.id, profile.color]),
+    );
+    expect(byId).toEqual({ anna: '#773311', ben: onCard[1], cleo: onCard[2] });
+    // A v7.1 card of one calendar keeps Full Size's own accent on its events.
+    const old = read(
+      overlayConfig(
+        migrate({ entities: ['calendar.a'], overlay: { accent_color: '#773311' } }).config,
+      ),
+    );
+    const entry = (old.entities as Types.EntityConfig[])[0];
+    expect(entry.accent_color).toBeUndefined();
+    expect(old.accent_color).toBe('#773311');
   });
 });

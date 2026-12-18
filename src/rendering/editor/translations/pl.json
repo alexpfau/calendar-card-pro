@@ -1581,7 +1581,7 @@
   "profile_form.avatar_value.letters": "Litery",
   "profiles.avatar_size": "Rozmiar awatara",
   "profiles.avatar_size.helper": "Jak wysokie jest jego zdjęcie tam, gdzie poprzedza tytuł wydarzenia.",
-  "profiles.color_note": "Jego przycisk, pas, awatar i pasek obok wydarzeń. Bez koloru pozostają neutralne.",
+  "profiles.color_note": "Jego przycisk, pas, awatar i pasek obok wydarzeń.",
   "profiles.lane": "Pas",
   "profile_form.lane_mode.option.own.label": "Własny pas",
   "profile_form.lane_mode.option.share.label": "Wspólny pas",

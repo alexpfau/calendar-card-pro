@@ -275,6 +275,8 @@ describe('what a value means', () => {
     expect(Colors.describeColor('#e91e64', s.plain, 'en')).toBe('#e91e64');
     expect(Colors.swatchOf('#4caf50')).toBe('green');
     expect(Colors.swatchOf('rgb(76, 175, 80)')).toBeUndefined();
+    expect(Colors.swatchOf('#E91E63FF')).toBe('pink');
+    expect(Colors.swatchOf('#e91e6380')).toBeUndefined();
     expect(Colors.hexOf('var(--pink-color)')).toBe('#e91e63');
     expect(Colors.hexOf('{{ x }}')).toBeUndefined();
   });

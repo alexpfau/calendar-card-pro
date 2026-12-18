@@ -224,6 +224,25 @@ export interface SidebarSurface extends TodoSurfaceHandle {
  *   or to the part of it named by the section the handoff started from
  * @returns The sidebar
  */
+
+/**
+ * A profile's color as CSS: as its avatar draws it, resolved by the card, else as written where
+ * that is a color the browser reads (not `home-assistant` or a template), which a profile drawing
+ * no avatar needs.
+ *
+ * @param profile - The profile
+ * @returns The color, or undefined
+ */
+function profileInk(profile: GroupProfile): string | undefined {
+  const written = profile.color;
+  return (
+    profile.avatar?.color ??
+    (written === undefined || written === 'home-assistant' || written.includes('{{')
+      ? undefined
+      : written)
+  );
+}
+
 export function createSidebar(
   session: Session,
   handoff: (destination: string, anchor?: string) => void,
@@ -1490,7 +1509,7 @@ export function createSidebar(
     const name = [profile.name, ...said].join(', ');
     const adds = lists.filter((list) => list.can.add);
     // Named in its color, as a list's header names it in the list's (DESIGN A22).
-    const color = profile.avatar?.color;
+    const color = profileInk(profile);
     const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
         class="todo-list-name todo-list-heading"
         style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
@@ -2230,7 +2249,7 @@ export function createSidebar(
                                 mode !== 'lists'
                                   ? undefined
                                   : block.profile
-                                    ? block.profile.avatar?.color
+                                    ? profileInk(block.profile)
                                     : block.list!.color,
                               )
                             : nothing

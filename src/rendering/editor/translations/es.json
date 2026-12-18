@@ -1569,7 +1569,7 @@
   "profiles.avatar_size": "Tamaño del avatar",
   "profiles.avatar_size.helper": "La altura de su imagen donde encabeza el título de un evento.",
   "profiles.color": "Color del perfil",
-  "profiles.color_note": "Su chip, su carril, su avatar y la barra junto a sus eventos. Sin color, se quedan neutros.",
+  "profiles.color_note": "Su chip, su carril, su avatar y la barra junto a sus eventos.",
   "profiles.lane": "Carril",
   "profile_form.lane_mode.option.own.label": "Carril propio",
   "profile_form.lane_mode.option.share.label": "Compartir un carril",

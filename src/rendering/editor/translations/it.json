@@ -1580,7 +1580,7 @@
   "profile_form.avatar_value.letters": "Lettere",
   "profiles.avatar_size": "Dimensione avatar",
   "profiles.avatar_size.helper": "Quanto è alta la sua immagine dove precede il titolo di un evento.",
-  "profiles.color_note": "Il suo chip, la sua corsia, il suo avatar e la barra accanto ai suoi eventi. Senza colore restano neutri.",
+  "profiles.color_note": "Il suo chip, la sua corsia, il suo avatar e la barra accanto ai suoi eventi.",
   "profiles.lane": "Corsia",
   "profile_form.lane_mode.option.own.label": "Corsia propria",
   "profile_form.lane_mode.option.share.label": "Condividi una corsia",

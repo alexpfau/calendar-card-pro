@@ -1582,7 +1582,7 @@
   "profile_form.avatar_value.letters": "Bokstäver",
   "profiles.avatar_size": "Profilbildens storlek",
   "profiles.avatar_size.helper": "Hur hög bilden är där den står före en händelses titel.",
-  "profiles.color_note": "Dess bricka, bana, profilbild och strecket bredvid dess händelser. Utan färg förblir de neutrala.",
+  "profiles.color_note": "Dess bricka, bana, profilbild och strecket bredvid dess händelser.",
   "profiles.lane": "Bana",
   "profile_form.lane_mode.option.own.label": "Egen bana",
   "profile_form.lane_mode.option.share.label": "Dela en bana",

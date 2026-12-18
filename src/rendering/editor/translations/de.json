@@ -1582,7 +1582,7 @@
   "profile_form.avatar_value.letters": "Buchstaben",
   "profiles.avatar_size": "Größe des Profilbilds",
   "profiles.avatar_size.helper": "Wie hoch das Bild ist, wo es vor dem Titel eines Termins steht.",
-  "profiles.color_note": "Sein Chip, seine Spur, sein Profilbild und der Balken neben seinen Terminen. Ohne Farbe bleiben sie neutral.",
+  "profiles.color_note": "Sein Chip, seine Spur, sein Profilbild und der Balken neben seinen Terminen.",
   "profiles.lane": "Spur",
   "profile_form.lane_mode.option.own.label": "Eigene Spur",
   "profile_form.lane_mode.option.share.label": "Spur teilen",

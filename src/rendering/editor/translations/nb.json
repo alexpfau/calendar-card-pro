@@ -1583,7 +1583,7 @@
   "profile_form.avatar_value.letters": "Bokstaver",
   "profiles.avatar_size": "Størrelse på profilbildet",
   "profiles.avatar_size.helper": "Hvor høyt bildet er der det står foran tittelen på en hendelse.",
-  "profiles.color_note": "Brikken, banen, profilbildet og streken ved siden av hendelsene. Uten farge forblir de nøytrale.",
+  "profiles.color_note": "Brikken, banen, profilbildet og streken ved siden av hendelsene.",
   "profiles.lane": "Bane",
   "profile_form.lane_mode.option.own.label": "Egen bane",
   "profile_form.lane_mode.option.share.label": "Del en bane",

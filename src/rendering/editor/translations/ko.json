@@ -1582,7 +1582,7 @@
   "profile_form.avatar_value.letters": "글자",
   "profiles.avatar_size": "아바타 크기",
   "profiles.avatar_size.helper": "이벤트 제목 앞에 올 때 사진의 높이입니다.",
-  "profiles.color_note": "칩, 레인, 아바타, 이벤트 옆 막대에 쓰입니다. 색상이 없으면 중립색으로 유지됩니다.",
+  "profiles.color_note": "칩, 레인, 아바타, 이벤트 옆 막대에 쓰입니다.",
   "profiles.lane": "레인",
   "profile_form.lane_mode.option.own.label": "전용 레인",
   "profile_form.lane_mode.option.share.label": "레인 공유",

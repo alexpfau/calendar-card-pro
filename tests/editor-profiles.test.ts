@@ -172,11 +172,12 @@ describe('writing', () => {
     await element.updateComplete;
     expect(lastConfig(editor)?.profiles).toEqual([
       { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
-      // Automatic: the card draws only its default accent, so the swatch farthest from it.
+      // Automatic: Anna draws the card's accent, so the swatch farthest from it, outside the lists'
+      // palette (DESIGN A22).
       {
         id: 'anna_work',
         name: 'Anna Work',
-        color: 'var(--pink-color)',
+        color: 'var(--red-color)',
         calendars: ['calendar.work'],
       },
     ]);
@@ -450,8 +451,8 @@ describe('writing', () => {
 
 describe('a new profile’s Automatic color (DESIGN A21)', () => {
   // Anna is teal; Ben writes no color, so he and his list draw his Automatic one (DESIGN A22),
-  // pink, the farthest from the card's accent and teal. Add's pick, worked out by hand in Oklab,
-  // is then the farthest from those three: deep purple (with the lists' purple it was orange).
+  // pink, the farthest from the card's accent and teal. A new profile holding a calendar takes
+  // what the card would give it as Automatic: the card's accent, which no calendar's profile holds.
   const CARD = {
     type: 'custom:calendar-card-pro',
     config_version: 7,
@@ -474,7 +475,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     await element.updateComplete;
     const automatic = root(editor).querySelector('[data-add-dialog] [data-color-row="automatic"]')!;
     expect(automatic.querySelector('.color-row-label')?.textContent).toBe(
-      'Automatic · Deep purple',
+      "Automatic · Home Assistant's primary color",
     );
     expect(automatic.querySelector('input')?.checked).toBe(true);
     element._adding = { ...element._adding!, name: 'Mia' };
@@ -485,10 +486,44 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--deep-purple-color)',
+      color: 'var(--primary-color, #03a9f4)',
       calendars: ['calendar.work'],
       todo_lists: ['todo.mia'],
     });
+  });
+
+  it('shows the color Add wrote as Automatic on the new profile’s page', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await element.updateComplete;
+    element._confirmAdd();
+    await element.updateComplete;
+    const color = root(editor).querySelector(
+      '[data-page="profile:mia"] [data-focus="profile-color"]',
+    )!;
+    expect(
+      color.querySelector<HTMLInputElement>('[data-color-row="automatic"] input')!.checked,
+    ).toBe(true);
+    expect(color.querySelector('[data-swatch="custom"]')!.classList).toContain('add');
+  });
+
+  it('shows the colors the upgrade chose in order as Automatic on each page', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.a', 'calendar.b', 'calendar.c'],
+    });
+    for (const id of ['a', 'b', 'c']) {
+      root(editor).querySelector<HTMLButtonElement>(`[data-focus="profile-row:${id}"]`)!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+      const automatic = root(editor).querySelector<HTMLInputElement>(
+        '[data-focus="profile-color"] [data-color-row="automatic"] input',
+      )!;
+      expect(automatic.checked, id).toBe(true);
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="back-top"]')!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    }
   });
 
   it('writes a swatch picked in Add over Automatic', async () => {
@@ -532,7 +567,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--deep-purple-color)',
+      color: 'var(--primary-color, #03a9f4)',
       calendars: ['calendar.anna'],
     });
   });

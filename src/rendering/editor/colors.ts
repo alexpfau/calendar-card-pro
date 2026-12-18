@@ -30,9 +30,8 @@ import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
 import { SWATCH_TOKENS, swatchValue } from '../../config/profile-colors';
-import { flattenProfiles } from '../../config/profiles';
 import type * as Types from '../../config/types';
-import { calendarColors, listColorTokens, parseColor } from '../../todos/colors';
+import { parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -344,12 +343,25 @@ export function choiceOf(value: unknown, spec: ColorSpec, fallback?: unknown): C
   return token === undefined ? { kind: 'custom' } : { kind: 'swatch', token };
 }
 
-/** A hex color: `#rgb` or `#rrggbb`. */
-const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+/** A hex color: `#rgb`, `#rrggbb`, or either with an alpha that is opaque. */
+const HEX = /^#(?:[0-9a-f]{3}f?|[0-9a-f]{6}(?:ff)?)$/i;
 
 /**
- * The swatch a value is (DESIGN A28): the one it writes (`var(--pink-color)`), or a hex code equal
- * to the swatch's color at Home Assistant's default, `#e91e63` for Pink.
+ * An opaque hex color as `#rrggbb`.
+ *
+ * @param text - A hex color {@link HEX} reads
+ * @returns The six-digit form
+ */
+function sixDigits(text: string): string {
+  const digits = text.slice(1);
+  return digits.length <= 4
+    ? `#${[...digits.slice(0, 3)].map((digit) => digit + digit).join('')}`
+    : `#${digits.slice(0, 6)}`;
+}
+
+/**
+ * The swatch a value is (DESIGN A28): the one it writes (`var(--pink-color)`), or an opaque hex
+ * code equal to the swatch's color at Home Assistant's default, `#e91e63` or `#E91E63FF` for Pink.
  *
  * @param value - A stored value
  * @returns The swatch's token, or undefined
@@ -358,7 +370,7 @@ export function swatchOf(value: unknown): string | undefined {
   const text = typeof value === 'string' ? value.trim() : '';
   const token = SWATCH_TOKENS.find((each) => swatchValue(each) === text);
   if (token !== undefined || !HEX.test(text)) return token;
-  const rgb = parseColor(text)!;
+  const rgb = parseColor(sixDigits(text))!;
   return SWATCH_TOKENS.find((each) => {
     const own = parseColor(swatchValue(each));
     return (
@@ -573,68 +585,6 @@ export function freeSwatch(
   }
   const token = SWATCH_TOKENS.find((each) => !used.has(swatchValue(each))) ?? SWATCH_TOKENS[0];
   return swatchValue(token);
-}
-
-/**
- * The colors a card draws, read as the card reads its profiles (`config/profiles.ts` ›
- * `flattenProfiles`): every calendar's accent, its own else its profile's else the card's, and its
- * title color; every profile's color, for its chip and avatar; every list's color, its own else its
- * profile's else the lists' palette color the card gives it (`todos/model.ts` › `buildModel`); and
- * the card's accent. A color that follows Home Assistant is read from its registry, and a template
- * as it draws now, by `resolve`.
- *
- * @param nested - The configuration as written, `profiles:` nested
- * @param resolve - A color as the card draws it for a calendar or list (`home-assistant` read from
- *   Home Assistant's registry for that calendar, a template as it draws now), else undefined
- * @returns The colors, each as `resolve` gave it
- */
-export function colorsDrawn(
-  nested: Readonly<Record<string, unknown>>,
-  resolve: (value: unknown, entity?: string) => string | undefined,
-): string[] {
-  const flat = flattenProfiles(nested.profiles, nested.accent_color);
-  const card =
-    typeof nested.accent_color === 'string' && nested.accent_color.trim() !== ''
-      ? nested.accent_color
-      : Config.DEFAULT_CONFIG.accent_color;
-  // A calendar whose accent draws nothing readable, as one following Home Assistant with no
-  // registry color, falls back to the card's accent, then to its default.
-  const fallback = Config.DEFAULT_CONFIG.accent_color;
-  const used: Array<string | undefined> = [resolve(card), resolve(nested.duplicate_accent_color)];
-  for (const entry of flat.entities) {
-    const from = entry._lookFrom ?? entry.entity;
-    used.push(resolve(entry.accent_color, from) ?? resolve(card, from) ?? fallback);
-    // A title in its calendar's accent adds no color of its own.
-    const title = entry.color ?? nested.event_color;
-    if (title !== ACCENT_TEXT_SENTINEL) used.push(resolve(title, from));
-  }
-  for (const profile of flat.projection.profiles) {
-    used.push(resolve(profile.color, flat.projection.firstSource[profile.id]));
-  }
-  const lists = flat.todo_lists.map((list): { entity: string; color?: unknown } =>
-    typeof list === 'string'
-      ? { entity: list }
-      : { entity: String(list.entity), color: list.color },
-  );
-  // What each list draws of its own, its profile's color included, read before the palette is
-  // handed out, as the card reads it (`todos/session.ts`).
-  const own = lists.map((list) => {
-    const look = flat.projection.lists[list.entity]?.look;
-    return typeof list.color === 'string'
-      ? resolve(list.color, list.entity)
-      : look === undefined
-        ? undefined
-        : resolve(look.accent_color, look.lookFrom ?? look.entity);
-  });
-  const tokens = listColorTokens(
-    own,
-    calendarColors({ accent_color: nested.accent_color, entities: flat.entities }),
-  );
-  lists.forEach((_, at) => {
-    const token = tokens[at];
-    used.push(token === undefined ? own[at] : swatchValue(token));
-  });
-  return used.filter((color): color is string => color !== undefined);
 }
 
 /**

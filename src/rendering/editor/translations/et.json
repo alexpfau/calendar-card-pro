@@ -1582,7 +1582,7 @@
   "profile_form.avatar_value.letters": "Tähed",
   "profiles.avatar_size": "Avatari suurus",
   "profiles.avatar_size.helper": "Kui kõrge on selle pilt seal, kus see on sündmuse pealkirja ees.",
-  "profiles.color_note": "Selle nupp, rada, avatar ja riba sündmuste kõrval. Värvita jäävad need neutraalseks.",
+  "profiles.color_note": "Selle nupp, rada, avatar ja riba sündmuste kõrval.",
   "profiles.lane": "Rada",
   "profile_form.lane_mode.option.own.label": "Oma rada",
   "profile_form.lane_mode.option.share.label": "Jaga rada",

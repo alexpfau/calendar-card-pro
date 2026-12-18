@@ -8,7 +8,7 @@
  *   each of its calendars draws its own registry color, as it did before profiles.
  * - Otherwise the first such profile holding a calendar takes the card's accent, Home Assistant's
  *   primary blue unless the card writes another, so a card of one calendar draws exactly as
- *   before; unless a profile writes that accent already.
+ *   before; unless a profile holding a calendar writes that accent already.
  * - Every other one takes the swatch most distinct from the colors already on the card
  *   ({@link mostDistinctSwatch}), the Automatic colors chosen before it included. Profiles holding
  *   a calendar choose first, in order, reading the calendars' colors alone and leaving the lists'
@@ -75,13 +75,16 @@ const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
   'amber',
 ]);
 
+/** How near a color counts as one already on the card, in Oklab ΔE. */
+const TAKEN = 0.02;
+
 /**
  * The swatch Automatic picks (DESIGN A21): the one whose nearest color on the card is farthest
  * away, measured as Oklab ΔE, so the most distinct one. Colors it cannot read are left out; a tie
  * goes to the swatch the picker shows first.
  *
  * @param used - The colors on the card, as written
- * @param avoid - Swatches it does not pick, by token
+ * @param avoid - Swatches it does not pick, by token, while another is still free
  * @returns A swatch's value, `var(--teal-color)`
  */
 export function mostDistinctSwatch(
@@ -103,6 +106,8 @@ export function mostDistinctSwatch(
       best = token;
     }
   }
+  // Every swatch it may pick is on the card already: one of those it was told to leave is better.
+  if (farthest < TAKEN && avoid.size > 0) return mostDistinctSwatch(used);
   return swatchValue(best);
 }
 
@@ -158,8 +163,8 @@ export function automaticProfileColors(
     lists.push(...profile.listColors);
   }
   const found = new Map<string, string>();
-  // The card's accent goes to one profile alone: none, where a profile writes it already.
-  let first = !follows && !profiles.some((profile) => profile.color === card);
+  // The card's accent goes to one profile holding a calendar alone: none, where one writes it.
+  let first = !follows && !profiles.some((profile) => profile.calendars && profile.color === card);
   // Profiles holding a calendar choose first, in order, then the rest, which keep clear of them.
   const order = [
     ...profiles.filter((profile) => profile.calendars),

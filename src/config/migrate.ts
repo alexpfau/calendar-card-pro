@@ -1177,10 +1177,21 @@ function giveColors(
       was[at] === undefined ? [] : [[list.entity, `var(--${was[at]}-color)`] as const],
     ),
   );
-  const listsOf = (profile: Block) =>
-    ((profile.todo_lists as unknown[] | undefined) ?? []).map((child) =>
-      typeof child === 'string' ? { entity: child } : (child as Block),
-    );
+  // A profile's lists as written: one written alone is a list of one; anything but a list's id or
+  // a block is left as it is, as the card reads it (`profiles.ts` › `readProfiles`).
+  const childrenOf = (profile: Block): unknown[] | undefined =>
+    typeof profile.todo_lists === 'string'
+      ? [profile.todo_lists]
+      : Array.isArray(profile.todo_lists)
+        ? (profile.todo_lists as unknown[])
+        : undefined;
+  const blockOf = (child: unknown): Block | undefined =>
+    typeof child === 'string' ? { entity: child } : isBlock(child) ? child : undefined;
+  const listsOf = (profile: Block): Block[] =>
+    (childrenOf(profile) ?? []).flatMap((child): Block[] => {
+      const block = blockOf(child);
+      return block === undefined ? [] : [block];
+    });
   // A list that draws a color of its own or its profile's already, a v7.2 identity's look among
   // them, drew no palette color.
   for (const profile of tree) {
@@ -1191,17 +1202,18 @@ function giveColors(
   // Every list that drew a palette color keeps it as its own, so the Automatic colors below keep
   // clear of it as they would on the card that reads the result.
   for (const profile of tree) {
-    const children = profile.todo_lists as unknown[] | undefined;
+    const children = childrenOf(profile);
     children?.forEach((child, index) => {
-      const block = typeof child === 'string' ? { entity: child } : (child as Block);
-      const color = drew.get(block.entity as string);
-      if (color !== undefined) children[index] = { ...block, color };
+      const block = blockOf(child);
+      const color = block && drew.get(block.entity as string);
+      if (!block || color === undefined) return;
+      children[index] = { ...block, color };
+      profile.todo_lists = children;
     });
   }
   for (const profile of tree) {
     if (text(profile.color) !== undefined) continue;
-    const calendars = (profile.calendars as unknown[] | undefined) ?? [];
-    if (calendars.length > 0) continue;
+    if (Array.isArray(profile.calendars) && profile.calendars.length > 0) continue;
     const color = listsOf(profile)
       .map((child) => text(child.color))
       .find((each) => each !== undefined);
@@ -1218,10 +1230,10 @@ function giveColors(
   });
   // A list's own color equal to its profile's draws the same unwritten.
   for (const profile of tree) {
-    const children = profile.todo_lists as unknown[] | undefined;
+    const children = childrenOf(profile);
     children?.forEach((child, index) => {
-      if (typeof child === 'string') return;
-      const block = child as Block;
+      if (!isBlock(child)) return;
+      const block = child;
       if (text(block.color) === undefined || text(block.color) !== text(profile.color)) return;
       const rest: Block = { ...block };
       delete rest.color;

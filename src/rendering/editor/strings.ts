@@ -982,8 +982,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.avatar_size': 'Picture Size',
   'profiles.avatar_size.helper': 'How tall its picture is where it leads an event’s title.',
   'profiles.color': 'Color',
-  'profiles.color_note':
-    'Its chip, lane, avatar and the bar beside its events. Without one, they stay neutral.',
+  'profiles.color_note': 'Its chip, lane, avatar and the bar beside its events.',
   'profiles.lane': 'Lane',
   'profile_form.lane_mode.option.own.label': 'Its Own Lane',
   'profile_form.lane_mode.option.share.label': 'Share a Lane',

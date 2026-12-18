@@ -1582,7 +1582,7 @@
   "profile_form.avatar_value.letters": "Písmená",
   "profiles.avatar_size": "Veľkosť avatara",
   "profiles.avatar_size.helper": "Aký vysoký je jeho obrázok tam, kde stojí pred názvom udalosti.",
-  "profiles.color_note": "Jeho tlačidlo, pruh, avatar a čiara vedľa jeho udalostí. Bez farby zostanú neutrálne.",
+  "profiles.color_note": "Jeho tlačidlo, pruh, avatar a čiara vedľa jeho udalostí.",
   "profiles.lane": "Pruh",
   "profile_form.lane_mode.option.own.label": "Vlastný pruh",
   "profile_form.lane_mode.option.share.label": "Zdieľať pruh",
