@@ -8,7 +8,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { isSmallAvatarSize, isSmallRowAvatar, renderAvatar } from './avatar';
+import { type AvatarData, isSmallAvatarSize, isSmallRowAvatar, renderAvatar } from './avatar';
 import type { TodoProfile } from './kit';
 import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
@@ -39,6 +39,35 @@ function standsForList(session: Session, profile: TodoProfile, listId: string): 
 }
 
 /**
+ * A list's profile's avatar, as a to-do's row draws it ahead of its title, and the size its
+ * profile writes for it; the data alone, for a surface that draws it apart from the row, as the
+ * search panel does (A43).
+ *
+ * @param session - The surface's session
+ * @param listId - The to-do's list
+ * @param lane - The lane the row is in, whose header may carry the avatar in its place
+ * @returns The avatar and its size, or undefined where none leads the row
+ */
+export function listAvatarData(
+  session: Session,
+  listId: string,
+  lane?: string,
+): { readonly data: AvatarData; readonly size?: string } | undefined {
+  const shown = session.everyList().find((list) => list.entity === listId)?.show_avatar;
+  if (shown === false) return undefined;
+  const profile = session.host.profiles?.().find((each) => each.lists.includes(listId));
+  if (profile?.avatar === undefined) return undefined;
+  // Written on, the avatar leads even a list that is its profile alone.
+  if (shown !== true && standsForList(session, profile, listId)) return undefined;
+  // A lane this profile holds alone, its own or one named in free text, carries the avatar in its
+  // header (A12).
+  if (lane !== undefined && laneIsOnly(session.host.config(), lane, profile.id)) {
+    return undefined;
+  }
+  return { data: profile.avatar, size: profile.avatarSize };
+}
+
+/**
  * A list's profile's avatar, as a to-do's row draws it ahead of its title.
  *
  * @param session - The surface's session
@@ -52,27 +81,14 @@ export function listAvatar(
   listId: string,
   options: { readonly small?: boolean; readonly lane?: string; readonly row?: boolean } = {},
 ): TemplateResult | undefined {
-  const shown = session.everyList().find((list) => list.entity === listId)?.show_avatar;
-  if (shown === false) return undefined;
-  const profile = session.host.profiles?.().find((each) => each.lists.includes(listId));
-  if (profile?.avatar === undefined) return undefined;
-  // Written on, the avatar leads even a list that is its profile alone.
-  if (shown !== true && standsForList(session, profile, listId)) return undefined;
-  // A lane this profile holds alone, its own or one named in free text, carries the avatar in its
-  // header (A12).
-  if (options.lane !== undefined && laneIsOnly(session.host.config(), options.lane, profile.id)) {
-    return undefined;
-  }
-  return renderAvatar(
-    { html: session.kit.lit.html, picture: session.kit.picture },
-    profile.avatar,
-    {
-      small:
-        options.small === true ||
-        (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(profile.avatarSize),
-      className: 'row-avatar',
-    },
-  );
+  const avatar = listAvatarData(session, listId, options.lane);
+  if (avatar === undefined) return undefined;
+  return renderAvatar({ html: session.kit.lit.html, picture: session.kit.picture }, avatar.data, {
+    small:
+      options.small === true ||
+      (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(avatar.size),
+    className: 'row-avatar',
+  });
 }
 
 /**

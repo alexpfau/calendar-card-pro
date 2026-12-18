@@ -6,7 +6,9 @@
  */
 
 import type { TodoSearch } from './kit';
+import { listAvatarData } from './list-avatar';
 import { type ListModel, type Model, type RowModel, notesOf } from './model';
+import { slotPeople, whoseRow } from './people';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
 import { type Clock, dueText } from './text';
@@ -50,19 +52,43 @@ export function searchTodos(session: Session): TodoSearch {
     session.strings(),
     host.hour24(),
     host.twoDigitHours(),
+    // Who a result is for, as its calendar day's row draws them in the layout on screen (A43).
+    host.profiles?.(),
+    host.config(),
+    labelsShown(session),
   ];
   const memo = answers.get(session);
   if (memo && memo.key.every((part, index) => part === key[index])) return memo.search;
 
   const search = describe(session, model, new Set(hidden ? hidden.split('\n') : []), checked);
-  const drawn = JSON.stringify([search.loading, search.rows.map(drawnOf)]);
+  const drawn = JSON.stringify([
+    search.loading,
+    search.rows.map((row) => [
+      ...drawnOf(row),
+      row.people?.map((person) => [person.color, person.shape]),
+    ]),
+  ]);
   const kept = memo && memo.drawn === drawn ? memo.search : search;
   answers.set(session, { key, drawn, search: kept });
   return kept;
 }
 
 /**
- * What the panel draws of a found to-do, and where among the others.
+ * Whether the layout on screen leads titles with labels and avatars, which its rows' list avatar
+ * follows there (`show_labels`).
+ *
+ * @param session - The host's session
+ * @returns True where it does
+ */
+function labelsShown(session: Session): boolean {
+  const host = session.host;
+  return host.showLabels?.() ?? host.config().show_labels !== false;
+}
+
+/**
+ * What the panel draws of a found to-do, and where among the others: what tells a to-do without a
+ * uid from the next one (`stillThere`), so who it is for by name, but not their pictures or colors,
+ * which can change meanwhile.
  *
  * @param row - The row
  * @returns Its parts
@@ -79,6 +105,7 @@ function drawnOf(row: SearchRow): unknown[] {
     row.color,
     row.todo?.done,
     row.todo?.overdue,
+    row.people?.map((person) => person.name),
   ];
 }
 
@@ -100,7 +127,7 @@ export function stillThere(
   const row = list?.rows.find((each) => each.key === todo?.key);
   if (!list || !row) return undefined;
   if (row.item.identity) return { list, row };
-  const now = rowOf(session, list, row, session.strings(), session.clock());
+  const now = rowOf(session, list, row, session.strings(), session.clock(), session.filtered());
   return JSON.stringify(drawnOf(now)) === JSON.stringify(drawnOf(picked))
     ? { list, row }
     : undefined;
@@ -135,7 +162,7 @@ function describe(
     if (!list.available) continue;
     for (const row of list.rows) {
       if (row.done && !checked) continue;
-      rows.push(rowOf(session, list, row, strings, clock));
+      rows.push(rowOf(session, list, row, strings, clock, model));
     }
   }
   return { rows, loading };
@@ -149,6 +176,7 @@ function describe(
  * @param row - The to-do
  * @param strings - The to-do strings in the card's language
  * @param clock - The card's language, hour cycle and moment
+ * @param model - The model the row is drawn from
  * @returns The row
  */
 function rowOf(
@@ -157,6 +185,7 @@ function rowOf(
   row: RowModel,
   strings: TodoStrings,
   clock: Clock,
+  model: Model,
 ): SearchRow {
   const { fold, monthHeading } = session.kit.search;
   const language = clock.language;
@@ -171,6 +200,15 @@ function rowOf(
   // those it does, in its list's order: never by its due, which says nothing of that.
   const start = row.done ? (row.item.completedAt ?? 0) : (day?.getTime() ?? 0);
   const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  // Who it is for, as its row on a calendar day without lanes draws them (decision D11): whoever
+  // it is assigned to, or its list's avatar, which `show_labels: false` takes away there.
+  const unassigned = labelsShown(session) ? listAvatarData(session, list.id) : undefined;
+  const people = slotPeople(
+    session,
+    whoseRow(session, model, list, row),
+    list.id,
+    unassigned?.data,
+  );
   return {
     id: JSON.stringify(['todo', list.id, row.key]),
     entityId: list.id,
@@ -190,6 +228,7 @@ function rowOf(
     timeText: '',
     color: list.color,
     calendar: list.name,
+    ...(people.length > 0 && { people }),
     target: { entityId: list.id, start: '', summary: '' },
     todo: {
       listId: list.id,

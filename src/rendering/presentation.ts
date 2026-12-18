@@ -529,6 +529,29 @@ function avatarOf(
 }
 
 /**
+ * The avatars an event's row draws ahead of its title, for a surface that names the event apart
+ * from its row, as the search panel's results do (A43). Its own calendar's profile
+ * first, then each other profile a merge drew it for, once; none while `show_labels: false` hides
+ * the row's label run, as the row draws none then.
+ *
+ * @param event - The event
+ * @param config - The configuration its row is drawn with
+ * @param language - The card's language
+ * @param hass - Home Assistant
+ * @returns The avatars, or undefined where its row draws none
+ */
+export function eventAvatars(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): AvatarData[] | undefined {
+  if (config.show_labels === false) return undefined;
+  const drawn = avatarOf(event, config, language, hass);
+  return drawn && [drawn.avatar, ...(drawn.moreAvatars ?? [])];
+}
+
+/**
  * The names a row keeps for a screen reader while `show_labels: false` hides its label run: its
  * avatars' profiles first, which an upgraded card's moved labels became, then its labels' own.
  *
