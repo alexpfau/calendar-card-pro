@@ -305,9 +305,13 @@ function layOver(top: Rgba, under: Rgba): Rgba {
  * @returns True where it holds
  */
 export function checkHolds(check: Rgba, surface: Rgba, pressed: Rgba): boolean {
-  const ink = layOver(check, surface);
+  // A translucent ink is laid over whatever is under it: the surface at rest, the wash pressed.
+  const washed = layOver(pressed, surface);
   return (
-    Math.min(contrast(ink, surface), contrast(ink, layOver(pressed, surface))) >= GRAPHIC_CONTRAST
+    Math.min(
+      contrast(layOver(check, surface), surface),
+      contrast(layOver(check, washed), washed),
+    ) >= GRAPHIC_CONTRAST
   );
 }
 

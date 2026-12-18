@@ -16,6 +16,7 @@
  */
 
 import { mdiCalendarFilter } from '@mdi/js';
+import { render as litRender } from 'lit';
 import {
   afterAll,
   afterEach,
@@ -33,7 +34,7 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
-import { LEGEND_CHANGED_EVENT } from '../src/rendering/legend';
+import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
 import { MENU_CHECK_INK } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
@@ -2684,6 +2685,14 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
   const TINT: Record<string, string> = { [ANNA]: 'rgb(150, 40, 40)', [BEN]: 'rgb(200, 200, 200)' };
   /** A row's press wash, in its profile's color. */
   const WASH = 'rgba(150, 40, 40, 0.18)';
+  /**
+   * Each name's ink: Anna's holds; Ben's holds 3.15:1 at rest and only 2.31:1 under the wash, so
+   * only the pressed test gives it up.
+   */
+  const NAME_TINT: Record<string, string> = {
+    [ANNA]: 'rgb(150, 40, 40)',
+    [BEN]: 'rgb(145, 145, 145)',
+  };
 
   const dialog = (card: CardUnderTest) =>
     root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
@@ -2752,9 +2761,10 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
         const id = [ANNA, BEN].find(
           (each) => element === check(card, each) || element === nameOf(card, each),
         );
+        const tint = element.matches('.legend-menu-name') ? NAME_TINT : TINT;
         return {
           ...style,
-          textDecorationColor: id ? TINT[id] : TEXT,
+          textDecorationColor: id ? tint[id] : TEXT,
           columnRuleColor: WASH,
         } as CSSStyleDeclaration;
       }
@@ -2802,8 +2812,8 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
 
   it("colored names: draws a profile's name in its color, and a pale one's in the text color", async () => {
     // A41's colored names, behind FILTER_MENU_COLORED_NAMES: an avatar may be a photograph without
-    // the profile's color, so the name carries it, held to 3:1 on its row as the check is. Ben's
-    // pale color would not hold on white.
+    // the profile's color, so the name carries it, held to 3:1 on its row as the check is, at rest
+    // and pressed. Ben's holds at rest and not under his row's wash.
     filterLook.colored = true;
     const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
     stubCanvas();
@@ -2898,6 +2908,47 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
     ).toEqual(['', TEXT]);
   });
 
+  it("names a profile of one list in the profile's color, and a lone list's chip not at all", () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    onTestFinished(() => container.remove());
+    const noop = () => {};
+    litRender(
+      renderLegendButton({
+        calendars: [
+          // A profile holding one list: its row is the list's, its name the profile's.
+          {
+            id: 'profile:cafe',
+            name: 'Café',
+            color: '#e53935',
+            shown: true,
+            bare: true,
+            parts: [{ id: 'todo.cafe', name: 'Orders', color: '#1e88e5', shown: true }],
+          },
+          // A list's chip among the profiles, as one whose profile the filter leaves out.
+          { id: 'todo.shop', name: 'Shop', color: '#43a047', shown: true, listish: true },
+        ],
+        name: 'Calendars',
+        folded: true,
+        inert: false,
+        showAllLabel: 'Show all',
+        hideAllLabel: 'Hide all',
+        onToggle: noop,
+        onSetAll: noop,
+      }),
+      container,
+    );
+    const label = (id: string) =>
+      container.querySelector<HTMLElement>(
+        `.legend-menu-row[data-calendar="${id}"] .legend-menu-label`,
+      )!;
+    expect(label('todo.cafe').className).toBe('legend-menu-label legend-menu-name');
+    expect(label('todo.cafe').style.getPropertyValue('--calendar-card-legend-profile-color')).toBe(
+      '#e53935',
+    );
+    expect(label('todo.shop').className).toBe('legend-menu-label');
+  });
+
   it("sets names bold and members regular, both in the ink of their profile's color where colored", () => {
     const flat = cardStyles.cssText.replace(/\s+/g, ' ');
     expect(flat).toContain(
@@ -2907,7 +2958,7 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
       '.legend-menu.checks .legend-menu-name { font-weight: var(--ha-font-weight-bold, 700); }',
     );
     expect(flat).toContain(
-      '.legend-menu.checks.colored .legend-menu-name { --calendar-card-accent-ink-source: var(--calendar-card-legend-color); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
+      '.legend-menu.checks.colored .legend-menu-name { --calendar-card-accent-ink-source: var( --calendar-card-legend-profile-color, var(--calendar-card-legend-color) ); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
     );
     expect(flat).toContain(
       '.legend-menu.checks.colored .legend-menu-member { --calendar-card-accent-ink-source: var(--calendar-card-legend-profile-color); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',

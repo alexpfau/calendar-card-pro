@@ -582,6 +582,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     lead: TemplateResult | typeof nothing = rowLead(calendar, list || listLike(legend, calendar) || split?.list === true),
     label: string = calendar.name,
     named = false,
+    profileColor?: string,
   ) =>
     html`<label
               class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (list || listLike(legend, calendar) || split?.list ? ' todo-list' : '')}
@@ -602,7 +603,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                   legend.onToggle(calendar.id);
                 }}
               />
-              ${lead}<span class=${named ? 'legend-menu-label legend-menu-name' : split ? 'legend-menu-label legend-menu-member' : 'legend-menu-label'}>${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
+              ${lead}<span class=${named ? 'legend-menu-label legend-menu-name' : split ? 'legend-menu-label legend-menu-member' : 'legend-menu-label'} style=${profileColor ? styleMap({ '--calendar-card-legend-profile-color': profileColor }) : nothing}>${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
             </label>`;
   // A person: a checkbox for all of them, mixed while partly shown, and a disclosure button that
   // opens their split, each of their calendars and lists by name, each hidden on its own (A23). It
@@ -631,12 +632,23 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   // FILTER_MENU_COLORED_NAMES asks for it. A calendar or list in its split, a member, is regular,
   // and in its profile's color with it; the split carries that color, since each member's row
   // carries its own.
-  const person = (calendar: LegendCalendar, named = true) => {
+  const person = (calendar: LegendCalendar, inProfiles = true) => {
+    // A list's chip among the profiles, as one whose profile the filter leaves out, is no profile.
+    const named = inProfiles && calendar.listish !== true;
     // A profile holding one list and nothing else is that list, as a list's chip was: its row,
     // and Only beside it for the profile.
     const list = soleList(calendar);
     if (list) {
-      const own = row(list, undefined, true, rowLead(calendar, true), calendar.name, named);
+      // Its row is the list's, its wash the list's color; its name is the profile's, in its color.
+      const own = row(
+        list,
+        undefined,
+        true,
+        rowLead(calendar, true),
+        calendar.name,
+        named,
+        calendar.color,
+      );
       return only
         ? html`<div class="legend-menu-only-row">
             ${own}${onlyButton(calendar.id, calendar.name)}

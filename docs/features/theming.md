@@ -510,7 +510,7 @@ button beside it draws. The month's button, a menu's rows and the filter's **Sho
 Set them on `.card-toolbar`, with `ha-card` in front so the rule outweighs the card's own; a
 theme or a rule on `ha-card` does not reach them. The chips and the menu take them from the row
 they sit in, and each chip tints itself, and each menu row washes under the pointer, from
-`--calendar-card-legend-color`, its profile's color:
+`--calendar-card-legend-color`, the color of the profile, calendar or list it stands for:
 
 ```yaml
 type: custom:calendar-card-pro

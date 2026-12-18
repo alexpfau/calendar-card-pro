@@ -2467,7 +2467,10 @@ export const cardStyles = css`
   }
 
   .legend-menu.checks.colored .legend-menu-name {
-    --calendar-card-accent-ink-source: var(--calendar-card-legend-color);
+    --calendar-card-accent-ink-source: var(
+      --calendar-card-legend-profile-color,
+      var(--calendar-card-legend-color)
+    );
     text-decoration-color: var(--calendar-card-accent-ink);
     column-rule-color: ${EVENT_WASH_PRESSED};
   }
