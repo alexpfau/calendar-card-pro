@@ -432,10 +432,29 @@ describe('a labeled list where it is named', () => {
     const card = await mount({
       view: 'grid',
       todos: { sidebar: 'open' },
-      todo_lists: [{ entity: CHORES, label: 'home-assistant' }, SHOPPING],
+      config_version: 7,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'chores', todo_lists: [{ entity: CHORES, label: 'home-assistant' }] },
+        { id: 'shopping', todo_lists: [SHOPPING] },
+      ],
     });
     expect($(head(card, 'Chores'), '.todo-dot')).not.toBeNull();
     expect($(head(card, 'Chores'), '.todo-head-label')).toBeNull();
+  });
+
+  it('draws the initials where an upgraded list’s home-assistant label found no icon', async () => {
+    // DESIGN A39: the upgrade moves the label to the profile's avatar, as it does every icon, so
+    // a list with no icon in Home Assistant shows its initials where v7.1 kept the dot.
+    choresIcon = undefined;
+    const card = await mount({
+      view: 'grid',
+      todos: { sidebar: 'open' },
+      todo_lists: [{ entity: CHORES, label: 'home-assistant' }, SHOPPING],
+    });
+    const label = $(head(card, 'Chores'), '.todo-head-label .ccp-avatar.ccp-avatar-initials');
+    expect(label?.textContent?.trim()).toBe('C');
+    expect($(head(card, 'Chores'), '.todo-dot')).toBeNull();
   });
 
   it('leads each row’s source in the sidebar’s Today with its profile’s avatar, after its title', async () => {
