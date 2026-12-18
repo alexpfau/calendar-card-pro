@@ -155,10 +155,11 @@ const BOARD_NOTE_LINES = 2;
 
 /**
  * Whether Completed's day headings set the weekday apart in bold and drop the comma, "Wed Dec 9"
- * with "Wed" bold, as Reminders draws them, rather than "Wed, Dec 9" (DESIGN A31). One switch for
- * both forms; the parts come from Intl in every language (`text.ts` › `dayHeadingParts`).
+ * with "Wed" bold, as Reminders draws them (DESIGN A31), rather than Scheduled's "Wed, Dec 9". One
+ * switch for both forms; the parts come from Intl in every language (`text.ts` ›
+ * `dayHeadingParts`).
  */
-export const BOLD_WEEKDAY_HEADINGS = false;
+export const BOLD_WEEKDAY_HEADINGS = true;
 
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {

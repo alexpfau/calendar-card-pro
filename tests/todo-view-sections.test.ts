@@ -322,10 +322,10 @@ describe('Completed by date', () => {
     const card = await mount(home(), 'completed');
     expect(outline(card)).toEqual([
       ['Today Nov 20'],
-      ['Previous 7 Days', 'Wed, Nov 18'],
-      ['Previous 30 Days', 'Thu, Nov 5'],
-      ['October', 'Thu, Oct 1'],
-      ['2024', 'Sat, Jun 1'],
+      ['Previous 7 Days', 'Wed Nov 18'],
+      ['Previous 30 Days', 'Thu Nov 5'],
+      ['October', 'Thu Oct 1'],
+      ['2024', 'Sat Jun 1'],
       ['No Completion Date'],
     ]);
     // Several lists' rows meet, so each names its list, and its time where it has one; those
@@ -392,6 +392,39 @@ describe('Completed by date', () => {
     ).toEqual([section, day].sort());
   });
 
+  it.each([
+    ['en', 'Wed', ' Nov 18', 'Wed Nov 18'],
+    ['de', 'Mi.', ' 18. Nov.', 'Mi. 18. Nov.'],
+    ['he', 'יום ד׳', ' 18 בנוב׳', 'יום ד׳ 18 בנוב׳'],
+  ])(
+    'draws a day heading in %s with its weekday bold, its date regular and no comma (DESIGN A31)',
+    async (language, weekday, after, whole) => {
+      const card = await mount(home(), 'completed', { config: { language } });
+      const heading = $(card, '.todo-done-group .todo-day > h4')!;
+      expect(heading.classList.contains('todo-day-weekday')).toBe(true);
+      // The weekday alone in its own element, the date after it as plain text, no comma between.
+      const bold = heading.querySelector(':scope > .todo-weekday')!;
+      expect(bold.textContent).toBe(weekday);
+      expect(heading.lastChild?.nodeType).toBe(Node.TEXT_NODE);
+      expect(
+        heading.textContent!.slice(heading.textContent!.indexOf(weekday) + weekday.length),
+      ).toBe(after);
+      expect(text(heading)).toBe(whole);
+      expect(heading.textContent).not.toMatch(/[,،]/u);
+      // Bold for the weekday, regular for the rest of the heading.
+      const all = declarations(todoStyles(css).cssText);
+      const weight = (selector: string) =>
+        all.find((each) => each.selectors.includes(selector) && each.property === 'font-weight')
+          ?.value;
+      expect(weight('.todo-day-weekday')).toBe('400');
+      expect(weight('.todo-weekday')).toBe('600');
+      // Scheduled keeps its own form.
+      card.remove();
+      const scheduled = await mount(home(), 'scheduled', { config: { language } });
+      expect($(scheduled, '.todo-weekday')).toBeNull();
+    },
+  );
+
   it('sets a day heading’s weekday apart, its comma gone, in every card language (DESIGN A31)', () => {
     const key = 'day:2026-12-09';
     expect(dayHeadingParts(key, 'en')).toEqual({ before: '', weekday: 'Wed', after: ' Dec 9' });
@@ -428,11 +461,11 @@ describe('Completed by date', () => {
       shopping: [],
     });
     expect(outline(card)).toEqual([
-      ['Previous 7 Days', 'Thu, Nov 19', 'Fri, Nov 13'],
-      ['Previous 30 Days', 'Thu, Nov 12', 'Wed, Oct 21'],
-      ['October', 'Tue, Oct 20'],
-      ['December 2025', 'Wed, Dec 31'],
-      ['2024', 'Tue, Dec 31'],
+      ['Previous 7 Days', 'Thu Nov 19', 'Fri Nov 13'],
+      ['Previous 30 Days', 'Thu Nov 12', 'Wed Oct 21'],
+      ['October', 'Tue Oct 20'],
+      ['December 2025', 'Wed Dec 31'],
+      ['2024', 'Tue Dec 31'],
     ]);
   });
 
