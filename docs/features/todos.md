@@ -1629,7 +1629,7 @@ toolbar:
 - **One without the other** is in the filter's menu: the chevron beside a profile opens each of
   its calendars and lists by name, **Calendar** for a calendar and **To-dos** for a list named as
   the profile is, and each hides on its own. It opens by itself while the profile is partly shown,
-  and its checkbox carries a dash. On a card with such a chip, the filter's button stays beside
+  and its check becomes a dash. On a card with such a chip, the filter's button stays beside
   the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the calendar's days, the sidebar and the
   [To-dos view](#the-to-dos-view), and out of every count, the sidebar button's overdue dot among

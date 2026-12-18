@@ -54,8 +54,9 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
   loadTodos: () => new Promise(() => {}),
 }));
 
-// The filter menu's marks (A40, pending): `box` unless a test flips it, as the one-line switch would.
-const filterLook = vi.hoisted(() => ({ value: 'box' as 'box' | 'check' | 'accent' }));
+// The filter menu's marks: `check`, as A41 ships it, unless a test flips it, as the one-line switch
+// would.
+const filterLook = vi.hoisted(() => ({ value: 'check' as 'box' | 'check' | 'accent' }));
 vi.mock('../src/rendering/filter-menu-check', () => ({
   get FILTER_MENU_CHECK() {
     return filterLook.value;
@@ -387,7 +388,7 @@ function legendForm(card: CardUnderTest) {
 
 /** {@link legendForm} for the legend as a button and its menu, alone in the action row. */
 const MENU_FORM = {
-  start: ['toolbar-button legend-button', 'legend-menu'],
+  start: ['toolbar-button legend-button', 'legend-menu checks'],
   lane: false,
   chips: 0,
   heading: 'card-toolbar toolbar-heading',
@@ -698,7 +699,7 @@ describe('the calendar legend', () => {
     ]);
     expect(controls(withMenu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
   });
@@ -1164,7 +1165,7 @@ describe('chips too wide for the heading row', () => {
     ]);
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(card, '.toolbar-end')).toEqual(['toolbar-button refresh-button']);
@@ -1228,7 +1229,7 @@ describe('chips too wide for the heading row', () => {
     // words; reset, refresh and search end it; the month is in the form this width gives it.
     expect(controls(menu, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(controls(menu, '.toolbar-end')).toEqual([
@@ -1471,7 +1472,7 @@ describe('chips that do not all fit, while three of them do', () => {
     expect(lane(card)!.getAttribute('aria-label')).toBe('My calendars');
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',
-      'legend-menu',
+      'legend-menu checks',
       'toolbar-button add-event-button',
     ]);
     expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
@@ -2663,7 +2664,7 @@ describe("the menu's Show all and Hide all", () => {
 // THE FILTER MENU'S CHECKS
 //-----------------------------------------------------------------------------
 
-describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DESIGN A37)", () => {
+describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
   const MENU: Types.ToolbarConfig = { ...LEGEND_ONLY, legend: 'menu' };
   const PEOPLE: Partial<Types.Config> = {
     entities: [
@@ -2686,6 +2687,10 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
     )!;
   const fallback = (card: CardUnderTest, id: string) =>
     check(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+  const nameOf = (card: CardUnderTest, id: string) =>
+    root(card).querySelector<HTMLElement>(
+      `.legend-menu-row[data-calendar="${key(id)}"] .legend-menu-name`,
+    )!;
 
   /** A canvas that reads back the `rgb()` and `rgba()` colors these tests paint on it. */
   function stubCanvas(): void {
@@ -2737,8 +2742,10 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
             name === '--calendar-card-surface-value' ? WHITE : style.getPropertyValue(name),
         } as CSSStyleDeclaration;
       }
-      if (element.matches('.legend-menu-check')) {
-        const id = [ANNA, BEN].find((each) => element === check(card, each));
+      if (element.matches('.legend-menu-check, .legend-menu-name')) {
+        const id = [ANNA, BEN].find(
+          (each) => element === check(card, each) || element === nameOf(card, each),
+        );
         return {
           ...style,
           textDecorationColor: id ? TINT[id] : TEXT,
@@ -2751,7 +2758,7 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
 
   beforeEach(() => {
     onTestFinished(() => {
-      filterLook.value = 'box';
+      filterLook.value = 'check';
     });
   });
 
@@ -2775,6 +2782,7 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
   }
 
   it('box: draws the boxes, and tests no row', async () => {
+    filterLook.value = 'box';
     const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
     stubCanvas();
     themeTheMenu(card);
@@ -2783,6 +2791,102 @@ describe("the filter menu's checks, where FILTER_MENU_CHECK draws them (A40, DES
 
     expect([...dialog(card).classList]).toEqual(['legend-menu']);
     expect([fallback(card, ANNA), fallback(card, BEN)]).toEqual(['', '']);
+  });
+
+  it("check: draws a profile's name in its color, and a pale one's in the text color", async () => {
+    // A41: an avatar may be a photograph without the profile's color, so the name carries it,
+    // held to 3:1 on its row as the check is. Ben's pale color would not hold on white.
+    const card = await mount({ title: 'Family', toolbar: MENU, ...PEOPLE });
+    stubCanvas();
+    themeTheMenu(card);
+    legendButton(card)!.click();
+    await settle(card);
+
+    const own = (id: string) =>
+      nameOf(card, id).style.getPropertyValue('--calendar-card-menu-row-check-fallback');
+    expect([own(ANNA), own(BEN)]).toEqual(['', TEXT]);
+  });
+
+  it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          color: '#e53935',
+          calendars: [ANNA, FAMILY],
+        },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    legendButton(card)!.click();
+    await settle(card);
+    const disclose = root(card).querySelector<HTMLButtonElement>(
+      '.legend-menu-person-head .legend-menu-disclose',
+    )!;
+    disclose.click();
+    await settle(card);
+
+    const names = [...dialog(card).querySelectorAll('.legend-menu-name')].map((each) =>
+      each.textContent!.trim(),
+    );
+    expect(names).toEqual(['Anna', 'Ben']);
+    const split = [...dialog(card).querySelectorAll('.legend-menu-split .legend-menu-label')];
+    expect(split.map((each) => each.className)).toEqual([
+      'legend-menu-label legend-menu-member',
+      'legend-menu-label legend-menu-member',
+    ]);
+    // In Anna's color, whatever each of her calendars draws in: the split carries hers.
+    expect(
+      dialog(card)
+        .querySelector<HTMLElement>('.legend-menu-split')!
+        .style.getPropertyValue('--calendar-card-legend-profile-color'),
+    ).toBe('#e53935');
+
+    // A member whose ink would not hold on its row takes the text color, as a name does.
+    stubCanvas();
+    themeTheMenu(card);
+    const themed = vi.mocked(window.getComputedStyle).getMockImplementation()!;
+    vi.mocked(window.getComputedStyle).mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (element !== split[0] && element !== split[1]) return style;
+      return {
+        ...style,
+        textDecorationColor: element === split[1] ? 'rgb(200, 200, 200)' : 'rgb(150, 40, 40)',
+        columnRuleColor: WASH,
+      } as CSSStyleDeclaration;
+    });
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(
+      split.map((each) =>
+        (each as HTMLElement).style.getPropertyValue('--calendar-card-menu-row-check-fallback'),
+      ),
+    ).toEqual(['', TEXT]);
+  });
+
+  it("sets names bold and members regular, both in the ink of their profile's color", () => {
+    const flat = cardStyles.cssText.replace(/\s+/g, ' ');
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-row { font-weight: var(--ha-font-weight-normal, 400); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-name { --calendar-card-accent-ink-source: var(--calendar-card-legend-color); font-weight: var(--ha-font-weight-bold, 700); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
+    );
+    expect(flat).toContain(
+      '.legend-menu.checks .legend-menu-member { --calendar-card-accent-ink-source: var(--calendar-card-legend-profile-color); text-decoration-color: var(--calendar-card-accent-ink); column-rule-color: var(--calendar-card-wash-pressed); }',
+    );
+    // A hidden row keeps its dimmed color.
+    for (const each of ['legend-menu-name', 'legend-menu-member']) {
+      expect(flat).toContain(
+        `.legend-menu.checks .legend-menu-row:not(.hidden-calendar) > .${each} { color: var(--calendar-card-menu-row-check-fallback, var(--calendar-card-accent-ink)); }`,
+      );
+    }
   });
 
   it("reads the menus' ink for the check, and carries the tint and the wash it is tested on", () => {

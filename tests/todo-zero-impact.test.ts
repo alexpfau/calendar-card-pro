@@ -176,6 +176,11 @@
  * its rows were toggles, in `switcher-collapsed` and `overlay-open`, and the start group's as a
  * menu of items, in `toolbar-folded-own-buttons`. `reconfigured-from-a-list` carries the card's
  * and the profiles' new fingerprints by hand, as it is compared through `beyondRebuild`.
+ *
+ * The filter's menu draws checks (DESIGN A41): its dialog is `legend-menu checks` and each
+ * profile's name a `legend-menu-name`, in every record that draws the menu, and the card's
+ * stylesheet fingerprint changes with the names' bold and color. `reconfigured-from-a-list` takes
+ * both by hand.
  */
 
 import { readFileSync } from 'node:fs';

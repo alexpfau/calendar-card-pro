@@ -573,6 +573,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     list = false,
     lead: TemplateResult | typeof nothing = rowLead(calendar, list || listLike(legend, calendar) || split?.list === true),
     label: string = calendar.name,
+    named = false,
   ) =>
     html`<label
               class=${(calendar.shown ? 'legend-menu-row' : 'legend-menu-row hidden-calendar') + (list || listLike(legend, calendar) || split?.list ? ' todo-list' : '')}
@@ -593,7 +594,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                   legend.onToggle(calendar.id);
                 }}
               />
-              ${lead}<span class="legend-menu-label">${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
+              ${lead}<span class=${named ? 'legend-menu-label legend-menu-name' : split ? 'legend-menu-label legend-menu-member' : 'legend-menu-label'}>${calendar.sources ? groupLabel(calendar) : (split?.label ?? label)}</span>
             </label>`;
   // A person: a checkbox for all of them, mixed while partly shown, and a disclosure button that
   // opens their split, each of their calendars and lists by name, each hidden on its own (A23). It
@@ -617,12 +618,16 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         </button>`
       : nothing;
   let index = 0;
-  const person = (calendar: LegendCalendar) => {
+  // A profile's own name, `named`, as against a calendar or list in its split or a list no profile
+  // holds: bold in the profile's color under the menu's checks (A41). A calendar or list in its
+  // split, a member, is in its profile's color too, in regular weight; the split carries that
+  // color, since each member's row carries its own.
+  const person = (calendar: LegendCalendar, named = true) => {
     // A profile holding one list and nothing else is that list, as a list's chip was: its row,
     // and Only beside it for the profile.
     const list = soleList(calendar);
     if (list) {
-      const own = row(list, undefined, true, rowLead(calendar, true), calendar.name);
+      const own = row(list, undefined, true, rowLead(calendar, true), calendar.name, named);
       return only
         ? html`<div class="legend-menu-only-row">
             ${own}${onlyButton(calendar.id, calendar.name)}
@@ -630,11 +635,12 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         : own;
     }
     if (!grouped(calendar)) {
+      const own = row(calendar, undefined, undefined, undefined, undefined, named);
       return only
         ? html`<div class="legend-menu-only-row">
-            ${row(calendar)}${onlyButton(calendar.id, calendar.name)}
+            ${own}${onlyButton(calendar.id, calendar.name)}
           </div>`
-        : row(calendar);
+        : own;
     }
     const members = membersOf(calendar);
     const checked = checkedOf(members);
@@ -665,7 +671,10 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
               pressChip(legend, calendar);
             }}
           />
-          ${rowLead(calendar, false)}<span class="legend-menu-label">${headLabel}</span>
+          ${rowLead(calendar, false)}<span
+            class=${named ? 'legend-menu-label legend-menu-name' : 'legend-menu-label'}
+            >${headLabel}</span
+          >
         </label>
         <button
           type="button"
@@ -687,6 +696,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         open
           ? html`<div
               class="legend-menu-split"
+              style=${styleMap({ '--calendar-card-legend-profile-color': calendar.color })}
               id=${splitId}
               role="group"
               aria-label=${calendar.name}
@@ -719,10 +729,10 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   };
   // With lists, one section, "Profiles", every profile in the order written, each a group named by
   // the heading it shows (A23); a list no profile holds, if any, in a section of its own after it.
-  const section = (heading: string, items: ReadonlyArray<LegendCalendar>) =>
+  const section = (heading: string, items: ReadonlyArray<LegendCalendar>, named: boolean) =>
     html`<div class="legend-menu-section" role="group" aria-label=${heading}>
       <div class="legend-menu-heading" aria-hidden="true">${heading}</div>
-      ${items.map((item) => person(item))}
+      ${items.map((item) => person(item, named))}
     </div>`;
   // Not assigned's row, standing on its own after the profiles, and Only's status, at the menu's
   // end, on a card that offers Only.
@@ -785,8 +795,10 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         ${
           legend.lists
             ? [
-                section(legend.profilesName ?? name, legend.calendars),
-                legend.lists.length > 0 ? section(legend.listsName ?? '', legend.lists) : nothing,
+                section(legend.profilesName ?? name, legend.calendars, true),
+                legend.lists.length > 0
+                  ? section(legend.listsName ?? '', legend.lists, false)
+                  : nothing,
                 ...onlyTail,
               ]
             : [...legend.calendars.map((calendar) => person(calendar)), ...onlyTail]

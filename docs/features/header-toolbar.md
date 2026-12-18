@@ -326,9 +326,10 @@ that doubles as a key to the profiles' colors.
 Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's chip and then Anna's shows them again.
 
 By default, `legend: menu`, it is a button at the start of the top row that opens a menu with a
-checkbox for each profile, filled in its color while it shows and outlined in it while it is
-hidden, then the profile's avatar and its `name`, else its Home Assistant person's or first
-calendar's name, under a **Show all** and a **Hide all** button. `legend: chips` shows a chip for each profile
+row for each profile under a **Show all** and a **Hide all** button: a check while it shows, the
+profile's avatar, and its `name`, else its Home Assistant person's or first calendar's name, in
+bold and in the profile's color. A profile's color in the menu is darkened or lightened as far as
+it needs to stay readable, and where even that is not enough, its name is in the text color. `legend: chips` shows a chip for each profile
 instead, led by its [avatar](/features/people#name-color-avatar), in the month's row under the
 view switcher, and `legend: false` takes the filter away:
 
@@ -363,11 +364,11 @@ while the editor is open, else as a menu.
   holds, and the chips follow the order the profiles are written in.
 - **A profile with two or more calendars and lists opens in the menu**, by the chevron beside it,
   to each of them, as the editor's **All Calendars & Lists** lists them, each led by a calendar's
-  or a list's icon. Each one there hides on its own. While part of a profile is hidden its avatar
-  fades, on its chip and in the menu, and its checkbox shows a dash; a press on the profile's own
-  checkbox or its chip shows all of it again.
+  or a list's icon, its name in the profile's color. Each one there hides on its own. While part
+  of a profile is hidden its avatar fades, on its chip and in the menu, and its check becomes a
+  dash; a press on the profile's own row or its chip shows all of it again.
 - **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown
-  alone in two presses: Hide all, then that calendar's checkbox. They come with every menu, the
+  alone in two presses: Hide all, then that calendar's row. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
   nothing to change.
 - **Chips that don't all fit scroll sideways** between the month and the arrows, as long as at

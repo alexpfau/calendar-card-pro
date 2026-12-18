@@ -84,13 +84,17 @@ const MENU_SURFACE = '--calendar-card-legend-menu-surface';
 const MENU_CHECK_FALLBACK = '--calendar-card-menu-check-fallback';
 
 /**
- * The property a filter row's check reads its ink from first, set to the menu's text color where
- * its tint would not hold 3:1 on that row, whose press wash is its profile's color.
+ * The property a filter row's check, or a profile's name or member there, reads its ink from
+ * first, set to the menu's text color where its tint would not hold 3:1 on that row, whose press
+ * wash is its own color.
  */
 const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
 
-/** The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes. */
-const ROW_CHECKS = ':scope.checks .legend-menu-check';
+/**
+ * The filter's checks, its profiles' names and the calendars and lists in their splits, where
+ * FILTER_MENU_CHECK draws checks rather than boxes (A41).
+ */
+const ROW_CHECKS = ':scope.checks :is(.legend-menu-check, .legend-menu-name, .legend-menu-member)';
 
 //-----------------------------------------------------------------------------
 // PLACEMENT
@@ -305,8 +309,9 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
         })
       : undefined,
   );
-  // The filter's checks, each tinted on its own and washed in its profile's color: each tested on
-  // its own row, its tint and its wash carried in two colors a checkbox never draws (styles.ts).
+  // The filter's checks, its profiles' names and their members, each tinted on its own and washed
+  // in its row's color: each tested on its own row, its tint and its wash carried in two colors
+  // neither draws (styles.ts).
   for (const check of dialog.querySelectorAll<HTMLElement>(ROW_CHECKS)) {
     const row = getComputedStyle(check);
     setSurfaceColor(
