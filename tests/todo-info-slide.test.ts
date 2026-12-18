@@ -11,11 +11,11 @@ import { describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import { REVEALS, selectorWords } from '../src/rendering/pointer-feedback';
-import { holdInfo } from '../src/todos/row';
+import { holdInfo, stillOnBlur } from '../src/todos/row';
 import { todoStyles } from '../src/todos/styles';
 
 const all = declarations(todoStyles(css).cssText);
-const FINE = '@media (hover: hover) and (pointer: fine)';
+const FINE = '@media (hover: hover) and (pointer: fine) and (forced-colors: none)';
 const inFine = (at: readonly string[]) => at.some((each) => each.startsWith(FINE));
 /** The slide's parts: the faces that move, the (i) that fades, the body that fades under them. */
 const PARTS = /\.todo-view-surface .*> (\.todo-faces|\.todo-info|\.todo-body)$/;
@@ -28,7 +28,7 @@ const fine = (selector: string, property: string) =>
   )?.value;
 
 describe('the (i)’s slide (DESIGN A35)', () => {
-  it('reaches only a fine pointer that hovers, in a browser that can tell a row’s direction', () => {
+  it('reaches only a fine pointer that hovers, outside forced colors, in a browser that can tell a row’s direction', () => {
     const drawn = moving.filter((each) =>
       /^(transform|transition|opacity|pointer-events|position|(-webkit-)?mask.*)$/.test(
         each.property,
@@ -62,6 +62,8 @@ describe('the (i)’s slide (DESIGN A35)', () => {
       'pointer-events',
       'transform',
       'transition',
+      'transition-delay',
+      'visibility',
     ]);
   });
 
@@ -118,6 +120,8 @@ describe('the (i)’s slide (DESIGN A35)', () => {
     ).toEqual([
       '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces',
       '.todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info',
+      '.todo-view-surface .todo-row[data-info-still] > .todo-faces-hold > .todo-faces',
+      '.todo-view-surface .todo-row[data-info-still] > .todo-info',
     ]);
   });
 
@@ -157,11 +161,12 @@ describe('holdInfo', () => {
   const pointer = (
     type: string,
     x: number,
-    init: Partial<{ relatedTarget: Element | null; pointerType: string }> = {},
+    init: Partial<{ relatedTarget: Element | null; pointerType: string; buttons: number }> = {},
   ) =>
     new PointerEvent(type, {
       clientX: x,
       clientY: 10,
+      buttons: init.buttons ?? 0,
       pointerType: init.pointerType ?? 'mouse',
       relatedTarget: init.relatedTarget ?? null,
     });
@@ -179,6 +184,15 @@ describe('holdInfo', () => {
     expect(row.hasAttribute('data-info-held')).toBe(false);
   });
 
+  it('keeps holding through a press, wherever it drifts, so the press lands where it began', () => {
+    const { row, hold } = rowWithFaces();
+    hold.dispatchEvent(pointer('pointerenter', 100));
+    row.dispatchEvent(pointer('pointermove', 110, { buttons: 1 }));
+    expect(row.hasAttribute('data-info-held')).toBe(true);
+    row.dispatchEvent(pointer('pointermove', 110));
+    expect(row.hasAttribute('data-info-held')).toBe(false);
+  });
+
   it('lets go when the pointer leaves the row', () => {
     const { row, hold } = rowWithFaces();
     hold.dispatchEvent(pointer('pointerenter', 100));
@@ -192,5 +206,39 @@ describe('holdInfo', () => {
     expect(row.hasAttribute('data-info-held')).toBe(false);
     hold.dispatchEvent(pointer('pointerenter', 100, { pointerType: 'touch' }));
     expect(row.hasAttribute('data-info-held')).toBe(false);
+  });
+});
+
+describe('stillOnBlur', () => {
+  /** A row the keyboard can leave, its body and a control outside it. */
+  function rowWithBody() {
+    const row = document.createElement('div');
+    row.innerHTML = '<button class="todo-body"></button><button class="todo-info"></button>';
+    const outside = document.createElement('button');
+    document.body.replaceChildren(row, outside);
+    row.addEventListener('focusout', stillOnBlur as EventListener);
+    return {
+      row,
+      body: row.querySelector('.todo-body')!,
+      info: row.querySelector('.todo-info')!,
+      outside,
+    };
+  }
+  const leave = (from: Element, to: Element | null) =>
+    from.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+
+  it('takes the (i) away without motion when the focus leaves a row the pointer is not over', () => {
+    const { row, body, outside } = rowWithBody();
+    leave(body, outside);
+    expect(row.hasAttribute('data-info-still')).toBe(true);
+    // The pointer's next arrival slides again.
+    row.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(row.hasAttribute('data-info-still')).toBe(false);
+  });
+
+  it('leaves the slide alone while the focus moves within the row', () => {
+    const { row, body, info } = rowWithBody();
+    leave(body, info);
+    expect(row.hasAttribute('data-info-still')).toBe(false);
   });
 });

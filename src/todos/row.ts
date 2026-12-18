@@ -273,6 +273,7 @@ export function rowTemplate(
       data-key=${row.key}
       aria-busy=${busy ? 'true' : nothing}
       style="--calendar-card-todo-ring:${list.ring}"
+      @focusout=${options.info ? stillOnBlur : nothing}
     >
       <button
         type="button"
@@ -294,6 +295,7 @@ export function rowTemplate(
     data-key=${row.key}
     aria-busy=${busy ? 'true' : nothing}
     style="--calendar-card-todo-ring:${list.ring}"
+    @focusout=${options.info ? stillOnBlur : nothing}
   >
     <label class="todo-check"
       ><input
@@ -344,9 +346,10 @@ export function holdInfo(ev: PointerEvent): void {
   const { clientX: x, clientY: y } = ev;
   row.setAttribute('data-info-held', '');
   const release = (next: PointerEvent) => {
+    // A press begun here ends here, wherever the hand drifts meanwhile, or it lands on nothing.
     if (
       next.type === 'pointermove' &&
-      Math.abs(next.clientX - x) + Math.abs(next.clientY - y) < HOLD_SLOP
+      (next.buttons !== 0 || Math.abs(next.clientX - x) + Math.abs(next.clientY - y) < HOLD_SLOP)
     ) {
       return;
     }
@@ -356,6 +359,26 @@ export function holdInfo(ev: PointerEvent): void {
   };
   row.addEventListener('pointermove', release);
   row.addEventListener('pointerleave', release);
+}
+
+/**
+ * Keeps a row the keyboard's focus leaves from sliding back (DESIGN A35): its faces and its (i)
+ * return at once, as they came, rather than over the hover's 160 ms. Only where the pointer is
+ * not over the row, so a hand leaving it still sees the slide; the pointer's next arrival brings
+ * the slide back.
+ *
+ * @param ev - Focus leaving somewhere in the row
+ */
+export function stillOnBlur(ev: FocusEvent): void {
+  const row = ev.currentTarget as Element;
+  const to = ev.relatedTarget as Node | null;
+  if ((to && row.contains(to)) || row.hasAttribute('data-info-still') || row.matches(':hover')) {
+    return;
+  }
+  row.setAttribute('data-info-still', '');
+  row.addEventListener('pointerenter', () => row.removeAttribute('data-info-still'), {
+    once: true,
+  });
 }
 
 /**

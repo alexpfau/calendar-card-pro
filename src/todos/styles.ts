@@ -2752,8 +2752,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-end: 8px;
     }
 
-    /* A pointer that hovers but is not fine, or a browser without :dir() or :has(): the (i) keeps a column
-       36px wide after the faces, and the count stands above it, as before A35. */
+    /* A pointer that hovers but is not fine, forced colors (whose outline under the pointer a
+       fade would cut), or a browser without :dir() or :has(): the (i) keeps a column 36px wide
+       after the faces, and the count stands above it, as before A35. */
     @media (hover: hover) {
       .todo-card-head .todo-counts {
         margin-inline-end: 36px;
@@ -2780,7 +2781,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        end fades where the faces or the (i) come over it. A title or notes reading against the row
        start that far in, so it is their tail, never their first word, that fades. */
     @supports selector(:dir(ltr)) and selector(:has(*)) {
-      @media (hover: hover) and (pointer: fine) {
+      @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
         .todo-card-head .todo-counts {
           margin-inline-end: 8px;
         }
@@ -2789,15 +2790,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
           padding-inline-end: 8px;
         }
 
+        /* Hidden once faded out, so it is no control at rest to assistive technology either. */
         .todo-view-surface .todo-row > .todo-info {
           position: absolute;
           inset-block: 0;
           inset-inline-end: 0;
           margin-block: auto;
-          visibility: visible;
+          visibility: hidden;
           opacity: 0;
           pointer-events: none;
-          transition: opacity 160ms linear;
+          transition:
+            opacity 160ms linear,
+            visibility 0s linear 160ms;
         }
 
         .todo-view-surface .todo-row > .todo-faces-hold > .todo-faces {
@@ -2840,8 +2844,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
         .todo-view-surface .todo-row:hover > .todo-info,
         .todo-view-surface .todo-row:focus-within > .todo-info {
+          visibility: visible;
           opacity: 1;
           pointer-events: auto;
+          transition-delay: 0s;
         }
 
         .todo-view-surface .todo-row[data-info-held] > .todo-info {
@@ -2888,16 +2894,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
           padding-inline-start: calc(var(--todo-fade-end) - 8px);
         }
 
-        /* The keyboard's focus shows the (i) without motion. Asked of the row alone: asked of the
-           view (:has(:focus-visible)), it is matched again across every row on every hover,
-           which made a long list's style work several times heavier on a slow processor. */
+        /* The keyboard's focus shows the (i) without motion, and leaving it takes it away the
+           same way (row.ts › stillOnBlur). Asked of the row: asked of the view (:has()), it is
+           matched again across every row on every hover, which made a long list's style work
+           several times heavier on a slow processor. */
         .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-info,
-        .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces {
+        .todo-view-surface .todo-row:focus-within:not(:hover) > .todo-faces-hold > .todo-faces,
+        .todo-view-surface .todo-row[data-info-still] > .todo-info,
+        .todo-view-surface .todo-row[data-info-still] > .todo-faces-hold > .todo-faces {
           transition: none;
         }
       }
 
-      @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+      @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-reduced-motion: reduce) {
         .todo-view-surface .todo-row > .todo-info,
         .todo-view-surface .todo-row > .todo-faces-hold > .todo-faces {
           transition: none;
