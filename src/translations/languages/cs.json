@@ -34,6 +34,8 @@
   "addEvent": "Přidat událost",
   "movedTo": "Přesunuto na {time}",
   "undo": "Zpět",
+  "notAddedTo": "Nepřidáno – {calendars}: {reason}",
+  "notConfirmedIn": "Zatím nepotvrzeno: {calendars}",
   "filterTotal": "Filtr kalendářů, kalendáře: {count}",
   "showAll": "Zobrazit všechny",
   "hideAll": "Skrýt všechny",

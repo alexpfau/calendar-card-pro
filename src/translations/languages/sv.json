@@ -34,6 +34,8 @@
   "addEvent": "Lägg till händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",
+  "notAddedTo": "Inte tillagt i {calendars}: {reason}",
+  "notConfirmedIn": "Inte bekräftad än: {calendars}",
   "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Visa alla",
   "hideAll": "Göm alla",

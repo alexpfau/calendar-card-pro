@@ -1563,22 +1563,48 @@ class CalendarCardPro extends LitElement {
         : [];
     // A merged duplicate names every calendar it was drawn for, each in the accent its own entry
     // gives it, as the row's labels do (`resolveMergedLabels`).
-    const merged =
-      event._mergedFrom && event._mergedFrom.length > 1
-        ? event._mergedFrom.map(({ entityId, config }) =>
-            this._popoverCalendar(
-              entityId,
-              EventUtils.getEntityAccentColorWithOpacity(
-                entityId,
-                this.config,
-                undefined,
-                { ...event, _entityId: entityId, _matchedConfig: config },
-                EntityColors.entityColors(),
-                this.hass,
-              ),
+    const mergedFrom = event._mergedFrom && event._mergedFrom.length > 1 ? event._mergedFrom : null;
+    const merged = mergedFrom?.map(({ entityId, config }) =>
+      this._popoverCalendar(
+        entityId,
+        EventUtils.getEntityAccentColorWithOpacity(
+          entityId,
+          this.config,
+          undefined,
+          { ...event, _entityId: entityId, _matchedConfig: config },
+          EntityColors.entityColors(),
+          this.hass,
+        ),
+      ),
+    );
+    // Each calendar's own copy opens on its own, to change or delete as that calendar allows
+    // (backlog item 861). Judged now, as the row it was drawn from: a calendar drawn from its
+    // cache while it failed keeps its copy read-only even if it loads again before the press,
+    // since the copy holds what the cache held.
+    // Its move targets leave out the merge's other calendars, which hold the event already: a
+    // move there would leave that calendar two copies the row then draws as one.
+    const others = new Set(mergedFrom?.map((calendar) => calendar.entityId));
+    const copies = new Map(
+      (mergedFrom ?? []).map(({ entityId, copy: own }) => {
+        const color = merged?.find((calendar) => calendar.id === entityId)?.color;
+        const params = own && this._detailsParams(own, color, origin);
+        return [
+          entityId,
+          params && {
+            ...params,
+            calendars: params.calendars.filter(
+              (calendar) => calendar.id === entityId || !others.has(calendar.id),
             ),
-          )
-        : undefined;
+          },
+        ] as const;
+      }),
+    );
+    const copy = mergedFrom
+      ? (id: string): PopoverModel.PopoverParams | undefined => {
+          const params = copies.get(id);
+          return params && this._dialogParams(params);
+        }
+      : undefined;
     return {
       mode: 'event',
       calendarId,
@@ -1587,7 +1613,7 @@ class CalendarCardPro extends LitElement {
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
       calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
-      ...(merged && { merged }),
+      ...(merged && { merged, copy }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
@@ -1623,12 +1649,30 @@ class CalendarCardPro extends LitElement {
   private _openPopover(
     params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
   ): void {
-    const hass = this.safeHass;
     const above = this._openingAbove;
     this._openingAbove = undefined;
-    const dialogParams: PopoverModel.PopoverParams = {
+    const dialogParams = this._dialogParams({
       ...params,
       ...(above && { attach: (close: () => void) => above.opened(close) }),
+    });
+    this._refuseLiftingTouch();
+    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    Logger.debug(`Opened the event popover for ${params.calendarId}`);
+  }
+
+  /**
+   * The popover's parameters with what every popover of this card shares: the languages, the
+   * clock, the minute step, light or dark, and the answers to the pointer.
+   *
+   * @param params - The popover's own parameters
+   * @returns Everything the popover opens with
+   */
+  private _dialogParams(
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
+  ): PopoverModel.PopoverParams {
+    const hass = this.safeHass;
+    return {
+      ...params,
       language: hass?.locale?.language ?? this._language ?? 'en',
       cardLanguage: this.effectiveLanguage,
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
@@ -1636,9 +1680,6 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
       ...this._panelFeedback,
     };
-    this._refuseLiftingTouch();
-    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
-    Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
   /**

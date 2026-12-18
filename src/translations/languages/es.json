@@ -34,6 +34,8 @@
   "addEvent": "Añadir evento",
   "movedTo": "Nueva hora: {time}",
   "undo": "Deshacer",
+  "notAddedTo": "No se añadió a {calendars}: {reason}",
+  "notConfirmedIn": "Aún sin confirmar: {calendars}",
   "filterTotal": "Filtro de calendarios, {count} calendarios",
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",

@@ -188,6 +188,12 @@ export interface PopoverParams {
    */
   merged?: PopoverCalendar[];
   /**
+   * The details of one calendar's own copy of a merged duplicate (backlog item 861), ready to
+   * open in this popover: a press on a calendar `merged` names opens them, to change or delete
+   * that copy as its calendar allows. Undefined for a calendar whose copy the card no longer has.
+   */
+  copy?: (calendarId: string) => PopoverParams | undefined;
+  /**
    * Set where `display` lists several places a `merge_locations` merge collected. The location is
    * drawn as text, with no map and no link to one, since a map search for the list finds none of
    * them.
@@ -249,6 +255,11 @@ export type RepeatState = ReturnType<typeof RRule.parseRRule>;
 /** Everything the popover lets you change. */
 export interface Draft {
   calendarId: string;
+  /**
+   * A new event's further calendars (backlog item 861): it is added to each of them as well as to
+   * `calendarId`, in the order the calendars are offered, `calendarId` first among them.
+   */
+  alsoIn?: readonly string[];
   summary: string;
   location: string;
   description: string;
@@ -376,6 +387,7 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
 export function isDirty(draft: Draft, original: Draft): boolean {
   return (
     draft.calendarId !== original.calendarId ||
+    (draft.alsoIn ?? []).join('\n') !== (original.alsoIn ?? []).join('\n') ||
     draft.summary !== original.summary ||
     draft.location !== original.location ||
     draft.description !== original.description ||
@@ -430,6 +442,43 @@ export function writtenRule(draft: Draft): string | undefined {
 
 /** Why Home Assistant would refuse a draft: no title, or an end that is not after the start. */
 export type DraftProblem = 'missing' | 'duration';
+
+/**
+ * The calendars a new event is added to (backlog item 861): `calendarId`, then `alsoIn`.
+ *
+ * @param draft - The draft
+ * @returns Their entity ids, in the order they are offered
+ */
+export function draftCalendars(draft: Draft): string[] {
+  return [draft.calendarId, ...(draft.alsoIn ?? [])];
+}
+
+/**
+ * A new event's calendars with one added, or taken off where it is held already, kept in the
+ * order the calendars are offered, as the Calendar menu's choice of several makes them.
+ *
+ * @param draft - The draft
+ * @param calendarId - The calendar pressed
+ * @param offered - The calendars offered, in order
+ * @returns The draft's new calendars, or undefined where taking it off would leave none
+ */
+export function toggleCalendar(
+  draft: Draft,
+  calendarId: string,
+  offered: readonly string[],
+): Pick<Draft, 'calendarId' | 'alsoIn'> | undefined {
+  const held = draftCalendars(draft);
+  const next = held.includes(calendarId)
+    ? held.filter((id) => id !== calendarId)
+    : [...held, calendarId];
+  if (!next.length) return undefined;
+  const at = (id: string) => {
+    const index = offered.indexOf(id);
+    return index < 0 ? offered.length : index;
+  };
+  next.sort((a, b) => at(a) - at(b));
+  return { calendarId: next[0], alsoIn: next.slice(1) };
+}
 
 /**
  * Whether Home Assistant would accept a draft, and if not why.
