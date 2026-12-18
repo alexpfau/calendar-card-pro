@@ -363,7 +363,8 @@ while the editor is open, else as a menu.
   holds, and the chips follow the order the profiles are written in.
 - **A profile with two or more calendars and lists opens in the menu**, by the chevron beside it,
   to each of them, as the editor's **All Calendars & Lists** lists them, each led by a calendar's
-  or a list's icon. Each one there hides on its own. While part of a profile is hidden its avatar
+  or a list's icon. Each one there hides on its own. A profile's avatar in the menu wears a ring
+  in its color, as in the editor, and every name is in the text color. While part of a profile is hidden its avatar
   fades, on its chip and in the menu, and its check becomes a dash; a press on the profile's own
   row or its chip shows all of it again.
 - **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown

@@ -2730,6 +2730,11 @@ export default css`
     gap: 12px;
   }
 
+  .people-page-face .cal-title {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
   /* --- Profiles (backlog item 821) --------------------------------------------------------
      The landing's Profiles block (A34): its title with Add at the header's end and the line under
      it, a profile's row with its bold name, its avatar and the calendars and lists it holds, a
@@ -2791,6 +2796,13 @@ export default css`
     font-size: 15px;
   }
 
+  /* The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42,
+     todos/avatar.ts › avatarRingStyles): its width with the edge, and a picture's inset. */
+  :is(.profile-list, .people-page-face) .ccp-avatar {
+    --ccp-ring: 3.5px;
+    --ccp-ring-pad: 5px;
+  }
+
   .profile-children {
     display: flex;
     flex-wrap: wrap;
@@ -2807,6 +2819,12 @@ export default css`
   .profile-child .icon,
   .profile-lock {
     fill: var(--secondary-text-color);
+  }
+
+  /* A private calendar's lock, secondary to the name it follows, at one size on every row. */
+  .profile-lock {
+    --mdc-icon-size: 15px;
+    flex: none;
   }
 
   .add-dialog {
@@ -3203,9 +3221,10 @@ export default css`
 
   /* --- All Calendars & Lists ------------------------------------------------
      One framed list, as the overview's Calendars & Lists block: each profile's head on a tint,
-     its calendars and lists as 44px rows under it, hairlines between (backlog item 852). Heads,
-     rows and the line beside a held row are siblings placed by CSS order, so the keyboard grab
-     shows a row in another profile without taking its handle out of the DOM. */
+     its avatar ringed as on the Profiles list, its calendars and lists as 44px rows indented under
+     it, with an inset hairline between them, their kind icons neutral (backlog items 852 and 868,
+     DESIGN A42). Heads, rows and the line beside a held row are siblings placed by CSS order, so
+     the keyboard grab shows a row in another profile without taking its handle out of the DOM. */
   .sources-move-copy {
     margin-inline-start: auto;
   }
@@ -3233,16 +3252,37 @@ export default css`
     border-radius: var(--ha-card-border-radius, 12px);
   }
 
+  /* A head is ruled above and below, full width; the row drawn before it has no hairline of its
+     own, which would show through the head's translucent tint and rule, and a head drawn under
+     another takes that one's rule (move-copy.ts › drawnPlaces). */
   .src-head {
     margin: 0;
+    border-top: 1px solid var(--divider-color);
     border-bottom: 1px solid var(--divider-color);
     background: var(--secondary-background-color);
     font: inherit;
   }
 
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .src-head {
+      background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+    }
+  }
+
   .src-head:first-child {
+    border-top: none;
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
+  }
+
+  .src-head.stacked {
+    border-top: none;
+  }
+
+  .src-head.last {
+    border-bottom: none;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
   }
 
   .src-head-button {
@@ -3251,15 +3291,16 @@ export default css`
     gap: 12px;
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: 44px;
-    padding: 4px 8px 4px 12px;
+    min-block-size: 48px;
+    padding: 6px 12px 6px 14px;
     border: none;
     border-radius: inherit;
     background: none;
     color: var(--primary-text-color);
     cursor: pointer;
     font: inherit;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 600;
     text-align: start;
   }
 
@@ -3269,9 +3310,11 @@ export default css`
   }
 
   .src-head .ccp-avatar {
-    --ccp-avatar-size: 28px;
+    --ccp-avatar-size: 32px;
+    --ccp-ring: 3px;
+    --ccp-ring-pad: 4.5px;
     flex: none;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   /* The count, or what a dragged row would take from the profile, on one line, so the head keeps
@@ -3293,10 +3336,16 @@ export default css`
     margin-inline-start: auto;
     overflow: hidden;
     color: var(--secondary-text-color);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 400;
+    letter-spacing: 0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .src-list .nav-chevron {
+    --mdc-icon-size: 18px;
+    fill: var(--secondary-text-color);
   }
 
   /* A drag into another profile marks its head with a bar in that profile's color, else the
@@ -3306,12 +3355,31 @@ export default css`
   }
 
   .src-list > .cal-group {
+    position: relative;
     gap: 0;
-    border-bottom: 1px solid var(--divider-color);
   }
 
-  .src-list > :last-child {
-    border-bottom: none;
+  /* A border rather than a fill, so forced colors keep it. */
+  .src-list > .cal-group::after {
+    content: '';
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 56px 16px;
+    border-bottom: 1px solid var(--divider-color);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+
+  /* Nor does a held row, whose ring it would cross. */
+  .src-list > .cal-group.end::after,
+  .src-list > .cal-group.grabbed::after {
+    display: none;
+  }
+
+  /* The last row's hover and press fill keep to the frame's rounded corners. */
+  .src-list > .cal-group.last > .cal-row:last-child {
+    border-end-start-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
+    border-end-end-radius: calc(var(--ha-card-border-radius, 12px) - 1px);
   }
 
   .src-list .cal-row,
@@ -3321,8 +3389,27 @@ export default css`
     border-radius: 0;
   }
 
+  .src-list .cal-row {
+    gap: 2px;
+    padding-inline: 10px 4px;
+  }
+
   .src-list .cal-body {
-    padding-block: 4px;
+    gap: 10px;
+    padding: 6px 4px;
+  }
+
+  /* The handle keeps the full secondary ink: dimmed, it measured under 3:1. */
+  .src-list .drag-handle {
+    --mdc-icon-size: 18px;
+    width: 36px;
+  }
+
+  .src-list .row-more {
+    --mdc-icon-size: 20px;
+    width: 40px;
+    height: 40px;
+    color: var(--secondary-text-color);
   }
 
   .src-list .cal-body:focus-visible {
@@ -3351,25 +3438,30 @@ export default css`
     inline-size: 8px;
   }
 
+  /* A row's kind, neutral as the Profiles list draws it: the color is its profile's avatar's. */
   .src-kind {
+    --mdc-icon-size: 18px;
     flex: none;
-    color: var(--src-color, var(--secondary-text-color));
+    fill: var(--secondary-text-color);
   }
 
   .src-name {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 400;
   }
 
   .src-list .strip {
     margin: 0 8px 8px;
   }
 
+  /* No rule under it: a head or the frame's edge always follows. */
   .src-empty {
     margin: 0;
     padding: 12px 16px;
-    border-bottom: 1px solid var(--divider-color);
+    padding-inline-start: 48px;
     color: var(--secondary-text-color);
     font-size: 13px;
   }

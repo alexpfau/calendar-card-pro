@@ -189,6 +189,13 @@
  * The hue wheel of the swatch of a color of one's own, sized to its border box so it no longer
  * repeats under the swatch's translucent border, changes only the editor's stylesheet fingerprint,
  * in every editor record.
+ *
+ * The ring system (DESIGN A42, backlog item 868) puts a profile's color on its avatar as a ring,
+ * and takes the colored names and their switch away. That changes four sheets and nothing drawn:
+ * the card's fingerprint, smaller by the colored names' rules; the profiles' sheet's, with the
+ * filter menu's ringed faces; the editor's, with All Calendars & Lists restyled; and every editor
+ * record adopts one sheet more, the ring on the editor's profile lists. `reconfigured-from-a-list`
+ * takes the card's and the profiles' by hand.
  */
 
 import { readFileSync } from 'node:fs';

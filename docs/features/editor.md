@@ -624,9 +624,10 @@ The overview's **Profiles** block holds everything the card shows, as
 lists, with one color, avatar, chip, lane and Who Sees It for all of them. Each profile is a row, in
 the card's order, which is also the order of its chips, its lanes and Assigned To.
 
-A row shows the profile's drag handle, its avatar and its name in bold, and on a second line each
-calendar and list it holds, after the icon of its kind, with a lock after a private calendar, or
-**No calendars or lists**. Pressing the row opens [the profile's page](#a-profiles-page). **Add**
+A row shows the profile's drag handle, its avatar ringed in the profile's color, and its name in
+bold, and on a second line each calendar and list it holds, after the icon of its kind, with a lock
+after a private calendar, or **No calendars or lists**. An icon or an emoji avatar already sits on
+a disc of that color, so it takes a thin edge instead of the ring. Pressing the row opens [the profile's page](#a-profiles-page). **Add**
 sits at the end of the block's header, and **All Calendars & Lists** follows the rows, where
 [Move & Copy](#move-copy) is. On a card with nothing yet, the block says **Nothing on This Card
 Yet** and **Add a calendar or to-do list to start.**
@@ -794,7 +795,8 @@ profile the move leaves empty.
 ### All Calendars & Lists
 
 **All Calendars & Lists**, under the profiles' rows, lists every calendar and list on the card under
-the profile it is in, and moves them: drag a row by its ≡ handle to another place in its profile or
+the profile it is in, each profile's head with its ringed avatar and the rows indented under it, and
+moves them: drag a row by its ≡ handle to another place in its profile or
 into another profile. A search and the **Show** chips narrow the list, a row opens its page, a
 profile's head opens the profile's page, and Back returns here.
 
