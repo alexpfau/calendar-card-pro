@@ -508,9 +508,26 @@ describe('every hover and press, by family (backlog item 558)', () => {
       ],
       [
         '',
-        '--calendar-card-event-accent-side-radius: calc(min(var(--calendar-card-event-border-radius), var(--todo-day-wash-reach) + var(--calendar-card-event-accent-bar-inset, 0px) * 999))',
+        '--todo-day-wash-start-radius: calc(min(var(--calendar-card-event-border-radius), var(--todo-day-wash-reach)))',
       ],
     ]);
+    // Every corner of the wash and the rings is round, wherever the event stands in its day: the
+    // end corners in the event radius, the start corners in it up to the reach (backlog item 864).
+    const ROUND = [
+      ['', 'border-start-start-radius: var(--todo-day-wash-start-radius)'],
+      ['', 'border-end-start-radius: var(--todo-day-wash-start-radius)'],
+      ['', 'border-start-end-radius: var(--calendar-card-event-border-radius)'],
+      ['', 'border-end-end-radius: var(--calendar-card-event-border-radius)'],
+    ];
+    expect(of(`${EVENT} > .event-button::before`)).toEqual(ROUND);
+    // Nothing here changes the cell's own corners, which a joined day's tint and bar are drawn by.
+    expect(
+      todos.filter(
+        (d) =>
+          d.property === '--calendar-card-event-accent-side-radius' &&
+          d.selectors.some((s) => s.startsWith('.todo-days .day-table')),
+      ),
+    ).toEqual([]);
     // The wash is the cell's own layer, placed by logical insets, so it turns with the text
     // however the direction is set; the button's own is cleared. All of it only where :has() is
     // known: elsewhere the button washes at the cell's edge, as before.
@@ -520,7 +537,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'z-index: -1'],
       [HAS, 'inset-block: 0'],
       [HAS, 'inset-inline: calc(-1 * var(--todo-day-event-wash-reach)) 0'],
-      [HAS, 'border-radius: inherit'],
+      ...ROUND.map(([, d]) => [HAS, d]),
       [HAS, 'pointer-events: none'],
       [HAS, 'transition-property: background-color, box-shadow'],
       [HAS, 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
@@ -573,16 +590,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.todo-days .day-table td.event.search-ring:not(.todo-cell)::after',
     ]) {
       expect(of(selector)).toEqual([
+        ...ROUND,
         ['', 'inset-inline-start: calc(-1 * var(--todo-day-event-wash-reach))'],
       ]);
     }
-    // The bar keeps the side's corner the card gave it, which its ends' insets read.
-    expect(of('.todo-days .day-table').filter(([, d]) => d.startsWith('--todo-day-bar'))).toEqual([
-      ['', '--todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px)'],
-    ]);
-    expect(of(`${EVENT} > .event-accent-bar`)).toEqual([
-      ['', '--calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius)'],
-    ]);
+    expect(of(`${EVENT} > .event-accent-bar`)).toEqual([]);
   });
 
   it('rings a List to-do’s whole wash under the keyboard, as an event’s ring takes its wash (backlog item 864)', () => {

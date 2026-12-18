@@ -3755,13 +3755,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        where a to-do's wash does, so the bar stands inside them (backlog item 864). A tinted event
        keeps its tint's box, which its bar already stands inside: its reach is 0 wherever the card
        writes the bar's inset, which it does only for a tint (the inset times 999, as the bar's ends
-       read it). Their start corners take the cell's, which round here as its end corners do, up to
-       the reach, so a bar's end never stands outside the curve; the bar keeps the side's corner it
-       had, which its ends' insets read, as the Day Panel's does. */
-    .todo-days .day-table {
-      --todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px);
-    }
-
+       read it). */
     .todo-days .day-table td.event:not(.todo-cell) {
       --todo-day-event-wash-reach: calc(
         max(
@@ -3769,16 +3763,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           var(--todo-day-wash-reach) - var(--calendar-card-event-accent-bar-inset, 0px) * 999
         )
       );
-      --calendar-card-event-accent-side-radius: calc(
-        min(
-          var(--calendar-card-event-border-radius),
-          var(--todo-day-wash-reach) + var(--calendar-card-event-accent-bar-inset, 0px) * 999
-        )
+      --todo-day-wash-start-radius: calc(
+        min(var(--calendar-card-event-border-radius), var(--todo-day-wash-reach))
       );
     }
 
-    .todo-days .day-table td.event:not(.todo-cell) > .event-accent-bar {
-      --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
+    /* Every corner of an event's wash and of its rings is round, as a to-do's are, whether the
+       event is the first of its day, the last, or touches another, tinted or not: the end corners
+       in the card's event radius, the start corners in it up to the reach. A bar stands at least
+       the reach past the wash's start edge untinted, past any curve that small, and 4px in, 4px
+       from its ends, tinted, inside a curve up to 13.6px, which the reach never passes. The cell
+       keeps its own corners, which a joined day's tint and bar are drawn by. */
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button::before,
+    .todo-days .day-table td.event:not(.todo-cell) > .event-button::after,
+    .todo-days .day-table td.event.search-ring:not(.todo-cell)::after {
+      border-start-start-radius: var(--todo-day-wash-start-radius);
+      border-end-start-radius: var(--todo-day-wash-start-radius);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+      border-end-end-radius: var(--calendar-card-event-border-radius);
     }
 
     /* The button's ::before is the event's hit area as well as its wash, so it keeps to the cell.
@@ -3802,7 +3804,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         z-index: -1;
         inset-block: 0;
         inset-inline: calc(-1 * var(--todo-day-event-wash-reach)) 0;
-        border-radius: inherit;
+        border-start-start-radius: var(--todo-day-wash-start-radius);
+        border-end-start-radius: var(--todo-day-wash-start-radius);
+        border-start-end-radius: var(--calendar-card-event-border-radius);
+        border-end-end-radius: var(--calendar-card-event-border-radius);
         pointer-events: none;
         transition-property: background-color, box-shadow;
         transition-duration: var(--calendar-card-motion-out, 15ms);

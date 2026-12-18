@@ -306,7 +306,7 @@ todos:
 - In List, the highlight under a mouse, a press and the keyboard's focus ring start just before a
   to-do's circle, however large the event font draws it, and before an event's colored bar too, so
   the circle and the bar sit inside them and a day's highlights line up. A tinted event's highlight is its tinted box, which already holds
-  its bar.
+  its bar. Every corner of a highlight is round, also where events touch.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
