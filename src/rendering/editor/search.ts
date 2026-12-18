@@ -36,7 +36,7 @@ import {
   schemaCtx,
   todoListFieldIndex,
 } from './field-index';
-import { CALENDAR_GATE, type GateData, HAS_CALENDAR, needsText } from './gates';
+import { CALENDAR_GATE, ENTRY_GATES, type GateData, HAS_CALENDAR, needsText } from './gates';
 import * as EditorLocalize from './localize';
 import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
@@ -1282,31 +1282,92 @@ function profileSettingRows(profile: Types.Profile, index: number, ctx: SearchCt
   const name = Profiles.nameOf(profile, config, ctx.hass);
   const head = Profiles.headOf(config, profile.id);
   const lookup = EditorLocalize.lookup;
-  return PROFILE_SETTINGS.map((setting) => ({
-    target: { kind: 'profile', id: profile.id, setting: setting.key, focus: setting.focus },
-    label: ctx.t(setting.label),
-    yamlPath: `profiles[${index}].${setting.key}`,
-    crumbs: [name],
-    // Its value where it is words, as a field's row names it; whether it is set, always.
-    value: typeof head[setting.key] === 'string' ? (head[setting.key] as string) : undefined,
-    words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
-    status: { kind: 'live' },
-    tier: 1,
-    essential: true,
-    stored: head[setting.key] !== undefined,
-    text: folded([
-      [ctx.t(setting.label), 'label'],
-      [lookup('en', setting.label), 'label'],
-      [setting.key, 'key'],
-      ...(setting.aliases === undefined
-        ? []
-        : ([
-            [lookup(ctx.language, setting.aliases), 'alias'],
-            [lookup('en', setting.aliases), 'alias'],
-          ] as Texts)),
-      [name, 'heading'],
-    ]),
-  }));
+  // Picture Size is drawn only for a picture or a person, so a jump must not land where it is absent.
+  const kind = Profiles.avatarKindOf(head.avatar);
+  const settings =
+    kind === 'picture' || kind === 'person'
+      ? PROFILE_SETTINGS.flatMap((setting) =>
+          setting.key === 'avatar'
+            ? [
+                setting,
+                {
+                  label: 'profiles.avatar_size',
+                  focus: 'profile-avatar-size',
+                  key: 'avatar_size',
+                },
+              ]
+            : [setting],
+        )
+      : PROFILE_SETTINGS;
+  // Those two switches are drawn only while the toolbar shows a calendar filter, and Hidden by
+  // Default only while the filter lists this profile. A row for one the page does not draw waits
+  // on the control that would draw it. A lists-only card never draws Calendar Filter, so that wait
+  // is a calendar, as Starting Layout's is.
+  const toolbar = Config.resolveToolbar(ctx.config);
+  const filterDrawn = toolbar.show && toolbar.legend !== false;
+  const listsAlone = todoOnly(ctx.config);
+  const filterBy: FieldId | undefined = filterDrawn
+    ? undefined
+    : toolbar.show
+      ? listsAlone
+        ? HAS_CALENDAR.field
+        : 'card:toolbar.legend'
+      : 'card:toolbar.show';
+  const filterGate = filterBy === HAS_CALENDAR.field ? CALENDAR_GATE : ENTRY_GATES.show_in_legend;
+  const filterWait =
+    filterBy === undefined
+      ? undefined
+      : {
+          status: { kind: 'gated' as const, by: filterBy },
+          tag: Plan.needsTag(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)),
+          needs: needsText(filterGate, { card: ctx.data }, ctx.language, labelNamer(ctx)) ?? '',
+        };
+  // Show is still on the page, so Hidden by Default waits on it rather than on a calendar's field.
+  const showNeeds = ctx.t('profiles.show_in_legend');
+  const excludedWait =
+    filterDrawn && head.show_in_legend === false
+      ? {
+          status: { kind: 'gated' as const, by: 'calendar:show_in_legend' as FieldId },
+          tag: interpolate(ctx.t('search.needs'), { needs: showNeeds }),
+          needs: showNeeds,
+        }
+      : undefined;
+  // The filter's absence wins: Show itself is not drawn then, so both rows wait on that.
+  const waiting = (key: string) =>
+    key === 'hidden_by_default' && excludedWait !== undefined
+      ? excludedWait
+      : filterWait !== undefined && (key === 'show_in_legend' || key === 'hidden_by_default')
+        ? filterWait
+        : undefined;
+  return settings.map((setting) => {
+    const held = waiting(setting.key);
+    return {
+      target: { kind: 'profile', id: profile.id, setting: setting.key, focus: setting.focus },
+      label: ctx.t(setting.label),
+      yamlPath: `profiles[${index}].${setting.key}`,
+      crumbs: [name],
+      // Its value where it is words, as a field's row names it; whether it is set, always.
+      value: typeof head[setting.key] === 'string' ? (head[setting.key] as string) : undefined,
+      words: head[setting.key] === undefined ? ctx.t('search.not_set') : ctx.t('state.set'),
+      status: held?.status ?? { kind: 'live' as const },
+      ...(held === undefined ? {} : { tag: held.tag, needs: held.needs }),
+      tier: 1,
+      essential: true,
+      stored: head[setting.key] !== undefined,
+      text: folded([
+        [ctx.t(setting.label), 'label'],
+        [lookup('en', setting.label), 'label'],
+        [setting.key, 'key'],
+        ...(setting.aliases === undefined
+          ? []
+          : ([
+              [lookup(ctx.language, setting.aliases), 'alias'],
+              [lookup('en', setting.aliases), 'alias'],
+            ] as Texts)),
+        [name, 'heading'],
+      ]),
+    };
+  });
 }
 
 /**

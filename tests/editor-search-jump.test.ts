@@ -808,3 +808,86 @@ describe('Search Settings in a page header', () => {
     expect($(editor, '[data-focus="search-back"]')).toBeNull();
   });
 });
+
+describe('a profile filter the page does not draw', () => {
+  const PROFILE = {
+    config_version: Config.CURRENT_CONFIG_VERSION,
+    toolbar: { show: true, legend: false as const },
+    profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+  };
+
+  it('opens the calendar filter, not a missing switch', async () => {
+    const editor = await mountEditor(PROFILE, { hass: fakeHass({ states: STATES }) });
+    await searchFor(editor, 'show in calendar filter');
+    const hit = resultRows(editor).find((each) => each.key.includes('show_in_legend'));
+    expect(hit?.tag).toBe('Needs a calendar filter in the toolbar');
+    await chooseResult(editor, hit!.key);
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-field="card:toolbar.legend"]'));
+    expect($(editor, '[data-focus="profile-filter"]')).toBeNull();
+    expect(spoken(editor)).toBe('Show in Calendar Filter needs a calendar filter in the toolbar.');
+  });
+
+  it('opens the profile’s Show switch when Hidden by Default is left out', async () => {
+    const editor = await mountEditor(
+      {
+        ...PROFILE,
+        toolbar: { show: true, legend: 'menu' as const },
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: ['calendar.anna'], show_in_legend: false },
+        ],
+      },
+      { hass: fakeHass({ states: STATES }) },
+    );
+    await searchFor(editor, 'hidden by default');
+    const hit = resultRows(editor).find((each) => each.key.includes('hidden_by_default'));
+    expect(hit?.tag).toBe('Needs Show in Calendar Filter');
+    await chooseResult(editor, hit!.key);
+    expect($(editor, '.profile-page')).not.toBeNull();
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-focus="profile-filter"]'));
+    expect($(editor, '[data-field="calendar:show_in_legend"]')).toBeNull();
+    expect(spoken(editor)).toBe('Hidden by Default needs Show in Calendar Filter.');
+  });
+
+  it('opens Calendars when a lists-only card has no calendar filter', async () => {
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        toolbar: { show: true, legend: false as const },
+        profiles: [{ id: 'anna', name: 'Anna', todo_lists: ['todo.groceries'] }],
+      },
+      {
+        hass: fakeHass({
+          states: {
+            'todo.groceries': {
+              entity_id: 'todo.groceries',
+              state: '0',
+              attributes: { friendly_name: 'Groceries' },
+            },
+          },
+        }),
+      },
+    );
+    await searchFor(editor, 'show in calendar filter');
+    const hit = resultRows(editor).find((each) => each.key.includes('show_in_legend'));
+    expect(hit?.tag).toBe('Needs a calendar on the card');
+    await chooseResult(editor, hit!.key);
+    expect(editor.shadowRoot!.activeElement).toBe(
+      $(editor, '[data-heading="calendars"] > .profiles-head > .heading'),
+    );
+    expect($(editor, '[data-field="card:toolbar.legend"]')).toBeNull();
+    expect($(editor, '[data-focus="profile-filter"]')).toBeNull();
+  });
+
+  it('opens the toolbar when the toolbar itself is hidden', async () => {
+    const editor = await mountEditor(
+      { ...PROFILE, toolbar: { show: false } },
+      { hass: fakeHass({ states: STATES }) },
+    );
+    await searchFor(editor, 'hidden by default');
+    const hit = resultRows(editor).find((each) => each.key.includes('hidden_by_default'));
+    expect(hit?.tag).toBe('Needs a calendar filter in the toolbar');
+    await chooseResult(editor, hit!.key);
+    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-field="card:toolbar.show"]'));
+    expect($(editor, '[data-focus="profile-filter"]')).toBeNull();
+  });
+});
