@@ -4644,6 +4644,8 @@ export class CalendarCardProEditor extends LitElement {
     const flat = CardProfiles.flattenProfiles(
       Profiles.toNested(this._rawConfig).profiles,
       this._rawConfig.accent_color,
+      undefined,
+      this._rawConfig.duplicate_accent_color,
     );
     const flatList = flat.todo_lists.find((each) => each.entity === entity) ?? entry;
     const laned = TodoList.layoutsNeedingLane(flatList, {
@@ -9243,14 +9245,36 @@ export class CalendarCardProEditor extends LitElement {
     sources: ReadonlyArray<string>,
   ): string {
     const nested = Profiles.toNested(config as unknown as Record<string, unknown>);
-    const heads = Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [];
+    const written = Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [];
     const taken = new Set(
-      CardProfiles.profileIds(heads).filter((id): id is string => id !== undefined),
+      CardProfiles.profileIds(written).filter((id): id is string => id !== undefined),
     );
     let id = 'new_profile';
     for (let n = 2; taken.has(id); n++) id = `new_profile_${n}`;
     const calendars = sources.filter((entity) => !TodoList.isListId(entity));
-    const lists = sources.filter((entity) => TodoList.isListId(entity));
+    // A list already on the card moves here, with its own color.
+    const moved = new Map<string, unknown>();
+    const entityOf = (child: unknown) =>
+      typeof child === 'string'
+        ? child
+        : typeof child === 'object' && child !== null
+          ? (child as { entity?: unknown }).entity
+          : undefined;
+    const heads = written.map((head) => {
+      if (typeof head !== 'object' || head === null) return head;
+      const block = head as Record<string, unknown>;
+      if (!Array.isArray(block.todo_lists)) return block;
+      const kept = (block.todo_lists as unknown[]).filter((child) => {
+        const entity = entityOf(child);
+        if (typeof entity !== 'string' || !sources.includes(entity)) return true;
+        moved.set(entity, child);
+        return false;
+      });
+      return { ...block, todo_lists: kept };
+    });
+    const lists = sources
+      .filter((entity) => TodoList.isListId(entity))
+      .map((entity) => moved.get(entity) ?? entity);
     const fresh = {
       id,
       ...(calendars.length > 0 && { calendars }),
@@ -9259,6 +9283,7 @@ export class CalendarCardProEditor extends LitElement {
     return CardProfiles.profileColors(
       CardProfiles.readProfiles([...heads, fresh]),
       config.accent_color,
+      config.duplicate_accent_color,
     ).get(id)!;
   }
 
@@ -10334,6 +10359,7 @@ export class CalendarCardProEditor extends LitElement {
       colors = CardProfiles.profileColors(
         CardProfiles.readProfiles(Profiles.toNested(config).profiles),
         config.accent_color,
+        config.duplicate_accent_color,
       );
       this._profileColorsRead.set(config, colors);
     }
@@ -11196,7 +11222,7 @@ export class CalendarCardProEditor extends LitElement {
         ctx,
         'move-new-color',
         flow.fresh.color,
-        this._automaticProfileColor(this._config!, this._flowSources(flow)),
+        this._flowAutomatic({ ...flow, target: MoveCopy.NEW_TARGET }, tree),
         (color) => update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
       )}
     </div>`;
@@ -11247,7 +11273,11 @@ export class CalendarCardProEditor extends LitElement {
     profileWords: (id: string) => string,
     update: (next: MoveCopy.Flow) => void,
   ): TemplateResult {
-    const review = MoveCopy.reviewOf(this._withAutomaticColor(flow), tree, this.hass ?? undefined);
+    const review = MoveCopy.reviewOf(
+      this._withAutomaticColor(flow, tree),
+      tree,
+      this.hass ?? undefined,
+    );
     const list = (names: ReadonlyArray<string>) =>
       EditorLocalize.formatList(ctx.language, names, 'conjunction');
     if (review.action === 'copy') return this._renderCopyReview(ctx, flow, review, items);
@@ -11544,32 +11574,31 @@ export class CalendarCardProEditor extends LitElement {
    * @param flow - The flow
    * @returns The flow
    */
-  private _withAutomaticColor(flow: MoveCopy.Flow): MoveCopy.Flow {
-    return flow.target !== MoveCopy.NEW_TARGET || flow.fresh.color !== undefined
-      ? flow
-      : {
-          ...flow,
-          fresh: {
-            ...flow.fresh,
-            color: this._automaticProfileColor(this._config!, this._flowSources(flow)),
-          },
-        };
+  private _withAutomaticColor(
+    flow: MoveCopy.Flow,
+    tree: Profiles.Tree = this._moveTree(),
+  ): MoveCopy.Flow {
+    if (flow.target !== MoveCopy.NEW_TARGET || flow.fresh.color !== undefined) return flow;
+    const color = this._flowAutomatic(flow, tree);
+    return color === undefined ? flow : { ...flow, fresh: { ...flow.fresh, color } };
   }
 
   /**
-   * What a flow puts under a new profile, by entity id.
+   * The color a flow's new profile takes from Automatic: read on the card as the flow would leave
+   * it, its calendars and lists moved, so its page names the same one (DESIGN A22).
    *
    * @param flow - The flow
-   * @returns Its calendars and lists
+   * @param tree - The card as it is
+   * @returns The color, or undefined where the flow makes no profile
    */
-  private _flowSources(flow: MoveCopy.Flow): string[] {
-    const entities = this._config?.entities ?? [];
-    const keys = this._entryKeysFor(entities.length);
-    return flow.picked.flatMap((source) => {
-      if (source.kind === 'list') return [source.entity];
-      const entry = entities[keys.indexOf(source.key)];
-      return entry === undefined ? [] : [Synthetic.entityIdOf(entry)];
-    });
+  private _flowAutomatic(flow: MoveCopy.Flow, tree: Profiles.Tree): string | undefined {
+    const before = new Set(Profiles.profilesOf(tree.config).map((profile) => profile.id));
+    const after = MoveCopy.reviewOf(flow, tree, this.hass ?? undefined).after.config as Record<
+      string,
+      unknown
+    >;
+    const made = Profiles.profilesOf(after).find((profile) => !before.has(profile.id));
+    return made === undefined ? undefined : Profiles.automaticColorOf(after, made.id);
   }
 
   /**
@@ -11616,7 +11645,11 @@ export class CalendarCardProEditor extends LitElement {
     let result: MoveCopy.Applied | undefined;
     const done = this._commit(words, undefined, () =>
       this._writeTree((current) => {
-        result = MoveCopy.apply(this._withAutomaticColor(flow), current, this._mintEntryKey);
+        result = MoveCopy.apply(
+          this._withAutomaticColor(flow, current),
+          current,
+          this._mintEntryKey,
+        );
         return result.tree;
       }),
     );

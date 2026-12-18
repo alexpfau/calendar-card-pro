@@ -453,7 +453,11 @@ export function profileOf(config: Raw, id: string): Types.Profile | undefined {
  * @returns The color, or undefined where the profile is gone
  */
 export function colorOf(config: Raw, id: string): string | undefined {
-  return profileColors(readProfiles(toNested(config).profiles), config.accent_color).get(id);
+  return profileColors(
+    readProfiles(toNested(config).profiles),
+    config.accent_color,
+    config.duplicate_accent_color,
+  ).get(id);
 }
 
 /**
@@ -476,7 +480,11 @@ export function automaticColorOf(config: Raw, id: string, later = false): string
     delete rest.color;
     return rest;
   });
-  return profileColors(readProfiles(without), config.accent_color).get(id);
+  return profileColors(
+    readProfiles(without),
+    config.accent_color,
+    config.duplicate_accent_color,
+  ).get(id);
 }
 
 /**

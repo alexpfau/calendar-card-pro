@@ -829,4 +829,29 @@ describe('Automatic profile colors (DESIGN A22)', () => {
     expect(entry.accent_color).toBeUndefined();
     expect(old.accent_color).toBe('#773311');
   });
+
+  it('keeps a calendar clear of the color merged duplicates draw in', () => {
+    const colors = colorsOf({
+      duplicate_accent_color: 'var(--red-color)',
+      profiles: [
+        { id: 'a', calendars: ['calendar.a'] },
+        { id: 'b', calendars: ['calendar.b'] },
+      ],
+    });
+    expect(colors[1]).toBe(
+      mostDistinctSwatch([DEFAULT_ACCENT_COLOR, 'var(--red-color)'], new Set(PALETTE)),
+    );
+    expect(colors[1]).not.toBe('var(--red-color)');
+  });
+
+  it('draws the default accent in Full Size where its block clears its own', () => {
+    const full = read(
+      overlayConfig({
+        accent_color: '#991100',
+        profiles: [{ id: 'a', calendars: ['calendar.a'] }],
+        overlay: { accent_color: null },
+      }),
+    );
+    expect(full._profiles?.profiles[0].color).toBe(DEFAULT_ACCENT_COLOR);
+  });
 });

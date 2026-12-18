@@ -1837,6 +1837,7 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
     migration.config.profiles,
     migration.config.accent_color,
     toValidRowHeight,
+    migration.config.duplicate_accent_color,
   );
   return {
     config: { ...migration.config, entities: flat.entities, todo_lists: flat.todo_lists },

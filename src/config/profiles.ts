@@ -422,24 +422,28 @@ export function profileNameOn(
  *
  * @param read - The profiles, as {@link readProfiles} reads them
  * @param cardAccent - The card's `accent_color` as written
+ * @param shared - The card's `duplicate_accent_color` as written
  * @returns Each profile's color, by id
  */
 export function profileColors(
   read: ReadonlyArray<ReadProfile>,
   cardAccent: unknown,
+  shared?: unknown,
 ): Map<string, string> {
   const own = (child: Record<string, unknown>) => text(child.color);
   const automatic = automaticProfileColors(
     read.map(({ profile, calendars, lists }) => ({
       id: profile.id,
       ...(profile.color !== undefined && { color: profile.color }),
-      calendars: calendars.length > 0,
+      // A Full-Size profile none of whose calendars its block names still holds them on the card.
+      calendars: calendars.length > 0 || profile._source !== undefined,
       calendarColors: calendars.map(own).filter((color) => color !== undefined),
       listColors: lists.map(own).filter((color) => color !== undefined),
       ...((calendars[0] ?? lists[0]) !== undefined &&
         own(calendars[0] ?? lists[0]) !== undefined && { first: own(calendars[0] ?? lists[0]) }),
     })),
     cardAccent,
+    shared,
   );
   return new Map(
     read.map(({ profile }) => [profile.id, profile.color ?? automatic.get(profile.id)!]),
@@ -472,15 +476,17 @@ export interface FlatProfiles {
  * @param value - `profiles` as written
  * @param cardAccent - The card's `accent_color` as written, which Automatic colors read
  * @param size - Reads `avatar_size` as the card reads a picture's height
+ * @param shared - The card's `duplicate_accent_color` as written, which they keep clear of
  * @returns The flat model
  */
 export function flattenProfiles(
   value: unknown,
   cardAccent: unknown,
   size: (value: unknown) => string | undefined = text,
+  shared?: unknown,
 ): FlatProfiles {
   const written = readProfiles(value, size);
-  const colors = profileColors(written, cardAccent);
+  const colors = profileColors(written, cardAccent, shared);
   const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
   const read = written.map((each) => ({
     ...each,

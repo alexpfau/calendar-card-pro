@@ -145,17 +145,20 @@ export interface ColorProfile {
  *
  * @param profiles - The profiles, in order
  * @param cardAccent - The card's `accent_color` as written
+ * @param shared - The color the card draws a merged duplicate in (`duplicate_accent_color`), which
+ *   a calendar keeps clear of too
  * @returns Each colorless profile's color, by id
  */
 export function automaticProfileColors(
   profiles: ReadonlyArray<ColorProfile>,
   cardAccent: unknown,
+  shared?: unknown,
 ): Map<string, string> {
   const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
   const follows = card === FOLLOW_HOME_ASSISTANT;
   // A profile holding a calendar reads the calendars' colors alone, so a list, which draws no
   // event, never moves the color an event draws in; a profile of lists reads every color.
-  const calendars: string[] = [card];
+  const calendars: string[] = [card, ...(text(shared) === undefined ? [] : [text(shared)!])];
   const lists: string[] = [];
   for (const profile of profiles) {
     if (profile.color !== undefined) (profile.calendars ? calendars : lists).push(profile.color);

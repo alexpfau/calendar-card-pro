@@ -1214,13 +1214,13 @@ function giveColors(
   for (const profile of tree) {
     if (text(profile.color) !== undefined) continue;
     if (Array.isArray(profile.calendars) && profile.calendars.length > 0) continue;
-    const color = listsOf(profile)
-      .map((child) => text(child.color))
-      .find((each) => each !== undefined);
+    // Its first list's, as the card reads a profile of lists that writes none
+    // (`profile-colors.ts`).
+    const color = text(listsOf(profile)[0]?.color);
     if (color !== undefined) profile.color = color;
   }
   const read = readProfiles(tree);
-  const resolved = profileColors(read, raw.accent_color);
+  const resolved = profileColors(read, raw.accent_color, raw.duplicate_accent_color);
   const automatic: Array<{ id: string; color: string }> = [];
   read.forEach(({ profile }, at) => {
     if (profile.color !== undefined) return;

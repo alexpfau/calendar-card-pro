@@ -526,6 +526,37 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     }
   });
 
+  it('names the color Move & Copy gives a new profile as the card would read it after the move', async () => {
+    // The upgrade gives Anna the card's accent; once her one calendar moves, Mia holds it first.
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna', 'calendar.ben'],
+    });
+    const element = editor as unknown as {
+      _moveCopy?: unknown;
+      _applyMoveCopy(): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._moveCopy = {
+      opener: 'x',
+      step: 'review',
+      action: 'move',
+      picked: [{ kind: 'entry', key: 0 }],
+      target: ':new',
+      fresh: { name: 'Mia' },
+      copyTo: [],
+      query: '',
+      only: 'all',
+      acknowledged: false,
+    };
+    element._applyMoveCopy();
+    await element.updateComplete;
+    const mia = (lastConfig(editor)?.profiles as Array<Record<string, unknown>>).find(
+      (profile) => profile.id === 'mia',
+    );
+    expect(mia?.color).toBe('var(--primary-color, #03a9f4)');
+  });
+
   it('writes a swatch picked in Add over Automatic', async () => {
     const editor = await mount(CARD);
     const element = editor as unknown as Adding;

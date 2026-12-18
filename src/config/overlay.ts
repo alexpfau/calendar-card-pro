@@ -231,7 +231,7 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
     delete base.entities;
     delete base.todo_lists;
     delete own.todo_lists;
-    base.profiles = keptColors(base.profiles as unknown[], base.accent_color, own.accent_color);
+    base.profiles = keptColors(base.profiles as unknown[], base, own);
     if (own.entities !== undefined) {
       base.profiles = Migrate.overlayProfiles(base.profiles as unknown[], own.entities);
       delete own.entities;
@@ -253,26 +253,29 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
  * Full Size's instead, as a calendar writing none always did.
  *
  * @param profiles - The card's `profiles`, as written
- * @param cardAccent - The card's `accent_color` as written
- * @param fullAccent - Full Size's own `accent_color`, where its block writes one
+ * @param card - The card's configuration, its colors as written
+ * @param full - Full Size's own block
  * @returns The profiles, each with its color
  */
 function keptColors(
   profiles: ReadonlyArray<unknown>,
-  cardAccent: unknown,
-  fullAccent: unknown,
+  card: Readonly<Record<string, unknown>>,
+  full: Readonly<Record<string, unknown>>,
 ): unknown[] {
   const text = (value: unknown) =>
     typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
   const blocks = profiles.filter(Helpers.isConfigBlock);
   const read = Profiles.readProfiles(blocks);
-  const colors = Profiles.profileColors(read, cardAccent);
-  const card = text(cardAccent) ?? DEFAULT_ACCENT_COLOR;
-  const full = text(fullAccent) ?? card;
+  const colors = Profiles.profileColors(read, card.accent_color, card.duplicate_accent_color);
+  const accent = text(card.accent_color) ?? DEFAULT_ACCENT_COLOR;
+  // Its block's own accent; one it clears falls back to the default, as the card reads it.
+  const fullAccent = Object.prototype.hasOwnProperty.call(full, 'accent_color')
+    ? (text(full.accent_color) ?? DEFAULT_ACCENT_COLOR)
+    : accent;
   return blocks.map((block, at) => {
     const color = colors.get(read[at].profile.id);
     if (color === undefined) return block;
-    return { ...block, id: read[at].profile.id, color: color === card ? full : color };
+    return { ...block, id: read[at].profile.id, color: color === accent ? fullAccent : color };
   });
 }
 
