@@ -3957,8 +3957,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
-   * `data-lanes-beyond` while more lanes lie past its inline end, which the stylesheet fades that
-   * edge for. Reconciled after every update, as the area or the mode may have changed.
+   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
+   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
+   * after every update, as the area or the mode may have changed.
    */
   private _syncLaneScroll(): void {
     const area = this._listLanesScroll
@@ -3967,6 +3968,7 @@ class CalendarCardPro extends LitElement {
     if (area !== this._laneScrollArea) {
       this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
       this._laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this._laneScrollArea?.removeAttribute('data-lanes-before');
       this._laneScrollArea = area;
       area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
     }
@@ -3977,7 +3979,8 @@ class CalendarCardPro extends LitElement {
   /**
    * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
    * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
-   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`). Read
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
+   * the area where the dates end within it, for the fade past them (A26). Read
    * after every update and resize, and as the date column changes size; written only when moved.
    */
   private _pinLaneNotice(): void {
@@ -3990,18 +3993,32 @@ class CalendarCardPro extends LitElement {
     if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
       matrix.style.setProperty('--calendar-card-lane-date-end', end);
     }
+    // Where the dates end, measured from the area's inline start, for the fade its mask draws
+    // past them while lanes lie scrolled under them (A26).
+    const box = area.getBoundingClientRect();
+    const dates = corner.getBoundingClientRect();
+    const rtl = getComputedStyle(area).direction === 'rtl';
+    const start = `${Math.max(0, rtl ? box.right - dates.left : dates.right - box.left)}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
+      area.style.setProperty('--calendar-card-lane-fade-start', start);
+    }
     if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
       matrix.style.setProperty('--calendar-card-lane-room', room);
     }
   }
 
-  /** Marks whether more lanes lie past the events area's inline end (`_syncLaneScroll`). */
+  /**
+   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
+   * under the dates at its start (`_syncLaneScroll`).
+   */
   private readonly _markLanesBeyond = (): void => {
     const area = this._laneScrollArea;
     if (!area) return;
     // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
-    const beyond = Math.abs(area.scrollLeft) + area.clientWidth < area.scrollWidth - 1;
+    const scrolled = Math.abs(area.scrollLeft);
+    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
     area.toggleAttribute('data-lanes-beyond', beyond);
+    area.toggleAttribute('data-lanes-before', scrolled > 1);
   };
 
   /**
@@ -15946,9 +15963,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The profiles' stylesheet, on a card that draws an avatar or a tag alone: every card has
-   * profiles, so one that draws neither adopts exactly the sheets it always did. Read after each
-   * render, before it paints, so what the render drew decides.
+   * The profiles' stylesheet, on a card that draws an avatar or a tag, or a one-line entry whose
+   * icon label gives way to its title: every card has profiles, so one that draws none of them
+   * adopts exactly the sheets it always did. Read after each render, before it paints, so what the
+   * render drew decides.
    */
   private _syncIdentitySheet(): void {
     if (!this.shadowRoot) return;
@@ -15956,7 +15974,7 @@ class CalendarCardPro extends LitElement {
     const wanted =
       needsIdentityStyles(this.config) ||
       this._wantsOnly ||
-      this.shadowRoot.querySelector('.ccp-avatar, .label-tag') !== null;
+      this.shadowRoot.querySelector('.ccp-avatar, .label-tag, [data-gives-way]') !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
   }
 
@@ -15976,8 +15994,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Gives way on a one-line Month or Grid entry's tags, then its avatar, where its title would keep
-   * fewer than six characters (`utils/month-line-fit.ts`); only where the card draws either.
+   * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
+   * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
+   * draws any, which adopts the profiles' sheet that hides them.
    */
   private _fitMonthLineLabels(): void {
     const view = this.effectiveView;

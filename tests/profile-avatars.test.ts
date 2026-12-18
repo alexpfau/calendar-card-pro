@@ -10,13 +10,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Config from '../src/config/config';
 import { flattenProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
-import { resolveAvatar } from '../src/rendering/avatar';
+import { drawAvatarRun, resolveAvatar } from '../src/rendering/avatar';
 import {
   identityStyles,
   mayDrawAvatar,
   needsIdentityStyles,
 } from '../src/rendering/identity-styles';
-import { renderLabel } from '../src/rendering/leaves';
+import { type EventContentParts, givesWay, renderLabel } from '../src/rendering/leaves';
 import { renderPicture } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
 import {
@@ -410,6 +410,25 @@ describe('a Month line giving way', () => {
     expect(all.element.getAttribute(GIVEN)).toBe('all');
   });
 
+  it('gives an icon or a picture label with the avatar, after the tags (A24)', () => {
+    const ICON = '<ha-icon class="label-icon"></ha-icon>';
+    const tag = line(40, 30, AVATAR + ICON + TAG);
+    fitMonthLineLabels(tag.host);
+    expect(tag.element.getAttribute(GIVEN)).toBe('tag');
+    const icon = line(40, 30, ICON);
+    fitMonthLineLabels(icon.host);
+    expect(icon.element.getAttribute(GIVEN)).toBe('all');
+    const picture = line(40, 30, '<img class="label-image">');
+    fitMonthLineLabels(picture.host);
+    expect(picture.element.getAttribute(GIVEN)).toBe('all');
+  });
+
+  it('never gives a label of words', () => {
+    const { host, element } = line(10, 30, '<span class="calendar-label">Work</span>');
+    fitMonthLineLabels(host);
+    expect(element.hasAttribute(GIVEN)).toBe(false);
+  });
+
   it('gives the avatar at once on a line with no tag, and reads unmarked lines never', () => {
     const { host, element } = line(40, 30, AVATAR);
     fitMonthLineLabels(host);
@@ -418,5 +437,80 @@ describe('a Month line giving way', () => {
     element.removeAttribute(GIVEN);
     fitMonthLineLabels(host);
     expect(element.hasAttribute(GIVEN)).toBe(false);
+  });
+});
+
+describe('what leads a one-line entry and gives way', () => {
+  const parts = (extra: Partial<EventContentParts>) => extra as EventContentParts;
+
+  it('marks an avatar, a tag, and an icon or picture label, and never words alone (A24)', () => {
+    const anna: AvatarData = { shape: { kind: 'initials', letters: 'A' }, name: 'Anna' };
+    expect(givesWay(parts({ avatar: anna }))).toBe(true);
+    expect(givesWay(parts({ entityLabel: 'mdi:briefcase' }))).toBe(true);
+    expect(givesWay(parts({ entityLabel: '/local/work.png' }))).toBe(true);
+    expect(givesWay(parts({ entityLabel: 'Work' }))).toBe(false);
+    expect(givesWay(parts({ entityLabel: 'Work' }), { label_type: 'tag' })).toBe(true);
+    expect(givesWay(parts({ entityLabel: 'mdi:briefcase' }), { label_type: 'text' })).toBe(false);
+    expect(
+      givesWay(
+        parts({
+          entityLabel: 'Work',
+          mergedLabels: [
+            { value: 'Work', type: undefined },
+            { value: 'mdi:home', type: undefined },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    expect(givesWay(parts({ mergedLabels: [{ value: 'Work' }, { value: 'Home' }] } as never))).toBe(
+      false,
+    );
+  });
+});
+
+describe('a merged duplicate’s avatars', () => {
+  const face = (name: string): AvatarData => ({
+    shape: { kind: 'initials', letters: name[0] },
+    name,
+    color: '#e91e63',
+  });
+  const draw = (names: string[]) => {
+    const host = document.createElement('div');
+    render(drawAvatarRun(names.map(face), { small: true, className: 'row-avatar' }), host);
+    return host;
+  };
+
+  it('draws one alone, read by its name, with no stack around it', () => {
+    const host = draw(['Anna']);
+    expect(host.querySelector('.ccp-avatar-stack')).toBeNull();
+    expect(host.querySelector('.ccp-avatar')?.getAttribute('aria-label')).toBe('Anna');
+  });
+
+  it('overlaps up to three, then "+N" read by the names it stands for (A32)', () => {
+    const host = draw(['Anna', 'Ben', 'Mia', 'Tom', 'Leo']);
+    const stack = host.querySelector('.ccp-avatar-stack')!;
+    expect(stack.getAttribute('data-count')).toBe('4');
+    const drawn = [...stack.children];
+    expect(drawn.map((each) => each.getAttribute('aria-label'))).toEqual([
+      'Anna',
+      'Ben',
+      'Mia',
+      'Tom, Leo',
+    ]);
+    const more = drawn[3];
+    expect(more.classList.contains('ccp-avatar-more')).toBe(true);
+    expect(more.classList.contains('ccp-avatar-neutral')).toBe(true);
+    // Two characters, which a small circle would cut to its "+".
+    expect(more.textContent).toBe('+2');
+  });
+
+  it('overlaps by the stylesheet, with nothing between the avatars', () => {
+    const rules = identityStyles.cssText.replace(/\s+/g, ' ');
+    expect(rules).toContain(
+      '.ccp-avatar-stack > .ccp-avatar.row-avatar:not(:last-child) { margin-inline-end: calc(var(--ccp-avatar-diameter) * -0.23); }',
+    );
+    expect(rules).toContain(
+      ".summary:has(> .ccp-avatar-stack[data-count='3']) { --ccp-avatar-span: 2.54; }",
+    );
   });
 });

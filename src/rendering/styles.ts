@@ -7931,49 +7931,47 @@ export const cardStyles = css`
 
   /* The area's first 8px, where nothing starts (the band, the dates and the days' rules all begin
      past it), is cut while the lanes scroll, so a day's rule scrolled under the dates never shows
-     before the band's rounded start. */
+     before the band's rounded start. Where lanes lie past either edge the area fades there (A26):
+     at its end while more lie past it (data-lanes-beyond), and just past the dates while some lie
+     scrolled under them (data-lanes-before), from where the dates end (--calendar-card-lane-fade-start,
+     which the card writes on the area). Each edge's ink stays opaque until its mark is set. */
   ha-card.lanes-scroll .content-container {
-    -webkit-mask-image: linear-gradient(to right, transparent 8px, #000 8px);
-    mask-image: linear-gradient(to right, transparent 8px, #000 8px);
+    --calendar-card-lane-fade: 48px;
+    --calendar-card-lane-mask-way: to right;
+    --calendar-card-lane-fade-before: #000;
+    --calendar-card-lane-fade-beyond: #000;
+    -webkit-mask-image: linear-gradient(
+      var(--calendar-card-lane-mask-way),
+      transparent 8px,
+      #000 8px,
+      #000 var(--calendar-card-lane-fade-start, 8px),
+      var(--calendar-card-lane-fade-before) var(--calendar-card-lane-fade-start, 8px),
+      #000 calc(var(--calendar-card-lane-fade-start, 8px) + var(--calendar-card-lane-fade)),
+      #000 calc(100% - var(--calendar-card-lane-fade)),
+      var(--calendar-card-lane-fade-beyond)
+    );
+    mask-image: linear-gradient(
+      var(--calendar-card-lane-mask-way),
+      transparent 8px,
+      #000 8px,
+      #000 var(--calendar-card-lane-fade-start, 8px),
+      var(--calendar-card-lane-fade-before) var(--calendar-card-lane-fade-start, 8px),
+      #000 calc(var(--calendar-card-lane-fade-start, 8px) + var(--calendar-card-lane-fade)),
+      #000 calc(100% - var(--calendar-card-lane-fade)),
+      var(--calendar-card-lane-fade-beyond)
+    );
   }
 
   ha-card.lanes-scroll .content-container:dir(rtl) {
-    -webkit-mask-image: linear-gradient(to left, transparent 8px, #000 8px);
-    mask-image: linear-gradient(to left, transparent 8px, #000 8px);
+    --calendar-card-lane-mask-way: to left;
+  }
+
+  ha-card.lanes-scroll .content-container[data-lanes-before] {
+    --calendar-card-lane-fade-before: transparent;
   }
 
   ha-card.lanes-scroll .content-container[data-lanes-beyond] {
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-  }
-
-  ha-card.lanes-scroll .content-container[data-lanes-beyond]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(
-      to left,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to left,
-      transparent 8px,
-      #000 8px,
-      #000 calc(100% - 24px),
-      transparent
-    );
+    --calendar-card-lane-fade-beyond: transparent;
   }
 
   /* The row naming the lanes stays at the top of a scrolling events area (head-pin.ts). */
