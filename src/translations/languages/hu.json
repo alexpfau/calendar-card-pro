@@ -28,6 +28,7 @@
   "loading": "Naptárbejegyzések betöltése...",
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
   "loadFailed": "Nem sikerült betölteni:",
+  "stillLoading": "Még töltődik:",
   "newEvent": "Új esemény",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",

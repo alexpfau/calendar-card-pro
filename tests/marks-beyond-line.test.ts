@@ -415,6 +415,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.grid-now-pill-track': 'the now pill, whose own padding is its room',
   '.progress-bar': 'no text',
   '.allday-badge, .allday-title-pill': 'a pill, whose own padding is its room',
+  '.calendar-waiting':
+    'the line naming calendars a load waits for, cut only while hidden and empty; shown, it cuts nothing',
   '.grid-event, .grid-event-backdrop': 'a block, whose own padding is its room',
   '.summary': ['.summary'],
   '.event-title': ['.event-title'],

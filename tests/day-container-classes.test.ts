@@ -871,6 +871,13 @@ describe('theming.md card-mod selectors', () => {
       turning,
     );
     collect(turning);
+    // The line naming the calendars a load still waits for, hidden and then shown (backlog item
+    // 837), drawn only while a slow load is out.
+    for (const shown of [null, { names: ['Ben'], language: 'en' }]) {
+      const waiting = document.createElement('div');
+      litRender(Render.renderWaitingNotice(shown, noop), waiting);
+      collect(waiting);
+    }
     // A touch screen's toolbar: larger arrows and chips, search, and two buttons of the
     // configuration's own, drawn in the row and then folded into the start's menu.
     const buttons = ['mdi:lightbulb', 'mdi:fan'].map((icon) => ({

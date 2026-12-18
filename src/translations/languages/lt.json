@@ -36,6 +36,7 @@
   "loading": "Įkeliami kalendoriaus įvykiai...",
   "error": "Klaida: Kalendoriaus objektas nerastas arba neteisingai sukonfigūruotas",
   "loadFailed": "Nepavyko įkelti:",
+  "stillLoading": "Vis dar įkeliama:",
   "newEvent": "Naujas įvykis",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",

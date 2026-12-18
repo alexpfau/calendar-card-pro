@@ -28,6 +28,7 @@
   "loading": "Laster kalenderhendelser...",
   "error": "Feil: Kalenderenheten ble ikke funnet eller er ikke konfigurert riktig",
   "loadFailed": "Kunne ikke lastes:",
+  "stillLoading": "Lastes fortsatt:",
   "newEvent": "Ny hendelse",
   "movedTo": "Flyttet til {time}",
   "undo": "Angre",

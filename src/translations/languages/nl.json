@@ -36,6 +36,7 @@
   "loading": "Kalender afspraken laden...",
   "error": "Fout: Kalender niet gevonden of verkeerd geconfigureerd",
   "loadFailed": "Laden mislukt:",
+  "stillLoading": "Nog bezig met laden:",
   "newEvent": "Nieuwe afspraak",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",

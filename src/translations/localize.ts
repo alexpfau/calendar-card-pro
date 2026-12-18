@@ -6,8 +6,12 @@ import { DEFAULT_LANGUAGE } from './language-codes';
 import enTranslations from './languages/en.json';
 import * as Types from '../config/types';
 
-/** Includes the notice drawn before the card starts; the to-do kit uses `Types.Translations`. */
-export type CardTranslations = Types.Translations & { futureConfig: string };
+/**
+ * Includes the notice drawn before the card starts, and the label before the calendars a load
+ * still waits for (backlog item 837); the to-do kit uses `Types.Translations`, whose shape is part
+ * of its contract, so strings only the card reads stay here.
+ */
+export type CardTranslations = Types.Translations & { futureConfig: string; stillLoading: string };
 
 /**
  * The card's strings in each language it holds right now, by lowercase language code.

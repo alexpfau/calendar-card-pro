@@ -6092,6 +6092,48 @@ export const cardStyles = css`
     overflow-wrap: anywhere;
   }
 
+  /* The line naming the calendars a first load still waits for (renderWaitingNotice), in the
+     notice's place. It is in the card from the load's first draw, hidden and no part of the
+     layout, and its animation, delayed by the 2 seconds a load may take unremarked, is the
+     card's cue to reveal it: no script timer, so a load that answers in time does nothing more
+     than it did. The animation changes nothing it can see, which reduced motion has no reason to
+     stop. Revealed, it reads as the notice does, quieter: the secondary color and no icon. */
+  .calendar-waiting {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    animation: calendar-card-waiting 1ms 2s;
+  }
+
+  @keyframes calendar-card-waiting {
+    to {
+      visibility: hidden;
+    }
+  }
+
+  .calendar-waiting.shown {
+    height: auto;
+    overflow: visible;
+    visibility: visible;
+    animation: none;
+    margin: 8px 0 0;
+    margin-inline-start: 8px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .calendar-card-pro.column-view .calendar-waiting.shown,
+  .calendar-card-pro.grid-view .calendar-waiting.shown,
+  .calendar-card-pro.month-view .calendar-waiting.shown {
+    margin-inline-start: 0;
+  }
+
+  .calendar-waiting-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   /* ===== TAPPABLE EVENTS =====
    * With event_tap_action set to details, each event is a button that opens Home
    * Assistant's event-detail dialog. The event's own background is an inline style, so the
@@ -8029,11 +8071,15 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. */
+  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. It
+     starts a pixel up, under the band's rule, which is drawn over it, as Columns' rule takes the
+     first pixel of the row under it: two edges that only met could round apart at a scale that
+     is not whole, such as Safari's pinch zoom, and leave a pixel of paper between the rule and
+     the lines. */
   .lane-matrix > :is(.lane-rule, .lane-rail) {
     position: absolute;
     grid-row: 2 / auto;
-    inset-block: 0;
+    inset-block: -1px 0;
     pointer-events: none;
   }
 
@@ -8116,6 +8162,18 @@ export const cardStyles = css`
     border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-paper);
     pointer-events: none;
+  }
+
+  /* The first day's rail starts a pixel up, under the band's rule, as the lines do (above). The
+     row naming the lanes stands over the dates for that, as it does while pinned, so the rule is
+     drawn over that pixel. */
+  .lane-matrix-scrolls > .lane-heads {
+    z-index: 3;
+  }
+
+  .lane-matrix-scrolls > .lane-heads + .lane-day > .date-column::after,
+  .lane-matrix-scrolls > .lane-heads + .lane-week-number + .lane-day > .date-column::after {
+    inset-block-start: -1px;
   }
 
   /* The tail by what follows the day: its own day_spacing below it, then a day's rule and the
