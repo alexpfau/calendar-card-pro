@@ -1883,9 +1883,9 @@ describe('Columns', () => {
 });
 
 describe('a wide month', () => {
-  const month = async (capacity?: number, chores = BUSY) => {
+  const month = async (capacity?: number, chores = BUSY, config: Record<string, unknown> = {}) => {
     lists[CHORES] = chores;
-    const card = await mount({ view: 'month' }, 1200);
+    const card = await mount({ view: 'month', ...config }, 1200);
     if (capacity !== undefined) {
       (card as unknown as { _monthCapacity: number })._monthCapacity = capacity;
       card.requestUpdate();
@@ -1982,7 +1982,7 @@ describe('a wide month', () => {
     },
   );
 
-  it('keeps the event first when the to-do is earlier by seconds in the same minute', async () => {
+  it('promotes a to-do earlier by seconds, as the Day Panel orders it', async () => {
     calendarEvents = EVENTS.map((event) =>
       event.summary === 'Review'
         ? {
@@ -1994,22 +1994,49 @@ describe('a wide month', () => {
     const card = await month(3, [
       pushed('same-minute', 'Water basil', { due: '2026-06-18T09:00:20Z' }),
     ]);
-    expect(text($(card, '#month-item-2026-06-18-0 .month-line-title'))).toBe('Review');
-    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+    expect(text($(card, '#month-todo-2026-06-18-0 .month-line-title'))).toBe('Water basil');
+    expect(text($(card, '#month-item-2026-06-18-1 .month-line-title'))).toBe('Review');
+    $(card, '#month-item-2026-06-18-more')!.click();
+    await play(card);
+    const panel = document.querySelector(DAY_PANEL_TAG)!.shadowRoot!;
+    const first = panel.querySelector(
+      '.month-day-table .todo-title, .month-day-table .event-title',
+    );
+    expect(text(first)).toBe('Water basil');
   });
 
   it.each([
     pushed('date-only', 'Buy seeds', { due: '2026-06-18' }),
     pushed('completed', 'Buy seeds', { due: '2026-06-18T06:00:00Z', status: 'completed' }),
-  ])('does not skip the first to-do to promote a later open timed one ($uid)', async (first) => {
+  ])('skips the $uid to-do to promote the first open timed one', async (first) => {
     const card = await month(3, [
       first,
       pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' }),
     ]);
     const title = '#month-item-2026-06-18';
-    expect(text($(card, `${title}-0 .month-line-title`))).toBe('Review');
-    expect($(card, `${title}-more`)?.getAttribute('aria-label')).toContain('2 to-dos');
+    expect(text($(card, '#month-todo-2026-06-18-0 .month-line-title'))).toBe('Water basil');
+    expect(text($(card, `${title}-1 .month-line-title`))).toBe('Review');
+    expect($(card, `${title}-more`)?.getAttribute('aria-label')).toContain('1 to-do');
+  });
+
+  it('does not skip a tall open timed to-do for a later one-line to-do', async () => {
+    lists[SHOPPING] = [pushed('early', 'Water basil', { due: '2026-06-18T07:30:00Z' })];
+    const card = await month(
+      3,
+      [
+        pushed('all-day', 'Buy seeds', { due: '2026-06-18' }),
+        pushed('tall', 'Take out the recycling', { due: '2026-06-18T07:00:00Z' }),
+      ],
+      {
+        entities: [ANNA, { entity: 'calendar.cora', text_scale: 2 }, BEN],
+        todo_lists: [{ entity: CHORES, link_calendar: 'calendar.cora' }, SHOPPING],
+      },
+    );
+    expect(text($(card, '#month-item-2026-06-18-0 .month-line-title'))).toBe('Review');
     expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+    expect($(card, '#month-item-2026-06-18-more')?.getAttribute('aria-label')).toContain(
+      '3 to-dos',
+    );
   });
 
   it('uses the first timed track without displacing a bar or changing its other day', async () => {
@@ -5100,6 +5127,34 @@ describe('what the to-do stylesheet keeps', () => {
       const beside = `${list} td.todo-cell.todo-time-beside`;
       expect(of(`${beside} .todo-text::after`)).toEqual(['display: none']);
     }
+  });
+
+  it('matches event wash corners only in List and Columns outside lanes', () => {
+    const all = rules();
+    const corners = (selector: string) =>
+      all
+        .filter((rule) => rule.selector === selector && rule.at === '')
+        .flatMap((rule) => rule.declarations)
+        .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration));
+    for (const selector of [
+      '.day-table td.todo-cell > .todo-row::before',
+      '.column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+        'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+      ]);
+    }
+    for (const selector of [
+      '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
+      '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: inherit',
+        'border-end-start-radius: inherit',
+      ]);
+    }
+    expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);
   });
 
   it('draws the Day Panel’s and the Day List’s rows on one axis, with the line or without it (553)', () => {

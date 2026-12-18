@@ -395,7 +395,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
     ]);
     const overhangs = todos.filter((d) => d.property === '--todo-row-overhang');
     expect(overhangs.every((d) => d.selectors.every((s) => / > \.todo-row$/.test(s)))).toBe(true);
-    const wash = todos.filter((d) => ROWS.some((row) => d.selectors.includes(`${row}::before`)));
+    const wash = todos.filter((d) => ROWS.every((row) => d.selectors.includes(`${row}::before`)));
     expect(wash.map((d) => `${d.property}: ${d.value}`)).toEqual([
       "content: ''",
       'position: absolute',
