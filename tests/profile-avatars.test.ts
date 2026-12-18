@@ -17,7 +17,7 @@ import {
   needsIdentityStyles,
 } from '../src/rendering/identity-styles';
 import { type EventContentParts, givesWay, renderLabel } from '../src/rendering/leaves';
-import { renderPicture } from '../src/rendering/picture';
+import { heldPictures, holdPicture, renderPicture } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
 import {
   type AvatarData,
@@ -71,10 +71,12 @@ describe('resolveAvatar', () => {
       ?.shape;
 
   it('draws the linked person’s picture by default, else the initials', () => {
+    // Named for the person too, whose next picture lets this one go (backlog item 850).
     expect(shape(undefined, { person: 'person.anna' })).toEqual({
       kind: 'picture',
       src: '/api/image/anna.png',
       letters: 'AW',
+      person: 'person.anna',
     });
     expect(shape(undefined, { person: 'person.ben' })).toEqual({
       kind: 'initials',
@@ -97,6 +99,8 @@ describe('resolveAvatar', () => {
     });
     expect(shape('mdi:briefcase')).toEqual({ kind: 'icon', icon: 'mdi:briefcase' });
     expect(shape('/local/anna.jpg')).toMatchObject({ kind: 'picture', src: '/local/anna.jpg' });
+    // A written address names no person, so no person's new picture lets it go.
+    expect(shape('/local/anna.jpg')).not.toHaveProperty('person');
     // An inline picture, which an older card's image label moves to the avatar.
     expect(shape('data:image/png;base64,iVBORw0KGgo=')).toMatchObject({ kind: 'picture' });
     expect(shape('🗑️')).toEqual({ kind: 'emoji', text: '🗑️' });
@@ -113,7 +117,13 @@ describe('resolveAvatar', () => {
 describe('renderAvatar', () => {
   const draw = (data: AvatarData, small = false) => {
     const host = document.createElement('div');
-    render(renderAvatar({ html, picture: renderPicture }, data, { small, size: '18px' }), host);
+    render(
+      renderAvatar({ html, picture: renderPicture, hold: holdPicture }, data, {
+        small,
+        size: '18px',
+      }),
+      host,
+    );
     return host.firstElementChild as HTMLElement;
   };
 
@@ -136,6 +146,45 @@ describe('renderAvatar', () => {
       draw({ shape: { ...anna, src: '/held/ben.png' }, color: 'blue', name: 'Ben' });
       draw({ shape: { kind: 'initials', letters: 'L' }, color: 'red', name: 'Leo' });
       expect(made).toEqual(['/held/anna.png', '/held/ben.png']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('lets a person’s old picture go once a new one is drawn, unless another person draws it', () => {
+    // Backlog item 850: a picture is held by its person as events are cached by their calendar, so
+    // a new picture in Home Assistant, at a new address, releases the old one at once.
+    const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+      return { decoding: '', src: '', decode: () => Promise.resolve() };
+    } as unknown as typeof Image);
+    try {
+      const anna = (src: string) => ({
+        shape: { kind: 'picture' as const, src, letters: 'A', person: 'person.anna' },
+        color: 'red',
+        name: 'Anna',
+      });
+      draw(anna('/moved/anna-1.png'));
+      draw(anna('/moved/anna-1.png'), true);
+      holdPicture('/moved/shared.png', 'person.ben');
+      holdPicture('/moved/shared.png', 'person.leo');
+      holdPicture('/moved/written.png');
+      expect(heldPictures()).toEqual(
+        expect.arrayContaining(['/moved/anna-1.png', '/moved/shared.png', '/moved/written.png']),
+      );
+
+      draw(anna('/moved/anna-2.png'));
+      expect(heldPictures()).toContain('/moved/anna-2.png');
+      expect(heldPictures()).not.toContain('/moved/anna-1.png');
+
+      // Leo still draws the picture Ben leaves; it goes when Leo leaves it too.
+      holdPicture('/moved/ben-2.png', 'person.ben');
+      expect(heldPictures()).toContain('/moved/shared.png');
+      holdPicture('/moved/leo-2.png', 'person.leo');
+      expect(heldPictures()).not.toContain('/moved/shared.png');
+
+      // An address no person is named for stays until it is the one drawn longest ago.
+      draw(anna('/moved/anna-3.png'));
+      expect(heldPictures()).toContain('/moved/written.png');
     } finally {
       spy.mockRestore();
     }

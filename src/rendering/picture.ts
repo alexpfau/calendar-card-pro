@@ -18,6 +18,15 @@
  * It cannot draw what has not arrived: a picture still loading is held in its square
  * (`.label-image` in the stylesheet, backlog item 616).
  *
+ * **An avatar's picture is held once, for the card, `todos.js` and the editor** ({@link holdPicture},
+ * backlog item 850). A browser already keeps one copy of a picture per address and shares it with
+ * every `<img>` that draws it, at every size: measured in Chromium and WebKit, a session drawing a
+ * person's picture in a dozen places at once asked the server for it once, and Chromium's memory
+ * held one encoded and one decoded copy. What a holder adds is a reference no view owns, so
+ * switching views, which draws new elements, never finds the picture gone. The card holds; it hands
+ * the same function to `todos.js` through the kit and to its editor (`getConfigElement`), so a page
+ * holds each picture once, and lets a person's old picture go as soon as the new one is drawn.
+ *
  * `tests/picture-surfaces.test.ts` fails on a picture drawn any other way.
  */
 
@@ -58,4 +67,86 @@ export function renderPicture(src: string, options: PictureOptions): TemplateRes
     @error=${options.onError ?? nothing}
     @load=${options.onLoad ?? nothing}
   />`;
+}
+
+/** Avatar pictures held, by address, most recently drawn last (backlog item 850). */
+const held = new Map<string, HTMLImageElement>();
+
+/** Addresses that failed to load, so a draw does not ask for them again. */
+const failed = new Set<string>();
+
+/** The address each person's picture was last drawn from, most recently drawn last. */
+const addressOf = new Map<string, string>();
+
+/** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
+const MOST_HELD = 32;
+
+/**
+ * Holds one decoded copy of an avatar's picture (backlog item 850). Each view draws its own `<img>`
+ * elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else held
+ * the picture, Safari could let it go from memory meanwhile, and the new elements then painted
+ * blank until it loaded and decoded again, for seconds with a dashboard's other pictures in memory.
+ * A held image keeps the picture in the browser's memory cache, decoded, so every new element finds
+ * it ready.
+ *
+ * One holder for the page: the card's, which `todos.js` reaches through the kit and the editor
+ * through `getConfigElement`; an editor handed none holds with its own copy of this module. A
+ * person's picture is held by the person as well as by its address, as events are cached by their
+ * calendar: when Home Assistant gives the person a new picture, at a new address, the old one is
+ * let go as the new one is drawn, unless another person still draws it. Otherwise only a picture
+ * that loads stays held, so the addresses an editor's field passes through while someone types one
+ * never take a place; the `MOST_HELD` most recently drawn are kept, drawing one again keeps it, and
+ * the one drawn longest ago gives up its place. Not held in a page without `Image`.
+ *
+ * @param src - The picture's address
+ * @param person - The Home Assistant person it is the picture of, where it is one
+ */
+export function holdPicture(src: string, person?: string): void {
+  if (person !== undefined) movePerson(person, src);
+  const kept = held.get(src);
+  if (kept !== undefined) {
+    held.delete(src);
+    held.set(src, kept);
+    return;
+  }
+  if (typeof Image === 'undefined' || failed.has(src)) return;
+  // Not an <img> drawn: an image no element shows, which holds the picture in memory.
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = src;
+  held.set(src, image);
+  if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
+  const release = () => {
+    if (held.get(src) === image) held.delete(src);
+    failed.add(src);
+    if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
+  };
+  if (typeof image.decode === 'function') image.decode().catch(release);
+  else image.addEventListener('error', release, { once: true });
+}
+
+/**
+ * Notes the address a person's picture is drawn from now, and lets the one it was drawn from
+ * before go where no other person draws it.
+ *
+ * @param person - The person
+ * @param src - The address
+ */
+function movePerson(person: string, src: string): void {
+  const before = addressOf.get(person);
+  addressOf.delete(person);
+  addressOf.set(person, src);
+  if (addressOf.size > MOST_HELD) addressOf.delete(addressOf.keys().next().value!);
+  if (before === undefined || before === src) return;
+  for (const address of addressOf.values()) if (address === before) return;
+  held.delete(before);
+}
+
+/**
+ * The addresses held now, drawn longest ago first: for the tests.
+ *
+ * @returns The addresses
+ */
+export function heldPictures(): string[] {
+  return [...held.keys()];
 }

@@ -77,6 +77,11 @@ export interface SearchHost {
    * where it draws none.
    */
   peopleOf?(event: Types.CalendarEventData): readonly AvatarData[] | undefined;
+  /**
+   * What `peopleOf` draws from, the same object while every profile's name, color and avatar stay:
+   * a person's new picture in Home Assistant is a new one, so the rows draw it (backlog item 850).
+   */
+  faces?: unknown;
   /** A calendar's name on this card. */
   nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
@@ -406,6 +411,7 @@ export class SearchSession implements SearchSource {
       host.today,
       host.hass?.locale,
       host.templateVersion,
+      host.faces,
       today,
       // The months and days the rows are dated with come from `Intl`, which can learn the card's
       // language while the page is open (`intl-locale-data.ts`).

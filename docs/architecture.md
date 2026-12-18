@@ -367,6 +367,15 @@ was given, and the card finds its language file and `todos.js` the same way
 (`translations/card-language-files.ts`, `utils/todos-loader.ts`).
 `npm run check:bundle` asserts the result after every build.
 
+One thing crosses between them at runtime: the holder of avatar pictures (`rendering/picture.ts` ›
+`holdPicture`, backlog item 850). A browser keeps one copy of a picture per address, shared by every
+`<img>` that draws it at any size; the holder keeps a reference no view owns, so a view drawn anew
+finds the picture still decoded. The card owns the holder, `todos.js` reaches it through the kit,
+and the editor through the property `getConfigElement` sets on the element it makes, so a page holds
+each picture once. It holds a person's picture by the person too, and lets the old address go when
+Home Assistant gives the person a new picture. An editor made without that property holds with its
+own copy of the module, which costs a second reference to the same picture and nothing more.
+
 ### Editor Languages
 
 US English lives in `strings.ts` and British English, a delta of a few dozen spellings, is built

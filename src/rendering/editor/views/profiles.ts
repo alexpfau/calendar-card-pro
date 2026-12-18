@@ -20,7 +20,7 @@ import { type MoreButton, type TextButton, moreButton, textButton } from './cale
 import { type CustomSwatch, customSwatch } from './color';
 import { icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
-import { renderPicture } from '../../picture';
+import { type holdPicture, renderPicture } from '../../picture';
 
 /**
  * A profile's avatar as the card draws it, round, decorative beside its name. An icon avatar goes
@@ -29,9 +29,14 @@ import { renderPicture } from '../../picture';
  *
  * @param data - The avatar, or undefined for `avatar: none`, which draws an empty disc
  * @param fallback - The initials drawn where an icon cannot be
+ * @param hold - The picture holder: the card's, where it handed the editor one
  * @returns The avatar
  */
-export function avatar(data: AvatarData | undefined, fallback: string): TemplateResult {
+export function avatar(
+  data: AvatarData | undefined,
+  fallback: string,
+  hold: typeof holdPicture,
+): TemplateResult {
   if (data === undefined) {
     return html`<span
       class="ccp-avatar ccp-avatar-neutral ccp-avatar-none"
@@ -42,7 +47,9 @@ export function avatar(data: AvatarData | undefined, fallback: string): Template
     data.shape.kind === 'icon' && customElements.get('ha-icon') === undefined
       ? { ...data, shape: { kind: 'initials', letters: fallback || '?' } }
       : data;
-  return renderAvatar({ html, picture: renderPicture }, drawn, { className: 'profile-avatar' });
+  return renderAvatar({ html, picture: renderPicture, hold }, drawn, {
+    className: 'profile-avatar',
+  });
 }
 
 /** One calendar or list named on a profile's row. */

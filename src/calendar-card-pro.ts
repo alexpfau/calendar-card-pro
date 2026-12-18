@@ -78,6 +78,7 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import { holdPicture } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
@@ -735,7 +736,13 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    return document.createElement('calendar-card-pro-dev-editor');
+    const element = document.createElement('calendar-card-pro-dev-editor') as HTMLElement & {
+      holdPicture?: typeof holdPicture;
+    };
+    // The card's one picture holder, so the editor's avatars are held with the card's
+    // (`rendering/picture.ts` › `holdPicture`); an editor of another release ignores it.
+    element.holdPicture = holdPicture;
+    return element;
   }
 
   static getStubConfig = Config.getStubConfig;
@@ -15664,6 +15671,8 @@ class CalendarCardPro extends LitElement {
       // Who each result is for, as its row draws them in the view on screen (A43).
       peopleOf: (event) =>
         Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
+      // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
+      faces: this._todoRoster(),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),

@@ -83,12 +83,16 @@ export function listAvatar(
 ): TemplateResult | undefined {
   const avatar = listAvatarData(session, listId, options.lane);
   if (avatar === undefined) return undefined;
-  return renderAvatar({ html: session.kit.lit.html, picture: session.kit.picture }, avatar.data, {
-    small:
-      options.small === true ||
-      (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(avatar.size),
-    className: 'row-avatar',
-  });
+  return renderAvatar(
+    { html: session.kit.lit.html, picture: session.kit.picture, hold: session.kit.holdPicture },
+    avatar.data,
+    {
+      small:
+        options.small === true ||
+        (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(avatar.size),
+      className: 'row-avatar',
+    },
+  );
 }
 
 /**

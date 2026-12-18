@@ -72,8 +72,14 @@ function personShape(
 ): AvatarShape {
   const src = PersonPictures.personPicture(person, hass);
   const letters = lettersShape(name, locale);
-  if (src === undefined) return letters;
-  return { kind: 'picture', src, letters: letters.kind === 'initials' ? letters.letters : '' };
+  // A picture is always a person's here: `personPicture` reads none without one.
+  if (src === undefined || person === undefined) return letters;
+  return {
+    kind: 'picture',
+    src,
+    letters: letters.kind === 'initials' ? letters.letters : '',
+    person,
+  };
 }
 
 /**

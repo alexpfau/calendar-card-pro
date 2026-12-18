@@ -174,6 +174,7 @@ import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
 import { resolveAvatar } from '../../rendering/avatar-shape';
+import { holdPicture } from '../../rendering/picture';
 import { avatarStyles, initialsOf } from '../../todos/avatar';
 import { linkedColor } from '../../todos/colors';
 import * as TodoConfig from '../../todos/config';
@@ -689,6 +690,14 @@ export class CalendarCardProEditor extends LitElement {
   static get styles() {
     return [styles, PROFILE_AVATAR_STYLES];
   }
+
+  /**
+   * The card's picture holder, handed over by `getConfigElement` so the editor's avatars are held
+   * once with the card's (`rendering/picture.ts` › `holdPicture`, backlog item 850). Unset, as for
+   * an editor made by anything else or one a card of another release made, the editor holds with
+   * its own copy of the module.
+   */
+  public holdPicture?: typeof holdPicture;
 
   /** Whether the editor is narrower than `NARROW_WIDTH`, a phone's dialog: its `narrow` attribute. */
   private _narrow = false;
@@ -10220,7 +10229,11 @@ export class CalendarCardProEditor extends LitElement {
       this.hass ?? undefined,
       this._ctx.language,
     );
-    return ProfilesView.avatar(data, initialsOf(name, this._ctx.language));
+    return ProfilesView.avatar(
+      data,
+      initialsOf(name, this._ctx.language),
+      this.holdPicture ?? holdPicture,
+    );
   }
 
   /**

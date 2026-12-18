@@ -88,7 +88,7 @@ const CARD = {
   toolbar: { show: true, search: true },
 };
 
-function home() {
+function home(people: Record<string, unknown> = {}) {
   const fake = fakeTodoHass({
     lists: {
       [CHORES]: { state: '3', attributes: { supported_features: 127, friendly_name: 'Chores' } },
@@ -102,7 +102,12 @@ function home() {
   });
   const hass = {
     ...fake.hass,
-    states: { ...fake.hass.states, [ANNA]: calendar(ANNA, 'Anna'), [BEN]: calendar(BEN, 'Ben') },
+    states: {
+      ...fake.hass.states,
+      [ANNA]: calendar(ANNA, 'Anna'),
+      [BEN]: calendar(BEN, 'Ben'),
+      ...people,
+    },
     locale: { language: 'en', time_format: '24' },
     language: 'en',
     config: { time_zone: 'UTC', version: '2026.11.0' },
@@ -118,6 +123,9 @@ function home() {
 }
 
 let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
+
+/** The card `openSearch` last mounted, and the Home Assistant it was handed. */
+let mounted: { card: Card; hass: Types.Hass };
 
 /**
  * happy-dom's `ShadowRoot.activeElement` throws while focus is in another shadow tree, here the
@@ -149,9 +157,13 @@ afterEach(() => {
 });
 
 /** Mounts a card, measured, `todos.js` in and its list delivered, and opens its search. */
-async function openSearch(config: Record<string, unknown>): Promise<SearchPanelParams> {
-  const at = home();
+async function openSearch(
+  config: Record<string, unknown>,
+  people?: Record<string, unknown>,
+): Promise<SearchPanelParams> {
+  const at = home(people);
   const card = document.createElement('calendar-card-pro-dev') as Card;
+  mounted = { card, hass: at.hass };
   card.setConfig({ type: 'custom:calendar-card-pro', ...config });
   card.hass = at.hass;
   card.addEventListener('show-dialog', (ev) =>
@@ -228,6 +240,29 @@ describe('an event’s result', () => {
       ],
     });
     expect(people(off, 'swim')).toEqual({ Swim: undefined });
+  });
+});
+
+describe('a person’s new picture', () => {
+  it('reaches an event’s result as soon as Home Assistant gives it (backlog item 850)', async () => {
+    // The rows were kept while the card's language stayed, and a result's face stayed the old
+    // picture after the person's changed.
+    const anna = (id: string) => ({
+      entity_id: 'person.anna',
+      state: 'home',
+      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/512x512` },
+    });
+    const params = await openSearch(
+      { ...CARD, profiles: [{ ...PROFILES[0], person: 'person.anna' }, PROFILES[1]] },
+      { 'person.anna': anna('one') },
+    );
+    const face = () =>
+      params.source.find('swim').groups.flatMap((group) => group.hits)[0].row.people?.[0].shape;
+    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/one/512x512' });
+    const { card, hass } = mounted;
+    card.hass = { ...hass, states: { ...hass.states, 'person.anna': anna('two') } } as Types.Hass;
+    await settle([card]);
+    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/two/512x512' });
   });
 });
 
