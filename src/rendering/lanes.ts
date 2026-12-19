@@ -409,7 +409,7 @@ export function renderLaneHeader(
   slot?: DaySlot,
 ): TemplateResult {
   const labels = (head.avatar === undefined ? head.labels : []).flatMap((label) => {
-    const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '');
+    const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '', label.person);
     return drawn === nothing ? [] : [drawn];
   });
 

@@ -16,6 +16,7 @@ import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeC
 import { property, state } from 'lit/decorators.js';
 
 import { closeMenus, repositionMenus } from './menu';
+import { PICTURE_DECODE_WAIT_MS, picturesDecoded } from './picture';
 import {
   type Point,
   type ViewportReading,
@@ -1219,6 +1220,11 @@ export abstract class PopoverShell extends LitElement {
 
   /** Opened, and waiting to be attached and drawn before the modal shows. */
   protected _wantOpen = false;
+  /**
+   * Its pictures' decode before the modal shows (`picturesDecoded`): under way, done, or not
+   * asked for yet.
+   */
+  private _pictures?: Promise<void> | 'decoded';
   /** Whether the page's scrolling is held while the panel is open (`_guardScroll`). */
   private _scrollGuarded = false;
   /** A drag of the sheet's grabber or head under way (`_onSheetDown`). */
@@ -1369,9 +1375,30 @@ export abstract class PopoverShell extends LitElement {
       return;
     }
     if (this._wantOpen && dialog && this.isConnected && !dialog.open) {
+      // Its pictures decoded first, so its first paint draws them (`picturesDecoded`); opened
+      // straight away where none has loaded yet, as in a page without pictures.
+      if (this._pictures !== 'decoded') {
+        if (this._pictures === undefined) {
+          const decoding = picturesDecoded(this.renderRoot, PICTURE_DECODE_WAIT_MS);
+          if (decoding !== undefined) {
+            this._pictures = decoding;
+            // What had focus as it was opened, before the wait lets anything move it.
+            this._openedFrom = deepActiveElement();
+            void decoding.then(() => {
+              if (this._pictures !== decoding) return;
+              this._pictures = 'decoded';
+              this.requestUpdate();
+            });
+            return;
+          }
+        } else {
+          return;
+        }
+      }
+      if (this._pictures === undefined) this._openedFrom = deepActiveElement();
+      this._pictures = undefined;
       this._wantOpen = false;
       this._openedAt = Date.now();
-      this._openedFrom = deepActiveElement();
       this._pressedLast = false;
       try {
         dialog.showModal();
@@ -1385,6 +1412,12 @@ export abstract class PopoverShell extends LitElement {
       // the focusing steps of `showModal` land on nothing. Focus once it is drawn in place.
       void this.updateComplete.then(() => this._focusStart());
     }
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Taken away while it waited for its pictures and put back: it opens now (`updated`).
+    if (this._wantOpen && this._pictures === 'decoded') this.requestUpdate();
   }
 
   disconnectedCallback(): void {
@@ -1918,6 +1951,7 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _finish(): boolean {
     this._wantOpen = false;
+    this._pictures = undefined;
     // A choice's menu is a modal of its own above the panel, which closing the panel leaves open.
     if (this.shadowRoot) closeMenus(this.shadowRoot);
     // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.

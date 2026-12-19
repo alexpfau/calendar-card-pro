@@ -10,7 +10,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { drawAvatarRun } from './avatar';
-import { renderPicture } from './picture';
+import { holdPicture, renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
@@ -24,6 +24,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as PersonPictures from '../utils/person-pictures';
 import * as Secondary from '../utils/secondary-date';
 import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
@@ -777,6 +778,7 @@ export function withSecondaryDate(
  * @param labelIconColor - Optional color for icon labels
  * @param labelType - Shape the entity configuration names, if it names one
  * @param alt - Text alternative for a picture label; `''` marks it as decorative
+ * @param person - The Home Assistant person whose picture a picture label is, where it is one
  * @returns TemplateResult for the appropriate label type
  */
 export function renderLabel(
@@ -784,6 +786,7 @@ export function renderLabel(
   labelIconColor?: string,
   labelType?: Helpers.LabelType,
   alt = '',
+  person?: string,
 ): TemplateResult | typeof nothing {
   if (!label) return nothing;
 
@@ -797,6 +800,9 @@ export function renderLabel(
   }
 
   if (type === 'image') {
+    // Held as an avatar's picture is, so a view or a panel drawn anew finds it ready (backlog
+    // item 850).
+    holdPicture(label, person);
     return renderPicture(label, {
       className: 'label-image',
       alt,
@@ -832,6 +838,20 @@ function markPictureFailed(ev: Event): void {
  */
 function markPictureLoaded(ev: Event): void {
   (ev.currentTarget as Element).removeAttribute(PICTURE_FAILED);
+}
+
+/**
+ * The person a calendar's one label is the picture of, where it is written as one: the label
+ * {@link renderLabel} draws from `entityLabel`, which `resolveEntityLabel` turned into the
+ * person's picture, a list naming one person among other parts included. A list naming two
+ * cannot say whose the drawn one is, and its picture is held as written.
+ *
+ * @param matched - The calendar's entry
+ * @returns The person's entity id, or undefined
+ */
+function labelPerson(matched: Types.EntityConfig | undefined): string | undefined {
+  const people = Helpers.labelParts(matched?.label).filter(PersonPictures.isPersonEntityId);
+  return people.length === 1 ? people[0] : undefined;
 }
 
 /** Set on a picture label that failed to load (`markPictureFailed`). */
@@ -881,7 +901,9 @@ function renderOwnLabelRun(
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
-      .map((entry) => renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
+      .map((entry) =>
+        renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
+      )
       .filter((label): label is TemplateResult => label !== nothing);
     return drawn.length > 0 ? drawn : nothing;
   }
@@ -890,6 +912,7 @@ function renderOwnLabelRun(
     TemplateValues.colorOf(matched?.label_icon_color, hass),
     matched?.label_type,
     parts.entityLabelAlt,
+    labelPerson(matched),
   );
 }
 
@@ -974,6 +997,7 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
       ];
     }
     if (type === 'image') {
+      holdPicture(entry.value, entry.person);
       return [
         renderPicture(entry.value, {
           className: 'label-image pill-label-picture',
@@ -1129,10 +1153,16 @@ function renderEventTitle(
     ? nothing
     : mergedLabels
       ? mergedLabels.map((entry) =>
-          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt),
+          renderLabel(entry.value, entry.iconColor, entry.type, entry.alt, entry.person),
         )
       : entityLabel
-        ? renderLabel(entityLabel, labelIconColor, labelType, entityLabelAlt)
+        ? renderLabel(
+            entityLabel,
+            labelIconColor,
+            labelType,
+            entityLabelAlt,
+            labelPerson(event._matchedConfig),
+          )
         : nothing;
   // The profile's avatar leads the calendar's own label (backlog item 821); a row without one
   // keeps the very binding it had.

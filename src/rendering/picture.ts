@@ -18,8 +18,8 @@
  * It cannot draw what has not arrived: a picture still loading is held in its square
  * (`.label-image` in the stylesheet, backlog item 616).
  *
- * **An avatar's picture is held once, for the card, `todos.js` and the editor** ({@link holdPicture},
- * backlog item 850). The browser already shares a picture between every `<img>` that draws its
+ * **An avatar's picture, and a picture label, is held once, for the card, `todos.js` and the
+ * editor** ({@link holdPicture}, backlog item 850). The browser already shares a picture between every `<img>` that draws its
  * address, at every size: in Chromium and WebKit a session drawing a person's picture in a dozen
  * places at once asked the server for it once, and Chromium's memory held one encoded and one
  * decoded copy. What a holder adds is a reference no view owns, so switching views, which draws new
@@ -97,8 +97,8 @@ const MOST_SETTLED = 512;
 const MOST_HELD = 32;
 
 /**
- * Holds one decoded copy of an avatar's picture (backlog item 850). Each view draws its own `<img>`
- * elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else held
+ * Holds one decoded copy of an avatar's or a label's picture (backlog item 850). Each view draws its
+ * own `<img>` elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else held
  * the picture, Safari could let it go from memory meanwhile, and the new elements then painted
  * blank until it loaded and decoded again, for seconds with a dashboard's other pictures in memory.
  * A held image keeps the picture in the browser's memory cache, decoded, so every new element finds
@@ -186,4 +186,49 @@ export function settlePictures(
  */
 export function heldPictures(): string[] {
   return [...held.keys()];
+}
+
+/** The longest a panel's first paint waits for its pictures to be decoded. */
+export const PICTURE_DECODE_WAIT_MS = 120;
+
+/**
+ * Decodes the pictures a panel is about to show, so its first paint draws them whole (backlog item
+ * 850). Every picture the card draws is decoded as it is painted (the module's rule), yet in Safari
+ * a Day Panel opened after a few layout switches drew its faces after the rest of it, although
+ * every one of them had loaded by its first frame. Asking for each picture's
+ * decode before the panel shows, and showing it once they are done or `wait` has passed, means a
+ * decode never lands after the panel has painted, and costs nothing where the browser already
+ * holds them decoded. Only pictures already loaded are waited for: one still on its way would hold
+ * the panel for the network, which is what its square is for (`.label-image`, `.ccp-avatar`).
+ * Open shadow roots inside are searched too, a full-size card's among them.
+ *
+ * @param root - What the panel draws into
+ * @param wait - The longest to wait, in milliseconds
+ * @returns A promise settled once they are decoded or the wait is over; undefined where there is
+ *   nothing to wait for, so the panel shows at once
+ */
+export function picturesDecoded(root: ParentNode, wait: number): Promise<void> | undefined {
+  const decoding: Promise<unknown>[] = [];
+  const search = (node: ParentNode) => {
+    for (const element of node.querySelectorAll('*')) {
+      if (
+        element instanceof HTMLImageElement &&
+        element.complete &&
+        element.naturalWidth > 0 &&
+        typeof element.decode === 'function'
+      ) {
+        decoding.push(element.decode().catch(() => undefined));
+      }
+      if (element.shadowRoot) search(element.shadowRoot);
+    }
+  };
+  search(root);
+  if (decoding.length === 0) return undefined;
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, wait);
+    void Promise.all(decoding).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }

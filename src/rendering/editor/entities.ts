@@ -475,7 +475,14 @@ export function showsHelper(name: string, data: Readonly<Record<string, unknown>
 export function resolvedLabel(
   entry: string | Types.EntityConfig,
   hass?: Types.Hass | null,
-): { readonly value: string; readonly type: 'text' | 'icon' | 'image' } | undefined {
+):
+  | {
+      readonly value: string;
+      readonly type: 'text' | 'icon' | 'image';
+      /** The person whose picture it is, where it is one. */
+      readonly person?: string;
+    }
+  | undefined {
   const config = asEntityConfig(entry);
   const declared = config.label_type;
   for (const label of Helpers.labelParts(config.label)) {
@@ -491,6 +498,7 @@ export function resolvedLabel(
     if (!value) continue;
     const type = Helpers.resolveLabelType(value, declared);
     if (type === 'none') return undefined;
+    if (type === 'image' && followsPerson && value !== label) return { value, type, person: label };
     return { value, type: type === 'tag' ? 'text' : type };
   }
   return undefined;
