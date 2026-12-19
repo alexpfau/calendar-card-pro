@@ -634,33 +634,67 @@ describe('a profile of several calendars on a card without lists (A23)', () => {
 });
 
 describe('a calendar its viewer’s conditions hide, under a profile of several (A23)', () => {
+  const CONDITIONED = {
+    ...MENU,
+    entities: undefined,
+    todo_lists: undefined,
+    config_version: 7,
+    // Ben's calendar under Anna is for another viewer alone, as Full Size writes a calendar's
+    // own conditions (`migrate.ts` › `overlayProfiles`).
+    profiles: [
+      {
+        id: 'anna',
+        name: 'Anna',
+        calendars: [ANNA, { entity: BEN, _visibility: [{ condition: 'user', users: ['u-ben'] }] }],
+      },
+      { id: 'leo', name: 'Leo', calendars: [LEO] },
+    ],
+  };
+  const annaSource = 'source:anna/calendar.anna';
+  const benSource = 'source:anna/calendar.ben';
+
   it('has no row in the profile’s split, and leaves the profile hidden once the rest is', async () => {
-    const card = await mount({
-      ...MENU,
-      entities: undefined,
-      todo_lists: undefined,
-      config_version: 7,
-      // Ben's calendar under Anna is for another viewer alone, as Full Size writes a calendar's
-      // own conditions (`migrate.ts` › `overlayProfiles`).
-      profiles: [
-        {
-          id: 'anna',
-          name: 'Anna',
-          calendars: [
-            ANNA,
-            { entity: BEN, _visibility: [{ condition: 'user', users: ['u-ben'] }] },
-          ],
-        },
-        { id: 'leo', name: 'Leo', calendars: [LEO] },
-      ],
-    });
+    const card = await mount(CONDITIONED);
     await press(card, disclose(card));
-    expect(split(card).map(([, id]) => id)).toEqual(['source:anna/calendar.anna']);
+    expect(split(card).map(([, id]) => id)).toEqual([annaSource]);
     await press(
       card,
       $(card, `.legend-menu-split [data-calendar="source:anna/calendar.anna"] input`)!,
     );
     expect(head(card, P_ANNA).checked).toBe(false);
     expect(head(card, P_ANNA).indeterminate).toBe(false);
+  });
+
+  it('preserves the conditioned source’s filter choice across both bulk actions', async () => {
+    const card = await mount(CONDITIONED);
+    await press(card, $(card, '.legend-button')!);
+    await press(card, $(card, '[data-action="hide-all"]')!);
+    expect(hidden(card)).toContain(annaSource);
+    expect(hidden(card)).not.toContain(P_ANNA);
+
+    card.hass = { ...hass(), user: { id: 'u-ben' } } as Types.Hass;
+    await settle([card]);
+    expect(disclose(card).getAttribute('aria-expanded')).toBe('true');
+    await press(card, $(card, `.legend-menu-split [data-calendar="${benSource}"] input`)!);
+    expect(hidden(card)).toContain(P_ANNA);
+
+    card.hass = hass();
+    await settle([card]);
+    await press(card, $(card, '[data-action="show-all"]')!);
+    expect(hidden(card)).toEqual([benSource]);
+  });
+
+  it('does not offer Reset when only a conditioned source differs from the start', async () => {
+    const card = await mount({ ...CONDITIONED, toolbar: { ...MENU.toolbar, reset: true } });
+    card.hass = { ...hass(), user: { id: 'u-ben' } } as Types.Hass;
+    await settle([card]);
+    await press(card, disclose(card));
+    await press(card, $(card, `.legend-menu-split [data-calendar="${benSource}"] input`)!);
+    expect($(card, '.reset-button')?.hasAttribute('aria-disabled')).toBe(false);
+
+    card.hass = hass();
+    await settle([card]);
+    expect(hidden(card)).toEqual([benSource]);
+    expect($(card, '.reset-button')?.getAttribute('aria-disabled')).toBe('true');
   });
 });
