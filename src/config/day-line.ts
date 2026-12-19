@@ -43,14 +43,6 @@ export const DAY_STEMS_CLASS = 'day-stems';
 export const TODO_DAYS_CLASS = 'todo-days';
 
 /**
- * The class a card takes beside {@link TODO_DAYS_CLASS} while its layout's events are tinted
- * (backlog item 864): an untinted event's washes start where a to-do's do, before its accent bar,
- * and a tinted one keeps its tint's box, which holds its bar, so the to-do stylesheet tells the two
- * apart by it.
- */
-export const TINTED_DAYS_CLASS = 'todo-days-tinted';
-
-/**
  * The class a Month day's rows take while the card's lists put to-dos on its days, the Day
  * Panel's and a narrow month's Day List's (backlog item 553): their bars and rings stand on one
  * axis of their own, every title past it, whether the line is drawn or not. The Day Panel's element

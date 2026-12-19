@@ -4165,10 +4165,11 @@ describe('the day line (backlog item 493)', () => {
       'day-line',
     ]);
     expect(await marks({ view: 'list' })).toEqual(['day-line']);
-    // Without the line there is nothing to mark, in a layout that draws none too.
-    expect(await marks({ view: 'list', day_line: false, event_background_opacity: 20 })).toEqual(
-      [],
-    );
+    // Without the line only the tint is marked, as on every card whose List or Columns events
+    // are tinted (backlog item 870); a layout that draws neither marks nothing.
+    expect(await marks({ view: 'list', day_line: false, event_background_opacity: 20 })).toEqual([
+      'events-tinted',
+    ]);
     expect(await marks({ view: 'grid', event_background_opacity: 20 }, 900)).toEqual([]);
   });
 
@@ -4729,8 +4730,15 @@ describe('what the to-do stylesheet keeps', () => {
       tinted.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
     const T = '.day-line.day-stems';
     const tables = [`${T} .day-table`, `${T} .month-day-table`];
-    // Keyed on the form, never on a tint (events-tinted only says the events are tinted).
-    expect(all.filter((rule) => rule.selector.includes('events-tinted'))).toEqual([]);
+    // Keyed on the form, never on a tint (events-tinted only says the events are tinted, which
+    // only the untinted washes of List's and Columns' days read).
+    expect(
+      all.filter(
+        (rule) =>
+          rule.selector.includes('events-tinted') &&
+          !rule.selector.startsWith('.todo-days:not(.events-tinted) '),
+      ),
+    ).toEqual([]);
     // Nothing in the gap above an event, or above a to-do unless a to-do comes before it.
     const above = [
       ...tables.map((table) => `${table} td.event:not(.todo-cell)::before`),
@@ -5225,8 +5233,8 @@ describe('what the to-do stylesheet keeps', () => {
       ]);
     }
     for (const selector of [
-      '.todo-days:not(.todo-days-tinted) .day-table td.todo-cell > .todo-row::before',
-      '.todo-days:not(.todo-days-tinted) .column-events > .todo-cell > .todo-row::before',
+      '.todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row::before',
+      '.todo-days:not(.events-tinted) .column-events > .todo-cell > .todo-row::before',
     ]) {
       expect(corners(selector)).toEqual([
         'border-start-start-radius: var(--todo-day-wash-start-radius)',

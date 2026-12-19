@@ -4579,21 +4579,24 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* Where the days' events are untinted (backlog item 864), in List and Columns, with lanes or
-       without, it starts before the event edge by the wash's reach, left of the ring, and an
-       event's washes start there too (below), so a day's washes line up and the event's bar,
-       flush on that edge, stands inside them. Its start corners round as its end corners do, up to
-       the reach, which keeps the ring inside them. A tinted card keeps the rules above, and its
-       events theirs: a tint already holds its bar, 4px in (todo-days-tinted). */
-    .todo-days:not(.todo-days-tinted) .day-table td.todo-cell > .todo-row::before,
-    .todo-days:not(.todo-days-tinted) .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
-    .todo-days:not(.todo-days-tinted) .column-events > .todo-cell > .todo-row::before,
-    .todo-days:not(.todo-days-tinted)
+       without, it starts before the event edge by the wash's reach, left of the ring, where an
+       event's washes start on every card (the card's stylesheet, backlog item 870), so a day's
+       washes line up and the event's bar, flush on that edge, stands inside them. Its start
+       corners round as its end corners do, up to the reach, which keeps the ring inside them. A
+       tinted card keeps the rules above, and its events theirs: a tint already holds its bar, 4px
+       in (events-tinted). */
+    .todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted) .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted) .column-events > .todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted)
       .column-grid.with-lanes
       .lane-cell
       .column-events
       > .todo-cell
       > .todo-row::before {
-      inset-inline-start: calc(var(--todo-row-overhang) - var(--todo-day-wash-reach, 8px));
+      inset-inline-start: calc(
+        var(--todo-row-overhang) - var(--calendar-card-event-wash-reach, 8px)
+      );
       border-start-start-radius: var(--todo-day-wash-start-radius);
       border-end-start-radius: var(--todo-day-wash-start-radius);
     }
@@ -4602,25 +4605,27 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        event font draws a larger ring. A ring is half of 1.15em of the event font at the largest
        scale a linked calendar draws it at, centered 5px past the edge without the day line and on
        the bar's axis with it, and never starts before its row, 13px before its center at most.
-       The start corners round in the event radius up to it. */
+       The start corners round in the event radius up to it. The card's own reach, which its events
+       and a List date's wash read, is 8px, and less in a lane where the line is near; here a lane
+       starts later instead, so the reach holds in every lane. */
     .todo-days .day-table,
     .todo-days .lane-matrix,
     .todo-days .column-grid {
-      --todo-day-wash-reach: calc(
+      --calendar-card-event-wash-reach: calc(
         max(
           8px,
           min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
         )
       );
       --todo-day-wash-start-radius: calc(
-        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach))
+        min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-event-wash-reach))
       );
     }
 
     .todo-days.day-line .day-table,
     .todo-days.day-line .lane-matrix,
     .todo-days.day-line .column-grid {
-      --todo-day-wash-reach: calc(
+      --calendar-card-event-wash-reach: calc(
         max(
           8px,
           min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
@@ -4629,165 +4634,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
             2 + 1px
         )
       );
-    }
-
-    /* Every corner of an untinted event's wash and of its rings is round, as a to-do's are,
-       whether the event is the first of its day, the last, or touches another: the end corners in
-       the event radius, the start corners in it up to the reach, past which its bar stands. Only
-       what paints is rounded; what takes a press keeps the event's own corners, so a press in a
-       corner between two touching events still finds the event, and the event keeps its own
-       corners, which a joined day's bars are drawn by. */
-    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::before,
-    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
-    .todo-days:not(.todo-days-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive > .event-content::before,
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:focus-visible::after,
-    .todo-days:not(.todo-days-tinted) .column-events > .event.search-ring::after {
-      border-start-start-radius: var(--todo-day-wash-start-radius);
-      border-end-start-radius: var(--todo-day-wash-start-radius);
-      border-start-end-radius: var(--calendar-card-event-border-radius);
-      border-end-end-radius: var(--calendar-card-event-border-radius);
-    }
-
-    /* A List event's button's ::before is its hit area as well as its wash, so it keeps to the
-       cell. Where :has() is known, the wash is the cell's own ::after instead, which takes no
-       press and reaches out by logical insets, so it turns with the text however the direction is
-       set; the button's own is cleared, and keeps the cell's corners. Its colors are the card's
-       own formula for an event's washes (OWN-COLOR WASHES), from the color the card writes on the
-       cell. A search ring keeps the cell's ::after to itself, and the button its wash while the
-       ring shows. */
-    @supports selector(:has(*)) {
-      .todo-days:not(.todo-days-tinted)
-        .day-table
-        td.event-tappable:not(.todo-cell):not(.search-ring) {
-        --todo-day-event-ink: color-mix(
-          in srgb,
-          var(--calendar-card-event-accent-bar-color, var(--ha-ripple-hover-color)) 72%,
-          var(--primary-text-color)
-        );
-      }
-
-      .todo-days:not(.todo-days-tinted)
-        .day-table
-        td.event-tappable:not(.todo-cell):not(.search-ring)::after {
-        content: '';
-        position: absolute;
-        z-index: -1;
-        inset-block: 0;
-        inset-inline: calc(-1 * var(--todo-day-wash-reach)) 0;
-        border-start-start-radius: var(--todo-day-wash-start-radius);
-        border-end-start-radius: var(--todo-day-wash-start-radius);
-        border-start-end-radius: var(--calendar-card-event-border-radius);
-        border-end-end-radius: var(--calendar-card-event-border-radius);
-        pointer-events: none;
-        transition-property: background-color, box-shadow;
-        transition-duration: var(--calendar-card-motion-out, 15ms);
-        transition-timing-function: linear;
-      }
-
-      .todo-days:not(.todo-days-tinted)
-        .day-table
-        td.event-tappable:not(.todo-cell):not(.search-ring)
-        > .event-button::before {
-        background-color: transparent;
-        border-radius: inherit;
-      }
-
-      @media (hover: hover) {
-        .todo-days:not(.todo-days-tinted)
-          .day-table
-          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
-          background-color: color-mix(
-            in srgb,
-            var(--todo-day-event-ink)
-              var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
-            transparent
-          );
-          transition-duration: var(--calendar-card-motion-in, 15ms);
-        }
-      }
-
-      .todo-days:not(.todo-days-tinted)
-        .day-table
-        td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
-        background-color: color-mix(
-          in srgb,
-          var(--todo-day-event-ink)
-            var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
-          transparent
-        );
-        transition-duration: var(--calendar-card-motion-press, 15ms);
-      }
-
-      @supports not (color: color-mix(in srgb, red, blue)) {
-        @media (hover: hover) {
-          .todo-days:not(.todo-days-tinted)
-            .day-table
-            td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
-            background-color: rgba(128, 128, 128, 0.08);
-          }
-        }
-
-        .todo-days:not(.todo-days-tinted)
-          .day-table
-          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
-          background-color: rgba(128, 128, 128, 0.16);
-        }
-      }
-    }
-
-    /* A Columns event is its own hit area and washes itself, by an inset shadow: here that stays
-       clear, and the wash is a layer of its content's, which takes no press and reaches out by
-       logical insets, in the event's own washes, which the event declares and its content
-       inherits. The event isolates, so the layer stands under its bar and text and over the day. */
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive {
-      isolation: isolate;
-    }
-
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive > .event-content::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset-block: 0;
-      inset-inline: calc(-1 * var(--todo-day-wash-reach)) 0;
-      pointer-events: none;
-      transition-property: background-color, box-shadow;
-      transition-duration: var(--calendar-card-motion-out, 15ms);
-      transition-timing-function: linear;
-    }
-
-    @media (hover: hover) {
-      .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:hover {
-        box-shadow: inset 0 0 0 100vmax transparent;
-      }
-
-      .todo-days:not(.todo-days-tinted)
-        .column-events
-        > .event-interactive:hover
-        > .event-content::before {
-        background-color: var(--calendar-card-wash-hover);
-        transition-duration: var(--calendar-card-motion-in, 15ms);
-      }
-    }
-
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:active {
-      box-shadow: inset 0 0 0 100vmax transparent;
-    }
-
-    .todo-days:not(.todo-days-tinted)
-      .column-events
-      > .event-interactive:active
-      > .event-content::before {
-      background-color: var(--calendar-card-wash-pressed);
-      transition-duration: var(--calendar-card-motion-press, 15ms);
-    }
-
-    /* The rings take no press, and reach out with the wash. */
-    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
-    .todo-days:not(.todo-days-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
-    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:focus-visible::after,
-    .todo-days:not(.todo-days-tinted) .column-events > .event.search-ring::after {
-      inset-inline-start: calc(-1 * var(--todo-day-wash-reach));
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -4849,12 +4695,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       /* Where the days' events are untinted, in List and Columns, the keyboard rings the wash's box
          too, ring included, as an event's ring takes its wash's and a to-do view's row rings whole
          (backlog item 864). */
-      .todo-days:not(.todo-days-tinted)
-        .day-table
-        td.todo-cell
-        > .todo-row
-        > .todo-body:focus-visible,
-      .todo-days:not(.todo-days-tinted)
+      .todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row > .todo-body:focus-visible,
+      .todo-days:not(.events-tinted)
         .column-events
         > .todo-cell
         > .todo-row
@@ -4862,11 +4704,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         outline: none;
       }
 
-      .todo-days:not(.todo-days-tinted)
+      .todo-days:not(.events-tinted)
         .day-table
         td.todo-cell
         > .todo-row:has(> .todo-body:focus-visible)::before,
-      .todo-days:not(.todo-days-tinted)
+      .todo-days:not(.events-tinted)
         .column-events
         > .todo-cell
         > .todo-row:has(> .todo-body:focus-visible)::before {
@@ -5733,11 +5575,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
     }
 
-    .todo-days:not(.todo-days-tinted) .lane-matrix {
+    .todo-days:not(.events-tinted) .lane-matrix {
       --calendar-card-lane-start-room: calc(
         max(
           4px + var(--calendar-card-todo-lane-start-room),
-          var(--todo-day-wash-reach) + 4px - var(--todo-day-lane-away)
+          var(--calendar-card-event-wash-reach) + 4px - var(--todo-day-lane-away)
         )
       );
     }
