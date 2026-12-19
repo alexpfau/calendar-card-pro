@@ -1646,8 +1646,8 @@ class CalendarCardPro extends LitElement {
   /**
    * The avatars an event's row draws ahead of its title, for the popover (A43), their colors read
    * out of the card's own custom properties as the popover's calendar colors are. Asked only of an
-   * event whose calendar draws its profile's avatar, so a card that draws none, an upgraded one
-   * among them, reads nothing more of Home Assistant.
+   * event whose calendar draws its profile's avatar (`show_avatar`, `avatar: none`), so a card that
+   * draws none, an upgraded one among them, reads nothing more of Home Assistant.
    *
    * @param event - The event
    * @returns The avatars, or undefined where its row draws none
@@ -1656,7 +1656,13 @@ class CalendarCardPro extends LitElement {
     const drawsAvatar = [
       event._matchedConfig,
       ...(event._mergedFrom ?? []).map((each) => each.config),
-    ].some((each) => each?._ownerId !== undefined && each.show_avatar !== false);
+    ].some(
+      (each) =>
+        each?._ownerId !== undefined &&
+        each.show_avatar !== false &&
+        this.config._profiles?.profiles.find((profile) => profile.id === each._ownerId)?.avatar !==
+          'none',
+    );
     if (!drawsAvatar) return undefined;
     return Presentation.eventAvatars(
       event,

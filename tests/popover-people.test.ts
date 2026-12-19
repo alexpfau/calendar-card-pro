@@ -149,12 +149,19 @@ describe('the avatars an event’s popover is handed', () => {
     const params = await details(
       {
         ...CARD,
-        profiles: [{ ...PROFILES[0], color: 'var(--calendar-card-anna)' }, PROFILES[1]],
+        profiles: [
+          { ...PROFILES[0], color: 'var(--calendar-card-anna)' },
+          { ...PROFILES[1], color: 'var(--calendar-card-ben)' },
+        ],
       },
       'Swim',
-      '--calendar-card-anna: rgb(204, 51, 102)',
+      '--calendar-card-anna: rgb(204, 51, 102); --calendar-card-ben: rgb(51, 102, 204)',
     );
     expect(params.people?.[0].color).toBe('rgb(204, 51, 102)');
+    // And so does who it would be for once moved to Ben's calendar.
+    expect(params.calendars.find((each) => each.id === BEN)?.people?.[0].color).toBe(
+      'rgb(51, 102, 204)',
+    );
   });
 
   it('are none where its row draws none', async () => {
@@ -175,6 +182,9 @@ describe('the avatars an event’s popover is handed', () => {
       'Swim',
     );
     expect(plain).not.toHaveProperty('people');
+    // Nor would it be for anyone once moved.
+    expect(plain.calendars.length).toBeGreaterThan(1);
+    expect(plain.calendars.filter((each) => each.people !== undefined)).toEqual([]);
   });
 });
 
