@@ -756,7 +756,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     };
     const card = await mount();
     const label = $(card, '.todo-grid-group')!.getAttribute('aria-label');
-    expect(label).toMatch(/^Feed the cat · 10:30 has passed\. · \+1 more/);
+    expect(label).toMatch(/^Feed the cat · 10:30 has passed · \+1 more/);
     expect(label).not.toMatch(/Chores|Shopping/);
   });
 
