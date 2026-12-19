@@ -501,7 +501,7 @@ The details still open, but the card makes the event read-only and leaves out De
 
 An event's details and a new event both open in the card's own popover: from an event whose [`event_tap_action` or `event_hold_action`](#tapping-an-event) is `details`, from the [add button](#add-event-button), and from a [tap on a day](#tapping-a-day-to-add-an-event) or an [`add-event` action](#adding-an-event-from-a-tap-or-hold). It shows:
 
-- the title and, under a hairline in the same tile, the event's description as its **Notes**, with its web addresses as [links](#links), beside a bar in the color of the event's calendar;
+- the title, after the [avatars](/features/people#avatars-before-a-title) its row draws before it, and, under a hairline in the same tile, the event's description as its **Notes**, with its web addresses as [links](#links), beside a bar in the color of the event's calendar;
 - the date and the times, or All day, and for a repeating event how it repeats, in words;
 - the calendar's name, with its color: its [`name`](/features/core-settings#naming-a-calendar-in-the-card) on the card where it has one, else Home Assistant's, and the same for each calendar it can move to, or for each calendar a [merged duplicate](#event-details) came from;
 - the location, with a [map or a pin](#maps-locations).
