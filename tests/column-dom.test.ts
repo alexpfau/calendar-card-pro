@@ -669,6 +669,53 @@ describe('column view DOM', () => {
       expect(new Set(rules.map((rule) => rule.color))).toEqual(new Set(['rgb(1, 2, 3)']));
     });
 
+    it('tells a to-do card’s day the room before the rule ahead of it (backlog item 864)', () => {
+      const rooms = (config: Types.Config) =>
+        Array.from(
+          renderColumnContainer(EVENTS, config).querySelectorAll<HTMLElement>('.day-column'),
+        ).map((day) => day.style.getPropertyValue('--todo-day-rule-room'));
+      const todoDays = { dayLine: { list: false, column: false }, scale: 1 };
+      const rules = {
+        day_separator_width: '1px',
+        week_separator_width: '3px',
+        day_spacing: '12px',
+      };
+      const days = rooms(spanConfig({ ...rules, _todoDays: todoDays }));
+      // The first day has no rule before it, so its washes keep their whole reach; each other day
+      // keeps 4px from half of what the gutter leaves beside its rule, the week's on the Mondays
+      // (indices 5 and 12).
+      expect(days[0]).toBe('');
+      expect(days.slice(1)).toEqual(
+        Array.from({ length: 14 }, (_, index) =>
+          [4, 11].includes(index) ? 'calc((12px - 3px) / 2 - 4px)' : 'calc((12px - 1px) / 2 - 4px)',
+        ),
+      );
+      // Any length the grid reads as the stylesheet does, as written.
+      expect(
+        rooms(
+          spanConfig({
+            ...rules,
+            day_spacing: '1em',
+            day_separator_width: '.5px',
+            _todoDays: todoDays,
+          }),
+        )[1],
+      ).toBe('calc((1em - .5px) / 2 - 4px)');
+      // A percentage, which the stylesheet reads against another box, leaves the day no room.
+      for (const odd of [
+        { day_spacing: '5%' },
+        { day_spacing: 'calc(5% + 2px)' },
+        { day_separator_width: '1%', week_separator_width: '0px' },
+      ]) {
+        expect(
+          new Set(rooms(spanConfig({ ...rules, ...odd, _todoDays: todoDays })).slice(1)),
+        ).toEqual(new Set(['-100px']));
+      }
+      // A card without to-dos on its days, and one without rules, are drawn as they were.
+      expect(new Set(rooms(spanConfig(rules)))).toEqual(new Set(['']));
+      expect(new Set(rooms(spanConfig({ _todoDays: todoDays })))).toEqual(new Set(['']));
+    });
+
     it('lets a week rule win over a day rule at a week boundary', () => {
       const container = renderColumnContainer(
         EVENTS,

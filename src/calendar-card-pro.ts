@@ -3970,9 +3970,13 @@ class CalendarCardPro extends LitElement {
     }
     // Where the lists put to-dos on the days, a lane starts later by what a ring reaches past an
     // accent bar, which the to-do stylesheet reads off the event font as a length (backlog item
-    // 619).
+    // 619). An untinted event's washes there start where a to-do's do, and a tinted one keeps its
+    // tint's box (backlog item 864), which the stylesheet tells apart by the tint's class.
     if (this._todoDays && this._todoSetup.onCalendarDays) {
       classes.push(DayLine.TODO_DAYS_CLASS);
+      if (this.effectiveConfig.event_background_opacity > 0) {
+        classes.push(DayLine.TINTED_DAYS_CLASS);
+      }
       style[DayLine.DAY_AXIS_EVENT_SIZE] = DayLine.eventSizeLength(
         this.effectiveConfig.event_font_size,
       );
