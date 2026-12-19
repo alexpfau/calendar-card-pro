@@ -40,7 +40,7 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 useMoveCard();
 
-const BEN_PICTURE = '/api/image/serve/ben/512x512';
+const BEN_PICTURE = '/api/image/serve/ben/256x256';
 
 /** Anna, Ben with a picture, Maya, and Household, whose lists Chores and Shopping are. */
 const PROFILES = {
