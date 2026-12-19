@@ -25,7 +25,7 @@ import * as EventUtils from '../src/utils/events';
 import * as FormatUtils from '../src/utils/format';
 import { fitTitlesBesideTime } from '../src/utils/title-fit';
 
-const PICTURE = '/api/image/serve/anna/512x512';
+const PICTURE = '/api/image/serve/anna/256x256';
 
 /** A Home Assistant holding Anna's picture and name. */
 const HASS = {

@@ -82,7 +82,7 @@ function houseStates(): Record<string, Types.HassEntity> {
     'calendar.anna': state('calendar.anna', { friendly_name: 'Anna', supported_features: 7 }),
     'calendar.ben': state('calendar.ben', { friendly_name: 'Ben', icon: 'mdi:soccer' }),
     'person.anna': state('person.anna', {
-      entity_picture: '/api/image/serve/anna/512x512',
+      entity_picture: '/api/image/serve/anna/256x256',
       user_id: 'u-anna',
       in_zones: ['zone.home'],
     }),

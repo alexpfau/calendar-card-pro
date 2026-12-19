@@ -13,6 +13,7 @@ import {
   labelIconSourceOf,
   labelImageSourceOf,
 } from '../src/rendering/editor/schemas/entity';
+import { heldPictures, settlePictures } from '../src/rendering/picture';
 import * as Render from '../src/rendering/render';
 import * as EventUtils from '../src/utils/events';
 import * as Helpers from '../src/utils/helpers';
@@ -36,7 +37,7 @@ const ENTITY = 'calendar.work';
 
 const PERSON = 'person.anna';
 
-const PICTURE = '/api/image/serve/5f2b9c0e7d14a6b38e90c1d2f4a7b6e3/512x512';
+const PICTURE = '/api/image/serve/5f2b9c0e7d14a6b38e90c1d2f4a7b6e3/256x256';
 
 /**
  * A `hass` holding a picture for one person and nothing else of interest.
@@ -198,6 +199,25 @@ describe('reading the picture Home Assistant holds', () => {
     expect(personPicture(PERSON, hass as Types.Hass | null | undefined)).toBeUndefined();
   });
 
+  /**
+   * Home Assistant names an uploaded picture at 512 × 512 and serves it at 256 × 256 as well, the
+   * size drawn from (backlog item 850). Only that address changes: a picture from anywhere else,
+   * and a served one followed by anything, is drawn as given.
+   */
+  it.each([
+    ['/api/image/serve/5f2b9c0e/512x512', '/api/image/serve/5f2b9c0e/256x256'],
+    [
+      'http://ha.local:8123/api/image/serve/5f2b9c0e/512x512',
+      'http://ha.local:8123/api/image/serve/5f2b9c0e/256x256',
+    ],
+    ['/api/image/serve/5f2b9c0e/256x256', '/api/image/serve/5f2b9c0e/256x256'],
+    ['/api/image/serve/5f2b9c0e/512x512?token=1', '/api/image/serve/5f2b9c0e/512x512?token=1'],
+    ['/local/people/512x512', '/local/people/512x512'],
+    ['https://example.com/anna.png', 'https://example.com/anna.png'],
+  ])('asks for %s as %s', (given, asked) => {
+    expect(personPicture(PERSON, hassWith(given))).toBe(asked);
+  });
+
   it('returns nothing for a person hass has never heard of', () => {
     expect(personPicture('person.gone', hassWith(PICTURE))).toBeUndefined();
   });
@@ -257,7 +277,7 @@ describe('resolving one calendar’s label', () => {
         [ENTITY]: {
           entity_id: ENTITY,
           state: 'on',
-          attributes: { entity_picture: '/api/image/serve/the-calendars-own/512x512' },
+          attributes: { entity_picture: '/api/image/serve/the-calendars-own/256x256' },
         },
         [PERSON]: { entity_id: PERSON, state: 'home', attributes: {} },
       },
@@ -389,8 +409,32 @@ describe('rendering a calendar labeled with a person', () => {
 
     expect(renderLabelElement(entity, hassWith(PICTURE))?.getAttribute('src')).toBe(PICTURE);
     expect(
-      renderLabelElement(entity, hassWith('/api/image/serve/new/512x512'))?.getAttribute('src'),
-    ).toBe('/api/image/serve/new/512x512');
+      renderLabelElement(entity, hassWith('/api/image/serve/new/256x256'))?.getAttribute('src'),
+    ).toBe('/api/image/serve/new/256x256');
+  });
+
+  /**
+   * Backlog item 850: a calendar's picture label is held as an avatar's picture is, so a view or a
+   * panel drawn anew finds it ready, and a person's is let go once Home Assistant gives them a new
+   * one, while a picture written as the label stays held.
+   */
+  it('holds its picture as the person’s, and a written one for good', () => {
+    const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+      return { decoding: '', src: '', decode: () => Promise.resolve() };
+    } as unknown as typeof Image);
+    try {
+      const first = '/api/image/serve/label-held-1/256x256';
+      const written = '/local/label-held-written.png';
+      renderLabelElement({ entity: ENTITY, label: PERSON }, hassWith(first));
+      renderLabelElement({ entity: ENTITY, label: written }, hassWith(first));
+      expect(heldPictures()).toEqual(expect.arrayContaining([first, written]));
+
+      settlePictures([PERSON], () => '/api/image/serve/label-held-2/256x256');
+      expect(heldPictures()).not.toContain(first);
+      expect(heldPictures()).toContain(written);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

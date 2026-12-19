@@ -46,7 +46,7 @@ const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
 const SHOPPING = 'todo.shopping';
 const PERSON_ANNA = 'person.anna';
-const ANNA_PICTURE = '/api/image/serve/anna/512x512';
+const ANNA_PICTURE = '/api/image/serve/anna/256x256';
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;

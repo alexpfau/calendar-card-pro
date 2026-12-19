@@ -47,8 +47,8 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 useMoveCard();
 
-const ANNA_PICTURE = '/api/image/serve/anna/512x512';
-const BEN_PICTURE = '/api/image/serve/ben/512x512';
+const ANNA_PICTURE = '/api/image/serve/anna/256x256';
+const BEN_PICTURE = '/api/image/serve/ben/256x256';
 
 /** Anna, Ben and Maya, who has no Home Assistant person; Chores is Household's, Errands Ben's. */
 const PEOPLE = {
