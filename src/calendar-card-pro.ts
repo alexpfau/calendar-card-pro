@@ -4197,37 +4197,57 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether the days are drawn beside the notice naming the calendars that failed, rather than the
-   * notice alone: the card holds an event it draws (`_holdsShownEvent`), or a calendar it shows
-   * answered (`_shownCalendarAnswered`), since then the days say what every calendar but those
-   * the notice names holds (backlog item 837). A calendar the filter hides counts for neither, or
-   * its events, hidden, would leave the days empty beside the notice (backlog item 863).
+   * notice alone: they draw an event (`_drawsShownEvent`), or a calendar the card shows answered
+   * (`_shownCalendarAnswered`), since then the days say what every calendar but those the notice
+   * names holds (backlog item 837). A calendar the filter hides counts for neither, or its events,
+   * hidden, would leave the days empty beside the notice (backlog item 863), and neither does an
+   * event kept from an earlier load that the days no longer draw, such as one that has ended
+   * (backlog item 877).
    *
    * Except where the days drawn hold to-dos: there a calendar the filter hides still counts, by
    * the filter's keys alone as before, so those days stay with the to-dos on them, under Only Not
    * Assigned too, which hides every calendar. Whether days holding to-dos should be drawn where
    * no calendar answered at all is not this rule's to change.
    *
+   * @param grouped - The card's days, grouped once for this draw (`groupedEvents`)
    * @param onScreen - The days the card would draw, to-dos composed in; asked only where the
    *   answer turns on them, and then what the card draws
    * @returns True to draw the days
    */
-  private _drawsDaysBesideFailures(onScreen: () => Types.EventsByDay[]): boolean {
-    if (this._holdsShownEvent(true) || this._shownCalendarAnswered(true)) return true;
+  private _drawsDaysBesideFailures(
+    grouped: () => Types.EventsByDay[],
+    onScreen: () => Types.EventsByDay[],
+  ): boolean {
+    if (this._shownCalendarAnswered(true) || this._drawsShownEvent(grouped)) return true;
     if (!this._todoAxis) return false;
-    if (!this._holdsShownEvent(false) && !this._shownCalendarAnswered(false)) return false;
+    if (!this._holdsVisibleEvent && !this._shownCalendarAnswered(false)) return false;
     return onScreen().some((day) => day.todos !== undefined);
   }
 
   /**
-   * Whether the card holds an event it draws: one of an entry neither the filter nor its
-   * visibility conditions hide (`_shownEvents`), or, not through the filter, one its visibility
-   * conditions show.
+   * Whether the days the card would draw show an event, by the render's own test
+   * (`Render.drawsEvent`): one of an entry neither the filter nor its visibility conditions hide
+   * (`_shownEvents`), that has not ended where past events are hidden, on a day the card draws
+   * and, in Grid, within its hours. Asked of the days before to-dos join them, which add none.
    *
-   * @param throughFilter - Whether a calendar the filter hides leaves its events out
-   * @returns True where it holds one
+   * @param grouped - The card's days (`groupedEvents`)
+   * @returns True where they draw one
    */
-  private _holdsShownEvent(throughFilter: boolean): boolean {
-    if (throughFilter) return this._shownEvents.length > 0;
+  private _drawsShownEvent(grouped: () => Types.EventsByDay[]): boolean {
+    if (this._shownEvents.length === 0) return false;
+    return Render.drawsEvent(
+      this.effectiveView,
+      this._daysOnScreen(grouped(), this._pageShown),
+      this.effectiveConfig,
+    );
+  }
+
+  /**
+   * Whether the card holds an event of an entry its visibility conditions show, whatever the
+   * filter hides and whether the days draw it: what kept the days drawn beside a failure before
+   * backlog items 863 and 877, still asked where the days hold to-dos.
+   */
+  private get _holdsVisibleEvent(): boolean {
     const visibility = this._visibility;
     if (visibility.hidden.size === 0) return this.events.length > 0;
     return this.events.some((event) => !Visibility.entryHidden(event, visibility));
@@ -14142,6 +14162,8 @@ class CalendarCardPro extends LitElement {
     // The days drawn, to-dos composed in, where deciding whether to draw them asked for them first:
     // composed once, as `todos.js` counts each composition as a draw (`_drawsDaysBesideFailures`).
     let onScreen: Types.EventsByDay[] | undefined;
+    let groupedOnce: Types.EventsByDay[] | undefined;
+    const grouped = () => (groupedOnce ??= this.groupedEvents);
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._monthListDrawn = null;
@@ -14225,7 +14247,8 @@ class CalendarCardPro extends LitElement {
     } else if (
       this._shownFailures.length > 0 &&
       !this._drawsDaysBesideFailures(
-        () => (onScreen ??= shownDays(this._composeTodoDays(this.groupedEvents))),
+        grouped,
+        () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
       )
     ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
@@ -14242,7 +14265,7 @@ class CalendarCardPro extends LitElement {
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const ringed = Search.ringIn(
-        onScreen ?? shownDays(this._composeTodoDays(this.groupedEvents)),
+        onScreen ?? shownDays(this._composeTodoDays(grouped())),
         ringTarget,
       );
       this._searchRingDrawn = ringed.found;

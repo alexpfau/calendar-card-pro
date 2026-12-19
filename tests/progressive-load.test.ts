@@ -1188,6 +1188,80 @@ describe('a calendar the legend hides, with events, at the deadline (backlog ite
   });
 });
 
+describe('an event kept from an earlier load that has since ended (backlog item 877)', () => {
+  type Retrying = CardUnderTest & { requestUpdate(): void };
+  const content = (card: CardUnderTest): Element =>
+    card.shadowRoot!.querySelector('.content-container')!;
+
+  /**
+   * Anna's stand-up, 10:15–10:45, drawn at 10:00; at `at` her calendar fails a reload, so the
+   * card keeps what it drew of her.
+   */
+  async function keptUntil(at: string, config: Record<string, unknown> = {}): Promise<Retrying> {
+    let fail = false;
+    const standup = {
+      summary: 'Anna stand-up',
+      start: { dateTime: '2026-06-17T10:15:00Z' },
+      end: { dateTime: '2026-06-17T10:45:00Z' },
+    };
+    const callApi = vi.fn(() =>
+      fail ? Promise.reject(new Error('Internal Server Error')) : Promise.resolve([standup]),
+    );
+    const hass = {
+      states: {},
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      callApi,
+      callService: vi.fn(),
+    } as unknown as Types.Hass;
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Retrying;
+    card.setConfig({
+      entities: ['calendar.anna'],
+      days_to_show: 1,
+      show_past_events: false,
+      ...config,
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+    expect(content(card).textContent).toContain('Anna stand-up');
+
+    vi.setSystemTime(new Date(at));
+    fail = true;
+    await card.updateEvents();
+    await settleFor(card, 200);
+    return card;
+  }
+
+  const LAYOUTS = {
+    list: { view: 'list' },
+    column: { view: 'column' },
+    grid: { view: 'grid', time_grid: { show_past_events: false } },
+    month: { view: 'month', month: { show_past_events: false } },
+  };
+  for (const [view, config] of Object.entries(LAYOUTS)) {
+    it(`draws only the notice in ${view} once nothing kept is drawn`, async () => {
+      const card = await keptUntil('2026-06-17T10:50:00Z', config);
+
+      expect(failureNotice(card)).toContain('calendar.anna');
+      expect(content(card).children.length).toBe(0);
+    });
+  }
+
+  it("keeps the days in grid, whose past events stay drawn by the layout's default", async () => {
+    const card = await keptUntil('2026-06-17T10:50:00Z', { view: 'grid' });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).textContent).toContain('Anna stand-up');
+  });
+
+  it('draws what it kept beside the notice while it is still under way', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z');
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(drawn(card)).toEqual(['Anna stand-up']);
+  });
+});
+
 describe("fetchEventData's onPending", () => {
   it('names the calendars still out as it starts and as each answers or fails', async () => {
     const { hass } = hassFor({
