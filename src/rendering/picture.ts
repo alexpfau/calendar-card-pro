@@ -90,6 +90,9 @@ const failed = new Set<string>();
  */
 const settled = new Map<string, string | undefined>();
 
+/** At most this many people's pictures are remembered: far more than any page's profiles. */
+const MOST_SETTLED = 512;
+
 /** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
 const MOST_HELD = 32;
 
@@ -165,7 +168,7 @@ export function settlePictures(
     now.set(person, src);
     settled.delete(person);
     settled.set(person, src);
-    if (settled.size > MOST_HELD) settled.delete(settled.keys().next().value!);
+    if (settled.size > MOST_SETTLED) settled.delete(settled.keys().next().value!);
   }
   for (const [src, kept] of held) {
     for (const [person, current] of now) {
