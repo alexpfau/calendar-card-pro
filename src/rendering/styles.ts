@@ -6657,7 +6657,7 @@ export const cardStyles = css`
      the padding keeps an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it, counting
      the line as 1px. Columns' lines between days count as 1px. */
   :where(.lane-matrix) {
-    --calendar-card-event-wash-reach: clamp(
+    --calendar-card-wash-reach: clamp(
       0px,
       max(
           (
@@ -6675,7 +6675,7 @@ export const cardStyles = css`
   }
 
   :where(.column-grid.with-lanes) {
-    --calendar-card-event-wash-reach: clamp(
+    --calendar-card-wash-reach: clamp(
       0px,
       max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px,
       8px
@@ -6699,12 +6699,12 @@ export const cardStyles = css`
     > .event-content::before,
   .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:focus-visible::after,
   .calendar-card-pro:not(.events-tinted) .column-events > .event.search-ring::after {
-    --calendar-card-event-wash-start-radius: min(
+    --calendar-card-wash-start-radius: min(
       var(--calendar-card-event-border-radius, 5px),
-      var(--calendar-card-event-wash-reach, 8px)
+      var(--calendar-card-wash-reach, 8px)
     );
-    border-start-start-radius: var(--calendar-card-event-wash-start-radius);
-    border-end-start-radius: var(--calendar-card-event-wash-start-radius);
+    border-start-start-radius: var(--calendar-card-wash-start-radius);
+    border-end-start-radius: var(--calendar-card-wash-start-radius);
     border-start-end-radius: var(--calendar-card-event-border-radius);
     border-end-end-radius: var(--calendar-card-event-border-radius);
   }
@@ -6740,7 +6740,7 @@ export const cardStyles = css`
       position: absolute;
       z-index: -1;
       inset-block: 0;
-      inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0;
+      inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
       outline: none;
       animation: none;
       pointer-events: none;
@@ -6753,17 +6753,30 @@ export const cardStyles = css`
       .day-table
       td.event-tappable:not(.todo-cell)
       > .event-button::before {
-      background-color: transparent;
       border-radius: inherit;
     }
 
     @media (hover: hover) {
       .calendar-card-pro:not(.events-tinted)
         .day-table
+        td.event-tappable:not(.todo-cell)
+        > .event-button:hover::before {
+        background-color: transparent;
+      }
+
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
         td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after {
         background-color: var(--calendar-card-wash-hover);
         transition-duration: var(--calendar-card-motion-in, 15ms);
       }
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell)
+      > .event-button:active::before {
+      background-color: transparent;
     }
 
     .calendar-card-pro:not(.events-tinted)
@@ -6825,7 +6838,7 @@ export const cardStyles = css`
     position: absolute;
     z-index: -1;
     inset-block: 0;
-    inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0;
+    inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
     pointer-events: none;
     transition-property: background-color, box-shadow;
     transition-duration: var(--calendar-card-motion-out, 15ms);
@@ -6869,7 +6882,7 @@ export const cardStyles = css`
   .calendar-card-pro:not(.events-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
   .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:focus-visible::after,
   .calendar-card-pro:not(.events-tinted) .column-events > .event.search-ring::after {
-    inset-inline-start: calc(-1 * var(--calendar-card-event-wash-reach, 8px));
+    inset-inline-start: calc(-1 * var(--calendar-card-wash-reach, 8px));
   }
 
   /* Columns' body clips at the first day's start, where a wash reaching before the day's events
@@ -6885,7 +6898,7 @@ export const cardStyles = css`
   /* List's date washes stop as far short of the events as their washes and rings reach, and 2px
      more: 10px at the shipped reach, more beside a to-do's larger ring (backlog item 866). */
   .calendar-card-pro:not(.events-tinted) .day-table td.date-column:has(.day-add-button)::before {
-    inset-inline-end: calc(var(--calendar-card-event-wash-reach, 8px) + 2px);
+    inset-inline-end: calc(var(--calendar-card-wash-reach, 8px) + 2px);
   }
 
   /* ===== DAYS THAT ADD AN EVENT =====

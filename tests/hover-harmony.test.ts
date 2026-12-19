@@ -196,7 +196,9 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .event-button:active::before | wash',
       // An untinted event's washes on a layer of their own, reaching before its edge, on every
       // card (backlog items 864 and 870).
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) > .event-button:hover::before | clear',
       'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after | wash',
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) > .event-button:active::before | clear',
       'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:active)::after | wash',
       'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover | clear',
       'card | .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive:hover::before | wash',
@@ -480,7 +482,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       `${U} .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before`,
     ]) {
       expect(of(selector)).toEqual([
-        'inset-inline-start: calc(var(--todo-row-overhang) - var(--calendar-card-event-wash-reach, 8px))',
+        'inset-inline-start: calc(var(--todo-row-overhang) - var(--calendar-card-wash-reach, 8px))',
         'border-start-start-radius: var(--todo-day-wash-start-radius)',
         'border-end-start-radius: var(--todo-day-wash-start-radius)',
       ]);
@@ -497,7 +499,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px)';
     expect(
       todos
-        .filter((d) => d.property === '--calendar-card-event-wash-reach')
+        .filter((d) => d.property === '--calendar-card-wash-reach')
         .flatMap((d) => d.selectors)
         .sort(),
     ).toEqual(
@@ -511,21 +513,21 @@ describe('every hover and press, by family (backlog item 558)', () => {
       ].sort(),
     );
     for (const layout of ['.day-table', '.lane-matrix', '.column-grid']) {
-      expect(of('--calendar-card-event-wash-reach', `.todo-days ${layout}`)).toEqual([
+      expect(of('--calendar-card-wash-reach', `.todo-days ${layout}`)).toEqual([
         `calc(max(8px, ${ring} - 4px))`,
       ]);
-      expect(of('--calendar-card-event-wash-reach', `.todo-days.day-line ${layout}`)).toEqual([
+      expect(of('--calendar-card-wash-reach', `.todo-days.day-line ${layout}`)).toEqual([
         `calc(max(8px, ${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px))`,
       ]);
       expect(of('--todo-day-wash-start-radius', `.todo-days ${layout}`)).toEqual([
-        'calc(min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-event-wash-reach)))',
+        'calc(min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach)))',
       ]);
     }
     // Every other card's reach is 8px, the fallback each rule reading it names, and in a lane what
     // keeps the wash 4px from the line before it, nothing moving (backlog item 870). The to-do
     // sheet's reach, under .todo-days, outranks it.
     const card = declarations(cardStyles.cssText).filter(
-      (d) => d.property === '--calendar-card-event-wash-reach',
+      (d) => d.property === '--calendar-card-wash-reach',
     );
     expect(card.map((d) => [d.selectors, flatCalc(d.value)])).toEqual([
       [
@@ -537,9 +539,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
         'clamp(0px, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px, 8px)',
       ],
     ]);
-    const reads = [
-      ...cardStyles.cssText.matchAll(/var\(--calendar-card-event-wash-reach(,[^)]*)?\)/g),
-    ];
+    const reads = [...cardStyles.cssText.matchAll(/var\(--calendar-card-wash-reach(,[^)]*)?\)/g)];
     expect(reads.length).toBeGreaterThan(3);
     expect(new Set(reads.map((m) => m[1]))).toEqual(new Set([', 8px']));
   });
@@ -553,13 +553,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
         .filter((d) => d.selectors.includes(selector))
         .map((d) => [d.at.join(' '), `${d.property}: ${flatCalc(d.value)}`]);
     const ROUND = [
-      '--calendar-card-event-wash-start-radius: min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-event-wash-reach, 8px))',
-      'border-start-start-radius: var(--calendar-card-event-wash-start-radius)',
-      'border-end-start-radius: var(--calendar-card-event-wash-start-radius)',
+      '--calendar-card-wash-start-radius: min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach, 8px))',
+      'border-start-start-radius: var(--calendar-card-wash-start-radius)',
+      'border-end-start-radius: var(--calendar-card-wash-start-radius)',
       'border-start-end-radius: var(--calendar-card-event-border-radius)',
       'border-end-end-radius: var(--calendar-card-event-border-radius)',
     ];
-    const REACH = 'inset-inline-start: calc(-1 * var(--calendar-card-event-wash-reach, 8px))';
+    const REACH = 'inset-inline-start: calc(-1 * var(--calendar-card-wash-reach, 8px))';
     // The to-do sheet no longer touches an event's wash or its rings: the card draws them for
     // every card, with lists or without.
     expect(
@@ -592,9 +592,12 @@ describe('every hover and press, by family (backlog item 558)', () => {
       ),
     ).toEqual([]);
     expect(of(`${LIST} > .event-button::before`)).toEqual(ROUND.map((d) => ['', d]));
-    expect(of(`${CELL} > .event-button::before`)).toEqual([
+    expect(of(`${CELL} > .event-button::before`)).toEqual([[HAS, 'border-radius: inherit']]);
+    expect(of(`${CELL} > .event-button:hover::before`)).toEqual([
+      [`${HAS} @media (hover: hover)`, 'background-color: transparent'],
+    ]);
+    expect(of(`${CELL} > .event-button:active::before`)).toEqual([
       [HAS, 'background-color: transparent'],
-      [HAS, 'border-radius: inherit'],
     ]);
     const ownWashes = cardRules
       .filter((d) => d.at.length === 0 && d.selectors.includes('.event-interactive'))
@@ -609,7 +612,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'position: absolute'],
       [HAS, 'z-index: -1'],
       [HAS, 'inset-block: 0'],
-      [HAS, 'inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0'],
+      [HAS, 'inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0'],
       // A search ring is drawn on the button's ring layer instead (backlog item 867).
       [HAS, 'outline: none'],
       [HAS, 'animation: none'],
@@ -668,7 +671,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
         ['', 'position: absolute'],
         ['', 'z-index: -1'],
         ['', 'inset-block: 0'],
-        ['', 'inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0'],
+        ['', 'inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0'],
         ['', 'pointer-events: none'],
         ['', 'transition-property: background-color, box-shadow'],
         ['', 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
@@ -711,7 +714,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
     ]);
     // List's date washes stop 2px short of the reach, 10px at the shipped one (backlog item 866).
     expect(of(`${C} .day-table td.date-column:has(.day-add-button)::before`)).toEqual([
-      ['', 'inset-inline-end: calc(var(--calendar-card-event-wash-reach, 8px) + 2px)'],
+      ['', 'inset-inline-end: calc(var(--calendar-card-wash-reach, 8px) + 2px)'],
     ]);
   });
 

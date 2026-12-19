@@ -786,9 +786,7 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
       list && !tinted ? '.todo-days:not(.events-tinted) .lane-matrix' : `.todo-days ${layout}`;
     return of('--calendar-card-lane-start-room', room)
       .replace('var(--calendar-card-todo-lane-start-room)', ring)
-      .replace('var(--calendar-card-event-wash-reach)', () =>
-        of('--calendar-card-event-wash-reach', selector),
-      )
+      .replace('var(--calendar-card-wash-reach)', () => of('--calendar-card-wash-reach', selector))
       .replace('var(--todo-day-lane-away)', () =>
         of('--todo-day-lane-away', `.todo-days ${layout}`),
       );

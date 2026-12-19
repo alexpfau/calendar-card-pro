@@ -4594,9 +4594,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .column-events
       > .todo-cell
       > .todo-row::before {
-      inset-inline-start: calc(
-        var(--todo-row-overhang) - var(--calendar-card-event-wash-reach, 8px)
-      );
+      inset-inline-start: calc(var(--todo-row-overhang) - var(--calendar-card-wash-reach, 8px));
       border-start-start-radius: var(--todo-day-wash-start-radius);
       border-end-start-radius: var(--todo-day-wash-start-radius);
     }
@@ -4611,21 +4609,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-days .day-table,
     .todo-days .lane-matrix,
     .todo-days .column-grid {
-      --calendar-card-event-wash-reach: calc(
+      --calendar-card-wash-reach: calc(
         max(
           8px,
           min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
         )
       );
       --todo-day-wash-start-radius: calc(
-        min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-event-wash-reach))
+        min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach))
       );
     }
 
     .todo-days.day-line .day-table,
     .todo-days.day-line .lane-matrix,
     .todo-days.day-line .column-grid {
-      --calendar-card-event-wash-reach: calc(
+      --calendar-card-wash-reach: calc(
         max(
           8px,
           min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
@@ -5579,7 +5577,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --calendar-card-lane-start-room: calc(
         max(
           4px + var(--calendar-card-todo-lane-start-room),
-          var(--calendar-card-event-wash-reach) + 4px - var(--todo-day-lane-away)
+          var(--calendar-card-wash-reach) + 4px - var(--todo-day-lane-away)
         )
       );
     }
