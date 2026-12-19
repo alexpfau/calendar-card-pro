@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { FROZEN_NOW } from './fixtures';
+import { choose } from './helpers/choice';
 import type { PopoverRequest } from './popover-spy';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
@@ -30,6 +31,7 @@ type Popover = HTMLElement & {
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+const LEO = 'calendar.leo';
 
 const event = (summary: string, hour: number) => ({
   summary,
@@ -47,6 +49,8 @@ const EVENTS: Record<string, object[]> = {
 const PROFILES = [
   { id: 'anna', name: 'Anna', color: '#e91e63', calendars: [ANNA] },
   { id: 'ben', name: 'Ben', color: '#3f51b5', calendars: [BEN] },
+  // Leo's profile draws no avatar.
+  { id: 'leo', name: 'Leo', avatar: 'none', calendars: [LEO] },
 ];
 
 const CARD = {
@@ -71,15 +75,20 @@ afterEach(() => {
 });
 
 const states = Object.fromEntries(
-  [ANNA, BEN].map((id) => [
+  [ANNA, BEN, LEO].map((id) => [
     id,
     { entity_id: id, state: 'off', attributes: { supported_features: 7, friendly_name: id } },
   ]),
 );
 
 /** Mounts a card and opens the popover on the row showing `title`. */
-async function details(config: Record<string, unknown>, title: string): Promise<PopoverParams> {
+async function details(
+  config: Record<string, unknown>,
+  title: string,
+  style = '',
+): Promise<PopoverParams> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.style.cssText = style;
   card.setConfig(config);
   card.hass = {
     states: states as Types.Hass['states'],
@@ -111,11 +120,13 @@ async function details(config: Record<string, unknown>, title: string): Promise<
 const names = (params: PopoverParams | undefined) => params?.people?.map((each) => each.name);
 
 /** Shows the popover as Home Assistant's dialog manager does. */
-async function show(params: PopoverParams): Promise<ShadowRoot> {
-  const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
+async function show(
+  params: PopoverParams,
+  el = document.createElement(EVENT_POPOVER_TAG) as Popover,
+): Promise<ShadowRoot> {
   el.hass = { states: {}, callWS: vi.fn(), localize: () => '' } as unknown as Types.Hass;
   el.showDialog(params);
-  document.body.appendChild(el);
+  if (!el.isConnected) document.body.appendChild(el);
   await el.updateComplete;
   await el.updateComplete;
   return el.shadowRoot!;
@@ -132,6 +143,18 @@ describe('the avatars an event’s popover is handed', () => {
     expect(names(merged)).toEqual(['Anna', 'Ben']);
     // One calendar's own copy opens with its own profile alone.
     expect(names(merged.copy?.(BEN))).toEqual(['Ben']);
+  });
+
+  it('carry their colors out of the card, where its own properties are not defined', async () => {
+    const params = await details(
+      {
+        ...CARD,
+        profiles: [{ ...PROFILES[0], color: 'var(--calendar-card-anna)' }, PROFILES[1]],
+      },
+      'Swim',
+      '--calendar-card-anna: rgb(204, 51, 102)',
+    );
+    expect(params.people?.[0].color).toBe('rgb(204, 51, 102)');
   });
 
   it('are none where its row draws none', async () => {
@@ -194,5 +217,45 @@ describe('the popover’s title', () => {
     expect(root.querySelector('.popover-title-row')).toBeNull();
     expect(root.querySelector('.joined > textarea.title')).not.toBeNull();
     expect(adoptsIdentities(root)).toBe(false);
+  });
+
+  it('follows the calendar it is moved to, as its row there would draw it', async () => {
+    const root = await show(await details(CARD, 'Swim'));
+    const run = () =>
+      root.querySelector('.popover-title-row > :first-child')?.getAttribute('aria-label') ?? null;
+    expect(run()).toBe('Anna');
+    choose(root, '.cell.calendar', BEN);
+    await (root.host as Popover).updateComplete;
+    expect(run()).toBe('Ben');
+    // Leo's calendar draws no avatar, so the title stands alone, and the sheets go.
+    choose(root, '.cell.calendar', LEO);
+    await (root.host as Popover).updateComplete;
+    expect(root.querySelector('.popover-title-row')).toBeNull();
+    expect(adoptsIdentities(root)).toBe(false);
+    choose(root, '.cell.calendar', ANNA);
+    await (root.host as Popover).updateComplete;
+    expect(run()).toBe('Anna');
+  });
+
+  it('gives its sheets back once the same popover shows an event nobody’s avatar leads', async () => {
+    const plain = await details(
+      { entities: [ANNA, BEN], days_to_show: 3, event_tap_action: { action: 'details' } },
+      'Swim',
+    );
+    document.body.replaceChildren();
+    const merged = await details(CARD, 'Zoo trip');
+    const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
+    const root = await show(plain, el);
+    const sheets = root.adoptedStyleSheets.length;
+    await show({ ...merged, dark: true }, el);
+    // The profiles' sheet and the title row's own.
+    expect(root.adoptedStyleSheets).toHaveLength(sheets + 2);
+    expect(adoptsIdentities(root)).toBe(true);
+    expect(el.style.length).toBeGreaterThan(0);
+    await show(plain, el);
+    expect(root.adoptedStyleSheets).toHaveLength(sheets);
+    expect(adoptsIdentities(root)).toBe(false);
+    expect(el.style.length).toBe(0);
+    expect(root.querySelector('.popover-title-row')).toBeNull();
   });
 });

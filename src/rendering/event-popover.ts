@@ -42,6 +42,7 @@ import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { formatNameList } from '../utils/format';
@@ -539,7 +540,7 @@ export class EventPopover extends Shell.PopoverShell {
     // every sheet with the card's answers to the pointer, as the search panel takes it on; an
     // event nobody's avatar leads adopts nothing.
     if (this.shadowRoot) {
-      const people = (this._params?.people?.length ?? 0) > 0;
+      const people = (this._titlePeople?.length ?? 0) > 0;
       syncIdentityStyles(this.shadowRoot, people, people && this._params?.dark === true);
       syncTitlePeopleStyles(this.shadowRoot, people);
     }
@@ -1757,13 +1758,24 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
+   * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
+   * it is moved to another calendar, that calendar's row's (`PopoverCalendar.people`).
+   */
+  private get _titlePeople(): readonly AvatarData[] | undefined {
+    const params = this._params;
+    if (params?.mode !== 'event' || params.todo) return undefined;
+    const calendarId = this._draft?.calendarId ?? params.calendarId;
+    return calendarId === params.calendarId ? params.people : this._calendar(calendarId)?.people;
+  }
+
+  /**
    * The title, after who the event is for where its row draws them (`PopoverParams.people`, A43):
    * the avatar run, stacked where there are several, in a row of its own with the title, which
    * keeps its field. A tentative event's tag stays under them.
    */
   private _renderTitle(): TemplateResult {
     const text = this._displayed('title');
-    const people = this._params?.people;
+    const people = this._titlePeople;
     const who = people?.length ? drawAvatarRun(people, { className: 'row-avatar' }) : undefined;
     if (!this._editable) {
       const tentative =
