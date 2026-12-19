@@ -203,6 +203,11 @@
  * filter menu's ringed faces; the editor's, with All Calendars & Lists restyled; and every editor
  * record adopts one sheet more, the ring on the editor's profile lists. `reconfigured-from-a-list`
  * takes the card's and the profiles' by hand.
+ *
+ * The ring then became one 1px line in the profile's color on every kind (DESIGN A46), with no gap
+ * round a picture and no second edge. That changes three fingerprints and nothing drawn: the
+ * profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` included, the
+ * editor's, without the ring widths its lists set, and the editor's ring sheet's.
  */
 
 import { readFileSync } from 'node:fs';
