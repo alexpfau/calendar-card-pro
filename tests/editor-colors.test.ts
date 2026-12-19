@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { render } from 'lit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
@@ -51,6 +52,7 @@ import { isColorNode } from '../src/rendering/editor/schemas/common';
 import { buildEntitySchema } from '../src/rendering/editor/schemas/entity';
 import editorStyles from '../src/rendering/editor/styles';
 import { universeIndex } from '../src/rendering/editor/universe';
+import { customSwatch } from '../src/rendering/editor/views/color';
 import { WORKSPACES } from '../src/rendering/editor/workspace';
 import * as EntityColors from '../src/utils/entity-colors';
 
@@ -1151,5 +1153,128 @@ describe('a swatch as drawn', () => {
     expect(
       backgrounds.find((each) => each.selectors.includes('.custom-swatch.add .color-dot'))?.value,
     ).toMatch(/^conic-gradient\(.*\) border-box$/);
+  });
+});
+
+describe('the swatch of a color of one’s own, pressed while its picker shows', () => {
+  /**
+   * The browser closes its picker at a press outside it, the swatch included, and the label's
+   * click then opens it again at once. Safari still matches `:open` as the press starts; Chrome
+   * has closed its picker by then, so the swatch also reads what the last frame saw. `:open` is
+   * stubbed, since happy-dom draws no picker.
+   */
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  const mount = (open: () => boolean) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      customSwatch({ name: 'Custom color', checked: false, hex: '#3366cc', onPick() {} }),
+      host,
+    );
+    const label = host.querySelector('label')!;
+    const input = host.querySelector('input')!;
+    input.matches = ((selector: string) => {
+      if (selector === ':open') return open();
+      return Element.prototype.matches.call(input, selector);
+    }) as typeof input.matches;
+    let opened = 0;
+    input.addEventListener('click', () => (opened += 1));
+    const dot = label.querySelector('.color-dot')!;
+    // A press on the wheel: pointerdown on the label, then the click the label hands the input.
+    const press = (lift = true) => {
+      dot.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      if (!lift) return true;
+      return dot.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    };
+    return { label, input, press, opened: () => opened };
+  };
+  afterEach(() => document.body.replaceChildren());
+
+  it('closes a picker that still shows as the press starts, as in Safari', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    showing = true;
+    await frame();
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    showing = false;
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('closes a picker the press closed before it reached the page, as in Chrome', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    swatch.press();
+    showing = true;
+    await frame();
+    await frame();
+    // Chrome closes its picker first, then sends the press.
+    showing = false;
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('opens again at the first press after Escape closed the picker', async () => {
+    let showing = false;
+    const swatch = mount(() => showing);
+    swatch.press();
+    showing = true;
+    await frame();
+    showing = false;
+    await frame();
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('keeps Escape from the editor while the picker shows, and only then', () => {
+    let showing = true;
+    const swatch = mount(() => showing);
+    let reached = 0;
+    swatch.label.parentElement!.addEventListener('keydown', () => (reached += 1));
+    const escape = () =>
+      swatch.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape();
+    expect(reached).toBe(0);
+    showing = false;
+    escape();
+    expect(reached).toBe(1);
+  });
+
+  it('forgets a press that closed the picker and never clicked', () => {
+    let showing = true;
+    const swatch = mount(() => showing);
+    swatch.press(false);
+    showing = false;
+    // A script's click, which no pointer made, goes through too.
+    expect(swatch.label.dispatchEvent(new MouseEvent('click', { cancelable: true }))).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(2);
+  });
+
+  it('reads an open picker from focus where :open is unknown', () => {
+    const swatch = mount(() => {
+      throw new SyntaxError("':open' is not a valid selector");
+    });
+    expect(swatch.press()).toBe(true);
+    expect(swatch.opened()).toBe(1);
+    swatch.input.focus();
+    expect(swatch.press()).toBe(false);
+    expect(swatch.opened()).toBe(1);
+    // Closed by a key that leaves it focused: the next press opens it.
+    swatch.press();
+    swatch.input.click();
+    swatch.input.focus();
+    swatch.input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(swatch.press()).toBe(true);
   });
 });
