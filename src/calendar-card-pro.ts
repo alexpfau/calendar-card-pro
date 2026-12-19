@@ -1616,6 +1616,16 @@ class CalendarCardPro extends LitElement {
       ? (id: string) =>
           this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
       : undefined;
+    // Who it is for, as its row draws them in the view on screen (A43); a copy's, its own alone.
+    // Asked only of an event whose calendar draws its profile's avatar, so a card that draws none,
+    // an upgraded one among them, reads nothing more of Home Assistant.
+    const drawsAvatar = [
+      event._matchedConfig,
+      ...(event._mergedFrom ?? []).map((each) => each.config),
+    ].some((each) => each?._ownerId !== undefined && each.show_avatar !== false);
+    const people = drawsAvatar
+      ? Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass)
+      : undefined;
     return {
       mode: 'event',
       calendarId,
@@ -1625,6 +1635,7 @@ class CalendarCardPro extends LitElement {
       color: calendar.color,
       calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
       ...(merged && { merged, copy }),
+      ...(people && { people }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
