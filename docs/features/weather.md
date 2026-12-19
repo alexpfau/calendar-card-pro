@@ -70,9 +70,9 @@ those for each position under `date` or `event`:
 
 ## 🗺️ Weather Per Layout
 
-Each layout reads only its own `weather:`, so one card can show the forecast beside events in a
-list and on the days of a grid, and leave a month without it. A layout without one shows no
-weather, though the card names an entity:
+Each layout reads only its own `weather:`. This card shows the forecast beside events in List
+and Month, on day headings in Grid, and nowhere in Columns. Columns has no `weather:` block,
+even though the card names a weather entity:
 
 ```yaml
 type: custom:calendar-card-pro

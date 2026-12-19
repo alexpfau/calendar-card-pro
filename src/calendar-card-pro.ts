@@ -3790,12 +3790,39 @@ class CalendarCardPro extends LitElement {
     const entities = this.config?.entities;
     if (!Profiles.hasOwnedEntries(entities)) return;
     for (const unit of Profiles.filterUnits(entities)) {
-      const gone = unit.entries.every((entry) =>
-        Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
+      const visible = new Set(
+        unit.entries
+          .filter(
+            (entry) =>
+              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
+          )
+          .map((entry) =>
+            typeof entry === 'string' ? entry : (entry as Types.EntityConfig | null)?.entity,
+          ),
       );
-      if (gone) ids.add(unit.key);
+      if (visible.size === 0) ids.add(unit.key);
       else ids.delete(unit.key);
+      if (unit.profile !== undefined && unit.entityIds.length > 1) {
+        for (const entity of unit.entityIds) {
+          if (!visible.has(entity)) ids.add(Profiles.sourceKey(unit.key, entity));
+        }
+      }
     }
+  }
+
+  /**
+   * Individual filter keys that are not hidden by visibility conditions.
+   *
+   * @param ids - Profile, calendar, list or source keys
+   * @param split - Individual sources for each split profile
+   * @returns The visible keys
+   */
+  private _visibleFilterKeys(
+    ids: Iterable<string>,
+    split: ReadonlyMap<string, readonly string[]>,
+  ): string[] {
+    const gone = this._goneIds;
+    return [...ids].flatMap((id) => (split.get(id) ?? [id]).filter((key) => !gone.has(key)));
   }
 
   /**
@@ -4269,8 +4296,9 @@ class CalendarCardPro extends LitElement {
   private get _legendHidesAShownCalendar(): boolean {
     const hidden = this._activeHiddenCalendars;
     if (hidden.size === 0) return false;
-    const gone = this._goneIds;
-    return gone.size === 0 || [...hidden].some((id) => !gone.has(Profiles.unitOfKey(id)));
+    return (
+      this._goneIds.size === 0 || this._visibleFilterKeys(hidden, this._splitSources).length > 0
+    );
   }
 
   /**
@@ -4281,13 +4309,12 @@ class CalendarCardPro extends LitElement {
    */
   private get _legendDiffersFromStart(): boolean {
     const hidden = this._activeHiddenCalendars;
-    const start = this._isBeingEdited
-      ? []
-      : [...this._startHiddenCalendars(), ...this._startHiddenLists()];
-    const gone = this._goneIds;
-    return (
-      [...hidden].some((id) => !gone.has(Profiles.unitOfKey(id)) && !start.includes(id)) ||
-      start.some((id) => !gone.has(id) && !hidden.has(id))
+    const start = new Set(
+      this._isBeingEdited ? [] : [...this._startHiddenCalendars(), ...this._startHiddenLists()],
+    );
+    if (sameCalendars(hidden, [...start])) return false;
+    return this._visibleFilterKeys(new Set([...hidden, ...start]), this._splitSources).some(
+      (key) => Profiles.keyHidden(hidden, key) !== Profiles.keyHidden(start, key),
     );
   }
 
@@ -16544,12 +16571,13 @@ class CalendarCardPro extends LitElement {
    * @param shown - True to show every calendar, false to hide every one
    */
   private _setAllCalendars(shown: boolean): void {
-    const listed = this._legendCalendarIds();
-    // A calendar the legend does not list now, its conditions hiding it, keeps what it was set to.
-    const kept = [...this._hiddenCalendars].filter(
-      (id) => !listed.includes(Profiles.unitOfKey(id)),
+    const split = this._splitSources;
+    const next = Profiles.withKeysShown(
+      this._hiddenCalendars,
+      this._visibleFilterKeys(this._legendCalendarIds(), split),
+      shown,
+      split,
     );
-    const next = new Set(shown ? kept : [...kept, ...listed]);
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
   }
 
