@@ -497,16 +497,24 @@ describe('every hover and press, by family (backlog item 558)', () => {
         .map((d) => flatCalc(d.value));
     const ring =
       'min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px)';
-    // What the largest ring reaches past the edge and 1px more, and the reach: that, at least 8px.
+    // What the largest ring reaches past the edge and 1px more: its half less how far past the
+    // edge its center stands, 5px, or half the bar with the day line, and 1px. The reach: that, at
+    // least 8px.
     expect(
       todos
-        .filter((d) => d.property === '--todo-day-ring-need')
+        .filter((d) => d.property === '--todo-day-ring-offset')
         .flatMap((d) => d.selectors)
         .sort(),
     ).toEqual(['.todo-days', '.todo-days.day-line']);
-    expect(of('--todo-day-ring-need', '.todo-days')).toEqual([`calc(${ring} - 4px)`]);
-    expect(of('--todo-day-ring-need', '.todo-days.day-line')).toEqual([
-      `calc(${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px)`,
+    expect(of('--todo-day-ring-offset', '.todo-days')).toEqual(['4px']);
+    expect(of('--todo-day-ring-offset', '.todo-days.day-line')).toEqual([
+      'calc(var(--calendar-card-line-width-vertical) / 2 - 1px)',
+    ]);
+    expect(
+      todos.filter((d) => d.property === '--todo-day-ring-need').flatMap((d) => d.selectors),
+    ).toEqual(['.todo-days']);
+    expect(of('--todo-day-ring-need', '.todo-days')).toEqual([
+      `calc(${ring} - var(--todo-day-ring-offset))`,
     ]);
     expect(
       todos.filter((d) => d.property === '--todo-day-ring-reach').flatMap((d) => d.selectors),
@@ -546,41 +554,52 @@ describe('every hover and press, by family (backlog item 558)', () => {
       if (at !== '.todo-days') expect(of('--calendar-card-wash-reach', at)).toEqual([BOUNDED]);
       expect(of('--todo-day-wash-start-radius', at)).toEqual([RADIUS]);
     }
-    // With lanes, the room a ring's own room keeps from the line, less 4px; without, half of what
-    // the gutter leaves beside the rule drawn before the day, less 4px.
+    // With lanes, the room a ring's own room keeps from the line, less 4px; without, the card
+    // writes it on each day (column-dom).
+    expect(
+      todos.filter((d) => d.property === '--todo-day-rule-room').flatMap((d) => d.selectors),
+    ).toEqual(['.todo-days .column-grid.with-lanes']);
     expect(of('--todo-day-rule-room', '.todo-days .column-grid.with-lanes')).toEqual([
       'calc(max((var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2, 8px - (var(--todo-day-rule-width, 1px) - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)',
     ]);
-    expect(
-      of('--todo-day-rule-room', '.todo-days .column-grid:not(.with-lanes) > .day-column'),
-    ).toEqual(['calc((var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px)']);
-    // A to-do's wash holds its ring: as far as the ring needs, up to the rule, where the ring
-    // clears the rule; from the edge, ringed on its details button as on base, where it does not.
+    // A Columns to-do's wash holds its ring: as far as the ring needs, up to the rule, where the
+    // ring clears the rule; as on base, ringed on its details button, where it does not. A
+    // read-only ring is 16px, and lanes start their base wash where base does.
+    const ROW = '.todo-days .column-events > .todo-cell > .todo-row';
     const SPACE = 'var(--todo-day-todo-space)';
-    const REACH = `max(var(--calendar-card-wash-reach), min(var(--todo-day-ring-need), ${SPACE}))`;
-    for (const at of [
-      '.todo-days .column-grid',
-      '.todo-days .column-grid:not(.with-lanes) > .day-column',
-    ]) {
-      expect(of('--todo-day-todo-space', at)).toEqual([
+    const ROOM = 'var(--todo-day-todo-room)';
+    const REACH = `max(var(--calendar-card-wash-reach), min(var(--todo-day-todo-need), ${SPACE}))`;
+    const BASE = 'var(--todo-day-todo-base-reach)';
+    expect(
+      todos.filter((d) => d.selectors.includes(ROW)).map((d) => [d.property, flatCalc(d.value)]),
+    ).toEqual([
+      ['--todo-day-todo-need', 'var(--todo-day-ring-need)'],
+      ['--todo-day-todo-base-reach', '0px'],
+      [
+        '--todo-day-todo-space',
         'calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px)',
-      ]);
-      expect(of('--todo-day-todo-room', at)).toEqual([
-        `calc(${SPACE} - var(--todo-day-ring-need) + 1px)`,
-      ]);
-      expect(of('--todo-day-todo-reach', at)).toEqual([
-        `clamp(0px, var(--todo-day-todo-room) * 1000 + ${REACH}, ${REACH})`,
-      ]);
-      expect(of('--todo-day-todo-start-radius', at)).toEqual([
+      ],
+      ['--todo-day-todo-room', `calc(${SPACE} - var(--todo-day-todo-need) + 1px)`],
+      [
+        '--todo-day-todo-reach',
+        `calc(clamp(0px, ${ROOM} * 1000 + ${REACH}, ${REACH}) + clamp(0px, ${BASE} - (${ROOM} + 0.001px) * 100000, ${BASE}))`,
+      ],
+      [
+        '--todo-day-todo-start-radius',
         'calc(min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach)))',
-      ]);
-      expect(of('--todo-day-row-ring-width', at)).toEqual([
-        'clamp(0px, var(--todo-day-todo-room) * 1000 + 2px, 2px)',
-      ]);
-      expect(of('--todo-day-body-ring-width', at)).toEqual([
-        'clamp(0px, var(--todo-day-todo-room) * -1000, 2px)',
-      ]);
-    }
+      ],
+      ['--todo-day-row-ring-width', `clamp(0px, ${ROOM} * 1000 + 2px, 2px)`],
+      ['--todo-day-body-ring-width', `clamp(0px, ${ROOM} * -1000, 2px)`],
+    ]);
+    expect(of('--todo-day-todo-need', `${ROW}.todo-read-only`)).toEqual([
+      'calc(8px - var(--todo-day-ring-offset))',
+    ]);
+    expect(
+      of(
+        '--todo-day-todo-base-reach',
+        '.todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row',
+      ),
+    ).toEqual(['calc(max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space))))']);
     // Every other card's reach is 8px, the fallback each rule reading it names, and in a lane what
     // keeps the wash 4px from the line before it, nothing moving (backlog item 870). The to-do
     // sheet's reach, under .todo-days, outranks it.
@@ -594,7 +613,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       ],
       [
         [':where(.column-grid:not(.with-lanes) > .day-column)'],
-        'clamp(0px, (var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px, 8px)',
+        'clamp(0px, var(--todo-day-rule-room), 8px)',
       ],
       [
         [':where(.column-grid.with-lanes)'],

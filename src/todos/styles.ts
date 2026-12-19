@@ -4612,8 +4612,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        and a List date's wash read, is 8px, and less in a lane where the line is near; here a lane
        starts later instead, so the ring's reach holds in every List lane. */
     .todo-days {
+      --todo-day-ring-offset: 4px;
       --todo-day-ring-need: calc(
-        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
+        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
+            --todo-day-ring-offset
+          )
       );
       --todo-day-ring-reach: calc(max(8px, var(--todo-day-ring-need)));
       --calendar-card-wash-reach: var(--todo-day-ring-reach);
@@ -4623,12 +4626,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-days.day-line {
-      --todo-day-ring-need: calc(
-        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
-            --calendar-card-line-width-vertical
-          ) /
-          2 + 1px
-      );
+      --todo-day-ring-offset: calc(var(--calendar-card-line-width-vertical) / 2 - 1px);
     }
 
     .todo-days .lane-matrix {
@@ -4637,10 +4635,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* Columns keep the wash 4px from the line before a day where one is drawn: with lanes, the line
        a lane's padding keeps its events from, as a ring's room counts it; without, the rule drawn
-       before the day, in the middle of the gutter, so a day with none before it keeps the whole
-       reach (the card writes both where to-dos stand on the days). Where that leaves less than the
-       reach the wash reaches less, to nothing at all, and its start corners round no further than
-       it reaches, so a bar stays inside them. Columns' fit is not touched. */
+       before the day, in the middle of the gutter, whose room the card writes on the day, so a day
+       with none before it keeps the whole reach. Where that leaves less than the reach the wash
+       reaches less, to nothing at all, and its start corners round no further than it reaches, so
+       a bar stays inside them. Columns' fit is not touched. */
     .todo-days .column-grid.with-lanes {
       --todo-day-rule-room: calc(
         max(
@@ -4648,12 +4646,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
             8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
           ) +
           var(--calendar-card-lane-start-room, 0px) - 4px
-      );
-    }
-
-    .todo-days .column-grid:not(.with-lanes) > .day-column {
-      --todo-day-rule-room: calc(
-        (var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px
       );
     }
 
@@ -4668,30 +4660,53 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-day-wash-start-radius: calc(
         min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach))
       );
-      /* A to-do's wash holds its ring whole: it reaches as far as the ring needs where that is
-         further, up to the rule before the day but never across it. Where the ring itself meets
-         the rule, the to-do is washed and ringed as on a tinted card, from the edge and on its
-         details button (backlog item 864). The clamp switches between the two, with a band of a
-         thousandth of a pixel between them. */
+    }
+
+    /* A Columns to-do's wash holds its ring whole: it reaches as far as the ring needs where that
+       is further, up to the rule before the day but never across it. Where the ring itself meets
+       the rule, the to-do is washed and ringed as on a tinted card, from where that starts its wash
+       but never across the rule, and on its details button (backlog item 864). Each clamp switches between the two, with a
+       band of about a thousandth of a pixel between them. A read-only to-do's ring is 16px at any
+       event font. */
+    .todo-days .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-need: var(--todo-day-ring-need);
+      --todo-day-todo-base-reach: 0px;
       --todo-day-todo-space: calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px);
-      --todo-day-todo-room: calc(var(--todo-day-todo-space) - var(--todo-day-ring-need) + 1px);
-      --todo-day-todo-reach: clamp(
-        0px,
-        var(--todo-day-todo-room) * 1000 +
-          max(
-            var(--calendar-card-wash-reach),
-            min(var(--todo-day-ring-need), var(--todo-day-todo-space))
-          ),
-        max(
-          var(--calendar-card-wash-reach),
-          min(var(--todo-day-ring-need), var(--todo-day-todo-space))
-        )
+      --todo-day-todo-room: calc(var(--todo-day-todo-space) - var(--todo-day-todo-need) + 1px);
+      --todo-day-todo-reach: calc(
+        clamp(
+            0px,
+            var(--todo-day-todo-room) * 1000 +
+              max(
+                var(--calendar-card-wash-reach),
+                min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+              ),
+            max(
+              var(--calendar-card-wash-reach),
+              min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+            )
+          ) +
+          clamp(
+            0px,
+            var(--todo-day-todo-base-reach) - (var(--todo-day-todo-room) + 0.001px) * 100000,
+            var(--todo-day-todo-base-reach)
+          )
       );
       --todo-day-todo-start-radius: calc(
         min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach))
       );
       --todo-day-row-ring-width: clamp(0px, var(--todo-day-todo-room) * 1000 + 2px, 2px);
       --todo-day-body-ring-width: clamp(0px, var(--todo-day-todo-room) * -1000, 2px);
+    }
+
+    .todo-days .column-events > .todo-cell > .todo-row.todo-read-only {
+      --todo-day-todo-need: calc(8px - var(--todo-day-ring-offset));
+    }
+
+    .todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-base-reach: calc(
+        max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space)))
+      );
     }
 
     /* A finished event's text dims as before, part by part rather than as a whole: where the day

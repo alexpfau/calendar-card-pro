@@ -6674,15 +6674,12 @@ export const cardStyles = css`
     );
   }
 
-  /* Without lanes, a day after a drawn rule carries the rule's width and the gutter it stands in
-     the middle of, and its washes keep 4px from it, to nothing where the gutter leaves no room; a
-     day with none before it keeps the whole reach. */
+  /* Without lanes, a day after a drawn rule carries the room its washes have before it, 4px short
+     of the rule, which stands in the middle of the gutter (column.ts); its washes reach no
+     further, to nothing where the gutter leaves no room. A day with none before it keeps the whole
+     reach. */
   :where(.column-grid:not(.with-lanes) > .day-column) {
-    --calendar-card-wash-reach: clamp(
-      0px,
-      (var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px,
-      8px
-    );
+    --calendar-card-wash-reach: clamp(0px, var(--todo-day-rule-room), 8px);
   }
 
   :where(.column-grid.with-lanes) {

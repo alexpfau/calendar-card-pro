@@ -47,6 +47,30 @@ function columnRuleWidth(config: Types.Config): string {
 }
 
 /**
+ * The room a day's washes on a card with to-dos have before the line ahead of them, where a gutter
+ * or a line is given as a percentage (backlog item 864). The stylesheet reads it against a different
+ * box than the grid does, so it cannot place it against the line, and the day keeps no room: its
+ * events wash from their edge and its to-dos as on a tinted card, never across the line.
+ */
+const NO_RULE_ROOM = '-100px';
+
+/** Whether a length is a percentage, or holds one. */
+const holdsPercentage = (length: string): boolean => length.includes('%');
+
+/**
+ * The room before the rule a day without lanes follows, as its washes keep 4px from it.
+ *
+ * @param gap - The gutter the rule stands in the middle of
+ * @param width - The rule's width
+ * @returns The room, or {@link NO_RULE_ROOM}
+ */
+function ruleRoom(gap: string, width: string): string {
+  return holdsPercentage(gap) || holdsPercentage(width)
+    ? NO_RULE_ROOM
+    : `calc((${gap} - ${width}) / 2 - 4px)`;
+}
+
+/**
  * Render one vertical rule, centered in the gutter to the inline-start of a column.
  *
  * The separator overlays the column's grid cell and is pulled into the gutter, so
@@ -305,8 +329,8 @@ function renderColumnLaneCells(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
- * @param ruleWidth - The width of the rule drawn before this day, written with the gutter it stands
- *   in where its washes keep clear of it, or undefined
+ * @param ruleWidth - The width of the rule drawn before this day, whose room its washes keep to, or
+ *   undefined
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -358,8 +382,10 @@ function renderDayColumn(
         gridColumn: String(columnIndex + 1),
         gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
         ...(ruleWidth !== undefined && {
-          '--todo-day-column-gap': ViewConfig.sanitizeGutter(config.day_spacing),
-          '--todo-day-rule-width': ruleWidth,
+          '--todo-day-rule-room': ruleRoom(
+            ViewConfig.sanitizeGutter(config.day_spacing),
+            ruleWidth,
+          ),
         }),
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
@@ -578,6 +604,10 @@ export function renderColumnGroupedEvents(
               // a ring clear of (`ViewConfig.columnRuleWidths`).
               ...(config._todoDays && {
                 '--todo-day-rule-width': columnRuleWidth(config),
+                // The stylesheet reckons the room before a lane's line from these, but no percentage.
+                ...([gutter, ...ViewConfig.columnRuleWidths(config)].some(holdsPercentage) && {
+                  '--todo-day-rule-room': NO_RULE_ROOM,
+                }),
               }),
             }
           : {}),
