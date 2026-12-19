@@ -787,7 +787,9 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
     return of('--calendar-card-lane-start-room', room)
       .replace('var(--calendar-card-todo-lane-start-room)', ring)
       .replace('var(--todo-day-wash-reach)', () =>
-        of('--todo-day-ring-reach', `.todo-days${dayLine ? '.day-line' : ''}`),
+        of('--todo-day-ring-reach', '.todo-days').replace('var(--todo-day-ring-need)', () =>
+          of('--todo-day-ring-need', `.todo-days${dayLine ? '.day-line' : ''}`),
+        ),
       )
       .replace('var(--todo-day-lane-away)', () =>
         of('--todo-day-lane-away', `.todo-days ${layout}`),

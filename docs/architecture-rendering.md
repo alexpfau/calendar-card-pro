@@ -421,7 +421,8 @@ the card's whole body.
   rings start there too, the wash on a layer of its own rather than its hit area (the cell's in
   List, its content's in Columns), so the date beside it keeps its presses. In Columns the reach
   stops 4 px short of the line before a day (the lane rule, or without lanes the day separator drawn
-  before it), down to none, so Columns' fit is unchanged. A tinted card keeps the
+  before it), down to none, so Columns' fit is unchanged. A to-do's wash still reaches as far as its
+  ring needs, up to the line, and where the ring meets the line it is washed and ringed as on base. A tinted card keeps the
   washes it had. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one

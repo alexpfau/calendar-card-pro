@@ -3723,9 +3723,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .column-events
       > .todo-cell
       > .todo-row::before {
-      inset-inline-start: calc(var(--todo-row-overhang) - var(--todo-day-wash-reach, 8px));
-      border-start-start-radius: var(--todo-day-wash-start-radius);
-      border-end-start-radius: var(--todo-day-wash-start-radius);
+      inset-inline-start: calc(
+        var(--todo-row-overhang) - var(--todo-day-todo-reach, var(--todo-day-wash-reach, 8px))
+      );
+      border-start-start-radius: var(
+        --todo-day-todo-start-radius,
+        var(--todo-day-wash-start-radius)
+      );
+      border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius));
     }
 
     /* The reach: 8px, or what the largest ring reaches past the edge and 1px more, where a large
@@ -3734,12 +3739,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        the bar's axis with it, and never starts before its row, 13px before its center at most.
        The start corners round in the event radius up to it. */
     .todo-days {
-      --todo-day-ring-reach: calc(
-        max(
-          8px,
-          min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
-        )
+      --todo-day-ring-need: calc(
+        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - 4px
       );
+      --todo-day-ring-reach: calc(max(8px, var(--todo-day-ring-need)));
       --todo-day-wash-reach: var(--todo-day-ring-reach);
       --todo-day-wash-start-radius: calc(
         min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach))
@@ -3747,14 +3750,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line {
-      --todo-day-ring-reach: calc(
-        max(
-          8px,
-          min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
-              --calendar-card-line-width-vertical
-            ) /
-            2 + 1px
-        )
+      --todo-day-ring-need: calc(
+        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
+            --calendar-card-line-width-vertical
+          ) /
+          2 + 1px
       );
     }
 
@@ -3791,6 +3791,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-day-wash-start-radius: calc(
         min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach))
       );
+      /* A to-do's wash holds its ring whole: it reaches as far as the ring needs where that is
+         further, up to the rule before the day but never across it. Where the ring itself meets
+         the rule, the to-do is washed and ringed as on a tinted card, from the edge and on its
+         details button (backlog item 864). The clamp switches between the two, with a band of a
+         thousandth of a pixel between them. */
+      --todo-day-todo-space: calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px);
+      --todo-day-todo-room: calc(var(--todo-day-todo-space) - var(--todo-day-ring-need) + 1px);
+      --todo-day-todo-reach: clamp(
+        0px,
+        var(--todo-day-todo-room) * 1000 +
+          max(
+            var(--todo-day-wash-reach),
+            min(var(--todo-day-ring-need), var(--todo-day-todo-space))
+          ),
+        max(var(--todo-day-wash-reach), min(var(--todo-day-ring-need), var(--todo-day-todo-space)))
+      );
+      --todo-day-todo-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach))
+      );
+      --todo-day-row-ring-width: clamp(0px, var(--todo-day-todo-room) * 1000 + 2px, 2px);
+      --todo-day-body-ring-width: clamp(0px, var(--todo-day-todo-room) * -1000, 2px);
     }
 
     /* Every corner of an untinted event's wash and of its rings is round, as a to-do's are,
@@ -4039,7 +4060,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         > .todo-cell
         > .todo-row
         > .todo-body:focus-visible {
-        outline: none;
+        outline-width: var(--todo-day-body-ring-width, 0px);
       }
 
       .todo-days:not(.todo-days-tinted)
@@ -4051,6 +4072,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         > .todo-cell
         > .todo-row:has(> .todo-body:focus-visible)::before {
         outline: 2px solid var(--calendar-card-focus-ring-color);
+        outline-width: var(--todo-day-row-ring-width, 2px);
         outline-offset: -2px;
       }
     }
@@ -4066,7 +4088,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* On an untinted card whose days hold to-dos, an event's wash reaches past the first day's
        start too, whether or not this page holds a to-do: the body opens by the reach there, or by
        what a to-do takes where that is more (backlog item 864). */
-    .calendar-card-pro.todo-days:not(.todo-days-tinted).column-view .content-container,
+    .calendar-card-pro.todo-days:not(.todo-days-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(8px, var(--todo-day-ring-reach)));
+    }
+
+    /* Apart, as a browser without :has() drops a rule whose list names it. */
     .calendar-card-pro.todo-days:not(.todo-days-tinted).column-view
       .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
@@ -4922,7 +4949,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* Where an untinted event's wash reaches further, the body opens by its reach (backlog item
        864). */
-    .calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view .content-container,
+    .calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(12px, var(--todo-day-ring-reach)));
+    }
+
     .calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view
       .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
