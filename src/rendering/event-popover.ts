@@ -28,9 +28,11 @@ import {
 import { PropertyValues, TemplateResult, css, html, nothing, svg } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
+import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
-import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
+import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { fieldStep } from '../config/minute-step';
@@ -40,6 +42,7 @@ import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { formatNameList } from '../utils/format';
@@ -55,6 +58,50 @@ import { connectionLost } from '../utils/websocket-errors';
 export const EVENT_POPOVER_TAG = 'calendar-card-pro-dev-event-popover';
 
 export { BEAK_EDGE } from './popover-shell';
+
+/**
+ * The title's row of avatars (A43): a sheet of its own, adopted beside the profiles' only while the
+ * title draws one (`syncTitlePeopleStyles`), so an event nobody's avatar leads adopts exactly the
+ * sheets it always did.
+ */
+const titlePeopleStyles = css`
+  /* Who the event is for, before its title as its row draws them (A43): one avatar or the stack,
+     24px and centered on the title's first line, its 21px at the panel's 1.35. The title keeps its
+     field beside them, and the row takes the field's focus ring, so the ring holds the avatars too. */
+  .popover-title-row {
+    display: flex;
+    align-items: flex-start;
+    border-radius: 11px;
+  }
+
+  .popover-title-row > .ccp-avatar.row-avatar,
+  .popover-title-row > .ccp-avatar-stack {
+    --ccp-avatar-size: 24px;
+    flex: none;
+    margin-block: calc(12px + (21px * 1.35 - 24px) / 2) 0;
+    margin-inline: 14px 0;
+  }
+
+  .popover-title-row > .cell.title {
+    flex: 1 1 0;
+    width: auto;
+    padding-inline-start: 8px;
+    background: transparent;
+  }
+
+  .popover-title-row.editable {
+    cursor: text;
+  }
+
+  .popover-title-row:focus-within {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -1px;
+  }
+
+  .popover-title-row > textarea.title:focus-visible {
+    outline: none;
+  }
+`;
 
 /** The popover's width beside a press. */
 const POPOVER_WIDTH = 340;
@@ -489,6 +536,14 @@ export class EventPopover extends Shell.PopoverShell {
   //---------------------------------------------------------------------------
 
   protected updated(changed: PropertyValues): void {
+    // The profiles' stylesheet while the title draws who the event is for, before the shell draws
+    // every sheet with the card's answers to the pointer, as the search panel takes it on; an
+    // event nobody's avatar leads adopts nothing.
+    if (this.shadowRoot) {
+      const people = (this._titlePeople?.length ?? 0) > 0;
+      syncIdentityStyles(this.shadowRoot, people, people && this._params?.dark === true);
+      syncTitlePeopleStyles(this.shadowRoot, people);
+    }
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
     // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
@@ -1702,16 +1757,63 @@ export class EventPopover extends Shell.PopoverShell {
       ${this._renderTime()} ${this._renderCalendar()} ${this._renderLocation()}`;
   }
 
+  /**
+   * Who the event is for, as the title draws them: its row's (`PopoverParams.people`), or once
+   * it is moved to another calendar, that calendar's row's (`PopoverCalendar.people`).
+   */
+  private get _titlePeople(): readonly AvatarData[] | undefined {
+    const params = this._params;
+    if (params?.mode !== 'event' || params.todo) return undefined;
+    const calendarId = this._draft?.calendarId ?? params.calendarId;
+    return calendarId === params.calendarId ? params.people : this._calendar(calendarId)?.people;
+  }
+
+  /**
+   * The title, after who the event is for where its row draws them (`PopoverParams.people`, A43):
+   * the avatar run, stacked where there are several, in a row of its own with the title, which
+   * keeps its field. A tentative event's tag stays under them.
+   */
   private _renderTitle(): TemplateResult {
     const text = this._displayed('title');
+    const people = this._titlePeople;
+    const who = people?.length ? drawAvatarRun(people, { className: 'row-avatar' }) : undefined;
     if (!this._editable) {
+      const tentative =
+        this._params?.entry?.status === 'tentative'
+          ? html`<span class="badge">${this._t('tentative')}</span>`
+          : nothing;
+      if (who) {
+        return html`<div class="popover-title-row">
+            ${who}
+            <div class="cell title">${this._lock('title')}${text}</div>
+          </div>
+          ${tentative}`;
+      }
       return html`<div class="cell title">${this._lock('title')}${text}</div>
-        ${
-          this._params?.entry?.status === 'tentative'
-            ? html`<span class="badge">${this._t('tentative')}</span>`
-            : nothing
-        }`;
+        ${tentative}`;
     }
+    const field = this._renderTitleField(text);
+    // A press beside the field, on the avatars, goes into it, as it did on the field's own padding.
+    return who
+      ? html`<div class="popover-title-row editable" @click=${this._onTitleRowClick}>
+          ${who}${field}
+        </div>`
+      : field;
+  }
+
+  /** Takes a press beside the editable title, on its avatars, into its field. */
+  private readonly _onTitleRowClick = (ev: MouseEvent): void => {
+    const field = this.renderRoot.querySelector<HTMLElement>('textarea.title');
+    if (field && ev.target !== field) this._focusOnPurpose(field);
+  };
+
+  /**
+   * The editable title's field.
+   *
+   * @param text - The title it shows
+   * @returns The field
+   */
+  private _renderTitleField(text: string): TemplateResult {
     // A field of several lines, so a long title wraps and the field grows with it rather than
     // hiding its end, as a to-do's title does; it still holds one line of words (`oneLine`).
     return html`<textarea
@@ -3080,4 +3182,36 @@ export class EventPopover extends Shell.PopoverShell {
 
 if (!customElements.get(EVENT_POPOVER_TAG)) {
   customElements.define(EVENT_POPOVER_TAG, EventPopover);
+}
+
+/**
+ * Adds the title's row of avatars' stylesheet to the popover's root while it draws one, after the
+ * profiles' sheet, and takes it off again once it does not; as a `<style>` element where
+ * constructable style sheets are missing. The root may hold the pointer answers' copy of it
+ * (`pointer-feedback.ts`), which counts as it.
+ *
+ * @param root - The popover's shadow root
+ * @param wanted - Whether its title draws avatars
+ */
+function syncTitlePeopleStyles(root: ShadowRoot, wanted: boolean): void {
+  const sheet = titlePeopleStyles.styleSheet;
+  if (sheet) {
+    const held = root.adoptedStyleSheets.some((each) => originalOf(each) === sheet);
+    if (wanted && !held) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    if (!wanted && held) {
+      root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+        (each) => originalOf(each) !== sheet,
+      );
+    }
+    return;
+  }
+  const style = root.querySelector('style[data-title-people]');
+  if (wanted && !style) {
+    const added = document.createElement('style');
+    added.textContent = titlePeopleStyles.cssText;
+    added.dataset.titlePeople = '';
+    root.appendChild(added);
+  } else if (!wanted) {
+    style?.remove();
+  }
 }
