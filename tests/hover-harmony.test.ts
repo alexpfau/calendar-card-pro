@@ -199,9 +199,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after | wash',
       'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:active)::after | wash',
       'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover | clear',
-      'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover > .event-content::before | wash',
+      'card | .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive:hover::before | wash',
+      'card | .calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive:hover > .event-content::before | wash',
       'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:active | clear',
-      'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:active > .event-content::before | wash',
+      'card | .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive:active::before | wash',
+      'card | .calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive:active > .event-content::before | wash',
       'card | .date-column:has(.day-add-button):hover | wash',
       'card | .column-day-header.day-add-button:hover | wash',
       // While the lanes scroll, the strip clears its ground under the date and lays it, its line
@@ -642,33 +644,52 @@ describe('every hover and press, by family (backlog item 558)', () => {
       [HAS, 'animation-name: ccp-search-ring-to-focus'],
     ]);
     // Columns: the event is its own hit area and keeps its corners; its inset shadow stays clear,
-    // and a layer of its content paints its own washes, which it declares and its content inherits.
+    // and a layer of its own paints its washes, outside its content, which a past event dims
+    // (past_event_opacity). Where the day line draws on that layer, its content's does.
     const EVENT = `${C} .column-events > .event-interactive`;
+    const OWN = `.calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive`;
+    const LINED = `.calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive`;
     expect(of(EVENT)).toEqual([['', 'isolation: isolate']]);
     expect(of(`${EVENT}:hover`)).toEqual([
       ['@media (hover: hover)', 'box-shadow: inset 0 0 0 100vmax transparent'],
     ]);
     expect(of(`${EVENT}:active`)).toEqual([['', 'box-shadow: inset 0 0 0 100vmax transparent']]);
-    expect(of(`${EVENT} > .event-content::before`)).toEqual([
-      ...ROUND.map((d) => ['', d]),
-      ['', "content: ''"],
-      ['', 'position: absolute'],
-      ['', 'z-index: -1'],
-      ['', 'inset-block: 0'],
-      ['', 'inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0'],
-      ['', 'pointer-events: none'],
-      ['', 'transition-property: background-color, box-shadow'],
-      ['', 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
-      ['', 'transition-timing-function: linear'],
-    ]);
-    expect(of(`${EVENT}:hover > .event-content::before`)).toEqual([
-      ['@media (hover: hover)', `background-color: ${HOVER_WASH}`],
-      ['@media (hover: hover)', 'transition-duration: var(--calendar-card-motion-in, 15ms)'],
-    ]);
-    expect(of(`${EVENT}:active > .event-content::before`)).toEqual([
-      ['', `background-color: ${PRESS_WASH}`],
-      ['', 'transition-duration: var(--calendar-card-motion-press, 15ms)'],
-    ]);
+    for (const [layer, hovered, pressed] of [
+      [`${OWN}::before`, `${OWN}:hover::before`, `${OWN}:active::before`],
+      [
+        `${LINED} > .event-content::before`,
+        `${LINED}:hover > .event-content::before`,
+        `${LINED}:active > .event-content::before`,
+      ],
+    ]) {
+      expect(of(layer)).toEqual([
+        ...ROUND.map((d) => ['', d]),
+        ['', "content: ''"],
+        ['', 'position: absolute'],
+        ['', 'z-index: -1'],
+        ['', 'inset-block: 0'],
+        ['', 'inset-inline: calc(-1 * var(--calendar-card-event-wash-reach, 8px)) 0'],
+        ['', 'pointer-events: none'],
+        ['', 'transition-property: background-color, box-shadow'],
+        ['', 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
+        ['', 'transition-timing-function: linear'],
+      ]);
+      expect(of(hovered)).toEqual([
+        ['@media (hover: hover)', `background-color: ${HOVER_WASH}`],
+        ['@media (hover: hover)', 'transition-duration: var(--calendar-card-motion-in, 15ms)'],
+      ]);
+      expect(of(pressed)).toEqual([
+        ['', `background-color: ${PRESS_WASH}`],
+        ['', 'transition-duration: var(--calendar-card-motion-press, 15ms)'],
+      ]);
+    }
+    // What dims a past event dims its content, never the event's own layer.
+    expect(
+      cardRules
+        .filter((d) => d.property === 'opacity' && d.value.includes('past-event-opacity'))
+        .flatMap((d) => d.selectors)
+        .filter((selector) => /^\.past-event /.test(selector)),
+    ).toEqual(['.past-event .event-content']);
     // The rings take no press, and reach out with the wash, every corner round.
     for (const selector of [
       `${LIST} > .event-button::after`,
@@ -678,8 +699,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
     ]) {
       expect(of(selector)).toEqual([...ROUND.map((d) => ['', d]), ['', REACH]]);
     }
-    // Columns' body opens at its start by the reach, so the first day's washes are not cut.
-    expect(of('.calendar-card-pro.column-view:not(.events-tinted) .content-container')).toEqual([
+    // Columns' body opens at its start by the reach, so the first day's washes are not cut; not
+    // with lanes, whose names stick to that start.
+    expect(
+      of(
+        '.calendar-card-pro.column-view:not(.events-tinted) .content-container:has(.column-grid:not(.with-lanes))',
+      ),
+    ).toEqual([
       ['', 'margin-inline-start: -8px'],
       ['', 'padding-inline-start: 8px'],
     ]);

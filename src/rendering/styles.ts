@@ -6692,7 +6692,8 @@ export const cardStyles = css`
   .calendar-card-pro:not(.events-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
   .calendar-card-pro:not(.events-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
   .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after,
-  .calendar-card-pro:not(.events-tinted)
+  .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
     .column-events
     > .event-interactive
     > .event-content::before,
@@ -6806,14 +6807,17 @@ export const cardStyles = css`
   }
 
   /* A Columns event is its own hit area and washes itself, by an inset shadow: here that stays
-     clear, and the wash is a layer of its content's, which takes no press and reaches out by
-     logical insets, in the event's own washes, which the event declares and its content
-     inherits. The event isolates, so the layer stands under its bar and text and over the day. */
+     clear, and the wash is a layer of the event's, which takes no press and reaches out by
+     logical insets, in the event's own washes. The event isolates, so the layer stands under its
+     bar and text and over the day. The layer is the event's own ::before, outside its content,
+     which a past event dims (past_event_opacity); where the day line draws its segments there
+     (todos.js), it is its content's. */
   .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive {
     isolation: isolate;
   }
 
-  .calendar-card-pro:not(.events-tinted)
+  .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
     .column-events
     > .event-interactive
     > .event-content::before {
@@ -6833,7 +6837,10 @@ export const cardStyles = css`
       box-shadow: inset 0 0 0 100vmax transparent;
     }
 
-    .calendar-card-pro:not(.events-tinted)
+    .calendar-card-pro:not(.events-tinted):not(.day-line)
+      .column-events
+      > .event-interactive:hover::before,
+    .calendar-card-pro.day-line:not(.events-tinted)
       .column-events
       > .event-interactive:hover
       > .event-content::before {
@@ -6846,7 +6853,10 @@ export const cardStyles = css`
     box-shadow: inset 0 0 0 100vmax transparent;
   }
 
-  .calendar-card-pro:not(.events-tinted)
+  .calendar-card-pro:not(.events-tinted):not(.day-line)
+    .column-events
+    > .event-interactive:active::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
     .column-events
     > .event-interactive:active
     > .event-content::before {
@@ -6864,8 +6874,10 @@ export const cardStyles = css`
 
   /* Columns' body clips at the first day's start, where a wash reaching before the day's events
      would be cut short: opened by the reach there, as the card opens its end for a countdown's
-     overhang, so nothing inside moves. */
-  .calendar-card-pro.column-view:not(.events-tinted) .content-container {
+     overhang, so nothing inside moves. Not with lanes, whose first track is their names, and whose
+     names stick to the body's start while the days scroll. */
+  .calendar-card-pro.column-view:not(.events-tinted)
+    .content-container:has(.column-grid:not(.with-lanes)) {
     margin-inline-start: -8px;
     padding-inline-start: 8px;
   }
