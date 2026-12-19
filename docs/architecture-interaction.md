@@ -203,6 +203,28 @@ right-to-left pages need. The guard leaves a move or a key to any open `<dialog>
 topmost modal is inert, so that dialog is one opened above, a panel over the overlay or Home
 Assistant's own, which then scrolls and holds the page itself.
 
+On a pinch-zoomed page (backlog item 859), the panels and the menus are placed inside the part in
+sight, the visual viewport, rather than the window (`pinch-zoom.ts` › `readViewport`). They are
+placed in the layout viewport's pixels, where `position: fixed` places, so the placing functions
+take a frame with a left and a top (`frameOf`, `placeMenu`'s viewport), and `keepAcross` keeps an
+open panel across it as `keepInView` keeps it down. A press is measured in client coordinates,
+which Chrome measures from the layout viewport and WebKit's source from the visual viewport, so
+the layout viewport's corner is found in them from the window's scroll and the visual viewport's
+page position (`layoutOrigin`) and subtracted (`inLayout`, `_anchorInLayout`); a menu's button is
+measured and compared the same way (`buttonBox`), and a row's box is cut to the part in sight in
+its own coordinates (`feedback.ts` › `inSight`). A press held while the page pans or scrolls is
+moved by the window's scroll since it was measured (`_anchorNow`), which is also what the Day
+Panel hands on to what opens in its place. WebKit reports the visual viewport through
+`innerWidth` and `innerHeight` while pinched, and with every step of a pinch, so a panel opened
+then asks a media query whether it is a sheet (`layoutNarrowerThan`), and a panel keeps its form,
+and its width goes unread, until the page is at rest again. A sheet keeps its width and stands at
+the foot of what is in sight, as on a keyboard, but without `.lifted`: it is drawn at the screen's
+foot all the same (`_lifted`). The search panel stands free in what is in sight where neither side
+of its magnifier has room (`hangFrom`). A panel is placed afresh as a pinch starts and as it ends,
+and an open menu follows the visual viewport, and a window resize, while the page is zoomed; a
+scroll of the page itself still closes it. Below a scale of `PINCHED_ABOVE` nothing of this is
+read, and every placement is the window's as before.
+
 ## ✏️ Building & Writing Events
 
 The `interaction/` modules decide what the popover is handed and what it writes, and none touches

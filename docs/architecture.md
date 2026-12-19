@@ -132,6 +132,7 @@ src/
 │   ├── activation.ts             # Marks rendered events and days as tap targets
 │   ├── event-popover.ts          # The event popover: details, editing in place, new events
 │   ├── popover-shell.ts          # The popover's shell: opening, placing, its look, closing
+│   ├── pinch-zoom.ts             # The part of a pinch-zoomed page in sight, for placing
 │   ├── search-panel.ts           # The search panel: its field, its results, the keyboard
 │   ├── day-panel.ts              # The day panel a month's "+N more" opens: List's rows
 │   ├── column.ts                 # The column view
