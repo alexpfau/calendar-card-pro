@@ -9074,14 +9074,17 @@ class CalendarCardPro extends LitElement {
    * those whose state Home Assistant holds: a card handed none yet knows nothing of their pictures.
    */
   private _settlePictures(): void {
-    const states = this.hass?.states;
-    if (!states) return;
-    const people = new Set<string>();
+    const named: string[] = [];
     for (const profile of this.config?._profiles?.profiles ?? []) {
       const person = avatarPerson(profile);
-      if (person !== undefined && states[person] !== undefined) people.add(person);
+      if (person !== undefined) named.push(person);
     }
-    if (people.size === 0) return;
+    // A card whose profiles name nobody reads nothing of Home Assistant here.
+    if (named.length === 0) return;
+    const states = this.hass?.states;
+    if (!states) return;
+    const people = named.filter((person) => states[person] !== undefined);
+    if (people.length === 0) return;
     settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));
   }
 
