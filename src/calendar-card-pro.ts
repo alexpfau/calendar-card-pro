@@ -4289,10 +4289,10 @@ class CalendarCardPro extends LitElement {
    * event kept from an earlier load that the days no longer draw, such as one that has ended
    * (backlog item 877).
    *
-   * Except where the days drawn hold to-dos: there a calendar the filter hides still counts, by
-   * the filter's keys alone as before, so those days stay with the to-dos on them, under Only Not
-   * Assigned too, which hides every calendar. Whether days holding to-dos should be drawn where
-   * no calendar answered at all is not this rule's to change.
+   * Except where the days drawn hold to-dos: the lists answer apart from the calendars, so those
+   * days are drawn with the to-dos on them whatever the calendars did, even where none answered
+   * at all, and under Only Not Assigned too, which hides every calendar. The notice beside them
+   * still names what failed.
    *
    * @param grouped - The card's days, grouped once for this draw (`groupedEvents`)
    * @param onScreen - The days the card would draw, to-dos composed in; asked only where the
@@ -4303,10 +4303,8 @@ class CalendarCardPro extends LitElement {
     grouped: () => Types.EventsByDay[],
     onScreen: () => Types.EventsByDay[],
   ): boolean {
-    if (this._shownCalendarAnswered(true) || this._drawsShownEvent(grouped)) return true;
-    if (!this._todoAxis) return false;
-    if (!this._holdsVisibleEvent && !this._shownCalendarAnswered(false)) return false;
-    return onScreen().some((day) => day.todos !== undefined);
+    if (this._shownCalendarAnswered() || this._drawsShownEvent(grouped)) return true;
+    return this._todoAxis && onScreen().some((day) => day.todos !== undefined);
   }
 
   /**
@@ -4356,29 +4354,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event of an entry its visibility conditions show, whatever the
-   * filter hides and whether the days draw it: what kept the days drawn beside a failure before
-   * backlog items 863 and 877, still asked where the days hold to-dos.
-   */
-  private get _holdsVisibleEvent(): boolean {
-    const visibility = this._visibility;
-    if (visibility.hidden.size === 0) return this.events.length > 0;
-    return this.events.some((event) => !Visibility.entryHidden(event, visibility));
-  }
-
-  /**
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
    * its answer is still current. A calendar its visibility conditions hide does not count, and
-   * through the filter neither does one the filter hides, read through the calendars its keys
-   * hide, a profile's and one calendar of a profile's included (`_addEventHiddenIds`). Not
-   * through it, only a key naming the calendar itself leaves it out, which no profile's does.
+   * neither does one the filter hides, read through the calendars its keys hide, a profile's and
+   * one calendar of a profile's included (`_addEventHiddenIds`).
    *
-   * @param throughFilter - Whether a calendar the filter hides is left out
    * @returns True where one answered
    */
-  private _shownCalendarAnswered(throughFilter: boolean): boolean {
+  private _shownCalendarAnswered(): boolean {
     const hidden = this._visibility.calendars;
-    const filterHides = throughFilter ? this._addEventHiddenIds : this._activeHiddenCalendars;
+    const filterHides = this._addEventHiddenIds;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
       (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
@@ -14390,7 +14375,7 @@ class CalendarCardPro extends LitElement {
     ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
       // calendar here would claim there was nothing to show. Where a calendar did answer, its
-      // empty days are drawn beside the notice (backlog item 837).
+      // empty days are drawn beside the notice (backlog item 837), and so are days holding to-dos.
       content = html``;
     } else {
       // No separate empty-events branch: `groupedEvents` groups `this.events`, which is
