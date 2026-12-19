@@ -265,7 +265,8 @@ profile an avatar and a color, and a slice is recognized by what it holds.
   lane several profiles share, each event keeps its avatar and label, so Ben's events there still
   read as Ben's. Grid view keeps every avatar and label, since it draws no header.
 - A profile whose calendars and lists all write `show_avatar: false` heads its lane with its first
-  calendar's label instead, or its initial in a circle of its color.
+  calendar's label instead, or its initials in a circle of its color, the same letters its chip
+  shows: **SB** for Shifts & Bookings.
 - In grid view, an event with no room for any of its title, such as a quarter hour in a narrow
   slice, shows its label alone, down to 10px. A text label too wide even then is cut short with
   "…", or left out beside a picture or an icon where not even its first letter fits. Where

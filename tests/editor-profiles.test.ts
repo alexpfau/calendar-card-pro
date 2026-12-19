@@ -4,10 +4,12 @@
  * the card with what it holds, and every write is the nested shape at the current version.
  */
 
+import { render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
 import type { EditorElement } from './helpers/editor-host';
+import { rowLabel } from '../src/rendering/editor/views/calendars';
 import { heldPictures, holdPicture } from '../src/rendering/picture';
 import '../src/calendar-card-pro';
 
@@ -684,7 +686,7 @@ describe('avatars on a dark theme', () => {
 });
 
 describe('avatar pictures', () => {
-  const picture = '/api/image/serve/editor-anna/512x512';
+  const picture = '/api/image/serve/editor-anna/256x256';
   const config = {
     type: 'custom:calendar-card-pro',
     config_version: 7,
@@ -729,6 +731,17 @@ describe('avatar pictures', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('holds a calendar’s picture label with the holder it is handed, as the person’s', () => {
+    // Backlog item 850: a calendar row's picture label is held as the card holds its own.
+    const handed = vi.fn();
+    const host = document.createElement('div');
+    render(rowLabel({ type: 'image', value: picture, person: 'person.anna' }, false, handed), host);
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(picture);
+    expect(handed).toHaveBeenCalledWith(picture, 'person.anna');
+    render(rowLabel({ type: 'text', value: 'W' }, false, handed), host);
+    expect(handed).toHaveBeenCalledTimes(1);
   });
 
   it('is handed the card’s holder by getConfigElement', async () => {

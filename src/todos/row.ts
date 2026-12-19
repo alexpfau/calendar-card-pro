@@ -224,8 +224,14 @@ export function rowTemplate(
     : meta
       ? html`<span class="todo-meta">${metaText}</span>`
       : nothing;
-  // Before the due beside a one-line row's title, so the dues stay in their column.
-  const line = at === 'due' ? html`${faces(session, who, 'due')}${metaLine}` : metaLine;
+  // Before the due beside a one-line row's title, so the dues stay in their column; under a
+  // two-line row's title, first on its line, which they share with the due and the source.
+  const line =
+    at === 'due'
+      ? html`${faces(session, who, 'due')}${metaLine}`
+      : at === 'below'
+        ? html`<span class="todo-meta-line">${faces(session, who, 'below')}${metaLine}</span>`
+        : metaLine;
   // The notes join the line's one binding rather than taking one of their own, so a row without
   // them keeps the markup it always had.
   // Keep the label at the row's start even when the title reads the other way.

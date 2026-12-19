@@ -21,7 +21,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { icon } from './icon';
-import { renderPicture } from '../../picture';
+import { holdPicture, renderPicture } from '../../picture';
 
 /** One action of a strip. */
 export interface StripAction {
@@ -120,6 +120,8 @@ export interface RowLabel {
   readonly value: string;
   /** An icon's color, `label_icon_color`. */
   readonly color?: string;
+  /** The person whose picture it is, where it is one. */
+  readonly person?: string;
 }
 
 /**
@@ -129,17 +131,22 @@ export interface RowLabel {
  *
  * @param label - The label, where the entry has one
  * @param slot - Whether the list keeps a slot on every row, so names align
+ * @param hold - The picture holder a picture label is held with, the card's where it handed one
+ *   (`rendering/picture.ts` › `holdPicture`, backlog item 850)
  * @returns The slot, or nothing on a list where no row has a label
  */
 export function rowLabel(
   label: RowLabel | undefined,
   slot: boolean,
+  hold: typeof holdPicture = holdPicture,
 ): TemplateResult | typeof nothing {
   if (!slot && label === undefined) return nothing;
   let drawn: TemplateResult | typeof nothing = nothing;
   if (label?.type === 'text') drawn = html`${label.value}`;
-  else if (label?.type === 'image') drawn = renderPicture(label.value, { alt: '' });
-  else if (label?.type === 'icon' && customElements.get('ha-icon') !== undefined) {
+  else if (label?.type === 'image') {
+    hold(label.value, label.person);
+    drawn = renderPicture(label.value, { alt: '' });
+  } else if (label?.type === 'icon' && customElements.get('ha-icon') !== undefined) {
     drawn = html`<ha-icon
       .icon=${label.value}
       style=${styleMap(label.color ? { color: label.color } : {})}

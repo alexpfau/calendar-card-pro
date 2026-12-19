@@ -7,7 +7,9 @@ import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
 import * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { laneInitials } from '../src/rendering/lanes';
 import { cardStyles } from '../src/rendering/styles';
+import { initialsOf } from '../src/todos/avatar';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -210,6 +212,30 @@ describe('a list drawing lanes', () => {
     expect(text($$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial'))).toBe(
       'B',
     );
+  });
+
+  it('draws a lane’s initials as its chip does: two words give two letters (DESIGN A45, N25)', async () => {
+    // Ben's calendar named "Shifts & Bookings": an older card's calendar draws no avatar, so its
+    // header draws its letters, by the rule an avatar draws a name's by (`initialsOf`), which
+    // skips the "&" as its chip and its filter row do.
+    const { card } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'Shifts & Bookings' }],
+    });
+    const head = $$(card, '.lane-heads > .lane-header')[1];
+    expect(text(head.querySelector('.lane-name'))).toBe('Shifts & Bookings');
+    const initial = head.querySelector('.lane-initial')!;
+    expect(text(initial)).toBe(initialsOf('Shifts & Bookings'));
+    expect(text(initial)).toBe('SB');
+    expect(initial.classList.contains('lane-initial-wide')).toBe(false);
+    // A name with no letter in it keeps its first character, as before.
+    expect(laneInitials('2026')).toBe('2');
+    // Two letters of a wide script take an avatar's smaller size.
+    const { card: wide } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: '山田 花子' }],
+    });
+    const han = $$(wide, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(han)).toBe('山花');
+    expect(han.classList.contains('lane-initial-wide')).toBe(true);
   });
 
   it('lays a day’s notice across the empty lanes, which a press reaches through it', async () => {

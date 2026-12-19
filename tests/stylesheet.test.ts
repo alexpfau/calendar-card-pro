@@ -3772,6 +3772,23 @@ describe('the legend and refresh', () => {
     expect(declared('.legend-button.filtered::after', 'background')).toBe('var(--primary-color)');
   });
 
+  it('outlines the filtered dot in forced colors, which drop its fill and ring (DESIGN A45, N23)', () => {
+    const dot = declarations(cardStyles.cssText)
+      .filter((d) => d.selectors.includes('.legend-button.filtered::after'))
+      .map((d) => `${d.at.join(' ')} | ${d.property}: ${d.value}`.trim());
+    expect(dot).toContain('@media (forced-colors: active) | outline: 2px solid Highlight');
+    expect(dot.filter((each) => each.includes('outline'))).toHaveLength(1);
+  });
+
+  it('gives a filter menu with a profile’s chevron room for a name (DESIGN A46)', () => {
+    expect(declared('.legend-menu', 'min-width')).toBe('248px');
+    expect(declared('.legend-menu:has(.legend-menu-disclose)', 'min-width')).toBe(
+      'min(320px, calc(100vw - 16px))',
+    );
+    // Never wider than the screen leaves it.
+    expect(declared('.legend-menu', 'max-width')).toBe('calc(100vw - 16px)');
+  });
+
   it("tints a chip from its calendar's accent, and grays a hidden one", () => {
     expect(declared('.legend-chip', 'background')).toBe(
       'color-mix(in srgb, var(--calendar-card-legend-color) 24%, transparent)',

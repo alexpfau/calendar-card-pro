@@ -1413,9 +1413,12 @@ export default css`
     transform: scaleX(-1);
   }
 
+  /* A title focused when its page opens draws its ring 4 px out (2 px off its edge, 2 px wide), so
+     the subtitle starts that far under it, clear of the ring. */
   .page-titles {
     display: flex;
     flex-direction: column;
+    gap: 4px;
     min-width: 0;
   }
 
@@ -2796,13 +2799,6 @@ export default css`
     font-size: 15px;
   }
 
-  /* The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42,
-     todos/avatar.ts › avatarRingStyles): its width with the edge, and a picture's inset. */
-  :is(.profile-list, .people-page-face) .ccp-avatar {
-    --ccp-ring: 3.5px;
-    --ccp-ring-pad: 5px;
-  }
-
   .profile-children {
     display: flex;
     flex-wrap: wrap;
@@ -3311,8 +3307,6 @@ export default css`
 
   .src-head .ccp-avatar {
     --ccp-avatar-size: 32px;
-    --ccp-ring: 3px;
-    --ccp-ring-pad: 4.5px;
     flex: none;
     font-size: 13px;
   }

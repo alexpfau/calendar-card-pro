@@ -1625,6 +1625,29 @@ export const cardStyles = css`
     box-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
 
+  /* Forced colors drop the fill and the shadow that raise the selected segment, the To-dos entry
+     included, so an outline in the system's selection color says which layout is shown instead,
+     except while the keyboard's ring is drawn there. Under the pointer and pressed it answers as
+     every control does there (HOVER MOTION, backlog item 732). */
+  @media (forced-colors: active) {
+    .view-switcher-segment.selected:not(:focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    @media (hover: hover) {
+      .view-switcher-segment.selected:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .view-switcher-segment.selected:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
   /* The selected segment's colors and the theme's page color, as paintSelectedView in
      rendering/toolbar.ts reads them. Never shown. The value the selected color is written in is
      kept beside it in --calendar-card-surface-value, so the reader can tell a background
@@ -1963,6 +1986,14 @@ export const cardStyles = css`
     box-shadow: 0 0 0 2px var(--calendar-card-background-color, var(--card-background-color));
   }
 
+  /* Forced colors drop the dot's fill and its ring, so an outline in the system's selection color
+     draws it instead. */
+  @media (forced-colors: active) {
+    .legend-button.filtered::after {
+      outline: 2px solid Highlight;
+    }
+  }
+
   /* ===== CALENDAR LEGEND ===== */
 
   /* The legend's chips, in the middle of the heading row. All of them, or a strip that scrolls
@@ -2244,6 +2275,16 @@ export const cardStyles = css`
     min-width: 248px;
     padding: 8px;
     line-height: 1.4;
+  }
+
+  /* A profile whose calendars and lists unfold under it gives its row a chevron, and its name
+     what is left between its avatar, the chevron and Only: about 120 px in a menu 320 px wide,
+     room for a name of about fifteen letters, where the 259 px the rows asked for left 59. A
+     longer name still widens the menu, as before. On a screen narrower than 336 px it keeps the
+     16 px the menu leaves the screen's edges, as max-width does, which a min-width would
+     otherwise outweigh. */
+  .legend-menu:has(.legend-menu-disclose) {
+    min-width: min(320px, calc(100vw - 16px));
   }
 
   .legend-menu-list {
@@ -8010,6 +8051,14 @@ export const cardStyles = css`
     background-color: var(--calendar-card-lane-accent);
     color: var(--text-primary-color, #fff);
     font-weight: 600;
+  }
+
+  /* Two letters of a wide script, at the size an avatar draws them, 38 of a circle's 44 parts
+     (todos/avatar.ts › renderAvatar), in a circle as large as any other lane's. */
+  .lane-initial.lane-initial-wide {
+    width: calc(2.25em * 44 / 38);
+    height: calc(2.25em * 44 / 38);
+    font-size: calc(1em * 38 / 44);
   }
 
   .lane-name {

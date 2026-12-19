@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(340_000);
+    expect(saved).toBeLessThan(342_000);
+    // The notes on forced colors' outline for a selected layout and the filtered dot, a lane's
+    // initials in a wide script and the filter menu's width with a profile's chevron (DESIGN A45,
+    // A46) move it to 342,000: the reading went to 340,891, taken with stripComments after the
+    // last comment was written.
     // The notes on an untinted event's washes starting before its edge on every card, moved from
     // the to-do file with its search ring's own layer and the date's wash stopping short of it
     // (backlog items 866, 867 and 870), move it to 340,000: the reading went to 339,092, taken with

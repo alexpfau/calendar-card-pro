@@ -93,7 +93,7 @@ export function todoListLabel(
   }
   return html`<span class="todo-label" aria-hidden="true"
     >${parts.map((part) =>
-      Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? ''),
+      Leaves.renderLabel(part.value, part.iconColor, part.type, part.alt ?? '', part.person),
     )}</span
   >`;
 }

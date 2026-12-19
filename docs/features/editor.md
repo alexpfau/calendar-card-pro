@@ -1135,8 +1135,8 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
   `var(--pink-color)`, so the color follows the theme. A hex value equal to a swatch's color, such
   as `#e91e63`, is shown as that swatch.
 - **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
-  the color you pick is written as a hex value. A color written in YAML that no swatch is shows
-  there, chosen.
+  pressing it again closes the picker. The color you pick is written as a hex value. A color
+  written in YAML that no swatch is shows there, chosen.
 - **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
   already draws, those it takes from Home Assistant included, leaving out the grays and the palest

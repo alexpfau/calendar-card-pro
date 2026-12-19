@@ -69,7 +69,20 @@ export function isPersonEntityId(value: unknown): boolean {
 }
 
 /**
+ * A picture Home Assistant serves from a person's upload at 512 × 512, the size it names in
+ * `entity_picture`: the upload's id, then the size, and nothing after it.
+ */
+const SERVED_AT_512 = /^(.*\/api\/image\/serve\/[^/?#]+\/)512x512$/;
+
+/**
  * The picture Home Assistant currently holds for one person.
+ *
+ * A picture uploaded in Home Assistant is named at 512 × 512, and asked for at 256 × 256 instead
+ * (backlog item 850): the card draws a person between 14 and 48 pixels across, so the larger one
+ * costs four times the memory and the decoding for nothing a screen shows. Home Assistant serves an
+ * upload at 256 and 512 only (`image_upload` › `VALID_SIZES`), and with the same caching. Any other
+ * address is drawn as Home Assistant gives it. Every surface, the editor's included, asks for a
+ * person's picture here, so each person still has one address.
  *
  * @param entityId - The **person's** entity id, taken from the `label` value — not the
  *   calendar's, which carries no picture of its own
@@ -84,7 +97,9 @@ export function personPicture(
 
   const picture = hass?.states?.[entityId]?.attributes?.entity_picture;
 
-  return typeof picture === 'string' && picture !== '' ? picture : undefined;
+  if (typeof picture !== 'string' || picture === '') return undefined;
+  const served = SERVED_AT_512.exec(picture);
+  return served ? `${served[1]}256x256` : picture;
 }
 
 /**

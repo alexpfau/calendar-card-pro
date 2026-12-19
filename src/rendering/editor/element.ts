@@ -11309,7 +11309,9 @@ export class CalendarCardProEditor extends LitElement {
       ].join(Summary.SUMMARY_SEPARATOR);
       return MoveCopyView.prefixValue(
         html`${shown ? this._profileAvatar(profile, at) : nothing}${
-          label === undefined ? nothing : CalendarView.rowLabel(label, false)
+          label === undefined
+            ? nothing
+            : CalendarView.rowLabel(label, false, this.holdPicture ?? holdPicture)
         }`,
         words,
       );
