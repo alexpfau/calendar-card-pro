@@ -9042,13 +9042,16 @@ class CalendarCardPro extends LitElement {
   /**
    * Lets go of the avatar pictures Home Assistant no longer gives the people this card's profiles
    * name: a new picture, at a new address, or none (`rendering/picture.ts` › `settlePictures`,
-   * backlog item 850). It reads only those people, whose pictures the card draws anyway.
+   * backlog item 850). It reads only those people, whose pictures the card draws anyway, and only
+   * those whose state Home Assistant holds: a card handed none yet knows nothing of their pictures.
    */
   private _settlePictures(): void {
+    const states = this.hass?.states;
+    if (!states) return;
     const people = new Set<string>();
     for (const profile of this.config?._profiles?.profiles ?? []) {
       const person = avatarPerson(profile);
-      if (person !== undefined) people.add(person);
+      if (person !== undefined && states[person] !== undefined) people.add(person);
     }
     if (people.size === 0) return;
     settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));

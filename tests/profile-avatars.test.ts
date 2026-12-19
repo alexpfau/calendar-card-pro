@@ -189,15 +189,18 @@ describe('renderAvatar', () => {
       settle('person.anna');
       expect(heldPictures()).toContain('/moved/anna-1.png');
 
+      // A draw lets nothing go: a person drawn without a picture leaves theirs held.
+      draw({ shape: { kind: 'initials', letters: 'A' }, name: 'Anna', person: 'person.anna' });
+      expect(heldPictures()).toContain('/moved/anna-1.png');
+
+      // A new picture: the card settles before it draws, as on every new state.
       now['person.anna'] = '/moved/anna-2.png';
-      draw(anna('/moved/anna-2.png'));
-      // A surface still drawing the old picture keeps it held, and lets nothing go.
-      draw(anna('/moved/anna-1.png'));
-      expect(heldPictures()).toEqual(
-        expect.arrayContaining(['/moved/anna-1.png', '/moved/anna-2.png']),
-      );
       settle('person.anna');
+      draw(anna('/moved/anna-2.png'));
       expect(heldPictures()).toContain('/moved/anna-2.png');
+      expect(heldPictures()).not.toContain('/moved/anna-1.png');
+      // A surface still drawing older data does not hold the old picture again.
+      draw(anna('/moved/anna-1.png'));
       expect(heldPictures()).not.toContain('/moved/anna-1.png');
 
       // Taken away: nothing is Anna's now.
@@ -215,6 +218,14 @@ describe('renderAvatar', () => {
       expect(heldPictures()).toContain('/moved/shared.png');
       settle('person.leo');
       expect(heldPictures()).not.toContain('/moved/shared.png');
+
+      // Two people trading pictures in one change keep both.
+      holdPicture('/moved/zoe.png', 'person.zoe');
+      holdPicture('/moved/yan.png', 'person.yan');
+      now['person.zoe'] = '/moved/yan.png';
+      now['person.yan'] = '/moved/zoe.png';
+      settle('person.zoe', 'person.yan');
+      expect(heldPictures()).toEqual(expect.arrayContaining(['/moved/zoe.png', '/moved/yan.png']));
 
       // An address written as an avatar draws it too, so its person moving on does not let it go.
       now['person.mia'] = '/moved/mia-2.png';

@@ -174,7 +174,7 @@ import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
 import { resolveAvatar } from '../../rendering/avatar-shape';
-import { holdPicture } from '../../rendering/picture';
+import { holdPicture, settlePictures } from '../../rendering/picture';
 import { avatarStyles, initialsOf } from '../../todos/avatar';
 import { linkedColor } from '../../todos/colors';
 import * as TodoConfig from '../../todos/config';
@@ -184,6 +184,7 @@ import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
+import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
@@ -10229,6 +10230,12 @@ export class CalendarCardProEditor extends LitElement {
       this.hass ?? undefined,
       this._ctx.language,
     );
+    // Holding with its own copy, the editor settles the person it draws itself, as the card would
+    // (`rendering/picture.ts` › `settlePictures`); handed the card's holder, the card does.
+    const person = data?.person;
+    if (this.holdPicture === undefined && person !== undefined && this.hass?.states?.[person]) {
+      settlePictures([person], (each) => PersonPictures.personPicture(each, this.hass));
+    }
     return ProfilesView.avatar(
       data,
       initialsOf(name, this._ctx.language),

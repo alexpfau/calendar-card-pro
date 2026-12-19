@@ -273,6 +273,17 @@ describe('a person’s new picture', () => {
     // The card let the old picture go, as Home Assistant no longer gives it to Anna.
     expect(heldPictures()).toContain('/api/image/serve/two/512x512');
     expect(heldPictures()).not.toContain('/api/image/serve/one/512x512');
+    // A card configured before it is handed Home Assistant knows nothing of Anna's picture yet, and
+    // lets nothing go.
+    const early = document.createElement('calendar-card-pro-dev') as Card;
+    early.setConfig({
+      type: 'custom:calendar-card-pro',
+      ...CARD,
+      profiles: [{ ...PROFILES[0], person: 'person.anna' }, PROFILES[1]],
+    });
+    document.body.appendChild(early);
+    await settle([early]);
+    expect(heldPictures()).toContain('/api/image/serve/two/512x512');
   });
 
   it('reaches an open panel on a card without lists, its term kept', async () => {

@@ -84,6 +84,12 @@ const held = new Map<string, Held>();
 /** Addresses that failed to load, so a draw does not ask for them again. */
 const failed = new Set<string>();
 
+/**
+ * Each person's picture as Home Assistant last gave it ({@link settlePictures}), undefined for none,
+ * so a surface still drawing an older one does not hold it again.
+ */
+const settled = new Map<string, string | undefined>();
+
 /** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
 const MOST_HELD = 32;
 
@@ -109,6 +115,8 @@ const MOST_HELD = 32;
  *   written as an avatar
  */
 export function holdPicture(src: string, person?: string): void {
+  // Drawn from older data than Home Assistant's last word on the person: the <img> still draws it.
+  if (person !== undefined && settled.has(person) && settled.get(person) !== src) return;
   let kept = held.get(src);
   if (kept !== undefined) {
     held.delete(src);
@@ -137,10 +145,12 @@ export function holdPicture(src: string, person?: string): void {
 
 /**
  * Lets go of the pictures Home Assistant no longer gives the people named, as events are dropped
- * when their calendar changes (backlog item 850): a picture held as one of theirs that is not
- * their picture now, at a new address or none, stops counting as theirs, and goes once it is
- * nobody's and was never drawn as a written address. Each card asks for the people its own
- * profiles name, so it reads no other entity.
+ * when their calendar changes (backlog item 850): a picture held as one of theirs that is not their
+ * picture now, at a new address or none, stops counting as theirs, one that is counts as theirs,
+ * and a picture goes once it is nobody's and was never drawn as a written address. Every person is
+ * read before anything goes, so two people trading pictures in one change keep both. Each card asks
+ * for the people its own profiles name whose state Home Assistant holds, so it reads no other
+ * entity, and none it cannot answer for.
  *
  * @param people - The Home Assistant people to settle
  * @param pictureOf - A person's picture's address now, or undefined for none
@@ -149,13 +159,20 @@ export function settlePictures(
   people: Iterable<string>,
   pictureOf: (person: string) => string | undefined,
 ): void {
-  if (held.size === 0) return;
+  const now = new Map<string, string | undefined>();
   for (const person of people) {
-    const now = pictureOf(person);
-    for (const [src, kept] of held) {
-      if (src === now || !kept.people.delete(person)) continue;
-      if (kept.people.size === 0 && !kept.written) held.delete(src);
+    const src = pictureOf(person);
+    now.set(person, src);
+    settled.delete(person);
+    settled.set(person, src);
+    if (settled.size > MOST_HELD) settled.delete(settled.keys().next().value!);
+  }
+  for (const [src, kept] of held) {
+    for (const [person, current] of now) {
+      if (current === src) kept.people.add(person);
+      else kept.people.delete(person);
     }
+    if (kept.people.size === 0 && !kept.written) held.delete(src);
   }
 }
 
