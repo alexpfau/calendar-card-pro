@@ -61,6 +61,8 @@ column:
   lanes: true
 list:
   days_to_show: 3
+todos:
+  sidebar_mode: today
 config_version: 7
 profiles:
   - id: maya
@@ -120,6 +122,7 @@ the Café and the Shop each with its list, and the shifts calendar in a profile 
 | Profiles › each list             | a profile's `todo_lists`                     | Each business's list under its profile, so its jobs can go to anyone on the card |
 | To-dos                           | nothing: it comes on with assigning          | Low, medium or high on any job, shown as one to three `!` before its title       |
 | A layout's page › Calendar Lanes | `column: lanes: true`                        | A lane each for the shifts, the café and the shop across the week                |
+| To-dos › Sidebar                 | `todos: sidebar_mode: today`                 | The sidebar opens on Today: what is overdue, due today and coming up             |
 | Card & Header › Toolbar          | `show: true`, `legend: chips`, `reset`       | The chips, the filter button with **Only** in its menu, and Reset                |
 
 - **Profiles with nothing under them.** Maya's chip shows her picture from Home Assistant, Ben's

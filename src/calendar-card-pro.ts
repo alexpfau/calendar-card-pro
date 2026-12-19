@@ -89,6 +89,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import type { AvatarData } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -1616,6 +1617,8 @@ class CalendarCardPro extends LitElement {
       ? (id: string) =>
           this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
       : undefined;
+    // Who it is for, as its row draws them in the view on screen (A43); a copy's, its own alone.
+    const people = this._popoverPeople(event);
     return {
       mode: 'event',
       calendarId,
@@ -1623,13 +1626,65 @@ class CalendarCardPro extends LitElement {
       display,
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
-      calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
+      calendars: [
+        calendar,
+        ...moveTargets.map((id) => {
+          // Who the event would be for once moved there, as its row there would draw them.
+          const moved = this._popoverPeople(this._eventIn(event, id));
+          return { ...this._popoverCalendar(id), ...(moved && { people: moved }) };
+        }),
+      ],
       ...(merged && { merged, copy }),
+      ...(people && { people }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
     };
+  }
+
+  /**
+   * The avatars an event's row draws ahead of its title, for the popover (A43), their colors read
+   * out of the card's own custom properties as the popover's calendar colors are. Asked only of an
+   * event whose calendar draws its profile's avatar (`show_avatar`, `avatar: none`), so a card that
+   * draws none, an upgraded one among them, reads nothing more of Home Assistant.
+   *
+   * @param event - The event
+   * @returns The avatars, or undefined where its row draws none
+   */
+  private _popoverPeople(event: Types.CalendarEventData): AvatarData[] | undefined {
+    const drawsAvatar = [
+      event._matchedConfig,
+      ...(event._mergedFrom ?? []).map((each) => each.config),
+    ].some(
+      (each) =>
+        each?._ownerId !== undefined &&
+        each.show_avatar !== false &&
+        this.config._profiles?.profiles.find((profile) => profile.id === each._ownerId)?.avatar !==
+          'none',
+    );
+    if (!drawsAvatar) return undefined;
+    return Presentation.eventAvatars(
+      event,
+      this.effectiveConfig,
+      this.effectiveLanguage,
+      this.hass,
+    )?.map((each) => (each.color ? { ...each, color: this._resolvedColor(each.color) } : each));
+  }
+
+  /**
+   * An event as it would be once moved to another calendar: held by that calendar's first entry
+   * alone.
+   *
+   * @param event - The event
+   * @param calendarId - The calendar it would move to
+   * @returns The event there
+   */
+  private _eventIn(event: Types.CalendarEventData, calendarId: string): Types.CalendarEventData {
+    const entry = this.config.entities.find(
+      (each): each is Types.EntityConfig => typeof each !== 'string' && each.entity === calendarId,
+    );
+    return { ...event, _entityId: calendarId, _matchedConfig: entry, _mergedFrom: undefined };
   }
 
   /**
@@ -4246,10 +4301,10 @@ class CalendarCardPro extends LitElement {
    * event kept from an earlier load that the days no longer draw, such as one that has ended
    * (backlog item 877).
    *
-   * Except where the days drawn hold to-dos: there a calendar the filter hides still counts, by
-   * the filter's keys alone as before, so those days stay with the to-dos on them, under Only Not
-   * Assigned too, which hides every calendar. Whether days holding to-dos should be drawn where
-   * no calendar answered at all is not this rule's to change.
+   * Except where the days drawn hold to-dos: the lists answer apart from the calendars, so those
+   * days are drawn with the to-dos on them whatever the calendars did, even where none answered
+   * at all, and under Only Not Assigned too, which hides every calendar. The notice beside them
+   * still names what failed.
    *
    * @param grouped - The card's days, grouped once for this draw (`groupedEvents`)
    * @param onScreen - The days the card would draw, to-dos composed in; asked only where the
@@ -4260,10 +4315,8 @@ class CalendarCardPro extends LitElement {
     grouped: () => Types.EventsByDay[],
     onScreen: () => Types.EventsByDay[],
   ): boolean {
-    if (this._shownCalendarAnswered(true) || this._drawsShownEvent(grouped)) return true;
-    if (!this._todoAxis) return false;
-    if (!this._holdsVisibleEvent && !this._shownCalendarAnswered(false)) return false;
-    return onScreen().some((day) => day.todos !== undefined);
+    if (this._shownCalendarAnswered() || this._drawsShownEvent(grouped)) return true;
+    return this._todoAxis && onScreen().some((day) => day.todos !== undefined);
   }
 
   /**
@@ -4313,29 +4366,16 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event of an entry its visibility conditions show, whatever the
-   * filter hides and whether the days draw it: what kept the days drawn beside a failure before
-   * backlog items 863 and 877, still asked where the days hold to-dos.
-   */
-  private get _holdsVisibleEvent(): boolean {
-    const visibility = this._visibility;
-    if (visibility.hidden.size === 0) return this.events.length > 0;
-    return this.events.some((event) => !Visibility.entryHidden(event, visibility));
-  }
-
-  /**
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
    * its answer is still current. A calendar its visibility conditions hide does not count, and
-   * through the filter neither does one the filter hides, read through the calendars its keys
-   * hide, a profile's and one calendar of a profile's included (`_addEventHiddenIds`). Not
-   * through it, only a key naming the calendar itself leaves it out, which no profile's does.
+   * neither does one the filter hides, read through the calendars its keys hide, a profile's and
+   * one calendar of a profile's included (`_addEventHiddenIds`).
    *
-   * @param throughFilter - Whether a calendar the filter hides is left out
    * @returns True where one answered
    */
-  private _shownCalendarAnswered(throughFilter: boolean): boolean {
+  private _shownCalendarAnswered(): boolean {
     const hidden = this._visibility.calendars;
-    const filterHides = throughFilter ? this._addEventHiddenIds : this._activeHiddenCalendars;
+    const filterHides = this._addEventHiddenIds;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
       (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
@@ -14347,7 +14387,7 @@ class CalendarCardPro extends LitElement {
     ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
       // calendar here would claim there was nothing to show. Where a calendar did answer, its
-      // empty days are drawn beside the notice (backlog item 837).
+      // empty days are drawn beside the notice (backlog item 837), and so are days holding to-dos.
       content = html``;
     } else {
       // No separate empty-events branch: `groupedEvents` groups `this.events`, which is

@@ -13,6 +13,7 @@ import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
+import type { AvatarData } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
@@ -27,6 +28,11 @@ export interface PopoverCalendar {
   name: string;
   /** Its accent color, resolved to a value that means something outside the card. */
   color: string;
+  /**
+   * For a calendar an existing event may move to, who the event would be for there, as its row
+   * there would draw them ahead of its title (A43); absent where it would draw none.
+   */
+  people?: readonly AvatarData[];
 }
 
 /** An event as Home Assistant stores it, which the popover opens on. */
@@ -187,6 +193,14 @@ export interface PopoverParams {
    * (`detailPermissions`).
    */
   merged?: PopoverCalendar[];
+  /**
+   * Who the event is for, as its row draws them ahead of its title (backlog item 821, A43): its
+   * calendar's profile, then every other profile a merge drew it for, which the popover draws
+   * before its title as the row does, stacked where there are several. Absent where the row
+   * draws no avatar. Moved to another calendar, the popover draws that calendar's
+   * (`PopoverCalendar.people`).
+   */
+  people?: readonly AvatarData[];
   /**
    * The details of one calendar's own copy of a merged duplicate (backlog item 861), ready to
    * open in this popover: a press on a calendar `merged` names opens them, to change or delete

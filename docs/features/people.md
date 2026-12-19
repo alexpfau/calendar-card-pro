@@ -183,6 +183,9 @@ profiles:
 - **Search results** show the same avatars before their titles: an event's profiles, and a
   to-do's assignees or, while nobody is assigned, its list's avatar. See
   [Searching the Card](/features/header-toolbar#searching-the-card).
+- **An event's details** show them before its title as its row does, overlapping for a merged
+  row; its Calendar row keeps each calendar's colored dot. See
+  [The Event Popover](/features/actions#the-event-popover).
 
 ## 🛤️ One Lane per Profile
 
