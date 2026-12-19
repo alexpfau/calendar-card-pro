@@ -1400,7 +1400,7 @@ export class EventPopover extends Shell.PopoverShell {
 
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-labelledby="popover-title"
@@ -1459,7 +1459,7 @@ export class EventPopover extends Shell.PopoverShell {
     const place = this._place;
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-label=${session.label ?? nothing}
@@ -1550,7 +1550,7 @@ export class EventPopover extends Shell.PopoverShell {
     const titleText = this._displayed('title');
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-labelledby="popover-title"
