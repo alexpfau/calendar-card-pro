@@ -4225,21 +4225,35 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the days the card would draw show an event, by the render's own test
-   * (`Render.drawsEvent`): one of an entry neither the filter nor its visibility conditions hide
-   * (`_shownEvents`), that has not ended where past events are hidden, on a day the card draws
-   * and, in Grid, within its hours. Asked of the days before to-dos join them, which add none.
+   * Whether the days the card would draw show an event, by the render's own tests: one of an
+   * entry neither the filter nor its visibility conditions hide (`_shownEvents`), that has not
+   * ended where past events are hidden, on a day the card draws and, in Grid, within its hours
+   * (`Render.drawsEvent`), or Grid's "+N more" standing for such events (`Render.drawsMore`).
+   * Folded, an event the compact limits hold back until the card is unfolded counts too, as the
+   * unfolded days would draw it. Asked of the days before to-dos join them, which add none.
    *
    * @param grouped - The card's days (`groupedEvents`)
    * @returns True where they draw one
    */
   private _drawsShownEvent(grouped: () => Types.EventsByDay[]): boolean {
     if (this._shownEvents.length === 0) return false;
-    return Render.drawsEvent(
-      this.effectiveView,
-      this._daysOnScreen(grouped(), this._pageShown),
-      this.effectiveConfig,
+    const view = this.effectiveView;
+    const config = this.effectiveConfig;
+    const draws = (days: Types.EventsByDay[]): boolean => {
+      const onScreen = this._daysOnScreen(days, this._pageShown);
+      return Render.drawsEvent(view, onScreen, config) || Render.drawsMore(view, onScreen, config);
+    };
+    if (draws(grouped())) return true;
+    if (this.isExpanded) return false;
+    const unfolded = EventUtils.groupEventsByDay(
+      this._shownEvents,
+      config,
+      true,
+      this.effectiveLanguage,
+      view,
+      this.hass,
     );
+    return draws(unfolded);
   }
 
   /**

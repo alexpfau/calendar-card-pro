@@ -1189,23 +1189,27 @@ describe('a calendar the legend hides, with events, at the deadline (backlog ite
 });
 
 describe('an event kept from an earlier load that has since ended (backlog item 877)', () => {
-  type Retrying = CardUnderTest & { requestUpdate(): void };
+  const STANDUP: Types.CalendarEventData = {
+    summary: 'Anna stand-up',
+    start: { dateTime: '2026-06-17T10:15:00Z' },
+    end: { dateTime: '2026-06-17T10:45:00Z' },
+  };
+  type Retrying = CardUnderTest & { requestUpdate(): void; toggleExpanded(): void };
   const content = (card: CardUnderTest): Element =>
     card.shadowRoot!.querySelector('.content-container')!;
 
   /**
-   * Anna's stand-up, 10:15–10:45, drawn at 10:00; at `at` her calendar fails a reload, so the
-   * card keeps what it drew of her.
+   * Anna's stand-up, 10:15–10:45, or `events`, loaded at 10:00; at `at` her calendar fails a
+   * reload, so the card keeps what it drew of her.
    */
-  async function keptUntil(at: string, config: Record<string, unknown> = {}): Promise<Retrying> {
+  async function keptUntil(
+    at: string,
+    config: Record<string, unknown> = {},
+    events: Types.CalendarEventData[] = [STANDUP],
+  ): Promise<Retrying> {
     let fail = false;
-    const standup = {
-      summary: 'Anna stand-up',
-      start: { dateTime: '2026-06-17T10:15:00Z' },
-      end: { dateTime: '2026-06-17T10:45:00Z' },
-    };
     const callApi = vi.fn(() =>
-      fail ? Promise.reject(new Error('Internal Server Error')) : Promise.resolve([standup]),
+      fail ? Promise.reject(new Error('Internal Server Error')) : Promise.resolve(events),
     );
     const hass = {
       states: {},
@@ -1223,7 +1227,6 @@ describe('an event kept from an earlier load that has since ended (backlog item 
     card.hass = hass;
     document.body.appendChild(card);
     await settleFor(card, 200);
-    expect(content(card).textContent).toContain('Anna stand-up');
 
     vi.setSystemTime(new Date(at));
     fail = true;
@@ -1252,6 +1255,32 @@ describe('an event kept from an earlier load that has since ended (backlog item 
 
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(content(card).textContent).toContain('Anna stand-up');
+  });
+
+  it("keeps the days in grid where its band's +N more stands for what it kept", async () => {
+    const day = (summary: string) => ({
+      summary,
+      start: { date: '2026-06-17' },
+      end: { date: '2026-06-18' },
+    });
+    const card = await keptUntil(
+      '2026-06-17T10:30:00Z',
+      { view: 'grid', time_grid: { allday_band_max_rows: 1 } },
+      [day('Anna on leave'), day('Anna moving day')],
+    );
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).textContent).toMatch(/\+2/);
+  });
+
+  it('keeps the days folded where the compact limits hold back what it kept', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z', { compact_events_to_show: 0 });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).children.length).toBe(1);
+    card.toggleExpanded();
+    await card.updateComplete;
+    expect(drawn(card)).toEqual(['Anna stand-up']);
   });
 
   it('draws what it kept beside the notice while it is still under way', async () => {
