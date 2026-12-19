@@ -31,7 +31,15 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
-import { type AvatarData, initialsOf, isSmallRowAvatar, renderAvatar } from './avatar';
+import {
+  type AvatarData,
+  avatarLetters,
+  graphemes,
+  initialsOf,
+  isSmallRowAvatar,
+  lettersAreWide,
+  renderAvatar,
+} from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import { isListOwner, listAvatarSize } from './list-avatar';
@@ -42,10 +50,15 @@ import { fill } from './text';
 
 /** Where a row draws its faces. */
 export type FacesAt =
-  /** At the row's end, centered across its lines: rows of several lists, and most rows of one. */
+  /** At the row's end, beside the title's first line: rows of several lists, and most rows of one. */
   | 'end'
   /** Before the due beside a one-line row's title, so the dues stay in one column. */
   | 'due'
+  /**
+   * First on the line under a two-line row's title, before its due, at that line's size: the
+   * sidebar's Lists rows, whose title keeps its whole line (DESIGN A45, N5).
+   */
+  | 'below'
   /** After the title: a lane's to-dos. */
   | 'after'
   /** In the list's avatar's place before the title: calendar days without lanes ({@link slotAvatar}). */
@@ -165,6 +178,36 @@ function initialOf(name: string): string {
 }
 
 /**
+ * The letters a face with no avatar draws: its name's initials, by the rule every avatar draws a
+ * name's by, so a face says "SB" where the chip says "SB"; one letter where its avatar would draw
+ * one, after a lane's title and under a sidebar row's; "?" for someone the card does not know. Two letters take a pair's
+ * size, as an avatar's do.
+ *
+ * @param session - The surface's session
+ * @param face - Who
+ * @param at - Where they stand
+ * @returns The letters
+ */
+function faceLetters(
+  session: Session,
+  face: { readonly name: string; readonly unknown?: boolean },
+  at: Exclude<FacesAt, 'mark'> | 'tile',
+): TemplateResult {
+  const { html, nothing } = session.kit.lit;
+  const letters = face.unknown
+    ? '?'
+    : avatarLetters(
+        initialsOf(face.name, session.host.language()) || initialOf(face.name),
+        at === 'after' || at === 'below',
+      );
+  const pair = graphemes(letters).length > 1;
+  return html`<span
+    class=${pair ? (lettersAreWide(letters) ? 'todo-face-pair todo-face-wide' : 'todo-face-pair') : nothing}
+    >${letters}</span
+  >`;
+}
+
+/**
  * People's names joined as the language joins a list: "Anna and Ben".
  *
  * @param session - The surface's session
@@ -279,13 +322,12 @@ export function faces(
             face.avatar,
             {
               className: 'todo-face',
-              // After a lane's title, a row avatar's 1em: one letter, as the row's own draws.
-              small: at === 'after',
+              // After a lane's title, a row avatar's 1em, and on the line under a sidebar title, its
+              // size: one letter, as the row's own draws.
+              small: at === 'after' || at === 'below',
             },
           )
-        : html`<span class="todo-face todo-face-initial"
-            ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
-          >`;
+        : html`<span class="todo-face todo-face-initial">${faceLetters(session, face, at)}</span>`;
     })}${more ? html`<span class="todo-face todo-face-more"><bdi dir="ltr">+${more}</bdi></span>` : nothing}</span
   >`;
 }
@@ -325,7 +367,10 @@ function slotWho(
     const face = faceOf(session, token);
     drawn.push(
       face.avatar ?? {
-        shape: { kind: 'initials', letters: initialsOf(face.name) || initialOf(face.name) },
+        shape: {
+          kind: 'initials',
+          letters: initialsOf(face.name, session.host.language()) || initialOf(face.name),
+        },
         name: face.name,
       },
     );

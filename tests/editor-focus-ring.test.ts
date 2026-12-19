@@ -663,6 +663,20 @@ describe('the editor’s focus rings', () => {
   });
 });
 
+describe('a page’s title', () => {
+  it('stands as far above its subtitle as its focus ring reaches below it (DESIGN A45, N24)', () => {
+    // A page focuses its title as it opens; the ring is drawn outside it, its offset and its width
+    // beyond its edge, so the subtitle under it starts that far down and never under the ring.
+    const px = (value: string | undefined) => Number(/^(-?\d+)px$/.exec(value ?? '')?.[1]);
+    const reach =
+      px(declared('.page-title:focus-visible', 'outline-offset')) +
+      px(declared('.page-title:focus-visible', 'outline')?.split(' ')[0]);
+    expect(reach).toBe(4);
+    expect(px(declared('.page-titles', 'gap'))).toBe(reach);
+    expect(declared('.page-title', 'margin')).toBe('0');
+  });
+});
+
 describe('the starting layout’s rows', () => {
   it('draw a Settings button’s ring inside the row’s frame, with the row’s own fill on both sides', () => {
     // The frame of the chosen row is the primary color, which no ring color clears in both

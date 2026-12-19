@@ -256,7 +256,7 @@ describe('a person’s new picture', () => {
     const anna = (id: string) => ({
       entity_id: 'person.anna',
       state: 'home',
-      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/512x512` },
+      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/256x256` },
     });
     const params = await openSearch(
       { ...CARD, profiles: [{ ...PROFILES[0], person: 'person.anna' }, PROFILES[1]] },
@@ -264,15 +264,15 @@ describe('a person’s new picture', () => {
     );
     const face = () =>
       params.source.find('swim').groups.flatMap((group) => group.hits)[0].row.people?.[0].shape;
-    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/one/512x512' });
-    expect(heldPictures()).toContain('/api/image/serve/one/512x512');
+    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/one/256x256' });
+    expect(heldPictures()).toContain('/api/image/serve/one/256x256');
     const { card, hass } = mounted;
     card.hass = { ...hass, states: { ...hass.states, 'person.anna': anna('two') } } as Types.Hass;
     await settle([card]);
-    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/two/512x512' });
+    expect(face()).toMatchObject({ kind: 'picture', src: '/api/image/serve/two/256x256' });
     // The card let the old picture go, as Home Assistant no longer gives it to Anna.
-    expect(heldPictures()).toContain('/api/image/serve/two/512x512');
-    expect(heldPictures()).not.toContain('/api/image/serve/one/512x512');
+    expect(heldPictures()).toContain('/api/image/serve/two/256x256');
+    expect(heldPictures()).not.toContain('/api/image/serve/one/256x256');
     // A card configured before it is handed Home Assistant knows nothing of Anna's picture yet, and
     // lets nothing go.
     const early = document.createElement('calendar-card-pro-dev') as Card;
@@ -283,14 +283,14 @@ describe('a person’s new picture', () => {
     });
     document.body.appendChild(early);
     await settle([early]);
-    expect(heldPictures()).toContain('/api/image/serve/two/512x512');
+    expect(heldPictures()).toContain('/api/image/serve/two/256x256');
   });
 
   it('reaches an open panel on a card without lists, its term kept', async () => {
     const anna = (id: string) => ({
       entity_id: 'person.anna',
       state: 'home',
-      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/512x512` },
+      attributes: { friendly_name: 'Anna', entity_picture: `/api/image/serve/${id}/256x256` },
     });
     const params = await openSearch(
       {
@@ -304,13 +304,13 @@ describe('a person’s new picture', () => {
     );
     const root = await showPanel(params, 'swim');
     const src = () => option(root, 'Swim').querySelector('.row-avatar img')?.getAttribute('src');
-    expect(src()).toBe('/api/image/serve/one/512x512');
+    expect(src()).toBe('/api/image/serve/one/256x256');
     const { card, hass } = mounted;
     card.hass = { ...hass, states: { ...hass.states, 'person.anna': anna('two') } } as Types.Hass;
     await settle([card]);
     const panel = document.querySelector(SEARCH_PANEL_TAG) as Panel;
     await panel.updateComplete;
-    expect(src()).toBe('/api/image/serve/two/512x512');
+    expect(src()).toBe('/api/image/serve/two/256x256');
   });
 });
 

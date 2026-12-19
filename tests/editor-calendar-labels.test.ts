@@ -47,7 +47,7 @@ const STATES = {
   'person.anna': {
     entity_id: 'person.anna',
     state: 'home',
-    attributes: { friendly_name: 'Anna', entity_picture: '/api/image/serve/anna/512x512' },
+    attributes: { friendly_name: 'Anna', entity_picture: '/api/image/serve/anna/256x256' },
   },
 };
 
@@ -87,7 +87,9 @@ describe('the editor’s label resolution', () => {
         hass,
       );
       const type = card ? resolveLabelType(card, entry.label_type) : 'none';
-      const expected = !card || type === 'none' ? undefined : { value: card, type };
+      const person = type === 'image' && card !== entry.label ? (entry.label as string) : undefined;
+      const expected =
+        !card || type === 'none' ? undefined : { value: card, type, ...(person && { person }) };
       expect(resolvedLabel(entry, hass), JSON.stringify(entry)).toEqual(expected);
     }
   });
@@ -112,7 +114,10 @@ describe('a label of several parts', () => {
         hass,
       );
       const type = card ? resolveLabelType(card.value, entry.label_type) : 'none';
-      const expected = !card || type === 'none' ? undefined : { value: card.value, type };
+      const expected =
+        !card || type === 'none'
+          ? undefined
+          : { value: card.value, type, ...(card.person && { person: card.person }) };
       expect(resolvedLabel(entry, hass), JSON.stringify(entry)).toEqual(expected);
     }
   });

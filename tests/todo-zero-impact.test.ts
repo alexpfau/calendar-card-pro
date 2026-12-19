@@ -208,6 +208,12 @@
  * round a picture and no second edge. That changes three fingerprints and nothing drawn: the
  * profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` included, the
  * editor's, without the ring widths its lists set, and the editor's ring sheet's.
+ *
+ * Forced colors' outline on the selected layout tab and on the filter's dot, a lane's initials in
+ * a wide script and the filter menu's width beside a profile's chevron (DESIGN A45 and A46) change
+ * the card's stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and the
+ * 4 px between an editor page's title and its subtitle the editor's in every editor record. No
+ * line but a fingerprint moved.
  */
 
 import { readFileSync } from 'node:fs';

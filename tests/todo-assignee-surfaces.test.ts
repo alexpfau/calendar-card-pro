@@ -47,8 +47,8 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 useMoveCard();
 
-const ANNA_PICTURE = '/api/image/serve/anna/512x512';
-const BEN_PICTURE = '/api/image/serve/ben/512x512';
+const ANNA_PICTURE = '/api/image/serve/anna/256x256';
+const BEN_PICTURE = '/api/image/serve/ben/256x256';
 
 /** Anna, Ben and Maya, who has no Home Assistant person; Chores is Household's, Errands Ben's. */
 const PEOPLE = {
@@ -336,6 +336,25 @@ describe('a list under one person', () => {
       BEN_PICTURE,
     ]);
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
+  });
+
+  it('draws a profile with no avatar by its initials at a row’s end, as its chip names it (DESIGN A45, N25)', async () => {
+    // Maya, renamed with two words and writing avatar: none, is assigned Buy batteries.
+    const config = {
+      ...PROFILES,
+      profiles: PROFILES.profiles.map((profile) =>
+        profile.id === 'maya' ? { ...profile, name: 'Maya Lee', avatar: 'none' } : profile,
+      ),
+    };
+    const { card } = await onDestination('today', config);
+    const faces = row(card, CHORES, 'y1')?.querySelector('.todo-faces-end');
+    const initial = faces?.querySelector('.todo-face-initial > span');
+    expect(text(initial)).toBe('ML');
+    expect(initial?.classList.contains('todo-face-pair')).toBe(true);
+    // At a pair's size, as an avatar's two letters are drawn.
+    expect(ruleOf(todoStyles(css).cssText, '.todo-face > span.todo-face-pair')['font-size']).toBe(
+      'calc(var(--todo-face) * 0.48 * 44 / 56)',
+    );
   });
 
   it('holds a view row’s (i) for a pointer come to rest on its faces, not one moving on from its body (DESIGN A35)', async () => {
@@ -1080,5 +1099,31 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(value('.todo-row > .todo-faces-hold', 'padding-inline-start')).toBe('4px');
     // A row's faces at its end take the size a one-line row draws them at before its due.
     expect(value('.todo-faces-end', '--todo-face')).toBe(value('.todo-faces-due', '--todo-face'));
+  });
+
+  it('stands a row’s faces on its title’s first line, its ring’s line, not its middle (DESIGN A46)', () => {
+    // Where the row's track is shared, the faces' box is a subgrid of it and its faces a line on
+    // the row's baseline, each centered on the cap height as the check cell's ring is.
+    const SUBGRID = '@supports (grid-template-rows: subgrid) and (not (-moz-appearance: none))';
+    const CAP = '@supports (height: 1cap)';
+    const at = (selector: string, property: string, ...rules: string[]) =>
+      all.find(
+        (each) =>
+          each.selectors.includes(selector) &&
+          each.property === property &&
+          each.at.length === rules.length &&
+          rules.every((rule) => each.at.includes(rule)),
+      )?.value;
+    const hold = '.todo-row > .todo-faces-hold';
+    expect(at(hold, 'display', SUBGRID)).toBe('grid');
+    expect(at(hold, 'grid-template-rows', SUBGRID)).toBe('subgrid');
+    expect(at(`${hold} > .todo-faces`, 'align-self', SUBGRID)).toBe('baseline');
+    expect(at(`${hold} > .todo-faces > .todo-face`, 'inset-block-start', SUBGRID, CAP)).toBe(
+      'calc(0.5ex - 0.5cap)',
+    );
+    // Its box still runs the row's height, so the row stays washed and pressable across it.
+    expect(value(hold, 'align-self')).toBe('stretch');
+    // The To-dos view's rows take the same rule, centering nothing of their own.
+    expect(value('.todo-view-surface .todo-row > .todo-faces-hold', 'align-items')).toBeUndefined();
   });
 });

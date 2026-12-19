@@ -4068,7 +4068,13 @@ class CalendarCardPro extends LitElement {
           lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
         )
       : lanes;
-    return LaneRender.laneHeads(heads, this.effectiveConfig, this.safeHass, lists);
+    return LaneRender.laneHeads(
+      heads,
+      this.effectiveConfig,
+      this.safeHass,
+      lists,
+      this.effectiveLanguage,
+    );
   }
 
   /**
@@ -9185,16 +9191,24 @@ class CalendarCardPro extends LitElement {
 
   /** Resolve language before rendering so the current update uses the new strings. */
   /**
-   * Lets go of the avatar pictures Home Assistant no longer gives the people this card's profiles
-   * name: a new picture, at a new address, or none (`rendering/picture.ts` › `settlePictures`,
-   * backlog item 850). It reads only those people, whose pictures the card draws anyway, and only
-   * those whose state Home Assistant holds: a card handed none yet knows nothing of their pictures.
+   * Lets go of the pictures Home Assistant no longer gives the people this card's profiles and
+   * labels name: a new picture, at a new address, or none (`rendering/picture.ts` ›
+   * `settlePictures`, backlog item 850). It reads only those people, whose pictures the card draws
+   * anyway, and only those whose state Home Assistant holds: a card handed none yet knows nothing
+   * of their pictures.
    */
   private _settlePictures(): void {
     const named: string[] = [];
     for (const profile of this.config?._profiles?.profiles ?? []) {
       const person = avatarPerson(profile);
       if (person !== undefined) named.push(person);
+    }
+    // A calendar's or a list's label written as a person draws that person's picture.
+    for (const entry of [...(this.config?.entities ?? []), ...(this.config?.todo_lists ?? [])]) {
+      if (typeof entry === 'string') continue;
+      for (const part of Helpers.labelParts(entry.label)) {
+        if (PersonPictures.isPersonEntityId(part)) named.push(part);
+      }
     }
     // A card whose profiles name nobody reads nothing of Home Assistant here.
     if (named.length === 0) return;
@@ -14420,7 +14434,13 @@ class CalendarCardPro extends LitElement {
           this.effectiveConfig,
           this._cascadeThresholds,
           this._overflowStripPct,
-          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+          LaneRender.laneHeads(
+            this._shownLanes,
+            this.effectiveConfig,
+            this.safeHass,
+            undefined,
+            this.effectiveLanguage,
+          ),
         );
       }
       const month = this.effectiveView === 'month';

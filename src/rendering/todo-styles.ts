@@ -561,14 +561,13 @@ export const todoSeamStyles: CSSResult = css`
     color: var(--secondary-text-color);
   }
 
-  /* Forced colors drop the fills that say the sidebar button, the To-dos entry and the split's
-     layout pill are pressed, so
-     an outline in the system's selection color says it instead, except while the keyboard focus
-     ring is drawn there (spec 16). The overdue dot, a fill too, is drawn in the Mark color with a
-     text-colored edge, so it shows on any system background. */
+  /* Forced colors drop the fills that say the sidebar button and the split's layout pill are
+     pressed, so an outline in the system's selection color says it instead, except while the
+     keyboard focus ring is drawn there (spec 16). The To-dos entry, a segment, takes the card's
+     own rule for a selected segment. The overdue dot, a fill too, is drawn in the Mark color with
+     a text-colored edge, so it shows on any system background. */
   @media (forced-colors: active) {
     .todos-button.pressed:not(:focus-visible),
-    .view-switcher-segment.todos-entry.selected:not(:focus-visible),
     .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
@@ -578,7 +577,6 @@ export const todoSeamStyles: CSSResult = css`
        card's stylesheet, backlog item 732), outweighing the outline that says they are pressed. */
     @media (hover: hover) {
       .todos-button.pressed:hover:not(:focus-visible),
-      .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible),
       .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible) {
         outline: 1px dashed Highlight;
         outline-offset: -1px;
@@ -586,7 +584,6 @@ export const todoSeamStyles: CSSResult = css`
     }
 
     .todos-button.pressed:active:not(:focus-visible),
-    .view-switcher-segment.todos-entry.selected:active:not(:focus-visible),
     .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible) {
       outline: 3px double Highlight;
       outline-offset: -3px;
