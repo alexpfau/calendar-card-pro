@@ -203,6 +203,12 @@
  * filter menu's ringed faces; the editor's, with All Calendars & Lists restyled; and every editor
  * record adopts one sheet more, the ring on the editor's profile lists. `reconfigured-from-a-list`
  * takes the card's and the profiles' by hand.
+ *
+ * The ring then became one 1px line in the profile's color on every kind (DESIGN A46), with no gap
+ * round a picture and no second edge. That changes three fingerprints and nothing drawn: the
+ * profiles' sheet's in every record that adopts it, `reconfigured-from-a-list` included, the
+ * editor's, without the ring widths its lists set, and the editor's ring sheet's.
+ *
  * Forced colors' outline on the selected layout tab and on the filter's dot, a lane's initials in
  * a wide script and the filter menu's width beside a profile's chevron (DESIGN A45 and A46) change
  * the card's stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and the

@@ -229,12 +229,10 @@ export const identityStyles: CSSResult = css`
   }
 
   /* The filter menu's avatar carries its profile's color as a ring, as the editor's Profiles list
-     does (DESIGN A42), so it is drawn larger than a chip's face: a picture keeps 18px inside its
-     gap and ring. One size with large controls too, where the rows are taller anyway. */
+     does (DESIGN A42), and is drawn larger than a chip's face. One size with large controls too,
+     where the rows are taller anyway. */
   .legend-chip-face.legend-menu-face {
     --ccp-avatar-size: 26px;
-    --ccp-ring: 3px;
-    --ccp-ring-pad: 4px;
     inline-size: 26px;
     block-size: 26px;
   }

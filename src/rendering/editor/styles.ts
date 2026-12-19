@@ -2799,13 +2799,6 @@ export default css`
     font-size: 15px;
   }
 
-  /* The ring a profile's color draws on its avatar where profiles are listed (DESIGN A42,
-     todos/avatar.ts › avatarRingStyles): its width with the edge, and a picture's inset. */
-  :is(.profile-list, .people-page-face) .ccp-avatar {
-    --ccp-ring: 3.5px;
-    --ccp-ring-pad: 5px;
-  }
-
   .profile-children {
     display: flex;
     flex-wrap: wrap;
@@ -3314,8 +3307,6 @@ export default css`
 
   .src-head .ccp-avatar {
     --ccp-avatar-size: 32px;
-    --ccp-ring: 3px;
-    --ccp-ring-pad: 4.5px;
     flex: none;
     font-size: 13px;
   }

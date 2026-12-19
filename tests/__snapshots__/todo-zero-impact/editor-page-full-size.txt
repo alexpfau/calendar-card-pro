@@ -8,9 +8,9 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 75356 a68819f408c2ae2b
+      #adopted 75222 8f9097395a406f2e
       #adopted 5632 b14d76a42d80e5a6
-      #adopted 1588 cbbb1907fa84559a
+      #adopted 831 a7023a8605d16640
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -794,9 +794,9 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 75356 a68819f408c2ae2b
+      #adopted 75222 8f9097395a406f2e
       #adopted 5632 b14d76a42d80e5a6
-      #adopted 1588 cbbb1907fa84559a
+      #adopted 831 a7023a8605d16640
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -1653,9 +1653,9 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 75356 a68819f408c2ae2b
+      #adopted 75222 8f9097395a406f2e
       #adopted 5632 b14d76a42d80e5a6
-      #adopted 1588 cbbb1907fa84559a
+      #adopted 831 a7023a8605d16640
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -2512,9 +2512,9 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 75356 a68819f408c2ae2b
+      #adopted 75222 8f9097395a406f2e
       #adopted 5632 b14d76a42d80e5a6
-      #adopted 1588 cbbb1907fa84559a
+      #adopted 831 a7023a8605d16640
       #comment ""
       #text "\n      "
       <div class="card-config">
