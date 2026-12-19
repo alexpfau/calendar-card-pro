@@ -89,6 +89,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import type { AvatarData } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -1616,6 +1617,8 @@ class CalendarCardPro extends LitElement {
       ? (id: string) =>
           this._copyParams(id, mergedFrom, merged?.find((each) => each.id === id)?.color, origin)
       : undefined;
+    // Who it is for, as its row draws them in the view on screen (A43); a copy's, its own alone.
+    const people = this._popoverPeople(event);
     return {
       mode: 'event',
       calendarId,
@@ -1623,13 +1626,65 @@ class CalendarCardPro extends LitElement {
       display,
       ...(locked && { private: { ...locked } }),
       color: calendar.color,
-      calendars: [calendar, ...moveTargets.map((id) => this._popoverCalendar(id))],
+      calendars: [
+        calendar,
+        ...moveTargets.map((id) => {
+          // Who the event would be for once moved there, as its row there would draw them.
+          const moved = this._popoverPeople(this._eventIn(event, id));
+          return { ...this._popoverCalendar(id), ...(moved && { people: moved }) };
+        }),
+      ],
       ...(merged && { merged, copy }),
+      ...(people && { people }),
       ...(EventDetails.listsSeveralPlaces(event, language) && { severalPlaces: true }),
       ...permissions,
       anchor: origin,
       updated: (...ids) => this._refreshAfterWrite({ ids: ids.length ? ids : [calendarId] }),
     };
+  }
+
+  /**
+   * The avatars an event's row draws ahead of its title, for the popover (A43), their colors read
+   * out of the card's own custom properties as the popover's calendar colors are. Asked only of an
+   * event whose calendar draws its profile's avatar (`show_avatar`, `avatar: none`), so a card that
+   * draws none, an upgraded one among them, reads nothing more of Home Assistant.
+   *
+   * @param event - The event
+   * @returns The avatars, or undefined where its row draws none
+   */
+  private _popoverPeople(event: Types.CalendarEventData): AvatarData[] | undefined {
+    const drawsAvatar = [
+      event._matchedConfig,
+      ...(event._mergedFrom ?? []).map((each) => each.config),
+    ].some(
+      (each) =>
+        each?._ownerId !== undefined &&
+        each.show_avatar !== false &&
+        this.config._profiles?.profiles.find((profile) => profile.id === each._ownerId)?.avatar !==
+          'none',
+    );
+    if (!drawsAvatar) return undefined;
+    return Presentation.eventAvatars(
+      event,
+      this.effectiveConfig,
+      this.effectiveLanguage,
+      this.hass,
+    )?.map((each) => (each.color ? { ...each, color: this._resolvedColor(each.color) } : each));
+  }
+
+  /**
+   * An event as it would be once moved to another calendar: held by that calendar's first entry
+   * alone.
+   *
+   * @param event - The event
+   * @param calendarId - The calendar it would move to
+   * @returns The event there
+   */
+  private _eventIn(event: Types.CalendarEventData, calendarId: string): Types.CalendarEventData {
+    const entry = this.config.entities.find(
+      (each): each is Types.EntityConfig => typeof each !== 'string' && each.entity === calendarId,
+    );
+    return { ...event, _entityId: calendarId, _matchedConfig: entry, _mergedFrom: undefined };
   }
 
   /**
