@@ -4736,7 +4736,7 @@ describe('what the to-do stylesheet keeps', () => {
       all.filter(
         (rule) =>
           rule.selector.includes('events-tinted') &&
-          !rule.selector.startsWith('.todo-days:not(.events-tinted) '),
+          !/\.todo-days:not\(\.events-tinted\)/.test(rule.selector),
       ),
     ).toEqual([]);
     // Nothing in the gap above an event, or above a to-do unless a to-do comes before it.

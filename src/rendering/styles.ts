@@ -6655,7 +6655,7 @@ export const cardStyles = css`
      larger, and starts its lanes later to keep the wash 4px from a lane's line (todos.js). In a
      lane on any other card the reach is what keeps the wash 4px from that line, nothing moving:
      the padding keeps an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it, counting
-     the line as 1px. Columns' lines between days count as 1px. */
+     the line as 1px. Columns' lines between days with lanes count as 1px. */
   :where(.lane-matrix) {
     --calendar-card-wash-reach: clamp(
       0px,
@@ -6670,6 +6670,17 @@ export const cardStyles = css`
           8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
         ) -
         4px,
+      8px
+    );
+  }
+
+  /* Without lanes, a day after a drawn rule carries the rule's width and the gutter it stands in
+     the middle of, and its washes keep 4px from it, to nothing where the gutter leaves no room; a
+     day with none before it keeps the whole reach. */
+  :where(.column-grid:not(.with-lanes) > .day-column) {
+    --calendar-card-wash-reach: clamp(
+      0px,
+      (var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px,
       8px
     );
   }
@@ -6888,8 +6899,9 @@ export const cardStyles = css`
   /* Columns' body clips at the first day's start, where a wash reaching before the day's events
      would be cut short: opened by the reach there, as the card opens its end for a countdown's
      overhang, so nothing inside moves. Not with lanes, whose first track is their names, and whose
-     names stick to the body's start while the days scroll. */
-  .calendar-card-pro.column-view:not(.events-tinted)
+     names stick to the body's start while the days scroll; a card whose days hold to-dos, or that
+     draws the day line, opens it by its rings' reach (todos.js). */
+  .calendar-card-pro.column-view:not(.events-tinted):not(.todo-days):not(.day-line)
     .content-container:has(.column-grid:not(.with-lanes)) {
     margin-inline-start: -8px;
     padding-inline-start: 8px;

@@ -324,7 +324,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column tomorrow future-day " style="grid-column:2;grid-row:2;">
+<div class=" day-column tomorrow future-day " style="grid-column:2;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -362,7 +362,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:3;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:3;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -421,7 +421,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:4;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:4;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -453,7 +453,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:5;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:5;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -485,7 +485,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:6;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:6;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:2px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -517,7 +517,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:7;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:7;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -549,7 +549,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:8;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:8;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -581,7 +581,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:9;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:9;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -613,7 +613,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:10;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:10;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -645,7 +645,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:11;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:11;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -677,7 +677,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:12;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:12;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -709,7 +709,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:13;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:13;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:2px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -741,7 +741,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:14;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:14;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -773,7 +773,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:15;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:15;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:3px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -805,7 +805,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:16;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:16;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -837,7 +837,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:17;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:17;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -869,7 +869,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:18;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:18;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -901,7 +901,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day weekend " style="grid-column:19;grid-row:2;">
+<div class=" day-column future-day weekend " style="grid-column:19;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:1px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">
@@ -933,7 +933,7 @@ exports[`column view DOM > renders day, week and month separators 1`] = `
 </div>
 </div>
 </div>
-<div class=" day-column future-day " style="grid-column:20;grid-row:2;">
+<div class=" day-column future-day " style="grid-column:20;grid-row:2;--todo-day-column-gap:10px;--todo-day-rule-width:2px;">
 <div class="column-day-header">
 <div class=" column-date-content with-today-tile ">
 <div class="weekday">

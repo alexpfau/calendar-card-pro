@@ -305,6 +305,8 @@ function renderColumnLaneCells(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
+ * @param ruleWidth - The width of the rule drawn before this day, written with the gutter it stands
+ *   in where its washes keep clear of it, or undefined
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -317,6 +319,7 @@ function renderDayColumn(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  ruleWidth?: string,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -354,6 +357,10 @@ function renderDayColumn(
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
         gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
+        ...(ruleWidth !== undefined && {
+          '--todo-day-column-gap': ViewConfig.sanitizeGutter(config.day_spacing),
+          '--todo-day-rule-width': ruleWidth,
+        }),
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
@@ -539,12 +546,19 @@ export function renderColumnGroupedEvents(
   const offset = lanes ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset);
 
-  const separators = boundaries
+  const drawn = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
-    .filter(({ separator, index }) => separator !== null && index > 0)
-    .map(({ separator, index }) =>
-      renderDaySeparator(separator as DaySeparator, index + offset, gutter, lanes),
+    .filter(
+      (entry): entry is { separator: DaySeparator; index: number } =>
+        entry.separator !== null && entry.index > 0,
     );
+  const separators = drawn.map(({ separator, index }) =>
+    renderDaySeparator(separator, index + offset, gutter, lanes),
+  );
+  // Without lanes, a day's washes keep clear of the rule drawn before it, which stands in the
+  // middle of the gutter, where they start before the events' edge: on an untinted card, and on
+  // any card with to-dos on its days (backlog items 864 and 870).
+  const ruleBefore = new Map(drawn.map(({ separator, index }) => [index, separator.width]));
 
   return html`
     <div
@@ -596,6 +610,9 @@ export function renderColumnGroupedEvents(
           eventsTappable,
           dayAdd,
           heads,
+          lanes || (!config._todoDays && config.event_background_opacity > 0)
+            ? undefined
+            : ruleBefore.get(index),
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>

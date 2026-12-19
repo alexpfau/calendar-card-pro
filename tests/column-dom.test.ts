@@ -669,6 +669,34 @@ describe('column view DOM', () => {
       expect(new Set(rules.map((rule) => rule.color))).toEqual(new Set(['rgb(1, 2, 3)']));
     });
 
+    it('tells an untinted card’s day the rule before it and the gutter it stands in (backlog items 864 and 870)', () => {
+      const ruled = (config: Types.Config) =>
+        Array.from(
+          renderColumnContainer(EVENTS, config).querySelectorAll<HTMLElement>('.day-column'),
+        ).map((day) => [
+          day.style.getPropertyValue('--todo-day-rule-width'),
+          day.style.getPropertyValue('--todo-day-column-gap'),
+        ]);
+      const todoDays = { dayLine: { list: false, column: false }, scale: 1 };
+      const rules = { day_separator_width: '1px', week_separator_width: '3px', day_spacing: '8px' };
+      const days = ruled(spanConfig({ ...rules, _todoDays: todoDays }));
+      // The first day has no rule before it, so its washes keep their whole reach; each other day
+      // takes its own rule's width, the week's on the Mondays (indices 5 and 12).
+      expect(days[0]).toEqual(['', '']);
+      expect(days.slice(1).map(([width]) => width)).toEqual(
+        Array.from({ length: 14 }, (_, index) => ([4, 11].includes(index) ? '3px' : '1px')),
+      );
+      expect(new Set(days.slice(1).map(([, gap]) => gap))).toEqual(new Set(['8px']));
+      // Any untinted card's events wash before their edge, so its days are told the same (backlog
+      // item 870); a tinted card without to-dos on its days, and one without rules, are drawn as
+      // they were.
+      expect(ruled(spanConfig(rules))).toEqual(days);
+      expect(new Set(ruled(spanConfig({ ...rules, event_background_opacity: 20 })).flat())).toEqual(
+        new Set(['']),
+      );
+      expect(new Set(ruled(spanConfig({ _todoDays: todoDays })).flat())).toEqual(new Set(['']));
+    });
+
     it('lets a week rule win over a day rule at a week boundary', () => {
       const container = renderColumnContainer(
         EVENTS,

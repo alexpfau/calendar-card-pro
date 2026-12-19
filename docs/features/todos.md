@@ -331,8 +331,10 @@ todos:
   mouse, a press and the keyboard's focus ring start just before a to-do's circle, however large
   the event font draws it, and before an event's colored bar too, so the circle and the bar sit
   inside them and a day's highlights line up. Every corner of a highlight is round, also where
-  events touch. With `event_background_opacity` above 0, highlights stay as they were: a tinted
-  event's is its tinted box, which already holds its bar.
+  events touch. In Columns a highlight stops short of a day separator, and where `day_spacing`
+  leaves no room beside a wide one it starts at the event's edge. With `event_background_opacity`
+  above 0, highlights stay as they were: a tinted event's is its tinted box, which already holds
+  its bar.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's

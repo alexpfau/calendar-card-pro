@@ -499,30 +499,54 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px)';
     expect(
       todos
+        .filter((d) => d.property === '--todo-day-ring-reach')
+        .flatMap((d) => d.selectors)
+        .sort(),
+    ).toEqual(['.todo-days', '.todo-days.day-line']);
+    expect(of('--todo-day-ring-reach', '.todo-days')).toEqual([`calc(max(8px, ${ring} - 4px))`]);
+    expect(of('--todo-day-ring-reach', '.todo-days.day-line')).toEqual([
+      `calc(max(8px, ${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px))`,
+    ]);
+    // The wash reaches as far, except where Columns bound it to the room before a day's line.
+    const BOUNDED =
+      'calc(max(0px, min(var(--todo-day-ring-reach), var(--todo-day-rule-room, var(--todo-day-ring-reach)))))';
+    const RADIUS =
+      'calc(min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach)))';
+    expect(
+      todos
         .filter((d) => d.property === '--calendar-card-wash-reach')
         .flatMap((d) => d.selectors)
         .sort(),
     ).toEqual(
       [
-        '.todo-days .day-table',
+        '.todo-days',
         '.todo-days .lane-matrix',
         '.todo-days .column-grid',
-        '.todo-days.day-line .day-table',
-        '.todo-days.day-line .lane-matrix',
-        '.todo-days.day-line .column-grid',
+        '.todo-days .column-grid:not(.with-lanes) > .day-column',
       ].sort(),
     );
-    for (const layout of ['.day-table', '.lane-matrix', '.column-grid']) {
-      expect(of('--calendar-card-wash-reach', `.todo-days ${layout}`)).toEqual([
-        `calc(max(8px, ${ring} - 4px))`,
-      ]);
-      expect(of('--calendar-card-wash-reach', `.todo-days.day-line ${layout}`)).toEqual([
-        `calc(max(8px, ${ring} - var(--calendar-card-line-width-vertical) / 2 + 1px))`,
-      ]);
-      expect(of('--todo-day-wash-start-radius', `.todo-days ${layout}`)).toEqual([
-        'calc(min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach)))',
-      ]);
+    // List's lanes take the ring's reach whole, outranking the card's own in a lane.
+    expect(of('--calendar-card-wash-reach', '.todo-days .lane-matrix')).toEqual([
+      'var(--todo-day-ring-reach)',
+    ]);
+    expect(of('--calendar-card-wash-reach', '.todo-days')).toEqual(['var(--todo-day-ring-reach)']);
+    // A custom property inherits its value, so the corners are restated wherever the reach is.
+    for (const at of [
+      '.todo-days',
+      '.todo-days .column-grid',
+      '.todo-days .column-grid:not(.with-lanes) > .day-column',
+    ]) {
+      if (at !== '.todo-days') expect(of('--calendar-card-wash-reach', at)).toEqual([BOUNDED]);
+      expect(of('--todo-day-wash-start-radius', at)).toEqual([RADIUS]);
     }
+    // With lanes, the room a ring's own room keeps from the line, less 4px; without, half of what
+    // the gutter leaves beside the rule drawn before the day, less 4px.
+    expect(of('--todo-day-rule-room', '.todo-days .column-grid.with-lanes')).toEqual([
+      'calc(max((var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2, 8px - (var(--todo-day-rule-width, 1px) - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)',
+    ]);
+    expect(
+      of('--todo-day-rule-room', '.todo-days .column-grid:not(.with-lanes) > .day-column'),
+    ).toEqual(['calc((var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px)']);
     // Every other card's reach is 8px, the fallback each rule reading it names, and in a lane what
     // keeps the wash 4px from the line before it, nothing moving (backlog item 870). The to-do
     // sheet's reach, under .todo-days, outranks it.
@@ -535,6 +559,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
         'clamp(0px, max((var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) / 2, 8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2) - 4px, 8px)',
       ],
       [
+        [':where(.column-grid:not(.with-lanes) > .day-column)'],
+        'clamp(0px, (var(--todo-day-column-gap) - var(--todo-day-rule-width)) / 2 - 4px, 8px)',
+      ],
+      [
         [':where(.column-grid.with-lanes)'],
         'clamp(0px, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px, 8px)',
       ],
@@ -542,6 +570,40 @@ describe('every hover and press, by family (backlog item 558)', () => {
     const reads = [...cardStyles.cssText.matchAll(/var\(--calendar-card-wash-reach(,[^)]*)?\)/g)];
     expect(reads.length).toBeGreaterThan(3);
     expect(new Set(reads.map((m) => m[1]))).toEqual(new Set([', 8px']));
+  });
+
+  it('dims a finished event’s parts, so its wash stays undimmed under its bar (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todos.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    const PAST = `${U} .column-events > .event-interactive.past-event > .event-content`;
+    expect(of(PAST)).toEqual(['opacity: 1']);
+    // The card's own dimming, read off its stylesheet, so the two cannot part.
+    const card = declarations(cardStyles.cssText).filter(
+      (d) => d.property === 'opacity' && d.selectors.includes('.past-event .event-content'),
+    );
+    expect(card).toHaveLength(1);
+    expect(of(`${PAST} > *`)).toEqual([`opacity: ${card[0].value}`]);
+  });
+
+  it('opens Columns’ body by the reach on an untinted card, with or without a to-do on the page (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => `${d.property}: ${flatCalc(d.value)}`);
+    const HAS = ':has(.column-events > .todo-cell)';
+    for (const [card, least] of [
+      ['.calendar-card-pro.todo-days:not(.events-tinted).column-view', '8px'],
+      ['.calendar-card-pro.day-line.todo-days:not(.events-tinted).column-view', '12px'],
+    ]) {
+      for (const container of [`${card} .content-container`, `${card} .content-container${HAS}`]) {
+        expect(of(container)).toEqual([
+          `margin-inline-start: calc(-1 * max(${least}, var(--todo-day-ring-reach)))`,
+          `padding-inline-start: calc(max(${least}, var(--todo-day-ring-reach)))`,
+        ]);
+      }
+    }
   });
 
   it('washes an untinted event before its edge on every card, on a layer that takes no press, every corner round (backlog items 864 and 870)', () => {
@@ -561,11 +623,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
     ];
     const REACH = 'inset-inline-start: calc(-1 * var(--calendar-card-wash-reach, 8px))';
     // The to-do sheet no longer touches an event's wash or its rings: the card draws them for
-    // every card, with lists or without.
+    // every card, with lists or without. It dims a finished event's parts, below.
     expect(
       declarations(todoStyles(css).cssText).filter((d) =>
-        d.selectors.some((s) =>
-          /\.event-button|\.event-interactive|td\.event-tappable|\.event\.search-ring/.test(s),
+        d.selectors.some(
+          (s) =>
+            /\.event-button|\.event-interactive|td\.event-tappable|\.event\.search-ring/.test(s) &&
+            !/\.event-interactive\.past-event > \.event-content/.test(s),
         ),
       ),
     ).toEqual([]);
@@ -686,6 +750,14 @@ describe('every hover and press, by family (backlog item 558)', () => {
         ['', 'transition-duration: var(--calendar-card-motion-press, 15ms)'],
       ]);
     }
+    // No layer of a Columns event without the day line is its content's, which a past event dims.
+    expect(
+      cardRules
+        .flatMap((d) => d.selectors)
+        .filter(
+          (s) => /\.event-content::before$/.test(s) && !s.startsWith('.calendar-card-pro.day-line'),
+        ),
+    ).toEqual([]);
     // What dims a past event dims its content, never the event's own layer.
     expect(
       cardRules
@@ -706,7 +778,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
     // with lanes, whose names stick to that start.
     expect(
       of(
-        '.calendar-card-pro.column-view:not(.events-tinted) .content-container:has(.column-grid:not(.with-lanes))',
+        '.calendar-card-pro.column-view:not(.events-tinted):not(.todo-days):not(.day-line) .content-container:has(.column-grid:not(.with-lanes))',
       ),
     ).toEqual([
       ['', 'margin-inline-start: -8px'],
