@@ -673,3 +673,67 @@ describe('Only’s device memory', () => {
     expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
   });
 });
+
+describe('Only beside a calendar that failed (backlog item 863)', () => {
+  /**
+   * Leo's calendar fails; Ben's answers with an event today; Chores holds a to-do nobody took,
+   * due today or on `on`, assigned to `who` where it names someone.
+   */
+  async function failing(on = '2026-11-20', who?: string) {
+    const at = home();
+    const lunch = {
+      summary: 'Supplier lunch',
+      start: { dateTime: '2026-11-20T12:00:00Z' },
+      end: { dateTime: '2026-11-20T13:00:00Z' },
+    };
+    at.hass = {
+      ...at.hass,
+      callApi: (_method: string, path: string) =>
+        path.startsWith('calendars/calendar.leo')
+          ? Promise.reject(new Error('Internal Server Error'))
+          : Promise.resolve([lunch]),
+    } as typeof at.hass;
+    const profiles = CAFE.profiles.map((profile) =>
+      profile.id === 'leo' ? { ...profile, calendars: ['calendar.leo'] } : profile,
+    );
+    const due = pushed('d1', 'Sweep the terrace', {
+      due: on,
+      ...(who ? { description: line(who) } : {}),
+    });
+    const card = await mount({ ...LIST_CARD, ...CAFE, profiles }, at, [...JOBS, due], [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    return card;
+  }
+
+  const days = (card: Card) => text($(card, '.content-container'));
+  const notice = (card: Card) => text($(card, '.fetch-error'));
+
+  it('keeps the days and their to-dos where Only hides every calendar', async () => {
+    const card = await failing();
+    await onlyFromMenu(card, 'Not assigned');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('keeps them where Only hides the calendar that answered', async () => {
+    const card = await failing();
+    await onlyFromMenu(card, 'Café');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('keeps them where Only shows a person whose own calendar failed', async () => {
+    const card = await failing('2026-11-20', 'leo');
+    await onlyFromMenu(card, 'Leo');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('draws only the notice where the days drawn hold no to-do', async () => {
+    const card = await failing('2027-01-15');
+    await onlyFromMenu(card, 'Not assigned');
+    expect(notice(card)).toContain('calendar.leo');
+    expect($(card, '.content-container')!.children.length).toBe(0);
+  });
+});

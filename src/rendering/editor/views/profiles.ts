@@ -30,16 +30,20 @@ import { type holdPicture, renderPicture } from '../../picture';
  * @param data - The avatar, or undefined for `avatar: none`, which draws an empty disc
  * @param fallback - The initials drawn where an icon cannot be
  * @param hold - The picture holder: the card's, where it handed the editor one
+ * @param color - The profile's color, which rings the empty disc where profiles are listed
+ *   (DESIGN A42); the disc itself stays neutral
  * @returns The avatar
  */
 export function avatar(
   data: AvatarData | undefined,
   fallback: string,
   hold: typeof holdPicture,
+  color?: string,
 ): TemplateResult {
   if (data === undefined) {
     return html`<span
-      class="ccp-avatar ccp-avatar-neutral ccp-avatar-none"
+      class="ccp-avatar ccp-avatar-neutral ccp-avatar-none profile-avatar"
+      style=${color === undefined ? nothing : `--ccp-avatar-color: ${color}`}
       aria-hidden="true"
     ></span>`;
   }

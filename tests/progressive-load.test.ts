@@ -953,7 +953,8 @@ describe('a calendar still out (backlog item 837)', () => {
     });
     card.hass = hass;
     document.body.appendChild(card);
-    card._hiddenCalendars = new Set(['calendar.ben']);
+    // The key the filter holds: Ben's calendar's profile, as a press on its chip stores it.
+    card._hiddenCalendars = new Set(['profile:ben']);
 
     await settleFor(card, 30_200);
     expect(drawn(card)).toEqual([]);
@@ -1092,6 +1093,98 @@ describe('a calendar still out (backlog item 837)', () => {
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(failureNotice(card)).toContain('calendar.ben');
     expect(waiting(card)).toBeNull();
+  });
+});
+
+describe('a calendar the legend hides, with events, at the deadline (backlog item 863)', () => {
+  type Hiding = CardUnderTest & { _hiddenCalendars: ReadonlySet<string> };
+  const TOOLBAR = { show: true, legend: true, view_switcher: false, add_event: false };
+  const content = (card: CardUnderTest): Element =>
+    card.shadowRoot!.querySelector('.content-container')!;
+
+  /** Anna late or failing, Ben with an event; the legend hides `hidden` once the card is attached. */
+  async function atDeadline(
+    anna: Answer,
+    config: Record<string, unknown>,
+    hidden?: string[],
+  ): Promise<Hiding> {
+    const { hass } = hassFor({ 'calendar.anna': anna, 'calendar.ben': { after: 100 } });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Hiding;
+    card.setConfig({ days_to_show: 1, toolbar: TOOLBAR, ...config });
+    card.hass = hass;
+    document.body.appendChild(card);
+    if (hidden) card._hiddenCalendars = new Set(hidden);
+    await settleFor(card, 30_200);
+    return card;
+  }
+
+  for (const view of ['list', 'column', 'grid', 'month'] as const) {
+    it(`draws only the notice in ${view} where the one that answered is hidden`, async () => {
+      const card = await atDeadline(
+        { after: 40_000 },
+        { view, entities: ['calendar.anna', 'calendar.ben'] },
+        ['profile:ben'],
+      );
+
+      expect(card.isInitialLoad).toBe(false);
+      expect(content(card).children.length).toBe(0);
+      expect(failureNotice(card)).toContain('calendar.anna');
+      expect(failureNotice(card)).not.toContain('calendar.ben');
+    });
+  }
+
+  it('draws only the notice where the shown calendar failed outright', async () => {
+    const card = await atDeadline(
+      { after: 100, fail: true },
+      { entities: ['calendar.anna', 'calendar.ben'] },
+      ['profile:ben'],
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws only the notice where the calendar starts hidden, under chips', async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      {
+        entities: ['calendar.anna', { entity: 'calendar.ben', hidden_by_default: true }],
+        toolbar: { ...TOOLBAR, legend: 'chips' },
+      },
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it("draws only the notice where the menu hides one calendar of a person's two", async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      {
+        entities: undefined,
+        config_version: 7,
+        profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna', 'calendar.ben'] }],
+      },
+      ['source:anna/calendar.ben'],
+    );
+
+    expect(content(card).children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws the days beside the notice once the legend shows the calendar again', async () => {
+    const card = await atDeadline(
+      { after: 40_000 },
+      { entities: ['calendar.anna', 'calendar.ben'] },
+      ['profile:ben'],
+    );
+
+    card._hiddenCalendars = new Set();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await card.updateComplete;
+
+    expect(drawn(card)).toEqual(['Ben piano']);
+    expect(failureNotice(card)).toContain('calendar.anna');
   });
 });
 
