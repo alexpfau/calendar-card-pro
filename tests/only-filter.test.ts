@@ -23,7 +23,8 @@ import {
   text,
   useMoveCard,
 } from './helpers/todo-move-card';
-import { settle } from './helpers/zero-impact';
+import { deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
 import { LEGEND_CHANGED_EVENT, type LegendChange } from '../src/rendering/legend';
 import { rowShown } from '../src/todos/session';
 import {
@@ -733,6 +734,97 @@ describe('Only beside a calendar that failed (backlog item 863)', () => {
   it('draws only the notice where the days drawn hold no to-do', async () => {
     const card = await failing('2027-01-15');
     await onlyFromMenu(card, 'Not assigned');
+    expect(notice(card)).toContain('calendar.leo');
+    expect($(card, '.content-container')!.children.length).toBe(0);
+  });
+});
+
+describe('every calendar failed, beside lists that loaded', () => {
+  /**
+   * Ben's calendar and Leo's both fail; Chores holds a to-do nobody took, due on `on`. The card
+   * draws `view` at `width`, with `config` beside the café's own.
+   */
+  async function allFailing(
+    view: string,
+    config: Record<string, unknown> = {},
+    on = '2026-11-21',
+    width = 1200,
+  ) {
+    const at = home();
+    at.hass = {
+      ...at.hass,
+      callApi: () => Promise.reject(new Error('Internal Server Error')),
+    } as typeof at.hass;
+    const profiles = CAFE.profiles.map((profile) =>
+      profile.id === 'leo' ? { ...profile, calendars: ['calendar.leo'] } : profile,
+    );
+    const due = pushed('d1', 'Sweep the terrace', { due: on });
+    const card = await mount(
+      { ...LIST_CARD, ...CAFE, profiles, view, ...config },
+      at,
+      [...JOBS, due],
+      [],
+      [],
+    );
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    if (width !== 1200) {
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle([card]);
+    }
+    return card;
+  }
+
+  const days = (card: Card) => text($(card, '.content-container'));
+  const notice = (card: Card) => text($(card, '.fetch-error'));
+
+  it.each([
+    ['list', {}],
+    ['column', {}],
+    ['grid', {}],
+    ['month', {}],
+    ['list', { lanes: true }],
+    ['column', { lanes: true }],
+    ['grid', { lanes: true }],
+  ])(
+    'draws the days holding to-dos in %s %j, the notice naming both calendars',
+    async (view, config) => {
+      const card = await allFailing(view, config);
+      expect(notice(card)).toContain('calendar.leo');
+      expect(notice(card)).toContain('Anna');
+      expect(days(card)).toContain('Sweep the terrace');
+      // Grid's lanes are slices of its hours, drawn only by the events in them.
+      if (view !== 'grid') expect($(card, '.lane-header') !== null).toBe('lanes' in config);
+    },
+  );
+
+  it('draws them in a narrow Month, its day marked and its Day List holding the to-do', async () => {
+    const card = await allFailing('month', {}, '2026-11-20', 360);
+    expect($(card, '.month-container.month-narrow')).not.toBeNull();
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('draws them under Only Not Assigned and Only Café', async () => {
+    const card = await allFailing('list');
+    await onlyFromMenu(card, 'Not assigned');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+    await onlyFromMenu(card, 'Café');
+    expect(notice(card)).toContain('calendar.leo');
+    expect(days(card)).toContain('Sweep the terrace');
+  });
+
+  it('draws only the notice where the days drawn hold no to-do', async () => {
+    const card = await allFailing('list', {}, '2027-01-15');
+    expect(notice(card)).toContain('calendar.leo');
+    expect($(card, '.content-container')!.children.length).toBe(0);
+  });
+
+  it('draws only the notice where Only hides every list holding a to-do on those days', async () => {
+    const card = await allFailing('list');
+    await onlyFromMenu(card, 'Leo');
     expect(notice(card)).toContain('calendar.leo');
     expect($(card, '.content-container')!.children.length).toBe(0);
   });
