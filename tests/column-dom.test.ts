@@ -775,6 +775,9 @@ describe('column view DOM', () => {
         'calc(8px +8px)',
         'calc(8px',
         'calc(8px))',
+        'calc(8px\u00a0+\u00a02px)',
+        'calc(8px\u000b+\u000b2px)',
+        'calc(8px\u2003+\u20032px)',
       ]) {
         expect(Column.roomLength(odd), odd).toBeUndefined();
       }

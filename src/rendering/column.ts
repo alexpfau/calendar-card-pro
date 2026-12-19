@@ -115,9 +115,12 @@ const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
 /** A whole value that is a number alone, or a number with a unit. */
 const PLAIN = new RegExp(String.raw`^(${NUMBER})([a-z]*)$`, 'i');
 
-/** One token of a math function, after any whitespace, which is kept to tell a sign from an operator. */
+/**
+ * One token of a math function, after any whitespace, which is kept to tell a sign from an operator:
+ * CSS's own, never a no-break or other space JavaScript's \s would take.
+ */
 const MATH_TOKEN = new RegExp(
-  String.raw`(\s*)(?:(calc|min|max|clamp)\(|([(),*/])|(${NUMBER})([a-z]*)|([+-]))`,
+  String.raw`([ \t\n\r\f]*)(?:(calc|min|max|clamp)\(|([(),*/])|(${NUMBER})([a-z]*)|([+-]))`,
   'iy',
 );
 
@@ -141,7 +144,7 @@ function mathTokens(text: string): MathToken[] | undefined {
   while (MATH_TOKEN.lastIndex < text.length) {
     const start = MATH_TOKEN.lastIndex;
     const match = MATH_TOKEN.exec(text);
-    if (!match) return /^\s*$/.test(text.slice(start)) ? tokens : undefined;
+    if (!match) return /^[ \t\n\r\f]*$/.test(text.slice(start)) ? tokens : undefined;
     const [, space, fn, punct, number, unit, sign] = match;
     const spaced = space !== '' || start === 0;
     if (fn !== undefined) tokens.push({ kind: 'fn', spaced, name: fn.toLowerCase() });
