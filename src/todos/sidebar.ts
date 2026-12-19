@@ -43,7 +43,7 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
-import { type RowPeople, assigneesShown, drawsPeople, whoseRow } from './people';
+import { type RowPeople, assigneesShown, drawsPeople, faces, whoseRow } from './people';
 import { addSession, checkoffPress, itemSession } from './popover';
 import {
   type GroupProfile,
@@ -86,6 +86,8 @@ const TWO_LINE_HYSTERESIS = 8;
 const DUE_GAP = 8;
 /** The gap between a row's title and the source it names (backlog item 821). */
 const SOURCE_GAP = 6;
+/** The gap a one-line row's faces keep before its due (`.todo-text`'s column gap). */
+const FACES_GAP = 8;
 /** The sidebar width below which another year's date is written numerically (spec §6.4). */
 export const COMPACT_BELOW = 280;
 /** How recently a row must have moved for a press on it to be ignored (R3-02). */
@@ -113,6 +115,8 @@ interface Readings {
   readonly width: number;
   /** The widest source a row names, its list's label and name (backlog item 821); 0 for none. */
   readonly source: number;
+  /** The widest run of faces a one-line row draws before its due (backlog item 817); 0 for none. */
+  readonly faces: number;
 }
 
 /**
@@ -331,6 +335,8 @@ export function createSidebar(
    */
   let peekLine: { key: string; count: number } | undefined;
   let dues: string[] = [];
+  /** Whom the row with the widest run of faces is for, which Lists mode measures beside its due. */
+  let widestFaces: readonly string[] = [];
   /** The overdue words with their days, measured apart from the due words that decide the rows' lines. */
   let duesLong: string[] = [];
   let disposed = false;
@@ -1680,7 +1686,8 @@ export function createSidebar(
   ): TemplateResult => {
     // Who each row is for (backlog item 817): in Today mode, whose it is, a person's own to-dos
     // showing her face, at the row's end, where the line under the title then names the list
-    // alone; under a list's header, a shared list's assigned rows only, before a one-line row's due.
+    // alone; under a list's header, a shared list's assigned rows only, before a one-line row's due
+    // or first on the line under a two-line row's title.
     // A row naming its source names its owner there, so it shows its assignees alone.
     const people = drawsPeople(model);
     // Where profiles meet, a source names the owner by its avatar; elsewhere her face still does.
@@ -1688,7 +1695,9 @@ export function createSidebar(
     const peopleOf = (row: RowModel, of: ListModel): RowPeople | undefined => {
       if (!people) return undefined;
       const tokens = whose ? whoseRow(session, model, of, row) : assigneesShown(session, of, row);
-      return tokens.length ? { tokens, at: !labeled && oneLine ? 'due' : 'end' } : undefined;
+      // In Lists mode a row's faces stay off its title's line once rows take two lines (N5).
+      const at = labeled ? 'end' : oneLine ? 'due' : 'below';
+      return tokens.length ? { tokens, at } : undefined;
     };
     const now = Date.now();
     slots.forEach((slot, index) => {
@@ -1735,8 +1744,8 @@ export function createSidebar(
                       slot,
                       model.lists.find((list) => list.id === slot.listId)!,
                     ),
-                    // Today mode's rows name it under the title, after the due.
-                    ...(source && { source: source(slot), sourceInMeta: labeled }),
+                    // Today mode's rows and two-line rows name it under the title, after the due.
+                    ...(source && { source: source(slot), sourceInMeta: labeled || !oneLine }),
                     press: (ev) => press(ev, slot),
                     open: (anchor, ev) => {
                       if (motion.moving(anchor, ev)) return;
@@ -1775,17 +1784,28 @@ export function createSidebar(
   };
 
   /**
-   * Whether the sources rows name say their lists' names (backlog item 821, A11): where the title
-   * keeps the room a two-line sidebar row would give it, the widest source and a one-line row's
-   * due beside it; otherwise a label stands in for the name, which the row's description still
-   * says. Rows never take two lines for this. Named until the sidebar is measured.
+   * Whether the sources rows name say their lists' names (backlog item 821, A11). Under the title,
+   * where Today mode and two-line rows set them, they always do. Beside a one-line row's title they
+   * do where the title keeps the room a two-line sidebar row would give it, the widest source, the
+   * widest run of faces and the row's due beside it; otherwise a label stands in for the name, which the row's description
+   * still says. A sidebar too narrow for all of them takes two lines instead (`commit`), so that
+   * leaves only the few pixels its hysteresis holds one line through. Named until the sidebar is
+   * measured.
    *
    * @returns Whether they do
    */
   const sourcesNamed = (): boolean => {
     if (!readings || !readings.source) return true;
-    const beside = plan?.mode === 'lists' && plan.one ? readings.due + DUE_GAP : 0;
-    return readings.room - beside - readings.source - SOURCE_GAP >= TWO_LINE_BELOW;
+    if (!(plan?.mode === 'lists' && plan.one)) return true;
+    return (
+      readings.room -
+        readings.due -
+        DUE_GAP -
+        readings.source -
+        SOURCE_GAP -
+        (readings.faces ? readings.faces + FACES_GAP : 0) >=
+      TWO_LINE_BELOW
+    );
   };
 
   /**
@@ -1914,6 +1934,14 @@ export function createSidebar(
             )
           : nothing
       }
+      ${
+        // The widest run of faces a one-line row draws before its due (backlog item 817).
+        widestFaces.length
+          ? html`<span class="todo-sb-faces" data-measure="faces"
+              >${faces(session, widestFaces, 'due')}</span
+            >`
+          : nothing
+      }
     </div>`;
   };
 
@@ -1957,6 +1985,7 @@ export function createSidebar(
         (element) => sizes.get(element)?.inline ?? 0,
       ),
     );
+    const facesPx = size('[data-measure="faces"]', 'inline') ?? 0;
     const next: Readings = {
       height,
       header,
@@ -1969,6 +1998,7 @@ export function createSidebar(
       dueLong,
       width,
       source,
+      faces: facesPx,
     };
     // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
     // stops being provisional and a hold keeps it from here on.
@@ -1982,7 +2012,15 @@ export function createSidebar(
       return;
     }
     readings = next;
-    const titleRoom = next.room - next.due - DUE_GAP;
+    // A one-line row's title shares its line with its source, its faces and its due (spec §6.4,
+    // backlog items 817 and 821): below the room a title needs beside all three, every row takes
+    // two lines, the source and the due under the title and the faces at the row's end.
+    const titleRoom =
+      next.room -
+      next.due -
+      DUE_GAP -
+      (next.source ? next.source + SOURCE_GAP : 0) -
+      (next.faces ? next.faces + FACES_GAP : 0);
     twoLine = twoLine
       ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
       : titleRoom < TWO_LINE_BELOW;
@@ -2083,21 +2121,39 @@ export function createSidebar(
         key: list.id,
         source: sourceOf(session, list, undefined),
       }));
+      // The run of faces a one-line row draws widest before its due, measured apart from the rows
+      // (backlog item 817): the most faces, up to the three and "+N" a run draws, then the longest
+      // "+N".
+      const run = (tokens: readonly string[]) => [Math.min(tokens.length, 4), tokens.length];
+      widestFaces = [];
+      if (mode === 'lists' && drawsPeople(model)) {
+        for (const list of lists) {
+          for (const row of list.rows) {
+            if (row.done) continue;
+            const tokens = assigneesShown(session, list, row);
+            const [slots, count] = run(tokens);
+            const [widest, widestCount] = run(widestFaces);
+            if (slots > widest || (slots === widest && count > widestCount)) widestFaces = tokens;
+          }
+        }
+      }
       const named = sourcesNamed();
       // An overdue to-do says its day too in Default, under its title in two lines, and beside it
-      // where the title keeps its room with the longer word; Compact, and a sidebar not yet read,
-      // keep "Overdue" alone.
+      // where the title keeps its room with the longer word and the faces beside it; Compact, and
+      // a sidebar not yet read, keep "Overdue" alone.
+      const facesRoom = readings?.faces ? readings.faces + FACES_GAP : 0;
       const datesShown =
         densityOf(todos) !== 'compact' &&
         !!readings &&
-        (!one || readings.room - readings.dueLong - DUE_GAP >= TWO_LINE_BELOW);
+        (!one || readings.room - readings.dueLong - DUE_GAP - facesRoom >= TWO_LINE_BELOW);
       // A row naming its source gives way in turn (backlog item 821): its overdue day first, so
-      // it keeps its source's name, then that name to its label (`sourcesNamed`).
+      // it keeps its source's name, then that name to its label (`sourcesNamed`). Under a two-line
+      // row's title the day stays only where the whole line holds it beside the faces and the
+      // name.
       const datesSourced =
         datesShown &&
-        (!one ||
-          readings!.room - readings!.dueLong - DUE_GAP - readings!.source - SOURCE_GAP >=
-            TWO_LINE_BELOW);
+        readings!.room - readings!.dueLong - DUE_GAP - readings!.source - SOURCE_GAP - facesRoom >=
+          (one ? TWO_LINE_BELOW : 0);
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
@@ -2333,7 +2389,7 @@ export function createSidebar(
           if (
             sizes.delete(element) &&
             measuredHere &&
-            element.matches('.todo-sb-due, .todo-sb-due-long, .todo-sb-source')
+            element.matches('.todo-sb-due, .todo-sb-due-long, .todo-sb-source, .todo-sb-faces')
           ) {
             schedule();
           }

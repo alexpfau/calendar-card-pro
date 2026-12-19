@@ -123,8 +123,8 @@ profiles:
   reads more clearly on it, the emoji in its own colors.
 - **`home-assistant`** draws the icon Home Assistant holds for the profile's first calendar or
   list. **`none`** draws no avatar before titles or on the chip; a lane's header then shows a
-  label of its calendars or lists, or the lane's initial, and a to-do assigned to the profile still shows
-  its initial as the assignee's face.
+  label of its calendars or lists, or the lane's initials, and a to-do assigned to the profile still shows
+  its initials as the assignee's face.
 - **The color** colors the chip, the lane's header and the avatar, and every calendar's accent
   and every list's dot under it that sets no color of its own. A
   [template](/features/title-templates#dynamic-calendar-colors) works as on a calendar.

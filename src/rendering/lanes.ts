@@ -16,7 +16,7 @@ import * as Leaves from './leaves';
 import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import type { AvatarData } from '../todos/avatar';
+import { type AvatarData, graphemes, initialsOf, lettersAreWide } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
 import { laneIsOnly, laneOwners } from '../todos/lane-owners';
 import { calendarName } from '../utils/calendar-names';
@@ -62,6 +62,12 @@ export interface LaneHead {
 
   /** A lane named by text that profiles' calendars or lists share: its header draws its name alone. */
   readonly bare?: boolean;
+
+  /**
+   * The letters its header draws where it has no label or avatar: its name's initials in the
+   * card's language, as its chip and its filter menu's row draw them ({@link laneInitials}).
+   */
+  readonly initials?: string;
 }
 
 /**
@@ -152,16 +158,18 @@ function sharedByName(key: string, config: Types.Config): boolean {
  * @param lane - The lane
  * @param config - Configuration resolved for the layout
  * @param hass - Home Assistant, for a person's picture
+ * @param language - The language the card is drawn in, which its initials are spelled in
  * @returns The avatar, and the profile whose rows leave theirs out, or undefined
  */
 function laneAvatar(
   lane: Lanes.Lane,
   config: Types.Config,
-  hass?: Types.Hass | null,
+  hass: Types.Hass | null | undefined,
+  language: string | undefined,
 ): LaneHead['avatar'] {
   const profile = Profiles.profileOfKey(lane.key, config) ?? soleHolder(lane.key, config);
   if (profile === undefined || avatarOffEverywhere(profile.id, config)) return undefined;
-  const data = profileAvatar(profile, config, hass, config.language);
+  const data = profileAvatar(profile, config, hass, language);
   if (data === undefined) return undefined;
   const alone = laneIsOnly(config, lane.key, profile.id);
   return { data, ...(alone && { profile: profile.id }) };
@@ -170,12 +178,14 @@ function laneAvatar(
 /**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
- * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
+ * first, as `todos.js` draws them; until it has, the lane draws its initials in a neutral ring.
  *
  * @param lanes - The lanes drawn, in order
  * @param config - Configuration resolved for the layout
  * @param hass - Home Assistant, for calendar names, person pictures and entity icons
  * @param lists - The lists as `todos.js` draws them, by id; none before it is here
+ * @param language - The language the card is drawn in, which its chips spell initials in;
+ *   unset, the configured one
  * @returns One head per lane
  */
 export function laneHeads(
@@ -183,6 +193,7 @@ export function laneHeads(
   config: Types.Config,
   hass?: Types.Hass | null,
   lists?: LaneLists,
+  language: string | undefined = config.language,
 ): LaneHead[] {
   if (lanes.length === 0) return [];
   const registryColors = EntityColors.entityColors();
@@ -196,13 +207,15 @@ export function laneHeads(
         if (labels.length > 0) break;
       }
       const accent = drawn[0]?.color ?? LIST_LANE_ACCENT;
-      const avatar = laneAvatar(lane, config, hass);
+      const avatar = laneAvatar(lane, config, hass, language);
       // Named by text and shared, as a lane of calendars below: its name alone (A12).
       const bare = sharedByName(lane.key, config);
+      const name = identityLaneName(lane.key, config, hass) ?? lane.key;
       return {
         key: lane.key,
         entityIds: lane.entityIds,
-        name: identityLaneName(lane.key, config, hass) ?? lane.key,
+        name,
+        initials: laneInitials(name, language),
         labels: bare ? [] : labels,
         accent,
         ...(avatar !== undefined && { avatar }),
@@ -227,15 +240,17 @@ export function laneHeads(
       registryColors,
       hass,
     );
-    const avatar = laneAvatar(lane, config, hass);
+    const avatar = laneAvatar(lane, config, hass, language);
     // A lane named by text that several profiles share: none of their marks speaks for the others.
     const bare = named && sharedByName(lane.key, config);
+    const name =
+      identityLaneName(lane.key, config, hass) ??
+      (named ? lane.key : calendarName(first.entity, config, hass));
     return {
       key: lane.key,
       entityIds: lane.entityIds,
-      name:
-        identityLaneName(lane.key, config, hass) ??
-        (named ? lane.key : calendarName(first.entity, config, hass)),
+      name,
+      initials: laneInitials(name, language),
       labels: bare ? [] : labels,
       accent,
       ...(avatar !== undefined && { avatar }),
@@ -342,15 +357,38 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
 }
 
 /**
- * The first character of a name, for a lane with no label to draw: a circle in the lane's color
- * with it inside still tells the lanes apart where there is no room for the name.
+ * The letters for a lane with no label to draw: a circle in the lane's color with them inside
+ * still tells the lanes apart where there is no room for the name. Its name's initials, by the rule
+ * an avatar draws a name's by (`todos/avatar.ts` › `initialsOf`), so "Shifts & Bookings" reads
+ * "SB" in its header as on its chip; a name with no letter in it, its first character.
  *
  * @param name - The lane's name
- * @returns Its first character, upper-cased where the script has case
+ * @param locale - The card's language, for upper case
+ * @returns One or two letters, or the name's first character, upper-cased where the script has case
  */
-function initialOf(name: string): string {
+export function laneInitials(name: string, locale?: string): string {
+  const letters = initialsOf(name, locale);
+  if (letters !== '') return letters;
   const [first = ''] = Array.from(name.trim());
   return first.toLocaleUpperCase();
+}
+
+/**
+ * A lane's letters in a circle of its color; two letters of a wide script (Cyrillic, Han, Hangul,
+ * …) take the smaller size an avatar's take, so they stay inside it.
+ *
+ * @param letters - The letters
+ * @returns The circle
+ */
+function laneInitial(letters: string): TemplateResult {
+  return html`<span
+    class=${
+      graphemes(letters).length > 1 && lettersAreWide(letters)
+        ? 'lane-initial lane-initial-wide'
+        : 'lane-initial'
+    }
+    >${letters}</span
+  >`;
 }
 
 /**
@@ -392,7 +430,7 @@ export function renderLaneHeader(
             ? labels
             : head.bare
               ? nothing
-              : html`<span class="lane-initial">${initialOf(head.name)}</span>`
+              : laneInitial(head.initials ?? laneInitials(head.name))
       }</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
   </div>`;

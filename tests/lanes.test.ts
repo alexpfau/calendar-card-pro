@@ -291,6 +291,7 @@ describe('a lane of a list’s own (backlog item 494)', () => {
         key: 'Household',
         entityIds: [],
         name: 'Household',
+        initials: 'H',
         labels: [],
         accent: 'var(--secondary-text-color)',
       },

@@ -267,13 +267,20 @@ afterEach(() => {
   window.cancelAnimationFrame = frames.cancel;
 });
 
+/** The last mounted card's Home Assistant, which pushes a list's items to it. */
+let lastFake: ReturnType<typeof fakeTodoHass> | undefined;
+const pushedTo = (listId: string, items: ReturnType<typeof pushed>[]) =>
+  lastFake!.push(listId, items);
+
 /** Mounts a card, `todos.js` in, every list delivered. */
 async function mount(
   config: Record<string, unknown>,
   workItems = [pushed('w1', 'Slides'), pushed('w2', 'Report', { due: '2026-11-21' })],
   errandsLoad = true,
+  benItems = [pushed('b1', 'Bike', { due: '2026-11-20' })],
 ): Promise<Card> {
   const fake = fakeTodoHass({ lists: LISTS });
+  lastFake = fake;
   const hass = {
     ...fake.hass,
     states: {
@@ -306,7 +313,7 @@ async function mount(
   if (errandsLoad) {
     fake.push(ERRANDS, [pushed('e1', 'Stamps'), pushed('e2', 'Pharmacy', { due: '2026-11-19' })]);
   }
-  fake.push(BEN, [pushed('b1', 'Bike', { due: '2026-11-20' })]);
+  fake.push(BEN, benItems);
   await settle([card]);
   return card;
 }
@@ -318,7 +325,7 @@ const $$ = (card: Card, selector: string) => [
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
 
 /** Hands the sidebar's observer its sizes, room for every row, and lets it commit them. */
-async function measure(card: Card, room = 200): Promise<void> {
+async function measure(card: Card, room = 200, faces = 0): Promise<void> {
   const tell = (selector: string, inline: number, block: number) => {
     for (const element of $$(card, selector)) deliverWidth(element, inline, block);
   };
@@ -333,6 +340,7 @@ async function measure(card: Card, room = 200): Promise<void> {
   tell('.todo-sb-due', 50, 18);
   tell('.todo-sb-due-long', 50, 18);
   tell('.todo-sb-source', 60, 18);
+  if (faces) tell('[data-measure="faces"]', faces, 18);
   await vi.advanceTimersByTimeAsync(20);
   await settle([card]);
 }
@@ -340,7 +348,7 @@ async function measure(card: Card, room = 200): Promise<void> {
 describe('the sidebar with several lists under one profile', () => {
   it("draws Anna's lists as one block, each row naming its list after its title", async () => {
     const card = await mount(FAMILY);
-    await measure(card);
+    await measure(card, 400);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block').map((b) => b.dataset.blockKey)).toEqual([
       'profile:anna',
       `list:${BEN}`,
@@ -389,25 +397,77 @@ describe('the sidebar with several lists under one profile', () => {
     expect(name.style.getPropertyValue('--calendar-card-todo-ring')).toBe(ring);
   });
 
-  it("lets a label stand in for a list's name where the title would lose its room", async () => {
+  it("takes two lines where a title would lose its room beside its list's name, naming it in full under it", async () => {
     const card = await mount(FAMILY);
-    // 200 - 50 due - 8 - 60 source - 6 = 76, under the 110 a title keeps.
-    await measure(card, 200);
-    const work = $$(card, '[data-block-key="profile:anna"] .todo-row').find(
-      (each) => text(each.querySelector('.todo-title')) === 'Slides',
-    )!;
-    expect(text(work.querySelector('.todo-source .todo-label'))).toBe('💼');
-    expect(work.querySelector('.todo-source-name')).toBeNull();
-    // Its name is still said.
-    expect(text(work.querySelector('.todo-source .todo-visually-hidden'))).toBe('Work');
-    // A list with no label keeps its name.
-    const errands = $$(card, '[data-block-key="profile:anna"] .todo-row').find(
-      (each) => text(each.querySelector('.todo-title')) === 'Stamps',
-    )!;
-    expect(text(errands.querySelector('.todo-source-name'))).toBe('Errands');
-    // With room, names come back.
+    const work = () =>
+      $$(card, '[data-block-key="profile:anna"] .todo-row').find(
+        (each) => text(each.querySelector('.todo-title')) === 'Slides',
+      )!;
+    // 400 - 50 due - 8 - 60 source - 6 = 276: one line, the name beside the title.
     await measure(card, 400);
-    expect(text(work.querySelector('.todo-source-name'))).toBe('Work');
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    expect(work().querySelector('.todo-title-line > .todo-source')).not.toBeNull();
+    expect(text(work().querySelector('.todo-source-name'))).toBe('Work');
+    // 200 - 50 - 8 - 60 - 6 = 76, under the 110 a title keeps: two lines, the list under the title
+    // after the due, its name in full (DESIGN A45, N5). Before, the title kept its line and a
+    // label stood in for the name.
+    await measure(card, 200);
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    expect(work().querySelector('.todo-title-line')).toBeNull();
+    expect(work().querySelector('.todo-meta.todo-meta-sourced > .todo-source')).not.toBeNull();
+    expect(text(work().querySelector('.todo-source-name'))).toBe('Work');
+    expect(work().querySelector('.todo-source .todo-label .todo-visually-hidden')).toBeNull();
+    // 180 - 50 - 8 = 122 would have kept one line while the source did not count.
+    await measure(card, 180);
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    // With room, one line again.
+    await measure(card, 400);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+  });
+
+  it('keeps an overdue day under a two-line title only where the whole line holds it beside the name', async () => {
+    const card = await mount(FAMILY);
+    const overdue = () =>
+      text($(card, '[data-block-key="profile:anna"] .todo-row .todo-overdue-word'));
+    // 200 - 50 long word - 8 - 60 source - 6 = 76 to spare: the day stays.
+    await measure(card, 200);
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    expect(overdue()).toMatch(/^Overdue, \S/);
+    // 100 leaves the line 24 short: the day gives way, so the list keeps its name.
+    await measure(card, 100);
+    expect(overdue()).toBe('Overdue');
+  });
+
+  it('counts the widest run of faces a one-line row draws, and takes two lines where they leave the title short', async () => {
+    const assigned = [
+      pushed('b1', 'Bike', { due: '2026-11-20', description: 'CCP-META/1: assignee=anna,ben' }),
+      pushed('b2', 'Pump', { description: 'CCP-META/1: assignee=anna' }),
+    ];
+    const card = await mount(FAMILY, undefined, true, assigned);
+    // The probe holds the run with the most faces, Anna's and Ben's.
+    const probe = $(card, '[data-measure="faces"]')!;
+    expect(probe.querySelectorAll('.todo-face')).toHaveLength(2);
+    // 400 - 50 - 8 - 60 - 6 - 40 faces - 8 = 228: one line, the faces before the due.
+    await measure(card, 400, 40);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+    expect($(card, `[data-block-key="list:${BEN}"] .todo-faces-due`)).not.toBeNull();
+    // 260 - 50 - 8 - 60 - 6 = 136 keeps one line without them, 88 with them: two lines, the faces
+    // first on the line under the title, which keeps its whole line (N5).
+    await measure(card, 260, 40);
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+    const bike = $(card, `[data-block-key="list:${BEN}"] .todo-row`)!;
+    expect(bike.querySelector('.todo-faces-end, .todo-faces-due')).toBeNull();
+    const below = bike.querySelector('.todo-text > .todo-meta-line')!;
+    expect(below.firstElementChild?.classList.contains('todo-faces-below')).toBe(true);
+    expect(below.querySelector('.todo-meta')).not.toBeNull();
+    // Nobody assigned any more: the probe leaves, the sidebar reads its sizes again without being
+    // resized, and the rows take one line again.
+    pushedTo(BEN, [pushed('b1', 'Bike', { due: '2026-11-20' }), pushed('b2', 'Pump')]);
+    await settle([card]);
+    expect($(card, '[data-measure="faces"]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
   });
 
   it('keeps about four characters of a longer source name, and all of a shorter one (DESIGN A26)', async () => {
