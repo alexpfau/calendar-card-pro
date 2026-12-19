@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(337_000);
+    expect(saved).toBeLessThan(340_000);
+    // The notes on an untinted event's washes starting before its edge on every card, moved from
+    // the to-do file with its search ring's own layer and the date's wash stopping short of it
+    // (backlog items 866, 867 and 870), move it to 340,000: the reading went to 339,092, taken with
+    // stripComments after the last comment was written.
     // The filter's profile names in their color (DESIGN A41) move it to 337,000: the reading went
     // to 336,191, taken with stripComments after the last comment was written.
     // Wave S's one look for the card's menus (DESIGN A37), the reasoning behind its check, its

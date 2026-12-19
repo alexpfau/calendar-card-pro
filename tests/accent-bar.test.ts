@@ -481,7 +481,7 @@ describe('the stylesheet', () => {
     expect(Object.fromEntries(compact[0].declarations)['inset-inline']).toBe(`${START} 4px`);
   });
 
-  it('reads the bar color in exactly three places: the bar, a raised block outline and the wash', () => {
+  it('reads the bar color in exactly four places: the bar, a raised block outline and the washes', () => {
     const readers = innermost.flatMap((rule) =>
       rule.declarations
         .filter(([, value]) => value.includes('--calendar-card-event-accent-bar-color'))
@@ -491,6 +491,8 @@ describe('the stylesheet', () => {
     expect(readers).toEqual([
       '.event-interactive { --calendar-card-state-color }',
       '.event-accent-bar { border-inline-start }',
+      // An untinted List event's wash, the cell's layer before its edge (backlog item 870).
+      '.calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after { --calendar-card-state-color }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
     ]);
   });

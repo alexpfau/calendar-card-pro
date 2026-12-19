@@ -2253,7 +2253,7 @@ describe('Today in sections (backlog item 546)', () => {
       ['Pick up the parcel', 'Tasks'],
       ['Water the plants', 'Chores'],
     ]);
-    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · 8:30 has passed.']]);
+    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · 8:30 has passed']]);
     expect(rowsOf(card, 'afternoon')).toEqual([['Call the school', 'Chores · 13:00']]);
     expect(rowsOf(card, 'tonight')).toEqual([['Take the bins out', 'Chores · 18:00']]);
     // Every section is laid out in a column of its own where the pane is wide (styles.ts).
@@ -2465,11 +2465,11 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     // Morning has no full hour left, but the draft keeps its row.
     const note = addRow(card, 'morning')!.querySelector('.todo-add-stale');
-    expect(text(note)).toBe('11:00 has passed.');
+    expect(text(note)).toBe('11:00 has passed');
     const described = fieldOf(card, 'morning').getAttribute('aria-describedby')!.split(' ');
     expect(
       described.map((id) => text(addRow(card, 'morning')!.querySelector(`[id="${id}"]`))),
-    ).toContain('11:00 has passed.');
+    ).toContain('11:00 has passed');
     const timeChip = addRow(card, 'morning')!.querySelector('[data-picker="time"]')!;
     expect(timeChip.classList.contains('is-error')).toBe(true);
     expect(timeChip.classList.contains('todo-overdue')).toBe(false);
@@ -2531,7 +2531,7 @@ describe('Today in sections (backlog item 546)', () => {
     await vi.advanceTimersByTimeAsync(9.5 * 3_600_000);
     await settle([card]);
     expect(text(addRow(card, 'tonight')!.querySelector('.todo-add-stale'))).toBe(
-      'Fri 20 has passed.',
+      'Fri 20 has passed',
     );
     await key(card, fieldOf(card, 'tonight'), 'Enter');
     expect(calls(at)).toEqual([]);
@@ -2613,7 +2613,7 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
     expect(text(failed())).toBe(
-      'Buy stamps 16:00 has passed. · Not saved: The connection to Home Assistant was lost.',
+      'Buy stamps 16:00 has passed · Not saved: The connection to Home Assistant was lost.',
     );
     failed()!.click();
     await settle([card]);

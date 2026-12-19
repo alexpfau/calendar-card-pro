@@ -73,6 +73,21 @@ export function deliverWidth(element: Element, width: number, height = 600): voi
 const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
 
 /**
+ * Empties happy-dom's record of what the document's cached queries depend on, as it does itself
+ * when the document changes. Every query on a connected node registers there for the `:target`
+ * selector, and nothing clears it short of a change to the document itself, so it kept every
+ * query result of the file: about 3.5 MB a mounted card, and 2.8 GB of the forks' 3 GB heap by
+ * `todo-dock-month.test.ts`'s end, which a larger card stylesheet took past the limit. Cleared after
+ * each test, that file peaks near 1.4 GB.
+ */
+function clearDocumentCache(): void {
+  const clear = Object.getOwnPropertySymbols(Node.prototype).find(
+    (symbol) => symbol.description === 'clearCache',
+  );
+  if (clear) (document as unknown as Record<symbol, () => void>)[clear]();
+}
+
+/**
  * Registers the harness every file here runs under: fake timers at a fixed time, the driven
  * ResizeObserver, a `ShadowRoot.activeElement` that answers as a browser does, and a clean page.
  */
@@ -97,6 +112,7 @@ export function useDockMonthHarness(): void {
 
   afterEach(() => {
     document.body.replaceChildren();
+    clearDocumentCache();
     DrivenResizeObserver.live.clear();
     Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
     vi.unstubAllGlobals();

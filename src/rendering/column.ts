@@ -47,6 +47,260 @@ function columnRuleWidth(config: Types.Config): string {
 }
 
 /**
+ * The room a day's washes have before the line ahead of them, where a gutter or a line may be a
+ * percentage, is not a length the card can read, or holds a variable that could be either or be
+ * undefined (backlog items 864 and 879). The stylesheet would read a percentage against a different
+ * box than the grid does, and an invalid or undefined length makes the room unknown, so the day
+ * keeps no room: its events wash from their edge and its to-dos as on a tinted card, one ring on
+ * the details button, never across the line.
+ */
+const NO_RULE_ROOM = '-100px';
+
+/** The units a length the card writes into the room may carry. */
+const ROOM_UNITS = new Set([
+  'px',
+  'em',
+  'rem',
+  'ex',
+  'rex',
+  'ch',
+  'rch',
+  'cap',
+  'rcap',
+  'ic',
+  'ric',
+  'lh',
+  'rlh',
+  'vw',
+  'vh',
+  'vi',
+  'vb',
+  'vmin',
+  'vmax',
+  'svw',
+  'svh',
+  'svi',
+  'svb',
+  'svmin',
+  'svmax',
+  'lvw',
+  'lvh',
+  'lvi',
+  'lvb',
+  'lvmin',
+  'lvmax',
+  'dvw',
+  'dvh',
+  'dvi',
+  'dvb',
+  'dvmin',
+  'dvmax',
+  'cqw',
+  'cqh',
+  'cqi',
+  'cqb',
+  'cqmin',
+  'cqmax',
+  'cm',
+  'mm',
+  'q',
+  'in',
+  'pt',
+  'pc',
+]);
+
+/** A number as CSS writes one: a sign, digits with a decimal point only before more digits, an exponent. */
+const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
+
+/** A whole value that is a number alone, or a number with a unit. */
+const PLAIN = new RegExp(String.raw`^(${NUMBER})([a-z]*)$`, 'i');
+
+/**
+ * One token of a math function, after any whitespace, which is kept to tell a sign from an operator:
+ * CSS's own, never a no-break or other space JavaScript's \s would take.
+ */
+const MATH_TOKEN = new RegExp(
+  String.raw`([ \t\n\r\f]*)(?:(calc|min|max|clamp)\(|([(),*/])|(${NUMBER})([a-z]*)|([+-]))`,
+  'iy',
+);
+
+/** A token of a math function, and whether whitespace stood before it. */
+interface MathToken {
+  readonly kind: 'fn' | 'open' | 'close' | 'comma' | 'mul' | 'div' | 'add' | 'value';
+  readonly spaced: boolean;
+  readonly name?: string;
+  readonly type?: 'length' | 'number';
+}
+
+/**
+ * A math function's tokens, or undefined where something in it is no token a length is made of.
+ *
+ * @param text - The value
+ * @returns Its tokens
+ */
+function mathTokens(text: string): MathToken[] | undefined {
+  const tokens: MathToken[] = [];
+  MATH_TOKEN.lastIndex = 0;
+  while (MATH_TOKEN.lastIndex < text.length) {
+    const start = MATH_TOKEN.lastIndex;
+    const match = MATH_TOKEN.exec(text);
+    if (!match) return /^[ \t\n\r\f]*$/.test(text.slice(start)) ? tokens : undefined;
+    const [, space, fn, punct, number, unit, sign] = match;
+    const spaced = space !== '' || start === 0;
+    if (fn !== undefined) tokens.push({ kind: 'fn', spaced, name: fn.toLowerCase() });
+    else if (punct !== undefined) {
+      const kinds = { '(': 'open', ')': 'close', ',': 'comma', '*': 'mul', '/': 'div' } as const;
+      tokens.push({ kind: kinds[punct as keyof typeof kinds], spaced });
+    } else if (number !== undefined) {
+      if (unit !== '' && !ROOM_UNITS.has(unit.toLowerCase())) return undefined;
+      // A sign written against a number after an operand is an operator, which needs whitespace.
+      const previous = tokens[tokens.length - 1];
+      if (/^[+-]/.test(number) && previous && ['value', 'close'].includes(previous.kind)) {
+        return undefined;
+      }
+      tokens.push({ kind: 'value', spaced, type: unit === '' ? 'number' : 'length' });
+    } else if (sign !== undefined) tokens.push({ kind: 'add', spaced });
+  }
+  return tokens;
+}
+
+/**
+ * The type of a math function's tokens, read as CSS reads `calc()`, `min()`, `max()` and `clamp()`:
+ * a sum needs whitespace either side of its operator and operands of one type, a product at most
+ * one length and a number to divide by, and each function its arguments. Undefined where CSS would
+ * not read it.
+ *
+ * @param tokens - The tokens, from a function's name on
+ * @returns The value's type, or undefined
+ */
+function mathType(tokens: MathToken[]): 'length' | 'number' | undefined {
+  let at = 0;
+  const peek = () => tokens[at];
+  const sum = (): 'length' | 'number' | undefined => {
+    let type = product();
+    while (type !== undefined && peek()?.kind === 'add') {
+      const operator = tokens[at];
+      at += 1;
+      const next = tokens[at];
+      if (!operator.spaced || next === undefined || !next.spaced) return undefined;
+      const right = product();
+      if (right !== type) return undefined;
+    }
+    return type;
+  };
+  const product = (): 'length' | 'number' | undefined => {
+    let type = value();
+    while (type !== undefined && (peek()?.kind === 'mul' || peek()?.kind === 'div')) {
+      const divides = tokens[at].kind === 'div';
+      at += 1;
+      const right = value();
+      if (right === undefined) return undefined;
+      if (divides) {
+        if (right !== 'number') return undefined;
+      } else if (type === 'length' && right === 'length') return undefined;
+      else if (right === 'length') type = 'length';
+    }
+    return type;
+  };
+  const args = (name: string): 'length' | 'number' | undefined => {
+    const types = [sum()];
+    while (peek()?.kind === 'comma') {
+      at += 1;
+      types.push(sum());
+    }
+    if (peek()?.kind !== 'close') return undefined;
+    at += 1;
+    if (types.some((type) => type === undefined) || new Set(types).size !== 1) return undefined;
+    if (name === 'calc' ? types.length !== 1 : name === 'clamp' ? types.length !== 3 : false) {
+      return undefined;
+    }
+    return types[0];
+  };
+  const value = (): 'length' | 'number' | undefined => {
+    const token = tokens[at];
+    if (token === undefined) return undefined;
+    at += 1;
+    if (token.kind === 'value') return token.type;
+    if (token.kind === 'fn') return args(token.name!);
+    if (token.kind === 'open') return args('calc');
+    return undefined;
+  };
+  const type = value();
+  return at === tokens.length && tokens[0]?.kind === 'fn' ? type : undefined;
+}
+
+/**
+ * A gutter or a line's width as the room before a line can use it in `calc()`: as written where it
+ * is a length, or `calc()`, `min()`, `max()` or `clamp()` that CSS reads as one; `0px` for a
+ * unitless zero, which `calc()` cannot add to a length (backlog item 879).
+ *
+ * @param length - The length as configured
+ * @returns The length, or undefined where it may be a percentage, invalid or unresolved
+ */
+export function roomLength(length: string): string | undefined {
+  const text = length.trim();
+  const plain = PLAIN.exec(text);
+  if (plain) {
+    const [, number, unit] = plain;
+    if (unit === '') return Number(number) === 0 ? '0px' : undefined;
+    return ROOM_UNITS.has(unit.toLowerCase()) ? text : undefined;
+  }
+  const tokens = mathTokens(text);
+  return tokens && mathType(tokens) === 'length' ? text : undefined;
+}
+
+/**
+ * A gutter as `calc()` can use it: a unitless zero as `0px`, everything else as given (backlog item
+ * 879). The grid takes either; a sum it stands in does not.
+ *
+ * @param gutter - The gutter as configured
+ * @returns The gutter
+ */
+export function gutterLength(gutter: string): string {
+  return roomLength(gutter) === '0px' && !/px$/i.test(gutter.trim()) ? '0px' : gutter;
+}
+
+/**
+ * The room before the rule a day without lanes follows, as its washes keep 4px from it.
+ *
+ * @param gap - The gutter the rule stands in the middle of
+ * @param width - The rule's width
+ * @returns The room, or {@link NO_RULE_ROOM}
+ */
+function ruleRoom(gap: string, width: string): string {
+  const gapLength = roomLength(gap);
+  const widthLength = roomLength(width);
+  return gapLength === undefined || widthLength === undefined
+    ? NO_RULE_ROOM
+    : `calc((${gapLength} - ${widthLength}) / 2 - 4px)`;
+}
+
+/**
+ * The room before a lane's line, where the stylesheet cannot reckon it from the gutter and the
+ * lines as written (backlog items 878 and 879): none, and the to-dos told so, so a to-do takes the
+ * wash its lane draws on base, where a length may be a percentage, invalid or unresolved; the
+ * stylesheet's own room, from the lengths with a unitless zero read as `0px`, where one is such a
+ * zero; and nothing to write otherwise.
+ *
+ * @param gutter - The gutter between days
+ * @param widths - The lines a lane's start can stand beside (`ViewConfig.columnRuleWidths`)
+ * @returns The properties to write on the grid
+ */
+function laneRoom(gutter: string, widths: ReadonlyArray<string>): Record<string, string> {
+  const lengths = [gutter, ...widths].map(roomLength);
+  if (lengths.some((length) => length === undefined)) {
+    return { '--todo-day-rule-room': NO_RULE_ROOM, '--todo-day-room-unknown': '1' };
+  }
+  if (lengths.every((length, index) => length === [gutter, ...widths][index].trim())) return {};
+  const [gap, ...rules] = lengths as string[];
+  const distinct = [...new Set(rules)];
+  const rule = distinct.length === 1 ? distinct[0] : `max(${distinct.join(', ')})`;
+  return {
+    '--todo-day-rule-room': `calc(max((${gap} - ${rule}) / 2, 8px - (${rule} - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)`,
+  };
+}
+
+/**
  * Render one vertical rule, centered in the gutter to the inline-start of a column.
  *
  * The separator overlays the column's grid cell and is pulled into the gutter, so
@@ -305,6 +559,8 @@ function renderColumnLaneCells(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
+ * @param ruleWidth - The width of the rule drawn before this day, whose room its washes keep to, or
+ *   undefined
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -317,6 +573,7 @@ function renderDayColumn(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  ruleWidth?: string,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -354,6 +611,12 @@ function renderDayColumn(
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
         gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
+        ...(ruleWidth !== undefined && {
+          '--todo-day-rule-room': ruleRoom(
+            gutterLength(ViewConfig.sanitizeGutter(config.day_spacing)),
+            ruleWidth,
+          ),
+        }),
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
@@ -532,19 +795,26 @@ export function renderColumnGroupedEvents(
             ></span>`,
         )
       : [];
-  const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
+  const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
   // The lane track comes first, so every day moves one track along.
   const offset = lanes ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset);
 
-  const separators = boundaries
+  const drawn = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
-    .filter(({ separator, index }) => separator !== null && index > 0)
-    .map(({ separator, index }) =>
-      renderDaySeparator(separator as DaySeparator, index + offset, gutter, lanes),
+    .filter(
+      (entry): entry is { separator: DaySeparator; index: number } =>
+        entry.separator !== null && entry.index > 0,
     );
+  const separators = drawn.map(({ separator, index }) =>
+    renderDaySeparator(separator, index + offset, gutter, lanes),
+  );
+  // Without lanes, a day's washes keep clear of the rule drawn before it, which stands in the
+  // middle of the gutter, where they start before the events' edge: on an untinted card, and on
+  // any card with to-dos on its days (backlog items 864 and 870).
+  const ruleBefore = new Map(drawn.map(({ separator, index }) => [index, separator.width]));
 
   return html`
     <div
@@ -562,9 +832,10 @@ export function renderColumnGroupedEvents(
               ...LaneRender.laneRuleProperties(config),
               // The widest line a lane's start can stand beside, which the to-do stylesheet keeps
               // a ring clear of (`ViewConfig.columnRuleWidths`).
-              ...(config._todoDays && {
-                '--todo-day-rule-width': columnRuleWidth(config),
-              }),
+              ...(config._todoDays && { '--todo-day-rule-width': columnRuleWidth(config) }),
+              // The stylesheet reckons the room before a lane's line from these, where it can.
+              ...((config._todoDays || config.event_background_opacity <= 0) &&
+                laneRoom(gutter, ViewConfig.columnRuleWidths(config))),
             }
           : {}),
       })}
@@ -596,6 +867,9 @@ export function renderColumnGroupedEvents(
           eventsTappable,
           dayAdd,
           heads,
+          lanes || (!config._todoDays && config.event_background_opacity > 0)
+            ? undefined
+            : ruleBefore.get(index),
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>
