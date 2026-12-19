@@ -8,6 +8,8 @@ title: Release Notes
 
 Every card gets the quieter half with nothing to turn on: events light up in their calendar's color and to-dos in their list's, the popovers' buttons match, a slow calendar is named when the card loads dates it hasn't drawn yet, hover boxes fit the lines around them, and fixes reach right-to-left cards, the keyboard and lanes. The card now speaks Arabic and Basque, and the visual editor Spanish and Basque. No option is renamed and no migration is needed from v7.0.0; what looks or behaves differently on a card you already have is listed under ⚠️ Changes to Existing Cards, and if you ran a v7.1 beta, read its last item, on named groups.
 
+<a href="https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos_edit_sort.webp" alt="The To-dos view: a press on a to-do's title opens it for editing in place, Sort by orders the list alphabetically, and the list rail is dragged wider. Select it to read about editing to-dos in place in the docs" width="600"></a><br>
+
 ## 🎉 New Features
 
 ### ☑️ To-dos
