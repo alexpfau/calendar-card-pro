@@ -109,18 +109,126 @@ const ROOM_UNITS = new Set([
   'pc',
 ]);
 
-/** A number, with a sign and an exponent where written. */
-const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
+/** A number as CSS writes one: a sign, digits with a decimal point only before more digits, an exponent. */
+const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
 
-/** One token of a math function: a function's name and its parenthesis, a parenthesis, a comma, an operator, or a number with its unit. */
+/** A whole value that is a number alone, or a number with a unit. */
+const PLAIN = new RegExp(String.raw`^(${NUMBER})([a-z]*)$`, 'i');
+
+/** One token of a math function, after any whitespace, which is kept to tell a sign from an operator. */
 const MATH_TOKEN = new RegExp(
-  String.raw`\s*(?:((?:calc|min|max|clamp)\()|([(),])|([*/])|([+-])(?=\s)|(${NUMBER})([a-z]*))`,
+  String.raw`(\s*)(?:(calc|min|max|clamp)\(|([(),*/])|(${NUMBER})([a-z]*)|([+-]))`,
   'iy',
 );
 
+/** A token of a math function, and whether whitespace stood before it. */
+interface MathToken {
+  readonly kind: 'fn' | 'open' | 'close' | 'comma' | 'mul' | 'div' | 'add' | 'value';
+  readonly spaced: boolean;
+  readonly name?: string;
+  readonly type?: 'length' | 'number';
+}
+
+/**
+ * A math function's tokens, or undefined where something in it is no token a length is made of.
+ *
+ * @param text - The value
+ * @returns Its tokens
+ */
+function mathTokens(text: string): MathToken[] | undefined {
+  const tokens: MathToken[] = [];
+  MATH_TOKEN.lastIndex = 0;
+  while (MATH_TOKEN.lastIndex < text.length) {
+    const start = MATH_TOKEN.lastIndex;
+    const match = MATH_TOKEN.exec(text);
+    if (!match) return /^\s*$/.test(text.slice(start)) ? tokens : undefined;
+    const [, space, fn, punct, number, unit, sign] = match;
+    const spaced = space !== '' || start === 0;
+    if (fn !== undefined) tokens.push({ kind: 'fn', spaced, name: fn.toLowerCase() });
+    else if (punct !== undefined) {
+      const kinds = { '(': 'open', ')': 'close', ',': 'comma', '*': 'mul', '/': 'div' } as const;
+      tokens.push({ kind: kinds[punct as keyof typeof kinds], spaced });
+    } else if (number !== undefined) {
+      if (unit !== '' && !ROOM_UNITS.has(unit.toLowerCase())) return undefined;
+      // A sign written against a number after an operand is an operator, which needs whitespace.
+      const previous = tokens[tokens.length - 1];
+      if (/^[+-]/.test(number) && previous && ['value', 'close'].includes(previous.kind)) {
+        return undefined;
+      }
+      tokens.push({ kind: 'value', spaced, type: unit === '' ? 'number' : 'length' });
+    } else if (sign !== undefined) tokens.push({ kind: 'add', spaced });
+  }
+  return tokens;
+}
+
+/**
+ * The type of a math function's tokens, read as CSS reads `calc()`, `min()`, `max()` and `clamp()`:
+ * a sum needs whitespace either side of its operator and operands of one type, a product at most
+ * one length and a number to divide by, and each function its arguments. Undefined where CSS would
+ * not read it.
+ *
+ * @param tokens - The tokens, from a function's name on
+ * @returns The value's type, or undefined
+ */
+function mathType(tokens: MathToken[]): 'length' | 'number' | undefined {
+  let at = 0;
+  const peek = () => tokens[at];
+  const sum = (): 'length' | 'number' | undefined => {
+    let type = product();
+    while (type !== undefined && peek()?.kind === 'add') {
+      const operator = tokens[at];
+      at += 1;
+      const next = tokens[at];
+      if (!operator.spaced || next === undefined || !next.spaced) return undefined;
+      const right = product();
+      if (right !== type) return undefined;
+    }
+    return type;
+  };
+  const product = (): 'length' | 'number' | undefined => {
+    let type = value();
+    while (type !== undefined && (peek()?.kind === 'mul' || peek()?.kind === 'div')) {
+      const divides = tokens[at].kind === 'div';
+      at += 1;
+      const right = value();
+      if (right === undefined) return undefined;
+      if (divides) {
+        if (right !== 'number') return undefined;
+      } else if (type === 'length' && right === 'length') return undefined;
+      else if (right === 'length') type = 'length';
+    }
+    return type;
+  };
+  const args = (name: string): 'length' | 'number' | undefined => {
+    const types = [sum()];
+    while (peek()?.kind === 'comma') {
+      at += 1;
+      types.push(sum());
+    }
+    if (peek()?.kind !== 'close') return undefined;
+    at += 1;
+    if (types.some((type) => type === undefined) || new Set(types).size !== 1) return undefined;
+    if (name === 'calc' ? types.length !== 1 : name === 'clamp' ? types.length !== 3 : false) {
+      return undefined;
+    }
+    return types[0];
+  };
+  const value = (): 'length' | 'number' | undefined => {
+    const token = tokens[at];
+    if (token === undefined) return undefined;
+    at += 1;
+    if (token.kind === 'value') return token.type;
+    if (token.kind === 'fn') return args(token.name!);
+    if (token.kind === 'open') return args('calc');
+    return undefined;
+  };
+  const type = value();
+  return at === tokens.length && tokens[0]?.kind === 'fn' ? type : undefined;
+}
+
 /**
  * A gutter or a line's width as the room before a line can use it in `calc()`: as written where it
- * is a length, or `calc()`, `min()`, `max()` or `clamp()` of lengths and numbers; `0px` for a
+ * is a length, or `calc()`, `min()`, `max()` or `clamp()` that CSS reads as one; `0px` for a
  * unitless zero, which `calc()` cannot add to a length (backlog item 879).
  *
  * @param length - The length as configured
@@ -128,45 +236,25 @@ const MATH_TOKEN = new RegExp(
  */
 export function roomLength(length: string): string | undefined {
   const text = length.trim();
-  if (new RegExp(String.raw`^${NUMBER}$`, 'i').test(text)) {
-    return Number(text) === 0 ? '0px' : undefined;
+  const plain = PLAIN.exec(text);
+  if (plain) {
+    const [, number, unit] = plain;
+    if (unit === '') return Number(number) === 0 ? '0px' : undefined;
+    return ROOM_UNITS.has(unit.toLowerCase()) ? text : undefined;
   }
-  if (!/^(?:calc|min|max|clamp)\(/i.test(text)) {
-    const unit = new RegExp(String.raw`^${NUMBER}([a-z]+)$`, 'i').exec(text)?.[1];
-    return unit !== undefined && ROOM_UNITS.has(unit.toLowerCase()) ? text : undefined;
-  }
-  const tokens: string[] = [];
-  let depth = 0;
-  MATH_TOKEN.lastIndex = 0;
-  while (MATH_TOKEN.lastIndex < text.length) {
-    const match = MATH_TOKEN.exec(text);
-    if (!match) return undefined;
-    const [, fn, punct, product, sum, number, unit] = match;
-    if (fn !== undefined || punct === '(') depth += 1;
-    if (punct === ')') depth -= 1;
-    if (depth < 0) return undefined;
-    if (number !== undefined && unit !== '' && !ROOM_UNITS.has(unit.toLowerCase()))
-      return undefined;
-    tokens.push(fn ?? punct ?? product ?? sum ?? (unit === '' ? '#' : 'L'));
-  }
-  if (depth !== 0) return undefined;
-  // Two operands meet only across an operator or a comma; a bare number may only scale, as a
-  // factor beside * or a divisor after /.
-  const operand = (token: string | undefined) => token === 'L' || token === '#' || token === ')';
-  for (const [index, token] of tokens.entries()) {
-    if (operand(tokens[index - 1]) && (token === 'L' || token === '#' || token.endsWith('('))) {
-      return undefined;
-    }
-    if (
-      token === '#' &&
-      tokens[index - 1] !== '*' &&
-      tokens[index - 1] !== '/' &&
-      tokens[index + 1] !== '*'
-    ) {
-      return undefined;
-    }
-  }
-  return text;
+  const tokens = mathTokens(text);
+  return tokens && mathType(tokens) === 'length' ? text : undefined;
+}
+
+/**
+ * A gutter as `calc()` can use it: a unitless zero as `0px`, everything else as given (backlog item
+ * 879). The grid takes either; a sum it stands in does not.
+ *
+ * @param gutter - The gutter as configured
+ * @returns The gutter
+ */
+export function gutterLength(gutter: string): string {
+  return roomLength(gutter) === '0px' && !/px$/i.test(gutter.trim()) ? '0px' : gutter;
 }
 
 /**
@@ -522,7 +610,7 @@ function renderDayColumn(
         gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
         ...(ruleWidth !== undefined && {
           '--todo-day-rule-room': ruleRoom(
-            ViewConfig.sanitizeGutter(config.day_spacing),
+            gutterLength(ViewConfig.sanitizeGutter(config.day_spacing)),
             ruleWidth,
           ),
         }),
@@ -704,7 +792,7 @@ export function renderColumnGroupedEvents(
             ></span>`,
         )
       : [];
-  const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
+  const gutter = gutterLength(ViewConfig.sanitizeGutter(config.day_spacing));
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
   // The lane track comes first, so every day moves one track along.
