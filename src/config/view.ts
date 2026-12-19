@@ -3894,22 +3894,11 @@ const LANE_RULE_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.lane_separator_width,
 
 /** A line's width in pixels, `calc()` of a pixel length read as that length. */
 function parseRulePx(value: string, fallback: number): number {
-  return pixelsOf(value) ?? fallback;
-}
-
-/**
- * A length in pixels, where it is given in pixels, `calc()` of one included.
- *
- * @param value - A CSS length
- * @returns The pixels, or undefined for any other length, such as a percentage or `em`
- */
-export function pixelsOf(value: string): number | undefined {
   let text = value.trim();
   for (let match = /^calc\((.*)\)$/i.exec(text); match; match = /^calc\((.*)\)$/i.exec(text)) {
     text = match[1].trim();
   }
-  const match = AXIS_WIDTH_PX.exec(text);
-  return match ? Number.parseFloat(match[1]) : undefined;
+  return parsePixelLength(text, fallback);
 }
 
 /** An accent bar's width, when it is not given in pixels. */

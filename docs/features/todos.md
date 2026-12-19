@@ -310,8 +310,8 @@ todos:
   events touch. In Columns a highlight stops short of a day separator, and where `day_spacing`
   leaves no room beside a wide one an event's starts at its edge. A to-do's always holds its
   circle, and where the circle itself meets the separator it is drawn as with tinted events. So
-  are the highlights of a day after a separator where `day_spacing` or the separator's width is not
-  in pixels. With `event_background_opacity`
+  are the highlights of a day after a separator where `day_spacing` or the separator's width is a
+  percentage. With `event_background_opacity`
   above 0, highlights stay as they were: a tinted event's is its tinted box, which already holds
   its bar.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,

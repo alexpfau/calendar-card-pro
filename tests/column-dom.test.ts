@@ -669,7 +669,7 @@ describe('column view DOM', () => {
       expect(new Set(rules.map((rule) => rule.color))).toEqual(new Set(['rgb(1, 2, 3)']));
     });
 
-    it('tells a to-do card’s day the room before the rule ahead of it, in pixels (backlog item 864)', () => {
+    it('tells a to-do card’s day the room before the rule ahead of it (backlog item 864)', () => {
       const rooms = (config: Types.Config) =>
         Array.from(
           renderColumnContainer(EVENTS, config).querySelectorAll<HTMLElement>('.day-column'),
@@ -686,12 +686,25 @@ describe('column view DOM', () => {
       // (indices 5 and 12).
       expect(days[0]).toBe('');
       expect(days.slice(1)).toEqual(
-        Array.from({ length: 14 }, (_, index) => ([4, 11].includes(index) ? '0.5px' : '1.5px')),
+        Array.from({ length: 14 }, (_, index) =>
+          [4, 11].includes(index) ? 'calc((12px - 3px) / 2 - 4px)' : 'calc((12px - 1px) / 2 - 4px)',
+        ),
       );
-      // A gutter or a rule given in anything but pixels leaves the day no room.
+      // Any length the grid reads as the stylesheet does, as written.
+      expect(
+        rooms(
+          spanConfig({
+            ...rules,
+            day_spacing: '1em',
+            day_separator_width: '.5px',
+            _todoDays: todoDays,
+          }),
+        )[1],
+      ).toBe('calc((1em - .5px) / 2 - 4px)');
+      // A percentage, which the stylesheet reads against another box, leaves the day no room.
       for (const odd of [
         { day_spacing: '5%' },
-        { day_spacing: '1em' },
+        { day_spacing: 'calc(5% + 2px)' },
         { day_separator_width: '1%', week_separator_width: '0px' },
       ]) {
         expect(

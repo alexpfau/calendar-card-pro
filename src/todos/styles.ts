@@ -3788,7 +3788,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A Columns to-do's wash holds its ring whole: it reaches as far as the ring needs where that
        is further, up to the rule before the day but never across it. Where the ring itself meets
        the rule, the to-do is washed and ringed as on a tinted card, from where that starts its wash
-       and on its details button (backlog item 864). Each clamp switches between the two, with a
+       but never across the rule, and on its details button (backlog item 864). Each clamp switches between the two, with a
        band of about a thousandth of a pixel between them. A read-only to-do's ring is 16px at any
        event font. */
     .todo-days .column-events > .todo-cell > .todo-row {
@@ -3827,7 +3827,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row {
-      --todo-day-todo-base-reach: calc(min(var(--todo-row-overhang), 8px));
+      --todo-day-todo-base-reach: calc(
+        max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space)))
+      );
     }
 
     /* Every corner of an untinted event's wash and of its rings is round, as a to-do's are,

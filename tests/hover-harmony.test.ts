@@ -569,7 +569,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
         '--todo-day-todo-base-reach',
         '.todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row',
       ),
-    ).toEqual(['calc(min(var(--todo-row-overhang), 8px))']);
+    ).toEqual(['calc(max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space))))']);
   });
 
   it('dims a finished event’s parts, so its wash stays undimmed under its bar (backlog item 864)', () => {

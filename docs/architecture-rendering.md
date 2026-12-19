@@ -423,8 +423,9 @@ the card's whole body.
   stops 4 px short of the line before a day (the lane rule, or without lanes the day separator drawn
   before it), down to none, so Columns' fit is unchanged. A to-do's wash still reaches as far as its
   ring needs, up to the line, and where the ring meets the line it is washed and ringed as on base.
-  Without lanes the card writes each ruled day's room in pixels. With or without lanes, a gutter or
-  rule it cannot read in pixels leaves no room, so those washes are drawn as on base. A tinted card keeps the
+  Without lanes the card writes each ruled day's room on the day. With or without lanes, a gutter or
+  rule given as a percentage, which the stylesheet reads against another box, leaves no room, so
+  those washes are drawn as on base, a lane's to-do no further than the line. A tinted card keeps the
   washes it had. Each
   to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
   `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one

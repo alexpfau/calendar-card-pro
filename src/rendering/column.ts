@@ -48,25 +48,26 @@ function columnRuleWidth(config: Types.Config): string {
 
 /**
  * The room a day's washes on a card with to-dos have before the line ahead of them, where a gutter
- * or a line is not given in pixels (backlog item 864). The stylesheet cannot place such a length
- * against the line, as a percentage there reads a different box, so the day keeps no room: its
- * events wash from their edge and its to-dos as on a tinted card.
+ * or a line is given as a percentage (backlog item 864). The stylesheet reads it against a different
+ * box than the grid does, so it cannot place it against the line, and the day keeps no room: its
+ * events wash from their edge and its to-dos as on a tinted card, never across the line.
  */
 const NO_RULE_ROOM = '-100px';
+
+/** Whether a length is a percentage, or holds one. */
+const holdsPercentage = (length: string): boolean => length.includes('%');
 
 /**
  * The room before the rule a day without lanes follows, as its washes keep 4px from it.
  *
  * @param gap - The gutter the rule stands in the middle of
  * @param width - The rule's width
- * @returns The room in pixels, or {@link NO_RULE_ROOM}
+ * @returns The room, or {@link NO_RULE_ROOM}
  */
 function ruleRoom(gap: string, width: string): string {
-  const gapPx = ViewConfig.pixelsOf(gap);
-  const widthPx = ViewConfig.pixelsOf(width);
-  return gapPx === undefined || widthPx === undefined
+  return holdsPercentage(gap) || holdsPercentage(width)
     ? NO_RULE_ROOM
-    : `${(gapPx - widthPx) / 2 - 4}px`;
+    : `calc((${gap} - ${width}) / 2 - 4px)`;
 }
 
 /**
@@ -600,10 +601,10 @@ export function renderColumnGroupedEvents(
               // a ring clear of (`ViewConfig.columnRuleWidths`).
               ...(config._todoDays && {
                 '--todo-day-rule-width': columnRuleWidth(config),
-                // The stylesheet reckons the room before a lane's line from these, in pixels only.
-                ...([gutter, ...ViewConfig.columnRuleWidths(config)].some(
-                  (length) => ViewConfig.pixelsOf(length) === undefined,
-                ) && { '--todo-day-rule-room': NO_RULE_ROOM }),
+                // The stylesheet reckons the room before a lane's line from these, but no percentage.
+                ...([gutter, ...ViewConfig.columnRuleWidths(config)].some(holdsPercentage) && {
+                  '--todo-day-rule-room': NO_RULE_ROOM,
+                }),
               }),
             }
           : {}),
