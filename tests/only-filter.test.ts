@@ -800,10 +800,36 @@ describe('every calendar failed, beside lists that loaded', () => {
   );
 
   it('draws them in a narrow Month, its day marked and its Day List holding the to-do', async () => {
-    const card = await allFailing('month', {}, '2026-11-20', 360);
-    expect($(card, '.month-container.month-narrow')).not.toBeNull();
+    const card = await allFailing('month', {}, '2026-11-21', 360);
     expect(notice(card)).toContain('calendar.leo');
-    expect(days(card)).toContain('Sweep the terrace');
+    // November's page opens on Sunday the 1st, so a date's first cell is November's.
+    const cells = [...card.shadowRoot!.querySelectorAll('.month-narrow .month-day')];
+    const cell = (date: number) =>
+      cells.find((each) => text(each.querySelector('.day')) === `${date}`)!;
+    const marks = (date: number) => cell(date).querySelectorAll('.month-narrow-mark').length;
+    expect([marks(20), marks(21)]).toEqual([0, 1]);
+    // The test DOM measures no room for rows, so the Day List folds what it holds into "+N more".
+    const list = () => [
+      text($(card, '.month-day-list-name')),
+      text($(card, '.month-day-list-rows')),
+    ];
+    expect(list()).toEqual(['Friday, November 20, 2026', 'No events']);
+    const target = cell(21);
+    for (const type of ['pointerdown', 'pointerup']) {
+      target.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true }), {
+          pointerId: 1,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'touch',
+          clientX: 10,
+          clientY: 10,
+        }),
+      );
+    }
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle([card]);
+    expect(list()).toEqual(['Saturday, November 21, 2026', '+1 more']);
   });
 
   it('draws them under Only Not Assigned and Only Café', async () => {
