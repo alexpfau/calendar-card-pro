@@ -914,14 +914,14 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(
         metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
-      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed.');
+      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed');
       expect(
         metaOf(card, 'Feed the cat')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
       card.remove();
     }
     const padded = await mount({ view: 'list', days_to_show: 2, time_two_digit_hours: true });
-    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
+    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
     // Isolated, as an event row's reading alone is.
@@ -1114,7 +1114,7 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     document.body.replaceChildren();
     // Today's Day List and the staged copy it fits from: the passed time stays beside the title.
     for (const [config, meta] of [
-      [{}, '8:00 has passed.'],
+      [{}, '8:00 has passed'],
       [{ show_time: false }, ''],
     ] as const) {
       const narrow = await mount({ view: 'month', ...config }, 375);
@@ -4165,10 +4165,11 @@ describe('the day line (backlog item 493)', () => {
       'day-line',
     ]);
     expect(await marks({ view: 'list' })).toEqual(['day-line']);
-    // Without the line there is nothing to mark, in a layout that draws none too.
-    expect(await marks({ view: 'list', day_line: false, event_background_opacity: 20 })).toEqual(
-      [],
-    );
+    // Without the line only the tint is marked, as on every card whose List or Columns events
+    // are tinted (backlog item 870); a layout that draws neither marks nothing.
+    expect(await marks({ view: 'list', day_line: false, event_background_opacity: 20 })).toEqual([
+      'events-tinted',
+    ]);
     expect(await marks({ view: 'grid', event_background_opacity: 20 }, 900)).toEqual([]);
   });
 
@@ -4729,8 +4730,15 @@ describe('what the to-do stylesheet keeps', () => {
       tinted.filter((rule) => rule.selector === selector).map((rule) => rule.declarations);
     const T = '.day-line.day-stems';
     const tables = [`${T} .day-table`, `${T} .month-day-table`];
-    // Keyed on the form, never on a tint (events-tinted only says the events are tinted).
-    expect(all.filter((rule) => rule.selector.includes('events-tinted'))).toEqual([]);
+    // Keyed on the form, never on a tint (events-tinted only says the events are tinted, which
+    // only the untinted washes of List's and Columns' days read).
+    expect(
+      all.filter(
+        (rule) =>
+          rule.selector.includes('events-tinted') &&
+          !/\.todo-days:not\(\.events-tinted\)/.test(rule.selector),
+      ),
+    ).toEqual([]);
     // Nothing in the gap above an event, or above a to-do unless a to-do comes before it.
     const above = [
       ...tables.map((table) => `${table} td.event:not(.todo-cell)::before`),
@@ -5199,13 +5207,14 @@ describe('what the to-do stylesheet keeps', () => {
     }
   });
 
-  it('matches event wash corners only in List and Columns outside lanes', () => {
+  it('matches event wash corners on a tinted card as before, and rounds them up to the reach on an untinted one (864)', () => {
     const all = rules();
     const corners = (selector: string) =>
       all
         .filter((rule) => rule.selector === selector && rule.at === '')
         .flatMap((rule) => rule.declarations)
-        .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration));
+        .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration))
+        .map((declaration) => declaration.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')'));
     for (const selector of [
       '.day-table td.todo-cell > .todo-row::before',
       '.column-events > .todo-cell > .todo-row::before',
@@ -5222,6 +5231,15 @@ describe('what the to-do stylesheet keeps', () => {
       expect(corners(selector)).toEqual([
         'border-start-start-radius: inherit',
         'border-end-start-radius: inherit',
+      ]);
+    }
+    for (const selector of [
+      '.todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row::before',
+      '.todo-days:not(.events-tinted) .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(corners(selector)).toEqual([
+        'border-start-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
+        'border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
       ]);
     }
     expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);

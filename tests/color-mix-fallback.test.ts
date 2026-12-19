@@ -157,6 +157,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.allday-title-pill { --badge-wash }',
       '.allday-title-pill.allday-source-text { --badge-wash }',
       '.allday-title-pill.allday-source-text:is(.allday-pill-subtle, .allday-pill-tinted) { --badge-ground }',
+      '.calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after { --calendar-card-wash-hover }',
+      '.calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after { --calendar-card-wash-pressed }',
       '.card-toolbar { --calendar-card-toolbar-fill }',
       '.card-toolbar { --calendar-card-toolbar-fill-hover }',
       '.card-toolbar { --calendar-card-toolbar-fill-pressed }',

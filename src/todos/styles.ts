@@ -4578,6 +4578,163 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       border-end-start-radius: inherit;
     }
 
+    /* Where the days' events are untinted (backlog item 864), in List and Columns, with lanes or
+       without, it starts before the event edge by the wash's reach, left of the ring, where an
+       event's washes start on every card (the card's stylesheet, backlog item 870), so a day's
+       washes line up and the event's bar, flush on that edge, stands inside them. Its start
+       corners round as its end corners do, up to the reach, which keeps the ring inside them. A
+       tinted card keeps the rules above, and its events theirs: a tint already holds its bar, 4px
+       in (events-tinted). */
+    .todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted) .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted) .column-events > .todo-cell > .todo-row::before,
+    .todo-days:not(.events-tinted)
+      .column-grid.with-lanes
+      .lane-cell
+      .column-events
+      > .todo-cell
+      > .todo-row::before {
+      inset-inline-start: calc(
+        var(--todo-row-overhang) - var(--todo-day-todo-reach, var(--calendar-card-wash-reach, 8px))
+      );
+      border-start-start-radius: var(
+        --todo-day-todo-start-radius,
+        var(--todo-day-wash-start-radius)
+      );
+      border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius));
+    }
+
+    /* The reach: 8px, or what the largest ring reaches past the edge and 1px more, where a large
+       event font draws a larger ring. A ring is half of 1.15em of the event font at the largest
+       scale a linked calendar draws it at, centered 5px past the edge without the day line and on
+       the bar's axis with it, and never starts before its row, 13px before its center at most.
+       The start corners round in the event radius up to it. The card's own reach, which its events
+       and a List date's wash read, is 8px, and less in a lane where the line is near; here a lane
+       starts later instead, so the ring's reach holds in every List lane. */
+    .todo-days {
+      --todo-day-ring-offset: 4px;
+      --todo-day-ring-need: calc(
+        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
+            --todo-day-ring-offset
+          )
+      );
+      --todo-day-ring-reach: calc(max(8px, var(--todo-day-ring-need)));
+      --calendar-card-wash-reach: var(--todo-day-ring-reach);
+      --todo-day-wash-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach))
+      );
+    }
+
+    .todo-days.day-line {
+      --todo-day-ring-offset: calc(var(--calendar-card-line-width-vertical) / 2 - 1px);
+    }
+
+    .todo-days .lane-matrix {
+      --calendar-card-wash-reach: var(--todo-day-ring-reach);
+    }
+
+    /* Columns keep the wash 4px from the line before a day where one is drawn: with lanes, the line
+       a lane's padding keeps its events from, as a ring's room counts it; without, the rule drawn
+       before the day, in the middle of the gutter, whose room the card writes on the day, so a day
+       with none before it keeps the whole reach. Where that leaves less than the reach the wash
+       reaches less, to nothing at all, and its start corners round no further than it reaches, so
+       a bar stays inside them. Columns' fit is not touched. */
+    .todo-days .column-grid.with-lanes {
+      --todo-day-rule-room: calc(
+        max(
+            (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+            8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+          ) +
+          var(--calendar-card-lane-start-room, 0px) - 4px
+      );
+    }
+
+    .todo-days .column-grid,
+    .todo-days .column-grid:not(.with-lanes) > .day-column {
+      --calendar-card-wash-reach: calc(
+        max(
+          0px,
+          min(var(--todo-day-ring-reach), var(--todo-day-rule-room, var(--todo-day-ring-reach)))
+        )
+      );
+      --todo-day-wash-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach))
+      );
+    }
+
+    /* A Columns to-do's wash holds its ring whole: it reaches as far as the ring needs where that
+       is further, up to the rule before the day but never across it. Where the ring itself meets
+       the rule, the to-do is washed and ringed as on a tinted card, from where that starts its wash
+       but never across the rule, and on its details button (backlog item 864). Each clamp switches between the two, with a
+       band of about a thousandth of a pixel between them. A read-only to-do's ring is 16px at any
+       event font. */
+    .todo-days .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-need: var(--todo-day-ring-need);
+      --todo-day-todo-base-reach: 0px;
+      --todo-day-todo-space: calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px);
+      --todo-day-todo-room: calc(var(--todo-day-todo-space) - var(--todo-day-todo-need) + 1px);
+      --todo-day-todo-reach: calc(
+        clamp(
+            0px,
+            var(--todo-day-todo-room) * 1000 +
+              max(
+                var(--calendar-card-wash-reach),
+                min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+              ),
+            max(
+              var(--calendar-card-wash-reach),
+              min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+            )
+          ) +
+          clamp(
+            0px,
+            var(--todo-day-todo-base-reach) - (var(--todo-day-todo-room) + 0.001px) * 100000,
+            var(--todo-day-todo-base-reach)
+          )
+      );
+      --todo-day-todo-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach))
+      );
+      --todo-day-row-ring-width: clamp(0px, var(--todo-day-todo-room) * 1000 + 2px, 2px);
+      --todo-day-body-ring-width: clamp(0px, var(--todo-day-todo-room) * -1000, 2px);
+    }
+
+    .todo-days .column-events > .todo-cell > .todo-row.todo-read-only {
+      --todo-day-todo-need: calc(8px - var(--todo-day-ring-offset));
+    }
+
+    /* A lane's to-do falls back to the wash its lane draws on base, never across the line before
+       it; where the card cannot know where that line stands, a gutter or a line given as a
+       percentage or through a variable, it takes base's reach whole (backlog item 878). */
+    .todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-base-reach: calc(
+        max(
+          0px,
+          min(
+            var(--todo-row-overhang),
+            8px,
+            var(--todo-day-todo-space) + var(--todo-day-room-unknown, 0) * 1000px
+          )
+        )
+      );
+    }
+
+    /* A finished event's text dims as before, part by part rather than as a whole: where the day
+       line draws on the event's own layer, its content holds the wash layer (the card's
+       stylesheet), which dimmed whole would stand in a stacking context of its own, over the bar
+       and dimmed with the text. Its parts do not overlap, so they dim alike, as a month line's do. */
+    .todo-days:not(.events-tinted) .column-events > .event-interactive.past-event > .event-content {
+      opacity: 1;
+    }
+
+    .todo-days:not(.events-tinted)
+      .column-events
+      > .event-interactive.past-event
+      > .event-content
+      > * {
+      opacity: var(--calendar-card-past-event-opacity, 0.6);
+    }
+
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
        would start before the edge: the row's hover, which is the button's, washes the layer
        instead, everywhere. */
@@ -4633,6 +4790,31 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before {
         background-color: var(--todo-row-wash-pressed);
       }
+
+      /* Where the days' events are untinted, in List and Columns, the keyboard rings the wash's box
+         too, ring included, as an event's ring takes its wash's and a to-do view's row rings whole
+         (backlog item 864). */
+      .todo-days:not(.events-tinted) .day-table td.todo-cell > .todo-row > .todo-body:focus-visible,
+      .todo-days:not(.events-tinted)
+        .column-events
+        > .todo-cell
+        > .todo-row
+        > .todo-body:focus-visible {
+        outline-width: var(--todo-day-body-ring-width, 0px);
+      }
+
+      .todo-days:not(.events-tinted)
+        .day-table
+        td.todo-cell
+        > .todo-row:has(> .todo-body:focus-visible)::before,
+      .todo-days:not(.events-tinted)
+        .column-events
+        > .todo-cell
+        > .todo-row:has(> .todo-body:focus-visible)::before {
+        outline: 2px solid var(--calendar-card-focus-ring-color);
+        outline-width: var(--todo-day-row-ring-width, 2px);
+        outline-offset: -2px;
+      }
     }
 
     /* Columns' body clips at the first day's start, where the 8px the check target takes would be
@@ -4641,6 +4823,21 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .calendar-card-pro.column-view .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: -8px;
       padding-inline-start: 8px;
+    }
+
+    /* On an untinted card whose days hold to-dos, an event's wash reaches past the first day's
+       start too, whether or not this page holds a to-do: the body opens by the reach there, or by
+       what a to-do takes where that is more (backlog item 864). */
+    .calendar-card-pro.todo-days:not(.events-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(8px, var(--todo-day-ring-reach)));
+    }
+
+    /* Apart, as a browser without :has() drops a rule whose list names it. */
+    .calendar-card-pro.todo-days:not(.events-tinted).column-view
+      .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(8px, var(--todo-day-ring-reach)));
     }
 
     /* The Day List's and the Day Panel's rows have no gutter before their axis, a ring's start
@@ -5471,6 +5668,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline-start: 12px;
     }
 
+    /* Where an untinted event's wash reaches further, the body opens by its reach (backlog item
+       864). */
+    .calendar-card-pro.day-line.todo-days:not(.events-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(12px, var(--todo-day-ring-reach)));
+    }
+
+    .calendar-card-pro.day-line.todo-days:not(.events-tinted).column-view
+      .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(12px, var(--todo-day-ring-reach)));
+    }
+
     /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
        Columns' lanes, is as far from the bar as the events keep from it: the ring would reach into
        it, or within a pixel of it. The line stands in the middle of the gap, and the padding keeps
@@ -5485,10 +5695,30 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
        lanes and the titles in them line up (backlog items 619 and 699). Add 4px for the wash
-       only when the card puts to-dos on its days. The fit counts both (ViewConfig.laneStartRoomPx). */
+       only when the card puts to-dos on its days, and in an untinted List more where a wide line
+       leaves an event less than the wash's reach from it, so the wash keeps 4px from the line
+       (backlog item 864). The fit counts all of it (ViewConfig.laneStartRoomPx). */
     .todo-days .lane-matrix,
     .todo-days .column-grid.with-lanes {
       --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
+    }
+
+    .todo-days:not(.events-tinted) .lane-matrix {
+      --calendar-card-lane-start-room: calc(
+        max(
+          4px + var(--calendar-card-todo-lane-start-room),
+          var(--calendar-card-wash-reach) + 4px - var(--todo-day-lane-away)
+        )
+      );
+    }
+
+    /* How far the padding keeps an event from the line before it, counting the line as 1px. */
+    .todo-days .lane-matrix {
+      --todo-day-lane-away: max(
+        (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) /
+          2,
+        8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+      );
     }
 
     .todo-days .lane-matrix {

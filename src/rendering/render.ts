@@ -12,6 +12,7 @@ import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
+import * as Styles from './styles';
 import * as TextScale from './text-scale';
 import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
@@ -410,6 +411,15 @@ export function renderMainCardStructure(
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+  // Whether List's or Columns' events are tinted, which keeps their washes and rings to the event's
+  // own box; untinted, they start before its edge, the accent bar inside them (backlog items 864
+  // and 870). Read off the inset a tint writes for its bars, so the layout's configuration is not
+  // resolved again. Last, after a card with lists' own classes, so those keep their order.
+  const tintClass =
+    (effectiveView === 'list' || effectiveView === 'column') &&
+    customStyles[Styles.TINTED_BAR_INSET] !== undefined
+      ? ' events-tinted'
+      : '';
 
   if (todo) {
     // A card with to-do lists draws through a template of its own, so a card without keeps this
@@ -429,7 +439,7 @@ export function renderMainCardStructure(
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
-      class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
+      class=${`${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}${tintClass}`}
       style=${styleMap({ ...customStyles, ...todo.style })}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       .focus=${focusCardItself}
@@ -481,7 +491,7 @@ export function renderMainCardStructure(
   // prettier-ignore
   return html`
     <ha-card
-      class=${cardClasses}
+      class=${cardClasses + tintClass}
       style=${styleMap(customStyles)}
       tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
       role=${isCardButton ? 'button' : nothing}

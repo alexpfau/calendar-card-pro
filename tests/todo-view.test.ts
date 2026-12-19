@@ -2280,7 +2280,7 @@ describe('the to-do popover', () => {
     await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
     const root = await popover(card, at);
     const due = root.querySelector('.todo-due-summary')!;
-    expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed.');
+    expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed');
     expect(due.querySelector('.todo-overdue')).toBeNull();
   });
 

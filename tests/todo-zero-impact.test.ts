@@ -138,6 +138,13 @@
  * Aligning List lanes' countdown with Columns (backlog item 841) changes only the card's
  * stylesheet fingerprint; these fixtures leave `show_countdown` off.
  *
+ * An untinted List or Columns event's washes and rings starting before its edge on every card,
+ * as they did on a card whose to-dos stand on its days (backlog item 870, with 866 and 867),
+ * change only the card's stylesheet fingerprint, in every record and in the rebuilt one
+ * (`reconfigured-from-a-list`) by hand. The rules moved from `todos.js` into the card's sheet;
+ * `events-tinted`, which a tinted List or Columns card now carries whether or not the day line
+ * is drawn, is on no card here, since none tints its events.
+ *
  * The line naming the calendars a first load still waits for (backlog item 837), and List lanes'
  * lines starting a pixel up under the band's rule, change only the card's stylesheet fingerprint.
  * The line is drawn hidden and empty while a load is out, which no record holds, and these

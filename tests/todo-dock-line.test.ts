@@ -236,4 +236,48 @@ describe('a card whose lists put to-dos on its days', () => {
     const none = await mount({ lanes: true });
     expect(none.config._todoDays).toBeUndefined();
   });
+
+  it('says so while its layout’s events are tinted, which keep their washes as they were, on every card (864, 870)', async () => {
+    const tinted = (card: Awaited<ReturnType<typeof mount>>) =>
+      $(card, 'ha-card')!.classList.contains('events-tinted');
+    const plain = await mount({ ...LANES, view: 'list' });
+    expect(tinted(plain)).toBe(false);
+    document.body.replaceChildren();
+    // Read per layout, as the tint is.
+    const listTinted = await mount({
+      ...LANES,
+      view: 'list',
+      list: { event_background_opacity: 20 },
+    });
+    expect(tinted(listTinted)).toBe(true);
+    document.body.replaceChildren();
+    const otherTinted = await mount({
+      ...LANES,
+      view: 'list',
+      column: { event_background_opacity: 20 },
+    });
+    expect(tinted(otherTinted)).toBe(false);
+    document.body.replaceChildren();
+    // Whether to-dos stand on the days or not, and with no lists at all, since every card's
+    // untinted events take the washes that start before their edge (backlog item 870).
+    const offDays = await mount({
+      ...LANES,
+      event_background_opacity: 20,
+      todo_lists: [{ entity: CHORES, show_in_calendar: false }],
+    });
+    expect(tinted(offDays)).toBe(true);
+    document.body.replaceChildren();
+    const noLists = await mount({ lanes: true, event_background_opacity: 20 });
+    expect(tinted(noLists)).toBe(true);
+    document.body.replaceChildren();
+    const columns = await mount({ view: 'column', event_background_opacity: 20 });
+    expect(tinted(columns)).toBe(true);
+    document.body.replaceChildren();
+    // Grid and Month draw neither wash, and never say so.
+    const grid = await mount({ view: 'grid', event_background_opacity: 20 });
+    expect(tinted(grid)).toBe(false);
+    document.body.replaceChildren();
+    const month = await mount({ view: 'month', event_background_opacity: 20 });
+    expect(tinted(month)).toBe(false);
+  });
 });

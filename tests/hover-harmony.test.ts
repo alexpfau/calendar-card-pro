@@ -36,6 +36,8 @@ import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
+/** A value with its whitespace collapsed and none inside parentheses, which Prettier moves. */
+const flatCalc = (value: string): string => flat(value).replace(/\(\s/g, '(').replace(/\s\)/g, ')');
 const HOVER_WASH = flat(EVENT_WASH_HOVER.cssText);
 const PRESS_WASH = flat(EVENT_WASH_PRESSED.cssText);
 const NO_MIX = '@supports not (color: color-mix(in srgb, red, blue))';
@@ -79,7 +81,11 @@ function family(value: string): string {
     v === HOVER_WASH ||
     v === PRESS_WASH ||
     /^var\(--todo-row-wash-(hover|pressed)\)$/.test(v) ||
-    v === 'var(--calendar-card-day-add-wash)'
+    v === 'var(--calendar-card-day-add-wash)' ||
+    // An event's own wash, laid on its cell on a day with to-dos (backlog item 864).
+    /^color-mix\( in srgb, var\(--todo-day-event-ink\) var\(--calendar-card-event-(hover|pressed)-share, var\(--calendar-card-wash-(hover|pressed)-share, \d+%\)\), transparent \)$/.test(
+      v,
+    )
   ) {
     return 'wash';
   }
@@ -188,6 +194,18 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .event-button:hover::before | wash',
       'card | .event-button.event-interactive:active | clear',
       'card | .event-button:active::before | wash',
+      // An untinted event's washes on a layer of their own, reaching before its edge, on every
+      // card (backlog items 864 and 870).
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) > .event-button:hover::before | clear',
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after | wash',
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell) > .event-button:active::before | clear',
+      'card | .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell):has(> .event-button:active)::after | wash',
+      'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover | clear',
+      'card | .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive:hover::before | wash',
+      'card | .calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive:hover > .event-content::before | wash',
+      'card | .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:active | clear',
+      'card | .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive:active::before | wash',
+      'card | .calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive:active > .event-content::before | wash',
       'card | .date-column:has(.day-add-button):hover | wash',
       'card | .column-day-header.day-add-button:hover | wash',
       // While the lanes scroll, the strip clears its ground under the date and lays it, its line
@@ -395,7 +413,14 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(mismatched).toEqual([]);
   });
 
-  it('extends the rounded to-do wash around the ring only in lanes', () => {
+  // Backlog items 864 and 870: where a card's events are untinted, in List and Columns, with lanes
+  // or without, an event's washes start before its edge, left of its bar, with every corner round,
+  // on every card; where its days hold to-dos, their washes start there too, left of the ring. A
+  // tinted card keeps everything as backlog items 828 and earlier left it.
+  const U = '.todo-days:not(.events-tinted)';
+  const C = '.calendar-card-pro:not(.events-tinted)';
+
+  it('extends the to-do wash around the ring as before on a tinted card (828)', () => {
     const todos = declarations(todoStyles(css).cssText);
     const ROWS = [
       '.day-table td.todo-cell > .todo-row',
@@ -411,8 +436,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'calc(-1 * var(--todo-row-overhang))',
       'calc(-1 * var(--todo-row-overhang))',
     ]);
-    const overhangs = todos.filter((d) => d.property === '--todo-row-overhang');
-    expect(overhangs.every((d) => d.selectors.every((s) => / > \.todo-row$/.test(s)))).toBe(true);
     const wash = todos.filter((d) => ROWS.every((row) => d.selectors.includes(`${row}::before`)));
     expect(wash.map((d) => `${d.property}: ${d.value}`)).toEqual([
       "content: ''",
@@ -423,28 +446,448 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'border-radius: inherit',
       'pointer-events: none',
     ]);
-    // The row stacks the layer under its own content.
     expect(
       todos.filter((d) => d.property === 'isolation' && d.selectors.includes(ROWS[0])),
     ).toHaveLength(1);
-    expect(
-      todos.find((d) => d.property === 'border-radius' && d.selectors.includes(ROWS[0]))?.value,
-    ).toBe('var(--calendar-card-event-border-radius, 5px)');
+    // The rules a tinted card washes its to-dos by, unscoped, as on the base.
+    const of = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector) && d.at.length === 0)
+        .filter((d) => /^(inset-inline-start|border-(start|end)-start-radius)$/.test(d.property))
+        .map((d) => `${d.property}: ${flatCalc(d.value)}`);
+    for (const selector of [
+      '.day-table td.todo-cell > .todo-row::before',
+      '.column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(of(selector)).toEqual([
+        'border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+        'border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+      ]);
+    }
+    for (const selector of [
+      '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
+      '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
+    ]) {
+      expect(of(selector)).toEqual([
+        'inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px))',
+        'border-start-start-radius: inherit',
+        'border-end-start-radius: inherit',
+      ]);
+    }
+    // Untinted, in every layout of the days, it starts by the reach, its start corners up to it.
+    for (const selector of [
+      `${U} .day-table td.todo-cell > .todo-row::before`,
+      `${U} .lane-matrix .lane-cell td.todo-cell > .todo-row::before`,
+      `${U} .column-events > .todo-cell > .todo-row::before`,
+      `${U} .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before`,
+    ]) {
+      expect(of(selector)).toEqual([
+        'inset-inline-start: calc(var(--todo-row-overhang) - var(--todo-day-todo-reach, var(--calendar-card-wash-reach, 8px)))',
+        'border-start-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
+        'border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
+      ]);
+    }
+  });
+
+  it('reaches as far as the largest ring needs, and 8px where it needs less (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (property: string, selector: string) =>
+      todos
+        .filter((d) => d.property === property && d.selectors.includes(selector))
+        .map((d) => flatCalc(d.value));
+    const ring =
+      'min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px)';
+    // What the largest ring reaches past the edge and 1px more: its half less how far past the
+    // edge its center stands, 5px, or half the bar with the day line, and 1px. The reach: that, at
+    // least 8px.
     expect(
       todos
-        .filter(
-          (d) => d.property === 'inset-inline-start' && d.value.includes('--todo-row-overhang'),
-        )
-        .map((d) => [d.selectors, d.value]),
-    ).toEqual([
+        .filter((d) => d.property === '--todo-day-ring-offset')
+        .flatMap((d) => d.selectors)
+        .sort(),
+    ).toEqual(['.todo-days', '.todo-days.day-line']);
+    expect(of('--todo-day-ring-offset', '.todo-days')).toEqual(['4px']);
+    expect(of('--todo-day-ring-offset', '.todo-days.day-line')).toEqual([
+      'calc(var(--calendar-card-line-width-vertical) / 2 - 1px)',
+    ]);
+    expect(
+      todos.filter((d) => d.property === '--todo-day-ring-need').flatMap((d) => d.selectors),
+    ).toEqual(['.todo-days']);
+    expect(of('--todo-day-ring-need', '.todo-days')).toEqual([
+      `calc(${ring} - var(--todo-day-ring-offset))`,
+    ]);
+    expect(
+      todos.filter((d) => d.property === '--todo-day-ring-reach').flatMap((d) => d.selectors),
+    ).toEqual(['.todo-days']);
+    expect(of('--todo-day-ring-reach', '.todo-days')).toEqual([
+      'calc(max(8px, var(--todo-day-ring-need)))',
+    ]);
+    // The wash reaches as far, except where Columns bound it to the room before a day's line.
+    const BOUNDED =
+      'calc(max(0px, min(var(--todo-day-ring-reach), var(--todo-day-rule-room, var(--todo-day-ring-reach)))))';
+    const RADIUS =
+      'calc(min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach)))';
+    expect(
+      todos
+        .filter((d) => d.property === '--calendar-card-wash-reach')
+        .flatMap((d) => d.selectors)
+        .sort(),
+    ).toEqual(
       [
-        [
-          '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
-          '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
-        ],
-        'max(0px, calc(var(--todo-row-overhang) - 8px))',
+        '.todo-days',
+        '.todo-days .lane-matrix',
+        '.todo-days .column-grid',
+        '.todo-days .column-grid:not(.with-lanes) > .day-column',
+      ].sort(),
+    );
+    // List's lanes take the ring's reach whole, outranking the card's own in a lane.
+    expect(of('--calendar-card-wash-reach', '.todo-days .lane-matrix')).toEqual([
+      'var(--todo-day-ring-reach)',
+    ]);
+    expect(of('--calendar-card-wash-reach', '.todo-days')).toEqual(['var(--todo-day-ring-reach)']);
+    // A custom property inherits its value, so the corners are restated wherever the reach is.
+    for (const at of [
+      '.todo-days',
+      '.todo-days .column-grid',
+      '.todo-days .column-grid:not(.with-lanes) > .day-column',
+    ]) {
+      if (at !== '.todo-days') expect(of('--calendar-card-wash-reach', at)).toEqual([BOUNDED]);
+      expect(of('--todo-day-wash-start-radius', at)).toEqual([RADIUS]);
+    }
+    // With lanes, the room a ring's own room keeps from the line, less 4px; without, the card
+    // writes it on each day (column-dom).
+    expect(
+      todos.filter((d) => d.property === '--todo-day-rule-room').flatMap((d) => d.selectors),
+    ).toEqual(['.todo-days .column-grid.with-lanes']);
+    expect(of('--todo-day-rule-room', '.todo-days .column-grid.with-lanes')).toEqual([
+      'calc(max((var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2, 8px - (var(--todo-day-rule-width, 1px) - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)',
+    ]);
+    // A Columns to-do's wash holds its ring: as far as the ring needs, up to the rule, where the
+    // ring clears the rule; as on base, ringed on its details button, where it does not. A
+    // read-only ring is 16px, and lanes start their base wash where base does.
+    const ROW = '.todo-days .column-events > .todo-cell > .todo-row';
+    const SPACE = 'var(--todo-day-todo-space)';
+    const ROOM = 'var(--todo-day-todo-room)';
+    const REACH = `max(var(--calendar-card-wash-reach), min(var(--todo-day-todo-need), ${SPACE}))`;
+    const BASE = 'var(--todo-day-todo-base-reach)';
+    expect(
+      todos.filter((d) => d.selectors.includes(ROW)).map((d) => [d.property, flatCalc(d.value)]),
+    ).toEqual([
+      ['--todo-day-todo-need', 'var(--todo-day-ring-need)'],
+      ['--todo-day-todo-base-reach', '0px'],
+      [
+        '--todo-day-todo-space',
+        'calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px)',
+      ],
+      ['--todo-day-todo-room', `calc(${SPACE} - var(--todo-day-todo-need) + 1px)`],
+      [
+        '--todo-day-todo-reach',
+        `calc(clamp(0px, ${ROOM} * 1000 + ${REACH}, ${REACH}) + clamp(0px, ${BASE} - (${ROOM} + 0.001px) * 100000, ${BASE}))`,
+      ],
+      [
+        '--todo-day-todo-start-radius',
+        'calc(min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach)))',
+      ],
+      ['--todo-day-row-ring-width', `clamp(0px, ${ROOM} * 1000 + 2px, 2px)`],
+      ['--todo-day-body-ring-width', `clamp(0px, ${ROOM} * -1000, 2px)`],
+    ]);
+    expect(of('--todo-day-todo-need', `${ROW}.todo-read-only`)).toEqual([
+      'calc(8px - var(--todo-day-ring-offset))',
+    ]);
+    expect(
+      of(
+        '--todo-day-todo-base-reach',
+        '.todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row',
+      ),
+    ).toEqual([
+      // Base's reach whole where the card cannot know where the line stands (backlog item 878).
+      'calc(max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space) + var(--todo-day-room-unknown, 0) * 1000px)))',
+    ]);
+    // Every other card's reach is 8px, the fallback each rule reading it names, and in a lane what
+    // keeps the wash 4px from the line before it, nothing moving (backlog item 870). The to-do
+    // sheet's reach, under .todo-days, outranks it.
+    const card = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-wash-reach',
+    );
+    expect(card.map((d) => [d.selectors, flatCalc(d.value)])).toEqual([
+      [
+        [':where(.lane-matrix)'],
+        'clamp(0px, max((var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) / 2, 8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2) - 4px, 8px)',
+      ],
+      [
+        [':where(.column-grid:not(.with-lanes) > .day-column)'],
+        'clamp(0px, var(--todo-day-rule-room), 8px)',
+      ],
+      [
+        [':where(.column-grid.with-lanes)'],
+        'clamp(0px, var(--todo-day-rule-room, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px), 8px)',
       ],
     ]);
+    const reads = [...cardStyles.cssText.matchAll(/var\(--calendar-card-wash-reach(,[^)]*)?\)/g)];
+    expect(reads.length).toBeGreaterThan(3);
+    expect(new Set(reads.map((m) => m[1]))).toEqual(new Set([', 8px']));
+  });
+
+  it('dims a finished event’s parts, so its wash stays undimmed under its bar (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const of = (selector: string) =>
+      todos.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    const PAST = `${U} .column-events > .event-interactive.past-event > .event-content`;
+    expect(of(PAST)).toEqual(['opacity: 1']);
+    // The card's own dimming, read off its stylesheet, so the two cannot part.
+    const card = declarations(cardStyles.cssText).filter(
+      (d) => d.property === 'opacity' && d.selectors.includes('.past-event .event-content'),
+    );
+    expect(card).toHaveLength(1);
+    expect(of(`${PAST} > *`)).toEqual([`opacity: ${card[0].value}`]);
+  });
+
+  it('opens Columns’ body by the reach on an untinted card, with or without a to-do on the page (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    // A browser without :has() drops a whole rule whose list names it, so no untinted rule outside
+    // a :has() support block lists a selector without it beside one with it.
+    const mixed = todos.filter(
+      (d) =>
+        !d.at.some((at) => at.includes(':has(')) &&
+        d.selectors.some((s) => s.includes('todo-days:not(.events-tinted)')) &&
+        d.selectors.some((s) => s.includes(':has(')) &&
+        d.selectors.some((s) => !s.includes(':has(')),
+    );
+    expect(mixed.map((d) => d.selectors.join(', '))).toEqual([]);
+    const of = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => `${d.property}: ${flatCalc(d.value)}`);
+    const HAS = ':has(.column-events > .todo-cell)';
+    for (const [card, least] of [
+      ['.calendar-card-pro.todo-days:not(.events-tinted).column-view', '8px'],
+      ['.calendar-card-pro.day-line.todo-days:not(.events-tinted).column-view', '12px'],
+    ]) {
+      for (const container of [`${card} .content-container`, `${card} .content-container${HAS}`]) {
+        expect(of(container)).toEqual([
+          `margin-inline-start: calc(-1 * max(${least}, var(--todo-day-ring-reach)))`,
+          `padding-inline-start: calc(max(${least}, var(--todo-day-ring-reach)))`,
+        ]);
+      }
+    }
+  });
+
+  it('washes an untinted event before its edge on every card, on a layer that takes no press, every corner round (backlog items 864 and 870)', () => {
+    const cardRules = declarations(cardStyles.cssText);
+    const HAS = '@supports selector(:has(*))';
+    const NO_COLOR_MIX = '@supports not (color: color-mix(in srgb, red, blue))';
+    const of = (selector: string) =>
+      cardRules
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => [d.at.join(' '), `${d.property}: ${flatCalc(d.value)}`]);
+    const ROUND = [
+      '--calendar-card-wash-start-radius: min(var(--calendar-card-event-border-radius, 5px), var(--calendar-card-wash-reach, 8px))',
+      'border-start-start-radius: var(--calendar-card-wash-start-radius)',
+      'border-end-start-radius: var(--calendar-card-wash-start-radius)',
+      'border-start-end-radius: var(--calendar-card-event-border-radius)',
+      'border-end-end-radius: var(--calendar-card-event-border-radius)',
+    ];
+    const REACH = 'inset-inline-start: calc(-1 * var(--calendar-card-wash-reach, 8px))';
+    // The to-do sheet no longer touches an event's wash or its rings: the card draws them for
+    // every card, with lists or without. It dims a finished event's parts, below.
+    expect(
+      declarations(todoStyles(css).cssText).filter((d) =>
+        d.selectors.some(
+          (s) =>
+            /\.event-button|\.event-interactive|td\.event-tappable|\.event\.search-ring/.test(s) &&
+            !/\.event-interactive\.past-event > \.event-content/.test(s),
+        ),
+      ),
+    ).toEqual([]);
+    // Everything that moves them is scoped to an untinted card.
+    const scoped = cardRules.filter((d) => d.selectors.some((s) => s.startsWith(C)));
+    expect(scoped.length).toBeGreaterThan(10);
+    // Nothing touches the event's own corners, which a joined day's bars are drawn by, or the bar.
+    expect(
+      cardRules.filter(
+        (d) =>
+          d.property === '--calendar-card-event-accent-side-radius' &&
+          d.selectors.some((s) => s.startsWith(C)),
+      ),
+    ).toEqual([]);
+    // List: the button's ::before is the hit area; where :has() is known the cell's ::after
+    // paints, ring or not, and the button's keeps the cell's corners.
+    const LIST = `${C} .day-table td.event:not(.todo-cell)`;
+    const CELL = `${C} .day-table td.event-tappable:not(.todo-cell)`;
+    expect(
+      scoped.filter(
+        (d) =>
+          d.property.startsWith('inset') &&
+          d.selectors.some((s) => s.endsWith('.event-button::before')),
+      ),
+    ).toEqual([]);
+    expect(of(`${LIST} > .event-button::before`)).toEqual(ROUND.map((d) => ['', d]));
+    expect(of(`${CELL} > .event-button::before`)).toEqual([[HAS, 'border-radius: inherit']]);
+    expect(of(`${CELL} > .event-button:hover::before`)).toEqual([
+      [`${HAS} @media (hover: hover)`, 'background-color: transparent'],
+    ]);
+    expect(of(`${CELL} > .event-button:active::before`)).toEqual([
+      [HAS, 'background-color: transparent'],
+    ]);
+    const ownWashes = cardRules
+      .filter((d) => d.at.length === 0 && d.selectors.includes('.event-interactive'))
+      .filter((d) => /^--calendar-card-(state-color|wash-hover|wash-pressed)$/.test(d.property))
+      .map((d) => [HAS, `${d.property}: ${flatCalc(d.value)}`]);
+    expect(ownWashes).toHaveLength(3);
+    expect(of(`${CELL}::after`)).toEqual([
+      ...ROUND.map((d) => ['', d]),
+      // Its colors are the card's own for an event (OWN-COLOR WASHES), from the cell's color.
+      ...ownWashes,
+      [HAS, "content: ''"],
+      [HAS, 'position: absolute'],
+      [HAS, 'z-index: -1'],
+      [HAS, 'inset-block: 0'],
+      [HAS, 'inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0'],
+      // A search ring is drawn on the button's ring layer instead (backlog item 867).
+      [HAS, 'outline: none'],
+      [HAS, 'animation: none'],
+      [HAS, 'pointer-events: none'],
+      [HAS, 'transition-property: background-color, box-shadow'],
+      [HAS, 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
+      [HAS, 'transition-timing-function: linear'],
+      [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-hover: rgba(128, 128, 128, 0.08)'],
+      [`${HAS} ${NO_COLOR_MIX}`, '--calendar-card-wash-pressed: rgba(128, 128, 128, 0.16)'],
+    ]);
+    expect(of(`${CELL}:has(> .event-button:hover)::after`)).toEqual([
+      [`${HAS} @media (hover: hover)`, `background-color: ${HOVER_WASH}`],
+      [`${HAS} @media (hover: hover)`, 'transition-duration: var(--calendar-card-motion-in, 15ms)'],
+    ]);
+    expect(of(`${CELL}:has(> .event-button:active)::after`)).toEqual([
+      [HAS, `background-color: ${PRESS_WASH}`],
+      [HAS, 'transition-duration: var(--calendar-card-motion-press, 15ms)'],
+    ]);
+    // While a search ring shows, the wash keeps its reach, and the ring is the button's, over the
+    // bar, fading into its focus ring where it has focus, as Columns' does (backlog item 867).
+    expect(
+      cardRules.filter((d) => d.selectors.some((s) => /:not\(\.search-ring\)/.test(s))),
+    ).toEqual([]);
+    const RINGED = `${C} .day-table td.event-tappable.search-ring:not(.todo-cell) > .event-button`;
+    expect(of(`${RINGED}::after`)).toEqual([
+      [HAS, 'outline: 2px solid var(--primary-color)'],
+      [HAS, 'outline-offset: -2px'],
+      [HAS, 'animation: ccp-search-ring 2s ease-out forwards'],
+      [`${HAS} @media (prefers-reduced-motion: reduce)`, 'animation: none'],
+    ]);
+    expect(of(`${RINGED}:focus-visible::after`)).toEqual([
+      [HAS, 'animation-name: ccp-search-ring-to-focus'],
+    ]);
+    // Columns: the event is its own hit area and keeps its corners; its inset shadow stays clear,
+    // and a layer of its own paints its washes, outside its content, which a past event dims
+    // (past_event_opacity). Where the day line draws on that layer, its content's does.
+    const EVENT = `${C} .column-events > .event-interactive`;
+    const OWN = `.calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive`;
+    const LINED = `.calendar-card-pro.day-line:not(.events-tinted) .column-events > .event-interactive`;
+    expect(of(EVENT)).toEqual([['', 'isolation: isolate']]);
+    expect(of(`${EVENT}:hover`)).toEqual([
+      ['@media (hover: hover)', 'box-shadow: inset 0 0 0 100vmax transparent'],
+    ]);
+    expect(of(`${EVENT}:active`)).toEqual([['', 'box-shadow: inset 0 0 0 100vmax transparent']]);
+    for (const [layer, hovered, pressed] of [
+      [`${OWN}::before`, `${OWN}:hover::before`, `${OWN}:active::before`],
+      [
+        `${LINED} > .event-content::before`,
+        `${LINED}:hover > .event-content::before`,
+        `${LINED}:active > .event-content::before`,
+      ],
+    ]) {
+      expect(of(layer)).toEqual([
+        ...ROUND.map((d) => ['', d]),
+        ['', "content: ''"],
+        ['', 'position: absolute'],
+        ['', 'z-index: -1'],
+        ['', 'inset-block: 0'],
+        ['', 'inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0'],
+        ['', 'pointer-events: none'],
+        ['', 'transition-property: background-color, box-shadow'],
+        ['', 'transition-duration: var(--calendar-card-motion-out, 15ms)'],
+        ['', 'transition-timing-function: linear'],
+      ]);
+      expect(of(hovered)).toEqual([
+        ['@media (hover: hover)', `background-color: ${HOVER_WASH}`],
+        ['@media (hover: hover)', 'transition-duration: var(--calendar-card-motion-in, 15ms)'],
+      ]);
+      expect(of(pressed)).toEqual([
+        ['', `background-color: ${PRESS_WASH}`],
+        ['', 'transition-duration: var(--calendar-card-motion-press, 15ms)'],
+      ]);
+    }
+    // No layer of a Columns event without the day line is its content's, which a past event dims.
+    expect(
+      cardRules
+        .flatMap((d) => d.selectors)
+        .filter(
+          (s) => /\.event-content::before$/.test(s) && !s.startsWith('.calendar-card-pro.day-line'),
+        ),
+    ).toEqual([]);
+    // What dims a past event dims its content, never the event's own layer.
+    expect(
+      cardRules
+        .filter((d) => d.property === 'opacity' && d.value.includes('past-event-opacity'))
+        .flatMap((d) => d.selectors)
+        .filter((selector) => /^\.past-event /.test(selector)),
+    ).toEqual(['.past-event .event-content']);
+    // The rings take no press, and reach out with the wash, every corner round.
+    for (const selector of [
+      `${LIST} > .event-button::after`,
+      `${C} .day-table td.event.search-ring:not(.todo-cell)::after`,
+      `${EVENT}:focus-visible::after`,
+      `${C} .column-events > .event.search-ring::after`,
+    ]) {
+      expect(of(selector)).toEqual([...ROUND.map((d) => ['', d]), ['', REACH]]);
+    }
+    // Columns' body opens at its start by the reach, so the first day's washes are not cut; not
+    // with lanes, whose names stick to that start.
+    expect(
+      of(
+        '.calendar-card-pro.column-view:not(.events-tinted):not(.todo-days):not(.day-line) .content-container:has(.column-grid:not(.with-lanes))',
+      ),
+    ).toEqual([
+      ['', 'margin-inline-start: -8px'],
+      ['', 'padding-inline-start: 8px'],
+    ]);
+    // List's date washes stop 2px short of the reach, 10px at the shipped one (backlog item 866).
+    expect(of(`${C} .day-table td.date-column:has(.day-add-button)::before`)).toEqual([
+      ['', 'inset-inline-end: calc(var(--calendar-card-wash-reach, 8px) + 2px)'],
+    ]);
+  });
+
+  it('rings an untinted card’s to-do whole under the keyboard, as an event’s ring takes its wash (backlog item 864)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const HAS = '@supports selector(:has(*))';
+    const at = (selector: string) =>
+      todos
+        .filter((d) => d.selectors.includes(selector))
+        .map((d) => [d.at.join(' '), `${d.property}: ${d.value}`]);
+    for (const ROW of [
+      `${U} .day-table td.todo-cell > .todo-row`,
+      `${U} .column-events > .todo-cell > .todo-row`,
+    ]) {
+      // Off, and on the box, except where a to-do beside a rule is drawn as on base.
+      expect(at(`${ROW} > .todo-body:focus-visible`)).toEqual([
+        [HAS, 'outline-width: var(--todo-day-body-ring-width, 0px)'],
+      ]);
+      expect(at(`${ROW}:has(> .todo-body:focus-visible)::before`)).toEqual([
+        [HAS, 'outline: 2px solid var(--calendar-card-focus-ring-color)'],
+        [HAS, 'outline-width: var(--todo-day-row-ring-width, 2px)'],
+        [HAS, 'outline-offset: -2px'],
+      ]);
+    }
+    // A tinted card's to-do keeps its details button's own ring.
+    expect(
+      todos.filter(
+        (d) =>
+          d.property === 'outline' &&
+          d.selectors.some(
+            (s) =>
+              /todo-row:has\(> \.todo-body:focus-visible\)::before/.test(s) && !s.startsWith(U),
+          ),
+      ),
+    ).toEqual([]);
   });
 
   it('gives every control that answers the pointer a press too', () => {
