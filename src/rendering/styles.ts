@@ -6655,7 +6655,9 @@ export const cardStyles = css`
      larger, and starts its lanes later to keep the wash 4px from a lane's line (todos.js). In a
      lane on any other card the reach is what keeps the wash 4px from that line, nothing moving:
      the padding keeps an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it, counting
-     the line as 1px. Columns' lines between days with lanes count as 1px. */
+     the line as 1px. Columns' lines between days with lanes count as 1px, and where the card cannot
+     read the gutter or a line, a percentage or a variable, it writes the room as none (column.ts),
+     so the washes reach no further than the event's edge (backlog item 879). */
   :where(.lane-matrix) {
     --calendar-card-wash-reach: clamp(
       0px,
@@ -6685,7 +6687,7 @@ export const cardStyles = css`
   :where(.column-grid.with-lanes) {
     --calendar-card-wash-reach: clamp(
       0px,
-      max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px,
+      var(--todo-day-rule-room, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px),
       8px
     );
   }

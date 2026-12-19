@@ -4703,9 +4703,19 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-day-todo-need: calc(8px - var(--todo-day-ring-offset));
     }
 
+    /* A lane's to-do falls back to the wash its lane draws on base, never across the line before
+       it; where the card cannot know where that line stands, a gutter or a line given as a
+       percentage or through a variable, it takes base's reach whole (backlog item 878). */
     .todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row {
       --todo-day-todo-base-reach: calc(
-        max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space)))
+        max(
+          0px,
+          min(
+            var(--todo-row-overhang),
+            8px,
+            var(--todo-day-todo-space) + var(--todo-day-room-unknown, 0) * 1000px
+          )
+        )
       );
     }
 

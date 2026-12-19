@@ -599,7 +599,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
         '--todo-day-todo-base-reach',
         '.todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row',
       ),
-    ).toEqual(['calc(max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space))))']);
+    ).toEqual([
+      // Base's reach whole where the card cannot know where the line stands (backlog item 878).
+      'calc(max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space) + var(--todo-day-room-unknown, 0) * 1000px)))',
+    ]);
     // Every other card's reach is 8px, the fallback each rule reading it names, and in a lane what
     // keeps the wash 4px from the line before it, nothing moving (backlog item 870). The to-do
     // sheet's reach, under .todo-days, outranks it.
@@ -617,7 +620,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       ],
       [
         [':where(.column-grid.with-lanes)'],
-        'clamp(0px, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px, 8px)',
+        'clamp(0px, var(--todo-day-rule-room, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px), 8px)',
       ],
     ]);
     const reads = [...cardStyles.cssText.matchAll(/var\(--calendar-card-wash-reach(,[^)]*)?\)/g)];

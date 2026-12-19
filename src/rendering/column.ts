@@ -47,15 +47,127 @@ function columnRuleWidth(config: Types.Config): string {
 }
 
 /**
- * The room a day's washes on a card with to-dos have before the line ahead of them, where a gutter
- * or a line is given as a percentage (backlog item 864). The stylesheet reads it against a different
- * box than the grid does, so it cannot place it against the line, and the day keeps no room: its
- * events wash from their edge and its to-dos as on a tinted card, never across the line.
+ * The room a day's washes have before the line ahead of them, where a gutter or a line may be a
+ * percentage, is not a length the card can read, or holds a variable that could be either or be
+ * undefined (backlog items 864 and 879). The stylesheet would read a percentage against a different
+ * box than the grid does, and an invalid or undefined length makes the room unknown, so the day
+ * keeps no room: its events wash from their edge and its to-dos as on a tinted card, one ring on
+ * the details button, never across the line.
  */
 const NO_RULE_ROOM = '-100px';
 
-/** Whether a length is a percentage, or holds one. */
-const holdsPercentage = (length: string): boolean => length.includes('%');
+/** The units a length the card writes into the room may carry. */
+const ROOM_UNITS = new Set([
+  'px',
+  'em',
+  'rem',
+  'ex',
+  'rex',
+  'ch',
+  'rch',
+  'cap',
+  'rcap',
+  'ic',
+  'ric',
+  'lh',
+  'rlh',
+  'vw',
+  'vh',
+  'vi',
+  'vb',
+  'vmin',
+  'vmax',
+  'svw',
+  'svh',
+  'svi',
+  'svb',
+  'svmin',
+  'svmax',
+  'lvw',
+  'lvh',
+  'lvi',
+  'lvb',
+  'lvmin',
+  'lvmax',
+  'dvw',
+  'dvh',
+  'dvi',
+  'dvb',
+  'dvmin',
+  'dvmax',
+  'cqw',
+  'cqh',
+  'cqi',
+  'cqb',
+  'cqmin',
+  'cqmax',
+  'cm',
+  'mm',
+  'q',
+  'in',
+  'pt',
+  'pc',
+]);
+
+/** A number, with a sign and an exponent where written. */
+const NUMBER = String.raw`[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`;
+
+/** One token of a math function: a function's name and its parenthesis, a parenthesis, a comma, an operator, or a number with its unit. */
+const MATH_TOKEN = new RegExp(
+  String.raw`\s*(?:((?:calc|min|max|clamp)\()|([(),])|([*/])|([+-])(?=\s)|(${NUMBER})([a-z]*))`,
+  'iy',
+);
+
+/**
+ * A gutter or a line's width as the room before a line can use it in `calc()`: as written where it
+ * is a length, or `calc()`, `min()`, `max()` or `clamp()` of lengths and numbers; `0px` for a
+ * unitless zero, which `calc()` cannot add to a length (backlog item 879).
+ *
+ * @param length - The length as configured
+ * @returns The length, or undefined where it may be a percentage, invalid or unresolved
+ */
+export function roomLength(length: string): string | undefined {
+  const text = length.trim();
+  if (new RegExp(String.raw`^${NUMBER}$`, 'i').test(text)) {
+    return Number(text) === 0 ? '0px' : undefined;
+  }
+  if (!/^(?:calc|min|max|clamp)\(/i.test(text)) {
+    const unit = new RegExp(String.raw`^${NUMBER}([a-z]+)$`, 'i').exec(text)?.[1];
+    return unit !== undefined && ROOM_UNITS.has(unit.toLowerCase()) ? text : undefined;
+  }
+  const tokens: string[] = [];
+  let depth = 0;
+  MATH_TOKEN.lastIndex = 0;
+  while (MATH_TOKEN.lastIndex < text.length) {
+    const match = MATH_TOKEN.exec(text);
+    if (!match) return undefined;
+    const [, fn, punct, product, sum, number, unit] = match;
+    if (fn !== undefined || punct === '(') depth += 1;
+    if (punct === ')') depth -= 1;
+    if (depth < 0) return undefined;
+    if (number !== undefined && unit !== '' && !ROOM_UNITS.has(unit.toLowerCase()))
+      return undefined;
+    tokens.push(fn ?? punct ?? product ?? sum ?? (unit === '' ? '#' : 'L'));
+  }
+  if (depth !== 0) return undefined;
+  // Two operands meet only across an operator or a comma; a bare number may only scale, as a
+  // factor beside * or a divisor after /.
+  const operand = (token: string | undefined) => token === 'L' || token === '#' || token === ')';
+  for (const [index, token] of tokens.entries()) {
+    if (operand(tokens[index - 1]) && (token === 'L' || token === '#' || token.endsWith('('))) {
+      return undefined;
+    }
+    if (
+      token === '#' &&
+      tokens[index - 1] !== '*' &&
+      tokens[index - 1] !== '/' &&
+      tokens[index + 1] !== '*'
+    ) {
+      return undefined;
+    }
+  }
+  return text;
+}
 
 /**
  * The room before the rule a day without lanes follows, as its washes keep 4px from it.
@@ -65,9 +177,36 @@ const holdsPercentage = (length: string): boolean => length.includes('%');
  * @returns The room, or {@link NO_RULE_ROOM}
  */
 function ruleRoom(gap: string, width: string): string {
-  return holdsPercentage(gap) || holdsPercentage(width)
+  const gapLength = roomLength(gap);
+  const widthLength = roomLength(width);
+  return gapLength === undefined || widthLength === undefined
     ? NO_RULE_ROOM
-    : `calc((${gap} - ${width}) / 2 - 4px)`;
+    : `calc((${gapLength} - ${widthLength}) / 2 - 4px)`;
+}
+
+/**
+ * The room before a lane's line, where the stylesheet cannot reckon it from the gutter and the
+ * lines as written (backlog items 878 and 879): none, and the to-dos told so, so a to-do takes the
+ * wash its lane draws on base, where a length may be a percentage, invalid or unresolved; the
+ * stylesheet's own room, from the lengths with a unitless zero read as `0px`, where one is such a
+ * zero; and nothing to write otherwise.
+ *
+ * @param gutter - The gutter between days
+ * @param widths - The lines a lane's start can stand beside (`ViewConfig.columnRuleWidths`)
+ * @returns The properties to write on the grid
+ */
+function laneRoom(gutter: string, widths: ReadonlyArray<string>): Record<string, string> {
+  const lengths = [gutter, ...widths].map(roomLength);
+  if (lengths.some((length) => length === undefined)) {
+    return { '--todo-day-rule-room': NO_RULE_ROOM, '--todo-day-room-unknown': '1' };
+  }
+  if (lengths.every((length, index) => length === [gutter, ...widths][index].trim())) return {};
+  const [gap, ...rules] = lengths as string[];
+  const distinct = [...new Set(rules)];
+  const rule = distinct.length === 1 ? distinct[0] : `max(${distinct.join(', ')})`;
+  return {
+    '--todo-day-rule-room': `calc(max((${gap} - ${rule}) / 2, 8px - (${rule} - 1px) / 2) + var(--calendar-card-lane-start-room, 0px) - 4px)`,
+  };
 }
 
 /**
@@ -602,13 +741,10 @@ export function renderColumnGroupedEvents(
               ...LaneRender.laneRuleProperties(config),
               // The widest line a lane's start can stand beside, which the to-do stylesheet keeps
               // a ring clear of (`ViewConfig.columnRuleWidths`).
-              ...(config._todoDays && {
-                '--todo-day-rule-width': columnRuleWidth(config),
-                // The stylesheet reckons the room before a lane's line from these, but no percentage.
-                ...([gutter, ...ViewConfig.columnRuleWidths(config)].some(holdsPercentage) && {
-                  '--todo-day-rule-room': NO_RULE_ROOM,
-                }),
-              }),
+              ...(config._todoDays && { '--todo-day-rule-width': columnRuleWidth(config) }),
+              // The stylesheet reckons the room before a lane's line from these, where it can.
+              ...((config._todoDays || config.event_background_opacity <= 0) &&
+                laneRoom(gutter, ViewConfig.columnRuleWidths(config))),
             }
           : {}),
       })}
