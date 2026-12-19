@@ -426,8 +426,9 @@ the card's whole body.
   wash keeps its reach under it. In a lane on a card without to-dos on its days the reach is what
   keeps the wash 4 px from the line, so no lane moves; with them, the lane starts later instead. In
   Columns the reach stops 4 px short of the line before a day (the lane rule, or without lanes the
-  day separator drawn before it), down to none, so Columns' fit is unchanged. A List date's wash
-  stops 2 px short of the reach. A tinted card keeps the washes it had. The
+  day separator drawn before it), down to none, so Columns' fit is unchanged. A to-do's wash still
+  reaches as far as its ring needs, up to the line, and where the ring meets the line it is washed
+  and ringed as on base. A List date's wash stops 2 px short of the reach. A tinted card keeps the washes it had. The
   To-dos view's rows also draw an ⓘ for a fine pointer that hovers, in no column of their own: the
   faces slide inward and the ⓘ fades in over the row's end, by a transform, an opacity and a mask
   the rows carry at rest too, so a hover lays nothing out (DESIGN A35, `tests/todo-info-slide.test.ts`);

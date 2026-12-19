@@ -5213,7 +5213,8 @@ describe('what the to-do stylesheet keeps', () => {
       all
         .filter((rule) => rule.selector === selector && rule.at === '')
         .flatMap((rule) => rule.declarations)
-        .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration));
+        .filter((declaration) => /^border-(start|end)-start-radius:/.test(declaration))
+        .map((declaration) => declaration.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')'));
     for (const selector of [
       '.day-table td.todo-cell > .todo-row::before',
       '.column-events > .todo-cell > .todo-row::before',
@@ -5237,8 +5238,8 @@ describe('what the to-do stylesheet keeps', () => {
       '.todo-days:not(.events-tinted) .column-events > .todo-cell > .todo-row::before',
     ]) {
       expect(corners(selector)).toEqual([
-        'border-start-start-radius: var(--todo-day-wash-start-radius)',
-        'border-end-start-radius: var(--todo-day-wash-start-radius)',
+        'border-start-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
+        'border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius))',
       ]);
     }
     expect(corners('.month-day-table td.todo-cell > .todo-row::before')).toEqual([]);
