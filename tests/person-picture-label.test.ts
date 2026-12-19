@@ -427,10 +427,13 @@ describe('rendering a calendar labeled with a person', () => {
       const written = '/local/label-held-written.png';
       renderLabelElement({ entity: ENTITY, label: PERSON }, hassWith(first));
       renderLabelElement({ entity: ENTITY, label: written }, hassWith(first));
-      expect(heldPictures()).toEqual(expect.arrayContaining([first, written]));
+      const listed = '/api/image/serve/label-held-listed/256x256';
+      renderLabelElement({ entity: ENTITY, label: [PERSON] }, hassWith(listed));
+      expect(heldPictures()).toEqual(expect.arrayContaining([first, written, listed]));
 
       settlePictures([PERSON], () => '/api/image/serve/label-held-2/256x256');
       expect(heldPictures()).not.toContain(first);
+      expect(heldPictures()).not.toContain(listed);
       expect(heldPictures()).toContain(written);
     } finally {
       spy.mockRestore();
