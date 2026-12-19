@@ -203,6 +203,11 @@
  * filter menu's ringed faces; the editor's, with All Calendars & Lists restyled; and every editor
  * record adopts one sheet more, the ring on the editor's profile lists. `reconfigured-from-a-list`
  * takes the card's and the profiles' by hand.
+ * Forced colors' outline on the selected layout tab and on the filter's dot, a lane's initials in
+ * a wide script and the filter menu's width beside a profile's chevron (DESIGN A45 and A46) change
+ * the card's stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and the
+ * 4 px between an editor page's title and its subtitle the editor's in every editor record. No
+ * line but a fingerprint moved.
  */
 
 import { readFileSync } from 'node:fs';

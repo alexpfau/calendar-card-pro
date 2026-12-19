@@ -4068,7 +4068,13 @@ class CalendarCardPro extends LitElement {
           lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
         )
       : lanes;
-    return LaneRender.laneHeads(heads, this.effectiveConfig, this.safeHass, lists);
+    return LaneRender.laneHeads(
+      heads,
+      this.effectiveConfig,
+      this.safeHass,
+      lists,
+      this.effectiveLanguage,
+    );
   }
 
   /**
@@ -14428,7 +14434,13 @@ class CalendarCardPro extends LitElement {
           this.effectiveConfig,
           this._cascadeThresholds,
           this._overflowStripPct,
-          LaneRender.laneHeads(this._shownLanes, this.effectiveConfig, this.safeHass),
+          LaneRender.laneHeads(
+            this._shownLanes,
+            this.effectiveConfig,
+            this.safeHass,
+            undefined,
+            this.effectiveLanguage,
+          ),
         );
       }
       const month = this.effectiveView === 'month';

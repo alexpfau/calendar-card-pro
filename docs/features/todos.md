@@ -592,7 +592,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   ones in the list's own order, each with a short due word such as **Fri**, and its time within the
   week, such as **Tomorrow, 15:00**. In Default, an overdue to-do says its day too, **Overdue, Wed 2**,
   under its title where rows take two lines, and beside it where the title keeps its room; a
-  sidebar too narrow for that keeps **Overdue** alone, and so does Compact.
+  sidebar too narrow for that keeps **Overdue** alone, and so does Compact. In a sidebar too narrow
+  for a title to keep about 110 px beside the widest due, list name and faces, every row takes two
+  lines, with those on the line under its title; a wider sidebar keeps one line a row.
 - Switching between Today and Lists slides the new sidebar content, headings included, in from the
   side of the tab you chose. The tabs stay put. Nothing moves when the system
   asks for less motion or when you open a to-do from a search result.
@@ -672,8 +674,8 @@ profiles:
   profile's to-dos.
 - **Each row names its list** right after its title, in small muted text: the list's own label and
   its name, the broom and **Chores** here. In a narrow sidebar the overdue day gives way first,
-  then the label stands in for the name; a list with no label keeps its name. A screen reader
-  always hears the list's name.
+  then the row takes two lines and names its list in full under its title, after its due. A screen
+  reader always hears the list's name.
 - **A list that cannot show its to-dos says so by name**, on a line of its own in the block, such
   as **Errands · Unavailable**.
 - **Drag** reorders a list's undated rows among themselves, as in a list's own block, and moves a
@@ -1385,7 +1387,9 @@ assignee's avatar, several overlapping with nothing drawn between them, up to th
 - **Where several lists meet**, the sidebar's Today and the To-dos view's Today, Scheduled and
   Completed by date, faces sit at the row's end, after the list named after the title.
 - **Under one list or one profile's block**, the sidebar's Lists, a list's own page and All's
-  cards, faces sit at the end of an assigned to-do's row, or before the due of a row of one line.
+  cards, faces sit at the end of an assigned to-do's row, before the due of a sidebar row of one
+  line, or first on the line under the title of a sidebar row of two. At a row's end they stand
+  beside the title's first line.
 - **On calendar days without lanes**, the assignees' avatars take the list's avatar's place before
   the title, each at the same size and in the same circle, so a to-do on Anna's list assigned to
   Anna looks the same as one assigned to nobody. Among several, the list's own profile is drawn as

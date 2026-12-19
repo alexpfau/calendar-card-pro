@@ -1413,9 +1413,12 @@ export default css`
     transform: scaleX(-1);
   }
 
+  /* A title focused when its page opens draws its ring 4 px out (2 px off its edge, 2 px wide), so
+     the subtitle starts that far under it, clear of the ring. */
   .page-titles {
     display: flex;
     flex-direction: column;
+    gap: 4px;
     min-width: 0;
   }
 

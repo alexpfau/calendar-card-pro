@@ -1468,33 +1468,33 @@ describe('the seams’ stylesheet', () => {
       .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
     expect(forced).toEqual([
       [
-        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
+        ".todos-button.pressed:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline',
         '2px solid Highlight',
       ],
       [
-        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
+        ".todos-button.pressed:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline-offset',
         '-2px',
       ],
       // Under the pointer and pressed they answer as every control does (backlog item 732).
       [
-        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
         'outline',
         '1px dashed Highlight',
       ],
       [
-        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
         'outline-offset',
         '-1px',
       ],
       [
-        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
         'outline',
         '3px double Highlight',
       ],
       [
-        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
         'outline-offset',
         '-3px',
       ],
@@ -1509,6 +1509,31 @@ describe('the seams’ stylesheet', () => {
       ['.todo-tile.selected .todo-tile-dot', 'box-shadow', '0 0 0 1px HighlightText'],
       // The sidebar's shown mode is underlined, not filled, and keeps its line.
       [".todo-sb-segment[aria-pressed='true']", 'text-decoration-color', 'ButtonText'],
+    ]);
+    // The To-dos entry is a selected segment as any layout's is, and takes the card's own outline,
+    // which a card without lists draws too: every selected layout tab says so in forced colors.
+    const segment = declarations(cardStyles.cssText)
+      .filter((decl) => decl.at.includes('@media (forced-colors: active)'))
+      .filter((decl) => decl.selectors.some((selector) => selector.includes('.selected')))
+      .filter((decl) =>
+        decl.selectors.some((selector) => selector.includes('view-switcher-segment')),
+      )
+      .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
+    expect(segment).toEqual([
+      ['.view-switcher-segment.selected:not(:focus-visible)', 'outline', '2px solid Highlight'],
+      ['.view-switcher-segment.selected:not(:focus-visible)', 'outline-offset', '-2px'],
+      [
+        '.view-switcher-segment.selected:hover:not(:focus-visible)',
+        'outline',
+        '1px dashed Highlight',
+      ],
+      ['.view-switcher-segment.selected:hover:not(:focus-visible)', 'outline-offset', '-1px'],
+      [
+        '.view-switcher-segment.selected:active:not(:focus-visible)',
+        'outline',
+        '3px double Highlight',
+      ],
+      ['.view-switcher-segment.selected:active:not(:focus-visible)', 'outline-offset', '-3px'],
     ]);
   });
 

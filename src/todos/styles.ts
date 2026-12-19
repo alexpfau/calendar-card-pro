@@ -2893,8 +2893,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-view-surface .todo-row > .todo-faces-hold {
-      align-self: stretch;
-      align-items: center;
       margin-inline-end: 0;
       padding-inline-end: 8px;
     }
@@ -3912,7 +3910,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-sb-due,
     .todo-sb-due-long,
-    .todo-sb-source {
+    .todo-sb-source,
+    .todo-sb-faces {
       position: absolute;
       white-space: nowrap;
     }
@@ -7289,6 +7288,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: calc(var(--todo-face) * 0.48);
     }
 
+    /* Two letters at an avatar's pair sizes, 44 and, in a wide script, 38 parts of its 56 for one
+       (avatar.ts › renderAvatar). */
+    .todo-face > span.todo-face-pair {
+      font-size: calc(var(--todo-face) * 0.48 * 44 / 56);
+    }
+
+    .todo-face > span.todo-face-wide {
+      font-size: calc(var(--todo-face) * 0.48 * 38 / 56);
+    }
+
     @supports (color: color-mix(in srgb, red, blue)) {
       .todo-face {
         background: color-mix(
@@ -7322,12 +7331,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: calc(var(--todo-face) * 0.42);
     }
 
-    /* At a row's end, centered across its lines, where rows of several lists meet and on a shared
-       list's assigned rows: the size a one-line row draws them at before its due, about 16px at
-       the sidebar's title size and 17px at the view's, so every row draws whom it is for at one
-       size and the list's own avatar stays the smaller mark (DESIGN A24). Their box runs the
-       row's height and takes the gap before them, so the row stays washed from its body to its
-       (i) and a press anywhere there opens it (DESIGN A30). */
+    /* At a row's end, where rows of several lists meet and on a shared list's assigned rows: the
+       size a one-line row draws them at before its due, about 16px at the sidebar's title size and
+       17px at the view's, so every row draws whom it is for at one size and the list's own avatar
+       stays the smaller mark (DESIGN A24). Their box runs the row's height and takes the gap before
+       them, so the row stays washed from its body to its (i) and a press anywhere there opens it
+       (DESIGN A30). */
     .todo-row > .todo-faces-hold {
       display: inline-flex;
       align-self: stretch;
@@ -7335,6 +7344,38 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline: 0 8px;
       padding-inline-start: 4px;
       cursor: pointer;
+    }
+
+    /* They stand on the title's first line, as the check cell's ring does (Rings Beside Words), so
+       a row whose notes run on keeps them beside its title (DESIGN A46). Their box, still the row's
+       height, takes the row's track as a subgrid, so they share the row's baseline: a line on it,
+       each face centered on the middle of the line's capitals. A face is aligned by its box, not
+       its own baseline, which a picture, a letter and "+N" each put somewhere else: centered on
+       half an x-height, then raised by the half a cap height is taller. Firefox lays a subgrid out
+       but shares no baseline into it, which put the faces at the row's top, so it is held out by
+       the property only it knows, with every browser that has no subgrid: there they stay centered
+       across the row's lines, as before. */
+    @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
+      .todo-row > .todo-faces-hold {
+        display: grid;
+        grid-template-rows: subgrid;
+      }
+
+      .todo-row > .todo-faces-hold > .todo-faces {
+        display: block;
+        align-self: baseline;
+      }
+
+      .todo-row > .todo-faces-hold > .todo-faces > .todo-face {
+        vertical-align: middle;
+      }
+
+      @supports (height: 1cap) {
+        .todo-row > .todo-faces-hold > .todo-faces > .todo-face {
+          position: relative;
+          inset-block-start: calc(0.5ex - 0.5cap);
+        }
+      }
     }
 
     .todo-faces-end {
@@ -7345,6 +7386,28 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        secondary text's. */
     .todo-sb .todo-faces {
       font-size: var(--todo-sb-title-size, 1em);
+    }
+
+    /* First on the line under a two-line row's title in the sidebar's Lists mode (DESIGN A45, N5):
+       at that line's size, no taller than its line, as a source's avatar there is, so the row
+       keeps the height the sidebar planned for two lines of text. */
+    .todo-meta-line {
+      display: flex;
+      align-items: center;
+      column-gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .todo-meta-line > .todo-meta {
+      min-inline-size: 0;
+    }
+
+    .todo-sb .todo-faces.todo-faces-below {
+      --todo-face: min(
+        calc(var(--todo-sb-meta-mark) + 2px),
+        calc(var(--todo-sb-meta-leading) * 1em)
+      );
+      font-size: var(--todo-sb-meta-size);
     }
 
     /* Before the due beside a one-line row's title, so every due keeps its column. */
