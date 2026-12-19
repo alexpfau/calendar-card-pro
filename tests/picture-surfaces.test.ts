@@ -139,10 +139,9 @@ describe('the source draws every picture through renderPicture', () => {
         ),
       )
       .map((line) => line.replace(/: line \d+: /, ': '));
-    // One image the card makes and never draws: the copy `holdPicture` keeps of an avatar's picture
-    // so a view's new <img> elements find it in memory (backlog item 850). It is never painted, so
-    // the decoding rule does not reach it.
-    expect(found).toEqual(['todos/avatar.ts: const image = new Image();']);
+    // The one image the card makes and never draws, the copy `holdPicture` keeps of an avatar's
+    // picture (backlog item 850), lives in the picture module too, so nothing is found elsewhere.
+    expect(found).toEqual([]);
   });
 });
 

@@ -15,7 +15,7 @@ import { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { declarations as cssDeclarations } from './helpers/css-declarations';
-import { fakeViewport } from './helpers/visual-viewport';
+import { fakePinch, fakeViewport } from './helpers/visual-viewport';
 import { withoutComments } from './helpers/without-comments';
 import type * as Types from '../src/config/types';
 import type { PopoverAnchor, PopoverBox } from '../src/interaction/popover-model';
@@ -1598,5 +1598,26 @@ describe('the ink of a result’s day and a month’s name', () => {
           d.property === 'background',
       )?.value,
     ).toBe('transparent');
+  });
+});
+
+//-----------------------------------------------------------------------------
+// ON A PINCH-ZOOMED PAGE
+//-----------------------------------------------------------------------------
+
+describe('on a pinch-zoomed page (backlog item 859)', () => {
+  it('hangs from the magnifier inside the part in sight, a panel however small Safari says the window is', async () => {
+    // 1024 × 768 magnified twice: 512 × 384 in sight from (400, 0), the magnifier in it.
+    fakePinch({ width: 1024, height: 768, scale: 2, left: 400, top: 0, webkit: true });
+    // Safari measures the magnifier from the part in sight.
+    const rect = { ...MAGNIFIER.rect!, left: 300, right: 344 };
+    const { root } = await open({ anchor: { ...MAGNIFIER, x: 322, rect } });
+    expect(placed(root)).toEqual({
+      dialog: 'left:412px;top:74px;',
+      className: 'light popover',
+      panel: '--past-opacity:0.6;max-height:298px;transform-origin:310px top',
+      arrow: ['arrow top', 'left:310px'],
+      grabber: false,
+    });
   });
 });

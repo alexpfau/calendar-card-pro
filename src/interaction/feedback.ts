@@ -4,6 +4,7 @@
 
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
+import { readViewport } from '../rendering/pinch-zoom';
 import { cardAccentColor } from '../rendering/styles';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Logger from '../utils/logger';
@@ -405,7 +406,7 @@ const viewportScale = (drawn: number, length: number) =>
 /**
  * The part of a box left in sight by the elements around it that clip what overflows them, a
  * scrolling list above all, from `from` outward: up to `until` where it is given, else to the
- * viewport. A fixed element escapes the clips before its containing block, or all outer clips
+ * viewport, or the part of a pinch-zoomed page in sight. A fixed element escapes the clips before its containing block, or all outer clips
  * where it belongs to the viewport, such as a panel's dialog. An element with no box of its own,
  * inline or not laid out, clips nothing. The card's events area clips below the rows pinned at
  * its top (`PINNED_HEAD_HEIGHT_PROPERTY`), which cover what scrolls under them, unless the box is
@@ -448,11 +449,25 @@ function inSight(box: Rect, from: Element | null, until?: Element): Rect {
     at = style.position === 'fixed' ? fixedParent(at, until) : parentAcross(at);
   }
   if (until) return { left, top, right, bottom };
+  // While the page is pinch-zoomed, the part of it in sight, where WebKit's window size is the
+  // magnified part's and would cut a box elsewhere (`readViewport`). The box is in client
+  // coordinates, so the part in sight is moved to them from the layout viewport's.
+  const { width, height, sight, origin } = readViewport();
+  if (sight) {
+    const x = origin?.x ?? 0;
+    const y = origin?.y ?? 0;
+    return {
+      left: Math.max(left, sight.left + x),
+      top: Math.max(top, sight.top + y),
+      right: Math.min(right, sight.right + x),
+      bottom: Math.min(bottom, sight.bottom + y),
+    };
+  }
   return {
     left: Math.max(left, 0),
     top: Math.max(top, 0),
-    right: Math.min(right, window.innerWidth),
-    bottom: Math.min(bottom, window.innerHeight),
+    right: Math.min(right, width),
+    bottom: Math.min(bottom, height),
   };
 }
 

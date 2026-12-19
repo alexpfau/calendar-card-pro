@@ -60,6 +60,7 @@ import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
 import { drawAvatar, profileAvatar } from './rendering/avatar';
+import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -78,6 +79,7 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
@@ -127,6 +129,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
+import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
@@ -735,7 +738,13 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    return document.createElement('calendar-card-pro-dev-editor');
+    const element = document.createElement('calendar-card-pro-dev-editor') as HTMLElement & {
+      holdPicture?: typeof holdPicture;
+    };
+    // The card's one picture holder, so the editor's avatars are held with the card's
+    // (`rendering/picture.ts` › `holdPicture`); an editor of another release ignores it.
+    element.holdPicture = holdPicture;
+    return element;
   }
 
   static getStubConfig = Config.getStubConfig;
@@ -4186,7 +4195,7 @@ class CalendarCardPro extends LitElement {
   /**
    * The calendars that could not be loaded and that the card shows: the failures a viewer is
    * told about, and the only ones that keep the card from hiding, or from drawing its empty days
-   * where no calendar it shows answered (`_shownCalendarAnswered`).
+   * where nothing it shows answered (`_drawsDaysBesideFailures`).
    * Fetching, the cache and the next attempt read every failure (`_failedEntities`).
    */
   private get _shownFailures(): string[] {
@@ -4196,13 +4205,38 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card holds an event of an entry its visibility conditions show, whatever the
-   * legend hides: what keeps an empty day drawn where a calendar failed. Holding none, the
-   * card draws its days only where a calendar it shows answered (`_shownCalendarAnswered`), and
-   * otherwise nothing but the notice naming what failed, since an empty calendar would claim
-   * there was nothing to show.
+   * Whether the days are drawn beside the notice naming the calendars that failed, rather than the
+   * notice alone: the card holds an event it draws (`_holdsShownEvent`), or a calendar it shows
+   * answered (`_shownCalendarAnswered`), since then the days say what every calendar but those
+   * the notice names holds (backlog item 837). A calendar the filter hides counts for neither, or
+   * its events, hidden, would leave the days empty beside the notice (backlog item 863).
+   *
+   * Except where the days drawn hold to-dos: there a calendar the filter hides still counts, by
+   * the filter's keys alone as before, so those days stay with the to-dos on them, under Only Not
+   * Assigned too, which hides every calendar. Whether days holding to-dos should be drawn where
+   * no calendar answered at all is not this rule's to change.
+   *
+   * @param onScreen - The days the card would draw, to-dos composed in; asked only where the
+   *   answer turns on them, and then what the card draws
+   * @returns True to draw the days
    */
-  private get _holdsShownEvent(): boolean {
+  private _drawsDaysBesideFailures(onScreen: () => Types.EventsByDay[]): boolean {
+    if (this._holdsShownEvent(true) || this._shownCalendarAnswered(true)) return true;
+    if (!this._todoAxis) return false;
+    if (!this._holdsShownEvent(false) && !this._shownCalendarAnswered(false)) return false;
+    return onScreen().some((day) => day.todos !== undefined);
+  }
+
+  /**
+   * Whether the card holds an event it draws: one of an entry neither the filter nor its
+   * visibility conditions hide (`_shownEvents`), or, not through the filter, one its visibility
+   * conditions show.
+   *
+   * @param throughFilter - Whether a calendar the filter hides leaves its events out
+   * @returns True where it holds one
+   */
+  private _holdsShownEvent(throughFilter: boolean): boolean {
+    if (throughFilter) return this._shownEvents.length > 0;
     const visibility = this._visibility;
     if (visibility.hidden.size === 0) return this.events.length > 0;
     return this.events.some((event) => !Visibility.entryHidden(event, visibility));
@@ -4210,17 +4244,20 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a calendar the card shows did not fail its last load: it answered, empty or not, or
-   * its answer is still current. Then the days are drawn, empty ones included, beside the notice
-   * naming the calendars that failed, rather than the notice alone (backlog item 837): what the
-   * days say is true of every calendar but those the notice names. A calendar the legend hides
-   * does not count, since what it answered is not what the days show.
+   * its answer is still current. A calendar its visibility conditions hide does not count, and
+   * through the filter neither does one the filter hides, read through the calendars its keys
+   * hide, a profile's and one calendar of a profile's included (`_addEventHiddenIds`). Not
+   * through it, only a key naming the calendar itself leaves it out, which no profile's does.
+   *
+   * @param throughFilter - Whether a calendar the filter hides is left out
+   * @returns True where one answered
    */
-  private get _shownCalendarAnswered(): boolean {
+  private _shownCalendarAnswered(throughFilter: boolean): boolean {
     const hidden = this._visibility.calendars;
-    const legendHides = this._activeHiddenCalendars;
+    const filterHides = throughFilter ? this._addEventHiddenIds : this._activeHiddenCalendars;
     const failed = new Set(this._failedEntities);
     return EventUtils.calendarEntityIds(this.config.entities).some(
-      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !legendHides.has(entityId),
+      (entityId) => !failed.has(entityId) && !hidden.has(entityId) && !filterHides.has(entityId),
     );
   }
 
@@ -9032,12 +9069,34 @@ class CalendarCardPro extends LitElement {
   }
 
   /** Resolve language before rendering so the current update uses the new strings. */
+  /**
+   * Lets go of the avatar pictures Home Assistant no longer gives the people this card's profiles
+   * name: a new picture, at a new address, or none (`rendering/picture.ts` › `settlePictures`,
+   * backlog item 850). It reads only those people, whose pictures the card draws anyway, and only
+   * those whose state Home Assistant holds: a card handed none yet knows nothing of their pictures.
+   */
+  private _settlePictures(): void {
+    const named: string[] = [];
+    for (const profile of this.config?._profiles?.profiles ?? []) {
+      const person = avatarPerson(profile);
+      if (person !== undefined) named.push(person);
+    }
+    // A card whose profiles name nobody reads nothing of Home Assistant here.
+    if (named.length === 0) return;
+    const states = this.hass?.states;
+    if (!states) return;
+    const people = named.filter((person) => states[person] !== undefined);
+    if (people.length === 0) return;
+    settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
     }
     this._readSourcelessChoices();
+    if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
@@ -14113,6 +14172,9 @@ class CalendarCardPro extends LitElement {
 
     const shownDays = (days: Types.EventsByDay[]): Types.EventsByDay[] =>
       this._daysOnScreen(days, this._pageShown);
+    // The days drawn, to-dos composed in, where deciding whether to draw them asked for them first:
+    // composed once, as `todos.js` counts each composition as a draw (`_drawsDaysBesideFailures`).
+    let onScreen: Types.EventsByDay[] | undefined;
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._monthListDrawn = null;
@@ -14195,8 +14257,9 @@ class CalendarCardPro extends LitElement {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
     } else if (
       this._shownFailures.length > 0 &&
-      !this._holdsShownEvent &&
-      !this._shownCalendarAnswered
+      !this._drawsDaysBesideFailures(
+        () => (onScreen ??= shownDays(this._composeTodoDays(this.groupedEvents))),
+      )
     ) {
       // Nothing loaded and nothing kept: the notice below names what failed, and an empty
       // calendar here would claim there was nothing to show. Where a calendar did answer, its
@@ -14212,7 +14275,7 @@ class CalendarCardPro extends LitElement {
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const ringed = Search.ringIn(
-        shownDays(this._composeTodoDays(this.groupedEvents)),
+        onScreen ?? shownDays(this._composeTodoDays(this.groupedEvents)),
         ringTarget,
       );
       this._searchRingDrawn = ringed.found;
@@ -15666,6 +15729,8 @@ class CalendarCardPro extends LitElement {
       // Who each result is for, as its row draws them in the view on screen (A43).
       peopleOf: (event) =>
         Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
+      // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
+      faces: this._todoRoster(),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
@@ -15981,10 +16046,14 @@ class CalendarCardPro extends LitElement {
   /**
    * Keeps an open search panel true to the to-dos, after every update: it reads its results again
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
-   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673).
+   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
+   * same for its events' faces, where a profile's name, color or picture changed
+   * (`SearchSession.facesChanged`, backlog item 850).
    */
   private _syncSearchBody(): void {
-    if (this._search?.isOpen) this._search.todosChanged();
+    if (!this._search?.isOpen) return;
+    this._search.todosChanged();
+    this._search.facesChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

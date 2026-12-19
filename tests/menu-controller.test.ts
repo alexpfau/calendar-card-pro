@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakePinch } from './helpers/visual-viewport';
 import * as Menu from '../src/rendering/menu';
 
 const LEGEND: Menu.MenuParts = {
@@ -415,6 +416,41 @@ describe('a menu opening (backlog item 556)', () => {
     // Its button now ends 100px from the window's edge: a 200px menu is held 8px inside it.
     expect(dialog.style.left).toBe(`${1000 - 8 - 200}px`);
     expect(left).toBe('100px');
+  });
+
+  it('is kept inside the part of a pinch-zoomed page in sight (backlog item 859)', () => {
+    const { opener, dialog } = placed(100);
+    vi.restoreAllMocks();
+    // Safari's window reports the 400 × 320 in sight; the page is 1000 × 800, from (500, 80).
+    const viewport = fakePinch({
+      width: 1000,
+      height: 800,
+      scale: 2.5,
+      left: 500,
+      top: 80,
+      webkit: true,
+    });
+    // Safari measures the button from the part in sight: at (760, 340) on the page.
+    const button = vi.spyOn(opener, 'getBoundingClientRect');
+    button.mockReturnValue(new DOMRect(260, 260, 40, 36));
+    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 120));
+    opener.click();
+    // Its right edge 8px inside what is in sight, and above the button, where there is no room below.
+    expect(dialog.style.left).toBe(`${500 + 400 - 8 - 200}px`);
+    expect(dialog.style.top).toBe(`${340 - 4 - 120}px`);
+
+    // A pan down the page takes the button above what is in sight: the menu stays at its top.
+    // Safari scrolls the window first, which moves the button in client coordinates only.
+    button.mockReturnValue(new DOMRect(260, -60, 40, 36));
+    viewport.pan(500, 400);
+    expect(dialog.open).toBe(true);
+    expect(dialog.style.top).toBe(`${400 + 8}px`);
+
+    // As the zoom ends Safari resizes the window, which leaves the menu open, back beside its button.
+    button.mockReturnValue(new DOMRect(760, 340, 40, 36));
+    viewport.zoom(1, 0, 0);
+    expect(dialog.open).toBe(true);
+    expect(dialog.style.top).toBe(`${340 + 36 + 4}px`);
   });
 
   it('opens at once where the system asks for less motion', () => {

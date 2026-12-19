@@ -12,7 +12,7 @@
 
 import type { CSSResult, TemplateResult, css as cssTag, html as htmlTag } from 'lit';
 
-import type { renderPicture } from '../rendering/picture';
+import type { holdPicture, renderPicture } from '../rendering/picture';
 
 /** What an avatar draws inside its circle. */
 export type AvatarShape =
@@ -32,15 +32,24 @@ export interface AvatarData {
   readonly color?: string;
   /** The profile's name, which the avatar never says aloud: it is decorative beside it. */
   readonly name: string;
+  /**
+   * The Home Assistant person whose picture it draws, or would draw if they had one: a picture is
+   * held as theirs until Home Assistant gives them another, or none
+   * (`rendering/picture.ts` › `holdPicture`, `settlePictures`).
+   */
+  readonly person?: string;
 }
 
 /**
- * What an avatar is drawn with: the html tag of the Lit drawing it, and the card's one picture
- * template (`rendering/picture.ts`), the kit's `picture` in `todos.js`.
+ * What an avatar is drawn with: the html tag of the Lit drawing it, the card's one picture
+ * template (`rendering/picture.ts`), the kit's `picture` in `todos.js`, and the card's one
+ * picture holder (`holdPicture`), the kit's `holdPicture` in `todos.js` and the one the card hands
+ * its editor.
  */
 export interface AvatarTags {
   readonly html: typeof htmlTag;
   readonly picture: typeof renderPicture;
+  readonly hold: typeof holdPicture;
 }
 
 /** How one surface draws an avatar. */
@@ -151,7 +160,7 @@ export function lettersAreWide(letters: string): boolean {
 /**
  * An avatar, round, hidden from assistive technology: its profile's name is said beside it.
  *
- * @param tags - The html tag and the picture template it is drawn with
+ * @param tags - The html tag, the picture template and the picture holder it is drawn with
  * @param data - The avatar
  * @param options - How this surface draws it
  * @returns The avatar
@@ -161,7 +170,7 @@ export function renderAvatar(
   data: AvatarData,
   options: AvatarOptions = {},
 ): TemplateResult {
-  const { html, picture } = tags;
+  const { html, picture, hold } = tags;
   const { shape, color } = data;
   const small = options.small === true;
   const letters = shape.kind === 'picture' || shape.kind === 'initials' ? shape.letters : '';
@@ -194,7 +203,7 @@ export function renderAvatar(
     drawn,
     count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
   );
-  if (shape.kind === 'picture') holdPicture(shape.src);
+  if (shape.kind === 'picture') hold(shape.src, data.person);
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {
@@ -219,53 +228,6 @@ export function renderAvatar(
   return style === ''
     ? html`<span class=${classes} aria-hidden="true">${inner}</span>`
     : html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
-}
-
-/** Avatar pictures held, by address, most recently drawn last (backlog item 850). */
-const held = new Map<string, HTMLImageElement>();
-
-/** Addresses that failed to load, so a draw does not ask for them again. */
-const failed = new Set<string>();
-
-/** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
-const MOST_HELD = 32;
-
-/**
- * Holds one decoded copy of an avatar's picture (backlog item 850). Each view draws its own
- * `<img>` elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else
- * held the picture, Safari could let it go from memory meanwhile, and the new elements then
- * painted blank until it loaded and decoded again, for seconds with a dashboard's other pictures in
- * memory. A held image keeps the picture in the browser's memory cache, decoded, so every new
- * element finds it ready.
- *
- * Only a picture that loads stays held, so the addresses an editor's field passes through while
- * someone types one never take a place. The `MOST_HELD` most recently drawn are kept; drawing one
- * again keeps it, and the one drawn longest ago gives up its place. Not held in a page without
- * `Image`.
- *
- * @param src - The picture's address
- */
-export function holdPicture(src: string): void {
-  const kept = held.get(src);
-  if (kept !== undefined) {
-    held.delete(src);
-    held.set(src, kept);
-    return;
-  }
-  if (typeof Image === 'undefined' || failed.has(src)) return;
-  // Not an <img> drawn: an image no element shows, which holds the picture in memory.
-  const image = new Image();
-  image.decoding = 'async';
-  image.src = src;
-  held.set(src, image);
-  if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
-  const release = () => {
-    if (held.get(src) === image) held.delete(src);
-    failed.add(src);
-    if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
-  };
-  if (typeof image.decode === 'function') image.decode().catch(release);
-  else image.addEventListener('error', release, { once: true });
 }
 
 /**

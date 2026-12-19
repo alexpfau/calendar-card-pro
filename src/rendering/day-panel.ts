@@ -943,13 +943,13 @@ export class DayPanel extends Shell.PopoverShell {
 
   /**
    * Where the panel opened, for what runs once it has gone to open in its place, without the
-   * pointer that opened it (`_pick`).
+   * pointer that opened it (`_pick`), in client coordinates as they are now (`_anchorNow`).
    *
    * @param pressed - What was pressed in the panel, where it opened beside nothing
    * @returns The press
    */
   private _whereOpened(pressed: Element): Feedback.PressOrigin {
-    const anchor = this._params?.anchor;
+    const anchor = this._anchorNow();
     return anchor
       ? { x: anchor.x, y: anchor.y, rect: anchor.rect, below: anchor.below }
       : boxOrigin(pressed.getBoundingClientRect());
@@ -1168,7 +1168,7 @@ export class DayPanel extends Shell.PopoverShell {
 
     return html`
       <dialog
-        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lifted ? ' lifted' : ''}"
         ?data-placed=${this._sheet || !!place}
         style=${Shell.placedStyle(this._sheet, place, this._lift)}
         aria-labelledby="day-panel-day"

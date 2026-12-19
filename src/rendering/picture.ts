@@ -18,6 +18,15 @@
  * It cannot draw what has not arrived: a picture still loading is held in its square
  * (`.label-image` in the stylesheet, backlog item 616).
  *
+ * **An avatar's picture is held once, for the card, `todos.js` and the editor** ({@link holdPicture},
+ * backlog item 850). The browser already shares a picture between every `<img>` that draws its
+ * address, at every size: in Chromium and WebKit a session drawing a person's picture in a dozen
+ * places at once asked the server for it once, and Chromium's memory held one encoded and one
+ * decoded copy. What a holder adds is a reference no view owns, so switching views, which draws new
+ * elements, never finds the picture gone. The card holds; it hands the same function to `todos.js`
+ * through the kit and to its editor (`getConfigElement`), so a page holds each address once, and
+ * lets a person's old picture go once Home Assistant no longer gives it ({@link settlePictures}).
+ *
  * `tests/picture-surfaces.test.ts` fails on a picture drawn any other way.
  */
 
@@ -58,4 +67,123 @@ export function renderPicture(src: string, options: PictureOptions): TemplateRes
     @error=${options.onError ?? nothing}
     @load=${options.onLoad ?? nothing}
   />`;
+}
+
+/** An avatar picture held, and whose picture it is (backlog item 850). */
+interface Held {
+  readonly image: HTMLImageElement;
+  /** The Home Assistant people it was drawn as the picture of. */
+  readonly people: Set<string>;
+  /** Whether it was drawn as an address written as an avatar, which no person's change lets go. */
+  written: boolean;
+}
+
+/** Avatar pictures held, by address, most recently drawn last. */
+const held = new Map<string, Held>();
+
+/** Addresses that failed to load, so a draw does not ask for them again. */
+const failed = new Set<string>();
+
+/**
+ * Each person's picture as Home Assistant last gave it ({@link settlePictures}), undefined for none,
+ * so a surface still drawing an older one does not hold it again.
+ */
+const settled = new Map<string, string | undefined>();
+
+/** At most this many people's pictures are remembered: far more than any page's profiles. */
+const MOST_SETTLED = 512;
+
+/** At most this many of each: more than a dashboard's profiles, so only addresses long out of use leave. */
+const MOST_HELD = 32;
+
+/**
+ * Holds one decoded copy of an avatar's picture (backlog item 850). Each view draws its own `<img>`
+ * elements, so leaving the To-dos view for Grid or Month draws new ones; where nothing else held
+ * the picture, Safari could let it go from memory meanwhile, and the new elements then painted
+ * blank until it loaded and decoded again, for seconds with a dashboard's other pictures in memory.
+ * A held image keeps the picture in the browser's memory cache, decoded, so every new element finds
+ * it ready.
+ *
+ * One holder for the page: the card's, which `todos.js` reaches through the kit and the editor
+ * through `getConfigElement`; an editor handed none holds with its own copy of this module. Drawing
+ * a picture only keeps it and notes whose it is: what lets a person's picture go is Home
+ * Assistant's word that it is no longer theirs ({@link settlePictures}), never a draw, so a surface
+ * drawing older data cannot undo it. Otherwise only a picture that loads stays held, so the
+ * addresses an editor's field passes through while someone types one never take a place; the
+ * `MOST_HELD` most recently drawn are kept, drawing one again keeps it, and the one drawn longest
+ * ago gives up its place. Not held in a page without `Image`.
+ *
+ * @param src - The picture's address
+ * @param person - The Home Assistant person it is drawn as the picture of; unset for an address
+ *   written as an avatar
+ */
+export function holdPicture(src: string, person?: string): void {
+  // Drawn from older data than Home Assistant's last word on the person: the <img> still draws it.
+  if (person !== undefined && settled.has(person) && settled.get(person) !== src) return;
+  let kept = held.get(src);
+  if (kept !== undefined) {
+    held.delete(src);
+    held.set(src, kept);
+  } else {
+    if (typeof Image === 'undefined' || failed.has(src)) return;
+    // Not an <img> drawn: an image no element shows, which holds the picture in memory.
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = src;
+    const made: Held = { image, people: new Set(), written: false };
+    kept = made;
+    held.set(src, made);
+    if (held.size > MOST_HELD) held.delete(held.keys().next().value!);
+    const release = () => {
+      if (held.get(src) === made) held.delete(src);
+      failed.add(src);
+      if (failed.size > MOST_HELD) failed.delete(failed.values().next().value!);
+    };
+    if (typeof image.decode === 'function') image.decode().catch(release);
+    else image.addEventListener('error', release, { once: true });
+  }
+  if (person === undefined) kept.written = true;
+  else kept.people.add(person);
+}
+
+/**
+ * Lets go of the pictures Home Assistant no longer gives the people named, as events are dropped
+ * when their calendar changes (backlog item 850): a picture held as one of theirs that is not their
+ * picture now, at a new address or none, stops counting as theirs, one that is counts as theirs,
+ * and a picture goes once it is nobody's and was never drawn as a written address. Every person is
+ * read before anything goes, so two people trading pictures in one change keep both. Each card asks
+ * for the people its own profiles name whose state Home Assistant holds, so it reads no other
+ * entity, and none it cannot answer for.
+ *
+ * @param people - The Home Assistant people to settle
+ * @param pictureOf - A person's picture's address now, or undefined for none
+ */
+export function settlePictures(
+  people: Iterable<string>,
+  pictureOf: (person: string) => string | undefined,
+): void {
+  const now = new Map<string, string | undefined>();
+  for (const person of people) {
+    const src = pictureOf(person);
+    now.set(person, src);
+    settled.delete(person);
+    settled.set(person, src);
+    if (settled.size > MOST_SETTLED) settled.delete(settled.keys().next().value!);
+  }
+  for (const [src, kept] of held) {
+    for (const [person, current] of now) {
+      if (current === src) kept.people.add(person);
+      else kept.people.delete(person);
+    }
+    if (kept.people.size === 0 && !kept.written) held.delete(src);
+  }
+}
+
+/**
+ * The addresses held now, drawn longest ago first: for the tests.
+ *
+ * @returns The addresses
+ */
+export function heldPictures(): string[] {
+  return [...held.keys()];
 }

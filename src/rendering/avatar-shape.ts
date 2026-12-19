@@ -91,11 +91,28 @@ export function resolveAvatar(
 ): AvatarData | undefined {
   const shape = avatarShape(profile, hass, locale);
   if (shape === undefined) return undefined;
+  const person = avatarPerson(profile);
   return {
     shape,
     name: profile.name,
     ...(profile.color !== undefined && { color: profile.color }),
+    ...(person !== undefined && { person }),
   };
+}
+
+/**
+ * The person an avatar draws the picture of, or would with one: Automatic's linked person, or a
+ * `person.*` written as the avatar.
+ *
+ * @param profile - The profile's `person` and `avatar` as written
+ * @returns The person's entity id, or undefined
+ */
+export function avatarPerson(
+  profile: Pick<AvatarProfile, 'person' | 'avatar'>,
+): string | undefined {
+  const written = typeof profile.avatar === 'string' ? profile.avatar.trim() : '';
+  if (written === '') return profile.person;
+  return PersonPictures.isPersonEntityId(written) ? written : undefined;
 }
 
 /**
