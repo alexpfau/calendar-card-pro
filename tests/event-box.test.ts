@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { fakePinch } from './helpers/visual-viewport';
 import { detailsBox, eventBox, paints, rowOf, textBlockRight } from '../src/interaction/feedback';
 import { GAP, arrowPoint, placeAt } from '../src/rendering/popover-shell';
 
@@ -313,6 +314,32 @@ describe('detailsBox', () => {
       const top = window.innerHeight - 20;
       boxes.set(element, { ...ROW, top, bottom: top + 40 });
       expect(detailsBox(element)?.rect).toEqual({ ...ROW, top, bottom: window.innerHeight });
+    });
+
+    it('leaves out what is past the part of a pinch-zoomed page in sight (backlog item 859)', () => {
+      stubLayout();
+      // 1024 × 768 magnified twice: 512 × 384 in sight from (300, 150), which Safari's window
+      // reports as its size, a box measured from the page's corner all the same.
+      // Client coordinates as Chrome measures them, from the page's corner.
+      fakePinch({
+        width: 1024,
+        height: 768,
+        scale: 2,
+        left: 300,
+        top: 150,
+        webkit: true,
+        visualClient: false,
+      });
+      const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
+      expect(detailsBox(element)?.rect).toEqual({ ...ROW, left: 300 });
+    });
+
+    it('leaves out what is past the part in sight where client coordinates start there', () => {
+      stubLayout();
+      fakePinch({ width: 1024, height: 768, scale: 2, left: 300, top: 150, webkit: true });
+      const element = surface(`<div class="event">${TEXT}</div>`, '.event', '.event');
+      boxes.set(element, { left: -50, top: 100, right: 600, bottom: 140 });
+      expect(detailsBox(element)?.rect).toEqual({ left: 0, top: 100, right: 512, bottom: 140 });
     });
 
     it('is not clipped by what lies around a panel fixed in place', () => {

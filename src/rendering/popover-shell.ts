@@ -17,6 +17,13 @@ import { property, state } from 'lit/decorators.js';
 
 import { closeMenus, repositionMenus } from './menu';
 import {
+  type Point,
+  type ViewportReading,
+  inLayout,
+  layoutNarrowerThan,
+  readViewport,
+} from './pinch-zoom';
+import {
   FULL_FEEDBACK,
   type PointerFeedback,
   applyPointerFeedback,
@@ -136,16 +143,66 @@ export interface Placement {
   arrow?: Arrow;
 }
 
-/** The viewport's size. */
+/**
+ * The rectangle a panel is placed in: the viewport, from its top left corner, or while the page
+ * is pinch-zoomed the part of it in sight, from `left` and `top`.
+ */
 export interface Viewport {
   width: number;
   height: number;
+  /** Where it starts across, 0 where unset. */
+  left?: number;
+  /** Where it starts down, 0 where unset. */
+  top?: number;
 }
 
-/** The part of the viewport in sight, from its top to its bottom, in viewport pixels. */
+/**
+ * The part of the viewport in sight, from its top to its bottom, in viewport pixels, and while
+ * the page is pinch-zoomed from its left to its right as well (`pinchedSight`). Without sides,
+ * the whole width is in sight.
+ */
 export interface Room {
   top: number;
   bottom: number;
+  left?: number;
+  right?: number;
+}
+
+/**
+ * A press moved by a distance taken off its point and its boxes, as from client coordinates to
+ * the layout viewport's (`inLayout`), or from one scroll of the window to another.
+ *
+ * @param anchor - The press
+ * @param by - How far to take off it
+ * @returns The press moved, or the same press where it does not move
+ */
+function movedBy(anchor: Model.PopoverAnchor, by: Point): Model.PopoverAnchor {
+  if (by.x === 0 && by.y === 0) return anchor;
+  return {
+    ...anchor,
+    x: anchor.x - by.x,
+    y: anchor.y - by.y,
+    rect: anchor.rect && inLayout(anchor.rect, by),
+    words: anchor.words && inLayout(anchor.words, by),
+  };
+}
+
+/**
+ * The rectangle a panel is placed in for a room: the viewport's width down to the room's bottom,
+ * as at rest, or while the page is pinch-zoomed the room itself.
+ *
+ * @param room - The part of the viewport in sight
+ * @param width - The viewport's width
+ * @returns Where to place
+ */
+export function frameOf(room: Room, width: number): Viewport {
+  if (room.left === undefined || room.right === undefined) return { width, height: room.bottom };
+  return {
+    left: room.left,
+    top: room.top,
+    width: room.right - room.left,
+    height: room.bottom - room.top,
+  };
 }
 
 /**
@@ -203,6 +260,30 @@ export function keepInView(
 }
 
 /**
+ * Keeps a panel across the part of the viewport in sight while the page is pinch-zoomed, as
+ * `keepInView` keeps it down: where it was placed, moved only as far as it must, to the room's
+ * left edge where it is wider than the room. An arrow along its top or bottom edge goes on
+ * pointing where it did, and one beside it, or one pushed onto a corner, is dropped once the
+ * panel has moved off its press. A room without sides, at rest, leaves it as it is.
+ *
+ * @param place - Where it is placed
+ * @param width - Its width
+ * @param room - The part of the viewport in sight now
+ * @returns Where it goes now
+ */
+export function keepAcross(place: Placement, width: number, room: Room): Placement {
+  if (room.left === undefined || room.right === undefined) return place;
+  const left = Math.max(room.left + MARGIN, Math.min(place.left, room.right - MARGIN - width));
+  if (left === place.left) return place;
+  const arrow = place.arrow;
+  if (!arrow || arrow.side === 'left' || arrow.side === 'right') return { left, top: place.top };
+  const at = arrow.at + place.left - left;
+  return at >= BEAK_CLEARANCE && at <= width - BEAK_CLEARANCE
+    ? { left, top: place.top, arrow: { side: arrow.side, at } }
+    : { left, top: place.top };
+}
+
+/**
  * Whether two placements put a panel and its arrow in the same place.
  *
  * @param a - One placement
@@ -219,16 +300,31 @@ export function samePlace(a: Placement | undefined, b: Placement | undefined): b
 }
 
 /**
- * The part of the window in sight now (`roomOf`). The browser's visual viewport is read only
- * while a field in the panel is being typed into, the only time an on-screen keyboard can be up
- * over it: some browsers go on reporting the keyboard's room for a while after it has gone,
- * which would hold the panel up over nothing.
+ * Whether a panel is a sheet from the bottom of the screen: below `SHEET_BELOW_PX` of the layout
+ * viewport's width, which a pinch does not change (`layoutNarrowerThan`).
+ *
+ * @param reading - The viewport, as read now
+ * @returns True for a sheet
+ */
+function sheetFor(reading: ViewportReading): boolean {
+  return layoutNarrowerThan(window, SHEET_BELOW_PX, reading);
+}
+
+/**
+ * The part of the window in sight now (`roomOf`). At rest the browser's visual viewport is read
+ * only while a field in the panel is being typed into, the only time an on-screen keyboard can be
+ * up over it: some browsers go on reporting the keyboard's room for a while after it has gone,
+ * which would hold the panel up over nothing. While the page is pinch-zoomed the visual viewport
+ * is what is in sight, keyboard or not, on every side (`readViewport`).
  *
  * @param typing - Whether a field in the panel has the focus
+ * @param reading - The viewport, as read now
  * @returns The part in sight
  */
-function visibleRoom(typing: boolean): Room {
-  return roomOf(window.innerHeight, typing ? window.visualViewport : undefined);
+function visibleRoom(typing: boolean, reading: ViewportReading): Room {
+  const sight = reading.sight;
+  if (sight) return { top: sight.top, bottom: sight.bottom, left: sight.left, right: sight.right };
+  return roomOf(reading.height, typing ? window.visualViewport : undefined);
 }
 
 /**
@@ -280,9 +376,11 @@ export function placeBeside(
   panelWidth: number,
 ): Placement {
   const { width, height } = viewport;
+  const x0 = viewport.left ?? 0;
+  const y0 = viewport.top ?? 0;
   const centerY = (rect.top + rect.bottom) / 2;
   // A side is taken only where the whole panel is on screen there, whichever side the box is.
-  const fits = (at: number) => at >= MARGIN && at + panelWidth <= width - MARGIN;
+  const fits = (at: number) => at >= x0 + MARGIN && at + panelWidth <= x0 + width - MARGIN;
   let side: 'left' | 'right' | undefined = 'left';
   let left = rect.right + GAP;
   if (!fits(left)) {
@@ -291,9 +389,12 @@ export function placeBeside(
   }
   if (!fits(left)) {
     side = undefined;
-    left = Math.max(MARGIN, (width - panelWidth) / 2);
+    left = x0 + Math.max(MARGIN, (width - panelWidth) / 2);
   }
-  const top = Math.min(Math.max(MARGIN, centerY - panelHeight / 2), height - panelHeight - MARGIN);
+  const top = Math.min(
+    Math.max(y0 + MARGIN, centerY - panelHeight / 2),
+    y0 + height - panelHeight - MARGIN,
+  );
   const at = Math.min(Math.max(BEAK_CLEARANCE, centerY - top), panelHeight - BEAK_CLEARANCE);
   return { left, top, arrow: side ? { side, at } : undefined };
 }
@@ -309,6 +410,8 @@ export function placeBeside(
  * @param panelWidth - The panel's width
  * @param viewportWidth - The viewport's width
  * @param hang - Which way the panel hangs from the button
+ * @param viewportLeft - Where the viewport starts across: 0, or while the page is pinch-zoomed
+ *   the left edge of the part in sight
  * @returns The panel's left edge, and the arrow's offset from it
  */
 export function hangBelow(
@@ -316,12 +419,13 @@ export function hangBelow(
   panelWidth: number,
   viewportWidth: number,
   hang: 'right' | 'left' = 'right',
+  viewportLeft = 0,
 ): { left: number; at: number } {
   const centerX = (rect.left + rect.right) / 2;
   const near = hang === 'right' ? centerX - EAR_INSET : centerX + EAR_INSET - panelWidth;
   const left = Math.min(
-    Math.max(MARGIN, near),
-    Math.max(MARGIN, viewportWidth - panelWidth - MARGIN),
+    Math.max(viewportLeft + MARGIN, near),
+    viewportLeft + Math.max(MARGIN, viewportWidth - panelWidth - MARGIN),
   );
   const at = Math.min(Math.max(BEAK_CLEARANCE, centerX - left), panelWidth - BEAK_CLEARANCE);
   return { left, at };
@@ -345,15 +449,16 @@ export function placeBelow(
   panelWidth: number,
 ): Placement {
   const { width, height } = viewport;
-  const { left, at } = hangBelow(rect, panelWidth, width);
+  const y0 = viewport.top ?? 0;
+  const { left, at } = hangBelow(rect, panelWidth, width, 'right', viewport.left ?? 0);
   const below = rect.bottom + BELOW_GAP;
   const above = rect.top - BELOW_GAP - panelHeight;
-  if (below + panelHeight > height - MARGIN && above >= MARGIN) {
+  if (below + panelHeight > y0 + height - MARGIN && above >= y0 + MARGIN) {
     return { left, top: above, arrow: { side: 'bottom', at } };
   }
   return {
     left,
-    top: Math.max(MARGIN, Math.min(below, height - panelHeight - MARGIN)),
+    top: Math.max(y0 + MARGIN, Math.min(below, y0 + height - panelHeight - MARGIN)),
     arrow: { side: 'top', at },
   };
 }
@@ -380,8 +485,8 @@ export function placeAt(
 ): Placement {
   if (!anchor) {
     return {
-      left: Math.max(MARGIN, (viewport.width - panelWidth) / 2),
-      top: Math.max(MARGIN, (viewport.height - panelHeight) / 2),
+      left: (viewport.left ?? 0) + Math.max(MARGIN, (viewport.width - panelWidth) / 2),
+      top: (viewport.top ?? 0) + Math.max(MARGIN, (viewport.height - panelHeight) / 2),
     };
   }
   const rect = anchor.rect ?? {
@@ -1097,6 +1202,11 @@ export abstract class PopoverShell extends LitElement {
   @state() protected _place?: Placement;
   /** How far a sheet stands above the foot of the screen, over an on-screen keyboard. */
   @state() protected _lift = 0;
+  /**
+   * Whether a sheet stands above the foot of the screen at the foot of a pinch-zoomed page's part
+   * in sight, which is drawn at the screen's foot (`_lifted`).
+   */
+  @state() private _liftedByPinch = false;
   /** The tallest the panel may be in the part of the screen in sight, once it is placed there. */
   @state() protected _maxHeight?: number;
   /** Whether the panel's content runs past its height, so it scrolls (`_keepInView`). */
@@ -1155,6 +1265,23 @@ export abstract class PopoverShell extends LitElement {
    * a sheet, and until it is placed.
    */
   private _placedWidth?: number;
+  /**
+   * Whether the page was pinch-zoomed when the panel was placed, so a pinch starting or ending
+   * while it is open places it afresh (`_keepInView`); undefined until it is placed.
+   */
+  private _placedPinched?: boolean;
+  /**
+   * The press the panel opened for, the window's scroll then, and whether the page was
+   * pinch-zoomed then (`_anchorNow`).
+   */
+  private _pressOf?: Model.PopoverAnchor;
+  private _pressScroll?: Point;
+  private _pressPinched = false;
+  /**
+   * Whether the panel keeps its sheet or panel form through the next placing: as a pinch starts
+   * or ends, which never changes it (`_keepInView`).
+   */
+  private _keepForm = false;
   /** Watches the panel's size while it is open (`_watchRoom`). */
   private _sizeWatch?: ResizeObserver;
   /** The visual viewport listened to while the panel is open, if the browser has one. */
@@ -1414,9 +1541,12 @@ export abstract class PopoverShell extends LitElement {
    * on, while it is open, keeps it in sight (`_keepInView`).
    */
   protected _position(): void {
-    const width = window.innerWidth;
-    const room = visibleRoom(this._typing);
-    this._sheet = width < SHEET_BELOW_PX;
+    const reading = readViewport();
+    const width = reading.width;
+    const room = visibleRoom(this._typing, reading);
+    if (!this._keepForm) this._sheet = sheetFor(reading);
+    this._keepForm = false;
+    this._placedPinched = !!reading.sight;
     this._watchRoom(true);
     if (this._sheet) {
       this._place = undefined;
@@ -1442,12 +1572,54 @@ export abstract class PopoverShell extends LitElement {
   protected _placeBeside(room: Room, width: number): void {
     const maxHeight = room.bottom - room.top - 2 * MARGIN;
     const panelHeight = Math.min(this._panel?.offsetHeight ?? UNMEASURED_HEIGHT, maxHeight);
-    const anchor = this._anchor;
-    const placed = placeAt(anchor, panelHeight, { width, height: room.bottom }, this._panelWidth);
+    const anchor = this._anchorInLayout();
+    const placed = placeAt(anchor, panelHeight, frameOf(room, width), this._panelWidth);
     const target = anchor && !anchor.below ? middleOf(anchor) : undefined;
     this._opened = { place: placed, height: panelHeight, target };
     this._maxHeight = maxHeight;
-    this._place = keepInView(placed, panelHeight, panelHeight, room, target);
+    this._place = keepAcross(
+      keepInView(placed, panelHeight, panelHeight, room, target),
+      this._panelWidth,
+      room,
+    );
+  }
+
+  /**
+   * The press the panel opened for, in client coordinates as they are now. At rest, the press as
+   * it came. While the page is pinch-zoomed, or was as the panel opened, client coordinates may
+   * have moved since it was measured: some browsers measure them from the visual viewport, which
+   * moves as it pans, and a pinch can scroll the page. A page position is the same in both, a
+   * client coordinate plus the window's scroll, so the press is moved by how far the window has
+   * scrolled since it opened. What opens from this panel in its place opens from this.
+   *
+   * @returns The press, if anywhere
+   */
+  protected _anchorNow(): Model.PopoverAnchor | undefined {
+    const anchor = this._anchor;
+    const pinched = !!readViewport().sight;
+    if (anchor !== this._pressOf) {
+      this._pressOf = anchor;
+      this._pressScroll = { x: window.scrollX, y: window.scrollY };
+      this._pressPinched = pinched;
+    }
+    // Once it has been through a pinch, which can scroll the page, it is followed from then on.
+    if (pinched) this._pressPinched = true;
+    const from = this._pressScroll;
+    if (!anchor || !from || !this._pressPinched) return anchor;
+    return movedBy(anchor, { x: window.scrollX - from.x, y: window.scrollY - from.y });
+  }
+
+  /**
+   * The press the panel opened for, in the layout viewport's coordinates, where it is placed
+   * (`inLayout`): as it is now in client coordinates (`_anchorNow`), less where the layout
+   * viewport's corner lies in them while the page is pinch-zoomed. At rest, the press as it came.
+   *
+   * @returns The press, if anywhere
+   */
+  protected _anchorInLayout(): Model.PopoverAnchor | undefined {
+    const anchor = this._anchorNow();
+    const origin = readViewport().origin;
+    return anchor && origin ? movedBy(anchor, origin) : anchor;
   }
 
   /**
@@ -1459,20 +1631,31 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _keepInView(): void {
     if (!this.isConnected || !this._dialog?.open || this._closing) return;
-    const width = window.innerWidth;
+    const reading = readViewport();
+    const width = reading.width;
     const placedWidth = this._placedWidth;
+    const pinched = this._placedPinched;
+    // A pinch starting or ending places the panel afresh, in what is in sight now, and never
+    // changes its form: only the page's width does, which is read at rest.
+    if (pinched !== undefined && pinched !== !!reading.sight) {
+      this._placeAfresh(true);
+      return;
+    }
+    // While the page is pinched, Safari's window shrinks and grows with every step of it: the width
+    // and the form are read again once it is at rest.
     if (
-      width < SHEET_BELOW_PX !== this._sheet ||
-      (placedWidth !== undefined && placedWidth !== width)
+      !reading.sight &&
+      (sheetFor(reading) !== this._sheet || (placedWidth !== undefined && placedWidth !== width))
     ) {
       this._placeAfresh();
       return;
     }
-    const height = window.innerHeight;
-    const room = visibleRoom(this._typing);
+    const height = reading.height;
+    const room = visibleRoom(this._typing, reading);
     if (this._sheet) {
       const reduced = room.top > 0 || room.bottom < height;
       this._lift = height - room.bottom;
+      this._liftedByPinch = !!reading.sight;
       this._maxHeight = reduced
         ? Math.min(height * 0.85, room.bottom - room.top - MARGIN)
         : undefined;
@@ -1496,12 +1679,16 @@ export abstract class PopoverShell extends LitElement {
     if (!opened || !panel) return;
     const maxHeight = room.bottom - room.top - 2 * MARGIN;
     this._maxHeight = maxHeight;
-    const place = keepInView(
-      opened.place,
-      opened.height,
-      Math.min(panel.offsetHeight, maxHeight),
+    const place = keepAcross(
+      keepInView(
+        opened.place,
+        opened.height,
+        Math.min(panel.offsetHeight, maxHeight),
+        room,
+        opened.target,
+      ),
+      this._panelWidth,
       room,
-      opened.target,
     );
     if (!samePlace(place, this._place)) this._place = place;
   }
@@ -1515,12 +1702,16 @@ export abstract class PopoverShell extends LitElement {
   /**
    * Places the panel afresh for a screen whose width has changed, as when a phone turns: a sheet
    * or beside its press, as the new width asks, measured once it has been drawn that way rather
-   * than at the size it had the other way.
+   * than at the size it had the other way. As a pinch starts or ends, in the form it has.
+   *
+   * @param keepForm - Whether it keeps its sheet or panel form
    */
-  private _placeAfresh(): void {
-    this._sheet = window.innerWidth < SHEET_BELOW_PX;
+  private _placeAfresh(keepForm = false): void {
+    this._keepForm = keepForm;
+    if (!keepForm) this._sheet = sheetFor(readViewport());
     this._opened = undefined;
     this._placedWidth = undefined;
+    this._placedPinched = undefined;
     this._lift = 0;
     this._maxHeight = undefined;
     void this.updateComplete.then(() => {
@@ -1593,6 +1784,18 @@ export abstract class PopoverShell extends LitElement {
     clearTimeout(this._focusSettling);
     this._focusSettling = setTimeout(this._onRoomChange, 0);
   };
+
+  /**
+   * Whether a sheet stands over an on-screen keyboard, which covers the strip a phone keeps clear
+   * at its foot (`.lifted` in the stylesheet). A sheet stood at the foot of a pinch-zoomed page's
+   * part in sight keeps that strip, as it is drawn at the screen's foot all the same, keyboard or
+   * not: whether one is up cannot be told while the page is zoomed.
+   *
+   * @returns True over a keyboard
+   */
+  protected get _lifted(): boolean {
+    return this._lift > 0 && !this._liftedByPinch;
+  }
 
   /** The panel's height cap, where the part of the screen in sight sets one, as inline style. */
   protected get _roomStyle(): string {
@@ -1759,6 +1962,7 @@ export abstract class PopoverShell extends LitElement {
     this._watchRoom(false);
     this._opened = undefined;
     this._placedWidth = undefined;
+    this._placedPinched = undefined;
     this._lift = 0;
     this._maxHeight = undefined;
     this._scrolls = false;
