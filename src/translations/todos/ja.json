@@ -38,7 +38,7 @@
   "night": "夜",
   "anyTime": "いつでも",
   "tonight": "今夜",
-  "timePassed": "{when}を過ぎました。",
+  "timePassed": "{when}を過ぎました",
   "moreOptions": "その他のオプション",
   "adding": "追加中…",
   "saving": "保存中…",

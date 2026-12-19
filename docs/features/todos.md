@@ -303,6 +303,17 @@ todos:
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
+- In List and Columns, with lanes or without, where events are untinted, the highlight under a
+  mouse, a press and the keyboard's focus ring start just before a to-do's circle, however large
+  the event font draws it, and before an event's colored bar too, so the circle and the bar sit
+  inside them and a day's highlights line up. Every corner of a highlight is round, also where
+  events touch. In Columns a highlight stops short of a day separator, and where `day_spacing`
+  leaves no room beside a wide one an event's starts at its edge. A to-do's always holds its
+  circle, and where the circle itself meets the separator it is drawn as with tinted events. So
+  are the highlights of a day after a separator where `day_spacing` or the separator's width is a
+  percentage. With `event_background_opacity`
+  above 0, highlights stay as they were: a tinted event's is its tinted box, which already holds
+  its bar.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
