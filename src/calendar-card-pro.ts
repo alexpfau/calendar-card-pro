@@ -4228,9 +4228,12 @@ class CalendarCardPro extends LitElement {
    * Whether the days the card would draw show an event, by the render's own tests: one of an
    * entry neither the filter nor its visibility conditions hide (`_shownEvents`), that has not
    * ended where past events are hidden, on a day the card draws and, in Grid, within its hours
-   * (`Render.drawsEvent`), or Grid's "+N more" standing for such events (`Render.drawsMore`).
+   * (`Render.drawsEvent`), or Grid's "+N more" standing for such events (`Render.drawsMore`). A
+   * narrow Month draws its marks and Day List from a day model of its own over the whole page
+   * (`MonthDay.monthDayLists`), so it is asked that model.
    * Folded, an event the compact limits hold back until the card is unfolded counts too, as the
-   * unfolded days would draw it. Asked of the days before to-dos join them, which add none.
+   * unfolded days would draw it, but only where a tap or hold can unfold the card
+   * (`_hasExpandAction`): elsewhere nothing reaches it. Asked of the days before to-dos join them, which add none.
    *
    * @param grouped - The card's days (`groupedEvents`)
    * @returns True where they draw one
@@ -4244,7 +4247,18 @@ class CalendarCardPro extends LitElement {
       return Render.drawsEvent(view, onScreen, config) || Render.drawsMore(view, onScreen, config);
     };
     if (draws(grouped())) return true;
-    if (this.isExpanded) return false;
+    if (this._drawsNarrowMonth) {
+      const lists = MonthDay.monthDayLists(
+        this._shownEvents,
+        config,
+        this._monthRowsStart(this._pageShown),
+        this._monthPageDays,
+        this.effectiveLanguage,
+        this.hass,
+      );
+      if (lists.some((list) => list.length > 0)) return true;
+    }
+    if (this.isExpanded || !this._hasExpandAction || !this.hasCompactModeLimits()) return false;
     const unfolded = EventUtils.groupEventsByDay(
       this._shownEvents,
       config,

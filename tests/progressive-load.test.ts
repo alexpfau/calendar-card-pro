@@ -1274,13 +1274,89 @@ describe('an event kept from an earlier load that has since ended (backlog item 
   });
 
   it('keeps the days folded where the compact limits hold back what it kept', async () => {
-    const card = await keptUntil('2026-06-17T10:30:00Z', { compact_events_to_show: 0 });
+    const card = await keptUntil('2026-06-17T10:30:00Z', {
+      compact_events_to_show: 0,
+      tap_action: { action: 'expand' },
+    });
 
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(content(card).children.length).toBe(1);
     card.toggleExpanded();
     await card.updateComplete;
     expect(drawn(card)).toEqual(['Anna stand-up']);
+  });
+
+  it('draws only the notice folded where nothing can unfold what it kept', async () => {
+    const card = await keptUntil('2026-06-17T10:30:00Z', { compact_events_to_show: 0 });
+
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(content(card).children.length).toBe(0);
+  });
+
+  it('keeps a narrow month whose own day model draws what it kept, while the next month loads', async () => {
+    // A weekdays-only calendar keeps Monday's part of an overnight trip that June's window does
+    // not hold; the narrow month's day model covers the whole page, July 13 included.
+    vi.setSystemTime(new Date('2026-06-30T23:59:30Z'));
+    let fail = false;
+    let finish: (() => void) | undefined;
+    const callApi = vi.fn((_method: string, path: string) => {
+      if (path.includes('start=2026-06-29')) {
+        return new Promise((_resolve, reject) => {
+          finish = () => reject(new Error('Offline'));
+        });
+      }
+      if (fail) return Promise.reject(new Error('Offline'));
+      return Promise.resolve([
+        {
+          summary: 'Overnight',
+          start: { dateTime: '2026-07-12T22:00:00Z' },
+          end: { dateTime: '2026-07-13T04:00:00Z' },
+        },
+        {
+          summary: 'Tuesday meeting',
+          start: { dateTime: '2026-06-30T23:00:00Z' },
+          end: { dateTime: '2026-06-30T23:59:45Z' },
+        },
+      ]);
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Retrying & {
+      _handleWidthMeasured(width: number): void;
+    };
+    card.setConfig({
+      view: 'month',
+      days_to_show: 1,
+      first_day_of_week: 'monday',
+      month: { show_past_events: false, narrow_card_max_height: '40rem' },
+      entities: [{ entity: 'calendar.anna', days_of_week: 'weekdays' }],
+    });
+    card.hass = {
+      states: {},
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      callApi,
+      callService: vi.fn(),
+    } as unknown as Types.Hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+    card._handleWidthMeasured(360);
+    await settleFor(card, 200);
+
+    fail = true;
+    await card.updateEvents(true);
+    await settleFor(card, 200);
+
+    // Past midnight, the redraw starts July's request, which stays out.
+    vi.setSystemTime(new Date('2026-07-01T00:00:02Z'));
+    card.requestUpdate();
+    await settleFor(card, 200);
+
+    const marked = [...card.shadowRoot!.querySelectorAll('.month-day[aria-label]')].filter((day) =>
+      day.querySelector('.month-narrow-mark'),
+    );
+    expect(finish).toBeDefined();
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(marked[0]?.getAttribute('aria-label')).toBe('Monday, July 13, 2026, 1 event');
+    finish?.();
+    await settleFor(card, 200);
   });
 
   it('draws what it kept beside the notice while it is still under way', async () => {
