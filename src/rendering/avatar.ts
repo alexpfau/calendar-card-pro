@@ -15,7 +15,7 @@
 import { type TemplateResult, html } from 'lit';
 
 import { resolveAvatar } from './avatar-shape';
-import { renderPicture } from './picture';
+import { holdPicture, renderPicture } from './picture';
 import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import {
@@ -131,11 +131,11 @@ export function entryAvatar(
 }
 
 /** The card's own tags an avatar is drawn with. */
-const CARD_TAGS: AvatarTags = { html, picture: renderPicture };
+const CARD_TAGS: AvatarTags = { html, picture: renderPicture, hold: holdPicture };
 
 /**
- * An avatar as the card draws it (`todos/avatar.ts` › `renderAvatar`), with the card's Lit and its
- * one picture template.
+ * An avatar as the card draws it (`todos/avatar.ts` › `renderAvatar`), with the card's Lit, its
+ * one picture template and its one picture holder.
  *
  * @param data - The avatar
  * @param options - How this surface draws it

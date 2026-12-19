@@ -4,10 +4,12 @@
  * the card with what it holds, and every write is the nested shape at the current version.
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
 import type { EditorElement } from './helpers/editor-host';
+import { heldPictures, holdPicture } from '../src/rendering/picture';
+import '../src/calendar-card-pro';
 
 const roots: HTMLElement[] = [];
 afterEach(() => {
@@ -678,5 +680,65 @@ describe('avatars on a dark theme', () => {
     })) as unknown as HTMLElement;
     roots.push(light);
     expect(light.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('avatar pictures', () => {
+  const picture = '/api/image/serve/editor-anna/512x512';
+  const config = {
+    type: 'custom:calendar-card-pro',
+    config_version: 7,
+    profiles: [{ id: 'anna', name: 'Anna', person: 'person.anna', calendars: ['calendar.anna'] }],
+  };
+  const withPicture = fakeHass({
+    states: {
+      ...hass.states,
+      'person.anna': {
+        entity_id: 'person.anna',
+        state: 'home',
+        attributes: { friendly_name: 'Anna', entity_picture: picture },
+      },
+    },
+  } as never);
+
+  it('holds them with the holder the card hands it, and with its own where none was handed', async () => {
+    // Backlog item 850: one holder for the page, the card's; an editor no card handed one, as one
+    // a card of another release made, still holds what it draws.
+    const spy = vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+      return { decoding: '', src: '', decode: () => Promise.resolve() };
+    } as unknown as typeof Image);
+    try {
+      const editor = (await mountEditor(config, {
+        hass: withPicture,
+      })) as unknown as HTMLElement & {
+        holdPicture?: typeof holdPicture;
+        requestUpdate(): void;
+        updateComplete: Promise<boolean>;
+      };
+      roots.push(editor);
+      expect(
+        editor.shadowRoot!.querySelector(`.profile-avatar img[src="${picture}"]`),
+      ).not.toBeNull();
+      expect(heldPictures()).toContain(picture);
+
+      const handed = vi.fn();
+      editor.holdPicture = handed;
+      editor.requestUpdate();
+      await editor.updateComplete;
+      expect(handed).toHaveBeenCalledWith(picture, 'person.anna');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('is handed the card’s holder by getConfigElement', async () => {
+    if (!customElements.get('calendar-card-pro-dev-editor')) {
+      customElements.define('calendar-card-pro-dev-editor', class extends HTMLElement {});
+    }
+    const Card = customElements.get('calendar-card-pro-dev') as unknown as {
+      getConfigElement(): Promise<HTMLElement & { holdPicture?: unknown }>;
+    };
+    const element = await Card.getConfigElement();
+    expect(element.holdPicture).toBe(holdPicture);
   });
 });

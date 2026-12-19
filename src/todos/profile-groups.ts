@@ -124,7 +124,7 @@ export function groupOf(groups: ProfileGroups, listId: string): GroupProfile | u
 export function avatarOf(session: Session, profile: GroupProfile, cls = 'todo-avatar'): unknown {
   if (profile.avatar === undefined) return session.kit.lit.nothing;
   return renderAvatar(
-    { html: session.kit.lit.html, picture: session.kit.picture },
+    { html: session.kit.lit.html, picture: session.kit.picture, hold: session.kit.holdPicture },
     profile.avatar,
     { className: cls },
   );

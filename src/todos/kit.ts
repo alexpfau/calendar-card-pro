@@ -32,7 +32,7 @@ import type {
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { renderChoice } from '../rendering/choice-menu';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
-import type { renderPicture } from '../rendering/picture';
+import type { holdPicture, renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
@@ -40,7 +40,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 71;
+export const KIT_VERSION = 72;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -147,6 +147,11 @@ export interface TodoKit {
    * a person's face (backlog item 817).
    */
   readonly picture: typeof renderPicture;
+  /**
+   * The card's one holder of avatar pictures (`rendering/picture.ts` › `holdPicture`), so a
+   * picture the to-dos draw is held once for the page, beside the card's own (backlog item 850).
+   */
+  readonly holdPicture: typeof holdPicture;
   /**
    * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
    * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do
