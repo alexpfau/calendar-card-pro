@@ -274,11 +274,15 @@ export function faces(
       const face = faceOf(session, token);
       // The profile's own avatar, the one its chip and its events draw, as the face itself.
       return face.avatar
-        ? renderAvatar({ html, picture: session.kit.picture }, face.avatar, {
-            className: 'todo-face',
-            // After a lane's title, a row avatar's 1em: one letter, as the row's own draws.
-            small: at === 'after',
-          })
+        ? renderAvatar(
+            { html, picture: session.kit.picture, hold: session.kit.holdPicture },
+            face.avatar,
+            {
+              className: 'todo-face',
+              // After a lane's title, a row avatar's 1em: one letter, as the row's own draws.
+              small: at === 'after',
+            },
+          )
         : html`<span class="todo-face todo-face-initial"
             ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
           >`;
@@ -385,7 +389,7 @@ export function slotAvatar(
   const avatars = slotWho(session, tokens, listId, drawable).map((each) =>
     each === OWNER
       ? unassigned
-      : renderAvatar({ html, picture: session.kit.picture }, each, {
+      : renderAvatar({ html, picture: session.kit.picture, hold: session.kit.holdPicture }, each, {
           small: small || isSmallRowAvatar(listAvatarSize(session, listId)),
           className: 'row-avatar',
         }),
@@ -398,7 +402,7 @@ export function slotAvatar(
   const rest =
     more > 0
       ? renderAvatar(
-          { html, picture: session.kit.picture },
+          { html, picture: session.kit.picture, hold: session.kit.holdPicture },
           { shape: { kind: 'initials', letters: `+${more}` }, name: `+${more}` },
           { className: 'row-avatar todo-slot-more' },
         )

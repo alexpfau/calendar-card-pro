@@ -60,6 +60,7 @@ import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
 import { drawAvatar, profileAvatar } from './rendering/avatar';
+import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -78,6 +79,7 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
@@ -127,6 +129,7 @@ import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
+import * as PersonPictures from './utils/person-pictures';
 import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
@@ -735,7 +738,13 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    return document.createElement('calendar-card-pro-dev-editor');
+    const element = document.createElement('calendar-card-pro-dev-editor') as HTMLElement & {
+      holdPicture?: typeof holdPicture;
+    };
+    // The card's one picture holder, so the editor's avatars are held with the card's
+    // (`rendering/picture.ts` › `holdPicture`); an editor of another release ignores it.
+    element.holdPicture = holdPicture;
+    return element;
   }
 
   static getStubConfig = Config.getStubConfig;
@@ -9106,12 +9115,34 @@ class CalendarCardPro extends LitElement {
   }
 
   /** Resolve language before rendering so the current update uses the new strings. */
+  /**
+   * Lets go of the avatar pictures Home Assistant no longer gives the people this card's profiles
+   * name: a new picture, at a new address, or none (`rendering/picture.ts` › `settlePictures`,
+   * backlog item 850). It reads only those people, whose pictures the card draws anyway, and only
+   * those whose state Home Assistant holds: a card handed none yet knows nothing of their pictures.
+   */
+  private _settlePictures(): void {
+    const named: string[] = [];
+    for (const profile of this.config?._profiles?.profiles ?? []) {
+      const person = avatarPerson(profile);
+      if (person !== undefined) named.push(person);
+    }
+    // A card whose profiles name nobody reads nothing of Home Assistant here.
+    if (named.length === 0) return;
+    const states = this.hass?.states;
+    if (!states) return;
+    const people = named.filter((person) => states[person] !== undefined);
+    if (people.length === 0) return;
+    settlePictures(people, (person) => PersonPictures.personPicture(person, this.hass));
+  }
+
   protected willUpdate(changedProps: PropertyValues): void {
     if (this._futureConfig) {
       this._adoptLanguage();
       return;
     }
     this._readSourcelessChoices();
+    if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
@@ -15747,6 +15778,8 @@ class CalendarCardPro extends LitElement {
       // Who each result is for, as its row draws them in the view on screen (A43).
       peopleOf: (event) =>
         Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
+      // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
+      faces: this._todoRoster(),
       nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
@@ -16062,10 +16095,14 @@ class CalendarCardPro extends LitElement {
   /**
    * Keeps an open search panel true to the to-dos, after every update: it reads its results again
    * where what it finds of them changed, as after a write, a push or a list renamed in Home
-   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673).
+   * Assistant (`SearchSession.todosChanged`). Both bodies find the same (backlog item 673). The
+   * same for its events' faces, where a profile's name, color or picture changed
+   * (`SearchSession.facesChanged`, backlog item 850).
    */
   private _syncSearchBody(): void {
-    if (this._search?.isOpen) this._search.todosChanged();
+    if (!this._search?.isOpen) return;
+    this._search.todosChanged();
+    this._search.facesChanged();
   }
 
   /** Ends a ring wherever it stands: at its end, at another pick, and on disconnect. */

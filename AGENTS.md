@@ -155,8 +155,12 @@ shared modules, and exported symbols resist mangling and inlining, so collapsing
 into one self-contained file saved 1.1 KB gzip on the file everyone loads. And the
 duplicated module state is inert — the card never reads a string the editor registered,
 the editor resolves its own; `CURRENT_LOG_LEVEL` is a build-time constant and identical in
-both; and the once-per-session banner flag is only ever touched card-side. Check that
-this still holds before moving anything shared and mutable across the boundary.
+both; and the once-per-session banner flag is only ever touched card-side. One piece of
+mutable state is shared on purpose: the avatar picture holder (`rendering/picture.ts` ›
+`holdPicture`, backlog item 850) is the card's, and `getConfigElement` hands it to the editor
+element it makes, as the kit hands it to `todos.js`. The editor's own copy stays as the fallback
+for an editor no card handed one, so a stale pairing holds a picture twice rather than not at all.
+Check that this still holds before moving anything shared and mutable across the boundary.
 
 🚨 **Quote the compression level with any gzip figure, or the number is not comparable.**
 Two sessions reported the eager chunk at 56,792 and 56,932 bytes gzip and both were right —
