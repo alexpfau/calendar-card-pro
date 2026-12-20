@@ -143,6 +143,8 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(Paging.pagesByWeek('monday', 5)).toBe(false);
     expect(Paging.pagesByWeek('2026-06-15', 5)).toBe(false);
     expect(Paging.pagesByWeek(undefined, 5)).toBe(false);
+    // A malformed expression opens on today, so it pages as any other card does.
+    expect(Paging.pagesByWeek('start_of_week+typo', 5)).toBe(false);
   });
 
   it('moves a week at a time where every day is drawn', () => {
@@ -236,6 +238,38 @@ describe('a layout that pages through weeks (#1473)', () => {
     // …and a Sunday to the first page of the window after it under a Sunday start.
     expect(pick(day(2026, 7, 12), 5, 0)).toBe('2026-07-13');
     expect(pick(day(2026, 7, 12), 2, 0)).toBe('2026-07-13');
+  });
+
+  it('walks a window that crosses the first weekday without skipping or repeating a day', () => {
+    // `start_of_week+3` under a Monday start, five days: Thursday to Monday.
+    const thursday = { start: day(2026, 6, 18), days: 5 };
+    const forward = walk(thursday.start, thursday, 2, 1, 4);
+    expect(forward).toEqual(['2026-06-20', '2026-06-22', '2026-06-25', '2026-06-27']);
+    expect(lengths(forward, thursday, 2)).toEqual([2, 1, 2, 2]);
+    expect(walk(Paging.pageStart('2026-06-25'), thursday, 2, -1, 4)).toEqual([
+      '2026-06-22',
+      '2026-06-20',
+      '2026-06-18',
+      '2026-06-15',
+    ]);
+    expect(walk(thursday.start, thursday, 5, 1, 1)).toEqual(['2026-06-25']);
+    const pick = (date: Date, columns: number): string =>
+      key(Paging.weekPageStart(date, thursday, columns, MONDAY));
+    expect(pick(day(2026, 6, 22), 2)).toBe('2026-06-22');
+    expect(pick(day(2026, 6, 22), 5)).toBe('2026-06-18');
+    // Between windows, a day goes to the window in its own week.
+    expect(pick(day(2026, 6, 23), 2)).toBe('2026-06-22');
+    expect(pick(day(2026, 6, 24), 5)).toBe('2026-06-18');
+
+    // `start_of_week+5` under a Monday start: Saturday to Wednesday.
+    const saturday = { start: day(2026, 6, 20), days: 5 };
+    expect(walk(saturday.start, saturday, 2, 1, 3)).toEqual([
+      '2026-06-22',
+      '2026-06-24',
+      '2026-06-27',
+    ]);
+    expect(key(Paging.weekPageStart(day(2026, 6, 22), saturday, 2, MONDAY))).toBe('2026-06-22');
+    expect(key(Paging.weekPageStart(day(2026, 6, 26), saturday, 2, MONDAY))).toBe('2026-06-24');
   });
 
   it('walks windows that start on another first weekday', () => {

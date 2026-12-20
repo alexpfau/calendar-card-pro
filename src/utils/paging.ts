@@ -14,7 +14,7 @@
  */
 
 import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
-import { isWeekRelative } from './start-date';
+import { isWeekRelative, parseStartDateExpression } from './start-date';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 
 //-----------------------------------------------------------------------------
@@ -143,21 +143,29 @@ export function pageContaining(date: Date, home: PageRange, days: number): Date 
  * Whether a layout pages through weeks: one whose window starts on a week-relative day
  * (`start_of_week`, `start_of_week+1`, …) and shows fewer than seven days. Its pages stay inside
  * that window, so a Monday-to-Friday card is followed by the next Monday-to-Friday rather than
- * by Saturday (`weekPageStep`).
+ * by Saturday (`weekPageStep`). A malformed expression, which opens on today instead, does not.
  *
  * @param startDate - The configured `start_date`
  * @param daysToShow - Days the layout shows
+ * @param now - The moment the start date is resolved against
  * @returns True when the pages walk the week's window
  */
-export function pagesByWeek(startDate: unknown, daysToShow: number): boolean {
-  return pageSpan(daysToShow, 0) < 7 && typeof startDate === 'string' && isWeekRelative(startDate);
+export function pagesByWeek(startDate: unknown, daysToShow: number, now = new Date()): boolean {
+  return (
+    typeof startDate === 'string' &&
+    isWeekRelative(startDate) &&
+    pageSpan(daysToShow, 0) < 7 &&
+    parseStartDateExpression(startDate, 1, now).kind === 'ok'
+  );
 }
 
 /**
- * Where a day falls among the weekly windows: the first day of the window in the day's own
- * week, which starts on `firstDayOfWeek`, and how many days past that first day the day is.
- * Negative for a day of the week before its window starts, the window's length or more for one
- * after it ends.
+ * Where a day falls among the weekly windows: the first day of the window that holds it, and
+ * how many days past that first day the day is. The windows recur every seven days from any one
+ * of them, so a window may cross the first weekday, as `start_of_week+5` does. A day between two
+ * windows goes to the one in its own week, which starts on `firstDayOfWeek`: to the next window,
+ * a negative offset, where the previous one ended before that week began, and otherwise to the
+ * previous one, an offset of the window's length or more.
  */
 function weekPlace(
   date: Date,
@@ -165,10 +173,15 @@ function weekPlace(
   firstDayOfWeek: number,
 ): { first: Date; offset: number } {
   const day = startOfDay(date);
-  const weekday = ((firstDayOfWeek % 7) + 7) % 7;
-  const weekStart = addDays(day, -((day.getDay() - weekday + 7) % 7));
-  const into = (startOfDay(window.start).getDay() - weekday + 7) % 7;
-  const first = addDays(weekStart, into);
+  const into = ((getCalendarDayDiff(startOfDay(window.start), day) % 7) + 7) % 7;
+  let first = addDays(day, -into);
+  if (into >= window.days) {
+    const weekday = ((firstDayOfWeek % 7) + 7) % 7;
+    const weekStart = addDays(day, -((day.getDay() - weekday + 7) % 7));
+    if (getCalendarDayDiff(addDays(first, window.days - 1), weekStart) > 0) {
+      first = addDays(first, 7);
+    }
+  }
   return { first, offset: getCalendarDayDiff(first, day) };
 }
 

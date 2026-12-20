@@ -5842,9 +5842,11 @@ class CalendarCardPro extends LitElement {
    * Month, which pages by its own months or weeks.
    */
   private get _pagesByWeek(): boolean {
-    return (
-      this.effectiveView !== 'month' && Paging.pagesByWeek(this.config.start_date, this._viewDays)
-    );
+    // The start date first: it reads nothing of Home Assistant, so a card without a week-relative
+    // start reads what it always did.
+    const startDate = this.config.start_date;
+    if (typeof startDate !== 'string' || !StartDate.isWeekRelative(startDate)) return false;
+    return this.effectiveView !== 'month' && Paging.pagesByWeek(startDate, this._viewDays);
   }
 
   /**
@@ -9063,15 +9065,24 @@ class CalendarCardPro extends LitElement {
    * @returns True when home now starts on another day of the week
    */
   private _homeWeekMoved(changedProps: PropertyValues): boolean {
-    const previous = changedProps.get('hass') as Types.Hass | undefined;
     const startDate = this.config?.start_date;
-    if (!previous || !this.hass || this._pageRequested !== null) return false;
+    if (this._pageRequested !== null) return false;
     // A month's weeks start on the first weekday whatever `start_date` is.
     const weekMovesHome =
       ViewConfig.reachesMonth(this.config) ||
       (typeof startDate === 'string' && StartDate.isWeekRelative(startDate));
-    if (!weekMovesHome) return false;
+    return weekMovesHome && this._firstWeekdayMoved(changedProps);
+  }
 
+  /**
+   * Whether this update's `hass` resolves the first day of the week to another weekday.
+   *
+   * @param changedProps - Properties changed in this update
+   * @returns True when the week now starts on another day
+   */
+  private _firstWeekdayMoved(changedProps: PropertyValues): boolean {
+    const previous = changedProps.get('hass') as Types.Hass | undefined;
+    if (!previous || !this.hass) return false;
     const setting = this.config.first_day_of_week;
     return (
       FormatUtils.getFirstDayOfWeek(setting, previous.locale) !==
@@ -9209,10 +9220,16 @@ class CalendarCardPro extends LitElement {
     this.requestUpdate();
   }
 
-  /** Keeps a switch's carried day, or recognizes a page that now matches the resized home. */
+  /**
+   * Keeps a switch's carried day, or recognizes a page that now matches the resized home. A page
+   * of the weekly windows is cut again around the day it holds (`_pagesByWeek`), so its pages
+   * stay those the arrows walk at the new width.
+   */
   private _refitPage(): void {
     if (this._pageRequested === null) {
       if (this._carriedDay !== null) this._openOnDate(Paging.pageStart(this._carriedDay));
+    } else if (this._pagesByWeek) {
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
     } else if (
       this.effectiveView !== 'month' &&
       this._pageRequested === Paging.pageKey(this._homeRange().start)
@@ -9593,6 +9610,13 @@ class CalendarCardPro extends LitElement {
       this.updateEvents('navigate');
     } else if (!this._appearLoadPending && this._homeWeekMoved(changedProps)) {
       this.updateEvents('cache');
+    } else if (
+      this._pageRequested !== null &&
+      this._pagesByWeek &&
+      this._firstWeekdayMoved(changedProps)
+    ) {
+      // The weekly windows moved with the first weekday: the page is cut again around its day.
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
     }
 
     // The entity and the forecasts every view the card can show needs, together: a layout
@@ -14085,7 +14109,8 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
-    if (this._wantsNavigation && count > 0 && count < this._viewDays) {
+    // A page of the weekly windows can be shorter than the days loaded for it (`_pagesByWeek`).
+    if (this._wantsNavigation && count > 0 && (count < this._viewDays || this._pagesByWeek)) {
       const range = this._pageRange(page);
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
@@ -17875,7 +17900,8 @@ class CalendarCardPro extends LitElement {
    * else its 1st); on any other view its page's first day, in time order whichever way a list
    * reads, so List, Columns and Grid switch among themselves on the same days. At home it is the
    * day selected, or the day a switch carried there (`_carriedDay`), and otherwise null, where the
-   * next view opens on its own home.
+   * next view opens on its own home. A page of the weekly windows that a switch or a change of
+   * width opened around a day keeps that day too, so a round trip comes back to it.
    *
    * @param now - The current moment
    * @returns The day, at local midnight, or null
@@ -17893,8 +17919,8 @@ class CalendarCardPro extends LitElement {
       if (selected !== null) return selected;
       return page === null ? null : this._monthOwnDay(page, now);
     }
-    if (page !== null) return Paging.pageStart(page);
-    return this._carriedDay === null ? null : Paging.pageStart(this._carriedDay);
+    if (this._carriedDay !== null) return Paging.pageStart(this._carriedDay);
+    return page === null ? null : Paging.pageStart(page);
   }
 
   /**
@@ -17925,7 +17951,8 @@ class CalendarCardPro extends LitElement {
       // After the page, which lets go of a selection made on another.
       this._monthSelection = { page: this._pageRequested, day: key };
       this._monthFocusDay = key;
-    } else if (this._pageRequested === null) {
+    } else if (this._pageRequested !== key) {
+      // Home, or a page of the weekly windows that holds the day without starting on it.
       this._carriedDay = key;
     }
   }

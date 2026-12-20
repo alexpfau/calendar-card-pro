@@ -79,9 +79,11 @@ the configuration.
   (`pageSpan`), except where a week-relative `start_date` shows fewer than seven days
   (`pagesByWeek`): those walk each week's window by the days drawn, cutting its last page short,
   and leap the days between (`weekPageStep`), and home, the picker and a layout switch open the
-  window's page holding their day (`homeWeekPage`, `weekPageStart`). The heading answers at
+  window's page holding their day (`homeWeekPage`, `weekPageStart`), as a change of width or of
+  first weekday cuts the page again (`_refitPage`, `_firstWeekdayMoved`). The heading answers at
   once; the days stay those of `_pageShown`, dimmed, until the new page's events land, and the
-  request generation discards the responses of pages passed by. Storage is under [What the Browser Stores](/architecture-data#what-the-browser-stores).
+  request generation discards the responses of pages passed by. Storage is under
+  [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the

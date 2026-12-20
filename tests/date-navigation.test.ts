@@ -1292,20 +1292,25 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(await step(card, 'previous')).toEqual([19]);
   }, 30_000);
 
-  it('keeps a page inside its window when the width changes on it', async () => {
+  it('cuts a page again around its day when the width changes on it', async () => {
     const card = await mount(WORK_WEEK_GRID);
     await measure(card, GRID_WIDTH[2]);
     expect(await step(card, 'next')).toEqual([19]);
 
-    // Wider: the page still starts on Friday, and Saturday still does not appear.
+    // Wider: three days at a time, the page holding Friday is Thursday and Friday.
     await measure(card, GRID_WIDTH[3]);
     expect(card._columnCount).toBe(3);
+    expect(drawnDays(card)).toEqual([18, 19]);
+    // Narrower again, the page comes back to Friday.
+    await measure(card, GRID_WIDTH[2]);
     expect(drawnDays(card)).toEqual([19]);
-    expect(await step(card, 'previous')).toEqual([16, 17, 18]);
+
+    await measure(card, GRID_WIDTH[3]);
+    expect(await step(card, 'previous')).toEqual([15, 16, 17]);
+    expect(await step(card, 'next')).toEqual([18, 19]);
     expect(await step(card, 'previous')).toEqual([15, 16, 17]);
     expect(await step(card, 'previous')).toEqual([11, 12]);
 
-    // Narrower again: the page keeps its first day, and moves by the days now drawn.
     await measure(card, GRID_WIDTH[1]);
     expect(card._columnCount).toBe(1);
     expect(drawnDays(card)).toEqual([11]);
@@ -1313,24 +1318,73 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(await step(card, 'next')).toEqual([15]);
   }, 30_000);
 
-  it("opens a layout switch's day on its window's page that holds it", async () => {
+  it('draws the whole window, never the weekend, once a narrow page grows to every day', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    expect(await step(card, 'next')).toEqual([19]);
+    expect(await step(card, 'next')).toEqual([22, 23]);
+    expect(await step(card, 'next')).toEqual([24, 25]);
+
+    await measure(card, GRID_WIDTH[5]);
+    expect(card._columnCount).toBe(5);
+    expect(drawnDays(card)).toEqual([22, 23, 24, 25, 26]);
+    expect(range(card)).toBe(`Jun 22${TO}26`);
+    expect(await step(card, 'previous')).toEqual([15, 16, 17, 18, 19]);
+  }, 30_000);
+
+  it('cuts a page again when the first weekday changes under it', async () => {
+    const locale = (first_weekday: string) => ({ locale: { language: 'en', first_weekday } });
+    const card = await mount(
+      { ...WORK_WEEK_GRID, first_day_of_week: 'system' },
+      { hass: locale('monday') },
+    );
+    await measure(card, GRID_WIDTH[2]);
+    expect(await step(card, 'next')).toEqual([19]);
+    expect(await step(card, 'next')).toEqual([22, 23]);
+
+    // Sunday to Thursday now: Monday the 22nd is on the page from Sunday the 21st.
+    card.hass = hass(undefined, locale('sunday'));
+    await settle(card);
+    await settle(card);
+    expect(drawnDays(card)).toEqual([21, 22]);
+    expect(await step(card, 'next')).toEqual([23, 24]);
+    expect(await step(card, 'next')).toEqual([25]);
+    expect(await step(card, 'next')).toEqual([28, 29]);
+  }, 30_000);
+
+  it("opens a layout switch's day on its window's page that holds it, and comes back to it", async () => {
     const card = await mount({
       ...WORK_WEEK_GRID,
       days_to_show: 5,
       toolbar: { ...BASE.toolbar, view_switcher: true },
     });
+    const choose = async (view: string): Promise<void> => {
+      root(card)
+        .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
+        .click();
+      await settle(card);
+      expect(card.effectiveView).toBe(view);
+    };
     await measure(card, GRID_WIDTH[2]);
     expect(await step(card, 'next')).toEqual([19]);
 
-    // Friday, carried into a List that shows the whole window, opens the window.
-    root(card)
-      .querySelector<HTMLButtonElement>('.view-switcher-segment[data-view="list"]')!
-      .click();
-    await settle(card);
-    expect(card.effectiveView).toBe('list');
+    // Friday, carried into a List that shows the whole window, opens the window, and back.
+    await choose('list');
     expect(range(card)).toBe(`Jun 15${TO}19`);
-    await press(card, 'next');
+    await choose('grid');
+    expect(drawnDays(card)).toEqual([19]);
+
+    // The same away from home.
+    await pick(card, '2026-06-26');
+    expect(drawnDays(card)).toEqual([26]);
+    await choose('list');
     expect(range(card)).toBe(`Jun 22${TO}26`);
+    await choose('grid');
+    expect(drawnDays(card)).toEqual([26]);
+
+    await choose('list');
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 29${TO}Jul 3`);
   }, 30_000);
 
   it('moves a week at a time where a crammed grid holds every day', async () => {
