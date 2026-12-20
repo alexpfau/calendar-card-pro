@@ -401,6 +401,55 @@ describe('a card that starts on the day the page URL names', () => {
     },
   );
 
+  it.each([
+    ['a refresh', 'refresh'],
+    ['the load of a card put back on the page', 'reconnect'],
+  ])(
+    'holds only its own events where the URL names the same day while %s is under way',
+    async (_name, how) => {
+      const card = await mount('/family/day');
+      let release: () => void = () => {};
+      callApi.mockImplementationOnce(
+        (_method: string, path: string) =>
+          new Promise((resolve) => {
+            release = () => {
+              const query = new URLSearchParams(path.split('?')[1]);
+              resolve(eventsBetween(new Date(query.get('start')!), new Date(query.get('end')!)));
+            };
+          }),
+      );
+      const before = callApi.mock.calls.length;
+      if (how === 'refresh') {
+        // The refresh, every 30 minutes, starts and waits for its answer.
+        await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+      } else {
+        // Put back a minute later, it draws what is cached and asks again.
+        await vi.advanceTimersByTimeAsync(60 * 1000);
+        card.remove();
+        document.body.appendChild(card);
+        await settle(card);
+      }
+      expect(callApi.mock.calls.length).toBe(before + 1);
+      await navigate(card, '/family/day?date=2026-06-17');
+      release();
+      await settle(card);
+      expect(drawnDays(card)).toEqual(['2026-06-17']);
+      // What it holds is loaded for the query it shows, whichever answer came last.
+      const held = card as unknown as { _eventsInstanceId: string; _instanceId: string };
+      expect(held._eventsInstanceId).toBe(held._instanceId);
+    },
+  );
+
+  it('loads the new day where the URL names it just after midnight, before the card moved on', async () => {
+    const card = await mount('/family/day');
+    expect(drawnDays(card)).toEqual(['2026-06-17']);
+    // Past midnight, before the card's own midnight timer has run.
+    vi.setSystemTime(new Date(2026, 5, 18, 0, 0, 1));
+    await navigate(card, '/family/day?date=2026-06-18');
+    expect(lastStart()).toBe('2026-06-18');
+    expect(drawnDays(card)).toEqual(['2026-06-18']);
+  });
+
   it('acts on nothing for a URL on another dashboard, which may load while it stays on the page', async () => {
     const card = await mount('/family/day?date=2026-06-22');
     const before = callApi.mock.calls.length;
