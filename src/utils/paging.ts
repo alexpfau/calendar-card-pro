@@ -9,10 +9,12 @@
  * A page is a start day and a length. Home is the page the card opens with: its configured
  * window, or, while column or grid view drops columns to fit the card, the slice of that
  * window the card draws, which starts at today when it can. The arrows move by exactly the
- * days on screen, so pages join up with no gap and no overlap.
+ * days on screen, so pages join up with no gap and no overlap, except on a layout that pages
+ * through weeks (`pagesByWeek`), whose pages walk each week's window and leap the days between.
  */
 
 import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
+import { isWeekRelative, parseStartDateExpression } from './start-date';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 
 //-----------------------------------------------------------------------------
@@ -135,6 +137,193 @@ export function pageContaining(date: Date, home: PageRange, days: number): Date 
   const span = Math.max(1, days);
   const offset = getCalendarDayDiff(home.start, startOfDay(date));
   return addDays(home.start, Math.floor(offset / span) * span);
+}
+
+/**
+ * Whether a layout pages through weeks: one whose window starts on a week-relative day
+ * (`start_of_week`, `start_of_week+1`, …) and shows fewer than seven days. Its pages stay inside
+ * that window, so a Monday-to-Friday card is followed by the next Monday-to-Friday rather than
+ * by Saturday (`weekPageStep`). A malformed expression, or one past the dates a `Date` holds,
+ * opens on today instead, and does not.
+ *
+ * @param startDate - The configured `start_date`
+ * @param daysToShow - Days the layout shows
+ * @param firstDayOfWeek - The week's first day, 0 for Sunday, as the start date resolves with it
+ * @param now - The moment the start date is resolved against
+ * @returns True when the pages walk the week's window
+ */
+export function pagesByWeek(
+  startDate: unknown,
+  daysToShow: number,
+  firstDayOfWeek: number,
+  now = new Date(),
+): boolean {
+  return (
+    typeof startDate === 'string' &&
+    isWeekRelative(startDate) &&
+    pageSpan(daysToShow, 0) < 7 &&
+    resolves(parseStartDateExpression(startDate, firstDayOfWeek, now))
+  );
+}
+
+/** Whether a parsed start date is a real day, which an offset too far for a `Date` is not. */
+function resolves(parsed: ReturnType<typeof parseStartDateExpression>): boolean {
+  return parsed.kind === 'ok' && !isNaN(parsed.date.getTime());
+}
+
+/**
+ * Whether a day is one of a weekly window's, in whichever week it falls.
+ *
+ * @param date - Any moment on the day
+ * @param window - Any one of the weekly windows
+ * @returns True when the day is inside a window rather than between two
+ */
+export function inWeekWindow(date: Date, window: PageRange): boolean {
+  const into = ((getCalendarDayDiff(startOfDay(window.start), startOfDay(date)) % 7) + 7) % 7;
+  return into < window.days;
+}
+
+/**
+ * Where a day falls among the weekly windows: the first day of the window that holds it, and
+ * how many days past that first day the day is. The windows recur every seven days from any one
+ * of them, so a window may cross the first weekday, as `start_of_week+5` does. A day between two
+ * windows goes to the one in its own week, which starts on `firstDayOfWeek`: to the next window,
+ * a negative offset, where the previous one ended before that week began, and otherwise to the
+ * previous one, an offset of the window's length or more.
+ */
+function weekPlace(
+  date: Date,
+  window: PageRange,
+  firstDayOfWeek: number,
+): { first: Date; offset: number } {
+  const day = startOfDay(date);
+  const into = ((getCalendarDayDiff(startOfDay(window.start), day) % 7) + 7) % 7;
+  let first = addDays(day, -into);
+  if (into >= window.days) {
+    const weekday = ((firstDayOfWeek % 7) + 7) % 7;
+    const weekStart = addDays(day, -((day.getDay() - weekday + 7) % 7));
+    if (getCalendarDayDiff(addDays(first, window.days - 1), weekStart) > 0) {
+      first = addDays(first, 7);
+    }
+  }
+  return { first, offset: getCalendarDayDiff(first, day) };
+}
+
+/**
+ * The page of a window walked by `span` days from its first day that holds a day `offset` days
+ * past that first day: the first page for a day before the window, the last for one after it.
+ */
+function windowPage(offset: number, days: number, span: number): number {
+  if (offset < 0) return 0;
+  const page = Math.min(offset, days - 1);
+  return Math.floor(page / span) * span;
+}
+
+/** Days per page of a weekly window: the days drawn, never more than the window holds. */
+function weekSpan(window: PageRange, columns: number): number {
+  return Math.max(1, Math.min(Math.floor(columns) || 1, window.days));
+}
+
+/**
+ * The page a layout that pages through weeks opens with: the page of its configured window
+ * that holds today, the window walked from its first day by the days drawn, or the window's
+ * first or last page when today falls before or after it. With every day drawn, the window.
+ *
+ * @param window - The configured window: its first day and the days the layout shows
+ * @param columns - Days drawn on a page, the window's days when every one is drawn
+ * @param now - The current moment
+ * @returns Home
+ */
+export function homeWeekPage(window: PageRange, columns: number, now: Date): PageRange {
+  const span = weekSpan(window, columns);
+  const first = startOfDay(window.start);
+  const start = addDays(
+    first,
+    windowPage(getCalendarDayDiff(first, startOfDay(now)), window.days, span),
+  );
+  return { start, days: Math.min(span, window.days - getCalendarDayDiff(first, start)) };
+}
+
+/**
+ * The page of the weekly windows that holds a day: in the window of the day's own week, walked
+ * from its first day by the days drawn, so a Monday-to-Friday window two days at a time has the
+ * pages Monday, Wednesday and Friday. A day the window leaves out falls to that window's first
+ * page when it comes before the window, and to its last when it comes after.
+ *
+ * @param date - Any moment on the day wanted
+ * @param window - Any one of the weekly windows: its first day and the days the layout shows
+ * @param columns - Days drawn on a page
+ * @param firstDayOfWeek - The week's first day, 0 for Sunday
+ * @returns First day of the page holding `date`
+ */
+export function weekPageStart(
+  date: Date,
+  window: PageRange,
+  columns: number,
+  firstDayOfWeek: number,
+): Date {
+  const { first, offset } = weekPlace(date, window, firstDayOfWeek);
+  return addDays(first, windowPage(offset, window.days, weekSpan(window, columns)));
+}
+
+/**
+ * How many days a page of the weekly windows covers: the days drawn, or fewer on the page the
+ * window's end cuts short, so a day past the window never appears. A page that does not start
+ * inside a window, which a change of first weekday can leave behind, covers the days drawn.
+ *
+ * @param start - First day of the page
+ * @param window - Any one of the weekly windows
+ * @param columns - Days drawn on a page
+ * @param firstDayOfWeek - The week's first day, 0 for Sunday
+ * @returns Days the page covers, at least one
+ */
+export function weekPageDays(
+  start: Date,
+  window: PageRange,
+  columns: number,
+  firstDayOfWeek: number,
+): number {
+  const span = weekSpan(window, columns);
+  const { offset } = weekPlace(start, window, firstDayOfWeek);
+  return offset >= 0 && offset < window.days ? Math.min(span, window.days - offset) : span;
+}
+
+/**
+ * The page before or after one, walking the weekly windows by the days drawn. Forward moves
+ * past the page's last day, or from the page that reaches the window's end to the next
+ * window's first day; back moves by the days drawn, never before the window's first day, or
+ * from the window's first page to the previous window's last. Nothing inside a window is
+ * skipped and the days between windows never appear; with every day drawn each window is one
+ * page, so the arrows move a week at a time.
+ *
+ * A page that does not start on the walk, as a change of width leaves one, moves by the days
+ * drawn from where it is, and stays inside its window.
+ *
+ * @param start - First day of the current page
+ * @param window - Any one of the weekly windows
+ * @param columns - Days drawn on a page
+ * @param firstDayOfWeek - The week's first day, 0 for Sunday
+ * @param direction - `-1` for the previous page, `1` for the next
+ * @returns First day of the page reached
+ */
+export function weekPageStep(
+  start: Date,
+  window: PageRange,
+  columns: number,
+  firstDayOfWeek: number,
+  direction: -1 | 1,
+): Date {
+  const span = weekSpan(window, columns);
+  const last = windowPage(window.days - 1, window.days, span);
+  const { first, offset } = weekPlace(start, window, firstDayOfWeek);
+  if (direction > 0) {
+    if (offset < 0) return first;
+    const next = offset + span;
+    return next < window.days ? addDays(first, next) : addDays(first, 7);
+  }
+  if (offset <= 0) return addDays(first, last - 7);
+  if (offset >= window.days) return addDays(first, last);
+  return addDays(first, Math.max(offset - span, 0));
 }
 
 /**
