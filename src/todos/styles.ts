@@ -2944,19 +2944,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         /* Where the (i) stands on its title's line beside the faces (DESIGN A47, and the faces'
            own rule below), it is a grid item rather than laid over the row, as a box laid over it
            shares no baseline: in a column of its own after the faces, which its margin keeps at
-           no width, so the row still keeps no room for it and it covers the row's last 36px as
-           before. */
+           no width, so the row still keeps no room for it. Its target is placed from the row, at
+           its end, as before. */
         @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
           .todo-view-surface .todo-row > .todo-info {
-            position: relative;
-            inset: auto;
-            margin-block: -22px;
+            position: static;
+            margin-block: calc(-12px - 0.5ex) calc(12px + 0.5ex);
             margin-inline-start: -36px;
           }
 
           @supports (height: 1cap) {
             .todo-view-surface .todo-row > .todo-info {
-              inset-block-start: calc(0.5ex - 0.5cap);
+              margin-block: calc(-12px - 0.5cap) calc(12px + 0.5cap);
             }
           }
         }
@@ -3009,6 +3008,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
         .todo-view-surface .todo-row[data-info-held] > .todo-info {
           pointer-events: none;
+        }
+
+        /* Where the (i) stands on its title's line, its target takes these states in its place:
+           the button's own line can reach above the row (Rings Beside Words, the faces' rule
+           below). */
+        @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
+          .todo-view-surface .todo-row:hover > .todo-info,
+          .todo-view-surface .todo-row:focus-within > .todo-info,
+          .todo-view-surface .todo-row > .todo-info::after,
+          .todo-view-surface .todo-row[data-info-held] > .todo-info::after {
+            pointer-events: none;
+          }
+
+          .todo-view-surface .todo-row:hover:not([data-info-held]) > .todo-info::after,
+          .todo-view-surface .todo-row:focus-within:not([data-info-held]) > .todo-info::after {
+            pointer-events: auto;
+          }
         }
 
         .todo-view-surface .todo-row:hover > .todo-faces-hold > .todo-faces,
@@ -7397,34 +7413,75 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         }
       }
 
-      /* A row's (i) stands on that line too, beside the faces (DESIGN A47), its box as before: a
-         button 44px tall, its circle and icon at its middle. It is set on the row's baseline as a
-         line of its own that holds only the icon, at the middle of its x-height and raised as a
-         face is, so its middle is a face's. Its height is taken back by its margins, so it never
-         makes a row taller or moves its title; on a row whose title stands higher than the
-         middle of its first 44px, it reaches as far above the row's top. A button shares no
-         baseline from a subgrid in WebKit, which is why it is not one, as the faces' box is. */
+      /* A row's (i) stands on that line too, beside the faces (DESIGN A47). It is set on the
+         row's baseline as a line of its own holding its circle and its icon, centered where a face
+         is: half a cap height above the baseline, lifted as a ring is (Rings Beside Words), or
+         half an x-height where the unit is unknown, as a face is. The line takes no height of its
+         own, and the button's margins take back its whole reach above and below the baseline, so
+         it never makes a row taller or moves its title. A button shares no baseline from a
+         subgrid in WebKit, which is why it is not one, as the faces' box is.
+         Its target is a box of its own, placed down from the row's top, as the button is not:
+         the button's 44px as it stood, centered on the row, and above it as far as the row's top,
+         so it holds the circle wherever the title's first line stands, in the button's column and
+         with its rounded ends. The button's own box holds no height and takes no pointer, its
+         line included, so that box is the whole target: one centered on a title that stands high
+         would reach above the row and take the row above's pointer. A press on it is the
+         button's, and so is its hover. */
       @media (hover: hover) {
         .todo-row > .todo-info {
           display: block;
           box-sizing: border-box;
           align-self: baseline;
-          margin-block: -22px;
-          padding-block: 12px;
+          position: static;
+          block-size: 0;
+          pointer-events: none;
+          margin-block: calc(-12px - 0.5ex) calc(12px + 0.5ex);
+          padding-block: 0;
           font: inherit;
           line-height: 0;
           text-align: center;
         }
 
-        .todo-row > .todo-info > .todo-icon {
+        .todo-row > .todo-info > .todo-icon,
+        .todo-row > .todo-info::before {
           display: inline-block;
           vertical-align: middle;
+        }
+
+        /* The circle, drawn over by the icon at its middle; its margins leave the line the icon's
+           width, so text-align centers both. */
+        .todo-row > .todo-info::before {
+          position: static;
+          inline-size: 24px;
+          block-size: 24px;
+          margin-inline: -2px -22px;
+        }
+
+        /* Its inline offsets left to the box's place in the button, it stands in the button's
+           column wherever that falls, as on a row too narrow for its faces and the column both. */
+        .todo-row > .todo-info::after {
+          content: '';
+          display: block;
+          position: absolute;
+          inset-block-start: 0;
+          inline-size: inherit;
+          block-size: max(44px, calc(50% + 22px));
+          border-radius: 18px / 22px;
+          pointer-events: auto;
         }
       }
 
       @supports (height: 1cap) {
         .todo-row > .todo-info {
-          inset-block-start: calc(0.5ex - 0.5cap);
+          margin-block: calc(-12px - 0.5cap) calc(12px + 0.5cap);
+        }
+
+        .todo-row > .todo-info > .todo-icon {
+          vertical-align: calc(0.5cap - 10px);
+        }
+
+        .todo-row > .todo-info::before {
+          vertical-align: calc(0.5cap - 12px);
         }
       }
     }

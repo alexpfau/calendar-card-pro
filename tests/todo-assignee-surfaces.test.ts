@@ -1127,7 +1127,7 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(value('.todo-view-surface .todo-row > .todo-faces-hold', 'align-items')).toBeUndefined();
   });
 
-  it('stands a row’s (i) on that line beside its faces, its box as before (DESIGN A47)', () => {
+  it('stands a row’s (i) on that line beside its faces, its target where it was (DESIGN A47)', () => {
     const SUBGRID = '@supports (grid-template-rows: subgrid) and (not (-moz-appearance: none))';
     const CAP = '@supports (height: 1cap)';
     const A35 = '@supports selector(:dir(ltr)) and selector(:has(*))';
@@ -1141,34 +1141,82 @@ describe('All’s rows under their header (backlog item 846)', () => {
           rules.every((rule, index) => each.at[index] === rule),
       )?.value;
     const own = '.todo-row > .todo-info';
+    const icon = `${own} > .todo-icon`;
+    const circle = `${own}::before`;
+    const target = `${own}::after`;
     const face = '.todo-row > .todo-faces-hold > .todo-faces > .todo-face';
-    // A line on the row's baseline that holds only its icon, at the middle of its x-height and
-    // raised by what raises a face, in the faces' font: its middle is a face's.
+    const height = px(value('.todo-info', 'block-size'));
+    const size = px(value('.todo-icon', 'block-size'));
+    const ring = px(at(circle, 'block-size', SUBGRID, HOVER));
+    expect([height, size, ring]).toEqual([44, 20, 24]);
+    // A line on the row's baseline holding the circle and the icon, in the faces' font, that
+    // takes no height of its own: each centered half an x-height above the baseline where a face
+    // is, or half a cap height, lifted as a ring is.
     expect(at(own, 'align-self', SUBGRID, HOVER)).toBe('baseline');
     expect(at(own, 'display', SUBGRID, HOVER)).toBe('block');
     expect(at(own, 'line-height', SUBGRID, HOVER)).toBe('0');
     expect(at(own, 'font', SUBGRID, HOVER)).toBe('inherit');
-    expect(at(`${own} > .todo-icon`, 'vertical-align', SUBGRID, HOVER)).toBe('middle');
-    expect(at(`${face}`, 'vertical-align', SUBGRID)).toBe('middle');
-    expect(at(own, 'inset-block-start', SUBGRID, CAP)).toBe(
-      at(face, 'inset-block-start', SUBGRID, CAP),
+    expect(at(face, 'vertical-align', SUBGRID)).toBe('middle');
+    expect(at(icon, 'vertical-align', SUBGRID, HOVER)).toBe('middle');
+    expect(at(circle, 'vertical-align', SUBGRID, HOVER)).toBe('middle');
+    expect(at(face, 'inset-block-start', SUBGRID, CAP)).toBe('calc(0.5ex - 0.5cap)');
+    expect(at(icon, 'vertical-align', SUBGRID, CAP)).toBe(`calc(0.5cap - ${size / 2}px)`);
+    expect(at(circle, 'vertical-align', SUBGRID, CAP)).toBe(`calc(0.5cap - ${ring / 2}px)`);
+    // The circle's margins leave the line the icon's width, so both center on one point.
+    expect(at(circle, 'margin-inline', SUBGRID, HOVER)).toBe(
+      `-${(ring - size) / 2}px -${ring - (ring - size) / 2}px`,
     );
-    // Its box keeps its 44px, the icon at its middle, and the margins take all of it back, so the
-    // row's height and its title stay where they were.
-    const height = px(value('.todo-info', 'block-size'));
-    expect(height).toBe(44);
-    const padding = px(at(own, 'padding-block', SUBGRID, HOVER));
-    expect(padding * 2 + px(value('.todo-icon', 'block-size'))).toBe(height);
-    expect(at(own, 'margin-block', SUBGRID, HOVER)).toBe(`-${height / 2}px`);
+    // The button's own box holds no height, the circle's line running out of it, and its margins
+    // bring its edges back to the baseline, so the row's height and its title stay where they
+    // were.
+    expect(at(own, 'padding-block', SUBGRID, HOVER)).toBe('0');
+    expect(at(own, 'block-size', SUBGRID, HOVER)).toBe('0');
+    const reach = (unit: string) =>
+      `calc(-${ring / 2}px - 0.5${unit}) calc(${ring / 2}px + 0.5${unit})`;
+    expect(at(own, 'margin-block', SUBGRID, HOVER)).toBe(reach('ex'));
+    expect(at(own, 'margin-block', SUBGRID, CAP)).toBe(reach('cap'));
+    // Its target is placed down from the row's top, not from the button, so it never reaches above
+    // the row: the button's 44px box as it stood, centered on the row, and up to the row's top,
+    // with the button's rounded ends. Its inline place is the button's own, in its column.
+    expect(at(own, 'position', SUBGRID, HOVER)).toBe('static');
+    expect(at(target, 'position', SUBGRID, HOVER)).toBe('absolute');
+    expect(at(target, 'display', SUBGRID, HOVER)).toBe('block');
+    expect(at(target, 'inset-block-start', SUBGRID, HOVER)).toBe('0');
+    expect(
+      all.some(
+        (each) =>
+          each.selectors.includes(target) &&
+          /^(inset|inset-inline.*|left|right)$/.test(each.property),
+      ),
+    ).toBe(false);
+    expect(at(target, 'block-size', SUBGRID, HOVER)).toBe(
+      `max(${height}px, calc(50% + ${height / 2}px))`,
+    );
+    expect(at(target, 'inline-size', SUBGRID, HOVER)).toBe('inherit');
+    expect(at(target, 'border-radius', SUBGRID, HOVER)).toBe(
+      `${px(column()) / 2}px / ${height / 2}px`,
+    );
+    expect(value('.todo-info', 'border-radius')).toBe('50%');
+    // The button takes no pointer, its line included, so the target is the whole of it; under a
+    // fine pointer the target takes the states the button takes elsewhere: none at rest or held,
+    // and the pointer while its row is hovered or focused.
+    expect(at(own, 'pointer-events', SUBGRID, HOVER)).toBe('none');
+    expect(at(target, 'pointer-events', SUBGRID, HOVER)).toBe('auto');
+    const states = (selector: string) => at(selector, 'pointer-events', A35, FINE, SUBGRID);
+    const row = '.todo-view-surface .todo-row';
+    expect(states(`${row}:hover > .todo-info`)).toBe('none');
+    expect(states(`${row}:focus-within > .todo-info`)).toBe('none');
+    expect(states(`${row} > .todo-info::after`)).toBe('none');
+    expect(states(`${row}[data-info-held] > .todo-info::after`)).toBe('none');
+    expect(states(`${row}:hover:not([data-info-held]) > .todo-info::after`)).toBe('auto');
+    expect(states(`${row}:focus-within:not([data-info-held]) > .todo-info::after`)).toBe('auto');
     // Under a fine pointer it is a grid item at no width rather than laid over the row, which
-    // shares no baseline, and still covers the row's last 36px.
+    // shares no baseline.
     const view = '.todo-view-surface .todo-row > .todo-info';
     expect(at(view, 'position', A35, FINE)).toBe('absolute');
-    expect(at(view, 'position', A35, FINE, SUBGRID)).toBe('relative');
+    expect(at(view, 'position', A35, FINE, SUBGRID)).toBe('static');
     expect(at(view, 'margin-inline-start', A35, FINE, SUBGRID)).toBe(`-${px(column())}px`);
-    expect(at(view, 'margin-block', A35, FINE, SUBGRID)).toBe(`-${height / 2}px`);
-    expect(at(view, 'inset-block-start', A35, FINE, SUBGRID, CAP)).toBe(
-      at(face, 'inset-block-start', SUBGRID, CAP),
-    );
+    expect(at(view, 'margin-block', A35, FINE, SUBGRID)).toBe(reach('ex'));
+    expect(at(view, 'margin-block', A35, FINE, SUBGRID, CAP)).toBe(reach('cap'));
   });
 });

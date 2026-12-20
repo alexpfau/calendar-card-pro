@@ -82,6 +82,7 @@ export const NEVER_MATCHES = '[data-calendar-card-unmatched]';
 export const REVEALS: ReadonlyArray<string> = [
   '.todo-row:hover > .todo-info',
   '.todo-view-surface .todo-row:hover > .todo-info',
+  '.todo-view-surface .todo-row:hover:not([data-info-held]) > .todo-info::after',
   '.todo-view-surface .todo-row:hover > .todo-faces-hold > .todo-faces',
   '.todo-view-surface .todo-row:dir(rtl):hover > .todo-faces-hold > .todo-faces',
   '.todo-view-surface .todo-row:hover > .todo-body',
