@@ -5831,7 +5831,36 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'month') {
       return { start: this._monthRowsStart(null, now), days: this._monthPageDays };
     }
+    if (this._pagesByWeek)
+      return Paging.homeWeekPage(this._weekWindow(now), this._weekColumns, now);
     return Paging.homeRange(this._homeWindowStart(now), this._viewDays, this._shedColumns, now);
+  }
+
+  /**
+   * Whether the layout on screen pages through weeks (`Paging.pagesByWeek`): a week-relative
+   * `start_date` and fewer than seven days, so its pages stay inside each week's window. Never
+   * Month, which pages by its own months or weeks.
+   */
+  private get _pagesByWeek(): boolean {
+    return (
+      this.effectiveView !== 'month' && Paging.pagesByWeek(this.config.start_date, this._viewDays)
+    );
+  }
+
+  /**
+   * The configured window of a layout that pages through weeks: its first day, and the days the
+   * layout on screen shows.
+   *
+   * @param now - The current moment
+   * @returns The window
+   */
+  private _weekWindow(now: Date = new Date()): Paging.PageRange {
+    return { start: this._homeWindowStart(now), days: this._viewDays };
+  }
+
+  /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
+  private get _weekColumns(): number {
+    return Paging.pageSpan(this._viewDays, this._shedColumns);
   }
 
   /**
@@ -5856,9 +5885,12 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'month') {
       return { start: this._monthRowsStart(page, now), days: this._monthPageDays };
     }
+    const start = Paging.pageStart(page);
     return {
-      start: Paging.pageStart(page),
-      days: Paging.pageSpan(this._viewDays, this._shedColumns),
+      start,
+      days: this._pagesByWeek
+        ? Paging.weekPageDays(start, this._weekWindow(now), this._weekColumns, this._firstDayOfWeek)
+        : Paging.pageSpan(this._viewDays, this._shedColumns),
     };
   }
 
@@ -15508,9 +15540,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Moves one page back or forward, by exactly the days on screen; for month, to the weeks of
-   * the month before or after the one the heading names, or under `month → start: week` by its
-   * weeks, as the other layouts move.
+   * Moves one page back or forward, by exactly the days on screen, or through the weekly windows
+   * on a layout that pages through weeks (`_pagesByWeek`); for month, to the weeks of the month
+   * before or after the one the heading names, or under `month → start: week` by its weeks, as
+   * the other layouts move.
    *
    * From the page asked for rather than the one shown, so quick presses add up while a page
    * is still loading.
@@ -15524,12 +15557,25 @@ class CalendarCardPro extends LitElement {
       this._goToPage(new Date(month.getFullYear(), month.getMonth() + direction, 1));
       return;
     }
+    if (this._pagesByWeek) {
+      this._goToPage(
+        Paging.weekPageStep(
+          from.start,
+          this._weekWindow(),
+          this._weekColumns,
+          this._firstDayOfWeek,
+          direction,
+        ),
+      );
+      return;
+    }
     this._goToPage(Paging.stepPage(from.start, from.days, direction));
   }
 
   /**
    * Opens the page holding a day picked in the date picker, lined up with home, or home when
-   * the day is one of its own. For month, the weeks of the picked day's month, or home when
+   * the day is one of its own; on a layout that pages through weeks, the page of the day's
+   * week's window that holds it (`Paging.weekPageStart`). For month, the weeks of the picked day's month, or home when
    * those are home's; under `month → start: week`, the page lined up with home that holds the
    * day, as the other layouts open.
    *
@@ -15546,9 +15592,15 @@ class CalendarCardPro extends LitElement {
     }
 
     const home = this._homeRange();
-    this._goToPage(
-      Paging.rangeContains(home, date) ? null : Paging.pageContaining(date, home, home.days),
-    );
+    if (Paging.rangeContains(home, date)) {
+      this._goToPage(null);
+    } else if (this._pagesByWeek) {
+      this._goToPage(
+        Paging.weekPageStart(date, this._weekWindow(), this._weekColumns, this._firstDayOfWeek),
+      );
+    } else {
+      this._goToPage(Paging.pageContaining(date, home, home.days));
+    }
   }
 
   /**
@@ -17849,7 +17901,8 @@ class CalendarCardPro extends LitElement {
    * Opens the view on screen on a day another view carried (`_dateInView`), or on its own home
    * for none. A month opens on the weeks of the month holding the day, with the day selected,
    * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
-   * way. Any other view opens on the page starting that day. A page that draws what home does is
+   * way. Any other view opens on the page starting that day, or on a layout that pages through
+   * weeks on the page of its week's window that holds it. A page that draws what home does is
    * home (`_goToPage`), which keeps the day for the next switch (`_carriedDay`).
    *
    * The day is kept as a date, never as today's token, since the page it came from stays on its
@@ -17861,7 +17914,11 @@ class CalendarCardPro extends LitElement {
     this._monthSelection = null;
     this._monthFocusDay = null;
     this._carriedDay = null;
-    this._goToPage(day);
+    this._goToPage(
+      day !== null && this._pagesByWeek
+        ? Paging.weekPageStart(day, this._weekWindow(), this._weekColumns, this._firstDayOfWeek)
+        : day,
+    );
     if (day === null) return;
     const key = FormatUtils.getLocalDateKey(day);
     if (this.effectiveView === 'month') {

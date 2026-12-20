@@ -1208,6 +1208,199 @@ describe('the date navigation', () => {
 });
 
 //-----------------------------------------------------------------------------
+// PAGING THROUGH WEEKS
+//-----------------------------------------------------------------------------
+
+describe('a layout that pages through weeks (#1473)', () => {
+  /** A Monday-to-Friday grid, the issue's own shape: the grid shows five of the card's days. */
+  const WORK_WEEK_GRID: Partial<Types.Config> = { view: 'grid', time_grid: { days_to_show: 5 } };
+
+  /** Card widths at which the default grid draws this many of its days. */
+  const GRID_WIDTH = { 1: 240, 2: 340, 3: 440, 5: 900 } as const;
+
+  /** The days the grid draws, read off its own headers. */
+  const drawnDays = (card: CardUnderTest): number[] =>
+    Array.from(root(card).querySelectorAll('.grid-day-header .day')).map((cell) =>
+      Number(cell.textContent!.trim()),
+    );
+
+  /** Presses an arrow and reads the days the grid then draws. */
+  async function step(card: CardUnderTest, which: 'previous' | 'next'): Promise<number[]> {
+    await press(card, which);
+    return drawnDays(card);
+  }
+
+  it('pages a Monday-to-Friday grid drawing every day a week at a time, never to Saturday', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[5]);
+    expect(card._columnCount).toBe(5);
+    expect(range(card)).toBe(`Jun 15${TO}19`);
+    expect(drawnDays(card)).toEqual([15, 16, 17, 18, 19]);
+
+    expect(await step(card, 'next')).toEqual([22, 23, 24, 25, 26]);
+    expect(range(card)).toBe(`Jun 22${TO}26`);
+    expect(lastFetchedStart()).toBe('2026-06-22');
+
+    expect(await step(card, 'previous')).toEqual([15, 16, 17, 18, 19]);
+    expect(await step(card, 'previous')).toEqual([8, 9, 10, 11, 12]);
+    expect(range(card)).toBe(`Jun 8${TO}12`);
+
+    await press(card, 'home');
+    expect(range(card)).toBe(`Jun 15${TO}19`);
+  }, 30_000);
+
+  it("opens a picked day on its week's first day, a Saturday included", async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[5]);
+
+    await pick(card, '2026-07-09');
+    expect(range(card)).toBe(`Jul 6${TO}10`);
+    await pick(card, '2026-07-11');
+    expect(range(card)).toBe(`Jul 6${TO}10`);
+    await pick(card, '2026-06-18');
+    expect(range(card)).toBe(`Jun 15${TO}19`);
+    // Home again, so the arrows lead from it.
+    expect(await step(card, 'next')).toEqual([22, 23, 24, 25, 26]);
+  }, 30_000);
+
+  it('walks the window two days at a time where two are drawn, and leaps the weekend', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    expect(card._columnCount).toBe(2);
+    // Home is the page holding today, Wednesday.
+    expect(drawnDays(card)).toEqual([17, 18]);
+
+    expect(await step(card, 'next')).toEqual([19]);
+    expect(range(card)).toBe('Fri, Jun 19');
+    expect(await step(card, 'next')).toEqual([22, 23]);
+    expect(await step(card, 'previous')).toEqual([19]);
+    expect(await step(card, 'previous')).toEqual([17, 18]);
+    expect(await step(card, 'previous')).toEqual([15, 16]);
+    expect(await step(card, 'previous')).toEqual([12]);
+    expect(range(card)).toBe('Fri, Jun 12');
+  }, 30_000);
+
+  it('walks the window a day at a time where one is drawn', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[1]);
+    expect(card._columnCount).toBe(1);
+    expect(drawnDays(card)).toEqual([17]);
+
+    expect(await step(card, 'next')).toEqual([18]);
+    expect(await step(card, 'next')).toEqual([19]);
+    expect(await step(card, 'next')).toEqual([22]);
+    expect(await step(card, 'previous')).toEqual([19]);
+  }, 30_000);
+
+  it('keeps a page inside its window when the width changes on it', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    expect(await step(card, 'next')).toEqual([19]);
+
+    // Wider: the page still starts on Friday, and Saturday still does not appear.
+    await measure(card, GRID_WIDTH[3]);
+    expect(card._columnCount).toBe(3);
+    expect(drawnDays(card)).toEqual([19]);
+    expect(await step(card, 'previous')).toEqual([16, 17, 18]);
+    expect(await step(card, 'previous')).toEqual([15, 16, 17]);
+    expect(await step(card, 'previous')).toEqual([11, 12]);
+
+    // Narrower again: the page keeps its first day, and moves by the days now drawn.
+    await measure(card, GRID_WIDTH[1]);
+    expect(card._columnCount).toBe(1);
+    expect(drawnDays(card)).toEqual([11]);
+    expect(await step(card, 'next')).toEqual([12]);
+    expect(await step(card, 'next')).toEqual([15]);
+  }, 30_000);
+
+  it("opens a layout switch's day on its window's page that holds it", async () => {
+    const card = await mount({
+      ...WORK_WEEK_GRID,
+      days_to_show: 5,
+      toolbar: { ...BASE.toolbar, view_switcher: true },
+    });
+    await measure(card, GRID_WIDTH[2]);
+    expect(await step(card, 'next')).toEqual([19]);
+
+    // Friday, carried into a List that shows the whole window, opens the window.
+    root(card)
+      .querySelector<HTMLButtonElement>('.view-switcher-segment[data-view="list"]')!
+      .click();
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+    expect(range(card)).toBe(`Jun 15${TO}19`);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 22${TO}26`);
+  }, 30_000);
+
+  it('moves a week at a time where a crammed grid holds every day', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { days_to_show: 5, min_days_to_show: 5, min_days_fallback: 'cramp' },
+    });
+    await measure(card, GRID_WIDTH[2]);
+    expect(card._columnCount).toBe(5);
+    expect(drawnDays(card)).toEqual([15, 16, 17, 18, 19]);
+
+    expect(await step(card, 'next')).toEqual([22, 23, 24, 25, 26]);
+  }, 30_000);
+
+  it('pages Columns and List by weeks too, from a Sunday start', async () => {
+    const columns = await mount({
+      view: 'column',
+      first_day_of_week: 'sunday',
+      column: { days_to_show: 3 },
+    });
+    await measure(columns, 1200);
+    expect(range(columns)).toBe(`Jun 14${TO}16`);
+    await press(columns, 'next');
+    expect(range(columns)).toBe(`Jun 21${TO}23`);
+    expect(lastFetchedStart()).toBe('2026-06-21');
+
+    document.body.innerHTML = '';
+    const list = await mount({ view: 'list', days_to_show: 4, first_day_of_week: 'sunday' });
+    expect(range(list)).toBe(`Jun 14${TO}17`);
+    await press(list, 'previous');
+    expect(range(list)).toBe(`Jun 7${TO}10`);
+    await press(list, 'next');
+    await press(list, 'next');
+    expect(range(list)).toBe(`Jun 21${TO}24`);
+  }, 30_000);
+
+  it("pages each layout by its own days: a week's list by its seven, the grid by its five", async () => {
+    const list = await mount({ view: 'list', time_grid: { days_to_show: 5 } });
+    await press(list, 'next');
+    expect(range(list)).toBe(`Jun 22${TO}28`);
+
+    document.body.innerHTML = '';
+    const grid = await mount(WORK_WEEK_GRID);
+    await measure(grid, GRID_WIDTH[5]);
+    await press(grid, 'next');
+    expect(range(grid)).toBe(`Jun 22${TO}26`);
+  }, 30_000);
+
+  it('leaves a card whose start is not week-relative paging by its days', async () => {
+    const card = await mount({ view: 'list', days_to_show: 4, start_date: 'today' });
+    expect(range(card)).toBe(`Jun 17${TO}20`);
+    await press(card, 'next');
+    expect(range(card)).toBe(`Jun 21${TO}24`);
+
+    document.body.innerHTML = '';
+    const monday = await mount({ view: 'list', days_to_show: 5, start_date: 'monday' });
+    expect(range(monday)).toBe(`Jun 22${TO}26`);
+    await press(monday, 'next');
+    expect(range(monday)).toBe(`Jun 27${TO}Jul 1`);
+  });
+
+  it('leaves Month paging by months', async () => {
+    const card = await mount({ view: 'month', days_to_show: 5 });
+    expect(month(card)).toBe('June 2026');
+    await press(card, 'next');
+    expect(month(card)).toBe('July 2026');
+  });
+});
+
+//-----------------------------------------------------------------------------
 // HOME'S CONFIRMATION
 //-----------------------------------------------------------------------------
 

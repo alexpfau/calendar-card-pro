@@ -106,6 +106,158 @@ describe('the arrows and the date picker', () => {
   });
 });
 
+describe('a layout that pages through weeks (#1473)', () => {
+  /** Monday to Friday, the week of June 15, Monday first. */
+  const WORK_WEEK = { start: day(2026, 6, 15), days: 5 };
+  const MONDAY = 1;
+
+  /** Every page start a walk reaches, one press at a time. */
+  function walk(
+    from: Date,
+    window: Paging.PageRange,
+    columns: number,
+    direction: -1 | 1,
+    presses: number,
+    firstDayOfWeek = MONDAY,
+  ): string[] {
+    const reached: string[] = [];
+    let page = from;
+    for (let press = 0; press < presses; press += 1) {
+      page = Paging.weekPageStep(page, window, columns, firstDayOfWeek, direction);
+      reached.push(key(page));
+    }
+    return reached;
+  }
+
+  /** How many days each page of a walk covers. */
+  const lengths = (starts: string[], window: Paging.PageRange, columns: number): number[] =>
+    starts.map((start) => Paging.weekPageDays(Paging.pageStart(start), window, columns, MONDAY));
+
+  it('is a week-relative start date and fewer than seven days, whatever the width', () => {
+    expect(Paging.pagesByWeek('start_of_week', 5)).toBe(true);
+    expect(Paging.pagesByWeek(' Start_Of_Week + 1 ', 3)).toBe(true);
+    expect(Paging.pagesByWeek('start_of_week-1w', 1)).toBe(true);
+    expect(Paging.pagesByWeek('start_of_week', 7)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week', 10)).toBe(false);
+    expect(Paging.pagesByWeek('today', 5)).toBe(false);
+    expect(Paging.pagesByWeek('monday', 5)).toBe(false);
+    expect(Paging.pagesByWeek('2026-06-15', 5)).toBe(false);
+    expect(Paging.pagesByWeek(undefined, 5)).toBe(false);
+  });
+
+  it('moves a week at a time where every day is drawn', () => {
+    expect(walk(WORK_WEEK.start, WORK_WEEK, 5, 1, 3)).toEqual([
+      '2026-06-22',
+      '2026-06-29',
+      '2026-07-06',
+    ]);
+    expect(walk(WORK_WEEK.start, WORK_WEEK, 5, -1, 2)).toEqual(['2026-06-08', '2026-06-01']);
+    expect(lengths(['2026-06-22', '2026-06-08'], WORK_WEEK, 5)).toEqual([5, 5]);
+  });
+
+  it('walks the window by two days drawn, and leaps the weekend both ways', () => {
+    const forward = walk(WORK_WEEK.start, WORK_WEEK, 2, 1, 6);
+    expect(forward).toEqual([
+      '2026-06-17',
+      '2026-06-19',
+      '2026-06-22',
+      '2026-06-24',
+      '2026-06-26',
+      '2026-06-29',
+    ]);
+    // Friday stands alone, so Saturday never appears.
+    expect(lengths(forward, WORK_WEEK, 2)).toEqual([2, 1, 2, 2, 1, 2]);
+
+    const back = walk(Paging.pageStart('2026-06-29'), WORK_WEEK, 2, -1, 6);
+    expect(back).toEqual([
+      '2026-06-26',
+      '2026-06-24',
+      '2026-06-22',
+      '2026-06-19',
+      '2026-06-17',
+      '2026-06-15',
+    ]);
+    // From the window's first page, back to the previous window's last.
+    expect(walk(WORK_WEEK.start, WORK_WEEK, 2, -1, 1)).toEqual(['2026-06-12']);
+  });
+
+  it('walks the window a day at a time where one day is drawn', () => {
+    expect(walk(WORK_WEEK.start, WORK_WEEK, 1, 1, 6)).toEqual([
+      '2026-06-16',
+      '2026-06-17',
+      '2026-06-18',
+      '2026-06-19',
+      '2026-06-22',
+      '2026-06-23',
+    ]);
+    expect(walk(Paging.pageStart('2026-06-22'), WORK_WEEK, 1, -1, 2)).toEqual([
+      '2026-06-19',
+      '2026-06-18',
+    ]);
+  });
+
+  it('keeps a page a change of width left off the walk inside its window', () => {
+    // Wednesday to Thursday drawn two days at a time, then three: Wednesday to Friday.
+    const wednesday = Paging.pageStart('2026-06-17');
+    expect(Paging.weekPageDays(wednesday, WORK_WEEK, 3, MONDAY)).toBe(3);
+    expect(walk(wednesday, WORK_WEEK, 3, 1, 1)).toEqual(['2026-06-22']);
+    expect(walk(wednesday, WORK_WEEK, 3, -1, 2)).toEqual(['2026-06-15', '2026-06-11']);
+    // The previous window's last page, three days at a time: Thursday and Friday.
+    expect(Paging.weekPageDays(Paging.pageStart('2026-06-11'), WORK_WEEK, 3, MONDAY)).toBe(2);
+    expect(walk(Paging.pageStart('2026-06-15'), WORK_WEEK, 3, -1, 1)).toEqual(['2026-06-11']);
+  });
+
+  it('opens home on the page holding today, or the window page nearest it', () => {
+    const at = (date: number): string => {
+      const home = Paging.homeWeekPage(WORK_WEEK, 2, new Date(2026, 5, date, 10));
+      return `${key(home.start)}+${home.days}`;
+    };
+    expect(at(15)).toBe('2026-06-15+2');
+    expect(at(16)).toBe('2026-06-15+2');
+    expect(at(17)).toBe('2026-06-17+2');
+    expect(at(18)).toBe('2026-06-17+2');
+    expect(at(19)).toBe('2026-06-19+1');
+    expect(at(20)).toBe('2026-06-19+1');
+    expect(at(14)).toBe('2026-06-15+2');
+    const wide = Paging.homeWeekPage(WORK_WEEK, 5, NOW);
+    expect(`${key(wide.start)}+${wide.days}`).toBe('2026-06-15+5');
+  });
+
+  it("opens a picked day on its window's page that holds it", () => {
+    const pick = (date: Date, columns: number, firstDayOfWeek = MONDAY): string =>
+      key(Paging.weekPageStart(date, WORK_WEEK, columns, firstDayOfWeek));
+    expect(pick(day(2026, 7, 9), 5)).toBe('2026-07-06');
+    expect(pick(day(2026, 7, 9), 2)).toBe('2026-07-08');
+    expect(pick(day(2026, 7, 10), 2)).toBe('2026-07-10');
+    expect(pick(day(2026, 5, 27), 1)).toBe('2026-05-27');
+    // A weekend day falls to the last page of its own week's window under a Monday start…
+    expect(pick(day(2026, 7, 11), 2)).toBe('2026-07-10');
+    expect(pick(day(2026, 7, 12), 5)).toBe('2026-07-06');
+    // …and a Sunday to the first page of the window after it under a Sunday start.
+    expect(pick(day(2026, 7, 12), 5, 0)).toBe('2026-07-13');
+    expect(pick(day(2026, 7, 12), 2, 0)).toBe('2026-07-13');
+  });
+
+  it('walks windows that start on another first weekday', () => {
+    // `start_of_week` under a Sunday start, three days: Sunday to Tuesday.
+    const sunday = { start: day(2026, 6, 14), days: 3 };
+    expect(walk(sunday.start, sunday, 3, 1, 2, 0)).toEqual(['2026-06-21', '2026-06-28']);
+    expect(walk(sunday.start, sunday, 2, 1, 3, 0)).toEqual([
+      '2026-06-16',
+      '2026-06-21',
+      '2026-06-23',
+    ]);
+    expect(walk(sunday.start, sunday, 2, -1, 2, 0)).toEqual(['2026-06-09', '2026-06-07']);
+    expect(Paging.weekPageDays(day(2026, 6, 16), sunday, 2, 0)).toBe(1);
+
+    // `start_of_week` under a Saturday start, five days: Saturday to Wednesday.
+    const saturday = { start: day(2026, 6, 13), days: 5 };
+    expect(walk(saturday.start, saturday, 5, 1, 2, 6)).toEqual(['2026-06-20', '2026-06-27']);
+    expect(walk(saturday.start, saturday, 2, -1, 1, 6)).toEqual(['2026-06-10']);
+    expect(key(Paging.weekPageStart(day(2026, 6, 19), saturday, 2, 6))).toBe('2026-06-17');
+  });
+});
+
 describe("the range's name", () => {
   const label = (start: Date, days: number, language = 'en') =>
     Paging.rangeLabel({ start, days }, language, NOW);
