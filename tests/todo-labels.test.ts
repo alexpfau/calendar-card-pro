@@ -779,7 +779,7 @@ describe('the label’s styles', () => {
     const sheet = todoStyles(css).cssText;
     expect(sheet).toMatch(/\.todo-label\s*\{\s*--calendar-card-label-image-size:\s*1em;/);
     // Backlog item 497: no ring around a list's picture where it is named, in the sidebar's
-    // headers, the board's, the rail's and a pane's title; a lane's header keeps its own.
+    // headers, the board's, the rail's and a pane's title, nor around a lane's (DESIGN A47).
     const pictures = declarations(sheet).filter(({ selectors }) =>
       selectors.some((selector) => /\.todo-head-label .*\.label-image$/.test(selector)),
     );
@@ -790,9 +790,11 @@ describe('the label’s styles', () => {
     expect(
       declarations(cardStyles.cssText).filter(
         ({ selectors, property }) =>
-          selectors.includes('.lane-label > .label-image') && property === 'box-shadow',
+          (selectors.includes('.lane-label > .label-image') ||
+            selectors.includes('.lane-initial')) &&
+          /box-shadow|outline|border$/.test(property),
       ),
-    ).toHaveLength(1);
+    ).toEqual([]);
     // In a marker too narrow for both, the title gives way first and the label is cut, never drawn
     // past the marker's end.
     expect(sheet).toMatch(/\.todo-grid-label\s*\{[^}]*min-inline-size:\s*0;\s*overflow:\s*hidden;/);

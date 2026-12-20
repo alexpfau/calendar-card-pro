@@ -7998,7 +7998,6 @@ export const cardStyles = css`
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 3px 2px 2px;
     overflow: hidden;
     font-size: var(--calendar-card-font-size-weekday);
     font-weight: 500;
@@ -8018,15 +8017,14 @@ export const cardStyles = css`
     min-height: 2.25em;
   }
 
-  /* A picture is drawn round, as a face over a lane reads, ringed in the lane's color. The
-     header's padding holds the ring, which its clip would otherwise cut. */
+  /* A picture is drawn round, as a face over a lane reads, with no ring: the card draws none
+     around a picture or a face on its own surfaces. */
   .lane-label > .label-image,
   .lane-initial {
     width: 2.25em;
     height: 2.25em;
     margin: 0;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--calendar-card-lane-accent);
   }
 
   .lane-label > .label-image {
@@ -8171,8 +8169,8 @@ export const cardStyles = css`
 
   /* The first week's number, over the dates in the row naming the lanes (renderLaneWeekNumber),
      placed outright as that row is. A date's width and inline paddings keep the date column as
-     wide as it was and center the number over the dates; the bottom padding, the band's and a
-     header's 2px, sets it level with the names. A press beside it reaches the corner. It
+     wide as it was and center the number over the dates; the bottom padding, the band's, sets it
+     level with the names. A press beside it reaches the corner. It
      scrolls with the days, drawn over a pinned row as it leaves, and stays at the start while
      the lanes scroll. */
   .lane-matrix > .lane-week-number {
@@ -8183,7 +8181,7 @@ export const cardStyles = css`
     width: var(--calendar-card-date-column-width);
     padding-inline-start: 16px;
     padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
-    padding-bottom: calc(var(--calendar-card-lane-band-pad-bottom) + 2px);
+    padding-bottom: var(--calendar-card-lane-band-pad-bottom);
     pointer-events: none;
   }
 
@@ -8339,7 +8337,7 @@ export const cardStyles = css`
     z-index: 1;
     align-self: stretch;
     margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
-    padding-inline-end: calc(var(--calendar-card-lane-gutter-half) + 1px);
+    padding-inline-end: calc(var(--calendar-card-lane-gutter-half) - 1px);
     border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-paper);
   }
@@ -8532,8 +8530,7 @@ export const cardStyles = css`
     padding-block: var(--calendar-card-lane-row-pad-top) var(--calendar-card-lane-row-pad-bottom);
   }
 
-  /* The room a picture's ring takes above it, as a header's own padding keeps elsewhere, so the
-     ring's edge and a lane's first event start level: the top of a tinted event, or of an
+  /* A picture's edge and a lane's first event start level: the top of a tinted event, or of an
      untinted one's accent bar, which stands 2px in (.event-first > .event-accent-bar). Only a
      tint writes the bar's inset. Its start takes what the rail's gutter adds at its end, so a
      picture and a name stand in the middle between the band's edge and the rail, as List's dates
@@ -8543,9 +8540,9 @@ export const cardStyles = css`
     justify-content: flex-start;
     padding-top: calc(
       var(--calendar-card-lane-row-pad-top) +
-        4px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
+        2px - min(var(--calendar-card-event-accent-bar-inset, 0px), 2px)
     );
-    padding-inline-start: calc(2px + (var(--calendar-card-column-gap) - 1px) / 2);
+    padding-inline-start: calc((var(--calendar-card-column-gap) - 1px) / 2);
   }
 
   /* The track is 72px, too narrow for many a name on one line, so a name takes two before it is
@@ -8700,13 +8697,13 @@ export const cardStyles = css`
   }
 
   /* The last lane has no line after it: its events end where the band and the toolbar do. Its
-     header moves its middle as far as that moves the events', keeping 2px for a picture's ring. */
+     header moves its middle as far as that moves the events'. */
   .lane-matrix > .lane-day > .lane-cell:not(:has(~ .lane-cell)) {
     padding-inline-end: 0;
   }
 
   .lane-matrix > .lane-heads > .lane-header:last-child {
-    padding-inline-start: calc(2px + 8px - (var(--calendar-card-lane-gap) - 1px) / 2);
+    padding-inline-start: calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2);
   }
 
   /* The first day keeps the room under the band's rule that every later day keeps under its own
