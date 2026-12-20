@@ -143,7 +143,8 @@ export function pageContaining(date: Date, home: PageRange, days: number): Date 
  * Whether a layout pages through weeks: one whose window starts on a week-relative day
  * (`start_of_week`, `start_of_week+1`, …) and shows fewer than seven days. Its pages stay inside
  * that window, so a Monday-to-Friday card is followed by the next Monday-to-Friday rather than
- * by Saturday (`weekPageStep`). A malformed expression, which opens on today instead, does not.
+ * by Saturday (`weekPageStep`). A malformed expression, or one past the dates a `Date` holds,
+ * opens on today instead, and does not.
  *
  * @param startDate - The configured `start_date`
  * @param daysToShow - Days the layout shows
@@ -155,8 +156,25 @@ export function pagesByWeek(startDate: unknown, daysToShow: number, now = new Da
     typeof startDate === 'string' &&
     isWeekRelative(startDate) &&
     pageSpan(daysToShow, 0) < 7 &&
-    parseStartDateExpression(startDate, 1, now).kind === 'ok'
+    resolves(parseStartDateExpression(startDate, 1, now))
   );
+}
+
+/** Whether a parsed start date is a real day, which an offset too far for a `Date` is not. */
+function resolves(parsed: ReturnType<typeof parseStartDateExpression>): boolean {
+  return parsed.kind === 'ok' && !isNaN(parsed.date.getTime());
+}
+
+/**
+ * Whether a day is one of a weekly window's, in whichever week it falls.
+ *
+ * @param date - Any moment on the day
+ * @param window - Any one of the weekly windows
+ * @returns True when the day is inside a window rather than between two
+ */
+export function inWeekWindow(date: Date, window: PageRange): boolean {
+  const into = ((getCalendarDayDiff(startOfDay(window.start), startOfDay(date)) % 7) + 7) % 7;
+  return into < window.days;
 }
 
 /**

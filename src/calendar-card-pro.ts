@@ -5843,10 +5843,15 @@ class CalendarCardPro extends LitElement {
    */
   private get _pagesByWeek(): boolean {
     // The start date first: it reads nothing of Home Assistant, so a card without a week-relative
-    // start reads what it always did.
+    // start reads what it always did. Without the date navigation nothing pages, and home stays
+    // the slice the days drawn show (`Paging.homeRange`).
     const startDate = this.config.start_date;
     if (typeof startDate !== 'string' || !StartDate.isWeekRelative(startDate)) return false;
-    return this.effectiveView !== 'month' && Paging.pagesByWeek(startDate, this._viewDays);
+    return (
+      this._wantsNavigation &&
+      this.effectiveView !== 'month' &&
+      Paging.pagesByWeek(startDate, this._viewDays)
+    );
   }
 
   /**
@@ -14109,12 +14114,21 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
-    // A page of the weekly windows can be shorter than the days loaded for it (`_pagesByWeek`).
-    if (this._wantsNavigation && count > 0 && (count < this._viewDays || this._pagesByWeek)) {
+    // A page of the weekly windows can be shorter than the days loaded for it (`_pagesByWeek`),
+    // and a page left between two windows, by a change of first weekday whose page is still
+    // loading, draws none of the days between.
+    const weekly = this._pagesByWeek;
+    if (this._wantsNavigation && count > 0 && (count < this._viewDays || weekly)) {
       const range = this._pageRange(page);
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
-      return days.filter((day) => day.timestamp >= from && day.timestamp < until);
+      const window = weekly ? this._weekWindow() : null;
+      return days.filter(
+        (day) =>
+          day.timestamp >= from &&
+          day.timestamp < until &&
+          (window === null || Paging.inWeekWindow(new Date(day.timestamp), window)),
+      );
     }
     if (count <= 0 || count >= days.length) {
       return days;
@@ -15623,6 +15637,8 @@ class CalendarCardPro extends LitElement {
       this._goToPage(
         Paging.weekPageStart(date, this._weekWindow(), this._weekColumns, this._firstDayOfWeek),
       );
+      // The day picked, for a change of width to cut the page again around (`_refitPage`).
+      if (this._pageRequested !== null && this._pageRequested !== value) this._carriedDay = value;
     } else {
       this._goToPage(Paging.pageContaining(date, home, home.days));
     }

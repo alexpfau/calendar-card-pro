@@ -145,6 +145,7 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(Paging.pagesByWeek(undefined, 5)).toBe(false);
     // A malformed expression opens on today, so it pages as any other card does.
     expect(Paging.pagesByWeek('start_of_week+typo', 5)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week+100000001', 5)).toBe(false);
   });
 
   it('moves a week at a time where every day is drawn', () => {

@@ -1352,6 +1352,55 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(await step(card, 'next')).toEqual([28, 29]);
   }, 30_000);
 
+  it('draws none of the days between windows while a change of first weekday loads', async () => {
+    const locale = (first_weekday: string) => ({ locale: { language: 'en', first_weekday } });
+    const card = await mount(
+      { ...WORK_WEEK_GRID, first_day_of_week: 'system' },
+      { hass: locale('monday') },
+    );
+    await measure(card, GRID_WIDTH[2]);
+    await pick(card, '2026-06-26');
+    expect(drawnDays(card)).toEqual([26]);
+
+    callApi.mockImplementation(
+      (_method: string, path: string) =>
+        new Promise((resolve) => {
+          const query = new URLSearchParams(path.split('?')[1]);
+          held.push(() =>
+            resolve(eventsBetween(new Date(query.get('start')!), new Date(query.get('end')!))),
+          );
+        }),
+    );
+    // Sunday to Thursday now: Friday the 26th lies between two windows.
+    card.hass = hass(undefined, locale('sunday'));
+    await settle(card);
+    await settle(card);
+    expect(drawnDays(card)).toEqual([]);
+    held.forEach((release) => release());
+    held = [];
+    await settle(card);
+    expect(drawnDays(card)).toEqual([25]);
+    expect(range(card)).toBe('Thu, Jun 25');
+  }, 30_000);
+
+  it('cuts a picked page again around the day picked, not the day it starts on', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    await pick(card, '2026-06-25');
+    expect(drawnDays(card)).toEqual([24, 25]);
+    await measure(card, GRID_WIDTH[3]);
+    expect(drawnDays(card)).toEqual([25, 26]);
+  }, 30_000);
+
+  it('leaves a card without the date navigation drawing the slice from today', async () => {
+    vi.setSystemTime(new Date(2026, 5, 18, 10, 0));
+    const card = await mount({ ...WORK_WEEK_GRID, toolbar: { show: true, navigation: false } });
+    await measure(card, GRID_WIDTH[2]);
+    expect(drawnDays(card)).toEqual([18, 19]);
+    expect(range(card)).toBe(`Jun 18${TO}19`);
+    expect(monthButton(card)).toBeNull();
+  }, 30_000);
+
   it("opens a layout switch's day on its window's page that holds it, and comes back to it", async () => {
     const card = await mount({
       ...WORK_WEEK_GRID,
