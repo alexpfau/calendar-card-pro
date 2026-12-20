@@ -144,17 +144,18 @@ lane_separator_color: '#03a9f440'
 - An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
   side of them. The last lane in list view, and the last day in column view, end where the band
   does.
-- On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, a
-  to-do's ring keeps the same 8px. A ring is wider than an accent bar, so every lane in list view,
-  and every day in column view, starts later by the difference, about 7px at the default event
-  size, and a to-do's title still starts where an event's does. `min_lane_width`, and column
-  view's `min_day_width`, count that room, so the events keep the width they promise.
+- On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, every
+  list lane and every column day starts 4px farther from the leading rule so the hover highlight
+  clears it. A large check ring can add more room, and in list view with untinted events so can a wide line. To-do and event titles stay aligned, and
+  `min_lane_width` and `min_day_width` still apply to the space left for content.
 - Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
   sidebar's lists are.
 - In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
   where a week's number marks where its week starts.
-- In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) has a line of its
-  own under the time, so the title keeps the lane's whole width.
+- In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) and
+  [progress bar](/features/event-content#progress-bar-display) each take a row of their own,
+  and a [countdown](/features/event-content#countdown-display) follows the time after a dot as in
+  column view.
 - Both options can be set at the top level or in `list:` or `column:`. Grid view draws no line
   between its slices, whose blocks carry their labels instead.
 

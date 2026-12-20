@@ -614,7 +614,12 @@ describe('Edit Here', () => {
     const editor = await mount({ ...LIST, toolbar: { show: true, legend: 'chips' } });
     await searchFor(editor, 'calendar filter');
     await toggle(editor);
-    expect(controls(editor)).toEqual(['card:toolbar.legend', 'actions:overlay.toolbar.legend']);
+    // Show Calendar Labels is found too: its helper names the Calendar Filter.
+    expect(controls(editor)).toEqual([
+      'card:toolbar.legend',
+      'actions:overlay.toolbar.legend',
+      'events:show_labels',
+    ]);
     const form = (value: string) =>
       $(
         editor,

@@ -38,7 +38,8 @@ export const todoSeamStyles: CSSResult = css`
 
   /* A to-do's row, line, pill, marker and "+N more" wash and ring as an event and the card's own
      "+N more" do, in the event's own values, which todos.js reads from these (backlog items 499
-     and 511). On the card, which sets the accent they mix. */
+     and 511). On the card, in the card's accent; a to-do declares its own washes in its list's
+     color (todos.js, backlog item 732), and what has no list's color, a "+N more", reads these. */
   ha-card {
     --todo-row-wash-hover: ${EVENT_WASH_HOVER};
     --todo-row-wash-pressed: ${EVENT_WASH_PRESSED};
@@ -566,6 +567,24 @@ export const todoSeamStyles: CSSResult = css`
     .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
+    }
+
+    /* Under the pointer and pressed they answer as every control does there (HOVER MOTION in the
+       card's stylesheet, backlog item 732), outweighing the outline that says they are pressed. */
+    @media (hover: hover) {
+      .todos-button.pressed:hover:not(:focus-visible),
+      .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible),
+      .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .todos-button.pressed:active:not(:focus-visible),
+    .view-switcher-segment.todos-entry.selected:active:not(:focus-visible),
+    .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
     }
 
     .todos-button.overdue::after {

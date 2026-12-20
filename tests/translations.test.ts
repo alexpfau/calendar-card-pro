@@ -172,6 +172,11 @@ describe('relative time localization', () => {
     expect(result.toLowerCase()).toContain('day');
   });
 
+  it('uses the Basque Day.js wording for past and future dates', () => {
+    expect(getRelativeTimeString(future, 'eu', reference)).toBe('2 egun barru');
+    expect(getRelativeTimeString(reference, 'eu', future)).toBe('duela 2 egun');
+  });
+
   it('produces a localized string, not English, for every non-English language', () => {
     const english = getRelativeTimeString(future, 'en', reference);
 
@@ -210,7 +215,16 @@ describe('relative times are written in the script of their language', () => {
   //
   // The oracle is the language's own day names, which come from its translation file rather
   // than from either library.
-  const SCRIPTS = ['Latin', 'Cyrillic', 'Greek', 'Hebrew', 'Thai', 'Han', 'Hangul'] as const;
+  const SCRIPTS = [
+    'Latin',
+    'Cyrillic',
+    'Greek',
+    'Arabic',
+    'Hebrew',
+    'Thai',
+    'Han',
+    'Hangul',
+  ] as const;
   const scriptsOf = (text: string): string[] =>
     SCRIPTS.filter((script) => new RegExp(`\\p{Script=${script}}`, 'u').test(text));
 

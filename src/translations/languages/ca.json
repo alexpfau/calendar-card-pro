@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Aquesta targeta s’ha desat amb una versió més recent de Calendar Card Pro. Actualitza Calendar Card Pro per veure-la.",
   "daysOfWeek": ["Dg", "Dl", "Dm", "Dc", "Dj", "Dv", "Ds"],
   "fullDaysOfWeek": [
     "diumenge",
@@ -35,6 +36,7 @@
   "loading": "Carregant esdeveniments...",
   "error": "Error: No s'ha trobat l'entitat del calendari o aquesta està mal configurada",
   "loadFailed": "No s'ha pogut carregar:",
+  "stillLoading": "Encara s'està carregant:",
   "newEvent": "Esdeveniment nou",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",

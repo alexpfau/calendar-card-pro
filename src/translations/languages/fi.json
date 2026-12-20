@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Tämä kortti on tallennettu Calendar Card Pron uudemmalla versiolla. Päivitä Calendar Card Pro, jotta voit nähdä kortin.",
   "daysOfWeek": ["Su", "Ma", "Ti", "Ke", "To", "Pe", "La"],
   "fullDaysOfWeek": [
     "sunnuntaina",
@@ -48,6 +49,7 @@
   "loading": "Ladataan kalenteritapahtumia...",
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
   "loadFailed": "Lataus epäonnistui:",
+  "stillLoading": "Ladataan vielä:",
   "newEvent": "Uusi tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",

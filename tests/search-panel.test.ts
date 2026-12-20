@@ -307,12 +307,27 @@ describe('the field and its results', () => {
     expect(withoutComments(first.querySelector('.result-title')!).innerHTML).toBe(
       '<mark>Dent</mark>ist check-up',
     );
+    // A reading keeps its no-break space, as an event row's does, so it never wraps inside.
     expect(
       withoutComments(first.querySelector('.result-detail')!).innerHTML.replace(/\s+/g, ' '),
-    ).toBe('Day 2026-06-20 · 9:00 AM - 10:00 AM · <mark>Dent</mark>al Clinic');
+    ).toBe('Day 2026-06-20 · 9:00&nbsp;AM - 10:00&nbsp;AM · <mark>Dent</mark>al Clinic');
     expect(options()[1].querySelector('.result-detail')!.textContent!.replace(/\s+/g, ' ')).toBe(
       'Day 2026-07-08 · 9:00 AM - 10:00 AM',
     );
+  });
+
+  it('keep a 12-hour time whole after a right-to-left day, and name it plainly', async () => {
+    // Chromium writes Hebrew's day period as AM: after a Hebrew day, "9:00 AM" drew as
+    // "AM - 10:00 AM 9:00" unless each reading is isolated, as event rows and to-do dues are.
+    const hebrew = { ...row('2026-06-20T09:00:00.000Z', 'Dentist'), dayText: 'היום' };
+    const { type, options } = await open({ language: 'he' }, { source: stubSource([hebrew]) });
+    await type('dent');
+
+    const [result] = options();
+    expect(result.querySelector('.result-detail')!.textContent!.replace(/\n\s*/g, '')).toBe(
+      'היום ·\u20689:00\u00a0AM\u2069\u200f - \u206810:00\u00a0AM\u2069\u200f',
+    );
+    expect(result.getAttribute('aria-label')).toBe('Dentist, היום, 9:00 AM - 10:00 AM, Anna');
   });
 
   it('draw a private event’s Private after a lock, hidden from assistive technology', async () => {

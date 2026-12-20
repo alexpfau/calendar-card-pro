@@ -395,6 +395,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
   'value.size_held': 'Not a size the card can use, so it stays {value}.',
@@ -467,6 +468,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.weather_entity': 'a Weather Entity is chosen',
   'gate.when.label_icon': 'the label is an icon or has several parts',
   'gate.when.label_image': 'the label is an image or has several parts',
+  'gate.when.year_custom': 'a custom year pattern is chosen',
   'gate.when.location_shown': 'this calendar shows locations',
   'gate.when.countdown_shown': 'this calendar shows countdowns',
   // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
@@ -652,7 +654,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'upgrade.made_private': '{name} is private now.',
   'config_migration.future_title': 'This Card Uses a Newer Configuration',
   'config_migration.future_message':
-    'This editor supports configuration version 5, but the card uses version {version}. Update Calendar Card Pro before editing it.',
+    'This editor supports configuration version {current}, but the card uses version {version}. Update Calendar Card Pro before editing it.',
   'config_migration.invalid_title': 'Configuration Version Is Invalid',
   'config_migration.invalid_message':
     'The card has an invalid configuration version ({value}). Correct it in YAML before using the visual editor.',
@@ -838,6 +840,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.label_icon_source': 'Icon Source',
   'todo_list.label_icon_source.helper':
     'Follows the icon under Settings, Devices & Services, Entities. Lists without one keep their dot.',
+  // Display only (#1365): the list leaves the card while empty but stays in the filter and in +.
+  'todo_list.hide_when_empty': 'Hide When Empty',
+  'todo_list.hide_when_empty.helper':
+    'Takes the list off the card while it has no open to-dos. It stays in the filter and in Completed, + still offers it, and its first new to-do brings it back.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',
@@ -939,6 +945,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'chip.time_left': 'Time Left',
   'chip.progress_bar': 'Progress Bar',
   'chip.duration': 'Duration',
+  'chip.labels': 'Calendar Labels',
   'chip.now': 'Now',
   'chip.hint':
     "Each event shows the parts that are pressed. A pressed part's settings follow below.",
@@ -1289,6 +1296,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_between_lanes: 'Between Lanes',
   heading_across_the_grid: 'Across the Grid',
   heading_replace: 'Text Replacement',
+  heading_age: 'Ages & Anniversaries',
   heading_multiday: 'Multi-Day Events',
   // Which Events' heading over how multi-day events are split and drawn, and how many rows of
   // all-day events Grid's band holds. A calendar's page keeps `heading_multiday`.
@@ -1374,6 +1382,22 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.replace_with': 'Replace With',
   'entity.replace_with.helper': 'Left empty, the match is removed.',
 
+  // --- Ages & anniversaries -------------------------------------------------
+  'entity.year_pattern_mode': 'Year Pattern',
+  'entity.year_pattern_mode.option.default.label': 'Default (YEAR=…)',
+  'entity.year_pattern_mode.option.custom.label': 'Custom',
+  'entity.year_pattern_mode.helper':
+    'Default reads the year from a YEAR= marker in the description, such as YEAR=1990. Custom reads it with a pattern of your own.',
+  'entity.year_pattern': 'Custom Year Pattern',
+  'entity.year_pattern.helper':
+    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\). Left empty, only a YEAR= marker is read.',
+  'entity.year_field': 'Read Year From',
+  'entity.year_field.option.description.label': 'Description',
+  'entity.year_field.option.title.label': 'Event title',
+  'entity.year_field.helper':
+    'Where the custom pattern looks for the year. The built-in YEAR= marker always reads the description.',
+  'entity.year_pattern.aliases': 'birthday, birth year',
+
   // --- The time grid's own block ----------------------------------------------
   //
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
@@ -1415,7 +1439,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.axis_label_minutes.option.120.label': '2 hours',
   'time_grid.axis_label_minutes.option.180.label': '3 hours',
   'time_grid.show_now_line': 'Now Line',
-  'time_grid.show_now_line.helper': 'Hidden when now falls outside the hours shown.',
+  'time_grid.show_now_line.helper':
+    'The time on the hour axis, a faint line across the days and a solid one across today. Hidden when the days shown do not include today, or now falls outside the hours shown.',
   'time_grid.allday_band_max_rows': 'Most All-Day Rows',
   'time_grid.allday_band_max_rows.helper':
     'Where not all banners fit, the last row shows “+N more”.',
@@ -1558,6 +1583,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'language_mode.option.system.label': 'Follow Home Assistant',
   // Each language the card speaks, by its own name and code, so no translation of this table
   // is needed: a reader finds their language as they write it.
+  'language_mode.option.ar.label': 'العربية (ar)',
   'language_mode.option.bg.label': 'Български (bg)',
   'language_mode.option.ca.label': 'Català (ca)',
   'language_mode.option.cs.label': 'Čeština (cs)',
@@ -1568,6 +1594,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'language_mode.option.en-gb.label': 'British English (en-gb)',
   'language_mode.option.es.label': 'Español (es)',
   'language_mode.option.et.label': 'Eesti (et)',
+  'language_mode.option.eu.label': 'Euskara (eu)',
   'language_mode.option.fi.label': 'Suomi (fi)',
   'language_mode.option.fr.label': 'Français (fr)',
   'language_mode.option.he.label': 'עברית (he)',
@@ -1602,6 +1629,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_format.option.system.label': 'Follow Home Assistant',
   'time_format.option.24.label': '24 Hour',
   'time_format.option.12.label': '12 Hour',
+  secondary_calendar_mode: 'Second Calendar',
+  'secondary_calendar_mode.helper':
+    'Shows each date in a second calendar too, small and gray beside it, in the card’s language.',
+  'secondary_calendar_mode.aliases': 'alternate calendar, Jewish, Islamic, lunar',
+  'secondary_calendar_mode.option.none.label': 'None',
+  'secondary_calendar_mode.option.hebrew.label': 'Hebrew',
+  'secondary_calendar_mode.option.islamic-umalqura.label': 'Hijri (Umm al-Qura)',
+  'secondary_calendar_mode.option.islamic-civil.label': 'Hijri (Tabular)',
+  'secondary_calendar_mode.option.persian.label': 'Persian',
+  'secondary_calendar_mode.option.chinese.label': 'Chinese Lunar',
+  'secondary_calendar_mode.option.dangi.label': 'Korean Lunar',
 
   // --- Card & Header --------------------------------------------------------
   'panel.card': 'Card & Header',
@@ -1730,12 +1768,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_min_rows.helper':
     'Each list in Lists mode, and each section in Today mode, keeps at least this many rows before the sidebar scrolls.',
   'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
+  'todos.sidebar_width': 'Sidebar Width',
+  'todos.sidebar_width.helper':
+    'Automatic scales the sidebar from 256 to 320 pixels. Enter a width to set the card’s default. Resizing on the dashboard applies only in that browser.',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':
     'Full Size Only keeps the To-dos view, and To-dos in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
   'todos.view_in.option.card.label': 'Card & Full Size',
   'todos.view_in.option.full_size.label': 'Full Size Only',
   'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
+  'todos.all_min_rows': 'To-dos Per List',
+  'todos.all_min_rows.helper':
+    'Each list’s card under All shows at least this many to-dos before +N more. A list with just one more shows it too, and a card with a height of its own shows more where they fit.',
+  'todos.all_min_rows.aliases': 'max items, limit, how many, compact',
   'todos.sidebar_density': 'Density',
   'todos.sidebar_density.helper':
     'Default fits the room around your lists; Compact fits more to-dos with smaller text. Both set the sidebar and the To-dos view’s list rail.',
@@ -1767,6 +1812,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.default_sort': 'Default Sort Order',
+  'todos.default_sort.helper':
+    'Starting order for open items on each list’s page. A choice on this device overrides it. Custom Order needs a list that supports reordering.',
+  'todos.default_sort.option.due_date.label': 'Due Date',
+  'todos.default_sort.option.alphabetical.label': 'Alphabetical',
+  'todos.default_sort.option.custom.label': 'Custom Order',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
     'A to-do’s notes show under its title in the To-dos view, up to eight lines.',
@@ -1935,6 +1986,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts the time on the title’s line, without its clock. Title Line Limit 1 or Scroll Long Titles keeps both on one line, which needs a wide event row.',
   'time_position.option.below.label': 'Below the title',
   'time_position.option.title.label': 'Beside the title',
+  show_labels: 'Show Calendar Labels',
+  'show_labels.helper':
+    'Off hides the label each calendar draws beside its events. The calendar’s name stays in the Calendar Filter, the search and Event Details.',
   show_end_time: 'Show End Time',
   show_duration: 'Show Duration',
   'show_duration.helper':
@@ -2000,7 +2054,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts a green “Now” before the time of events that are happening right now and are shorter than a full day.',
   now_color: 'Now Color',
   'now_color.helper':
-    'The color of an event that is happening right now, and of the now line in grid view.',
+    "The color of an event that is happening right now, and of grid view's now line. It is drawn a shade darker on a light theme and lighter on a dark one, so it stays readable.",
   progress_bar_color: 'Progress Bar Color',
   progress_bar_height: 'Progress Bar Height',
   progress_bar_width: 'Progress Bar Width',
@@ -2147,6 +2201,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Lets you change an event in its details, on calendars that support it.',
   allow_event_delete: 'Allow Deleting Events',
   'allow_event_delete.helper': "Offers Delete in an event's details, on calendars that support it.",
+  // How the card answers the pointer, after what a press opens and what it may change. Each names
+  // Home Assistant's own cards, which answer the same way, so turning one off reads as a choice
+  // rather than a repair. The keyboard's focus ring is neither, and always shows.
+  hover_highlight: 'Hover Highlight',
+  'hover_highlight.helper':
+    'Shades events, to-dos, days and buttons under the mouse, as Home Assistant’s own cards do.',
+  press_animation: 'Press Animation',
+  'press_animation.helper':
+    'Shades what you tap or click while it is pressed, as Home Assistant’s own cards do.',
   // Every time field the card draws, an event's start and end and a to-do's due time. The picker's
   // minute column follows it in Firefox, and Chrome and Edge from 156, on a computer; iOS and
   // Android pickers show every minute, which the docs say and the helper leaves to them.

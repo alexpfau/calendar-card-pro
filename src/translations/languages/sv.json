@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Det här kortet sparades med en nyare version av Calendar Card Pro. Uppdatera Calendar Card Pro för att visa det.",
   "daysOfWeek": ["Sön", "Mån", "Tis", "Ons", "Tors", "Fre", "Lör"],
   "fullDaysOfWeek": ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"],
   "months": ["Jan", "Feb", "Mar", "Apr", "Maj", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dec"],
@@ -27,6 +28,7 @@
   "loading": "Laddar kalenderhändelser...",
   "error": "Fel: Kalenderentiteten hittades inte eller är felaktigt konfigurerad.",
   "loadFailed": "Kunde inte läsas in:",
+  "stillLoading": "Läses fortfarande in:",
   "newEvent": "Ny händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",

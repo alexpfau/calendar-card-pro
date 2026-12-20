@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Tę kartę zapisano w nowszej wersji Calendar Card Pro. Zaktualizuj Calendar Card Pro, aby ją wyświetlić.",
   "daysOfWeek": ["Nd", "Pn", "Wt", "Śr", "Cz", "Pt", "Sb"],
   "fullDaysOfWeek": [
     "niedzieli",
@@ -35,6 +36,7 @@
   "loading": "Ładowanie wydarzeń z kalendarza...",
   "error": "Błąd: encja kalendarza nie została znaleziona lub jest niepoprawnie skonfigurowana",
   "loadFailed": "Nie udało się wczytać:",
+  "stillLoading": "Nadal trwa wczytywanie:",
   "newEvent": "Nowe wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",

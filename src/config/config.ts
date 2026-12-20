@@ -123,6 +123,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   show_month: true,
   month_font_size: '12px',
   month_color: 'var(--primary-text-color)',
+  secondary_calendar: undefined, // No second date
   weekend_weekday_color: undefined, // Inherit from weekday_color
   weekend_day_color: undefined, // Inherit from day_color
   weekend_month_color: undefined, // Inherit from month_color
@@ -146,11 +147,10 @@ export const DEFAULT_CONFIG: Types.Config = {
   show_time_left: false,
   show_progress_bar: false,
   show_now_indicator: true,
-  // The card's color for "now": a running event's time in list and column view, and the
-  // grid's now line, so the two always agree; a view block's own now_color sets it for that
-  // view alone. Emerald, to sit with the card's own colors rather than with the theme's error
-  // red. It is a quiet line on a white card, about 1.9:1, and a bright one on a dark card;
-  // `var(--error-color)` brings the red back for anyone who wants the line to stand out.
+  // The card's color for "now": a running event's time in list and column view, and Grid's now
+  // indicator. Emerald, to sit with the card's own colors rather than with the theme's error red;
+  // a view block's own now_color sets it for that view alone. Every view draws it mixed toward
+  // the theme's text color (the now ink, `.event-now` in the stylesheet), never raw.
   now_color: '#34d399',
   progress_bar_color: 'var(--secondary-text-color)',
   // Three quarters of the time text: every bar carries the time font size, so `em` follows
@@ -164,6 +164,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   event_color: 'var(--primary-text-color)',
   empty_day_color: 'var(--primary-text-color)',
   show_time: true,
+  show_labels: true,
   time_position: 'below',
   show_single_allday_time: true,
   show_multiday_allday_time: true,
@@ -239,6 +240,8 @@ export const DEFAULT_CONFIG: Types.Config = {
   // Five minutes, as `minute-step.ts` › `DEFAULT_MINUTE_STEP`: written out, since `check:docs` reads
   // this table as text.
   minute_step: 5,
+  hover_highlight: true,
+  press_animation: true,
 
   // The toolbar ships hidden; shown, it draws what anyone looking at a calendar needs: every
   // control on except `reset`, which is for a screen several people share, and `overlay`. Elsewhere
@@ -284,7 +287,7 @@ export type ConfigVersionState =
  * Classifies the authored configuration format without coercing it.
  *
  * @param config - Raw configuration before defaults are merged
- * @returns The version state the editor must honor
+ * @returns The version state the card and editor must honor
  */
 export function configVersionState(config: Readonly<Record<string, unknown>>): ConfigVersionState {
   if (!Object.prototype.hasOwnProperty.call(config, 'config_version')) {
@@ -1775,6 +1778,8 @@ export function normalizeEntities(
           replace_field: item.replace_field,
           replace_pattern: item.replace_pattern,
           replace_with: item.replace_with,
+          year_field: item.year_field,
+          year_pattern: item.year_pattern,
           split_multiday_events: item.split_multiday_events,
           multiday_banners: item.multiday_banners,
           event_type: item.event_type,

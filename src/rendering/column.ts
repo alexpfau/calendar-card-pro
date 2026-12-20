@@ -47,6 +47,30 @@ function columnRuleWidth(config: Types.Config): string {
 }
 
 /**
+ * The room a day's washes on a card with to-dos have before the line ahead of them, where a gutter
+ * or a line is given as a percentage (backlog item 864). The stylesheet reads it against a different
+ * box than the grid does, so it cannot place it against the line, and the day keeps no room: its
+ * events wash from their edge and its to-dos as on a tinted card, never across the line.
+ */
+const NO_RULE_ROOM = '-100px';
+
+/** Whether a length is a percentage, or holds one. */
+const holdsPercentage = (length: string): boolean => length.includes('%');
+
+/**
+ * The room before the rule a day without lanes follows, as its washes keep 4px from it.
+ *
+ * @param gap - The gutter the rule stands in the middle of
+ * @param width - The rule's width
+ * @returns The room, or {@link NO_RULE_ROOM}
+ */
+function ruleRoom(gap: string, width: string): string {
+  return holdsPercentage(gap) || holdsPercentage(width)
+    ? NO_RULE_ROOM
+    : `calc((${gap} - ${width}) / 2 - 4px)`;
+}
+
+/**
  * Render one vertical rule, centered in the gutter to the inline-start of a column.
  *
  * The separator overlays the column's grid cell and is pulled into the gutter, so
@@ -265,6 +289,7 @@ function renderColumnLaneCells(
           todos && lane
             ? todos.rows('column', day.todos, {
                 events,
+                showLabels: config.show_labels !== false,
                 scaled: TextScale.scalerFor(config),
                 event,
                 lane: lane.head.key,
@@ -302,6 +327,8 @@ function renderColumnLaneCells(
  * @param eventsTappable - Whether each event is a tap target of its own
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
  * @param heads - The lanes drawn, a row each, or none for a single stack of events
+ * @param ruleWidth - The width of the rule drawn before this day, whose room its washes keep to, or
+ *   undefined
  * @returns Rendered day column
  */
 function renderDayColumn(
@@ -314,6 +341,7 @@ function renderDayColumn(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  ruleWidth?: string,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -351,6 +379,12 @@ function renderDayColumn(
       style=${styleMap({
         gridColumn: String(columnIndex + 1),
         gridRow: lanes ? `2 / span ${heads.length + 1}` : '2',
+        ...(ruleWidth !== undefined && {
+          '--todo-day-rule-room': ruleRoom(
+            ViewConfig.sanitizeGutter(config.day_spacing),
+            ruleWidth,
+          ),
+        }),
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
@@ -382,6 +416,7 @@ function renderDayColumn(
             : leaves
               ? leaves.rows('column', day.todos, {
                   events: day.events,
+                  showLabels: config.show_labels !== false,
                   scaled: TextScale.scalerFor(config),
                   event: (index, at, rows, run) =>
                     renderColumnEvent(
@@ -535,12 +570,18 @@ export function renderColumnGroupedEvents(
   const offset = lanes ? 1 : 0;
   const weekRows = buildWeekRows(days, boundaries, config, offset);
 
-  const separators = boundaries
+  const drawn = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
-    .filter(({ separator, index }) => separator !== null && index > 0)
-    .map(({ separator, index }) =>
-      renderDaySeparator(separator as DaySeparator, index + offset, gutter, lanes),
+    .filter(
+      (entry): entry is { separator: DaySeparator; index: number } =>
+        entry.separator !== null && entry.index > 0,
     );
+  const separators = drawn.map(({ separator, index }) =>
+    renderDaySeparator(separator, index + offset, gutter, lanes),
+  );
+  // Without lanes, a day's washes on a card with to-dos keep clear of the rule drawn before it,
+  // which stands in the middle of the gutter (backlog item 864).
+  const ruleBefore = new Map(drawn.map(({ separator, index }) => [index, separator.width]));
 
   return html`
     <div
@@ -560,6 +601,10 @@ export function renderColumnGroupedEvents(
               // a ring clear of (`ViewConfig.columnRuleWidths`).
               ...(config._todoDays && {
                 '--todo-day-rule-width': columnRuleWidth(config),
+                // The stylesheet reckons the room before a lane's line from these, but no percentage.
+                ...([gutter, ...ViewConfig.columnRuleWidths(config)].some(holdsPercentage) && {
+                  '--todo-day-rule-room': NO_RULE_ROOM,
+                }),
               }),
             }
           : {}),
@@ -592,6 +637,7 @@ export function renderColumnGroupedEvents(
           eventsTappable,
           dayAdd,
           heads,
+          lanes || !config._todoDays ? undefined : ruleBefore.get(index),
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>

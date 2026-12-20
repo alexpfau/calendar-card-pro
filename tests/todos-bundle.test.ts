@@ -55,12 +55,15 @@ const kit = (): TodoKit => ({
     edge: UI.SWIPE_EDGE_GUARD,
   },
   languageMark: () => '',
+  dashboardDirection: () => undefined,
+  titleDirection: () => undefined,
   translations: () => ({}) as never,
   todoLanguage: () => undefined,
   keyFingerprint: () => '',
   linkText: () => [],
   intlLocales,
   formatTime: () => '',
+  isolateClockReadings: (text: string) => text,
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,
@@ -126,6 +129,30 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   43: ['83765d62a357657b'],
   // The Day Panel owns the live region for check-offs made in it.
   44: ['41cf76b541122b96'],
+  // The dock and rail share a resize controller, and Full Size inherits the opener's width.
+  45: ['e83394dbea1323ae'],
+  46: ['903da285e19b9c3c'],
+  47: ['05fa2ac960c5249a'],
+  // Linked list colors follow their opener's calendar templates.
+  48: ['559f3f6aac3dc460'],
+  // The card's language file carries the group-source string (backlog item 735).
+  49: ['02b7c5883dbe33de'],
+  // The language file carries the strings of editing a to-do in place (backlog item 755).
+  50: ['b734fe1d6e867b34'],
+  // The card's clock-reading layout, so a to-do's 12-hour time reads whole beside right-to-left
+  // words as an event's does.
+  51: ['ff6e19f343efa533'],
+  // A list may hide while empty, and the card asks which lists do for its lanes (#1365).
+  52: ['fc16e2221178df9e'],
+  // Calendar-day leaves read the layout's label switch and the dashboard's direction.
+  53: ['2b52a512670ccffc'],
+  54: ['6e67547dcb64b3e1'],
+  // The card's language file no longer carries the group-source string.
+  55: ['432157882c6dffb5'],
+  // v7.1 patch kits start at 100 so they never collide with v7.2.
+  100: ['d338b5442bc21ab0'],
+  // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
+  101: ['b7b0c1772895e098'],
 };
 
 describe('the kit version', () => {

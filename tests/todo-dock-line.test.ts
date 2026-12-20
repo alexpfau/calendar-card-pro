@@ -236,4 +236,34 @@ describe('a card whose lists put to-dos on its days', () => {
     const none = await mount({ lanes: true });
     expect(none.config._todoDays).toBeUndefined();
   });
+
+  it('says so while its layout’s events are tinted, which keep their washes as they were (864)', async () => {
+    const tinted = (card: Awaited<ReturnType<typeof mount>>) =>
+      $(card, 'ha-card')!.classList.contains('todo-days-tinted');
+    const plain = await mount({ ...LANES, view: 'list' });
+    expect(tinted(plain)).toBe(false);
+    document.body.replaceChildren();
+    // Read per layout, as the tint is.
+    const listTinted = await mount({
+      ...LANES,
+      view: 'list',
+      list: { event_background_opacity: 20 },
+    });
+    expect(tinted(listTinted)).toBe(true);
+    document.body.replaceChildren();
+    const otherTinted = await mount({
+      ...LANES,
+      view: 'list',
+      column: { event_background_opacity: 20 },
+    });
+    expect(tinted(otherTinted)).toBe(false);
+    document.body.replaceChildren();
+    // Only where to-dos stand on the days.
+    const offDays = await mount({
+      ...LANES,
+      event_background_opacity: 20,
+      todo_lists: [{ entity: CHORES, show_in_calendar: false }],
+    });
+    expect(tinted(offDays)).toBe(false);
+  });
 });

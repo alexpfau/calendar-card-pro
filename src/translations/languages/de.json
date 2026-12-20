@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Diese Karte wurde mit einer neueren Version von Calendar Card Pro gespeichert. Aktualisiere Calendar Card Pro, um sie anzuzeigen.",
   "daysOfWeek": ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
   "fullDaysOfWeek": [
     "Sonntag",
@@ -35,6 +36,7 @@
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
   "loadFailed": "Laden fehlgeschlagen:",
+  "stillLoading": "Wird noch geladen:",
   "newEvent": "Neuer Termin",
   "movedTo": "Verschoben auf {time}",
   "undo": "Rückgängig",

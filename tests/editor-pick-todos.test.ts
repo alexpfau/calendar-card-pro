@@ -358,6 +358,8 @@ describe('Pick From Preview’s to-do parts', () => {
           }
         }
         for (const element of leaves(root)) {
+          // The live resize control is omitted from the editor preview.
+          if (element.closest('.todo-resize') !== null) continue;
           if (element.closest(TODO_SURFACES) === null) continue;
           elements++;
           const part = partOn(pathOf(element), card);
@@ -447,9 +449,13 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
+        // On All's list cards, its notes' first lines, and the notes whole for a screen reader
+        // (backlog item 755).
+        '.todo-row[data-key] ⊃ span.todo-note-line',
         // Its notes (backlog item 720), the row's part as its title is.
         '.todo-row[data-key] ⊃ span.todo-notes',
         '.todo-row[data-key] ⊃ span.todo-title',
+        '.todo-row[data-key] ⊃ span.todo-visually-hidden',
         // A row's (i), which a pointer meets only on the row it opens (backlog item 502).
         '.todo-row[data-key] ⊃ svg.todo-icon',
         '.todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head ⊃ button.todo-route',
@@ -478,6 +484,12 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due-long',
         '.todo-sidebar ⊃ span.todo-title',
+        '.todo-sort ⊃ span',
+        '.todo-sort ⊃ svg.todo-icon',
+        '.todo-sort-menu ⊃ span.layout-menu-label',
+        '.todo-sort-menu ⊃ span.layout-menu-page',
+        '.todo-sort-menu ⊃ span.layout-menu-surface',
+        '.todo-sort-menu ⊃ svg.todo-icon.view-switcher-check',
         '.todo-tiles ⊃ span.todo-tile-count',
         '.todo-tiles ⊃ span.todo-tile-dot',
         '.todo-tiles ⊃ span.todo-tile-name',
@@ -492,6 +504,7 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-view ⊃ span.todo-line-status',
         '.todo-view ⊃ span.todo-list-name',
         '.todo-view ⊃ span.todo-meta',
+        '.todo-view ⊃ span.todo-note-line',
         '.todo-view ⊃ span.todo-ring.dotted',
         '.todo-view ⊃ span.todo-title',
         '.todo-view ⊃ span.todo-visually-hidden',

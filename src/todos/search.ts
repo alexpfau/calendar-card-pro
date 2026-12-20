@@ -34,7 +34,9 @@ const UNSEARCHED: FoldedText = { text: '' };
 export function searchTodos(session: Session): TodoSearch {
   const model = session.model();
   const host = session.host;
-  const hidden = host.hiddenLists().join('\n');
+  // A list `hide_when_empty` takes off is found as one the filter hides (#1365): a checked to-do
+  // found there would point at a list nothing draws.
+  const hidden = session.screened().join('\n');
   const checked = host.setup().reachable || session.todos().show_completed;
   // The clock is the layout's on screen, which a switch changes and the model does not see.
   // The strings too, not only the language: a card that drew before its language file came in

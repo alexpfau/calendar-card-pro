@@ -287,6 +287,7 @@ const isStructural = (raw) => raw.startsWith('[') || raw.startsWith('{');
  * text color.
  */
 const TODO_RUNTIME_FALLBACKS = new Map([
+  ['sidebar_width', 'Automatic'],
   ['sidebar_list_name_font_size', 'from `sidebar_density`'],
   ['sidebar_list_name_color', "each list's own color"],
   ['sidebar_todo_font_size', 'from `sidebar_density`'],
@@ -326,6 +327,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // absent leaves `entityAccentColor` on the first-listed calendar's color, exactly as a
   // merged row rendered before the feature. There is nothing to fall back to.
   ['duplicate_accent_color', '-'],
+  // config/secondary-calendars.ts `secondaryCalendarNamed` — absent, or any value it does not
+  // take, names no calendar, and every caller then hands back what it was given: no second date.
+  ['secondary_calendar', '-'],
   // translations/localize.ts `getEffectiveLanguage()` — config, then the HA locale, then
   // its base tag, then `en`.
   ['language', '`System`, fallback `en`'],

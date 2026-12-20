@@ -73,15 +73,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-text-color)
       );
       --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+      /* The inline editor's rows, adding and editing alike (backlog item 755). */
+      --todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+      /* Cancel in words, on that shade and on the Clear question's tint: the secondary ink with a
+         fifth of the text's, so it steps back from the text yet holds 4.5:1 on the shade, where
+         the secondary ink alone fell to 4.3:1 in the default light theme (backlog item 757). */
+      --todo-cancel-ink: color-mix(
+        in srgb,
+        var(--secondary-text-color) 80%,
+        var(--primary-text-color)
+      );
       --todo-selected: color-mix(
         in srgb,
         var(--primary-color) 16%,
         var(--calendar-card-toolbar-fill, transparent)
       );
-      /* Where the view is, its tile or list chosen in the rail and the title menu: the primary
-         color at twice the wash a row takes under the pointer, over nothing, so a list's name in
-         its ink keeps 4.5:1 on it in a dark theme, where a gray under it lowered that. */
-      --todo-current: color-mix(in srgb, var(--primary-color) 16%, transparent);
       /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
       /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
@@ -94,9 +100,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-add-press: rgba(0, 0, 0, 0.16);
     }
 
-    /* A list's name in its heading ink, and the Day Panel's title where a sidebar block's peek
-       names its block in it (backlog item 559), mixed from the ring the panel's head passes on. */
+    /* A list's name in its heading ink, "+N more" on a list's card or page, and the Day Panel's
+       title where a sidebar block's peek names its block in it (backlog item 559), mixed from
+       the ring the element or its ancestor passes on. */
     .todo-list-heading,
+    .todo-more,
+    .todo-edit-done,
     .todo-clear,
     .day-panel-title {
       --todo-heading-ink: color-mix(
@@ -145,14 +154,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-panel,
       .todo-cal,
       .todo-list-heading,
+      .todo-more,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
+        --todo-editor-shade: rgba(127, 127, 127, 0.12);
+        --todo-cancel-ink: var(--secondary-text-color);
         --todo-selected: rgba(127, 127, 127, 0.16);
-        --todo-current: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
       }
     }
@@ -183,6 +195,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
       }
       .todo-list-heading,
+      .todo-more,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-heading-ink: color-mix(
@@ -217,17 +231,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             calc(a * 2.2) calc(b * 2.2)
         );
       }
+      /* A list whose color has almost no hue, white or black or a gray, is named in less of it, so
+         its name still reads where the card is as light or as dark as the list (backlog item 756):
+         the color goes into the mix at an opacity that falls with its chroma, which the mix weighs
+         as a smaller share (27% for no hue at all), and the result is made opaque again. Any
+         color with a hue keeps its 45%. A white list's name on a light card was 4.46:1, a black
+         list's on a dark one 2.64:1. */
       .todo-list-heading,
+      .todo-more,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-heading-ink: oklab(
           from
             color-mix(
               in oklab,
-              var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--primary-color)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                45%,
               var(--primary-text-color)
             )
-            l calc(a * 2.2) calc(b * 2.2)
+            l calc(a * 2.2) calc(b * 2.2) / 1
         );
       }
     }
@@ -278,6 +304,133 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: row;
     }
 
+    .todo-dock,
+    .todo-view-surface.two-panes {
+      position: relative;
+    }
+
+    /* The separator straddles the sidebar's own edge, which a pointer drags and the cursor alone
+       marks. Its grip is the mouse's, 4px each side of the edge; where a finger may press, the
+       strip takes 6px of the sidebar's empty padding and the whole gap, short of its rows and of
+       the calendar's first column. */
+    .todo-resize {
+      --todo-resize-gap: 16px;
+      --todo-resize-inside: 4px;
+      --todo-resize-outside: 4px;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(var(--todo-separator-offset) - var(--todo-resize-inside));
+      inline-size: calc(var(--todo-resize-inside) + var(--todo-resize-outside));
+      z-index: 2;
+      outline: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: pan-y;
+    }
+
+    ha-card:not(.column-view):not(.grid-view):not(.month-view) > .todo-dock > .todo-resize {
+      --todo-resize-gap: 8px;
+    }
+
+    @media (any-pointer: coarse) {
+      .todo-resize {
+        --todo-resize-inside: 6px;
+        --todo-resize-outside: var(--todo-resize-gap);
+      }
+    }
+
+    /* The edge while a finger holds it, taking the accent as the hold takes, and while it drags. */
+    .todo-resize::before {
+      content: '';
+      position: absolute;
+      inset-block: 6px;
+      inset-inline-start: calc(var(--todo-resize-inside) - 1.5px);
+      inline-size: 3px;
+      border-radius: 2px;
+      background: var(--primary-color);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .todo-resize.holding::before {
+      opacity: 1;
+      transition: opacity 350ms linear 150ms;
+    }
+
+    /* Without the fade, the edge takes the accent once the hold has taken. */
+    @media (prefers-reduced-motion: reduce) {
+      .todo-resize.holding::before {
+        opacity: 0;
+        transition: none;
+      }
+    }
+
+    .todo-resize.resizing::before {
+      opacity: 1;
+    }
+
+    /* Capture hands the drag's cursor to the strip, so it keeps the grip's. */
+    .todo-resize.resizing {
+      cursor: col-resize;
+    }
+
+    /* The keyboard's ring marks the edge too, whatever the strip's size. */
+    .todo-resize-grip {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(var(--todo-resize-inside) - 4px);
+      inline-size: 8px;
+      cursor: col-resize;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-grip {
+      outline: 2px solid var(--primary-text-color);
+      outline-color: color-mix(in srgb, var(--primary-color), var(--primary-text-color));
+      outline-offset: -2px;
+    }
+
+    .todo-resize-label {
+      position: absolute;
+      inset-block-start: 5.5rem;
+      inset-inline-start: calc(100% + 8px);
+      max-inline-size: 14rem;
+      display: none;
+      inline-size: max-content;
+      padding: 4px 8px;
+      border: 1px solid var(--divider-color, var(--secondary-text-color));
+      border-radius: 6px;
+      background: var(--ha-card-background, var(--card-background-color));
+      color: var(--primary-text-color);
+      font:
+        12px/1.4 system-ui,
+        sans-serif;
+      pointer-events: none;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-label,
+    .todo-resize.resizing > .todo-resize-label,
+    .todo-resize[data-custom].inspect > .todo-resize-label {
+      display: block;
+    }
+
+    .todo-resize-key-hint,
+    .todo-resize-touch-hint,
+    .todo-resize:focus-visible:not(.pointer-focus) .todo-resize-mouse-hint,
+    .todo-resize.resizing .todo-resize-mouse-hint {
+      display: none;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) .todo-resize-key-hint,
+    .todo-resize.touch .todo-resize-touch-hint {
+      display: inline;
+    }
+
+    .todo-resize-arrow {
+      display: inline-block;
+      transform: scaleX(var(--todo-resize-direction, 1));
+    }
+
     /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
        writes the sidebar's own figure (--todo-rail-size), 29% of the card rather than of the view
        (backlog item 559), and the same rule stands in until it has. It is the sidebar's panel too.
@@ -304,12 +457,72 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The heading at the row's top, so its words sit where the month's do under the card's title,
        with the rail and without it: the title menu fills the row, a heading beside the rail does
-       not. */
+       not. The vertical clip bounds both title-row pills' 44px ::before hit areas to the row's top
+       and bottom so neither overhangs into the card's top padding, the header, or the pane body,
+       while -8px inline keeps .todo-pane-heading.with-menu (-8px) unclipped in LTR and RTL;
+       top-layer <dialog> menus escape clip-path. */
     .todo-pane-title {
       display: flex;
       align-items: flex-start;
       gap: 8px;
       min-block-size: 44px;
+      clip-path: inset(0 -8px);
+    }
+
+    /* The heading and sort button share one baseline so the sort label aligns with the list title
+       text rather than the bottom of a picture beside it (backlog item 745). The row keeps
+       align-items: flex-start so the heading stays at the top whenever the sort button is absent. */
+    .todo-pane-title > .todo-pane-heading {
+      align-self: baseline;
+    }
+
+    /* Same weight as Clear (500) on the inherited card font, keeping secondary-text gray. Its
+       baseline comes from the label span and a zero-width ::after strut (for the narrow icon-only
+       form), while align-items: center keeps the icon centered on the text. Reserving 44px inline
+       keeps the narrow icon-only hit target inside the pane, while the ::before hit area expands
+       vertically to 44px without pulling the pill down to the row's bottom. */
+    .todo-pane-title .todo-sort {
+      align-self: baseline;
+      align-items: center;
+      flex: 0 0 auto;
+      justify-content: center;
+      gap: 0;
+      min-inline-size: 44px;
+      min-block-size: 0;
+      max-inline-size: 40%;
+      margin-inline-start: auto;
+      padding-block: 4px;
+      padding-inline: 8px;
+      color: var(--secondary-text-color);
+      font-weight: 500;
+      line-height: max(20px, 1.4em);
+    }
+
+    .todo-pane-title .todo-sort > span {
+      align-self: baseline;
+      min-inline-size: 0;
+      margin-inline-start: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-pane-title .todo-sort::after {
+      content: '\\200B';
+      align-self: baseline;
+      inline-size: 0;
+      overflow: hidden;
+    }
+
+    /* Expand both title-row pills (.todo-title-menu and .todo-sort) to a 44px vertical hit area
+       while inheriting inset-inline: 0; .todo-pane-title clips any vertical overhang to the row. */
+    .todo-pane-title .toolbar-month-button::before {
+      inset-block: min(0px, calc(100% - 44px));
+    }
+
+    /* Drawn inside the pill, as the title menu's ring is, so it never crosses the row's edge. */
+    .todo-pane-title .todo-sort:focus-visible {
+      outline-offset: -2px;
     }
 
     /* In the month heading's type, which it stands in for: the title's size and color, the name
@@ -348,9 +561,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 400;
     }
 
+    /* Drawn inside the heading, matching .todo-title-menu and .todo-sort, so it stays whole inside
+       .todo-pane-title's vertical clip and never crosses the header above it. */
     .todo-pane-heading:focus-visible {
       outline: 2px solid var(--calendar-card-focus-ring-color);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
 
     .todo-pane-name {
@@ -679,6 +894,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 10px;
       border-radius: 50%;
       background: var(--calendar-card-todo-ring);
+    }
+
+    /* A dot keeps a rim of its own color mixed halfway to the text color, so a list as light or as
+       dark as what it stands on, White or Yellow on a light card, Navy or Black on a dark one, still
+       shows its dot (backlog item 756); on any other color the rim is a deeper shade of it. */
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-dot {
+        box-shadow: inset 0 0 0 1px
+          color-mix(in oklab, var(--calendar-card-todo-ring) 50%, var(--primary-text-color));
+      }
     }
 
     /* A list's label (todos-loader.ts, todoListLabel): before a to-do's title, as a calendar's
@@ -1232,18 +1457,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       opacity: 0.4;
     }
 
-    /* ===== One hover for every checkbox (backlog item 731) =====
-       Every ring a press checks off answers the pointer as the card's other controls do (backlog
-       item 558): the card's wash, 8% of its accent, 16% pressed, in a disc behind the ring, as a
-       sidebar heading's + draws it, fading in over the same 120 ms. A check is drawn only once the
-       to-do is checked, so a hovered ring never looks done. The disc is a quarter of the ring past
-       it, 24px around a row's ring, and less past a dense ring: inside a Grid pill, and cut at the
-       top and bottom by a wide month's line, which is barely taller than its ring. Its targets are
-       the three a press checks off through: a row's check cell, a details' Done row, and a dense
-       line's ring under a mouse (ring.ts). A read-only to-do draws no input, and a check-off on
-       its way is aria-disabled, so neither answers. A details' Done row is drawn outside the card,
-       where the popover's own wash stands in. The ring isolates, so the disc stands on the ground
-       under the ring rather than behind its row's fill. */
+    /* ===== One hover for every checkbox (backlog items 731 and 732) =====
+       Every ring a press checks off answers the pointer in a disc behind the ring, in its list's
+       color: 18% of it hovered, 32% pressed (24% and 34% in a dark theme, darkStrengths), raw rather
+       than mixed toward the text color, so it reads as the list's even on its row's own wash. The
+       disc grows in from 65% as it fades in, over the 120 ms a sidebar heading's + takes, and
+       without growing under reduced motion. A check is drawn only once the to-do is checked, so a
+       hovered ring never looks done. The disc is a quarter of the ring past it, 24px around a row's
+       ring, and less past a dense ring: inside a Grid pill, and cut at the top and bottom by a wide
+       month's line, which is barely taller than its ring. Its targets are the three a press checks
+       off through: a row's check cell, a details' Done row, and a dense line's ring under a mouse
+       (ring.ts). A read-only to-do draws no input, and a check-off on its way is aria-disabled, so
+       neither answers. Outside the card, where no list's color is set, the card's accent, else the
+       popover's. The ring isolates, so the disc stands on the ground under the ring rather than
+       behind its row's fill. */
     input.todo-ring,
     .todo-line-ring {
       isolation: isolate;
@@ -1258,7 +1485,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       background: transparent;
       pointer-events: none;
-      transition: background-color 120ms ease;
+      transform: scale(0.65);
+      transition:
+        background-color 120ms ease,
+        transform 120ms ease;
     }
 
     .todo-line-ring::after {
@@ -1269,14 +1499,49 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
       label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
       .todo-checkable[data-ring-hover] > .todo-line-ring::after {
-        background: var(--todo-row-wash-hover, var(--hover-wash));
+        background: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--ha-ripple-hover-color, var(--accent)))
+            var(--calendar-card-disc-hover-share, 18%),
+          transparent
+        );
+        transform: none;
       }
     }
 
     label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
     label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
     .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
-      background: var(--todo-row-wash-pressed, var(--press-wash));
+      background: color-mix(
+        in srgb,
+        var(--calendar-card-todo-ring, var(--ha-ripple-hover-color, var(--accent)))
+          var(--calendar-card-disc-pressed-share, 32%),
+        transparent
+      );
+      transform: none;
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
+        label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
+        .todo-checkable[data-ring-hover] > .todo-line-ring::after {
+          background: rgba(128, 128, 128, 0.16);
+        }
+      }
+
+      label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
+      label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
+      .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
+        background: rgba(128, 128, 128, 0.28);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      input.todo-ring::after,
+      .todo-line-ring::after {
+        transform: none;
+      }
     }
 
     .todo-body {
@@ -1321,6 +1586,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        line's size and ink, the writer's own line breaks kept, eight lines at most, the eighth
        ending in an ellipsis where they run on. A word or an address too long for the row breaks
        rather than widening it. */
+    /* On All's list cards, a line or two, each cut to one line (backlog item 755). */
+    .todo-notes.todo-note-lines {
+      display: block;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+    }
+
+    .todo-note-line {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     .todo-notes {
       display: -webkit-box;
       overflow: hidden;
@@ -1337,6 +1616,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-error,
     .todo-danger {
       color: var(--todo-error-ink);
+    }
+
+    /* An edit on its way, which has not failed (backlog item 755). */
+    .todo-line-status.todo-line-quiet {
+      color: var(--secondary-text-color);
     }
 
     /* A row's title takes the completed ink over the ring's pop, and leaves it as fast. */
@@ -1428,7 +1712,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
 
-    /* One column; from a pane about 1,150 px wide, Overdue and Any Time share the first column and
+    /* One column; from a pane about 960 px wide, Overdue and Any Time share the first column and
        each period has one, the columns sharing the width. A browser without container queries
        keeps one column. */
     .todo-today {
@@ -1446,7 +1730,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    @container todo-today (width >= 1150px) {
+    @container todo-today (width >= 60rem) {
       .todo-today-columns {
         display: grid;
         grid-auto-flow: column;
@@ -1480,10 +1764,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
       border-radius: 10px;
       background: none;
-      color: var(--todo-chosen-ink);
+      color: var(--todo-heading-ink);
       font: inherit;
       font-weight: 500;
       cursor: pointer;
+    }
+
+    /* Overdue's own "Show N more overdue" and "Show less" in the overdue ink, as the section's heading
+       above it, so its words and its wash say the same color (backlog item 756). */
+    .todo-overdue-toggle {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
     /* ===== All: the board (spec 7.5, backlog item 545) ===== */
@@ -1575,14 +1865,38 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 12px;
     }
 
+    /* An open row, adding or editing, is a soft shade with no border (backlog item 755): it
+       marks where the row ends on a list with no lines between its rows. A focus ring is drawn on
+       each control a key reaches, never around the row. */
     .todo-add-row.open {
       margin-block-end: 6px;
-      background: var(--todo-tint);
-      box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127, 127, 127, 0.3));
+      background: var(--todo-editor-shade);
     }
 
-    .todo-add-row.open:focus-within {
-      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
+    /* The notes sit right under the title, as they do at rest: the title gives up the room under
+       its first line, and the ring and the (i), which keep their 44 px, reach into the notes'. */
+    .todo-add-row.open.has-notes > .todo-add-field {
+      padding-block-end: 0;
+    }
+
+    .todo-add-row.open.has-notes > .todo-check,
+    .todo-add-row.open.has-notes > .todo-add-info {
+      margin-block-end: -12px;
+    }
+
+    /* A to-do's row open for editing: the ring its own checkbox, and on a touch screen Done at the
+       end of the date line, which the date and time buttons wrap before. */
+    .todo-edit-row {
+      margin-block: 2px 8px;
+    }
+
+    .todo-edit-row > .todo-add-controls {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+
+    .todo-edit-row > .todo-add-controls > .todo-add-pickers > .todo-meta {
+      align-self: center;
     }
 
     .todo-add-row > .todo-check {
@@ -1636,7 +1950,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-add-notes {
       grid-column: 2 / -1;
       max-block-size: 8lh;
-      padding-block: 0 6px;
+      padding-block: 0 8px;
       padding-inline-end: 12px;
       font-size: var(--calendar-card-font-size-time, 0.9em);
       line-height: 1.45;
@@ -1806,7 +2120,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
       border-radius: 18px;
       background: none;
-      color: var(--secondary-text-color);
+      color: var(--todo-cancel-ink);
       font: inherit;
       font-size: var(--ha-font-size-m, 14px);
       font-weight: var(--ha-font-weight-medium, 500);
@@ -1849,7 +2163,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-add-info .todo-icon,
     .todo-info .todo-icon {
-      color: var(--primary-color);
+      color: var(--calendar-card-todo-ring, var(--primary-color));
     }
 
     /* A finger needs 44 px (spec 4.1). */
@@ -1942,9 +2256,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: -2px;
     }
 
-    /* A row's (i) is for a pointer that hovers, shown while the row is hovered or holds focus; it
-       keeps its room meanwhile, so nothing moves under the pointer. Without hover the row's press
-       is the way in, and the (i) is not drawn. */
+    /* A row's (i) is for a pointer that hovers. It shows while the row is hovered, holds focus, or
+       has its details open, and keeps its room otherwise, so nothing moves under the pointer.
+       Without hover the row's press is the way in, and the (i) is not drawn. */
     .todo-row > .todo-info {
       display: none;
       align-self: center;
@@ -1956,7 +2270,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         visibility: hidden;
       }
       .todo-row:hover > .todo-info,
-      .todo-row:focus-within > .todo-info {
+      .todo-row:focus-within > .todo-info,
+      .todo-row > .todo-info[aria-expanded='true'] {
         visibility: visible;
       }
     }
@@ -2061,7 +2376,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Clear: a word in the accent's ink, as a list's heading is inked from its color, with a pill
-       of its own on hover and press, and 44px tall where a finger presses it. */
+       of its own on hover and press, and 44px tall where a finger presses it. An open row's Done
+       is the same word, font and ink and all, by these very rules (backlog item 755). */
+    .todo-edit-done,
     .todo-clear {
       --calendar-card-todo-ring: var(--primary-color);
       position: relative;
@@ -2080,6 +2397,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-tap-highlight-color: transparent;
     }
 
+    .todo-edit-done::before,
     .todo-clear::before {
       content: '';
       position: absolute;
@@ -2097,28 +2415,55 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @media (hover: hover) {
+      .todo-edit-done:not([disabled]):hover::before,
       .todo-clear:not([disabled]):hover::before {
         background: var(--todo-row-wash-hover);
       }
     }
 
+    .todo-edit-done:not([disabled]):active::before,
     .todo-clear:not([disabled]):active::before {
       background: var(--todo-row-wash-pressed);
     }
 
+    .todo-edit-done:focus-visible,
     .todo-clear:focus-visible {
       outline: none;
     }
 
+    .todo-edit-done:focus-visible::before,
     .todo-clear:focus-visible::before {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
-    /* The confirming button, in the error ink: two classes, so .todo-button's color: inherit,
-       later in the sheet, does not take it back. */
+    /* Done is Clear's word in Clear's font and ink, with less room either side of it, so it keeps
+       to the date line beside a date and a time on a phone; its pill keeps to the word. */
+    .todo-edit-done {
+      padding-inline: 4px;
+    }
+
+    /* The confirming button is a solid red pill with white text, as the popovers' Delete: the
+       theme's error color reaches only 4.3:1 with white, so the red is fixed, #c62828 at 5.62:1
+       (backlog item 758). Two classes, so .todo-button's color: inherit, later in the sheet, does
+       not take it back. */
     .todo-button.todo-danger {
-      color: var(--todo-error-ink);
+      background: #c62828;
+      color: #fff;
+    }
+
+    /* The question's Cancel is the add row's, its words alone (backlog item 757), with no fill
+       under the pointer or a press either: a filled button's would take its dimmer words below
+       4.5:1. It starts the row, so its words line up with the question's text. */
+    .todo-button.todo-confirm-cancel,
+    .todo-button.todo-confirm-cancel:not([disabled]):hover,
+    .todo-button.todo-confirm-cancel:not([disabled]):active {
+      background: transparent;
+    }
+
+    .todo-button.todo-confirm-cancel {
+      margin-inline-start: -12px;
+      color: var(--todo-cancel-ink);
     }
 
     .todo-confirm {
@@ -2452,6 +2797,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    .todo-sidebar[data-narrow] .todo-sb-mode {
+      --todo-sb-tab-inset: 6px;
+      gap: 4px;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-segment {
+      padding-inline: 2px;
+    }
+
     .todo-sb-segment[aria-pressed='true'] {
       color: var(--primary-text-color);
       text-decoration: underline solid var(--todo-chosen-ink) 2px;
@@ -2459,20 +2813,204 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       text-decoration-skip-ink: none;
     }
 
-    /* Where the view is in the rail and the title menu, its tile or its list: the primary color's
-       tint and a thin line in the chosen ink, so it reads on the rail's panel and on the menu's
-       surface alike, and the pointer's wash is never taken for it (backlog items 544, 559). */
-    .todo-tile.selected,
-    .todo-rail-row.selected {
-      background: var(--todo-current);
-      color: var(--primary-text-color);
-      box-shadow: inset 0 0 0 1px var(--todo-chosen-ink);
+    /* Where the view is, in the rail and the title menu: its tile or its list in an opaque tint of
+       its own color, its name and count in a bold ink of that color, and no line around it
+       (backlog item 756), the way today's tile marks today: a tile takes its icon's color (Today
+       the primary, Scheduled red, All blue-gray), a list its own. The color is first mixed with
+       the text color, as a hover's is, and the tint is laid over a 5% step of the text color, so
+       a list as light or as dark as the rail (White on a light card, Black or Navy on a dark one)
+       still steps off it. Completed is gray, so its tile steps further into the text color than a
+       resting tile, and its icon turns over. The pointer's wash never lands on it
+       (:not(.selected) below), and the overdue count keeps an amber ink that holds 4.5:1 on it.
+       Without color-mix() a gray stands in, and the bold name carries the rest. */
+    .todo-tile {
+      --todo-sel-color: var(--todo-disc, var(--primary-color));
     }
 
-    /* The keyboard's ring stands inside the selection's line rather than on it. */
+    .todo-rail-row {
+      --todo-sel-color: var(--calendar-card-todo-ring, var(--primary-color));
+    }
+
+    .todo-tile.selected,
+    .todo-rail-row.selected {
+      --todo-sel-bg: rgba(127, 127, 127, 0.22);
+      --todo-sel-ink: var(--primary-text-color);
+      background: var(--todo-sel-bg);
+      color: var(--todo-sel-ink);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-tile.selected,
+      .todo-rail-row.selected {
+        --todo-sel-ground: color-mix(in srgb, var(--todo-sel-color) 64%, var(--primary-text-color));
+        --todo-sel-base: color-mix(
+          in srgb,
+          var(--primary-text-color) 5%,
+          var(--calendar-card-background-color, var(--card-background-color))
+        );
+        --todo-sel-bg: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--todo-sel-base));
+        --todo-sel-ink: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--primary-text-color));
+        --todo-sel-overdue: var(--todo-sel-ink);
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
+          in srgb,
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
+        );
+        --todo-sel-ink: var(--primary-text-color);
+      }
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-tile.selected,
+      .todo-rail-row.selected {
+        --todo-sel-bg: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base));
+        --todo-sel-ink: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color));
+        --todo-sel-overdue: var(--todo-sel-ink);
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
+          in oklab,
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
+        );
+      }
+    }
+
+    /* The chroma the mixes spend, put back as today's tile puts it back; All's blue-gray, which has
+       little to begin with, a little more. */
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected,
+      .todo-rail-row.selected {
+        --todo-sel-bg: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base)) l calc(a * 2)
+            calc(b * 2)
+        );
+        --todo-sel-ink: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        /* The overdue count in the warning color's hue at the ink's own lightness, which holds
+           4.5:1 on the tint, pushed a little further from the tint: the ink without its hue mixed
+           half and half in Oklab with the warning color held at a lightness of 0.5, both opaque,
+           then solved back for the ink's lightness and moved 0.05 away from the middle, the side
+           the ink already stands on, as a hue at one lightness can read a little darker or
+           lighter than a gray. Its hue is the warning color's, at nine tenths of half its chroma.
+           Mixed toward the text color instead, a light list's tint left it at 4.07:1 in a dark
+           theme. Where relative colors are unknown the count takes the ink itself (above). */
+        --todo-sel-overdue: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklab(from var(--todo-sel-ink) l 0 0 / 1),
+              oklab(from var(--warning-color, #ffa600) 0.5 a b / 1)
+            )
+            calc((l * 2 - 0.5) + 0.05 * clamp(-1, (l * 2 - 1) * 1000, 1)) calc(a * 0.9)
+            calc(b * 0.9) / 1
+        );
+      }
+
+      .todo-tile.selected[data-at='all'] {
+        --todo-sel-bg: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 35%, var(--todo-sel-base)) l calc(a * 2.3)
+            calc(b * 2.3)
+        );
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
+          in oklab,
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
+        );
+      }
+    }
+
+    .todo-tile.selected .todo-tile-name,
+    .todo-tile.selected .todo-tile-count {
+      color: var(--todo-sel-ink);
+      font-weight: 700;
+    }
+
+    /* A name and counts colored by the card's sidebar_list_name_color and
+       sidebar_secondary_color keep them when chosen, as they do at rest. */
+    .todo-rail-row.selected > .todo-list-name.todo-list-heading,
+    .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-sel-ink));
+      font-weight: 700;
+    }
+
+    .todo-rail-row.selected .todo-count,
+    .todo-rail-row.selected .todo-count-sep,
+    .todo-rail .todo-rail-row.selected .todo-count,
+    .todo-rail .todo-rail-row.selected .todo-count-sep {
+      color: var(--todo-sb-meta-color, var(--todo-sel-ink));
+      font-weight: 600;
+    }
+
+    /* The keyboard's ring on a chosen tile or list is two rings, black and white, one inside the
+       other: whatever the tint, and whatever shows through it where the card's background is
+       transparent, one of the two holds 4.5:1 or more on it, and the two hold 21:1 on each other.
+       The card's ring color, mixed from its accent, fell to 2.85:1 on a chosen Black list in a
+       light theme; the ink, on a theme whose text only just clears its card, to 2.72:1. Where the
+       tint's luminance can be read, the inner ring is the one that holds on it, the choice rounded
+       to black or white outright: right at the cutoff the clamp alone leaves a fraction, and two
+       grays. */
     .todo-tile.selected:focus-visible,
     .todo-rail-row.selected:focus-visible {
+      --todo-sel-ring: #000;
+      outline-color: var(--todo-sel-ring);
       outline-offset: -4px;
+      box-shadow: inset 0 0 0 2px #fff;
+    }
+
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected:focus-visible,
+      .todo-rail-row.selected:focus-visible {
+        --todo-sel-ring: color(
+          from var(--todo-sel-bg) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1))
+            round(clamp(0, (0.179 - y) * 100000, 1), 1)
+            calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1
+        );
+        box-shadow: inset 0 0 0 2px
+          color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1);
+      }
+    }
+
+    .todo-rail-row.selected .todo-badge,
+    .todo-rail .todo-rail-row.selected .todo-badge {
+      color: var(--calendar-card-todo-overdue, var(--todo-sel-overdue, var(--primary-text-color)));
+      font-weight: 600;
+    }
+
+    /* Completed's gray icon turns over, as a narrow Month's chosen day does, so a gray tile chosen
+       among gray tiles still says so. Today's overdue dot is ringed in the tile's own fill. */
+    .todo-tile.selected[data-at='completed'] .todo-tile-disc {
+      background: var(--primary-text-color);
+      color: var(--primary-background-color, #fff);
+    }
+
+    /* Black or white, whichever the text color is not, as Add's text is worked out from the
+       primary: the card's own background may be transparent, which would leave no icon. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected[data-at='completed'] .todo-tile-disc {
+        color: color(
+          from var(--primary-text-color) xyz-d65
+            calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1))
+            round(clamp(0, (0.179 - y) * 100000, 1), 1)
+            calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1
+        );
+      }
+    }
+
+    .todo-tile.selected .todo-tile-dot {
+      box-shadow: 0 0 0 2px var(--todo-sel-bg);
     }
 
     .todo-sb-segment:focus-visible {
@@ -2492,6 +3030,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
        never narrows the rows. */
+    .todo-sb-scroll-frame {
+      position: relative;
+      flex: 1 1 0;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
     .todo-sb-scroll {
       position: relative;
       flex: 1 1 0;
@@ -2499,6 +3045,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
+    }
+
+    .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
+      scroll-padding-block-end: 48px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
     }
 
     .todo-sb.swipe-modes,
@@ -2633,6 +3185,94 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 0 1 auto;
     }
 
+    /* At hand-set narrow widths a list's counts and + stay on the name's line while the name
+       leaves room, and otherwise wrap onto a line of their own, right-aligned, 1px under the name
+       (about 5px between the two texts). The header keeps its least height, 32px plus what the
+       sidebar's fill gives it, which a wrapped header's content outgrows. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      > .todo-sb-head[data-list-head] {
+      position: relative;
+      box-sizing: border-box;
+      padding-block: calc((var(--todo-sb-head) - 20px) / 2);
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] > .todo-sb-heading {
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 2px;
+      row-gap: 1px;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-sb-head .todo-route {
+      flex: 0 0 auto;
+      max-inline-size: 100%;
+      box-sizing: border-box;
+      min-block-size: 0;
+      padding-block: 0;
+      z-index: 1;
+    }
+
+    /* The title's pill keeps its own size, and a target as tall as the header's least height
+       reaches past the name's lines to the same distance on both sides, which the header's padding
+       leaves room for. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-head
+      button.todo-route::before {
+      inset-block: min(0px, calc(50% - 12px));
+    }
+
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-head
+      button.todo-route::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc(50% - var(--todo-sb-head) / 2));
+      inset-inline: 0;
+      z-index: -1;
+    }
+
+    /* Without counts the + sits on the name's own line, so the name stops short of it. A header
+       the view cannot be reached from draws a span with a hidden reading after it, so the counts'
+       absence is read off the missing sibling rather than off the name being the last child. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-head[data-can-add]
+      > .todo-sb-heading
+      > .todo-route:not(:has(~ .todo-counts)) {
+      max-inline-size: calc(100% - var(--todo-sb-head));
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] .todo-counts {
+      min-block-size: 20px;
+    }
+
+    /* The probe sizes the tallest header a list can draw, so the fill never reserves less than a
+       full two-line name over its counts: the name takes the whole line and the counts wrap. */
+    .todo-sidebar[data-narrow] .todo-sb-measure .todo-sb-head[data-list-head] .todo-route {
+      flex-basis: 100%;
+      min-block-size: 2.4em;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-measure .todo-sb-head[data-list-head] {
+      box-sizing: border-box;
+      padding-block: calc((var(--todo-sb-head) - 20px) / 2);
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-list-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.2;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-can-add] .todo-counts {
+      margin-inline-end: var(--todo-sb-head);
+    }
+
     /* A list header's counts, the sidebar's and the board's: plain text at its inline end, right
        before its +, opening nothing of their own; the overdue count in its ink, the total in the
        secondary. */
@@ -2656,7 +3296,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       44px target, the toolbar's width, which leaves 6px between the last count and the circle
       without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
       which with the title's color and chevron is what tells a touch that they are pressable. Both
-      wash as the rows under them do, the theme's accent over nothing: they rest on nothing, and the
+      wash as the rows under them do, over nothing, in their list's color where the heading is a
+      list's and the theme's accent where it is not (backlog item 754): they rest on nothing, and the
       toolbar's fills, made for a control on a gray of its own, drew them about three times as
       strong as a row (backlog item 558).
     */
@@ -2735,6 +3376,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inline-size: var(--todo-sb-head);
       block-size: auto;
       min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      > .todo-sb-head
+      > .todo-add-to {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block-end: 0;
+      block-size: var(--todo-sb-head);
+      z-index: 2;
     }
 
     .todo-sb-head .todo-add-to::before {
@@ -2834,6 +3486,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: var(--todo-sb-status);
       padding-inline: var(--todo-edge);
       color: var(--secondary-text-color);
+    }
+
+    /* The same theme color as the calendar's .fetch-error. */
+    .todo-load-error {
+      color: var(--error-color);
+      overflow-wrap: anywhere;
     }
 
     /*
@@ -3010,28 +3668,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
        least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
        4px past an event's. The Day Panel's and the Day List's rows are List's rows
-       (.month-day-table), and take the same (backlog item 519). How far the row reaches before the
-       day's content, its overhang, is named, so its wash can start where the content does
-       (below). */
+       (.month-day-table), and take the same (backlog item 519). The wash uses this overhang
+       without moving the check target or the title. */
     .day-table td.todo-cell > .todo-row,
     .month-day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
       --todo-row-overhang: 8px;
       min-block-size: 24px;
       margin-inline-start: calc(-1 * var(--todo-row-overhang));
-      border-radius: 9999px;
+      border-radius: var(--calendar-card-event-border-radius, 5px);
       isolation: isolate;
     }
 
-    /* Its hover and press wash the row where an event's would, from the day's content edge, where
-       an event's box and bar start, to the row's end, which keeps the pill's round cap (backlog
-       item 525). The overhang before that edge, the half of the ring before the bar or the day
-       line and the rest of its check target, stays unwashed, so the wash never crosses the line
-       into the date's gutter; the targets, the ring and the focus ring are the row's as before
-       (RV3 19). A layer under the row's content, so its text stays on top; the row isolates it.
-       Where :has() is unknown the details button washes alone, which starts past the edge. The
-       leading edge is square, as an event's wash is at its bar: the day line or the bar runs along
-       it. */
+    /* Outside lanes the wash starts at the event edge, where the row's overhang ends. The
+       isolated layer keeps the ink under the text. Where :has() is unknown the details button
+       washes alone. */
     .day-table td.todo-cell > .todo-row::before,
     .month-day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
@@ -3040,9 +3691,322 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       z-index: -1;
       inset-block: 0;
       inset-inline: max(0px, var(--todo-row-overhang)) 0;
-      border-start-end-radius: inherit;
-      border-end-end-radius: inherit;
+      border-radius: inherit;
       pointer-events: none;
+    }
+
+    .day-table td.todo-cell > .todo-row::before,
+    .column-events > .todo-cell > .todo-row::before {
+      border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
+    .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
+      inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
+      border-start-start-radius: inherit;
+      border-end-start-radius: inherit;
+    }
+
+    /* Where the days' events are untinted (backlog item 864), in List and Columns, with lanes or
+       without, it starts before the event edge by the wash's reach, left of the ring, and an
+       event's washes start there too (below), so a day's washes line up and the event's bar,
+       flush on that edge, stands inside them. Its start corners round as its end corners do, up to
+       the reach, which keeps the ring inside them. A tinted card keeps the rules above, and its
+       events theirs: a tint already holds its bar, 4px in (todo-days-tinted). */
+    .todo-days:not(.todo-days-tinted) .day-table td.todo-cell > .todo-row::before,
+    .todo-days:not(.todo-days-tinted) .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    .todo-days:not(.todo-days-tinted) .column-events > .todo-cell > .todo-row::before,
+    .todo-days:not(.todo-days-tinted)
+      .column-grid.with-lanes
+      .lane-cell
+      .column-events
+      > .todo-cell
+      > .todo-row::before {
+      inset-inline-start: calc(
+        var(--todo-row-overhang) - var(--todo-day-todo-reach, var(--todo-day-wash-reach, 8px))
+      );
+      border-start-start-radius: var(
+        --todo-day-todo-start-radius,
+        var(--todo-day-wash-start-radius)
+      );
+      border-end-start-radius: var(--todo-day-todo-start-radius, var(--todo-day-wash-start-radius));
+    }
+
+    /* The reach: 8px, or what the largest ring reaches past the edge and 1px more, where a large
+       event font draws a larger ring. A ring is half of 1.15em of the event font at the largest
+       scale a linked calendar draws it at, centered 5px past the edge without the day line and on
+       the bar's axis with it, and never starts before its row, 13px before its center at most.
+       The start corners round in the event radius up to it. */
+    .todo-days {
+      --todo-day-ring-offset: 4px;
+      --todo-day-ring-need: calc(
+        min(0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1), 13px) - var(
+            --todo-day-ring-offset
+          )
+      );
+      --todo-day-ring-reach: calc(max(8px, var(--todo-day-ring-need)));
+      --todo-day-wash-reach: var(--todo-day-ring-reach);
+      --todo-day-wash-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach))
+      );
+    }
+
+    .todo-days.day-line {
+      --todo-day-ring-offset: calc(var(--calendar-card-line-width-vertical) / 2 - 1px);
+    }
+
+    /* Columns keep the wash 4px from the line before a day where one is drawn: with lanes, the line
+       a lane's padding keeps its events from, as a ring's room counts it; without, the rule drawn
+       before the day, in the middle of the gutter, whose room the card writes on the day, so a day
+       with none before it keeps the whole reach. Where that leaves less than the reach the wash
+       reaches less, to nothing at all, and its start corners round no further than it reaches, so
+       a bar stays inside them. Columns' fit is not touched. */
+    .todo-days .column-grid.with-lanes {
+      --todo-day-rule-room: calc(
+        max(
+            (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+            8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+          ) +
+          var(--calendar-card-lane-start-room, 0px) - 4px
+      );
+    }
+
+    .todo-days .column-grid,
+    .todo-days .column-grid:not(.with-lanes) > .day-column {
+      --todo-day-wash-reach: calc(
+        max(
+          0px,
+          min(var(--todo-day-ring-reach), var(--todo-day-rule-room, var(--todo-day-ring-reach)))
+        )
+      );
+      --todo-day-wash-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-wash-reach))
+      );
+    }
+
+    /* A Columns to-do's wash holds its ring whole: it reaches as far as the ring needs where that
+       is further, up to the rule before the day but never across it. Where the ring itself meets
+       the rule, the to-do is washed and ringed as on a tinted card, from where that starts its wash
+       but never across the rule, and on its details button (backlog item 864). Each clamp switches between the two, with a
+       band of about a thousandth of a pixel between them. A read-only to-do's ring is 16px at any
+       event font. */
+    .todo-days .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-need: var(--todo-day-ring-need);
+      --todo-day-todo-base-reach: 0px;
+      --todo-day-todo-space: calc(var(--todo-day-rule-room, var(--todo-day-ring-reach)) + 4px);
+      --todo-day-todo-room: calc(var(--todo-day-todo-space) - var(--todo-day-todo-need) + 1px);
+      --todo-day-todo-reach: calc(
+        clamp(
+            0px,
+            var(--todo-day-todo-room) * 1000 +
+              max(
+                var(--todo-day-wash-reach),
+                min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+              ),
+            max(
+              var(--todo-day-wash-reach),
+              min(var(--todo-day-todo-need), var(--todo-day-todo-space))
+            )
+          ) +
+          clamp(
+            0px,
+            var(--todo-day-todo-base-reach) - (var(--todo-day-todo-room) + 0.001px) * 100000,
+            var(--todo-day-todo-base-reach)
+          )
+      );
+      --todo-day-todo-start-radius: calc(
+        min(var(--calendar-card-event-border-radius, 5px), var(--todo-day-todo-reach))
+      );
+      --todo-day-row-ring-width: clamp(0px, var(--todo-day-todo-room) * 1000 + 2px, 2px);
+      --todo-day-body-ring-width: clamp(0px, var(--todo-day-todo-room) * -1000, 2px);
+    }
+
+    .todo-days .column-events > .todo-cell > .todo-row.todo-read-only {
+      --todo-day-todo-need: calc(8px - var(--todo-day-ring-offset));
+    }
+
+    .todo-days .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row {
+      --todo-day-todo-base-reach: calc(
+        max(0px, min(var(--todo-row-overhang), 8px, var(--todo-day-todo-space)))
+      );
+    }
+
+    /* Every corner of an untinted event's wash and of its rings is round, as a to-do's are,
+       whether the event is the first of its day, the last, or touches another: the end corners in
+       the event radius, the start corners in it up to the reach, past which its bar stands. Only
+       what paints is rounded; what takes a press keeps the event's own corners, so a press in a
+       corner between two touching events still finds the event, and the event keeps its own
+       corners, which a joined day's bars are drawn by. */
+    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::before,
+    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
+    .todo-days:not(.todo-days-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive > .event-content::before,
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:focus-visible::after,
+    .todo-days:not(.todo-days-tinted) .column-events > .event.search-ring::after {
+      border-start-start-radius: var(--todo-day-wash-start-radius);
+      border-end-start-radius: var(--todo-day-wash-start-radius);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+      border-end-end-radius: var(--calendar-card-event-border-radius);
+    }
+
+    /* A List event's button's ::before is its hit area as well as its wash, so it keeps to the
+       cell. Where :has() is known, the wash is the cell's own ::after instead, which takes no
+       press and reaches out by logical insets, so it turns with the text however the direction is
+       set; the button's own is cleared, and keeps the cell's corners. Its colors are the card's
+       own formula for an event's washes (OWN-COLOR WASHES), from the color the card writes on the
+       cell. A search ring keeps the cell's ::after to itself, and the button its wash while the
+       ring shows. */
+    @supports selector(:has(*)) {
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring) {
+        --todo-day-event-ink: color-mix(
+          in srgb,
+          var(--calendar-card-event-accent-bar-color, var(--ha-ripple-hover-color)) 72%,
+          var(--primary-text-color)
+        );
+      }
+
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring)::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset-block: 0;
+        inset-inline: calc(-1 * var(--todo-day-wash-reach)) 0;
+        border-start-start-radius: var(--todo-day-wash-start-radius);
+        border-end-start-radius: var(--todo-day-wash-start-radius);
+        border-start-end-radius: var(--calendar-card-event-border-radius);
+        border-end-end-radius: var(--calendar-card-event-border-radius);
+        pointer-events: none;
+        transition-property: background-color, box-shadow;
+        transition-duration: var(--calendar-card-motion-out, 15ms);
+        transition-timing-function: linear;
+      }
+
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring)
+        > .event-button::before {
+        background-color: transparent;
+        border-radius: inherit;
+      }
+
+      @media (hover: hover) {
+        .todo-days:not(.todo-days-tinted)
+          .day-table
+          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
+          background-color: color-mix(
+            in srgb,
+            var(--todo-day-event-ink)
+              var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
+            transparent
+          );
+          transition-duration: var(--calendar-card-motion-in, 15ms);
+        }
+      }
+
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
+        background-color: color-mix(
+          in srgb,
+          var(--todo-day-event-ink)
+            var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
+          transparent
+        );
+        transition-duration: var(--calendar-card-motion-press, 15ms);
+      }
+
+      @supports not (color: color-mix(in srgb, red, blue)) {
+        @media (hover: hover) {
+          .todo-days:not(.todo-days-tinted)
+            .day-table
+            td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:hover)::after {
+            background-color: rgba(128, 128, 128, 0.08);
+          }
+        }
+
+        .todo-days:not(.todo-days-tinted)
+          .day-table
+          td.event-tappable:not(.todo-cell):not(.search-ring):has(> .event-button:active)::after {
+          background-color: rgba(128, 128, 128, 0.16);
+        }
+      }
+    }
+
+    /* A Columns event is its own hit area and washes itself, by an inset shadow: here that stays
+       clear, and the wash is a layer of its content's, which takes no press and reaches out by
+       logical insets, in the event's own washes, which the event declares and its content
+       inherits. The event isolates, so the layer stands under its bar and text and over the day. */
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive {
+      isolation: isolate;
+    }
+
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive > .event-content::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: calc(-1 * var(--todo-day-wash-reach)) 0;
+      pointer-events: none;
+      transition-property: background-color, box-shadow;
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
+    }
+
+    @media (hover: hover) {
+      .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:hover {
+        box-shadow: inset 0 0 0 100vmax transparent;
+      }
+
+      .todo-days:not(.todo-days-tinted)
+        .column-events
+        > .event-interactive:hover
+        > .event-content::before {
+        background-color: var(--calendar-card-wash-hover);
+        transition-duration: var(--calendar-card-motion-in, 15ms);
+      }
+    }
+
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:active {
+      box-shadow: inset 0 0 0 100vmax transparent;
+    }
+
+    .todo-days:not(.todo-days-tinted)
+      .column-events
+      > .event-interactive:active
+      > .event-content::before {
+      background-color: var(--calendar-card-wash-pressed);
+      transition-duration: var(--calendar-card-motion-press, 15ms);
+    }
+
+    /* A finished event's text dims as before, part by part rather than as a whole: dimmed whole,
+       its content would hold the wash layer in a stacking context of its own, over the bar and
+       dimmed with the text. Its parts do not overlap, so they dim alike, as a month line's do. */
+    .todo-days:not(.todo-days-tinted)
+      .column-events
+      > .event-interactive.past-event
+      > .event-content {
+      opacity: 1;
+    }
+
+    .todo-days:not(.todo-days-tinted)
+      .column-events
+      > .event-interactive.past-event
+      > .event-content
+      > * {
+      opacity: var(--calendar-card-past-event-opacity, 0.6);
+    }
+
+    /* The rings take no press, and reach out with the wash. */
+    .todo-days:not(.todo-days-tinted) .day-table td.event:not(.todo-cell) > .event-button::after,
+    .todo-days:not(.todo-days-tinted) .day-table td.event.search-ring:not(.todo-cell)::after,
+    .todo-days:not(.todo-days-tinted) .column-events > .event-interactive:focus-visible::after,
+    .todo-days:not(.todo-days-tinted) .column-events > .event.search-ring::after {
+      inset-inline-start: calc(-1 * var(--todo-day-wash-reach));
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -3100,6 +4064,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before {
         background-color: var(--todo-row-wash-pressed);
       }
+
+      /* Where the days' events are untinted, in List and Columns, the keyboard rings the wash's box
+         too, ring included, as an event's ring takes its wash's and a to-do view's row rings whole
+         (backlog item 864). */
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.todo-cell
+        > .todo-row
+        > .todo-body:focus-visible,
+      .todo-days:not(.todo-days-tinted)
+        .column-events
+        > .todo-cell
+        > .todo-row
+        > .todo-body:focus-visible {
+        outline-width: var(--todo-day-body-ring-width, 0px);
+      }
+
+      .todo-days:not(.todo-days-tinted)
+        .day-table
+        td.todo-cell
+        > .todo-row:has(> .todo-body:focus-visible)::before,
+      .todo-days:not(.todo-days-tinted)
+        .column-events
+        > .todo-cell
+        > .todo-row:has(> .todo-body:focus-visible)::before {
+        outline: 2px solid var(--calendar-card-focus-ring-color);
+        outline-width: var(--todo-day-row-ring-width, 2px);
+        outline-offset: -2px;
+      }
     }
 
     /* Columns' body clips at the first day's start, where the 8px the check target takes would be
@@ -3108,6 +4101,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .calendar-card-pro.column-view .content-container:has(.column-events > .todo-cell) {
       margin-inline-start: -8px;
       padding-inline-start: 8px;
+    }
+
+    /* On an untinted card whose days hold to-dos, an event's wash reaches past the first day's
+       start too, whether or not this page holds a to-do: the body opens by the reach there, or by
+       what a to-do takes where that is more (backlog item 864). */
+    .calendar-card-pro.todo-days:not(.todo-days-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(8px, var(--todo-day-ring-reach)));
+    }
+
+    /* Apart, as a browser without :has() drops a rule whose list names it. */
+    .calendar-card-pro.todo-days:not(.todo-days-tinted).column-view
+      .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: calc(-1 * max(8px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(8px, var(--todo-day-ring-reach)));
     }
 
     /* The Day List's and the Day Panel's rows have no gutter before their axis, a ring's start
@@ -3216,23 +4224,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
        label, as an event's title does (the card's "Hanging indent for glyph labels"). A label of
        words takes too much of a narrow row to hang from, as an event's does. */
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-icon) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon) {
       text-indent: calc(-1 * (1em + 4px));
       padding-inline-start: calc(1em + 4px);
     }
 
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-image) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-image),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-image),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-image) {
       text-indent: calc(-1 * (var(--calendar-card-label-image-size, 1em) + 4px));
       padding-inline-start: calc(var(--calendar-card-label-image-size, 1em) + 4px);
     }
 
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-emoji) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji) {
       text-indent: calc(-1 * (1.25em + 4px));
       padding-inline-start: calc(1.25em + 4px);
     }
@@ -3384,15 +4404,40 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* Cut at title_max_lines as an event's title is, which the narrow month's Day List writes as
        one line; with room inside the cut for marks above and below the line, as an event title
        keeps (the card's "Marks above and below the line"). */
-    .todo-cell .todo-title {
+    .todo-cell .todo-title:where(:not(.todo-title-split)),
+    .todo-cell .todo-title-text {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: var(--calendar-card-title-max-lines, none);
       overflow: hidden;
+    }
+
+    /* The outer box keeps the row's spacing even when the inner box owns the clip. */
+    .todo-cell .todo-title,
+    .todo-cell .todo-title-text {
       padding-block: 0.375em 0.2em;
       margin-block: -0.375em -0.2em;
+    }
+
+    .todo-cell .todo-title {
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    /* Keep the label at inline start, but clip the words in their own reading direction. */
+    .todo-cell .todo-title-split {
+      display: flex;
+      align-items: baseline;
+      overflow: visible;
+    }
+
+    .todo-title-split > .todo-label {
+      flex: none;
+    }
+
+    .todo-title-text {
+      min-inline-size: 0;
+      text-align: start;
     }
 
     /* A Columns row narrower than 140px is one target, which opens the details (spec 4.1). */
@@ -3920,6 +4965,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline-start: 12px;
     }
 
+    /* Where an untinted event's wash reaches further, the body opens by its reach (backlog item
+       864). */
+    .calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view .content-container {
+      margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(12px, var(--todo-day-ring-reach)));
+    }
+
+    .calendar-card-pro.day-line.todo-days:not(.todo-days-tinted).column-view
+      .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: calc(-1 * max(12px, var(--todo-day-ring-reach)));
+      padding-inline-start: calc(max(12px, var(--todo-day-ring-reach)));
+    }
+
     /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
        Columns' lanes, is as far from the bar as the events keep from it: the ring would reach into
        it, or within a pixel of it. The line stands in the middle of the gap, and the padding keeps
@@ -3933,11 +4991,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        of its rules (--todo-day-rule-width). The ring and its title stand left of the events' box,
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
-       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog items
-       619 and 699). The card reads it in the ledger (--calendar-card-lane-start-room), and the
-       fits count the same room (ViewConfig.laneStartRoomPx). */
+       lanes and the titles in them line up (backlog items 619 and 699). Add 4px for the wash
+       only when the card puts to-dos on its days, and in an untinted List more where a wide line
+       leaves an event less than the wash's reach from it, so the wash keeps 4px from the line
+       (backlog item 864). The fit counts all of it (ViewConfig.laneStartRoomPx). */
+    .todo-days .lane-matrix,
+    .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
+    }
+
+    .todo-days:not(.todo-days-tinted) .lane-matrix {
+      --calendar-card-lane-start-room: calc(
+        max(
+          4px + var(--calendar-card-todo-lane-start-room),
+          var(--todo-day-wash-reach) + 4px - var(--todo-day-lane-away)
+        )
+      );
+    }
+
+    /* How far the padding keeps an event from the line before it, counting the line as 1px. */
     .todo-days .lane-matrix {
-      --calendar-card-lane-start-room: max(
+      --todo-day-lane-away: max(
+        (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width, 1px))) /
+          2,
+        8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+      );
+    }
+
+    .todo-days .lane-matrix {
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
@@ -3956,7 +5038,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line .lane-matrix {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) *
@@ -3979,7 +5061,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days .column-grid.with-lanes {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
@@ -3992,7 +5074,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line .column-grid.with-lanes {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) *
@@ -4018,61 +5100,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .day-line .lane-matrix > .lane-day > .date-column {
       --day-anchor-end: calc(12px - var(--calendar-card-lane-gap));
-    }
-
-    /* A date that is the day's button, inside its heading: the cell takes the pointer and the
-       hover wash the card gives a date cell holding its button directly (DAYS THAT ADD AN EVENT). */
-    .day-line .date-column:has(> .day-heading > .day-add-button),
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-      cursor: pointer;
-    }
-
-    @media (hover: hover) {
-      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
-        --calendar-card-day-add-wash: color-mix(
-          in srgb,
-          var(--ha-ripple-hover-color) 8%,
-          transparent
-        );
-        background-color: var(--calendar-card-day-add-wash);
-      }
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      @media (hover: hover) {
-        .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
-          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
-          background-color: rgba(128, 128, 128, 0.08);
-        }
-      }
-    }
-
-    /* A pressed day's date takes the card's pressed wash, as it does without the day line. The
-       hover rule above outranks the card's pressed one (DAYS THAT ADD AN EVENT), which left a
-       mouse's press at the hover's strength, so the day line restates it. A lane's date needs
-       nothing: its press is an image laid over the hover. */
-    .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
-    .day-line
-      .day-table[data-add-pressed]
-      td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-      --calendar-card-day-add-wash: color-mix(
-        in srgb,
-        var(--ha-ripple-pressed-color) 16%,
-        transparent
-      );
-      background-color: var(--calendar-card-day-add-wash);
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
-      .day-line
-        .day-table[data-add-pressed]
-        td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
-        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
-        background-color: rgba(128, 128, 128, 0.16);
-      }
     }
 
     /* A to-do's row between events ends their run, as the day's edge does: a tinted
@@ -4125,11 +5152,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px));
     }
 
+    /* The bar stands on the axis, inside the row, rather than flush on its start edge, so the
+       row has no straight edge for that side's corners to run along: they round as the far side's
+       do, and the hover wash and the focus ring, which take the row's corners, are one shape at
+       both ends (backlog item 752). A tinted row's are already round. The bar's ends keep the
+       insets they had, read from the card's own corner on its side through the table: a rounded
+       theme would otherwise keep them clear of a curve they are already inside of, and a large
+       corner left no bar in a short row. */
+    .day-axis .month-day-table {
+      --todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
     .day-axis .month-day-table td.event:not(.todo-cell) {
+      --calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius);
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
     .day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar {
+      --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
       inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
     }
 
@@ -4322,7 +5362,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    /* Its press washes it in the corners a day's "+N more" takes. */
+    /* Its hover and press wash it in the corners a day's "+N more" takes. */
     .todo-mark-overdue[role='button'] {
       border-radius: 4px;
       cursor: pointer;
@@ -4690,8 +5730,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        under the card's custom properties, accent included: the same washes there, so its to-dos
        answer the pointer as its events do (backlog item 537). */
     .day-panel-rows {
-      --todo-row-wash-hover: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
-      --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+      --todo-row-wash-hover: var(--calendar-card-wash-hover);
+      --todo-row-wash-pressed: var(--calendar-card-wash-pressed);
       /* A sidebar block's peek draws the sidebar's rows here (backlog item 559), which ring under
          the keyboard in an event's ring, as on the card (the seams' EVENT_FOCUS_RING). */
       --todo-row-focus-ring: 2px solid var(--calendar-card-focus-ring-color);
@@ -4701,6 +5741,222 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .day-panel-rows {
         --todo-row-wash-hover: rgba(128, 128, 128, 0.08);
         --todo-row-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* A to-do answers in its list's color, as an event does in its calendar's (OWN-COLOR WASHES in
+       the card's stylesheet, backlog item 732): a row, a Month line, a Grid pill or marker and a
+       list's row in the rail, an open edit row (so its ⓘ and its pills answer as a closed row's
+       does, backlog item 758), and a list heading's title and + (backlog item 754), set the
+       color and the washes from it, at the card's shares. Where no
+       list's color is set (a List date's entry of several lists), the card's accent. Outside the
+       card, where neither is set, every rule falls back to what it read before. A narrow card's
+       title menu names the list its pane shows, in the list's ink, and passes on its color the
+       same way; on Today, Scheduled, All or Completed it passes none, so the accent (item 756). */
+    .todo-row,
+    .todo-add-row,
+    .todo-more,
+    button.todo-sb-more,
+    .todo-line,
+    .todo-grid-pill,
+    .todo-grid-marker,
+    .todo-rail-row,
+    .todo-sb-head button.todo-route,
+    .todo-card-head button.todo-route,
+    .todo-sb-head .todo-add-to,
+    .todo-card-head .todo-add-to,
+    .todo-title-menu {
+      --calendar-card-state-color: var(--calendar-card-todo-ring, var(--ha-ripple-hover-color));
+      --calendar-card-wash-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-hover-share, 9%),
+        transparent
+      );
+      --calendar-card-wash-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-pressed-share, 18%),
+        transparent
+      );
+      --todo-row-wash-hover: var(--calendar-card-wash-hover);
+      --todo-row-wash-pressed: var(--calendar-card-wash-pressed);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-row,
+      .todo-add-row,
+      .todo-more,
+      button.todo-sb-more,
+      .todo-line,
+      .todo-grid-pill,
+      .todo-grid-marker,
+      .todo-rail-row,
+      .todo-sb-head button.todo-route,
+      .todo-card-head button.todo-route,
+      .todo-sb-head .todo-add-to,
+      .todo-card-head .todo-add-to,
+      .todo-title-menu {
+        --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
+        --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* An inline add or edit row's date, time and list buttons answer in the row's list color
+       (backlog items 758 and 840), as its ⓘ and a closed row do. Their step over the toolbar fill
+       is the row's wash, and a button with nothing chosen is the fill with a seventh of the color
+       over it, a chosen one the selected fill at the same share and its text the color's hue at
+       the chosen ink's strength, which holds 4.5:1 on that tint in light and dark for every list
+       color tried. An open menu's ring is the list's color too. Declared before the overdue group,
+       so a past date keeps its own color, and the error and overdue buttons are left out of the
+       tint. Where the browser cannot mix a color the buttons keep the toolbar's own fills. */
+    .todo-add-row .todo-picker {
+      --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
+      --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-add-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue) {
+        background-color: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 14%,
+          var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12))
+        );
+      }
+
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-selected: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 16%,
+          var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12))
+        );
+      }
+
+      .todo-add-row .todo-picker[aria-expanded='true'] {
+        box-shadow: inset 0 0 0 1.5px var(--calendar-card-todo-ring, var(--primary-color));
+      }
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-chosen-ink: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--primary-color)) 30%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-chosen-ink: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--primary-color)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                30%,
+              var(--primary-text-color)
+            )
+            l calc(a * 2.2) calc(b * 2.2) / 1
+        );
+      }
+    }
+
+    /* What is drawn in the overdue color answers in it (backlog item 756): the overdue entry on a
+       date, a wide Month's "N overdue" line, Grid's overdue pill and mark, the date-row mark, the
+       sidebar's Overdue heading, the To-dos view's Overdue "Show N more" and "Show less", and the
+       add row's date while it is past. Each set the accent's wash before, which over the entry's
+       amber tint read as a muddy green. The overdue color is the theme's to-do overdue color where
+       it sets one, else its warning color, the source the overdue ink is mixed from; the washes
+       are the card's formula, so it answers as a list's to-do does. A date's step over its picker
+       is the same wash. Declared after the list's color, which a wide Month's entry line and
+       Grid's pill would otherwise take, at the same specificity. */
+    .todo-entry,
+    .todo-entry-line,
+    .todo-grid-entry,
+    .todo-grid-overdue,
+    .todo-mark-overdue,
+    .todo-picker.todo-overdue,
+    .todo-sb-head button.todo-route-overdue,
+    .todo-overdue-toggle {
+      --calendar-card-state-color: var(--calendar-card-todo-overdue, var(--warning-color, #ffa600));
+      --calendar-card-wash-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-hover-share, 9%),
+        transparent
+      );
+      --calendar-card-wash-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-pressed-share, 18%),
+        transparent
+      );
+      --todo-row-wash-hover: var(--calendar-card-wash-hover);
+      --todo-row-wash-pressed: var(--calendar-card-wash-pressed);
+      --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
+      --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
+    }
+
+    /* A past date keeps the due word's ink, but its selected fill and open-menu ring must also
+       use the overdue accent rather than the primary or list color (backlog item 832). */
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-picker.todo-overdue {
+        --todo-selected: color-mix(
+          in srgb,
+          var(--calendar-card-state-color) 16%,
+          var(--calendar-card-toolbar-fill, transparent)
+        );
+      }
+    }
+
+    .todo-picker.todo-overdue[aria-expanded='true'] {
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-state-color);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-entry,
+      .todo-entry-line,
+      .todo-grid-entry,
+      .todo-grid-overdue,
+      .todo-mark-overdue,
+      .todo-picker.todo-overdue,
+      .todo-sb-head button.todo-route-overdue,
+      .todo-overdue-toggle {
+        --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
+        --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* A smart tile answers the pointer in its icon's color, as a list's row answers in its list's
+       (backlog item 756): Today the primary, Scheduled red, All blue-gray, Completed gray. The
+       toolbar's fills, the same shares stepped over the same gray, mixed from that color rather
+       than the card's accent, so a tile under the pointer is never taken for a chosen one in
+       another tile's color. */
+    .todo-tile {
+      --calendar-card-state-color: var(--todo-disc, var(--ha-ripple-hover-color));
+      --calendar-card-toolbar-fill-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-hover-share, 9%),
+        var(--calendar-card-toolbar-fill)
+      );
+      --calendar-card-toolbar-fill-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-pressed-share, 18%),
+        var(--calendar-card-toolbar-fill)
+      );
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-tile {
+        --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.22);
+        --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.29);
       }
     }
 
@@ -4735,11 +5991,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         background-color: var(--todo-row-wash-hover);
       }
 
-      .todo-line[role='button']:hover,
-      button.todo-grid-pill:hover,
-      button.todo-grid-marker:hover,
+      /* A dense line stays still while its ring is under a mouse, so the ring's disc alone says
+         a press checks the to-do off rather than opening it (ring.ts, backlog item 732). */
+      .todo-line[role='button']:not([data-ring-hover]):hover,
+      button.todo-grid-pill:not([data-ring-hover]):hover,
+      button.todo-grid-marker:not([data-ring-hover]):hover,
       button.todo-entry:hover,
-      button.todo-grid-overdue:hover {
+      button.todo-grid-overdue:hover,
+      .todo-mark-overdue[role='button']:hover {
         box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
       }
     }
@@ -4772,35 +6031,23 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background-color: var(--todo-row-wash-pressed);
     }
 
-    /* The confirming button is in the error ink, and answers in it, as a control in a color of its
-       own does: the same steps over its gray, in its ink rather than the accent. */
+    /* The confirming button answers the pointer and a press with black laid over its red, so the
+       white words keep their contrast, which only grows: 6.6:1 under the pointer, 7.8:1 pressed. */
     @media (hover: hover) {
       .todo-button.todo-danger:not([disabled]):hover {
-        background: color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill));
+        background: #b22424;
       }
     }
 
     .todo-button.todo-danger:not([disabled]):active {
-      background: color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill));
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      @media (hover: hover) {
-        .todo-button.todo-danger:not([disabled]):hover {
-          background: var(--calendar-card-toolbar-fill-hover);
-        }
-      }
-
-      .todo-button.todo-danger:not([disabled]):active {
-        background: var(--calendar-card-toolbar-fill-pressed);
-      }
+      background: #9e2020;
     }
 
     /* A wide month's overdue mark answers a press as its entry does: the card takes the native
-       highlight away, which was all it drew. */
-    .todo-line[role='button']:active,
-    button.todo-grid-pill:active,
-    button.todo-grid-marker:active,
+       highlight away, which was all it drew. It answers a hover the same way (backlog item 756). */
+    .todo-line[role='button']:not([data-ring-hover]):active,
+    button.todo-grid-pill:not([data-ring-hover]):active,
+    button.todo-grid-marker:not([data-ring-hover]):active,
     button.todo-entry:active,
     button.todo-grid-overdue:active,
     .todo-mark-overdue[role='button']:active {
@@ -4923,6 +6170,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route:active::before,
       .todo-card-head button.todo-route:active::before,
       .todo-fold:active::before,
+      .todo-edit-done:not([disabled]):active::before,
       .todo-clear:not([disabled]):active::before {
         outline: 1px solid Highlight;
       }
@@ -4946,6 +6194,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
         color: inherit;
       }
+      .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
+        scroll-padding-block-end: 0;
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
+      .todo-sb-scroll-frame[data-more-below]::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        border-block-end: 2px dashed CanvasText;
+        pointer-events: none;
+      }
       .todo-ring::before,
       .todo-line-ring.done::before,
       .todo-cell .todo-completed .todo-body::before {
@@ -4962,9 +6223,62 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row {
         outline: 1px solid CanvasText;
       }
+      /* A list's dot, whose fill the system's colors drop, in the system's text color. */
+      .todo-dot {
+        forced-color-adjust: none;
+        background: CanvasText;
+        box-shadow: none;
+      }
+      /* Where the view is: filled in the system's selection colors, as the system draws a chosen
+         item, with everything in it in the selection's text color (backlog item 756). Its tokens
+         are set here as specifically as the rules above set them, Completed's included, so every
+         rule that reads them reads the system's colors. */
       .todo-tile.selected,
+      .todo-tile.selected[data-at],
       .todo-rail-row.selected {
+        forced-color-adjust: none;
+        --todo-sel-bg: Highlight;
+        --todo-sel-ink: HighlightText;
+        --todo-sel-overdue: HighlightText;
+        background: Highlight;
+        color: HighlightText;
         outline: 2px solid Highlight;
+      }
+      .todo-tile.selected *,
+      .todo-rail-row.selected * {
+        color: HighlightText;
+      }
+      .todo-rail-row.selected .todo-badge,
+      .todo-rail .todo-rail-row.selected .todo-badge,
+      .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading,
+      .todo-rail .todo-rail-row.selected .todo-count,
+      .todo-rail .todo-rail-row.selected .todo-count-sep {
+        color: HighlightText;
+      }
+      /* A list's icon label is colored inline (label_icon_color), which only an important rule
+         outranks; on the system's selection fill it must be the selection's text color. */
+      .todo-rail-row.selected .label-icon {
+        color: HighlightText !important;
+      }
+      .todo-tile.selected .todo-tile-disc,
+      .todo-tile.selected[data-at] .todo-tile-disc {
+        background: HighlightText;
+        color: Highlight;
+      }
+      .todo-tile.selected .todo-tile-disc * {
+        color: Highlight;
+      }
+      .todo-tile.selected .todo-tile-dot {
+        box-shadow: 0 0 0 1px HighlightText;
+      }
+      .todo-rail-row.selected .todo-dot {
+        background: HighlightText;
+      }
+      .todo-tile.selected:focus-visible,
+      .todo-rail-row.selected:focus-visible {
+        outline: 2px solid HighlightText;
+        outline-offset: -4px;
+        box-shadow: none;
       }
       /* The sidebar's shown mode keeps its underline, in the system's text color. */
       .todo-sb-segment[aria-pressed='true'] {
@@ -4978,6 +6292,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-add-mode[aria-pressed='true']:not(:focus-visible) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
+      }
+      /* Under the pointer and pressed, as every control answers there (backlog item 732). */
+      @media (hover: hover) {
+        .todo-add-mode[aria-pressed='true']:hover:not(:focus-visible) {
+          outline: 1px dashed Highlight;
+          outline-offset: -1px;
+        }
+      }
+      .todo-add-mode[aria-pressed='true']:active:not(:focus-visible) {
+        outline: 3px double Highlight;
+        outline-offset: -3px;
       }
       /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
          telling it apart (spec 16). */
@@ -5058,6 +6383,163 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-drag-ghost {
         border: 1px solid CanvasText;
+      }
+    }
+
+    /* ===== Hover motion (backlog item 732) =====
+       A to-do's controls fade their washes as the card's do (HOVER MOTION in the card's
+       stylesheet): over the card's 15 ms, in, out and on a press, all at once
+       under reduced motion, which the card's durations already say. Last, so it times the washes
+       that faded over 120 ms before. */
+    .todo-row,
+    .todo-row > .todo-body,
+    .todo-tile,
+    .todo-button,
+    .todo-rail-row,
+    .todo-info,
+    .todo-add-info,
+    button.todo-sb-more,
+    .todo-more,
+    .todo-line,
+    button.todo-grid-pill,
+    button.todo-grid-marker,
+    button.todo-entry,
+    button.todo-grid-overdue,
+    .todo-mark-overdue,
+    .todo-add-mode,
+    .todo-row::before,
+    .todo-edit-done::before,
+    .todo-clear::before,
+    .todo-sb-head button.todo-route::before,
+    .todo-card-head button.todo-route::before,
+    .todo-fold::before,
+    .todo-sb-head .todo-add-to::before,
+    .todo-card-head .todo-add-to::before {
+      transition-property: background-color, box-shadow;
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
+    }
+
+    @media (hover: hover) {
+      .todo-row:hover,
+      .todo-row > .todo-body:hover,
+      .todo-tile:hover,
+      .todo-button:hover,
+      .todo-rail-row:hover,
+      .todo-info:hover,
+      .todo-add-info:hover,
+      button.todo-sb-more:hover,
+      .todo-more:hover,
+      .todo-line:hover,
+      button.todo-grid-pill:hover,
+      button.todo-grid-marker:hover,
+      button.todo-entry:hover,
+      button.todo-grid-overdue:hover,
+      .todo-mark-overdue:hover,
+      .todo-add-mode:hover,
+      .todo-row:hover::before,
+      .todo-edit-done:hover::before,
+      .todo-clear:hover::before,
+      .todo-sb-head button.todo-route:hover::before,
+      .todo-card-head button.todo-route:hover::before,
+      .todo-fold:hover::before,
+      .todo-sb-head .todo-add-to:hover::before,
+      .todo-card-head .todo-add-to:hover::before {
+        transition-duration: var(--calendar-card-motion-in, 15ms);
+      }
+    }
+
+    .todo-row:active,
+    .todo-row > .todo-body:active,
+    .todo-tile:active,
+    .todo-button:active,
+    .todo-rail-row:active,
+    .todo-info:active,
+    .todo-add-info:active,
+    button.todo-sb-more:active,
+    .todo-more:active,
+    .todo-line:active,
+    button.todo-grid-pill:active,
+    button.todo-grid-marker:active,
+    button.todo-entry:active,
+    button.todo-grid-overdue:active,
+    .todo-mark-overdue:active,
+    .todo-add-mode:active,
+    .todo-row:active::before,
+    .todo-edit-done:active::before,
+    .todo-clear:active::before,
+    .todo-sb-head button.todo-route:active::before,
+    .todo-card-head button.todo-route:active::before,
+    .todo-fold:active::before,
+    .todo-sb-head .todo-add-to:active::before,
+    .todo-card-head .todo-add-to:active::before {
+      transition-duration: var(--calendar-card-motion-press, 15ms);
+    }
+
+    /* In forced colors hover and press drew nothing, their washes discarded: an outline in the
+       system's highlight instead, dashed under the pointer and doubled while pressed, never over
+       the keyboard's ring (backlog item 732). */
+    @media (forced-colors: active) {
+      @media (hover: hover) {
+        .todo-row > .todo-body:hover:not(:focus-visible),
+        .todo-tile:hover:not(:focus-visible),
+        .todo-button:hover:not(:focus-visible),
+        button.todo-picker:hover:not(:focus-visible),
+        .todo-add-send:hover:not(:focus-visible),
+        .todo-view-surface button.todo-row.todo-failed:hover:not(:focus-visible),
+        .todo-rail-row:hover:not(:focus-visible),
+        .todo-info:hover:not(:focus-visible),
+        .todo-add-info:hover:not(:focus-visible),
+        button.todo-sb-more:hover:not(:focus-visible),
+        .todo-more:hover:not(:focus-visible),
+        .todo-line[role='button']:hover:not(:focus-visible),
+        button.todo-grid-pill:hover:not(:focus-visible),
+        button.todo-grid-marker:hover:not(:focus-visible),
+        button.todo-entry:hover:not(:focus-visible),
+        button.todo-grid-overdue:hover:not(:focus-visible),
+        .todo-mark-overdue[role='button']:hover:not(:focus-visible),
+        .todo-add-mode:hover:not(:focus-visible),
+        .day-panel-back:hover:not(:focus-visible),
+        .todo-sb-head button.todo-route:hover:not(:focus-visible),
+        .todo-card-head button.todo-route:hover:not(:focus-visible),
+        .todo-fold:hover:not(:focus-visible),
+        .todo-sb-head .todo-add-to:hover:not(:focus-visible),
+        .todo-card-head .todo-add-to:hover:not(:focus-visible),
+        .todo-edit-done:hover:not(:focus-visible),
+        .todo-clear:hover:not(:focus-visible) {
+          outline: 1px dashed Highlight;
+          outline-offset: -1px;
+        }
+      }
+
+      .todo-row > .todo-body:active:not(:focus-visible),
+      .todo-tile:active:not(:focus-visible),
+      .todo-button:active:not(:focus-visible),
+      button.todo-picker:active:not(:focus-visible),
+      .todo-add-send:active:not(:focus-visible),
+      .todo-view-surface button.todo-row.todo-failed:active:not(:focus-visible),
+      .todo-rail-row:active:not(:focus-visible),
+      .todo-info:active:not(:focus-visible),
+      .todo-add-info:active:not(:focus-visible),
+      button.todo-sb-more:active:not(:focus-visible),
+      .todo-more:active:not(:focus-visible),
+      .todo-line[role='button']:active:not(:focus-visible),
+      button.todo-grid-pill:active:not(:focus-visible),
+      button.todo-grid-marker:active:not(:focus-visible),
+      button.todo-entry:active:not(:focus-visible),
+      button.todo-grid-overdue:active:not(:focus-visible),
+      .todo-mark-overdue[role='button']:active:not(:focus-visible),
+      .todo-add-mode:active:not(:focus-visible),
+      .day-panel-back:active:not(:focus-visible),
+      .todo-sb-head button.todo-route:active:not(:focus-visible),
+      .todo-card-head button.todo-route:active:not(:focus-visible),
+      .todo-fold:active:not(:focus-visible),
+      .todo-sb-head .todo-add-to:active:not(:focus-visible),
+      .todo-card-head .todo-add-to:active:not(:focus-visible),
+      .todo-edit-done:active:not(:focus-visible),
+      .todo-clear:active:not(:focus-visible) {
+        outline: 3px double Highlight;
+        outline-offset: -3px;
       }
     }
   `;

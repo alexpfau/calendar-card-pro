@@ -17,6 +17,7 @@ import * as PersonPictures from './person-pictures';
 import * as PrivateEvents from './private-events';
 import { getTimeWindow, startDateFollowsToday } from './start-date';
 import * as StartWindow from './start-window';
+import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
@@ -233,6 +234,11 @@ interface InFlightRequest {
   /** The calendars it asks for. */
   calendars: ReadonlyArray<string>;
   /**
+   * The calendars it asks Home Assistant for: all of them, less those a `live` load keeps as they
+   * are because they are not yet due (`notYetDue`). Those it waits for, until each has answered.
+   */
+  asked: ReadonlyArray<string>;
+  /**
    * Set by a write that may have touched one of its calendars after it started, so its answer
    * is stored already due; see `expireStoredCalendars`.
    */
@@ -423,6 +429,9 @@ export function readEventSnapshot(
  *   answered: the events of every calendar that has, processed for this caller. Never told
  *   about a request that ends at the cache, nor before some calendar has answered with events;
  *   whether those events put anything on screen is the caller's to judge
+ * @param onPending Told the calendars the request is still waiting for: once as the caller
+ *   starts or joins it, and again each time one answers or fails. Never told about a request
+ *   that ends at the cache
  * @returns Promise resolving to calendar event data array
  */
 export async function fetchEventData(
@@ -434,6 +443,7 @@ export async function fetchEventData(
   afterWrite?: number,
   store: CacheStore = 'persistent',
   onPartial?: (partial: Types.EventFetchResult) => void,
+  onPending?: (pending: ReadonlyArray<string>) => void,
 ): Promise<Types.EventFetchResult> {
   if (store === 'persistent') sweepStoredEvents();
   const request = resolveRequest(hass, config, instanceId, store);
@@ -480,6 +490,13 @@ export async function fetchEventData(
     inFlight.watchers.add(watcher);
     if (inFlight.settled.size > 0) watcher();
   }
+  const pending = onPending
+    ? () => onPending(inFlight.asked.filter((entityId) => !inFlight.settled.has(entityId)))
+    : undefined;
+  if (pending) {
+    inFlight.watchers.add(pending);
+    pending();
+  }
 
   try {
     const entry = await inFlight.promise;
@@ -492,6 +509,7 @@ export async function fetchEventData(
     };
   } finally {
     if (watcher) inFlight.watchers.delete(watcher);
+    if (pending) inFlight.watchers.delete(pending);
   }
 }
 
@@ -650,6 +668,7 @@ function startRawFetch(
     writeGeneration: currentWriteGeneration(),
     store: request.store,
     calendars: calendarEntityIds(config.entities) as ReadonlyArray<string>,
+    asked: calendarEntityIds(config.entities) as ReadonlyArray<string>,
     expired: false,
     settled: new Map(),
     watchers: new Set(),
@@ -706,6 +725,7 @@ async function fetchRawEvents(
     inFlight.load === 'live'
       ? notYetDue(hass, config, request, entityIds, Date.now())
       : new Set<string>();
+  inFlight.asked = entityIds.filter((id) => !carried.has(id));
   const entities = config.entities
     .map((e) => (typeof e === 'string' ? { entity: e, color: 'var(--primary-text-color)' } : e))
     .filter((e) => !carried.has(e.entity));
@@ -2012,12 +2032,30 @@ export function groupEventsByDay(
       // description mentions "year" at all, and one regex test is cheaper than building a
       // detached textarea per event per render.
       const rawDescription = event.description || '';
+      const summary = event.summary || '';
       const mayCarryMarker = EventAge.mayCarryAgeMarker(rawDescription);
+      const yearPattern = getEntitySetting(event._entityId, 'year_pattern', config, event);
+      const hasYearPattern = typeof yearPattern === 'string' && yearPattern.length > 0;
+      const yearField = EventAge.resolveYearField(
+        getEntitySetting(event._entityId, 'year_field', config, event),
+      );
 
       const plainDescription =
-        showDescription || mayCarryMarker ? FormatUtils.stripHtmlTags(rawDescription) : '';
+        showDescription || mayCarryMarker || (hasYearPattern && yearField === 'description')
+          ? FormatUtils.stripHtmlTags(rawDescription)
+          : '';
 
+      // Read `year_pattern` before `TextReplace` so a title-based calendar (e.g. Nextcloud's
+      // `Anna (1976)`) can both extract the birth year from the raw title and strip `(1976)`
+      // with `replace_pattern` before `appendAgeCount` adds `(50)`. `markerYear` is still read
+      // independently so an explicit `YEAR=` token is stripped from the displayed description
+      // even when `year_pattern` matched; when `patternYear` is non-null, it is authoritative
+      // and does not fall through to `markerYear` even if `resolveAgeCount` suppresses it.
+      const patternYear = hasYearPattern
+        ? EventAge.readPatternYear(yearField === 'title' ? summary : plainDescription, yearPattern)
+        : null;
       const markerYear = mayCarryMarker ? EventAge.readMarkerYear(plainDescription) : null;
+      const birthYear = patternYear ?? markerYear;
 
       // The occurrence's own year, not the day the row lands on. With
       // `split_multiday_events: false` an ongoing event's display date is clamped to the
@@ -2030,11 +2068,9 @@ export function groupEventsByDay(
           ? FormatUtils.parseAllDayDate(sourceStart.date)
           : startDate;
       const ageCount =
-        markerYear === null
+        birthYear === null
           ? null
-          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), markerYear);
-
-      const summary = event.summary || '';
+          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), birthYear);
 
       // Per-calendar text replacement (#153, #212). Read once per event and applied to
       // whichever single field it names — one field per block, because two blocks of one
@@ -3057,6 +3093,7 @@ function generateEventSignature(event: Types.CalendarEventData, ignoreLocation =
  * @param opacity - Opacity value (0-100), if omitted returns solid color
  * @param event - Optional event data containing matched configuration
  * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
  * @returns Color string ready for use in CSS with opacity applied if requested
  */
 export function getEntityAccentColorWithOpacity(
@@ -3065,6 +3102,7 @@ export function getEntityAccentColorWithOpacity(
   opacity?: number,
   event?: Types.CalendarEventData,
   registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
 ): string {
   if (!entityId) return 'var(--calendar-card-line-color-vertical)';
 
@@ -3079,7 +3117,7 @@ export function getEntityAccentColorWithOpacity(
     );
   }
 
-  const baseColor = resolveAccentColor(entityId, config, entityConfig, registryColors);
+  const baseColor = resolveAccentColor(entityId, config, entityConfig, registryColors, hass);
 
   if (opacity === undefined || opacity === 0 || isNaN(opacity)) {
     return baseColor;
@@ -3095,6 +3133,7 @@ export function getEntityAccentColorWithOpacity(
  * @param config - Current card configuration
  * @param entityConfig - That calendar's own settings, where it has any
  * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
  * @returns The color to draw, before any opacity is applied
  */
 function resolveAccentColor(
@@ -3102,10 +3141,14 @@ function resolveAccentColor(
   config: Types.Config,
   entityConfig: string | Types.EntityConfig | undefined,
   registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
 ): string {
   const fromHomeAssistant = registryColors?.get(entityId);
 
-  const perCalendar = typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color;
+  const perCalendar = TemplateValues.colorOf(
+    typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color,
+    hass,
+  );
 
   if (EntityColors.isEntityColorSentinel(perCalendar)) {
     if (fromHomeAssistant) return fromHomeAssistant;
@@ -3305,7 +3348,10 @@ export function resolveLabelParts(
   const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
   if (parts.length === 0) return [];
 
-  const iconColor = getEntitySetting(entityId, 'label_icon_color', config, event);
+  const iconColor = TemplateValues.colorOf(
+    getEntitySetting(entityId, 'label_icon_color', config, event),
+    hass,
+  );
   const type = getEntitySetting(entityId, 'label_type', config, event);
 
   return parts.flatMap((part) => {

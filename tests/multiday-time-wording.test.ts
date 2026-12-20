@@ -25,6 +25,15 @@ const LANGUAGES = Object.keys(
   (Localize as unknown as { TRANSLATIONS: Record<string, unknown> }).TRANSLATIONS,
 );
 
+/**
+ * The languages whose 12-hour clock `Intl` writes with a day period of their own rather than AM
+ * and PM in any spelling, written out (`tests/day-period-language.test.ts` pins each).
+ */
+const NATIVE_DAY_PERIODS = [
+  ...['ar', 'cs', 'el', 'fi', 'hu', 'is', 'ja', 'ko', 'lt', 'lv', 'nn', 'sl', 'sv', 'tr'],
+  ...['uk', 'vi', 'zh-cn', 'zh-tw'],
+];
+
 /** A timed event between two local wall-clock times. */
 function timed(start: Date, end: Date): Types.CalendarEventData {
   return {
@@ -156,9 +165,10 @@ describe('the end time in a sentence', () => {
       'Holnap 8:00-kor ér véget',
       'Eddig: okt. 23., péntek 17:00-kor',
     ]);
-    // On a 12-hour clock the suffix follows the meridiem, which ends the reading.
+    // On a 12-hour clock Hungarian writes its day period before the time, so the suffix still
+    // follows the digits, and the line keeps the period's lowercase.
     expect(FormatUtils.formatEventTime(events[0], twelveHour, 'hu')).toBe(
-      '10:30 PM, holnap 12:30 AM-kor ér véget',
+      'du. 10:30, holnap de. 12:30-kor ér véget',
     );
   });
 
@@ -236,11 +246,11 @@ describe('the end time in a sentence', () => {
       'Bitiş: 23 Eki Cuma saat 17:00',
     ]);
     expect(events.map((event) => FormatUtils.formatEventTime(event, twelveHour, 'tr'))).toEqual([
-      '10:30 PM, bitiş: yarın saat 12:30 AM',
-      '9:00 AM, bitiş: 23 Eki Cuma saat 5:00 PM',
-      'Bitiş: bugün saat 12:00 PM',
-      'Bitiş: yarın saat 8:00 AM',
-      'Bitiş: 23 Eki Cuma saat 5:00 PM',
+      'ÖS 10:30, bitiş: yarın saat ÖÖ 12:30',
+      'ÖÖ 9:00, bitiş: 23 Eki Cuma saat ÖS 5:00',
+      'Bitiş: bugün saat ÖS 12:00',
+      'Bitiş: yarın saat ÖÖ 8:00',
+      'Bitiş: 23 Eki Cuma saat ÖS 5:00',
     ]);
     expect(allDays.map((event) => timeOf(event, 'tr'))).toEqual([
       'Tüm gün, bitiş: bugün',
@@ -271,16 +281,38 @@ describe('the end time in a sentence', () => {
     ]);
   });
 
+  it('writes a Basque end time in parentheses, on both clocks', () => {
+    expect(timeOf(events[0], 'eu')).toBe('22:30, amaiera: bihar (0:30)');
+    expect(FormatUtils.formatEventTime(events[0], twelveHour, 'eu')).toBe(
+      '10:30 PM, amaiera: bihar (12:30 AM)',
+    );
+    expect(timeOf(events[1], 'eu')).toMatch(/^9:00, amaiera: .+ \(17:00\)$/);
+    expect(timeOf(events[2], 'eu')).toBe('Amaiera: gaur (12:00)');
+    expect(timeOf(events[3], 'eu')).toBe('Amaiera: bihar (8:00)');
+    expect(timeOf(events[4], 'eu')).toMatch(/^Amaiera: .+ \(17:00\)$/);
+  });
+
+  it('leaves the Basque all-day end without a time', () => {
+    expect(timeOf(allDays[0], 'eu')).toBe('Egun osoa, amaiera: gaur');
+    expect(timeOf(allDays[1], 'eu')).toBe('Egun osoa, amaiera: bihar');
+    // CLDR may include a parenthesized article in the Basque date (25(a)).
+    const end = timeOf(allDays[2], 'eu');
+    expect(end).toMatch(/^Egun osoa, amaiera: [^{}]+$/);
+    expect(end).toContain('25');
+    expect(end).toContain('igandea');
+    expect(end).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+
   /** Whether a language writes any of the three strings as a template. */
   const templated = (language: string) => {
     const t = Localize.getTranslations(language);
     return [t.at, t.endsToday, t.endsTomorrow].some((text) => /\{\w+\}/.test(text));
   };
 
-  it('is a template in Hungarian, Japanese, Korean, Lithuanian and Chinese alone', () => {
+  it('is a template in Basque, Hungarian, Japanese, Korean, Lithuanian and Chinese alone', () => {
     // A language that takes up the template gets a test of its own above or below, rather
     // than passing the one after this by being skipped.
-    expect(LANGUAGES.filter(templated)).toEqual(['hu', 'ja', 'ko', 'lt', 'zh-cn', 'zh-tw']);
+    expect(LANGUAGES.filter(templated)).toEqual(['eu', 'hu', 'ja', 'ko', 'lt', 'zh-cn', 'zh-tw']);
   });
 
   it('ends every other language with `at`, a space and the time', () => {
@@ -296,7 +328,7 @@ describe('the end time in a sentence', () => {
         compared++;
       }
     }
-    expect(compared).toBe((LANGUAGES.length - 6) * shapes.length);
+    expect(compared).toBe((LANGUAGES.length - 7) * shapes.length);
   });
 
   it('leaves no placeholder behind in any language, on either clock', () => {
@@ -309,10 +341,10 @@ describe('the end time in a sentence', () => {
         expect(day, `${language}, ${shape}`).not.toMatch(/[{}]/);
         expect(half, `${language}, ${shape}, 12-hour`).not.toMatch(/[{}]/);
         expect(day, `${language}, ${shape}`).toContain(reading);
-        // Japanese, Korean and Chinese write their own day period, before the time.
+        // Languages whose 12-hour clock has its own day period write it, as `Intl` does.
         const end = FormatUtils.formatTime(new Date(event.end.dateTime!), false, false, language);
         expect(half, `${language}, ${shape}, 12-hour`).toContain(
-          ['ja', 'ko', 'zh-cn', 'zh-tw'].includes(language) ? end : twelve,
+          NATIVE_DAY_PERIODS.includes(language) ? end : twelve,
         );
       }
       for (const event of allDays) {
@@ -367,11 +399,11 @@ describe('the end time in a sentence', () => {
         'Do petka, 23. okt. ob 17:00',
       ],
       h12: [
-        '10:30 PM, konča se jutri ob 12:30 AM',
-        '9:00 AM do petka, 23. okt. ob 5:00 PM',
-        'Konča se danes ob 12:00 PM',
-        'Konča se jutri ob 8:00 AM',
-        'Do petka, 23. okt. ob 5:00 PM',
+        '10:30 pop., konča se jutri ob 12:30 dop.',
+        '9:00 dop. do petka, 23. okt. ob 5:00 pop.',
+        'Konča se danes ob 12:00 pop.',
+        'Konča se jutri ob 8:00 dop.',
+        'Do petka, 23. okt. ob 5:00 pop.',
       ],
       allDay: [
         'Cel dan, konča se danes',
@@ -409,11 +441,11 @@ describe('the end time in a sentence', () => {
         'Έως την Παρασκευή 23 Οκτ στις 17:00',
       ],
       h12: [
-        '10:30 PM, λήγει αύριο στις 12:30 AM',
-        '9:00 AM έως την Παρασκευή 23 Οκτ στις 5:00 PM',
-        'Λήγει σήμερα στις 12:00 PM',
-        'Λήγει αύριο στις 8:00 AM',
-        'Έως την Παρασκευή 23 Οκτ στις 5:00 PM',
+        '10:30 μ.μ., λήγει αύριο στις 12:30 π.μ.',
+        '9:00 π.μ. έως την Παρασκευή 23 Οκτ στις 5:00 μ.μ.',
+        'Λήγει σήμερα στις 12:00 μ.μ.',
+        'Λήγει αύριο στις 8:00 π.μ.',
+        'Έως την Παρασκευή 23 Οκτ στις 5:00 μ.μ.',
       ],
       allDay: [
         'Ολοήμερο, λήγει σήμερα',
@@ -468,11 +500,11 @@ describe('the end time in a sentence', () => {
         "До п'ятниці, 23 жовт. о 17:00",
       ],
       h12: [
-        '10:30 PM, закінчується завтра о 12:30 AM',
-        "9:00 AM до п'ятниці, 23 жовт. о 5:00 PM",
-        'Закінчується сьогодні о 12:00 PM',
-        'Закінчується завтра о 8:00 AM',
-        "До п'ятниці, 23 жовт. о 5:00 PM",
+        '10:30 пп, закінчується завтра о 12:30 дп',
+        "9:00 дп до п'ятниці, 23 жовт. о 5:00 пп",
+        'Закінчується сьогодні о 12:00 пп',
+        'Закінчується завтра о 8:00 дп',
+        "До п'ятниці, 23 жовт. о 5:00 пп",
       ],
       allDay: [
         'Весь день, закінчується сьогодні',
@@ -489,11 +521,11 @@ describe('the end time in a sentence', () => {
         'Iki spalio 23 d., penktadienio 17:00',
       ],
       h12: [
-        '10:30 PM, baigiasi rytoj 12:30 AM',
-        '9:00 AM iki spalio 23 d., penktadienio 5:00 PM',
-        'Baigiasi šiandien 12:00 PM',
-        'Baigiasi rytoj 8:00 AM',
-        'Iki spalio 23 d., penktadienio 5:00 PM',
+        '10:30 popiet, baigiasi rytoj 12:30 priešpiet',
+        '9:00 priešpiet iki spalio 23 d., penktadienio 5:00 popiet',
+        'Baigiasi šiandien 12:00 popiet',
+        'Baigiasi rytoj 8:00 priešpiet',
+        'Iki spalio 23 d., penktadienio 5:00 popiet',
       ],
       allDay: [
         'Visą dieną, baigiasi šiandien',
@@ -544,11 +576,11 @@ describe('the end time in a sentence', () => {
         'Do pátku 23. října v 17:00',
       ],
       h12: [
-        '10:30 PM, končí zítra v 12:30 AM',
-        '9:00 AM do pátku 23. října v 5:00 PM',
-        'Končí dnes v 12:00 PM',
-        'Končí zítra v 8:00 AM',
-        'Do pátku 23. října v 5:00 PM',
+        '10:30 odp., končí zítra v 12:30 dop.',
+        '9:00 dop. do pátku 23. října v 5:00 odp.',
+        'Končí dnes v 12:00 odp.',
+        'Končí zítra v 8:00 dop.',
+        'Do pátku 23. října v 5:00 odp.',
       ],
       allDay: ['Celý den, končí dnes', 'Celý den, končí zítra', 'Celý den, do neděle 25. října'],
     },

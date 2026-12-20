@@ -32,12 +32,19 @@ todo_lists:
   always something to show. The visual editor holds that switch back on such a card.
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
+- `hide_when_empty: true` takes a list off the card while it has no open to-dos, and **+** still
+  adds to it. See [Hiding an Empty List](#hiding-an-empty-list).
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
 - A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
-  light and dark themes, as a control's outline should, under the pointer and pressed too. So
-  they draw its color mixed a little toward the text color: darker on a light theme, lighter on a
-  dark one. A color you set stays as written on the list's dot, name and lane.
+  light and dark themes, as a control's outline should, at rest and under any wash in another
+  color. So they draw its color mixed a little toward the text color: darker on a light theme,
+  lighter on a dark one. While you point at or press a circle, it and its row light up in the
+  list's own color, and there it keeps at least 2:1: holding 3:1 would take a tint too faint to
+  show the list's color. A color you set stays as written on the list's dot, name and lane.
+- A list's dot has a thin rim of its color mixed toward the text color, so a white dot shows on a
+  light theme and a black or navy one on a dark theme. A list in white, black or a gray is named in
+  a shade closer to the text color, so its name stays readable on a card of its own lightness.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - A to-do's time is written as the card writes an event's, wherever it shows: in the clock
@@ -136,6 +143,9 @@ todo_lists:
   `accent_color`, or the color Home Assistant holds for it where the calendar or the card follows
   Home Assistant. A list's own `color` wins; a calendar with no color of its own leaves the list
   its palette color.
+- A linked list follows changes to the calendar's [templated colors](/features/title-templates#dynamic-calendar-colors)
+  where it inherits them. While a template has no usable color, the same fallbacks apply as when
+  the calendar leaves that color unset.
 - **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`. A `lane`
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's
@@ -193,7 +203,8 @@ todo_lists:
 - A list linked to a calendar follows it only where every entry of that calendar is hidden, as the
   card does for the calendar itself.
 - A condition that names no entity, such as `state`, reads the list: its state is its number of
-  open to-dos.
+  open to-dos. A list hidden that way is off **+** as well; to hide an empty list and still add
+  to it, use [`hide_when_empty`](#hiding-an-empty-list).
 - **Where every list is hidden**, the card has no sidebar, sidebar button or To-dos view for that
   viewer, and a [card of lists alone](#a-card-of-to-do-lists-alone) hides. If keyboard focus was
   in the To-dos view, it moves to the selected layout in the switcher, or to the card itself if
@@ -205,6 +216,53 @@ todo_lists:
 - Conditions tidy a shared card and keep nothing private, as
   [for a calendar](/features/core-settings#showing-a-calendar-under-conditions): the card still
   loads the list, so it comes back the moment a condition changes.
+
+### Hiding an Empty List
+
+`hide_when_empty` takes a list off the card while it has no open to-dos, so lists that are often
+empty, such as groceries, take no room until there is something on them. **+** and the To-dos view's Completed still offer the
+list, and its first new to-do brings it back.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+  - entity: todo.groceries
+    hide_when_empty: true
+```
+
+| Option                         | Type    | Default | Description                                                                                                  |
+| ------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `todo_lists → hide_when_empty` | boolean | `false` | Whether the list leaves the card while it has no open to-dos. **+**, the filter and Completed still offer it |
+
+- **Empty means no open to-dos.** Its completed ones stay in the
+  [To-dos view's](#the-to-dos-view) Completed, where you can still find or remove them. They leave
+  calendar days under `show_completed` and [search](#searching-to-dos).
+- **Off the card** means the sidebar, the To-dos view's All and its list of lists, calendar days,
+  and a [lane](#in-a-calendars-lane) of the list's own. Today and every count have nothing of it to
+  show anyway.
+- **The first add brings it back.** Pick it in **+**, add a to-do, and the list returns as soon as
+  Home Assistant sends the to-do back. **+** starts on a list the card shows, so pick the empty one
+  by name; where every list **+** offers is hidden empty, it starts on the first of them.
+- **The [filter](#hiding-lists-with-the-filter) keeps it**, so a list you hid there by hand stays
+  hidden and can be shown again, whether or not it is empty.
+- **Still loading, failed or unavailable is not empty.** Such a list shows what it always shows
+  until Home Assistant sends its to-dos.
+- **[Conditions](#showing-a-list-under-conditions) win.** A list its `visibility` hides stays off
+  the card for that viewer, **+** included, and an add is checked against them again as it is sent.
+- In the [visual editor](/features/editor#to-do-lists) it is **Hide When Empty** under **Where It
+  Appears** on the list's page.
+
+::: details When the Last To-do Is Checked Off
+
+Checking off a list's last to-do does not take the list away under your finger. It stays while the
+check-off can still be undone, and in the To-dos view until the checked row folds away, then leaves
+once Home Assistant says the to-do is done. Where every list on the card hides while empty and is
+empty, the sidebar and the To-dos view say **All done**.
+
+:::
 
 ## 📅 On Calendar Days
 
@@ -245,11 +303,24 @@ todos:
   in its box, so between two events it keeps about as much room above its title as below its
   time. The day's panel and a narrow month's list under its weeks draw their to-dos the same way,
   each to-do's time at the end of its title's line, where those events put theirs.
+- In List and Columns, with lanes or without, where events are untinted, the highlight under a
+  mouse, a press and the keyboard's focus ring start just before a to-do's circle, however large
+  the event font draws it, and before an event's colored bar too, so the circle and the bar sit
+  inside them and a day's highlights line up. Every corner of a highlight is round, also where
+  events touch. In Columns a highlight stops short of a day separator, and where `day_spacing`
+  leaves no room beside a wide one an event's starts at its edge. A to-do's always holds its
+  circle, and where the circle itself meets the separator it is drawn as with tinted events. So
+  are the highlights of a day after a separator where `day_spacing` or the separator's width is a
+  percentage. With `event_background_opacity`
+  above 0, highlights stay as they were: a tinted event's is its tinted box, which already holds
+  its bar.
 - List and Columns show every to-do of a day beside all of its events, as many as the day holds,
   and never a **+N more**: their days grow to fit.
 - Month gives to-dos the lines a day's events leave free. What does not fit joins the day's
   **+N more**, which names events and to-dos apart; a day whose events fill its lines exactly gives
-  its last line to **+N more**, counting the event it held with the to-dos. While a check-off or a
+  its last line to **+N more**, counting the event it held with the to-dos. In Wide Month, the
+  [first open timed to-do can take the first timed line](/features/month-view#bars-lines) if it fits
+  on one line, is due earlier, and no line is free. While a check-off or a
   reopen can still be taken back, no line moves: the overdue count keeps its line, empty, when its
   last to-do is checked off, and one a reopen brings back is shown after the date, until Home
   Assistant has the change. Narrower, each to-do adds a segment in its list's color to the bar under its day's
@@ -301,6 +372,9 @@ day its events reach, and hides what its limits leave out until it is unfolded. 
 [lanes](#in-a-calendars-lane), a list in no lane shows on no day. With
 `show_completed: false`, a checked to-do stays on its day for the 3 seconds it can be taken back,
 then leaves. The overdue count on today covers every list, including those kept off the days.
+
+On lists that store dates, a due at exactly `23:59:59` in your device's time zone is shown as a
+date without a time because some lists use that timestamp to mean the whole day.
 
 In Grid, a to-do is counted in its day's **+N more** rather than drawn when its time is outside the
 hours Grid shows, when an event is drawn there, or when the all-day band is full for a to-do with a
@@ -498,7 +572,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   growing if the label needs more room. Only the label and its padding are tappable. Where a
   **+1 more** would hide only one to-do, the to-do shows instead wherever it fits.
 - The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
-  so on a short card Today may then sit below it, a scroll away.
+  so on a short card Today may then sit below it, a scroll away. The sidebar's bottom edge fades
+  while more rows are below and clears when you reach the end.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
   day's **+N more** opens its day: check one off there, or press it for its details. A to-do
   checked off there leaves the panel and the sidebar together once Home Assistant has saved it,
@@ -522,6 +597,37 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
   the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
+
+### Sidebar Width
+
+`sidebar_width` sets a starting width for both the sidebar and the To-dos view's list rail.
+Leave it unset for **Automatic**, which scales from 256 to 320 px with the card.
+
+```yaml
+todos:
+  sidebar_width: 340
+```
+
+Set any whole number from 180 to 440, in pixels, in YAML or under **To-dos → Text & Spacing → Sidebar Width**.
+The card narrows either pane when necessary to leave room for the calendar or task list.
+
+With a mouse or trackpad, drag the sidebar's edge, where the pointer turns into a resize cursor.
+On a touchscreen, press and hold the edge until it takes your theme's accent color, then drag. With
+a keyboard, focus the edge and use the arrow keys; hold Shift for a larger step, or use Home and End
+to reach the limits. To restore the card's default width, double-click the edge or press Enter
+while the edge is focused. On a touchscreen, hold the edge and follow the arrow until the width
+snaps back to **Automatic** or **Card default**. The toolbar's
+[Reset](/features/header-toolbar#resetting-the-card) also restores the width. Resizing
+never changes YAML or another device, and swipes keep their meaning: on the calendar they turn the
+page, and on the sidebar they switch between Today and Lists.
+
+::: details Narrow Cards, Full Size & Saving Edits
+The edge can only be dragged where two panes fit and the width can change. A saved width is
+narrowed to fit without being forgotten. Switching layouts keeps the edge in place when both have
+room for that width. In Full Size, the card starts with the dashboard's preference, but changes
+there last only until you close it. Editing the card's configuration starts it at the card's
+default again.
+:::
 
 ### Density & Text
 
@@ -605,9 +711,11 @@ view: todos
   from earlier days first under **Overdue**, **All** each list as a card of its next to-dos, and
   **Completed** what was checked off, newest first. A list under **My Lists** opens on its own, with
   [a field at the top](#adding-from-a-list) to add to it.
-- A to-do's [notes](#notes-under-the-title) show under its title, everywhere but All.
+- A to-do's [notes](#notes-under-the-title) show under its title, and on All in a line or two.
+- Press a to-do to [edit it where it is](#editing-in-place), and its **ⓘ** for its details.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
-  and **+N more** opens the list for the rest. Where the card has a height of its own, such as a
+  and **+N more** opens the list for the rest; [`all_min_rows`](#to-dos-per-list-in-all) sets
+  how many. Where the card has a height of its own, such as a
   `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
   it, and sit side by side wherever each keeps 240 px. While you work in the view nothing moves;
   the cards are laid out again 5 s after.
@@ -618,6 +726,9 @@ view: todos
   title.
 - The four tiles fill the rail's width, two per row. The rows are equally tall, and opening the
   card full size does not change the tiles' line height.
+- The tile or list you are on is shaded in its own color, a tile in its icon's (Today blue,
+  Scheduled red, All blue-gray, Completed gray) and a list in the list's, with its name in bold. A
+  tile or list under the pointer takes a fainter shade of the same color.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is
@@ -626,8 +737,9 @@ view: todos
 - **+** adds a to-do to the list you are on, or else to the first list the
   [filter](#hiding-lists-with-the-filter) shows that takes one, due today from Today and tomorrow
   from Scheduled. Its form opens on To-do, with
-  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
-  beside the small switcher, while the To-dos view shows.
+  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. It is the toolbar's:
+  without a toolbar there is no **+** at the top, and each list adds from the **+** on its card
+  under All, the field on its page and Today's **Add item**.
 - With a toolbar, the calendar filter is here too, as its button, and it
   [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
   `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
@@ -655,10 +767,13 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   It counts as overdue only from the start of the next local day, just like a date-only to-do.
   Under Overdue, a to-do shows its day alone, such as **Mon 23**, or its month and day from another
   month, such as **Nov 25**.
-- From about 1,150 px of room beside the rail, Overdue and Any Time share the first column and each
-  part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
-  the day show on every width, empty or not, each with its **Add item**, wherever a list can add
-  to it, so nothing comes or goes as the clock passes 12:00 and 17:00.
+- With about 960 px (60rem) of room beside the rail at the default text size, Overdue and Any Time
+  share the first column and each part of the day gets one. Narrower, the sections sit in one
+  column. Any Time and every part of the day show on every width, empty or not, each with its
+  **Add item**, wherever a list can add to it, so nothing comes or goes as the clock passes
+  12:00 and 17:00.
+- If a list can't load, Today names it in both the sidebar and the To-dos view, even when other
+  lists still have to-dos to show. The rail leaves the failed list's count blank.
 - Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
   passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
   the list and the time on **Add item** before it opens. Once a part of the day has no full hour
@@ -701,6 +816,65 @@ previous 7 days, the previous 30 days, each month and each year.
   holds and its **Clear**. Clear removes every completed to-do of that list, whatever section each
   is in, after you confirm.
 
+### To-dos Per List in All
+
+`all_min_rows` sets how many to-dos each list's card shows under **All** before **+N more**, so
+the view can be a short "next tasks" tile beside other cards.
+
+```yaml
+type: custom:calendar-card-pro
+todo_lists:
+  - todo.chores
+  - todo.groceries
+view: todos
+todos:
+  all_min_rows: 3
+```
+
+| Option                 | Type   | Default | Description                                                                          |
+| ---------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
+| `todos → all_min_rows` | number | `5`     | The fewest to-dos each list's card shows under All, from 1 to 10, before **+N more** |
+
+- A list that holds just one more than that shows it too, rather than **+1 more**: with `3`, a
+  list of four shows all four.
+- It is a minimum. Where the card has a height of its own, such as a `card_height`, a Sections
+  dashboard's or the card opened full size, the lists' cards still grow to fill it. On a card whose
+  height is its content, each card shows exactly that many.
+- **+N more** opens the list's own page, with every to-do. Today, Scheduled, a list's page and the
+  sidebar are not affected; the sidebar has `sidebar_min_rows` of its own.
+- In the visual editor it is **To-dos Per List**, under **To-dos → To-dos View**.
+
+### Sorting a List
+
+Open a list and use **Sort by** in its header to change the order of its open to-dos. Set
+`todos.default_sort` to choose where each list starts.
+
+```yaml
+type: custom:calendar-card-pro
+todo_lists:
+  - todo.chores
+view: todos
+todos:
+  default_sort: alphabetical
+```
+
+| Option                 | Type   | Default    | Description                             |
+| ---------------------- | ------ | ---------- | --------------------------------------- |
+| `todos → default_sort` | string | `due_date` | `due_date`, `alphabetical`, or `custom` |
+
+- **Due date** shows the earliest due dates first, followed by to-dos without a due date in
+  the list's own order.
+- **Alphabetical** sorts by title in the card's language, puts numbers in natural order
+  (2 before 10), and puts untitled to-dos last.
+- **Custom order** shows the order saved in Home Assistant. On lists that support reordering,
+  drag open to-dos with or without a due date to change that order. A list without this support
+  doesn't offer it in the menu and uses Due date when Custom order is the default.
+
+The card remembers your choice per list on this browser. Choosing an order doesn't change
+the list in Home Assistant, its Completed fold, or the order used on other card surfaces.
+The card's **Reset** control returns the lists to their starting orders.
+Full Size starts with the same choice, but changing it there doesn't save it to the browser.
+
 ### Notes Under the Title
 
 A to-do's notes show under its title in the To-dos view, in the same small text as its list and
@@ -720,10 +894,11 @@ todos:
 | -------------------- | ------- | ------- | --------------------------------------------------------------- |
 | `todos → show_notes` | boolean | `true`  | Whether a to-do's notes show under its title, up to eight lines |
 
-- Notes longer than eight lines end in **…** on the eighth. Press the to-do to read them whole in its
-  details, where links work.
-- They show on Today, Scheduled, Completed and each list's own page. The sidebar, All's list cards
-  and calendar days keep to one line per to-do, so they fit as many as they do now.
+- Notes longer than eight lines end in **…** on the eighth. Press the to-do to read them whole as
+  you [edit it](#editing-in-place), or its **ⓘ** to read them in its details, where links work.
+- They show on Today, Scheduled, Completed and each list's own page. All's list cards show their
+  first two lines, each cut to one line, and **…** where more follow. The sidebar and calendar days
+  keep to one line per to-do, so they fit as many as they do now.
 - On a shared wall tablet, `show_notes: false` keeps notes in each to-do's details, out of view.
 
 ### Adding From a List
@@ -764,8 +939,35 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
   language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
   India. The card's `language` only words the date.
 - The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
-- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
-  press on the to-do does. On a touch screen, press the to-do.
+- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details. On a
+  touch screen, press the to-do, then the **ⓘ** of the row it opens.
+
+### Editing in Place
+
+Press a to-do in the To-dos view to edit it where it is, as you add one: its title, its notes and
+its date and time, with no form to open and nothing to save. The row opens with the cursor where you
+pressed, in the title or the notes, and the date's menu opens when you press its date.
+
+- Date and time pills use the list's accent. An overdue date keeps the overdue word's color and
+  uses the overdue accent for its fill and open-menu ring, in the add row too.
+- Leaving the row saves what you changed: press anywhere else, another to-do, **Return** in the
+  title or **Ctrl+Return** (**⌘+Return** on a Mac) anywhere, or switch to another list. On a touch
+  screen, **Done** at the end of the date line saves too. **Return** in the notes starts a new line.
+- **Escape** throws away what you changed and closes the row.
+- The row offers what the list keeps, as the [add row](#adding-from-a-list) does: a shopping list
+  that keeps titles alone opens its title alone.
+- A title left empty is not saved: the to-do keeps its title, and the rest of what you changed is
+  saved. The card tells a screen reader so.
+- The **ⓘ** at the end of the title opens the to-do's details with what you changed, still unsaved,
+  to move it to another list or delete it. **Save** or **Cancel** there decides.
+- Pressing the circle of a row you changed saves first, then checks the to-do off once the change
+  is saved.
+- The row shows what you changed at once. **Saving…** shows under it when Home Assistant takes a
+  moment, and **Not saved** with the reason where it refused; press the to-do to try again with what
+  you typed.
+- Completed to-dos, a [read-only list's](#what-each-list-can-do) and those on a
+  [locked card](#locking-a-wall-tablet) open their details instead. The sidebar and the calendar's
+  days open details, as they always have.
 
 ### Without a To-dos View
 
@@ -884,13 +1086,15 @@ Press a to-do's circle to check it off, and press it again within 3 seconds to t
 only then is it sent to Home Assistant. A completed to-do has a check inside its circle; an overdue
 mark is a bullseye. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
-rename it, give it notes or a due date, check it off or reopen it, or delete it.
+rename it, give it notes or a due date, check it off or reopen it, or delete it. In the To-dos view,
+a press [edits it in place](#editing-in-place), and its **ⓘ** opens its details.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
-- With a mouse, every circle you can check off lights up in the card's hover color when you point
-  at it, in every layout, the sidebar, the To-dos view and a to-do's details. Only a checked circle
-  holds a check. A read-only list's circles don't light up.
+- With a mouse, every circle you can check off lights up in its list's color when you point at
+  it, a disc that grows in behind it, in every layout, the sidebar, the To-dos view and a to-do's
+  details. The row under it washes in the same color. Only a checked circle holds a check. A
+  read-only list's circles don't light up.
 - On a dense Month or Grid line, click the circle to check off the to-do. A tap with a finger or
   pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
@@ -991,11 +1195,11 @@ todo_lists:
 | The list takes                | What the card offers                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
 | New items                     | **+**, a list's add row and the add form; a list that takes new items but no changes says **Add only** |
-| Changes                       | The circle, and renaming in a to-do's details                                                          |
+| Changes                       | The circle, [editing in place](#editing-in-place), and renaming in a to-do's details                   |
 | Deleting                      | **Delete** in a to-do's details, and **Clear** for completed to-dos                                    |
 | Reordering                    | [Dragging](#drag-drop) a to-do among the list's to-dos without a due date                              |
 | Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
-| Notes                         | **Notes** in the add row, the add form and the details                                                 |
+| Notes                         | **Notes** in the add row, a row edited in place, the add form and the details                          |
 
 - A list that takes none of them shows its to-dos read only, with a thinner circle and **Read
   only** beside its name.
@@ -1090,8 +1294,10 @@ In the [To-dos view](#the-to-dos-view) and the [sidebar](#the-sidebar)'s Lists m
 up or down to put a list in your own order, or onto another list to move it there.
 
 - **Reorder** on a list's page, on its card under **All**, or in its block in the sidebar. A line
-  shows where the to-do will land. Only to-dos without a due date move: dated ones stay in date
-  order, ahead of the rest. The list saves the new order, so every device shows it.
+  shows where the to-do will land. Under **Custom order** on the list's page you can reorder any
+  open to-do; under **Due date**, **All**, and in the sidebar, you can reorder only undated to-dos.
+  **Alphabetical** doesn't allow reordering within the list. Home Assistant saves the new custom
+  order, so it is available on every device.
 - **Move** by dropping a to-do on a list under **My Lists**, on another list's card under **All**,
   or on another list's block in the sidebar. The list is highlighted while the to-do is over it. If
   that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once: it leaves its own
@@ -1200,6 +1406,7 @@ toolbar:
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
 - With every list hidden, the sidebar and the To-dos view say so, and **Show Lists** brings them
   all back while hidden calendars stay hidden.
+- A list that [hides while empty](#hiding-an-empty-list) keeps its place here, empty or not.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
 
 ::: details When a List Keeps a Chip of Its Own
@@ -1256,7 +1463,8 @@ todo_lists:
     name: Groceries
 ```
 
-Without a toolbar, **+** at the end of the title's line adds an item. With one, its magnifier
-[searches the lists](#searching-to-dos).
+Without a toolbar, each list adds from the **+** on its card and the field on its page, and the
+card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
+magnifier [searches the lists](#searching-to-dos).
 
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every to-do option.

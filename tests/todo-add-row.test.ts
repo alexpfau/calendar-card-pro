@@ -1142,7 +1142,12 @@ describe('sending', () => {
     await choose(card, 'date', 'Tomorrow');
     expect(
       [...menu(card, 'time')!.querySelectorAll('.todo-add-hint')].map((hint) => text(hint)),
-    ).toEqual(['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', '']);
+    ).toEqual(
+      // Each drawn alone, so isolated as an event row's reading is.
+      ['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', ''].map((time) =>
+        time ? `\u2068${time}\u2069` : time,
+      ),
+    );
   });
 
   it('opens the time a list needs with its date, and asks for it at Add', async () => {
@@ -2014,7 +2019,7 @@ describe('the (i)', () => {
     // Centered in the row, as the row's text and ring stand on their baseline (backlog item 512).
     expect(sheet).toContain('.todo-row > .todo-info { display: none; align-self: center; }');
     expect(sheet).toContain(
-      '@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info { visibility: visible; } }',
+      "@media (hover: hover) { .todo-row > .todo-info { display: grid; visibility: hidden; } .todo-row:hover > .todo-info, .todo-row:focus-within > .todo-info, .todo-row > .todo-info[aria-expanded='true'] { visibility: visible; } }",
     );
   });
 });
@@ -2023,7 +2028,7 @@ describe('Notes, in every to-do form (backlog item 505)', () => {
   it('names a to-do’s notes Notes in its details', async () => {
     const at = home();
     const card = await onList(CHORES, at);
-    $(card, '.todo-rows .todo-row .todo-body')!.click();
+    $(card, '.todo-rows .todo-row .todo-info')!.click();
     await settle([card]);
     const request = requests[requests.length - 1];
     const element = document.createElement(request.dialogTag) as Card & {
@@ -2140,7 +2145,7 @@ describe('Today in sections (backlog item 546)', () => {
       ['Pick up the parcel', 'Tasks'],
       ['Water the plants', 'Chores'],
     ]);
-    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · 8:30 has passed.']]);
+    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · 8:30 has passed']]);
     expect(rowsOf(card, 'afternoon')).toEqual([['Call the school', 'Chores · 13:00']]);
     expect(rowsOf(card, 'tonight')).toEqual([['Take the bins out', 'Chores · 18:00']]);
     // Every section is laid out in a column of its own where the pane is wide (styles.ts).
@@ -2357,8 +2362,11 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     // Morning has no full hour left, but the draft keeps its row.
     const note = addRow(card, 'morning')!.querySelector('.todo-add-stale');
-    expect(text(note)).toBe('11:00 has passed.');
-    expect(fieldOf(card, 'morning').getAttribute('aria-describedby')).toContain(note!.id);
+    expect(text(note)).toBe('11:00 has passed');
+    const described = fieldOf(card, 'morning').getAttribute('aria-describedby')!.split(' ');
+    expect(
+      described.map((id) => text(addRow(card, 'morning')!.querySelector(`[id="${id}"]`))),
+    ).toContain('11:00 has passed');
     const timeChip = addRow(card, 'morning')!.querySelector('[data-picker="time"]')!;
     expect(timeChip.classList.contains('is-error')).toBe(true);
     expect(timeChip.classList.contains('todo-overdue')).toBe(false);
@@ -2420,7 +2428,7 @@ describe('Today in sections (backlog item 546)', () => {
     await vi.advanceTimersByTimeAsync(9.5 * 3_600_000);
     await settle([card]);
     expect(text(addRow(card, 'tonight')!.querySelector('.todo-add-stale'))).toBe(
-      'Fri 20 has passed.',
+      'Fri 20 has passed',
     );
     await key(card, fieldOf(card, 'tonight'), 'Enter');
     expect(calls(at)).toEqual([]);
@@ -2502,7 +2510,7 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
     expect(text(failed())).toBe(
-      'Buy stamps 16:00 has passed. · Not saved: The connection to Home Assistant was lost.',
+      'Buy stamps 16:00 has passed · Not saved: The connection to Home Assistant was lost.',
     );
     failed()!.click();
     await settle([card]);
@@ -2678,5 +2686,40 @@ describe('Today in sections (backlog item 546)', () => {
       expect(overdueTitles(card)).toHaveLength(4);
       expect(toggle(card)).toBeNull();
     });
+  });
+});
+
+describe('inline add row sets its list’s accent (backlog item 840)', () => {
+  it('sets --calendar-card-todo-ring on .todo-add-row and colors its pickers via .todo-add-row rules', async () => {
+    const card = await onList(CHORES, home());
+    const row = $(card, '.todo-add-row')!;
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+    await open(card);
+    // Date picker at rest and when set lives inside the .todo-add-row carrying --calendar-card-todo-ring.
+    expect(picker(card, 'date')?.closest('.todo-add-row')).toBe(row);
+    const sheet = declarations(todoStyles(css).cssText);
+    expect(
+      sheet.some(
+        (decl) =>
+          decl.at.length === 0 &&
+          decl.selectors.includes('.todo-add-row .todo-picker') &&
+          decl.property === '--calendar-card-toolbar-step-hover' &&
+          decl.value === 'var(--calendar-card-wash-hover)',
+      ),
+    ).toBe(true);
+    // Overdue pickers still win over .todo-add-row .todo-picker.
+    const overdueStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-picker.todo-overdue') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    const addStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-add-row .todo-picker') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    expect(overdueStep!.index).toBeGreaterThan(addStep!.index);
   });
 });

@@ -25,6 +25,7 @@ import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import * as EventAge from '../src/utils/event-age';
 import * as EventUtils from '../src/utils/events';
+import * as Logger from '../src/utils/logger';
 
 /** The instant every test here runs at: a plain mid-week day in 2026, well clear of any
  * year boundary, so the year read from an event is never in question for the wrong reason.
@@ -330,5 +331,297 @@ describe('the sort the count is appended before', () => {
     ).flatMap((day) => day.events);
 
     expect(events.map((event) => event.summary)).toEqual(['Geburtstag (30)', 'Geburtstag (50)']);
+  });
+});
+
+describe('year_pattern extraction', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reads a four-digit year from capture group 1, case-insensitively', () => {
+    expect(EventAge.readPatternYear('born in 1980', 'BORN\\s+IN\\s+(\\d{4})')).toBe(1980);
+    expect(EventAge.readPatternYear('1980-05-15', '(\\d{4})')).toBe(1980);
+    expect(EventAge.readPatternYear('🎂 Anna (1985)', '\\((\\d{4})\\)')).toBe(1985);
+  });
+
+  it.each([
+    { text: 'Year 980', pattern: '(\\d+)', why: 'three digits' },
+    { text: 'Year 19800', pattern: '(\\d+)', why: 'five digits' },
+    { text: 'Year abcd', pattern: '(\\w+)', why: 'non-digits' },
+    { text: 'Year ١٩٨٠', pattern: '(.{4})', why: 'non-ASCII digits' },
+    { text: 'No year here', pattern: '(\\d{4})?', why: 'optional group did not participate' },
+  ])('returns null when capture group 1 holds $why', ({ text, pattern }) => {
+    expect(EventAge.readPatternYear(text, pattern)).toBeNull();
+  });
+
+  it('warns once and returns null for an invalid regular expression', () => {
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const broken = '([unclosed-year-pattern';
+
+    expect(EventAge.readPatternYear('1980-05-15', broken)).toBeNull();
+    expect(EventAge.readPatternYear('1985-06-17', broken)).toBeNull();
+
+    const ours = warn.mock.calls.filter((call) => String(call[0]).includes(broken));
+    expect(ours).toHaveLength(1);
+    expect(String(ours[0][0])).toContain('not a valid regular expression');
+  });
+
+  it('warns once and returns null when the pattern has no capturing group', () => {
+    const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const noGroup = '(?:\\d{4})-\\d{2}-\\d{2}';
+
+    expect(EventAge.readPatternYear('1980-05-15', noGroup)).toBeNull();
+    expect(EventAge.readPatternYear('1985-06-17', noGroup)).toBeNull();
+
+    const ours = warn.mock.calls.filter(
+      (call) =>
+        String(call[0]).includes('year_pattern') &&
+        String(call[0]).includes(JSON.stringify(noGroup)),
+    );
+    expect(ours).toHaveLength(1);
+    expect(String(ours[0][0])).toContain('capturing group');
+  });
+
+  it('defaults year_field to description and falls back on unknown values', () => {
+    expect(EventAge.resolveYearField(undefined)).toBe('description');
+    expect(EventAge.resolveYearField('description')).toBe('description');
+    expect(EventAge.resolveYearField('title')).toBe('title');
+    expect(EventAge.resolveYearField('location' as Types.YearField)).toBe('description');
+  });
+});
+
+describe('year_pattern and year_field on the card', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FROZEN_NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function withEntity(
+    event: Types.CalendarEventData,
+    entityConfig: Partial<Types.EntityConfig>,
+    cardOverrides: Partial<Types.Config> = {},
+  ): Types.CalendarEventData {
+    const matched: Types.EntityConfig = {
+      entity: 'calendar.personal',
+      ...entityConfig,
+    };
+    const withMatched: Types.CalendarEventData = { ...event, _matchedConfig: matched };
+    return displayed(withMatched, {
+      entities: [matched],
+      ...cardOverrides,
+    });
+  }
+
+  const MAILBOX_PATTERN = '^\\*\\s*\\d{1,2}[\\s.-]+\\S+?[\\s.-]+(\\d{4})\\b';
+  const NEXTCLOUD_PATTERN = '\\(\\*?(\\d{4})\\)\\s*$';
+  const NEXTCLOUD_STRIP = '\\s*\\(\\*?\\d{4}\\)\\s*$';
+
+  // mailbox.org / Open-Xchange birthday calendar (#1275): `DESCRIPTION: * 21 Dec 1944`,
+  // `year_field` omitted (defaults to `description`), `show_description` defaults to `false`.
+  it('reads a mailbox.org birth date from the description with default settings', () => {
+    const raw = birthday('* 21 Dec 1944', '🎂 Anna');
+    const event = withEntity(raw, { year_pattern: MAILBOX_PATTERN });
+
+    expect(event.summary).toBe('🎂 Anna (82)');
+    expect(event.description).toBe('');
+    expect(raw.summary).toBe('🎂 Anna');
+    expect(raw.description).toBe('* 21 Dec 1944');
+  });
+
+  it.each([
+    { description: '* 02-Jan-1996', expected: '🎂 Anna (30)', why: 'hyphen-separated month' },
+    { description: '* 21.12.1944', expected: '🎂 Anna (82)', why: 'numeric dot date' },
+    { description: '* 21 Mär 1944', expected: '🎂 Anna (82)', why: 'localized month name' },
+    {
+      description: '* 21 Dec 1944 updated 2024',
+      expected: '🎂 Anna (82)',
+      why: 'trailing year after birth date',
+    },
+    {
+      description: 'No birth year on file',
+      expected: '🎂 Anna',
+      why: 'contact without birth year',
+    },
+  ])('handles mailbox.org variant: $why', ({ description, expected }) => {
+    const event = withEntity(birthday(description, '🎂 Anna'), { year_pattern: MAILBOX_PATTERN });
+    expect(event.summary).toBe(expected);
+  });
+
+  // Unlike `YEAR=`, a matched `year_pattern` never strips the provider's description text.
+  it('keeps a mailbox.org description intact when show_description is on', () => {
+    const event = withEntity(
+      birthday('* 21 Dec 1944', '🎂 Anna'),
+      { year_pattern: MAILBOX_PATTERN },
+      { show_description: true },
+    );
+
+    expect(event.summary).toBe('🎂 Anna (82)');
+    expect(event.description).toBe('* 21 Dec 1944');
+  });
+
+  // Nextcloud `contact_birthdays` has no `DESCRIPTION` and places the birth year at the
+  // end of `SUMMARY` (`🎂 Anna (1996)` or `Anna (*1996)`).
+  it('reads Nextcloud birth years from the title when year_field is title', () => {
+    const modern = withEntity(birthday('', '🎂 Anna (1996)'), {
+      year_field: 'title',
+      year_pattern: NEXTCLOUD_PATTERN,
+    });
+    expect(modern.summary).toBe('🎂 Anna (1996) (30)');
+
+    const legacy = withEntity(birthday('', 'Anna (*1996)'), {
+      year_field: 'title',
+      year_pattern: NEXTCLOUD_PATTERN,
+    });
+    expect(legacy.summary).toBe('Anna (*1996) (30)');
+  });
+
+  // `year_pattern` runs before `replace_pattern` on the title, so a Nextcloud calendar can
+  // strip `(1996)` / `(*1996)` with `replace_pattern` and still append `(30)` in one pass,
+  // while anchoring to `$` leaves an earlier parenthesized year untouched.
+  it('pairs a Nextcloud title year_pattern with replace_pattern to replace the year with the age', () => {
+    const modern = withEntity(birthday('', '🎂 Anna (1996)'), {
+      year_field: 'title',
+      year_pattern: NEXTCLOUD_PATTERN,
+      replace_field: 'title',
+      replace_pattern: NEXTCLOUD_STRIP,
+    });
+    expect(modern.summary).toBe('🎂 Anna (30)');
+
+    const earlierYear = withEntity(birthday('', '🎂 Anna (2001) (1996)'), {
+      year_field: 'title',
+      year_pattern: NEXTCLOUD_PATTERN,
+      replace_field: 'title',
+      replace_pattern: NEXTCLOUD_STRIP,
+    });
+    expect(earlierYear.summary).toBe('🎂 Anna (2001) (30)');
+  });
+
+  it('computes leap-day birthdays on non-leap occurrences by subtracting years', () => {
+    vi.setSystemTime(new Date(2026, 1, 28, 10, 0, 0));
+    const feb28Occurrence: Types.CalendarEventData = {
+      start: { date: '2026-02-28' },
+      end: { date: '2026-03-01' },
+      summary: '🎂 Ben',
+      description: '* 29 Feb 2000',
+      _entityId: 'calendar.personal',
+    };
+    const event = withEntity(feb28Occurrence, { year_pattern: MAILBOX_PATTERN });
+    expect(event.summary).toBe('🎂 Ben (26)');
+  });
+
+  it('suppresses the age when replace_pattern withholds the whole title', () => {
+    const replacedWhole = withEntity(birthday('* 21 Dec 1944', '🎂 Anna'), {
+      year_pattern: MAILBOX_PATTERN,
+      replace_field: 'title',
+      replace_with: 'Busy',
+    });
+    expect(replacedWhole.summary).toBe('Busy');
+
+    const blanked = withEntity(birthday('', '🎂 Anna (1996)'), {
+      year_field: 'title',
+      year_pattern: NEXTCLOUD_PATTERN,
+      replace_field: 'title',
+      replace_pattern: '.*',
+    });
+    expect(blanked.summary).toBe('');
+  });
+
+  it('reads only the configured field', () => {
+    // Description field ignores a year in the title.
+    const descOnly = withEntity(birthday('No date', '🎂 Anna (1996)'), {
+      year_pattern: NEXTCLOUD_PATTERN,
+    });
+    expect(descOnly.summary).toBe('🎂 Anna (1996)');
+
+    // Title field ignores a year in the description.
+    const titleOnly = withEntity(birthday('* 21 Dec 1944', '🎂 Anna'), {
+      year_field: 'title',
+      year_pattern: MAILBOX_PATTERN,
+    });
+    expect(titleOnly.summary).toBe('🎂 Anna');
+  });
+
+  it('strips HTML and decodes entities from the description before running year_pattern', () => {
+    const event = withEntity(birthday('<p>*&nbsp;21&nbsp;Dec&nbsp;<b>1944</b></p>', '🎂 Anna'), {
+      year_pattern: MAILBOX_PATTERN,
+    });
+    expect(event.summary).toBe('🎂 Anna (82)');
+  });
+
+  it('prefers year_pattern over YEAR= while still stripping YEAR= from the description', () => {
+    const event = withEntity(
+      birthday('Born 1980-05-15 YEAR=1990', 'Anna'),
+      { year_pattern: 'Born\\s+(\\d{4})' },
+      { show_description: true },
+    );
+
+    expect(event.summary).toBe('Anna (46)');
+    expect(event.description).toBe('Born 1980-05-15');
+  });
+
+  it('keeps a matched year_pattern authoritative even when its year suppresses the age', () => {
+    // Pattern matches 2030 (future -> null count); must NOT fall back to YEAR=1980,
+    // and must still strip the YEAR= marker from the visible description.
+    const event = withEntity(
+      birthday('Born 2030-05-15 YEAR=1980', 'Anna'),
+      { year_pattern: 'Born\\s+(\\d{4})' },
+      { show_description: true },
+    );
+
+    expect(event.summary).toBe('Anna');
+    expect(event.description).toBe('Born 2030-05-15');
+  });
+
+  it('falls back to YEAR= when year_pattern does not match or fails to compile', () => {
+    const unmatched = withEntity(birthday('YEAR=1976', 'Anna'), {
+      year_pattern: 'Born:\\s*(\\d{4})',
+    });
+    expect(unmatched.summary).toBe('Anna (50)');
+
+    vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+    const invalid = withEntity(birthday('YEAR=1976', 'Anna'), {
+      year_pattern: '([bad-pattern-fallback',
+    });
+    expect(invalid.summary).toBe('Anna (50)');
+  });
+
+  it('never leaks an age on a private calendar', () => {
+    const event = withEntity(birthday('1980-05-15', 'Anna'), {
+      year_pattern: '(\\d{4})',
+      private: true,
+    });
+    expect(event.summary).toBe('Private');
+  });
+
+  it('scopes year_pattern to the calendar that configures it', () => {
+    const birthdays: Types.EntityConfig = {
+      entity: 'calendar.birthdays',
+      year_pattern: '(\\d{4})',
+    };
+    const work: Types.EntityConfig = {
+      entity: 'calendar.work',
+    };
+    const config = buildConfig({ days_to_show: 7, entities: [birthdays, work] });
+    const events = EventUtils.groupEventsByDay(
+      [
+        {
+          ...birthday('1980-05-15', 'Anna'),
+          _entityId: 'calendar.birthdays',
+          _matchedConfig: birthdays,
+        },
+        { ...birthday('Project 2020', 'Ben'), _entityId: 'calendar.work', _matchedConfig: work },
+      ],
+      config,
+      true,
+      'en',
+    ).flatMap((day) => day.events);
+
+    expect(events.map((e) => e.summary)).toEqual(['Anna (46)', 'Ben']);
   });
 });

@@ -143,6 +143,29 @@ describe('resolveViewOption — inheritance', () => {
   });
 });
 
+describe('resolveViewOption — show_labels', () => {
+  it('defaults to on in every layout, Month included', () => {
+    const config = buildConfig({});
+    for (const view of ['list', 'column', 'grid', 'month'] as const) {
+      expect(resolveViewOption(config, 'show_labels', view)).toBe(true);
+    }
+  });
+
+  it('is switched off in one layout without touching the others', () => {
+    const config = buildConfig({ month: { show_labels: false } });
+    expect(resolveViewOption(config, 'show_labels', 'month')).toBe(false);
+    expect(resolveViewOption(config, 'show_labels', 'list')).toBe(true);
+    expect(resolveViewOption(config, 'show_labels', 'column')).toBe(true);
+    expect(resolveViewOption(config, 'show_labels', 'grid')).toBe(true);
+  });
+
+  it('can be switched off card-wide and back on in one layout', () => {
+    const config = buildConfig({ show_labels: false, column: { show_labels: true } });
+    expect(resolveViewOption(config, 'show_labels', 'list')).toBe(false);
+    expect(resolveViewOption(config, 'show_labels', 'column')).toBe(true);
+  });
+});
+
 describe('resolveViewOption — falsy values are values', () => {
   // Each of these is falsy, so any `||`, `??`-on-falsy or truthiness check would
   // discard it and inherit the top-level value instead.
@@ -1013,6 +1036,104 @@ describe('column view config surface', () => {
     for (const key of FETCH_TIME_KEYS) {
       expect(COLUMN_OVERRIDE_KEYS, key).not.toContain(key);
     }
+  });
+
+  // Pinned by value so a key leaving the table, or joining it unannounced, fails here: a loop
+  // over the table's own keys cannot see an entry go.
+  it('pins the whole override table by value', () => {
+    expect([...COLUMN_OVERRIDE_KEYS].sort()).toEqual([
+      'additional_card_spacing',
+      'allday_badge',
+      'allday_badge_color',
+      'allday_badge_style',
+      'card_height',
+      'card_max_height',
+      'countdown_exact_days',
+      'countdown_max_days',
+      'day_font_size',
+      'day_line',
+      'day_separator_color',
+      'day_separator_width',
+      'day_spacing',
+      'days_to_show',
+      'description_color',
+      'description_font_size',
+      'description_icon_size',
+      'description_max_lines',
+      'duplicate_accent_color',
+      'empty_day_color',
+      'empty_day_text',
+      'event_background_opacity',
+      'event_color',
+      'event_font_size',
+      'event_gap',
+      'event_icon_vertical_alignment',
+      'event_spacing',
+      'filter_duplicates',
+      'height',
+      'lane_separator_color',
+      'lane_separator_width',
+      'lanes',
+      'location_color',
+      'location_font_size',
+      'location_icon_size',
+      'location_max_lines',
+      'max_height',
+      'month_font_size',
+      'month_separator_color',
+      'month_separator_width',
+      'now_color',
+      'past_date_font_weight',
+      'past_date_opacity',
+      'past_date_scale',
+      'past_event_opacity',
+      'progress_bar_color',
+      'progress_bar_height',
+      'progress_bar_width',
+      'remove_location_country',
+      'scroll_long_titles',
+      'show_countdown',
+      'show_countdown_allday',
+      'show_current_week_number',
+      'show_description',
+      'show_description_allday',
+      'show_duration',
+      'show_empty_days',
+      'show_empty_today',
+      'show_end_time',
+      'show_labels',
+      'show_location',
+      'show_location_allday',
+      'show_month',
+      'show_multiday_allday_time',
+      'show_now_indicator',
+      'show_past_events',
+      'show_progress_bar',
+      'show_single_allday_time',
+      'show_time',
+      'show_time_left',
+      'show_week_numbers',
+      'split_multiday_events',
+      'time_color',
+      'time_font_size',
+      'time_icon_size',
+      'time_max_lines',
+      'time_position',
+      'time_two_digit_hours',
+      'title_max_lines',
+      'today_date_font_weight',
+      'today_date_scale',
+      'today_indicator',
+      'today_indicator_color',
+      'today_indicator_size',
+      'vertical_line_width',
+      'week_number_background_color',
+      'week_number_color',
+      'week_number_font_size',
+      'week_separator_color',
+      'week_separator_width',
+      'weekday_font_size',
+    ]);
   });
 
   /**

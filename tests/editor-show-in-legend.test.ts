@@ -344,6 +344,17 @@ describe('the filter switch in the rendered editor', () => {
     // rather than for a hang.
   }, 30_000);
 
+  it('does not expose the beta group key but keeps it when saving a calendar edit', async () => {
+    const anna = { entity: ANNA, group: 'Family' };
+    const editor = await render([anna, BEN], { show: true, legend: 'chips' });
+    const fields = formsOf(editor.element, entry(0)).flatMap((form) => fieldNames(form.schema));
+    expect(fields).not.toContain('group');
+
+    await changeField(editor.element, 'calendar:show_in_legend', false, entry(0));
+    expect(editor.emitted).toHaveLength(1);
+    expect(editor.emitted[0].entities).toEqual([{ ...anna, show_in_legend: false }, BEN]);
+  });
+
   it("heads a calendar's row with its name", async () => {
     // The name heads the row in place of Home Assistant's; the row names the events the entry
     // keeps, never how many settings it stores.

@@ -356,6 +356,10 @@ close; the session draws with the popover's own cells and buttons, adopts the to
 the popover's root (`attach`), keeps its draft and talks to the coordinator. Nothing on the event
 path changes.
 
+- **From a To-dos row.** The row's info button stays visible while its details are open. From the
+  inline editor, the view carries the draft without saving and measures the closed row after
+  redraw, before the closing glide changes its height. It uses the row's info button where
+  available and its body otherwise.
 - **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
   withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
   while its details are open says so.

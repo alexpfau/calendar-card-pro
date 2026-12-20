@@ -14,7 +14,9 @@
 import type * as Types from './types';
 import { VIEWS } from './views';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, fixedSidebarWidth } from '../todos/sidebar-width';
 import { isConfigBlock } from '../utils/helpers';
+import type { TodoListSorts } from '../utils/todo-choice';
 import { type ListEntry, normalizeVisibility } from '../utils/visibility';
 
 /** A card's kind, from its configuration alone. */
@@ -42,6 +44,8 @@ export interface TodoSetup {
   readonly sidebar: Types.TodoSidebarPolicy;
   /** The mode it starts in (`todos.sidebar_mode`). */
   readonly sidebarMode: Types.TodoSidebarMode;
+  /** The authored width, apart from any width a viewer chooses. */
+  readonly sidebarWidth?: number;
 }
 
 /**
@@ -62,6 +66,8 @@ export interface OverlayTodos {
    * docks a sidebar or its viewer chose; absent otherwise, where the overlay decides as a card does.
    */
   readonly sidebarOpen?: boolean;
+  /** The opener's preferred width, not the width its layout clamped it to. */
+  readonly sidebarWidth?: number;
   /**
    * The opener's To-dos destination, sidebar mode and add mode, which `todos.js` hands
    * over once it is here (`TodoRuntime.overlayState`); its defaults before.
@@ -69,6 +75,7 @@ export interface OverlayTodos {
   readonly destination?: string;
   readonly sidebarMode?: Types.TodoSidebarMode;
   readonly addMode?: 'event' | 'todo';
+  readonly listSorts?: TodoListSorts;
   /** The opener's lists, normalized, and its `todos:` block resolved, its lock included. */
   readonly lists?: ReadonlyArray<Types.ResolvedTodoList>;
   readonly todos?: Types.ResolvedTodosConfig;
@@ -240,6 +247,7 @@ export function resolveTodoSetup(
       (!fullSizeOnly && (startsOnTodos || !rawSwitcher || rawSwitcher.includes('todos'))),
     sidebar: todos.sidebar === 'open' || todos.sidebar === 'closed' ? todos.sidebar : 'auto',
     sidebarMode: todos.sidebar_mode === 'today' ? 'today' : 'lists',
+    sidebarWidth: fixedSidebarWidth(todos.sidebar_width),
   };
 }
 
@@ -299,14 +307,38 @@ export function sidebarWidth(cardPx: number): number {
 }
 
 /**
+ * The greatest width the active pane can spare. The rail and Month leave two 16 px
+ * outer insets and a 16 px gap; List's dock uses an 8 px gap within its own insets.
+ * Columns and Grid use the same card-equivalent width as their layout fitter.
+ */
+export function sidebarWidthLimit(
+  cardPx: number,
+  view: Types.EffectiveView | 'todos',
+  keeps?: (calendarPx: number) => boolean,
+): number {
+  let limit = Math.min(SIDEBAR_MAX_WIDTH, Math.floor(cardPx * 0.45));
+  if (view === 'list') limit = Math.min(limit, Math.floor(cardPx - 40 - 400));
+  if (view === 'todos' || view === 'month') limit = Math.min(limit, Math.floor(cardPx - 48 - 360));
+  let low = SIDEBAR_MIN_WIDTH;
+  if (!keeps || limit <= low || keeps(calendarWidth(cardPx, limit))) return Math.max(low, limit);
+  while (low < limit) {
+    const next = Math.ceil((low + limit) / 2);
+    if (keeps(calendarWidth(cardPx, next))) low = next;
+    else limit = next - 1;
+  }
+  return low;
+}
+
+/**
  * The calendar column's width beside a docked sidebar, its card-equivalent width, so every width
  * rule of the layouts applies to it unchanged.
  *
  * @param cardPx - The card's width
+ * @param width - The width of the sidebar, automatic unless supplied
  * @returns The calendar column's width
  */
-export function calendarWidth(cardPx: number): number {
-  return cardPx - sidebarWidth(cardPx) - 16;
+export function calendarWidth(cardPx: number, width = sidebarWidth(cardPx)): number {
+  return cardPx - width - 16;
 }
 
 /**
@@ -318,15 +350,17 @@ export function calendarWidth(cardPx: number): number {
  * @param cardPx - The card's width
  * @param keeps - Whether the layout keeps its form at a calendar column this wide
  * @param docked - Whether the sidebar docks now
+ * @param baseline - The card's width setting, never a browser override
  * @returns Whether it docks
  */
 export function dockFits(
   cardPx: number,
   keeps: (calendarPx: number) => boolean,
   docked: boolean,
+  baseline?: number,
 ): boolean {
   if (cardPx < DOCK_MIN_WIDTH) return false;
-  const calendar = calendarWidth(cardPx);
+  const calendar = calendarWidth(cardPx, baseline);
   return keeps(docked ? calendar : calendar - DOCK_HYSTERESIS);
 }
 
@@ -350,6 +384,7 @@ export const AUTO_DOCK_MIN_DAYS = 3;
  * @param open - Whether it shows now
  * @param roomy - Whether Columns or Grid keeps {@link AUTO_DOCK_MIN_DAYS} days at a calendar
  *   column this wide; unasked for any other layout
+ * @param baseline - The card's width setting, never a browser override
  * @returns Whether it shows
  */
 export function sidebarOpens(
@@ -359,11 +394,12 @@ export function sidebarOpens(
   stored: boolean | undefined,
   open: boolean,
   roomy: (calendarPx: number) => boolean = () => true,
+  baseline?: number,
 ): boolean {
   if (stored !== undefined) return stored;
   if (setup.sidebar !== 'auto') return setup.sidebar === 'open';
   if (view === 'column' || view === 'grid') {
-    const calendar = calendarWidth(cardPx);
+    const calendar = calendarWidth(cardPx, baseline);
     return roomy(open ? calendar : calendar - DOCK_HYSTERESIS);
   }
   return view !== 'month' || cardPx >= (open ? 1000 : 1000 + DOCK_HYSTERESIS);

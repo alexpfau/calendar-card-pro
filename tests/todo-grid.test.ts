@@ -688,6 +688,22 @@ describe('the marker plan', () => {
 // The scaled-overlay test mounts the card four times and took 2.0 s here and 5.0 s on loaded
 // CI runners, at the default limit; the side-bar test beside it takes 1.4 s here.
 describe('Grid’s to-dos', { timeout: 30_000 }, () => {
+  it('draws an end-of-day due in the all-day band, but counts 23:59:00 in "+N more"', async () => {
+    lists[CHORES] = [pushed('g1', 'Pack the picnic basket', { due: '2026-06-17T23:59:59Z' })];
+    const card = await mount({ time_grid: { allday_band_max_rows: 2 } });
+    expect($$(card, '.todo-grid-pill .todo-grid-title').map(text)).toEqual([
+      'Pack the picnic basket',
+    ]);
+    expect(mores(card)).toEqual([]);
+
+    await push(card, CHORES, [
+      ...lists[CHORES],
+      pushed('g2', 'Bring in the bike', { due: '2026-06-17T23:59:00Z' }),
+    ]);
+    expect(pills(card)).toHaveLength(1);
+    expect(mores(card)).toEqual(['0/2 +1 more']);
+  });
+
   it('draws date-only ones as pills in the band, today’s overdue entry first', async () => {
     const card = await mount();
     // Today is the grid's first day, column 2; the band opened for them, Camp keeping its row.
@@ -740,7 +756,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     };
     const card = await mount();
     const label = $(card, '.todo-grid-group')!.getAttribute('aria-label');
-    expect(label).toMatch(/^Feed the cat · 10:30 has passed\. · \+1 more/);
+    expect(label).toMatch(/^Feed the cat · 10:30 has passed · \+1 more/);
     expect(label).not.toMatch(/Chores|Shopping/);
   });
 

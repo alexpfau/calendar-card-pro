@@ -1,4 +1,5 @@
 {
+  "futureConfig": "This card was saved with a newer version of Calendar Card Pro. Update Calendar Card Pro to view it.",
   "daysOfWeek": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   "fullDaysOfWeek": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -27,6 +28,7 @@
   "loading": "Loading calendar events...",
   "error": "Error: Calendar entity not found or improperly configured",
   "loadFailed": "Couldn't load:",
+  "stillLoading": "Still loading:",
   "newEvent": "New event",
   "movedTo": "Moved to {time}",
   "undo": "Undo",

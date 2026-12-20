@@ -285,28 +285,63 @@ time_grid:
 
 ## 🟢 The Now Line
 
-A line marks the current time on today's column, and only there, so you can see how far
-through the day you are. `show_now_line` turns it on and off; it is on by default.
-
-The line runs across event blocks, over their color and under everything drawn on them, the
-calendar's colored bar included, so it never strikes through an event's text and stays in view
-across the event under way, even one drawn over a longer event. A dot at the column's edge marks
-which column it belongs to.
+A green pill on the hour axis shows the current time, and a line runs from it at that height:
+faintly across every day, and solid across today, with a dot where today's column begins. Where
+today is the first day and the pill is drawn, its line starts at the pill, with no dot. So you see
+the time and how far through the day you are from across the room. `show_now_line` turns it on
+and off; it is on by default.
 
 ```yaml
-now_color: '#34d399' # The card's color for now, which the line takes (default)
 time_grid:
   show_now_line: true
-  now_color: 'var(--error-color)' # Or a color for grid view alone
+  now_color: 'var(--error-color)' # Your theme's red instead of the card's green
 ```
 
-- The line takes the card's `now_color`, emerald green by default, the color list and column
-  view give an event under way. Set `now_color` inside `time_grid:`, as above, to color the
-  line alone and leave list and column view as they are; `var(--error-color)` gives your
-  theme's red.
-- Any CSS color works. Quote a hex value, as above: YAML reads an unquoted `#` as the start of
-  a comment, and the color would be lost.
-- When the current time falls outside the hours shown, the line is not drawn.
+- The pill reads the time as the card writes it, `14:50`, or `2:50` with a 12-hour clock, where
+  the hour labels beside it already say AM or PM. The hour label it covers is hidden while it
+  does.
+- The faint line runs under events, so it marks the hour and not the events. Today's line runs
+  across the event under way, over its color and under everything drawn on it, so it never
+  strikes through an event's text.
+- Nothing is drawn while the days shown do not include today, or the current time falls outside
+  the hours shown.
+- The pill takes no room of its own: it sits in the card's padding beside the hour labels, and
+  the days stay where the labels put them. Only where that padding is too narrow, under a larger
+  `time_font_size` or with the days scrolling sideways, does the axis widen for it, the same with
+  or without today shown, so paging never moves the days.
+- A fixed [`axis_width`](#ruling-the-axis) too narrow for the whole pill, 44px at the default
+  label size, or `show_axis_labels: false`, keeps the lines and draws no pill.
+- The line moves on as each minute begins.
+
+### Coloring the Now Line
+
+The pill, both lines and the dot take `now_color`, the green list and column view give an event
+under way. Set at the top level, it colors every layout; set in `time_grid:`, grid view alone.
+
+```yaml
+now_color: '#0b8043' # Grid view and the other layouts
+time_grid:
+  now_color: 'var(--error-color)' # Or grid view alone
+```
+
+- The color is drawn as list view draws "Now": mixed toward your theme's text color, a shade
+  darker on a light theme and lighter on a dark one, so the lines stand off the card in both.
+  The pill writes the time in your theme's background color, so it stays readable on a
+  transparent card too. The default emerald comes out `#007745` on a light theme and `#58ecb1` on
+  a dark one, and the time on it reads at 5.4:1 and 12.6:1.
+- Any CSS color works. Quote a hex value, as above: YAML reads an unquoted `#` as the start of a
+  comment, and the color would be lost.
+- In a browser without `color-mix()`, before Safari 16.2, the color cannot be mixed: a
+  `now_color` other than the default emerald is drawn as written, so pick one the time reads on,
+  and the emerald in your theme's text color.
+
+::: details High Contrast & Forced Colors
+
+With your system's forced colors on, the pill takes the highlight color, and today's line and
+dot the text color. Today's line runs over events there instead of under them, since an event's
+own color is replaced, and the faint line is left out.
+
+:::
 
 ## 🔢 Week Numbers
 

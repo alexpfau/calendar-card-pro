@@ -136,3 +136,18 @@ describe('the to-do strings', () => {
     ]);
   });
 });
+
+describe('a passed time', () => {
+  // A row's time line is a phrase, as every other line the card draws is, not a sentence: no
+  // language ends it with a full stop (backlog item 865).
+  it('ends without a full stop in every language', () => {
+    const files = readdirSync(TODOS).filter((file) => file.endsWith('.json'));
+    expect(files.length).toBeGreaterThan(30);
+    const stopped = files.filter((file) => {
+      const { timePassed } = JSON.parse(readFileSync(join(TODOS, file), 'utf8'));
+      expect(timePassed).toContain('{when}');
+      return /[.。]$/u.test(timePassed);
+    });
+    expect(stopped).toEqual([]);
+  });
+});

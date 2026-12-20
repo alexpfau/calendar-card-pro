@@ -570,6 +570,32 @@ describe('Split This Calendar on an entry’s page', () => {
     expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('split-row');
   });
 
+  it('writes the split on Apply after a genuine restore of an earlier preview was passed over', async () => {
+    const { editor } = await onBensPage();
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    const earlier = structuredClone(lastConfig(editor)!);
+    // Back to How: the preview becomes the entry as it was, a later one.
+    await press(editor, 'split-back');
+    expect(reportsOf(editor).length).toBeGreaterThanOrEqual(2);
+
+    // The earlier preview comes back: it reads as an echo, so the task stays as it is.
+    editor.setConfig(structuredClone(earlier) as unknown as Types.Config);
+    await editor.updateComplete;
+    expect(task(editor)).not.toBeNull();
+
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    const before = reportsOf(editor).length;
+    await press(editor, 'split-apply');
+
+    const sent = reportsOf(editor);
+    expect(sent.length).toBe(before + 1);
+    expect(sent[sent.length - 1]).toEqual(earlier);
+    expect(root(editor).querySelector('.split-done')).not.toBeNull();
+  });
+
   it('ends on the card as it was when its preview and Cancel are both answered late, in order', async () => {
     const { editor } = await onBensPage();
     await press(editor, 'split-row');

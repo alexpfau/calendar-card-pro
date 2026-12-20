@@ -15,6 +15,12 @@
 import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
+import {
+  FULL_FEEDBACK,
+  type PointerFeedback,
+  applyPointerFeedback,
+  noteSources,
+} from './pointer-feedback';
 import * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 import * as Logger from '../utils/logger';
@@ -566,6 +572,9 @@ export const shellStyles = css`
     color-scheme: light;
   }
   .dark {
+    /* A to-do's checkbox disc in a dark popover takes the shares it takes on a dark card. */
+    --calendar-card-disc-hover-share: 24%;
+    --calendar-card-disc-pressed-share: 34%;
     --pop-bg: rgba(44, 44, 46, 0.78);
     --pop-edge: rgba(255, 255, 255, 0.14);
     --pop-outline: rgba(255, 255, 255, 0.2);
@@ -1135,6 +1144,14 @@ export abstract class PopoverShell extends LitElement {
   /** Drops what the panel showed, once it has closed. */
   protected abstract _clear(): void;
 
+  /**
+   * Which answers to the pointer the panel draws: the card's that opened it (`hover_highlight`,
+   * `press_animation`), or both.
+   */
+  protected get _feedback(): PointerFeedback {
+    return FULL_FEEDBACK;
+  }
+
   //---------------------------------------------------------------------------
   // LIFECYCLE
   //---------------------------------------------------------------------------
@@ -1159,6 +1176,14 @@ export abstract class PopoverShell extends LitElement {
 
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
+    // Every sheet the panel holds by now, a to-do's taken on as it drew, with the card's answers.
+    const feedback = this._feedback;
+    if (this.shadowRoot) {
+      if (feedback !== FULL_FEEDBACK) {
+        noteSources((this.constructor as typeof LitElement).elementStyles);
+      }
+      applyPointerFeedback(this.shadowRoot, feedback);
+    }
     const dialog = this._dialog;
     if (this._wantOpen && dialog?.open) {
       // Handed something else while still open, as Home Assistant does while a save is under

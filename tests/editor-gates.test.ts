@@ -443,6 +443,9 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   'entity.show_location': [undefined, true, false],
   'entity.show_countdown': [undefined, true, false, 'once_per_day'],
   'entity.show_in_legend': [undefined, true, false],
+  // An empty pattern is held while one is typed, and reads as Custom like any other.
+  'entity.year_pattern': [undefined, '', 'born (\\d{4})'],
+  'entity.year_field': [undefined, 'description', 'title'],
 };
 
 /**
@@ -1017,13 +1020,20 @@ describe('the universe', () => {
     // gained Lane Rule Width and Lane Rule Color, the line between two lanes. Then every workspace
     // gained Minute Steps (issue #1123). Then Columns and Grid lost Below That, which When Too
     // Narrow's choice now writes alone (backlog item 663). Then every workspace gained the To-dos
-    // page's Show Notes (backlog item 720).
+    // page's Show Notes (backlog item 720) and Default Sort Order (backlog item 550). Then a
+    // calendar gained Read Year From and Year Pattern in every workspace (issue #1275). Then a
+    // calendar gained Year Pattern, the choice that opens Custom Year Pattern and Read Year
+    // From (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
+    // 737), a card-wide switch every layout draws.
+    // Then every workspace gained Hover Highlight and Press Animation (issue #1347).
+    // Then every workspace gained the Second Calendar (backlog item 406). Then every workspace
+    // gained the To-dos page's To-dos Per List (issue #1352).
     expect(sizes).toEqual({
-      shared: { card: 175, calendar: 38 },
-      list: { card: 206, calendar: 39 },
-      column: { card: 197, calendar: 38 },
-      grid: { card: 194, calendar: 37 },
-      month: { card: 139, calendar: 31 },
+      shared: { card: 182, calendar: 41 },
+      list: { card: 213, calendar: 42 },
+      column: { card: 204, calendar: 41 },
+      grid: { card: 201, calendar: 40 },
+      month: { card: 146, calendar: 34 },
     });
   });
 
@@ -1477,6 +1487,16 @@ describe('the gate table', () => {
         kind: 'mode-value',
         fields: ['calendar:accent_color'],
         requires: [p('calendar:accent_color_mode', 'custom', ['custom'])],
+      },
+      year_pattern: {
+        kind: 'mode-value',
+        fields: ['calendar:year_pattern'],
+        requires: [p('calendar:year_pattern_mode', 'custom', ['custom'])],
+      },
+      year_field: {
+        kind: 'gate',
+        fields: ['calendar:year_field'],
+        requires: [p('calendar:year_pattern_mode', 'custom', ['custom'])],
       },
       label_icon_source: {
         kind: 'mode-value',

@@ -146,12 +146,18 @@ describe('right-to-left mirroring', () => {
       ['.separator', 'margin-inline-start', '8px', 'a day separator, level with the dates'],
       ['.week-separator', 'margin-inline-start', '8px', 'a week separator, the same'],
       ['.month-separator', 'margin-inline-start', '8px', 'a month separator, the same'],
-      ['.date-column', 'padding-inline-start', '8px', "the dates, from the card's edge"],
-      ['.date-column', 'padding-inline-end', '12px', 'the dates, from the events'],
       ['.card-header', 'float', 'inline-start', 'the title, at the start of the line'],
       ['.card-header', 'margin-inline-start', '8px', 'the title, level with the dates'],
     ])('%s %s: %s (%s)', (selector, prop, value) => {
       expect(declared(selector, prop)).toBe(value);
+    });
+
+    it("keeps the date column at 8px from the card's edge and 12px from the events", () => {
+      const selector = '.date-column';
+      const padding = declared(selector, 'padding-inline').replace(/var\((--[\w-]+)\)/g, (_, key) =>
+        declared(selector, key),
+      );
+      expect(padding).toBe('8px 12px');
     });
 
     it("mirrors the card's own padding as one shorthand, narrow at the dates", () => {

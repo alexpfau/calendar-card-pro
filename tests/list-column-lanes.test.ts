@@ -779,6 +779,35 @@ describe('the lines a layout drawing lanes rules them with', () => {
     );
   });
 
+  it('starts every line of a list a pixel up, under the divider drawn over it', async () => {
+    // Lines that only met the divider's edge could round apart from it at a scale that is not
+    // whole, such as Safari's pinch zoom, and leave a pixel of paper between them.
+    const sheet = cssDeclarations(cardStyles.cssText);
+    const value = (selector: string, property: string) =>
+      sheet.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+    expect(value('.lane-matrix > :is(.lane-rule, .lane-rail)', 'inset-block')).toBe('-1px 0');
+    // While the lanes scroll the first day's date draws the rail, a pixel up as well, under the
+    // row naming the lanes, which stands over the dates for that.
+    for (const first of [
+      '.lane-matrix-scrolls > .lane-heads + .lane-day > .date-column::after',
+      '.lane-matrix-scrolls > .lane-heads + .lane-week-number + .lane-day > .date-column::after',
+    ]) {
+      expect(value(first, 'inset-block-start'), first).toBe('-1px');
+    }
+    expect(Number(value('.lane-matrix-scrolls > .lane-heads', 'z-index'))).toBeGreaterThan(
+      Number(value('.lane-matrix-scrolls > .lane-day > .date-column', 'z-index')),
+    );
+    // The divider is drawn over the lines because they come first.
+    const { card } = await mount();
+    const children = [...$(card, '.lane-matrix')!.children];
+    const heads = children.findIndex((child) => child.matches('.lane-heads'));
+    const ruled = children.flatMap((child, index) =>
+      child.matches('.lane-rule, .lane-rail') ? [index] : [],
+    );
+    expect(ruled.length).toBeGreaterThan(0);
+    expect(Math.max(...ruled)).toBeLessThan(heads);
+  });
+
   it('keeps the unit a width is written in, and draws no line between lanes at zero', async () => {
     const em = await mount({ lane_separator_width: '0.1em', lane_separator_color: 'red' });
     const matrix = $(em.card, '.lane-matrix')!.style;
@@ -850,5 +879,127 @@ describe('the lines a layout drawing lanes rules them with', () => {
     const grid = $(plain.card, '.column-grid')!.style;
     expect(grid.getPropertyValue('--calendar-card-column-gap')).toBe('');
     expect(grid.getPropertyValue('--calendar-card-lane-separator-width')).toBe('');
+  });
+
+  it('folds countdowns into the time text in list lanes like Columns, and keeps plain lists trailing', async () => {
+    for (const [label, extra] of [
+      ['default', { show_countdown: true }],
+      ['compact', { show_countdown: true, list: { compact_events_to_show: 3 } }],
+    ] as Array<[string, Record<string, unknown>]>) {
+      const { card } = await mount(extra);
+      const folded = $$(card, '.lane-matrix .time-text > .time-countdown > .time-countdown-words');
+      expect(folded.length, label).toBeGreaterThan(0);
+      expect($$(card, '.lane-matrix .time > .time-countdown'), label).toEqual([]);
+      document.body.replaceChildren();
+    }
+
+    // RTL mounted from the start (Hebrew dashboard with English card language): folds inside
+    // .time-text > .time-countdown > .time-countdown-words and wraps the countdown in LRM.
+    const rtlCard = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    rtlCard.setConfig({
+      entities: ENTITIES,
+      days_to_show: 2,
+      show_empty_days: true,
+      filter_duplicates: true,
+      view: 'list',
+      lanes: true,
+      show_countdown: true,
+      language: 'en',
+    });
+    rtlCard.hass = {
+      states: STATES as unknown as Types.Hass['states'],
+      language: 'he',
+      locale: { language: 'he', time_format: '24' },
+      translationMetadata: { translations: { he: { isRTL: true } } },
+      callApi: vi.fn(async (_method: string, path: string) => {
+        const id = Object.keys(EVENTS).find((each) => path.includes(`${each}?`));
+        return id ? EVENTS[id] : [];
+      }),
+      callService: vi.fn(),
+      localize: (key: string) => key,
+    } as unknown as Types.Hass;
+    document.body.appendChild(rtlCard);
+    await vi.waitFor(() => expect(rtlCard.shadowRoot?.textContent).toContain('Football'));
+    await resize(rtlCard, 1200);
+    const foldedRtl = $$(
+      rtlCard,
+      '.lane-matrix .time-text > .time-countdown > .time-countdown-words',
+    );
+    expect(foldedRtl.length).toBeGreaterThan(0);
+    expect($$(rtlCard, '.lane-matrix .time > .time-countdown')).toEqual([]);
+    expect(foldedRtl.every((el) => el.textContent!.startsWith('\u200E'))).toBe(true);
+    document.body.replaceChildren();
+
+    // List without lanes and lanes_fallback: 'list' keep the trailing countdown.
+    const plain = await mount({ lanes: false, show_countdown: true });
+    expect($$(plain.card, '.time > .time-countdown').length).toBeGreaterThan(0);
+    expect($$(plain.card, '.time-text > .time-countdown')).toEqual([]);
+    document.body.replaceChildren();
+
+    const fallback = await mount({ show_countdown: true, list: { lanes_fallback: 'list' } }, 260);
+    expect($$(fallback.card, '.time > .time-countdown').length).toBeGreaterThan(0);
+    expect($$(fallback.card, '.time-text > .time-countdown')).toEqual([]);
+    document.body.replaceChildren();
+  });
+
+  it('draws a running event’s progress bar on its own row and folds time left into the time, matching Columns', async () => {
+    const runningEvents: Record<string, unknown[]> = {
+      [ANNA]: [timed('Focus block', 17, '09:00', '11:30')],
+      [ANNA_WORK]: [],
+      [BEN]: [timed('Football', 17, '16:00', '17:00')],
+    };
+    const mountRunning = async (extra: Record<string, unknown>) => {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+      card.setConfig({
+        entities: ENTITIES,
+        days_to_show: 2,
+        show_empty_days: true,
+        filter_duplicates: true,
+        show_progress_bar: true,
+        show_time_left: true,
+        show_countdown: true,
+        ...extra,
+      });
+      card.hass = {
+        states: STATES as unknown as Types.Hass['states'],
+        locale: { language: 'en', time_format: '24' },
+        callApi: vi.fn(async (_method: string, path: string) => {
+          const id = Object.keys(runningEvents).find((each) => path.includes(`${each}?`));
+          return id ? runningEvents[id] : [];
+        }),
+        callService: vi.fn(),
+        localize: (key: string) => key,
+      } as unknown as Types.Hass;
+      document.body.appendChild(card);
+      await vi.waitFor(() => expect(card.shadowRoot?.textContent).toContain('Focus block'));
+      await resize(card, 1200);
+      return card;
+    };
+
+    const lanesCard = await mountRunning({ view: 'list', lanes: true });
+    const laneCell = $(lanesCard, '.lane-matrix .lane-cell[data-lane="Anna"]')!;
+    expect(laneCell.querySelectorAll('.time-location > .progress-bar-row')).toHaveLength(1);
+    expect(laneCell.querySelectorAll('.time .progress-bar')).toHaveLength(0);
+    expect(laneCell.querySelectorAll('.time-left-run')).toHaveLength(0);
+    expect(
+      text(
+        laneCell.querySelector('.time-text > .time-countdown.time-left > .time-countdown-words'),
+      ),
+    ).toBe('1 hr, 30 min left');
+    document.body.replaceChildren();
+
+    const columnCard = await mountRunning({ view: 'column', lanes: true });
+    const colLane = $(columnCard, '.column-grid.with-lanes .column-lanes > [data-lane="Anna"]')!;
+    expect(colLane.querySelectorAll('.time-location > .progress-bar-row')).toHaveLength(1);
+    expect(colLane.querySelectorAll('.time-left-run')).toHaveLength(0);
+    expect(
+      text(colLane.querySelector('.time-text > .time-countdown.time-left > .time-countdown-words')),
+    ).toBe('1 hr, 30 min left');
+    document.body.replaceChildren();
+
+    // Plain List without lanes keeps the inline .time-left-run.
+    const plainCard = await mountRunning({ view: 'list', lanes: false });
+    expect($$(plainCard, '.time-location > .progress-bar-row')).toEqual([]);
+    expect($$(plainCard, '.time-left-run')).toHaveLength(1);
   });
 });

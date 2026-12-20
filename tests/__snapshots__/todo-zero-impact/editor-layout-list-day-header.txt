@@ -574,6 +574,56 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               #text "\n            "
             #comment ""
+            #comment ""
+            <div class="setting reference" data-reference="content:secondary_calendar_mode">
+              #text "\n    "
+              <div class="setting-head folds has-facts">
+                #text "\n      "
+                <button type="button" class="setting-text setting-toggle" data-focus="reference:content:secondary_calendar_mode" aria-label="Second Calendar: None. Whole Card. Opens Events, Weather & Language">
+                  #text "\n        "
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Second Calendar"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "None"
+                  #text "\n      "
+                #text "\n      "
+                <span class="setting-tools">
+                  #text "\n        "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
+                      #text "\n  "
+                  #text "\n        "
+                  <span class="setting-slot" aria-hidden="true">
+                  #text "\n      "
+                #text "\n      "
+                #comment "?lit$#$"
+                <div class="setting-facts">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  #comment ""
+                  <span class="fact fact-scope">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20M4,6V18H20V6H4M6,9H18V11H6V9M6,13H16V15H6V13Z">
+                      #text "\n  "
+                    <span>
+                      #comment "?lit$#$"
+                      #text "Whole Card · Events, Weather & Language"
+                  #comment ""
+                  #text "\n  "
+                #text "\n    "
+              #text "\n  "
+            #comment ""
             #text " "
             #comment "?lit$#$"
             #text " "

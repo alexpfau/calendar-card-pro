@@ -808,9 +808,12 @@ describe('Quick Setup', () => {
     await changeField(editor, 'card:title', 'Updated');
     await goOverview(editor);
     const before = sent.length;
-    // The same story again over what it already wrote: nothing to apply.
+    // The same story again over what it already wrote: Apply still writes the result once
+    // more (a restore of an earlier preview cannot be told from an echo), but changes no
+    // line, so it leaves no history entry.
     await apply();
-    expect(sent).toHaveLength(before);
+    expect(sent).toHaveLength(before + 1);
+    expect(JSON.parse(sent[sent.length - 1])).toEqual(JSON.parse(sent[before - 1]));
     expect($(editor, '[data-status-bar]')).toBeNull();
     expect(undoLabel(editor)).toBe('Undo: Change Title');
   });

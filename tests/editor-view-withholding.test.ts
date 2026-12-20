@@ -418,6 +418,11 @@ describe('view withholding reconciles both directions', () => {
         'custom',
         toolbar.show && toolbar.legend !== false,
         showsEventWeather(config.weather),
+        false,
+        true,
+        true,
+        // The mounted calendar has no year pattern of its own, so it opens on Default.
+        'default',
       );
       const expected = expectedFields(raw, view, true);
       expect(fields(raw).length).toBeGreaterThan(10);

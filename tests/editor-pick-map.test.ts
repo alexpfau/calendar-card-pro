@@ -256,6 +256,9 @@ describe('Pick From Preview part map', () => {
           time_grid: { ...(config('grid').time_grid as object), allday_band_max_rows: 1 },
         },
       },
+      // Grid again opening the day before, so today is not its first day and keeps the dot that
+      // the now pill stands for on a first day.
+      { view: 'grid', overrides: { start_date: 'today-1' } },
       { view: 'month' },
       { view: 'month', width: 375 },
     ];
@@ -280,7 +283,7 @@ describe('Pick From Preview part map', () => {
       }
       card.remove();
     }
-    // The denominator: nine renders of four layouts drew a card worth checking.
+    // The denominator: eleven renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
     // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
@@ -337,6 +340,7 @@ describe('Pick From Preview part map', () => {
       '.legend-menu ⊃ span.legend-menu-surface',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
+      '.month-bar .grid-banner-title ⊃ span.month-bar-title',
       '.month-container ⊃ div.month-probe',
       '.month-date ⊃ span.day',
       '.month-date ⊃ span.month-date-month',
@@ -414,7 +418,7 @@ describe('Pick From Preview part map', () => {
       '.time-left events:show_time_left',
       '.month-line-time, .month-bar .grid-banner-time, .month-bar .grid-banner-duration layout:month.cell_time_font_size',
       '.time events:time_font_size',
-      '.grid-now-line, .grid-now-dot layout:time_grid.show_now_line',
+      '.grid-now-line, .grid-now-dot, .grid-now-pill, .grid-now-rail layout:time_grid.show_now_line',
       '.grid-event-overflow layout:time_grid.max_simultaneous_events',
       '.grid-more, .grid-allday-band layout:time_grid.allday_band_max_rows',
       '.grid-weekend layout:time_grid.weekend_background_color',

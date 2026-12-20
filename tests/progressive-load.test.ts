@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
+import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 
 interface CardUnderTest extends HTMLElement {
@@ -824,5 +826,306 @@ describe('a warm load', () => {
 
     await settleFor(card, 3000);
     expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
+  });
+});
+
+describe('a calendar still out (backlog item 837)', () => {
+  const waiting = (card: CardUnderTest): HTMLElement | null =>
+    card.shadowRoot!.querySelector('.calendar-waiting');
+
+  /** What the delayed animation does in a browser: happy-dom runs no CSS animation. */
+  async function reveal(card: CardUnderTest): Promise<void> {
+    waiting(card)!.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+  }
+
+  it('draws its line hidden and empty, naming nothing, until the wait reveals it', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 100, empty: true },
+      'calendar.ben': { after: 10_000 },
+      'calendar.leo': { after: 5000 },
+    });
+    const card = attach(hass, ['calendar.anna', 'calendar.ben', 'calendar.leo']);
+
+    await settleFor(card, 200);
+    expect(waiting(card)?.classList.contains('shown')).toBe(false);
+    expect(waiting(card)?.textContent).toBe('');
+
+    // The element that waited is the one revealed, so its live region reads the names.
+    const waited = waiting(card);
+    await reveal(card);
+    expect(waiting(card)).toBe(waited);
+    expect(waiting(card)?.classList.contains('shown')).toBe(true);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben, calendar.leo');
+
+    await settleFor(card, 5000);
+    expect(drawn(card)).toEqual(['Leo football']);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben');
+
+    await settleFor(card, 5000);
+    expect(waiting(card)).toBeNull();
+    expect(drawn(card)).toEqual(['Leo football', 'Ben piano']);
+  });
+
+  it('starts its own wait when a load replaces another, never the one it replaced', async () => {
+    const { hass } = hassFor({
+      'calendar.ben': { after: 10_000 },
+      'calendar.leo': { after: 300 },
+    });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    card.setConfig({ entities: ['calendar.leo'], days_to_show: 1 });
+    await settleFor(card, 0);
+    expect(waiting(card)).not.toBe(replaced);
+    // What is left of the replaced load's wait runs out: the new load is not named for it.
+    replaced.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+    expect(waiting(card)?.classList.contains('shown')).toBe(false);
+
+    await settleFor(card, 400);
+    expect(waiting(card)).toBeNull();
+    expect(drawn(card)).toEqual(['Leo football']);
+  });
+
+  it('names what a page of dates not shown before waits for, from its loading draw', async () => {
+    const hass = pagedHass({
+      'calendar.anna': { after: 100 },
+      'calendar.ben': { after: 100 },
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      days_to_show: 1,
+      toolbar: { show: true, navigation: true, view_switcher: false, add_event: false },
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    await settleFor(card, 200);
+    expect(waiting(card)).toBeNull();
+
+    const slow = hass.callApi as unknown as ReturnType<typeof vi.fn>;
+    slow.mockImplementation(() => new Promise(() => {}));
+    card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settleFor(card, 200);
+    expect(waiting(card)?.textContent).toBe('');
+
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+  });
+
+  it('names what a retry waits for above the failures that still stand', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100, fail: true },
+      'calendar.ben': { after: 100, fail: true },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+    expect(waiting(card)).toBeNull();
+
+    answers['calendar.anna'] = { after: 10_000 };
+    answers['calendar.ben'] = { after: 10_000 };
+    // The retry starts a minute after the failure.
+    await settleFor(card, 60_100);
+    expect(waiting(card)?.textContent).toBe('');
+    expect(failureNotice(card)).toContain('calendar.anna');
+
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('draws only the notice where the one calendar that answered is hidden in the legend', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 40_000 },
+      'calendar.ben': { after: 100, empty: true },
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
+      _hiddenCalendars: ReadonlySet<string>;
+    };
+    card.setConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      days_to_show: 1,
+      toolbar: { show: true, legend: true, view_switcher: false, add_event: false },
+    });
+    card.hass = hass;
+    document.body.appendChild(card);
+    card._hiddenCalendars = new Set(['calendar.ben']);
+
+    await settleFor(card, 30_200);
+    expect(drawn(card)).toEqual([]);
+    expect(failureNotice(card)).toContain('calendar.anna');
+  });
+
+  it('never names what a load waits for while the events on screen stay drawn', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100 },
+      'calendar.ben': { after: 100 },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+
+    answers['calendar.ben'] = { after: 10_000 };
+    void card.updateEvents('network' as unknown as boolean);
+    await settleFor(card, 200);
+    const line = waiting(card);
+    line?.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+
+    expect(waiting(card)?.classList.contains('shown') ?? false).toBe(false);
+    expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
+  });
+
+  it('keeps the element that waited when the failures above it clear', async () => {
+    const answers: Record<string, Answer> = {
+      'calendar.anna': { after: 100, fail: true },
+      'calendar.ben': { after: 100, fail: true },
+    };
+    const { hass } = hassFor(answers);
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+    await settleFor(card, 200);
+
+    answers['calendar.anna'] = { after: 1000 };
+    answers['calendar.ben'] = { after: 10_000 };
+    await settleFor(card, 60_100);
+    const waited = waiting(card);
+    expect(failureNotice(card)).toContain('calendar.anna');
+
+    // Anna's answer is drawn, which clears the earlier failures under the line.
+    await settleFor(card, 1000);
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(failureNotice(card)).toBe('');
+    expect(waiting(card)).toBe(waited);
+  });
+
+  it("draws a request's own line when it starts while another's is out, for what is left of its wait", async () => {
+    const { hass } = hassFor({ 'calendar.ben': { after: 10_000 } });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    // A second load while the first is out: the card is loading already, so nothing redraws.
+    void card.updateEvents('reload' as unknown as boolean);
+    await settleFor(card, 0);
+    // The first load's cue, 2 seconds after it started: the second has waited 1.8 of its own.
+    await settleFor(card, 1800);
+    replaced.dispatchEvent(new Event('animationstart'));
+    await card.updateComplete;
+
+    expect(waiting(card)).not.toBe(replaced);
+    expect(waiting(card)?.classList.contains('shown')).toBe(false);
+    expect(waiting(card)?.style.animationDelay).toBe('200ms');
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.ben');
+  });
+
+  it("waits only what is left of a request's wait when any draw shows its line late", async () => {
+    const { hass } = hassFor({ 'calendar.ben': { after: 10_000 } });
+    const card = attach(hass, ['calendar.ben']);
+    await settleFor(card, 200);
+    const replaced = waiting(card)!;
+
+    void card.updateEvents('reload' as unknown as boolean);
+    await settleFor(card, 1500);
+    // Something else draws the card before the first load's cue fires.
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await card.updateComplete;
+
+    expect(waiting(card)).not.toBe(replaced);
+    expect(waiting(card)?.style.animationDelay).toBe('500ms');
+  });
+
+  it('waits as long as the stylesheet delays the reveal', () => {
+    const delay =
+      /\.calendar-waiting\s*\{[^}]*animation:\s*calendar-card-waiting\s+1ms\s+(\d+)s;/.exec(
+        cardStyles.cssText,
+      );
+    expect(Number(delay?.[1]) * 1000).toBe(Constants.TIMING.WAITING_NOTICE_DELAY);
+  });
+
+  it('leaves no line behind on a load whose calendars answer in time', async () => {
+    const { hass } = hassFor({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 300 } });
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+
+    await settleFor(card, 50);
+    expect(waiting(card)?.textContent).toBe('');
+    await settleFor(card, 400);
+
+    expect(waiting(card)).toBeNull();
+    expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
+  });
+
+  it('draws the days, empty, beside the notice when a calendar answered by the deadline', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 100, empty: true },
+      'calendar.ben': { after: 40_000 },
+    });
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+
+    await settleFor(card, 200);
+    expect(card.isInitialLoad).toBe(true);
+
+    await settleFor(card, 30_000);
+    expect(card.isInitialLoad).toBe(false);
+    expect(drawn(card)).toEqual(['✓ No events']);
+    expect(failureNotice(card)).toContain('calendar.ben');
+    expect(waiting(card)).toBeNull();
+  });
+
+  it('draws only the notice when no calendar answered by the deadline', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 40_000 },
+      'calendar.ben': { after: 40_000 },
+    });
+    const card = attach(hass, ['calendar.anna', 'calendar.ben']);
+
+    await settleFor(card, 200);
+    await reveal(card);
+    expect(waiting(card)?.textContent?.trim()).toBe('Still loading: calendar.anna, calendar.ben');
+
+    await settleFor(card, 30_000);
+    expect(card.shadowRoot!.querySelector('.content-container')?.children.length).toBe(0);
+    expect(failureNotice(card)).toContain('calendar.anna');
+    expect(failureNotice(card)).toContain('calendar.ben');
+    expect(waiting(card)).toBeNull();
+  });
+});
+
+describe("fetchEventData's onPending", () => {
+  it('names the calendars still out as it starts and as each answers or fails', async () => {
+    const { hass } = hassFor({
+      'calendar.anna': { after: 100, fail: true },
+      'calendar.ben': { after: 300 },
+      'calendar.leo': { after: 200, empty: true },
+    });
+    const config = {
+      entities: ['calendar.anna', 'calendar.ben', 'calendar.leo'],
+      days_to_show: 1,
+      start_date: 'today',
+    } as unknown as Types.Config;
+    const told: string[][] = [];
+    const load = EventUtils.fetchEventData(
+      hass,
+      config,
+      'pending-test',
+      'network',
+      0,
+      undefined,
+      'persistent',
+      undefined,
+      (pending) => told.push([...pending]),
+    );
+    await vi.advanceTimersByTimeAsync(400);
+    await load;
+
+    expect(told).toEqual([
+      ['calendar.anna', 'calendar.ben', 'calendar.leo'],
+      ['calendar.ben', 'calendar.leo'],
+      ['calendar.ben'],
+      [],
+    ]);
   });
 });

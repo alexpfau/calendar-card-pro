@@ -14,6 +14,14 @@
  * is a stop, not something to update. Never run `vitest -u` on this file, and never delete a
  * record to make it pass.
  *
+ * Grid's now indicator (backlog item 798) changes every grid record: the grid container's two new
+ * properties, the axis's class and the time's place on it, the pill and the sizer's pill-wide
+ * reading inside the axis, and the faint line before the day bodies. Its pill then moved into the
+ * card's padding and gave the axis back its labels' width, so `grid-narrow` is measured at 400px
+ * again and keeps its three days there. Today is each record's first day, whose line now starts at
+ * the pill, with a class saying so and no dot; the pill sits in an anchor that places it, and the
+ * sizer's reading in a span of its own.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

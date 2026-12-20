@@ -117,6 +117,41 @@ describe(`due under ${ZONE}`, () => {
     expect(local(due.at)).toEqual({ date, time: '09:30:00' });
   });
 
+  it.each(DAYS)('treats the exact local end-of-day placeholder on %s as date-only', (date) => {
+    const next = firstMoment(plusDays(date, 1));
+    const endOfDay = new Date(next - 1000);
+    expect(local(endOfDay.getTime())).toEqual({ date, time: '23:59:59' });
+    const dateOnly = parseDue(date);
+    const due = parseDue(endOfDay.toISOString(), true);
+    expect(due).toEqual(dateOnly);
+    expect(parseDue(`${date}T23:59:59`, true)).toEqual(due);
+    expect(parseDue(endOfDay.toISOString(), false)).toEqual({
+      kind: 'datetime',
+      at: endOfDay.getTime(),
+    });
+    expect(dueState(due, true, next - 1)).toMatchObject({
+      dayKey: date,
+      dueToday: true,
+      overdue: false,
+      timePassed: false,
+    });
+    expect(dueState(due, true, next)).toMatchObject({ overdue: true, dueToday: false });
+    expect(nextBoundary([due], next - 2000)).toBe(2000);
+  });
+
+  it('keeps nearby local times and a nonlocal end-of-day time timed', () => {
+    const date = '2026-01-15';
+    const at = firstMoment(plusDays(date, 1)) - 1000;
+    for (const value of [
+      new Date(at - 59_000).toISOString(),
+      new Date(at + 999).toISOString(),
+      new Date(at).toISOString().replace('.000Z', '.000001Z'),
+      `${date}T23:59:59+12:45`,
+    ]) {
+      expect(parseDue(value, true), value).toEqual({ kind: 'datetime', at: Date.parse(value) });
+    }
+  });
+
   it('reads a datetime with an offset as that instant, and midnight as a time', () => {
     const cases: [string, number][] = [
       ['2026-11-26T09:00:00+01:00', Date.UTC(2026, 10, 26, 8)],

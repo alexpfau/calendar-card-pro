@@ -118,6 +118,7 @@ export function useMoveCard(): void {
  * @param chores - What Chores holds
  * @param inbox - What Inbox holds
  * @param shopping - What Shopping holds
+ * @param repairs - What Repairs holds
  * @returns The card
  */
 export async function mount(
@@ -126,6 +127,7 @@ export async function mount(
   chores: unknown[] = CHORE_ITEMS,
   inbox: unknown[] = [LETTER],
   shopping: unknown[] = [MILK],
+  repairs: unknown[] = [],
 ): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
@@ -143,7 +145,7 @@ export async function mount(
   at.fake.push(CHORES, chores);
   at.fake.push(SHOPPING, shopping);
   at.fake.push(ERRANDS, []);
-  at.fake.push(REPAIRS, []);
+  at.fake.push(REPAIRS, repairs);
   at.fake.push(INBOX, inbox);
   await settle([card]);
   return card;
@@ -182,6 +184,7 @@ export async function details(
     chores?: unknown[];
     inbox?: unknown[];
     shopping?: unknown[];
+    repairs?: unknown[];
     /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
     within?: string;
     /** The lists the filter's chips hide first. */
@@ -203,6 +206,7 @@ export async function details(
     options.chores,
     options.inbox,
     options.shopping,
+    options.repairs,
   );
   for (const id of options.hide ?? []) {
     $(card, `.legend-chip[data-calendar="${id}"]`)!.click();
@@ -214,10 +218,11 @@ export async function details(
     $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
     await settle([card]);
   }
-  // Pressed as a finger or the mouse does, taking focus first.
+  // Pressed as a finger or the mouse does, taking focus first: in the To-dos view its (i), since a
+  // press on the row there edits it in place (backlog item 755).
   const opener = $(
     card,
-    `${options.within ?? ''} [data-key="${CSS.escape(options.rowKey ?? key(source, uid))}"] .todo-body`.trim(),
+    `${options.within ?? ''} [data-key="${CSS.escape(options.rowKey ?? key(source, uid))}"] ${options.within ? '.todo-body' : '.todo-info'}`.trim(),
   )!;
   opener.focus();
   opener.click();

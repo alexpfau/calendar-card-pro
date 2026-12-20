@@ -7,6 +7,13 @@ import enTranslations from './languages/en.json';
 import * as Types from '../config/types';
 
 /**
+ * Includes the notice drawn before the card starts, and the label before the calendars a load
+ * still waits for (backlog item 837); the to-do kit uses `Types.Translations`, whose shape is part
+ * of its contract, so strings only the card reads stay here.
+ */
+export type CardTranslations = Types.Translations & { futureConfig: string; stillLoading: string };
+
+/**
  * The card's strings in each language it holds right now, by lowercase language code.
  *
  * English is built in, and British English with it: the two tables are identical, which
@@ -18,7 +25,7 @@ import * as Types from '../config/types';
  * Every language's table, for the tests and the gates, is in `registry.ts`; the card does not
  * import it.
  */
-export const TRANSLATIONS: Record<string, Types.Translations> = {
+export const TRANSLATIONS: Record<string, CardTranslations> = {
   en: enTranslations,
   'en-gb': enTranslations,
 };
@@ -36,7 +43,7 @@ export { DEFAULT_LANGUAGE, getEffectiveLanguage } from './language-codes';
  * @param language - Language code to get translations for
  * @returns Translations object for the requested language
  */
-export function getTranslations(language: string): Types.Translations {
+export function getTranslations(language: string): CardTranslations {
   const lang = language?.toLowerCase() || DEFAULT_LANGUAGE;
   return TRANSLATIONS[lang] || TRANSLATIONS[DEFAULT_LANGUAGE];
 }

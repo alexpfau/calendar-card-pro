@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Dette kortet vart lagra med ein nyare versjon av Calendar Card Pro. Oppdater Calendar Card Pro for å sjå det.",
   "daysOfWeek": ["Søn", "Mån", "Tys", "Ons", "Tor", "Fre", "Lau"],
   "fullDaysOfWeek": ["søndag", "måndag", "tysdag", "onsdag", "torsdag", "fredag", "laurdag"],
   "months": ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"],
@@ -27,6 +28,7 @@
   "loading": "Lastar kalenderhendingar...",
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
   "loadFailed": "Kunne ikkje lastast:",
+  "stillLoading": "Lastar framleis:",
   "newEvent": "Ny hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",

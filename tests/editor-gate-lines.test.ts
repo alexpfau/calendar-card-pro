@@ -124,6 +124,8 @@ describe('the gate lines’ clauses', () => {
       'lane layout:lanes': 'gate.when.on',
       'show_weather weather:weather_entity': 'gate.when.weather_entity',
       'show_weather weather:weather.position': 'gate.when.forecast_by_event',
+      // Read Year From waits on the custom year pattern.
+      'year_field calendar:year_pattern_mode': 'gate.when.year_custom',
     });
   });
 
@@ -150,10 +152,11 @@ describe('the gate lines’ clauses', () => {
       'gate.when.pressed': '{part} is pressed',
       'gate.when.weather_entity': 'a Weather Entity is chosen',
       'gate.when.week_numbers': 'week numbers are shown',
+      'gate.when.year_custom': 'a custom year pattern is chosen',
     });
-    // The eighteen clauses, the switch's template and the chip's, and the two whole lines around
+    // The nineteen clauses, the switch's template and the chip's, and the two whole lines around
     // them.
-    expect(keys).toHaveLength(20);
+    expect(keys).toHaveLength(21);
     expect(EDITOR_STRINGS['gate.line']).toBe('Appears once {when}: {names}.');
     expect(EDITOR_STRINGS['gate.line_bare']).toBe('Appears once {when}.');
   });

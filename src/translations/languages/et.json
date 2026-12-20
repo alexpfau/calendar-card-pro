@@ -1,4 +1,5 @@
 {
+  "futureConfig": "See kaart salvestati Calendar Card Pro uuema versiooniga. Kaardi kuvamiseks uuenda Calendar Card Pro versiooni.",
   "daysOfWeek": ["P", "E", "T", "K", "N", "R", "L"],
   "fullDaysOfWeek": [
     "pühapäevani",
@@ -48,6 +49,7 @@
   "loading": "Kalendrisündmuste laadimine...",
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
   "loadFailed": "Laadimine ebaõnnestus:",
+  "stillLoading": "Laaditakse veel:",
   "newEvent": "Uus sündmus",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",

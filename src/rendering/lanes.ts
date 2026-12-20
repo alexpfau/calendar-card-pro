@@ -118,6 +118,7 @@ export function laneHeads(
         undefined,
         admittedBy(first),
         registryColors,
+        hass,
       ),
     };
   });

@@ -3,17 +3,20 @@
  * the calendars' colors, and of the colors other lists already have while the palette has one
  * left, so two lists never draw in one color on a card that holds fewer lists than the palette.
  * And every list's color as its rings draw it, holding 3:1 against what a ring is drawn on
- * (backlog item 513). Every name is invented.
+ * (backlog item 513), and 2:1 under its own row's wash and its disc (backlog item 732). Every name
+ * is invented.
  */
 
+import { css } from 'lit';
 import { describe, expect, it } from 'vitest';
 
 import type * as Types from '../src/config/types';
 import { MONTH_DEFAULTS, TIME_GRID_DEFAULTS } from '../src/config/view';
 import { automaticColors } from '../src/rendering/editor/todo-list';
 import { shellStyles } from '../src/rendering/popover-shell';
-import { EVENT_WASH_HOVER, EVENT_WASH_PRESSED } from '../src/rendering/styles';
+import { STATE_INK, cardStyles, darkStrengths } from '../src/rendering/styles';
 import { listColorTokens, listColors, ringColor } from '../src/todos/colors';
+import { todoStyles } from '../src/todos/styles';
 
 const U = undefined;
 /** The calendars of a family card of six: pink, indigo, orange, green, brown and blue-gray. */
@@ -177,9 +180,55 @@ const WEEKEND =
       TIME_GRID_DEFAULTS.weekend_background_color,
     )![1],
   ) / 100;
-/** The share of the ripple color, the primary, in a row's hover and press washes. */
-const washShare = (wash: { cssText: string }) =>
-  Number(/var\(--ha-ripple-[a-z]+-color\) (\d+)%, transparent/.exec(wash.cssText)![1]) / 100;
+/**
+ * The washes of another color a ring stands on, as shares of the theme's primary: the ground wash
+ * a press on a whole day or an hour lays under all it holds (OWN-COLOR WASHES), read from the card's
+ * stylesheet, and 8%, the hover a row took before backlog item 732. A ring's color is held to 3:1
+ * under both (`colors.ts` › `surfacesOf`), so every ring kept the color it had. A row now washes in
+ * its own list's color, which the test of a ring's own states holds.
+ */
+const GROUND =
+  Number(
+    /--calendar-card-wash-ground:\s*color-mix\(\s*in srgb,\s*var\(--calendar-card-state-color\) (\d+)%,\s*transparent\s*\)/.exec(
+      cardStyles.cssText,
+    )![1],
+  ) / 100;
+const ACCENT_WASHES = [0.08, GROUND] as const;
+
+/**
+ * A ring's own states (backlog item 732): its row's washes, in its list's color mixed into the
+ * text color (STATE_INK), and the disc behind it, in its list's color as it is. Each at the
+ * stylesheets' shares in a light theme and at those the card writes in a dark one.
+ */
+const shareIn = (text: string, name: string) =>
+  Number(new RegExp(`var\\(--calendar-card-${name}-share, (\\d+)%\\)`).exec(text)![1]) / 100;
+const DARK = darkStrengths({} as Parameters<typeof darkStrengths>[0], true);
+const darkShare = (name: string) => parseFloat(DARK[`--calendar-card-${name}-share`]) / 100;
+const TODO_CSS = todoStyles(css).cssText;
+const OWN = {
+  light: {
+    washes: ['wash-hover', 'wash-pressed'].map((name) => shareIn(cardStyles.cssText, name)),
+    discs: ['disc-hover', 'disc-pressed'].map((name) => shareIn(TODO_CSS, name)),
+  },
+  dark: {
+    washes: ['wash-hover', 'wash-pressed'].map(darkShare),
+    discs: ['disc-hover', 'disc-pressed'].map(darkShare),
+  },
+};
+/** A popover's disc: the stylesheet's shares in its light glass, its own in its dark glass. */
+const POPOVER_DISCS = {
+  light: OWN.light.discs,
+  dark: ['hover', 'pressed'].map(
+    (name) =>
+      Number(
+        new RegExp(`\\.dark\\s*\\{[^}]*--calendar-card-disc-${name}-share:\\s*(\\d+)%`).exec(
+          shellStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, ''),
+        )![1],
+      ) / 100,
+  ),
+};
+/** The share of the list's color left once a wash mixes it into the text color. */
+const INK = Number(/\) (\d+)%, var\(--primary-text-color\)\)$/.exec(STATE_INK.cssText)![1]) / 100;
 
 /**
  * Each default theme: its text color (light today draws it in #141414 and once drew it in
@@ -195,6 +244,7 @@ const THEMES = (['light', 'dark'] as const).flatMap((scheme) =>
     : ([[225, 225, 225]] as const)
   ).map((text) => ({
     name: `${scheme} ${text[0]}`,
+    own: { ...OWN[scheme], popoverDiscs: POPOVER_DISCS[scheme] },
     text: text as Rgb,
     secondary: (scheme === 'light' ? [114, 114, 114] : [155, 155, 155]) as Rgb,
     grounds: (scheme === 'light'
@@ -246,8 +296,7 @@ function surfaces(theme: (typeof THEMES)[number], where: 'card' | 'cell'): Rgb[]
             .flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)])
             .flatMap((base) => [
               base,
-              over(HA.primary, washShare(EVENT_WASH_HOVER), base),
-              over(HA.primary, washShare(EVENT_WASH_PRESSED), base),
+              ...ACCENT_WASHES.map((step) => over(HA.primary, step, base)),
             ]),
           ...glass,
         ];
@@ -280,6 +329,43 @@ function weakest(css: string, where: 'card' | 'cell' = 'card'): number {
   );
 }
 
+/**
+ * What a ring in its own states is drawn on: each of the card's grounds above, under its row's
+ * washes in its own color, and under its disc; and on glass, the Day Panel's rows, which take no
+ * washes, and the to-do popover's Done row, its cell hovered, each under the disc. The disc and
+ * its row's wash are never under it at once: a row washes for its details button, and a dense
+ * line's own wash gives way while its ring is under the mouse.
+ */
+function ownSurfaces(theme: (typeof THEMES)[number], ring: Rgb): Rgb[] {
+  const ink = over(ring, INK, theme.text);
+  return theme.grounds.flatMap((ground) => {
+    const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET, ground))];
+    return [
+      ...[ground, over(theme.text, 0.03, ground), over(theme.text, WEEKEND, ground)]
+        .flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)])
+        .flatMap((base) => [
+          ...theme.own.washes.map((step) => over(ink, step, base)),
+          ...theme.own.discs.map((step) => over(ring, step, base)),
+        ]),
+      ...glass.flatMap((each) =>
+        [each, lay(theme.cellHover, each)].flatMap((base) =>
+          theme.own.popoverDiscs.map((step) => over(ring, step, base)),
+        ),
+      ),
+    ];
+  });
+}
+
+/** The weakest contrast a ring in a color holds in its own states, in every theme. */
+function weakestOwn(css: string): number {
+  return Math.min(
+    ...THEMES.flatMap((theme) => {
+      const ring = drawn(css, theme.text);
+      return ownSurfaces(theme, ring).map((surface) => contrast(ring, surface));
+    }),
+  );
+}
+
 describe('a ring’s color', () => {
   const PALETTE = ['purple', 'pink', 'teal', 'deep-orange', 'indigo', 'cyan', 'brown', 'blue-grey'];
 
@@ -288,7 +374,14 @@ describe('a ring’s color', () => {
     // them here, and the rings are held to it.
     expect(THEMES.map((theme) => [theme.glass, theme.cell, theme.cellHover])).toHaveLength(3);
     expect(SHEET).toEqual([[0, 0, 0], 0.25]);
-    expect([washShare(EVENT_WASH_HOVER), washShare(EVENT_WASH_PRESSED)]).toEqual([0.08, 0.16]);
+    expect(OWN).toEqual({
+      light: { washes: [0.09, 0.18], discs: [0.18, 0.32] },
+      dark: { washes: [0.13, 0.25], discs: [0.24, 0.34] },
+    });
+    // A dark popover's disc steps as a dark card's does, which holds a ring to 2:1 on its glass.
+    expect(POPOVER_DISCS).toEqual({ light: [0.18, 0.32], dark: [0.24, 0.34] });
+    expect(ACCENT_WASHES).toEqual([0.08, 0.16]);
+    expect(INK).toBe(0.72);
     expect([WEEKEND, MONTH_DEFAULTS.weekend_background_color]).toEqual([
       0.04,
       TIME_GRID_DEFAULTS.weekend_background_color,
@@ -351,6 +444,32 @@ describe('a ring’s color', () => {
       '#ff9800',
       'var(--purple-color)',
     ]);
+  });
+
+  // Backlog item 732: a ring's own row washes, and its disc grows, in its list's color, which
+  // lowers what the ring stands out from. 3:1 there would take washes too faint to read as the
+  // list's, so a ring holds 3:1 at rest and on every wash in another color (the test above), and
+  // at least 2:1 only under its own hover, press or disc (this one).
+  it('holds 2:1 under its own row’s wash and its disc, for every color a list draws', () => {
+    const colors = [
+      ...listColors(Array(8).fill(U), []),
+      ...[
+        ...Object.keys(HA).map((name) => `var(--${name}-color)`),
+        '#03a9f4',
+        '#ff9800',
+        '#000000',
+        '#ffffff',
+        'orange',
+        'teal',
+        'gray',
+      ].map((color) => ringColor(color)),
+    ];
+    const failing = colors
+      .filter((color) => weakestOwn(color) < 2)
+      .map((color) => `${color} ${weakestOwn(color).toFixed(2)}`);
+    expect(failing).toEqual([]);
+    // The control: 3:1 does not hold there, so the 2:1 is a choice and not slack.
+    expect(colors.filter((color) => weakestOwn(color) < 3).length).toBeGreaterThan(0);
   });
 
   it('mixes a color once, however often it passes through, and never undoes a mix', () => {

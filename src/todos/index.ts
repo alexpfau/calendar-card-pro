@@ -17,6 +17,7 @@ import {
   type TodoRuntime,
 } from './kit';
 import { type RowModel, railCounts } from './model';
+import { createSidebarResize } from './resize';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
@@ -32,6 +33,9 @@ import { type ViewSurface, createView } from './view';
  * `MONTH_LIST_STAGING_CLASS`), whose rows a search's reveal never takes for drawn ones.
  */
 const STAGED = '.month-day-list-probe';
+
+/** No list taken off the display. */
+const NO_VEILED: ReadonlySet<string> = new Set();
 
 /** Rewritten to the package version by the build, as `constants.ts` is. */
 const STAMP = { CURRENT: 'vPLACEHOLDER' };
@@ -54,7 +58,7 @@ let runtime: TodoRuntime | undefined;
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
-  useCardTime(kit.formatTime);
+  useCardTime(kit.formatTime, kit.isolateClockReadings);
   useTodoLanguages({
     table: kit.todoLanguage,
     fingerprint: kit.keyFingerprint,
@@ -194,6 +198,7 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     strings: todoStrings,
     store,
+    sidebarResize: (host, change) => createSidebarResize(kit, host, change),
     createSurface(host, form) {
       if (form === 'sidebar') {
         const sidebar = createSidebar(sessionOf(host), (destination, anchor) =>
@@ -218,8 +223,9 @@ export function install(kit: TodoKit): TodoRuntime {
       const pick = searchPicks.get(host);
       if (pick?.surface === 'view') view.reveal(pick.row);
       return {
-        render: (heading) => view.render(heading),
+        render: (heading, separator) => view.render(heading, separator),
         updated: () => view.updated?.(),
+        resetSorts: () => view.resetSorts?.(),
         dispose: () => {
           view.dispose();
           if (views.get(host) === view) views.delete(host);
@@ -259,8 +265,14 @@ export function install(kit: TodoKit): TodoRuntime {
         })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
+          sortDiffers: view.sortDiffers(),
         }),
       };
+    },
+    // Asked by the card for its lanes on every draw: never the one to make a session, which a card
+    // whose lists were just taken off has let go of.
+    veiledLists(host) {
+      return sessions.get(host)?.veiled() ?? NO_VEILED;
     },
     sync(host) {
       if (onPage(host)) sessionOf(host).sync();
@@ -306,8 +318,9 @@ export function install(kit: TodoKit): TodoRuntime {
       const { row, list } = found;
       const setup = host.setup();
       const until = Date.now() + 5000;
-      // A list the filter hides is hidden in either body (backlog item 670).
-      if (host.hiddenLists().includes(list.id)) {
+      // A list the filter hides is hidden in either body (backlog item 670), and so is one
+      // `hide_when_empty` takes off (#1365).
+      if (session.screened().includes(list.id)) {
         return;
       }
       // What the pick opens moves focus as it draws, which is the reveal's own doing.
@@ -422,6 +435,7 @@ export function install(kit: TodoKit): TodoRuntime {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         addMode: stored.add,
+        listSorts: view?.sortChoices() ?? stored.listSorts,
         lists: session.everyList(),
         todos: session.todos(),
       };

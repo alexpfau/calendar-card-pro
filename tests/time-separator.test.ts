@@ -71,12 +71,13 @@ afterEach(() => {
 });
 
 describe('the separator between two parts of an event time', () => {
-  it('is ", " in every language but Chinese and Thai', () => {
+  it('is ", " in every language but Arabic, Chinese and Thai', () => {
     // The whole table, by value and written out, so a language losing its own separator, a
     // language gaining one nobody explained, and a language leaving the map all fail. The
     // type holds this list to the card's languages, so it cannot fall behind a new one either.
     const comma = ', ';
     const expected: Record<CardLanguage, string> = {
+      ar: '، ',
       bg: comma,
       ca: comma,
       cs: comma,
@@ -87,6 +88,7 @@ describe('the separator between two parts of an event time', () => {
       'en-gb': comma,
       es: comma,
       et: comma,
+      eu: comma,
       fi: comma,
       fr: comma,
       he: comma,

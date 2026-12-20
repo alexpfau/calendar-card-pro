@@ -28,6 +28,8 @@ export interface EventRun {
 export interface TodoRows {
   /** The events the day draws, whose times place its to-dos among them. */
   readonly events: ReadonlyArray<CalendarEventData>;
+  /** Whether the layout drawing these rows shows calendar and list labels. */
+  readonly showLabels: boolean;
   /**
    * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
    * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
@@ -84,6 +86,10 @@ export interface TodoMonthDay {
   /** The line tracks under a date. */
   readonly capacity: number;
   readonly layout: MonthWeekLayout;
+  /** The timed track yielded to the first open timed to-do, where the week promoted one. */
+  readonly promotedTrack?: number;
+  /** Whether wide Month shows calendar and list labels. */
+  readonly showLabels: boolean;
   /** The number the week's row is marked with in its first cell's corner, or null for none. */
   readonly weekNumber: number | null;
   /** The text the day's date draws beside its number, a 1st's month name; empty for none. */
@@ -122,6 +128,8 @@ export interface TodoMonthCell {
 export interface TodoGridInput {
   /** Each drawn day's `todos`, by column; undefined where a day holds none. */
   readonly days: ReadonlyArray<unknown>;
+  /** Whether Grid shows calendar and list labels. */
+  readonly showLabels: boolean;
   /** The banners as the band placed them: first column, columns spanned, row from 1. */
   readonly banners: ReadonlyArray<{
     readonly column: number;
@@ -194,7 +202,7 @@ export interface TodoLeaves {
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
   more(todos: unknown, events: number, hidden: number): string;
-  /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
+  /** A wide month day's to-dos, placed on the tracks its events leave free or yield. */
   month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
   /**
    * Whether a wide month day asks its week to keep its last line for "+N more": its to-dos have no
@@ -203,6 +211,12 @@ export interface TodoLeaves {
   monthKeeps(
     todos: unknown,
     day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+  ): boolean;
+  /** Whether the first open timed to-do fits on one line and is earlier than the first timed line. */
+  monthPromotes(
+    todos: unknown,
+    day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+    firstStart: number,
   ): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its

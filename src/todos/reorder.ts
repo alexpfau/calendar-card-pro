@@ -5,11 +5,11 @@
  *
  * A list keeps spec §7.4's order: dated items by due, then undated ones in the list's own order.
  * `todo/item/move` changes only that own order, so a reorder moves an undated open row among the
- * undated open rows, and a dated row has no place of its own to be dragged to.
+ * undated open rows by default, or any open row on a list page showing Custom order.
  */
 
 import type { ListModel, RowModel } from './model';
-import { freezePayload } from './move';
+import { type MovePayload, freezePayload } from './move';
 import { FEATURE, sameDue } from './writes';
 
 /**
@@ -36,12 +36,14 @@ export function reorders(list: ListModel, lock: { readonly allow_edit: boolean }
  * @param list - Its list
  * @param row - The row
  * @param lock - The card's effective lock
+ * @param includeDated - Whether the run follows provider order across all open rows
  * @returns Whether it can
  */
 export function canReorder(
   list: ListModel,
   row: RowModel,
   lock: { readonly allow_edit: boolean },
+  includeDated = false,
 ): boolean {
   const uid = row.item.uid;
   return (
@@ -49,7 +51,7 @@ export function canReorder(
     !!uid &&
     !row.done &&
     row.item.state !== 'completed' &&
-    row.item.due.kind === 'none' &&
+    (includeDated || row.item.due.kind === 'none') &&
     !list.rows.some((each) => each.item.summary === uid)
   );
 }
@@ -124,12 +126,18 @@ export function applyMoves(
  * way before a snapshot does. The dated ones lead as they did, so only the undated run moves.
  *
  * @param rows - The open rows, as `openRows` orders them
- * @param order - The list's own order to draw the undated ones in
+ * @param order - The list's own order
+ * @param includeDated - Whether to apply it across all open rows
  * @returns The rows
  */
-export function inOrder(rows: readonly RowModel[], order: readonly string[]): RowModel[] {
+export function inOrder(
+  rows: readonly RowModel[],
+  order: readonly string[],
+  includeDated = false,
+): RowModel[] {
   const place = new Map(order.map((uid, index) => [uid, index]));
   const at = (row: RowModel) => place.get(row.item.uid ?? '') ?? Infinity;
+  if (includeDated) return [...rows].sort((a, b) => at(a) - at(b));
   const dated = rows.filter((row) => row.item.due.kind !== 'none');
   const undated = rows.filter((row) => row.item.due.kind === 'none');
   return [...dated, ...undated.sort((a, b) => at(a) - at(b))];
@@ -142,14 +150,16 @@ export function inOrder(rows: readonly RowModel[], order: readonly string[]): Ro
  *
  * @param row - The row dropped
  * @param target - The list it was dropped on
- * @returns Whether nothing would be lost
+ * @returns The payload if nothing would be lost, otherwise null
  */
-export function lossless(row: RowModel, target: ListModel): boolean {
+export function losslessPayload(row: RowModel, target: ListModel): MovePayload | null {
   const { summary, due, description } = row.item;
   const payload = freezePayload({ summary, due, description }, target.mask);
-  return (
-    payload !== null && sameDue(payload.due, due) && payload.description === (description || null)
-  );
+  return payload &&
+    (payload.exactDue || sameDue(payload.due, due)) &&
+    payload.description === (description || null)
+    ? payload
+    : null;
 }
 
 /** A row held by the keyboard: its key, where it was picked up and where it is now in its run. */

@@ -8,6 +8,7 @@ import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
 import {
   EVENT_WASH_HOVER,
   cardStyles,
+  darkStrengths,
   generateCustomPropertiesObject,
 } from '../src/rendering/styles';
 import {
@@ -1149,10 +1150,43 @@ describe('card stylesheet', () => {
       for (const rule of rules) {
         for (const s of rule.selectors) {
           expect(
-            s.includes('.column-events') || s.includes('.time-text'),
-            `${s} is reachable from the list view`,
+            s.includes('.column-events') || s.includes('.lane-matrix') || s.includes('.time-text'),
+            `${s} is reachable from the plain list view`,
           ).toBe(true);
         }
+      }
+    });
+
+    it('shares column view’s countdown rules with list lanes, including when show_time is off', () => {
+      const gutter = declared('.column-events .time', 'padding-inline-start');
+      expect(declared('.lane-matrix .time', 'justify-content')).toBe('flex-start');
+      expect(declared('.lane-matrix .time', 'padding-inline-start')).toBe(gutter);
+      expect(declared('.lane-matrix .time-actual', 'margin-inline-start')).toBe(
+        `calc(-1 * (${inner(gutter)}))`,
+      );
+      expect(declared('.lane-matrix .time-actual:not(:empty)', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'min-width')).toBe('0');
+      expect(declared('.lane-matrix .time-countdown', 'margin-inline-start')).toBe('0');
+      expect(declared('.lane-matrix .time-countdown', 'text-align')).toBe('start');
+      expect(declared('.lane-matrix .time-countdown', 'white-space')).toBe('normal');
+      expect(declared('.lane-matrix .time-countdown', 'overflow-wrap')).toBe('anywhere');
+      const noTime = '.lane-matrix td.event .time-location > .time > .time-countdown';
+      expect(declared(noTime, 'text-align')).toBe('start');
+      expect(declared(noTime, 'overflow-wrap')).toBe('anywhere');
+      expect(declared(noTime, 'flex-shrink')).toBe('1');
+      // Direct child of .time only: a show_time:false countdown gets the middot, while any
+      // .time-left-run > .time-countdown (if ever rendered inside .lane-matrix) never gets one.
+      const dot = '.lane-matrix .time > .time-countdown::before';
+      expect(declared(dot, 'content')).toBe("'·'");
+      expect(declared(dot, 'margin-inline-end')).toBe(
+        declared('.column-events .time-countdown::before', 'margin-inline-end'),
+      );
+      expect(declared(dot, 'overflow-wrap')).toBe('normal');
+      for (const rule of RULES.filter((r) =>
+        r.selectors.some((s) => s.includes('.lane-matrix') && s.includes('.time')),
+      )) {
+        expect(rule.body).not.toMatch(/\b(left|right)\b/);
       }
     });
 
@@ -2358,23 +2392,43 @@ describe('card stylesheet', () => {
       expect(Number(declared(header, 'z-index'))).toBeGreaterThan(0);
       // A sticky box holds only within its column, so the columns reach the row's foot.
       expect(declared('.column-grid[data-pinned] > .day-column', 'align-self')).toBe('stretch');
-      // Ground under the header's content, and its wash laid back over the ground.
+      // Ground under the header's content, and its wash laid back over the ground: the layer every
+      // day-add header paints its wash on (THE DAY'S WASH), pinned or not.
       const card = declared('ha-card', 'background');
       expect(declared(`${header}::before`, 'background-color')).toBe(card);
       expect(declared(`${header}::before`, 'z-index')).toBe('-1');
-      expect(declared(`${header}::after`, 'background-color')).toBe(
+      expect(declared(`${header}::after`, 'background-color')).toBe('');
+      const layer = '.column-day-header.day-add-button::after';
+      expect(declared(layer, 'background-color')).toBe(
         'var(--calendar-card-day-add-wash, transparent)',
       );
+      // Over the ground in the pinned header's stacking, under its date's box at z-index 2.
+      expect(declared(layer, 'z-index')).toBe('');
+      expect(declared('.column-date-content', 'z-index')).toBe('2');
+      // The wash fades on the layer that paints it, the header's own being clear (backlog item 732).
+      expect(declared(layer, 'transition-duration')).toBe('var(--calendar-card-motion-out, 15ms)');
+      const pressRule = '.day-column[data-add-pressed] > .column-day-header.day-add-button::after';
+      const hoverRule = '.column-day-header.day-add-button:hover::after';
+      expect(declared(pressRule, 'transition-duration')).toBe(
+        'var(--calendar-card-motion-press, 15ms)',
+      );
+      // A press under the pointer takes the press's timing: more specific than the hover.
+      const weight = (selector: string) =>
+        selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g)!.length;
+      expect(weight(pressRule)).toBeGreaterThan(weight(hoverRule));
       expect(declared(header, 'background-color')).toBe('transparent');
       const pressed = '.day-column[data-add-pressed] > .column-day-header';
-      expect(declared(pressed, 'background-color')).toBe('var(--calendar-card-day-add-wash)');
-      expect(declared(pressed, '--calendar-card-day-add-wash')).toContain('color-mix(');
-      // The hover wash, inside its media query, which the scanner skips.
-      const hover = /\.column-day-header\.day-add-button:hover\s*\{([^}]*)\}/.exec(CSS);
-      expect(hover?.[1].replace(/\s+/g, ' ')).toContain(
-        'background-color: var(--calendar-card-day-add-wash);',
+      expect(declared(pressed, 'background-color')).toBe('');
+      expect(declared(pressed, '--calendar-card-day-add-wash')).toBe(
+        'var(--calendar-card-wash-pressed)',
       );
-      expect(hover?.[1]).toContain('--calendar-card-day-add-wash: color-mix(');
+      // The hover, inside its media query, which the scanner skips, names the wash and paints
+      // nothing itself, so nothing the header holds moves or changes but the layer.
+      const hover = [...CSS.matchAll(/\.column-day-header\.day-add-button:hover\s*\{([^}]*)\}/g)]
+        .map((match) => match[1].replace(/\s+/g, ' '))
+        .find((body) => body.includes('--calendar-card-day-add-wash'));
+      expect(hover).toContain('--calendar-card-day-add-wash: var(--calendar-card-wash-hover);');
+      expect(hover).not.toContain('background');
 
       const names = '.month-container:not(.month-narrow) > .month-weekdays[data-pinned]';
       expect(declared(names, 'position')).toBe('sticky');
@@ -3304,6 +3358,9 @@ describe('card stylesheet', () => {
       expect(declared('.grid-banner.past-event .grid-banner-title', 'opacity')).toBe(
         'var(--calendar-card-past-event-opacity, 0.6)',
       );
+      expect(declared('.grid-banner.past-event .month-bar-start-label', 'opacity')).toBe(
+        'var(--calendar-card-past-event-opacity, 0.6)',
+      );
       for (const selector of ['.event', '.grid-event', '.grid-banner', '.event-title']) {
         expect(declared(selector, 'opacity'), selector).toBe('');
       }
@@ -3411,31 +3468,6 @@ function bodyIn(block: string, selector: string): string {
 }
 
 describe('a tappable event', () => {
-  /**
-   * The wash percentage a rule mixes the card's hover color at, read from the raw text,
-   * where the hover rules sit inside the `(hover: hover)` query that `rulesFor` skips.
-   */
-  function washPercent(selector: string): number {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = CSS.match(
-      new RegExp(
-        `(?:^|[\\s,}])${escaped}\\s*\\{[^}]*var\\(--ha-ripple-(?:hover|pressed)-color\\) (\\d+)%`,
-      ),
-    );
-    expect(match, `no wash in ${selector}`).not.toBeNull();
-    return Number(match![1]);
-  }
-
-  /** A tinted card's wash property, as a percentage of `currentColor`. */
-  function tintedPercent(property: string): number {
-    const value = generateCustomPropertiesObject(buildConfig({ event_background_opacity: 25 }))[
-      property
-    ];
-    const match = /^color-mix\(in srgb, currentColor (\d+)%, transparent\)$/.exec(value ?? '');
-    expect(match, `${property} is ${value}`).not.toBeNull();
-    return Number(match![1]);
-  }
-
   // The hover wash is gated on `(hover: hover)`, and the card's ripple is muted over events,
   // so on touch the pressed wash is the only thing a tap on an event shows. `declared` sees
   // top-level rules only, so finding these there also proves they are not inside that
@@ -3448,73 +3480,100 @@ describe('a tappable event', () => {
     ).toBe('0');
   });
 
-  it('washes untinted in the card hover color, 8% on hover and 16% pressed', () => {
+  // Backlog item 732: every event washes in its own color, its calendar's where it has one, the
+  // card's accent otherwise, mixed into the text color (STATE_INK) so a very light or very dark
+  // calendar still shows. The washes are declared on the event, as a custom property holding var()
+  // resolves where it is declared: inherited from the card, they would be the card's accent.
+  it('washes an event in its own color, 9% hovered and 18% pressed, from tokens', () => {
     expect(flat(declared('.event-interactive:active', 'box-shadow'))).toBe(
-      'inset 0 0 0 100vmax color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)',
+      'inset 0 0 0 100vmax var(--calendar-card-wash-pressed)',
     );
     expect(bodyIn(atRuleBlock('@media (hover: hover)'), '.event-interactive:hover')).toBe(
-      'box-shadow: inset 0 0 0 100vmax ' +
-        'color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);',
+      'box-shadow: inset 0 0 0 100vmax var(--calendar-card-wash-hover);',
     );
-    expect(washPercent('.event-interactive:hover')).toBe(8);
-    expect(washPercent('.event-interactive:active')).toBe(16);
+    // At rest a transparent shadow of the same shape, so the wash fades rather than snaps.
+    expect(flat(declared('.event-interactive', 'box-shadow'))).toBe(
+      'inset 0 0 0 100vmax transparent',
+    );
+    const ink =
+      'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
+    expect(flat(declared('ha-card', '--calendar-card-state-color'))).toBe(
+      'var(--ha-ripple-hover-color)',
+    );
+    expect(flat(declared('ha-card', '--calendar-card-wash-hover'))).toBe(
+      `color-mix(in srgb, ${ink} var(--calendar-card-wash-hover-share, 9%), transparent)`,
+    );
+    expect(flat(declared('ha-card', '--calendar-card-wash-pressed'))).toBe(
+      `color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), transparent)`,
+    );
+    expect(flat(declared('.event-interactive', '--calendar-card-state-color'))).toBe(
+      'var(--calendar-card-event-accent-bar-color, var(--ha-ripple-hover-color))',
+    );
+    expect(flat(declared('.event-interactive', '--calendar-card-wash-hover'))).toBe(
+      `color-mix(in srgb, ${ink} var(--calendar-card-event-hover-share, ` +
+        'var(--calendar-card-wash-hover-share, 9%)), transparent)',
+    );
+    expect(flat(declared('.event-interactive', '--calendar-card-wash-pressed'))).toBe(
+      `color-mix(in srgb, ${ink} var(--calendar-card-event-pressed-share, ` +
+        'var(--calendar-card-wash-pressed-share, 18%)), transparent)',
+    );
   });
 
-  // A tinted event's wash is a currentColor mix, which Safari 16.4 and 16.5 crash on in a
-  // box-shadow, so the rules that can draw it sit behind content-visibility; outside it, the
-  // untinted washes above stand for every event. currentcolor-mix.test.ts pins the gate.
-  it('lets a tinted wash replace those only behind content-visibility', () => {
-    const gated = atRuleBlock('@supports (content-visibility: auto)');
-    expect(bodyIn(gated, '.event-interactive:active')).toBe(
-      'box-shadow: inset 0 0 0 100vmax var(--calendar-card-event-wash-pressed, ' +
-        'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent));',
-    );
-    expect(bodyIn(gated, '.event-interactive:hover')).toBe(
-      'box-shadow: inset 0 0 0 100vmax var(--calendar-card-event-wash-hover, ' +
-        'color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent));',
-    );
-    expect(gated).toContain('@media (hover: hover) {');
+  // The tinted washes were currentColor mixes, which Safari 16.4 and 16.5 crash on in a
+  // box-shadow, so they sat behind content-visibility. The own-color washes mix a custom property,
+  // so every event takes one rule and nothing is gated.
+  it('mixes no wash from currentColor, so no event wash is gated on content-visibility', () => {
+    expect(CSS).not.toMatch(/--calendar-card-event-wash-/);
+    for (const block of CSS.split('@supports (content-visibility: auto)').slice(1)) {
+      expect(block.slice(0, block.indexOf('\n}'))).not.toContain('.event-interactive');
+    }
   });
 
   it("washes the list button's whole cell, not the button itself, in the same colors", () => {
     expect(flat(declared('.event-button:active::before', 'background-color'))).toBe(
-      'var(--calendar-card-event-wash-pressed, ' +
-        'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent))',
+      'var(--calendar-card-wash-pressed)',
     );
     expect(declared('.event-button.event-interactive:active', 'box-shadow')).toBe('none');
-    expect(washPercent('.event-button:hover::before')).toBe(
-      washPercent('.event-interactive:hover'),
-    );
-    expect(washPercent('.event-button:active::before')).toBe(
-      washPercent('.event-interactive:active'),
+    expect(bodyIn(atRuleBlock('@media (hover: hover)'), '.event-button:hover::before')).toContain(
+      'background-color: var(--calendar-card-wash-hover);',
     );
   });
 
-  it('washes a tinted event in its own text color instead, 6% on hover and 10% pressed', () => {
-    // The card writes both only while events are tinted; unwritten, the stylesheet's accent
-    // fallbacks above stand. Both directions, so neither a wash dropped from tinted cards nor
-    // one leaking onto untinted cards passes.
+  it('steps a tinted event further, 13% and 24%, its own color already under it', () => {
+    // The card writes both only while events are tinted; unwritten, the card's shares stand. Both
+    // directions, so neither a share dropped from tinted cards nor one leaking onto untinted cards
+    // passes.
     for (const opacity of [undefined, 0]) {
       const props = generateCustomPropertiesObject(
         buildConfig(opacity === undefined ? {} : { event_background_opacity: opacity }),
       );
-      expect(Object.keys(props)).not.toContain('--calendar-card-event-wash-hover');
-      expect(Object.keys(props)).not.toContain('--calendar-card-event-wash-pressed');
+      expect(Object.keys(props)).not.toContain('--calendar-card-event-hover-share');
+      expect(Object.keys(props)).not.toContain('--calendar-card-event-pressed-share');
     }
     for (const opacity of [1, 25, 100]) {
       const props = generateCustomPropertiesObject(
         buildConfig({ event_background_opacity: opacity }),
       );
-      expect(props['--calendar-card-event-wash-hover']).toBe(
-        'color-mix(in srgb, currentColor 6%, transparent)',
-      );
-      expect(props['--calendar-card-event-wash-pressed']).toBe(
-        'color-mix(in srgb, currentColor 10%, transparent)',
-      );
+      expect(props['--calendar-card-event-hover-share']).toBe('13%');
+      expect(props['--calendar-card-event-pressed-share']).toBe('24%');
     }
-    expect(tintedPercent('--calendar-card-event-wash-pressed')).toBeGreaterThan(
-      tintedPercent('--calendar-card-event-wash-hover'),
-    );
+  });
+
+  it('raises every share in a dark theme, and writes nothing in a light one', () => {
+    expect(darkStrengths(buildConfig({}), false)).toEqual({});
+    expect(darkStrengths(buildConfig({ event_background_opacity: 25 }), false)).toEqual({});
+    const shares = {
+      '--calendar-card-wash-hover-share': '13%',
+      '--calendar-card-wash-pressed-share': '25%',
+      '--calendar-card-disc-hover-share': '24%',
+      '--calendar-card-disc-pressed-share': '34%',
+    };
+    expect(darkStrengths(buildConfig({}), true)).toEqual(shares);
+    expect(darkStrengths(buildConfig({ event_background_opacity: 25 }), true)).toEqual({
+      ...shares,
+      '--calendar-card-event-hover-share': '17%',
+      '--calendar-card-event-pressed-share': '30%',
+    });
   });
 });
 
@@ -3573,14 +3632,19 @@ describe("the card's own accent", () => {
 
 describe('the toolbar controls', () => {
   it('rest in a neutral gray and take the card hover color over it on hover and press', () => {
+    // The card's accent mixed into the text color, at the wash's shares (backlog item 732).
+    const ink =
+      'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill'))).toBe(
       'color-mix(in srgb, var(--primary-text-color) 8%, transparent)',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-hover'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-hover-color) 8%, var(--calendar-card-toolbar-fill))',
+      `color-mix(in srgb, ${ink} var(--calendar-card-wash-hover-share, 9%), ` +
+        'var(--calendar-card-toolbar-fill))',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-pressed'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, var(--calendar-card-toolbar-fill))',
+      `color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), ` +
+        'var(--calendar-card-toolbar-fill))',
     );
   });
 
@@ -4485,6 +4549,8 @@ describe('the time beside the title', () => {
     // The below-title exception must not lower the title-side phrase's min-content floor.
     ['.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
       one({ 'overflow-wrap': 'anywhere' }),
+    ['.lane-matrix .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
+      one({ 'overflow-wrap': 'anywhere' }),
     // The countdown alone, with times off.
     [`${TIME} > .time-countdown`]: one({
       'margin-inline': '0',
@@ -4642,17 +4708,18 @@ describe('the time beside the title', () => {
   });
 
   it("lays out a badge row as column view's, rule for rule", () => {
-    // Every title-mode selector here sits in a rule beside its column view twin, so the two
-    // cannot drift apart: each rule naming one names the other.
+    // Every title-mode selector here sits in a rule beside its column view and list-lanes twins,
+    // so the three cannot drift apart: each rule naming one names all three.
     const twins = INNERMOST.filter((rule) =>
       rule.selectors.some((selector) => selector.startsWith('.time-beside-title .time-actual')),
     );
     expect(twins).toHaveLength(4);
     for (const rule of twins) {
       const title = rule.selectors.filter((s) => s.startsWith('.time-beside-title .time-actual'));
-      expect(rule.selectors.filter((s) => !title.includes(s))).toEqual(
-        title.map((s) => s.replace('.time-beside-title', '.column-events')),
-      );
+      expect(rule.selectors.filter((s) => !title.includes(s))).toEqual([
+        ...title.map((s) => s.replace('.time-beside-title', '.column-events')),
+        ...title.map((s) => s.replace('.time-beside-title', '.lane-matrix')),
+      ]);
     }
   });
 

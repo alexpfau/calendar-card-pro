@@ -392,6 +392,21 @@ describe('a card in a language it loads', () => {
     expect(wording(card)).toBe('de');
   });
 
+  it('loads the language of a future-config notice, but not the to-do module', async () => {
+    const importer = vi.fn(async () => fileFor('de'));
+    setLanguageImporter(importer);
+    const { card } = recorded(
+      { config_version: 7, language: 'de', todo_lists: ['todo.chores'] },
+      home('en'),
+    );
+    document.body.appendChild(card);
+    await settle([card]);
+
+    expect(card.shadowRoot!.querySelector('.error')!.textContent).toBe(GERMAN.futureConfig);
+    expect(importer).toHaveBeenCalledOnce();
+    expect(TodosLoader.loadTodos).not.toHaveBeenCalled();
+  });
+
   it('keeps its language when it changes, until the next one’s file is in, then redraws', async () => {
     setLanguageImporter(async () => fileFor('de'));
     const { card, frames } = recorded({}, home('de'));
