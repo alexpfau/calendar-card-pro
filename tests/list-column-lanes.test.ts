@@ -594,7 +594,7 @@ describe('a list drawing lanes, its weeks numbered', () => {
         'var(--calendar-card-lane-band-pad-top) var(--calendar-card-lane-band-pad-bottom)',
     });
     // A date's width and inline paddings beside the lanes (`.lane-matrix > .lane-day >
-    // .date-column`), and the band's padding and a header's 2px below it.
+    // .date-column`), and the band's padding below it, which a header's names end on.
     expect(declarations('.lane-matrix > .lane-week-number')).toEqual({
       'grid-area': '1 / 1',
       position: 'relative',
@@ -603,7 +603,7 @@ describe('a list drawing lanes, its weeks numbered', () => {
       width: 'var(--calendar-card-date-column-width)',
       'padding-inline-start': '16px',
       'padding-inline-end': 'max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2))',
-      'padding-bottom': 'calc(var(--calendar-card-lane-band-pad-bottom) + 2px)',
+      'padding-bottom': 'var(--calendar-card-lane-band-pad-bottom)',
       'pointer-events': 'none',
     });
     expect(declarations('.lane-matrix > .lane-week-number > .week-number')).toEqual({

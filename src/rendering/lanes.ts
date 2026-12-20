@@ -30,7 +30,7 @@ import { todoListLabelParts } from '../utils/todos-loader';
 /** The lists as `todos.js` names, colors and labels them, by id (`TodoChrome.lists`). */
 export type LaneLists = ReadonlyMap<string, NonNullable<TodoChrome['lists']>[number]>;
 
-/** A list lane's ring before `todos.js` has colored its lists. */
+/** A list lane's color before `todos.js` has colored its lists. */
 const LIST_LANE_ACCENT = 'var(--secondary-text-color)';
 
 /** A lane as a layout draws it. */
@@ -50,7 +50,7 @@ export interface LaneHead {
    */
   readonly labels: ReadonlyArray<Types.ResolvedLabel>;
 
-  /** The accent color of the lane's first entry, which rings its label. */
+  /** The accent color of the lane's first entry: an icon label's, and its initials' circle. */
   readonly accent: string;
 
   /**
@@ -178,7 +178,7 @@ function laneAvatar(
 /**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
- * first, as `todos.js` draws them; until it has, the lane draws its initials in a neutral ring.
+ * first, as `todos.js` draws them; until it has, the lane draws its initials in a neutral circle.
  *
  * @param lanes - The lanes drawn, in order
  * @param config - Configuration resolved for the layout
