@@ -25,9 +25,13 @@ hero:
 ---
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
+// The page is prerendered with the narrow set; a desktop-sized window switches to the wide one.
 const size = ref('narrow')
+onMounted(() => {
+  if (window.matchMedia('(min-width: 960px)').matches) size.value = 'wide'
+})
 </script>
 
 ## 🗓️ Every Layout, One Card
@@ -37,10 +41,11 @@ The same calendars and [to-do lists](/features/todos) in every layout. Pick one,
 one, from two columns to a wall tablet.
 
 <div class="showcase">
-<div class="showcase-tabs" role="tablist">
+<div class="showcase-tabs" role="tablist" aria-label="Card size">
 <button role="tab" :aria-selected="size === 'narrow'" :class="{ on: size === 'narrow' }" @click="size = 'narrow'">📱 Narrow card</button>
 <button role="tab" :aria-selected="size === 'wide'" :class="{ on: size === 'wide' }" @click="size = 'wide'">🖥️ Wide card</button>
 </div>
+<p class="showcase-hint">The same card at two sizes: switch to see how it adapts.</p>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
@@ -111,19 +116,35 @@ day's "+N more", in 30 seconds.
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" width="800" height="612" loop muted playsinline controls preload="metadata" aria-label="The narrow card shows List with the day's to-dos on its line, opens the To-dos view on All and goes back, pages ahead and back to today, switches to Grid and to Month from the Layout menu and picks Friday to list its events and to-dos, then Wednesday again, and goes back to List; then the wide card, with the to-do sidebar on Lists beside the week, swipes the sidebar to Today, opens Party at Tom's in its popover, switches from Grid to Columns and to Month, opens Thursday's +6 more with its events and to-dos, and goes back to Grid and the sidebar's Lists"></video>
 
 <style>
-.showcase-tabs { display: flex; gap: 8px; margin: 16px 0; }
+.showcase-tabs {
+  display: flex;
+  width: fit-content;
+  margin: 24px auto 8px;
+  padding: 4px;
+  border: 1px solid var(--vp-c-brand-1);
+  border-radius: 999px;
+  background: var(--vp-c-bg-soft);
+}
 .showcase-tabs button {
-  padding: 6px 16px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--vp-c-text-2);
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+.showcase-tabs button:hover:not(.on) { background: var(--vp-c-default-soft); }
+@media (max-width: 639px) {
+  .showcase-tabs button { padding: 8px 16px; font-size: 15px; white-space: nowrap; }
 }
 .showcase-tabs button.on {
-  border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-1);
   color: var(--vp-c-white);
+}
+.showcase-hint {
+  margin: 0 0 20px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
 }
 .showcase-grid { display: grid; gap: 24px; align-items: start; }
 .showcase-grid.narrow { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
