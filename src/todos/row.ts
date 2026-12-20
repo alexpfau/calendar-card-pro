@@ -173,6 +173,9 @@ export function rowTemplate(
   const lead = avatarLed ? html`<span class="todo-avatar-lead">${slot}</span>` : nothing;
   const own = options.label ?? nothing;
   const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
+  // No text stands beside the icon: its circle is drawn in the same line before it, where a space
+  // would push the icon off the circle's middle (styles.ts, DESIGN A47).
+  // prettier-ignore
   const info = options.info
     ? html`<button
         type="button"
@@ -184,11 +187,9 @@ export function rowTemplate(
         title=${s.moreOptions}
         @click=${(ev: MouseEvent) =>
           (row.moving ? open : (options.details ?? open))(ev.currentTarget as Element, ev)}
-      >
-        <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d=${ICON_INFO}></path>
-        </svg>
-      </button>`
+      ><svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d=${ICON_INFO}></path></svg
+      ></button>`
     : nothing;
   // Faces at the row's end take a column of their own, before the (i); a press on them opens the
   // row as its body does. Where the row draws an (i), a pointer coming onto them from outside the
