@@ -5850,7 +5850,7 @@ class CalendarCardPro extends LitElement {
     return (
       this._wantsNavigation &&
       this.effectiveView !== 'month' &&
-      Paging.pagesByWeek(startDate, this._viewDays)
+      Paging.pagesByWeek(startDate, this._viewDays, this._firstDayOfWeek)
     );
   }
 
@@ -14111,24 +14111,22 @@ class CalendarCardPro extends LitElement {
    * @returns The days drawn
    */
   private _daysOnScreen(days: Types.EventsByDay[], page: string | null): Types.EventsByDay[] {
+    // A layout that pages through weeks draws no day between two windows, which a page left
+    // there by a change of first weekday would otherwise show while its replacement loads.
+    const weekly = this._pagesByWeek;
+    if (weekly) {
+      const window = this._weekWindow();
+      days = days.filter((day) => Paging.inWeekWindow(new Date(day.timestamp), window));
+    }
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
-    // A page of the weekly windows can be shorter than the days loaded for it (`_pagesByWeek`),
-    // and a page left between two windows, by a change of first weekday whose page is still
-    // loading, draws none of the days between.
-    const weekly = this._pagesByWeek;
+    // A page of the weekly windows can be shorter than the days loaded for it.
     if (this._wantsNavigation && count > 0 && (count < this._viewDays || weekly)) {
       const range = this._pageRange(page);
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
-      const window = weekly ? this._weekWindow() : null;
-      return days.filter(
-        (day) =>
-          day.timestamp >= from &&
-          day.timestamp < until &&
-          (window === null || Paging.inWeekWindow(new Date(day.timestamp), window)),
-      );
+      return days.filter((day) => day.timestamp >= from && day.timestamp < until);
     }
     if (count <= 0 || count >= days.length) {
       return days;
@@ -15631,17 +15629,18 @@ class CalendarCardPro extends LitElement {
     }
 
     const home = this._homeRange();
+    const weekly = this._pagesByWeek;
     if (Paging.rangeContains(home, date)) {
       this._goToPage(null);
-    } else if (this._pagesByWeek) {
+    } else if (weekly) {
       this._goToPage(
         Paging.weekPageStart(date, this._weekWindow(), this._weekColumns, this._firstDayOfWeek),
       );
-      // The day picked, for a change of width to cut the page again around (`_refitPage`).
-      if (this._pageRequested !== null && this._pageRequested !== value) this._carriedDay = value;
     } else {
       this._goToPage(Paging.pageContaining(date, home, home.days));
     }
+    // The day picked, for a change of width to cut the page again around (`_refitPage`).
+    if (weekly) this._carriedDay = this._pageRequested === value ? null : value;
   }
 
   /**

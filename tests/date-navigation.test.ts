@@ -1354,6 +1354,27 @@ describe('a layout that pages through weeks (#1473)', () => {
 
   it('draws none of the days between windows while a change of first weekday loads', async () => {
     const locale = (first_weekday: string) => ({ locale: { language: 'en', first_weekday } });
+    const holdAnswers = () =>
+      callApi.mockImplementation(
+        (_method: string, path: string) =>
+          new Promise((resolve) => {
+            const query = new URLSearchParams(path.split('?')[1]);
+            held.push(() =>
+              resolve(eventsBetween(new Date(query.get('start')!), new Date(query.get('end')!))),
+            );
+          }),
+      );
+    const release = async (card: CardUnderTest) => {
+      held.forEach((answer) => answer());
+      held = [];
+      await settle(card);
+    };
+    /** The days whose events a list draws. */
+    const listedDays = (card: CardUnderTest): string[] =>
+      Array.from(root(card).querySelectorAll('.event-title'))
+        .map((title) => title.textContent!.trim().replace('Event ', ''))
+        .filter((title, index, all) => all.indexOf(title) === index);
+
     const card = await mount(
       { ...WORK_WEEK_GRID, first_day_of_week: 'system' },
       { hass: locale('monday') },
@@ -1362,25 +1383,45 @@ describe('a layout that pages through weeks (#1473)', () => {
     await pick(card, '2026-06-26');
     expect(drawnDays(card)).toEqual([26]);
 
-    callApi.mockImplementation(
-      (_method: string, path: string) =>
-        new Promise((resolve) => {
-          const query = new URLSearchParams(path.split('?')[1]);
-          held.push(() =>
-            resolve(eventsBetween(new Date(query.get('start')!), new Date(query.get('end')!))),
-          );
-        }),
-    );
+    holdAnswers();
     // Sunday to Thursday now: Friday the 26th lies between two windows.
     card.hass = hass(undefined, locale('sunday'));
     await settle(card);
     await settle(card);
     expect(drawnDays(card)).toEqual([]);
-    held.forEach((release) => release());
-    held = [];
-    await settle(card);
+    await release(card);
     expect(drawnDays(card)).toEqual([25]);
     expect(range(card)).toBe('Thu, Jun 25');
+
+    // The same in a List showing the whole window.
+    document.body.innerHTML = '';
+    answerFromFixture();
+    const list = await mount(
+      { view: 'list', days_to_show: 5, first_day_of_week: 'system' },
+      { hass: locale('monday') },
+    );
+    await press(list, 'next');
+    expect(listedDays(list)).toEqual([
+      '2026-06-22',
+      '2026-06-23',
+      '2026-06-24',
+      '2026-06-25',
+      '2026-06-26',
+    ]);
+    holdAnswers();
+    list.hass = hass(undefined, locale('sunday'));
+    await settle(list);
+    await settle(list);
+    expect(range(list)).toBe(`Jun 21${TO}25`);
+    expect(listedDays(list)).not.toContain('2026-06-26');
+    await release(list);
+    expect(listedDays(list)).toEqual([
+      '2026-06-21',
+      '2026-06-22',
+      '2026-06-23',
+      '2026-06-24',
+      '2026-06-25',
+    ]);
   }, 30_000);
 
   it('cuts a picked page again around the day picked, not the day it starts on', async () => {
@@ -1390,6 +1431,13 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(drawnDays(card)).toEqual([24, 25]);
     await measure(card, GRID_WIDTH[3]);
     expect(drawnDays(card)).toEqual([25, 26]);
+
+    // A day of home's own too: Thursday, on home's Wednesday and Thursday.
+    await measure(card, GRID_WIDTH[2]);
+    await pick(card, '2026-06-18');
+    expect(drawnDays(card)).toEqual([17, 18]);
+    await measure(card, GRID_WIDTH[3]);
+    expect(drawnDays(card)).toEqual([18, 19]);
   }, 30_000);
 
   it('leaves a card without the date navigation drawing the slice from today', async () => {

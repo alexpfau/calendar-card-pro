@@ -148,15 +148,21 @@ export function pageContaining(date: Date, home: PageRange, days: number): Date 
  *
  * @param startDate - The configured `start_date`
  * @param daysToShow - Days the layout shows
+ * @param firstDayOfWeek - The week's first day, 0 for Sunday, as the start date resolves with it
  * @param now - The moment the start date is resolved against
  * @returns True when the pages walk the week's window
  */
-export function pagesByWeek(startDate: unknown, daysToShow: number, now = new Date()): boolean {
+export function pagesByWeek(
+  startDate: unknown,
+  daysToShow: number,
+  firstDayOfWeek: number,
+  now = new Date(),
+): boolean {
   return (
     typeof startDate === 'string' &&
     isWeekRelative(startDate) &&
     pageSpan(daysToShow, 0) < 7 &&
-    resolves(parseStartDateExpression(startDate, 1, now))
+    resolves(parseStartDateExpression(startDate, firstDayOfWeek, now))
   );
 }
 

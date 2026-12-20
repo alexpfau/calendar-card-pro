@@ -134,18 +134,25 @@ describe('a layout that pages through weeks (#1473)', () => {
     starts.map((start) => Paging.weekPageDays(Paging.pageStart(start), window, columns, MONDAY));
 
   it('is a week-relative start date and fewer than seven days, whatever the width', () => {
-    expect(Paging.pagesByWeek('start_of_week', 5)).toBe(true);
-    expect(Paging.pagesByWeek(' Start_Of_Week + 1 ', 3)).toBe(true);
-    expect(Paging.pagesByWeek('start_of_week-1w', 1)).toBe(true);
-    expect(Paging.pagesByWeek('start_of_week', 7)).toBe(false);
-    expect(Paging.pagesByWeek('start_of_week', 10)).toBe(false);
-    expect(Paging.pagesByWeek('today', 5)).toBe(false);
-    expect(Paging.pagesByWeek('monday', 5)).toBe(false);
-    expect(Paging.pagesByWeek('2026-06-15', 5)).toBe(false);
-    expect(Paging.pagesByWeek(undefined, 5)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week', 5, MONDAY)).toBe(true);
+    expect(Paging.pagesByWeek(' Start_Of_Week + 1 ', 3, MONDAY)).toBe(true);
+    expect(Paging.pagesByWeek('start_of_week-1w', 1, MONDAY)).toBe(true);
+    expect(Paging.pagesByWeek('start_of_week', 7, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week', 10, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek('today', 5, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek('monday', 5, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek('2026-06-15', 5, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek(undefined, 5, MONDAY)).toBe(false);
     // A malformed expression opens on today, so it pages as any other card does.
-    expect(Paging.pagesByWeek('start_of_week+typo', 5)).toBe(false);
-    expect(Paging.pagesByWeek('start_of_week+100000001', 5)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week+typo', 5, MONDAY)).toBe(false);
+    expect(Paging.pagesByWeek('start_of_week+100000001', 5, MONDAY)).toBe(false);
+    // The offset resolves with the card's own first weekday: under a Saturday start the week
+    // starts on June 20 itself, five days after Monday's, which carries this offset past the
+    // dates a Date holds where Monday's does not.
+    const edge = 'start_of_week+99979377';
+    const june20 = new Date(2026, 5, 20, 12);
+    expect(Paging.pagesByWeek(edge, 5, MONDAY, june20)).toBe(true);
+    expect(Paging.pagesByWeek(edge, 5, 6, june20)).toBe(false);
   });
 
   it('moves a week at a time where every day is drawn', () => {
