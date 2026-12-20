@@ -1393,8 +1393,30 @@ describe('a layout that pages through weeks (#1473)', () => {
     expect(drawnDays(card)).toEqual([25]);
     expect(range(card)).toBe('Thu, Jun 25');
 
+    // Four days at a time, Friday's page held the next window's Sunday and Monday as well.
+    // Each card fetches afresh, rather than drawing a page an earlier card stored.
+    document.body.innerHTML = '';
+    EventUtils.clearPageStore();
+    answerFromFixture();
+    const wider = await mount(
+      { ...WORK_WEEK_GRID, first_day_of_week: 'system' },
+      { hass: locale('monday') },
+    );
+    await measure(wider, 550);
+    expect(wider._columnCount).toBe(4);
+    await pick(wider, '2026-06-26');
+    expect(drawnDays(wider)).toEqual([26]);
+    holdAnswers();
+    wider.hass = hass(undefined, locale('sunday'));
+    await settle(wider);
+    await settle(wider);
+    expect(drawnDays(wider)).toEqual([]);
+    await release(wider);
+    expect(drawnDays(wider)).toEqual([25]);
+
     // The same in a List showing the whole window.
     document.body.innerHTML = '';
+    EventUtils.clearPageStore();
     answerFromFixture();
     const list = await mount(
       { view: 'list', days_to_show: 5, first_day_of_week: 'system' },
@@ -1421,6 +1443,31 @@ describe('a layout that pages through weeks (#1473)', () => {
       '2026-06-23',
       '2026-06-24',
       '2026-06-25',
+    ]);
+
+    // A week starting Thursday: Monday the 22nd ends the window from Thursday the 18th, and the
+    // next window's Thursday and Friday stay off the page until it loads.
+    document.body.innerHTML = '';
+    EventUtils.clearPageStore();
+    answerFromFixture();
+    const thursday = await mount(
+      { view: 'list', days_to_show: 5, first_day_of_week: 'system' },
+      { hass: locale('monday') },
+    );
+    await press(thursday, 'next');
+    holdAnswers();
+    thursday.hass = hass(undefined, locale('thursday'));
+    await settle(thursday);
+    await settle(thursday);
+    expect(range(thursday)).toBe(`Jun 18${TO}22`);
+    expect(listedDays(thursday)).toEqual(['2026-06-22']);
+    await release(thursday);
+    expect(listedDays(thursday)).toEqual([
+      '2026-06-18',
+      '2026-06-19',
+      '2026-06-20',
+      '2026-06-21',
+      '2026-06-22',
     ]);
   }, 30_000);
 

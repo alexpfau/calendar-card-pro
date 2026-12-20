@@ -14111,18 +14111,27 @@ class CalendarCardPro extends LitElement {
    * @returns The days drawn
    */
   private _daysOnScreen(days: Types.EventsByDay[], page: string | null): Types.EventsByDay[] {
-    // A layout that pages through weeks draws no day between two windows, which a page left
-    // there by a change of first weekday would otherwise show while its replacement loads.
-    const weekly = this._pagesByWeek;
-    if (weekly) {
+    // A layout that pages through weeks draws its page's days, which can be fewer than those
+    // loaded for it, and never a day between two windows. A page a change of first weekday left
+    // between windows, or across two, draws nothing of the old windows while its replacement
+    // loads: none of its days, where it starts between two.
+    if (this._pagesByWeek) {
       const window = this._weekWindow();
-      days = days.filter((day) => Paging.inWeekWindow(new Date(day.timestamp), window));
+      const range = this._pageRange(page);
+      if (!Paging.inWeekWindow(range.start, window)) return [];
+      const from = range.start.getTime();
+      const until = Dates.addDays(range.start, range.days).getTime();
+      return days.filter(
+        (day) =>
+          day.timestamp >= from &&
+          day.timestamp < until &&
+          Paging.inWeekWindow(new Date(day.timestamp), window),
+      );
     }
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
-    // A page of the weekly windows can be shorter than the days loaded for it.
-    if (this._wantsNavigation && count > 0 && (count < this._viewDays || weekly)) {
+    if (this._wantsNavigation && count > 0 && count < this._viewDays) {
       const range = this._pageRange(page);
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
