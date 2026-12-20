@@ -367,9 +367,11 @@ describe('a card that starts on the day the page URL names', () => {
 
   it('takes a URL that stops naming today, and moves on with today at midnight', async () => {
     const card = await mount('/family/day?date=2026-06-17');
+    const before = callApi.mock.calls.length;
     await navigate(card, '/family/day');
     expect(card.config.start_date).toBe('url');
     expect(drawnDays(card)).toEqual(['2026-06-17']);
+    expect(callApi.mock.calls.length).toBe(before);
     // What it holds is loaded for the query it now shows, which the refresh and live updates read.
     const held = card as unknown as { _eventsInstanceId: string; _instanceId: string };
     expect(held._eventsInstanceId).toBe(held._instanceId);
@@ -379,6 +381,25 @@ describe('a card that starts on the day the page URL names', () => {
     expect(new Date().getDate()).toBe(18);
     expect(drawnDays(card)).toEqual(['2026-06-18']);
   });
+
+  it.each([
+    ['comes to name today', '/family/day', '/family/day?date=2026-06-17'],
+    ['stops naming today', '/family/day?date=2026-06-17', '/family/day'],
+  ])(
+    'keeps what it draws at home where the URL %s, through a refresh that fails',
+    async (_name, from, to) => {
+      const card = await mount(from);
+      const before = callApi.mock.calls.length;
+      await navigate(card, to);
+      expect(callApi.mock.calls.length).toBe(before);
+      // The events it holds are its own under the new form, so a failing calendar keeps them.
+      callApi.mockRejectedValue(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+      await settle(card);
+      expect(callApi.mock.calls.length).toBeGreaterThan(before);
+      expect(drawnDays(card)).toEqual(['2026-06-17']);
+    },
+  );
 
   it('acts on nothing for a URL on another dashboard, which may load while it stays on the page', async () => {
     const card = await mount('/family/day?date=2026-06-22');
