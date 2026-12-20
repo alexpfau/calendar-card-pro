@@ -11,6 +11,7 @@ interface TestCard extends HTMLElement {
   updated(changes: Map<string, unknown>): void;
   shouldUpdate(changes: Map<string, unknown>): boolean;
   readonly updateComplete: Promise<boolean>;
+  readonly isUpdatePending: boolean;
   _gridDisclosureChanged(changes: Map<string, unknown>): boolean;
   _gridDisclosureObserver: ResizeObserver | null;
   _gridDisclosureRaf: number | null;
@@ -182,6 +183,7 @@ describe('Grid fitting invalidation', () => {
     expect(element._gridDisclosureObserver).toBeNull();
     expect(element._gridDisclosureMutations).toBeNull();
     const render = vi.spyOn(element, 'updated');
+    expect(element.isUpdatePending).toBe(false);
 
     document.body.append(element);
     expect(element._gridDisclosureObserver).not.toBeNull();
@@ -189,6 +191,8 @@ describe('Grid fitting invalidation', () => {
     expect(element._gridDisclosureMutations).not.toBeNull();
     expect(element._gridDisclosureRaf).not.toBeNull();
     expect(render).not.toHaveBeenCalled();
+    // Lit marks a requested update at once and runs it later, when this card skips it.
+    expect(element.isUpdatePending).toBe(false);
   });
 
   it('cancels the suppression-release frame as well as the pending fitting frame', async () => {
