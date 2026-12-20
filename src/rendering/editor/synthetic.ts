@@ -136,6 +136,7 @@ export const START_DATE_MODES = [
   'default',
   'tomorrow',
   'start_of_week',
+  'url',
   'fixed',
   'offset',
 ] as const;
@@ -143,12 +144,31 @@ export const START_DATE_MODES = [
 export type StartDateMode = (typeof START_DATE_MODES)[number];
 
 /**
- * The start-date choices Month's page offers: Today, A Fixed Date and Relative to Today. Month opens
+ * The start-date choices Month's page offers: Today, From the Page URL, A Fixed Date and Relative to
+ * Today. Month opens
  * the month holding the start date, except Tomorrow and Start of Week, which open today's month
  * (`ViewConfig.monthOpensToday`), so those two would draw what Today draws there
  * (`startDateModeIn`).
  */
-export const MONTH_START_DATE_MODES: ReadonlyArray<StartDateMode> = ['default', 'fixed', 'offset'];
+export const MONTH_START_DATE_MODES: ReadonlyArray<StartDateMode> = [
+  'default',
+  'url',
+  'fixed',
+  'offset',
+];
+
+/**
+ * The choice a start date reads as by itself: Tomorrow and Start of Week (`startDateShortcut`), and
+ * From the Page URL for a bare `url`, in any case and with any spaces. Typed into Relative to
+ * Today's Expression, such a value holds that choice, or the field would leave as it is typed.
+ *
+ * @param value - The start date
+ * @returns The choice, or undefined for any other value
+ */
+function startDateChoiceOf(value: string): 'tomorrow' | 'start_of_week' | 'url' | undefined {
+  if (value.replace(/\s+/g, '').toLowerCase() === StartDate.URL_ANCHOR) return 'url';
+  return StartDate.startDateShortcut(value);
+}
 
 /**
  * Derives the start-date mode from the shape of the stored value.
@@ -163,7 +183,7 @@ export function startDateMode(config: Readonly<Types.Config>): StartDateMode {
   if (!isSet(value) || String(value).trim() === '') return 'default';
   const text = String(value);
   if (FIXED_DATE_PATTERN.test(text.trim())) return 'fixed';
-  return StartDate.startDateShortcut(text) ?? 'offset';
+  return startDateChoiceOf(text) ?? 'offset';
 }
 
 /**
@@ -595,9 +615,14 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         return { changes: {}, pending: discardDates };
       }
 
-      if (value === 'tomorrow' || value === 'start_of_week') {
-        const kept = StartDate.startDateShortcut(current) === value;
-        const written = value === 'tomorrow' ? StartDate.TOMORROW : StartDate.START_OF_WEEK;
+      if (value === 'tomorrow' || value === 'start_of_week' || value === 'url') {
+        const kept = startDateChoiceOf(current) === value;
+        const written =
+          value === 'tomorrow'
+            ? StartDate.TOMORROW
+            : value === 'url'
+              ? StartDate.URL_ANCHOR
+              : StartDate.START_OF_WEEK;
         return {
           changes: { start_date: kept ? config.start_date : written },
           pending: discardDates,
@@ -614,7 +639,7 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
 
       if (value === 'offset') {
         const carried = current !== '' && !FIXED_DATE_PATTERN.test(current) ? current : null;
-        const held = carried !== null && StartDate.startDateShortcut(carried) !== undefined;
+        const held = carried !== null && startDateChoiceOf(carried) !== undefined;
         return {
           changes: { start_date: carried ?? INITIAL_OFFSET },
           pending: { ...discardDates, start_date_mode: held ? 'offset' : null },
@@ -659,7 +684,7 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
             changes: { start_date: text },
             pending: {
               start_date_offset: null,
-              start_date_mode: StartDate.startDateShortcut(text) === undefined ? null : 'offset',
+              start_date_mode: startDateChoiceOf(text) === undefined ? null : 'offset',
             },
           }
         : { changes: {}, pending: { start_date_offset: text } };

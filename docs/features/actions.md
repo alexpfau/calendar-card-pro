@@ -215,6 +215,15 @@ day_tap_action:
 | `{end}`     | An hour after `{start}` in the time grid. Anywhere else the day after, as calendars store an all-day event's end                                |
 | `{all_day}` | `false` for a tap in the time grid, `true` anywhere else                                                                                        |
 
+To open a view of the day you tapped, navigate there with the date in the URL, and give the card
+on that view [`start_date: url`](/features/start-date-offset#starting-on-the-day-in-the-page-url):
+
+```yaml
+day_tap_action:
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
+```
+
 It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included,
 and the times are the ones Add Event would start a new event with there. They can only ever be
 dates and times, so they fill anywhere in the action, percent-encoded in `url_path` and

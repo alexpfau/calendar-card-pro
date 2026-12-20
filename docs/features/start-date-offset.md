@@ -6,16 +6,18 @@ title: Dynamic Start Date
 
 `start_date` sets the first day the card shows, today unless you say otherwise. It can name a
 fixed date, move the window a few days ahead or back, start it on the first day of this week,
-or jump to the coming weekend, and a relative start moves on by itself as the days pass.
+jump to the coming weekend, or take the day from the page URL, and a relative start moves on by
+itself as the days pass.
 
 ## 📅 Start Date Configuration
 
-`start_date` takes a fixed date or an expression relative to today. Each fence below shows one
-value, with the others commented out:
+`start_date` takes a fixed date or an expression relative to today, or relative to
+[the day in the page URL](#starting-on-the-day-in-the-page-url). Each fence below shows one value,
+with the others commented out:
 
-| Option       | Type   | Default | Description                                                                                                        |
-| ------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `start_date` | string | Today   | The first day the card shows: a fixed date (`YYYY-MM-DD`) or a relative expression such as `today+7` or `saturday` |
+| Option       | Type   | Default | Description                                                                                                                                            |
+| ------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start_date` | string | Today   | The first day the card shows: a fixed date (`YYYY-MM-DD`), a relative expression such as `today+7` or `saturday`, or `url` for the day in the page URL |
 
 - **Fixed dates**: Use a specific date in YYYY-MM-DD format. A date in the past needs
   `show_past_events: true` in list and column view, or its finished events are hidden.
@@ -57,7 +59,7 @@ Relative expressions are built from an **anchor** followed by up to eight **oper
 ```text
 <anchor>[<operator>...]
 
-anchor    today | start_of_week | <weekday>
+anchor    today | start_of_week | <weekday> | url
 operator  +N | -N        move N days
           +Nw | -Nw      move N weeks
           +<weekday>     move forward to that weekday (stays put if already on it)
@@ -72,6 +74,9 @@ Month opens today's month for `today+1` (or `+1`) and `start_of_week`, however t
 so `Today + 1` opens the same month as `today+1`. Every other expression opens the month holding
 the date it resolves to. See [Dynamic vs. Fixed Date Ranges](#dynamic-vs-fixed-date-ranges).
 
+`url` is the day the page URL names, or today where it names none; see
+[Starting on the Day in the Page URL](#starting-on-the-day-in-the-page-url).
+
 A bare number is **always days**, never weeks — `monday+1` is Tuesday, and `monday+1w` is the
 following Monday. A bare weekday is shorthand for `today+<weekday>`.
 
@@ -82,6 +87,7 @@ following Monday. A bare weekday is shorthand for `today+<weekday>`.
 | This coming weekend                                   | `today+sat`         |
 | The weekend after this one                            | `today+sat+7`       |
 | Two weeks from next Tuesday                           | `tuesday+2w`        |
+| The week holding the day the page URL names           | `url-mon`           |
 
 ::: warning Pair This With show_past_events
 `start_of_week` resolves to a past date for most of the week. In the list and column views
@@ -149,10 +155,65 @@ show_past_events: true # otherwise a day already gone looks empty
 
 Anchor each card to `start_of_week`. With bare `monday`…`friday`, each card rolls over to next week the moment its day passes, so on a Wednesday the Monday and Tuesday cards already show next week: the row runs 17, 18, 12, 13, 14 instead of 10, 11, 12, 13, 14.
 
+## 🔗 Starting on the Day in the Page URL
+
+`start_date: url` starts the card on the day the page URL names, as `?date=2026-12-22`. Pair it
+with a [`day_tap_action`](/features/actions#running-another-action-from-a-day) that navigates
+there, and a tap on a day opens a view of that day.
+
+On the view the tap opens, here a subview whose path is `day`:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+start_date: url
+days_to_show: 1
+show_past_events: true # a past day otherwise hides what has finished
+```
+
+On the card whose days you tap, on any view of the same dashboard:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+view: month
+day_tap_action:
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
+```
+
+- `?date=` takes a date as `YYYY-MM-DD`, which is how `{date}` writes it. Where the URL names no
+  day, `url` stands for today, so the card starts on today and `url+1` on tomorrow. Where it
+  names one that is not a real date, such as `2026-02-30`, it does the same and logs a warning.
+- `url` takes the operators `today` does: `url+1` starts on the day after, and `url-mon` on the
+  Monday of its week, so a week view opened with no date shows this week.
+- The card follows the URL. A tap on another day, or the browser's back and forward buttons,
+  move it to the day the URL names now. After paging with the
+  [date navigation](/features/header-toolbar#paging-through-dates), the home button returns to
+  that day.
+- Month opens the month holding the day, and each layout's own `days_to_show` counts from it.
+- In the visual editor, Start Date's **From the Page URL** writes `start_date: url`. Write
+  `url+1` and the like under **Relative to Today**.
+
+::: details More About the Page URL
+
+- Every card on the page that uses `url` reads the same day.
+- Paging never changes the URL, so a reload opens on the URL's day again.
+- Home Assistant keeps the query string when you switch views from the tab bar, so a card using
+  `url` on the next view reads the same day.
+- `first_day_of_week` does not change where a `url` start date lands; use `url-mon` or `url-sun`
+  for the week that holds the day.
+
+:::
+
 ## 🔄 Dynamic vs. Fixed Date Ranges
 
 - **Fixed date range**: Using a specific date for `start_date` creates a static calendar view that always shows the same range
 - **Dynamic date range**: Using relative offsets creates a "floating" window that automatically adjusts as time passes
+- **The page URL's day**: `url` stays on the day the URL names, as a fixed date does, and moves on
+  with today, as a relative one does, only where the URL names none
 
 Either way, `start_date` sets the days the card opens with. The toolbar's
 [date navigation](/features/header-toolbar#paging-through-dates) can page away from them,

@@ -656,6 +656,18 @@ function countRealEvents(days: ReadonlyArray<Types.EventsByDay>): number {
   );
 }
 
+/**
+ * A page path's dashboard, its first segment: `/family/day` is on `family`. Home Assistant switches
+ * views of one dashboard without leaving it, and may rewrite a view's path in place, as it fills in
+ * a default view's, so the view is not compared.
+ *
+ * @param pathname - The page URL's path
+ * @returns The first segment
+ */
+function dashboardOf(pathname: string): string {
+  return pathname.split('/')[1] ?? '';
+}
+
 /** What the start group's menu held as drawn, and the configuration and width it was drawn for. */
 interface StartMenuDrawn {
   held: ReadonlyArray<ToolbarFold.StartControl>;
@@ -6297,6 +6309,10 @@ class CalendarCardPro extends LitElement {
     // Provisional: the load below re-arms it for the data's own deadline once it lands.
     if (calendars) this.startRefreshTimer();
 
+    // The page URL may have moved while the card was away, unheard; read before the load below.
+    this._adoptUrlStartDate();
+    this._listenToUrl(this._urlStartDate !== null);
+
     this._appearLoadPending = calendars;
     if (calendars) this.updateEvents('navigate');
 
@@ -6351,6 +6367,7 @@ class CalendarCardPro extends LitElement {
     this._stopAreaWatch();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
+    this._listenToUrl(false);
 
     this._stopWidthObserver();
     this._sidebarResize?.cancel();
@@ -13077,6 +13094,13 @@ class CalendarCardPro extends LitElement {
     ) as unknown as Types.Config;
 
     this.config = mergedConfig;
+    // A start date read from the page URL is resolved before anything reads it (`_urlStartDate`).
+    this._urlStartDate = StartDate.isUrlAnchored(mergedConfig.start_date)
+      ? (mergedConfig.start_date as string)
+      : null;
+    if (this._urlStartDate !== null) {
+      mergedConfig.start_date = this._urlStartDateNow(this._urlStartDate);
+    }
     this.config.entities = Config.normalizeEntities(this.config.entities);
     Config.applyProfiles(this.config, read.profiles);
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
@@ -13252,6 +13276,126 @@ class CalendarCardPro extends LitElement {
     }
     // Once the configuration is whole: resolving it earlier would remember a half-normalized one.
     if (dropsTodos || todos.kind !== 'none') this._reconcileDock();
+    if (this.isConnected) this._listenToUrl(this._urlStartDate !== null);
+  }
+
+  //-----------------------------------------------------------------------------
+  // START DATE FROM THE PAGE URL
+  //-----------------------------------------------------------------------------
+
+  /**
+   * `start_date` as written where it reads the page URL (`start_date: url`, `url+1`), else null.
+   * `config.start_date` holds what it stands for now (`StartDate.resolveUrlStartDate`): the day in
+   * `?date=`, or the expression itself, read from today, where the URL names none.
+   */
+  private _urlStartDate: string | null = null;
+
+  /** The listener for the page URL changing, while the card listens (`_listenToUrl`). */
+  private _urlListener: (() => void) | null = null;
+
+  /** The dashboard the card listens under, as `dashboardOf` names it (`_listenToUrl`). */
+  private _urlDashboard = '';
+
+  /** The frame a URL change waits for, so a card the change takes off the page acts on nothing. */
+  private _urlFrame: number | null = null;
+
+  /** Every unreadable `?date=` reported, so each is reported once. */
+  private _urlDatesReported: Set<string> | null = null;
+
+  /**
+   * What a `url` start date stands for at the page URL now, reporting a `?date=` it cannot read.
+   *
+   * @param written - The start date as written, anchored on `url`
+   * @returns The start date to use
+   */
+  private _urlStartDateNow(written: string): string {
+    const { startDate, invalid } = StartDate.resolveUrlStartDate(written, window.location.search);
+    if (invalid !== undefined && !this._urlDatesReported?.has(invalid)) {
+      (this._urlDatesReported ??= new Set()).add(invalid);
+      Logger.warn(
+        `Ignoring "?${StartDate.URL_DATE_PARAM}=${invalid}" in the page URL: expected a date as ` +
+          `YYYY-MM-DD. Reading start_date "${written}" from today instead.`,
+      );
+    }
+    return startDate;
+  }
+
+  /**
+   * Starts or stops listening for the page URL to change: Home Assistant's own navigation
+   * (`location-changed`) and the browser's back and forward (`popstate`). Only a card whose start
+   * date reads the URL listens, and only while it is on the page; one put back reads the URL again
+   * itself (`_adoptUrlStartDate`), since Home Assistant keeps a view's cards while another view is
+   * shown and its `location-changed` comes before it puts them back.
+   *
+   * @param on - Whether to listen
+   */
+  private _listenToUrl(on: boolean): void {
+    if (on === (this._urlListener !== null)) return;
+    if (on) {
+      this._urlDashboard = dashboardOf(window.location.pathname);
+      this._urlListener = () => this._handleUrlChanged();
+      window.addEventListener('location-changed', this._urlListener);
+      window.addEventListener('popstate', this._urlListener);
+      return;
+    }
+    window.removeEventListener('location-changed', this._urlListener!);
+    window.removeEventListener('popstate', this._urlListener!);
+    this._urlListener = null;
+    if (this._urlFrame !== null) cancelAnimationFrame(this._urlFrame);
+    this._urlFrame = null;
+  }
+
+  /**
+   * Takes up what the page URL names now. Where the day moved, the card goes home on it and leaves
+   * any page, day carried or day selected behind, as after any change to `start_date`. Where the
+   * same day is named another way, a URL that names today where the card starts on today for want
+   * of one, or the other way round, the card takes the new form, which decides whether its start
+   * moves on at midnight, and keeps its page; at home it loads that day again under the new form,
+   * as after a configuration changed in place. Nothing happens where the URL stands for the same
+   * start date, which is most of the time: every dialog that closes goes back a history entry and
+   * fires `popstate` with the URL unchanged.
+   *
+   * @returns What home wants: `moved` to go home on a new day and load it, `reload` to load the
+   *   same day again under its new form, or `none`
+   */
+  private _adoptUrlStartDate(): 'moved' | 'reload' | 'none' {
+    if (this._urlStartDate === null) return 'none';
+    const startDate = this._urlStartDateNow(this._urlStartDate);
+    const current = String(this.config.start_date ?? '');
+    if (startDate === current) return 'none';
+    Logger.debug(`Start date from the page URL: ${startDate}`);
+    const now = new Date();
+    const moved = StartDate.startDayKey(startDate, now) !== StartDate.startDayKey(current, now);
+    // A new object, never an edit: a configuration is not changed once it has been resolved.
+    this.config = { ...this.config, start_date: startDate };
+    // A page's query names its own first day, so only home's moves with the form.
+    if (!moved) return this._pageRequested === null ? 'reload' : 'none';
+    if (this._pageRequested !== null) this._requestPage(null);
+    this._carriedDay = null;
+    this._monthSelection = null;
+    this._monthFocusDay = null;
+    return 'moved';
+  }
+
+  /**
+   * The page URL changed while the card is on the page: it loads the day it names now, a frame
+   * later. Home Assistant fires `location-changed` before it takes the view being left off the
+   * page, so a card on that view would otherwise start on today, and load it, on its way out.
+   * Taken off the page by then, it has stopped listening and the frame with it (`_listenToUrl`),
+   * and it reads the URL again if it is put back. A URL on another dashboard is not the card's
+   * either: Home Assistant can keep the dashboard on the page while the next one loads.
+   */
+  private _handleUrlChanged(): void {
+    if (this._urlFrame !== null) return;
+    this._urlFrame = requestAnimationFrame(() => {
+      this._urlFrame = null;
+      if (dashboardOf(window.location.pathname) !== this._urlDashboard) return;
+      const adopted = this._adoptUrlStartDate();
+      if (adopted === 'none' || this._todoSetup.kind === 'todo-only') return;
+      // A new day draws what is cached for it first, as one appearing; the same day keeps what it
+      // draws while it loads, as after a configuration changed in place.
+      void this.updateEvents(adopted === 'moved' ? 'navigate' : 'network');
+    });
   }
 
   /** Adopts a width from this dashboard view and configuration, only on the dashboard itself. */

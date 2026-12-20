@@ -171,6 +171,21 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #comment ""
                 <label class="chip-choice">
                   #text "\n            "
+                  <input type="radio" name="start_date_mode" value="url" data-focus="start_date_mode:url">
+                    @checked false
+                    @value "url"
+                    @indeterminate false
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  #text "\n            "
+                  <span>
+                    #comment "?lit$#$"
+                    #text "From the Page URL"
+                  #text "\n          "
+                #comment ""
+                #comment ""
+                <label class="chip-choice">
+                  #text "\n            "
                   <input type="radio" name="start_date_mode" value="fixed" data-focus="start_date_mode:fixed">
                     @checked false
                     @value "fixed"

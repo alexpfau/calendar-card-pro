@@ -1711,16 +1711,20 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'days_to_show.helper':
     'Each layout can set its own. The card loads the longest once, so switching layouts never reloads.',
   start_date_mode: 'Start Date',
-  'start_date_mode.aliases': 'tomorrow, yesterday, begin on, first day shown',
+  'start_date_mode.aliases':
+    'tomorrow, yesterday, begin on, first day shown, url, address, query, link',
   'start_date_mode.option.default.label': 'Today',
   'start_date_mode.option.tomorrow.label': 'Tomorrow',
   'start_date_mode.option.start_of_week.label': 'Start of Week',
+  'start_date_mode.option.url.label': 'From the Page URL',
+  'start_date_mode.option.url.description':
+    'Starts on the day the page URL names, as ?date=2026-12-22, and on today where it names none. A Day Tap Action that navigates to this view can name the tapped day there.',
   'start_date_mode.option.fixed.label': 'A Fixed Date',
   'start_date_mode.option.offset.label': 'Relative to Today',
   start_date_fixed: 'Date',
   start_date_offset: 'Expression',
   'start_date_offset.helper':
-    'An anchor (today, start_of_week or a weekday), then +N or -N days, +Nw weeks or +weekday. For example today+7, saturday, monday+1w.',
+    'An anchor (today, start_of_week, a weekday, or url for the day the page URL names), then +N or -N days, +Nw weeks or +weekday. For example today+7, saturday, monday+1w, url-mon.',
   first_day_of_week: 'First Day Of Week',
   'first_day_of_week.aliases': 'week start',
   'first_day_of_week.option.system.label': 'Follow Home Assistant',
