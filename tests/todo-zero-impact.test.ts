@@ -152,6 +152,11 @@
  * reads nothing of `hass` until then. A card whose calendar answered beside one that failed now
  * draws its days beside the notice; no fixture here has a failing calendar.
  *
+ * A lane header's picture and initials without their ring in the lane's color, and the header
+ * without the padding that held it (DESIGN A47), change only the card's stylesheet fingerprint, in
+ * every record and in the rebuilt one (`reconfigured-from-a-list`) by hand. The laned records'
+ * headers draw a name and its initials, whose box and place in the DOM are as they were.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  *
  * Every profile has a color (DESIGN A22). The cards here write `entities: [calendar.anna,
