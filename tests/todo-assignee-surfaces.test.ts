@@ -1126,4 +1126,49 @@ describe('All’s rows under their header (backlog item 846)', () => {
     // The To-dos view's rows take the same rule, centering nothing of their own.
     expect(value('.todo-view-surface .todo-row > .todo-faces-hold', 'align-items')).toBeUndefined();
   });
+
+  it('stands a row’s (i) on that line beside its faces, its box as before (DESIGN A47)', () => {
+    const SUBGRID = '@supports (grid-template-rows: subgrid) and (not (-moz-appearance: none))';
+    const CAP = '@supports (height: 1cap)';
+    const A35 = '@supports selector(:dir(ltr)) and selector(:has(*))';
+    const FINE = '@media (hover: hover) and (pointer: fine) and (forced-colors: none)';
+    const at = (selector: string, property: string, ...rules: string[]) =>
+      all.find(
+        (each) =>
+          each.selectors.includes(selector) &&
+          each.property === property &&
+          each.at.length === rules.length &&
+          rules.every((rule, index) => each.at[index] === rule),
+      )?.value;
+    const own = '.todo-row > .todo-info';
+    const face = '.todo-row > .todo-faces-hold > .todo-faces > .todo-face';
+    // A line on the row's baseline that holds only its icon, at the middle of its x-height and
+    // raised by what raises a face, in the faces' font: its middle is a face's.
+    expect(at(own, 'align-self', SUBGRID, HOVER)).toBe('baseline');
+    expect(at(own, 'display', SUBGRID, HOVER)).toBe('block');
+    expect(at(own, 'line-height', SUBGRID, HOVER)).toBe('0');
+    expect(at(own, 'font', SUBGRID, HOVER)).toBe('inherit');
+    expect(at(`${own} > .todo-icon`, 'vertical-align', SUBGRID, HOVER)).toBe('middle');
+    expect(at(`${face}`, 'vertical-align', SUBGRID)).toBe('middle');
+    expect(at(own, 'inset-block-start', SUBGRID, CAP)).toBe(
+      at(face, 'inset-block-start', SUBGRID, CAP),
+    );
+    // Its box keeps its 44px, the icon at its middle, and the margins take all of it back, so the
+    // row's height and its title stay where they were.
+    const height = px(value('.todo-info', 'block-size'));
+    expect(height).toBe(44);
+    const padding = px(at(own, 'padding-block', SUBGRID, HOVER));
+    expect(padding * 2 + px(value('.todo-icon', 'block-size'))).toBe(height);
+    expect(at(own, 'margin-block', SUBGRID, HOVER)).toBe(`-${height / 2}px`);
+    // Under a fine pointer it is a grid item at no width rather than laid over the row, which
+    // shares no baseline, and still covers the row's last 36px.
+    const view = '.todo-view-surface .todo-row > .todo-info';
+    expect(at(view, 'position', A35, FINE)).toBe('absolute');
+    expect(at(view, 'position', A35, FINE, SUBGRID)).toBe('relative');
+    expect(at(view, 'margin-inline-start', A35, FINE, SUBGRID)).toBe(`-${px(column())}px`);
+    expect(at(view, 'margin-block', A35, FINE, SUBGRID)).toBe(`-${height / 2}px`);
+    expect(at(view, 'inset-block-start', A35, FINE, SUBGRID, CAP)).toBe(
+      at(face, 'inset-block-start', SUBGRID, CAP),
+    );
+  });
 });

@@ -2941,6 +2941,26 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
             visibility 0s linear 160ms;
         }
 
+        /* Where the (i) stands on its title's line beside the faces (DESIGN A47, and the faces'
+           own rule below), it is a grid item rather than laid over the row, as a box laid over it
+           shares no baseline: in a column of its own after the faces, which its margin keeps at
+           no width, so the row still keeps no room for it and it covers the row's last 36px as
+           before. */
+        @supports (grid-template-rows: subgrid) and (not (-moz-appearance: none)) {
+          .todo-view-surface .todo-row > .todo-info {
+            position: relative;
+            inset: auto;
+            margin-block: -22px;
+            margin-inline-start: -36px;
+          }
+
+          @supports (height: 1cap) {
+            .todo-view-surface .todo-row > .todo-info {
+              inset-block-start: calc(0.5ex - 0.5cap);
+            }
+          }
+        }
+
         .todo-view-surface .todo-row > .todo-faces-hold > .todo-faces {
           transform: translateX(0);
           transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
@@ -7373,6 +7393,37 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       @supports (height: 1cap) {
         .todo-row > .todo-faces-hold > .todo-faces > .todo-face {
           position: relative;
+          inset-block-start: calc(0.5ex - 0.5cap);
+        }
+      }
+
+      /* A row's (i) stands on that line too, beside the faces (DESIGN A47), its box as before: a
+         button 44px tall, its circle and icon at its middle. It is set on the row's baseline as a
+         line of its own that holds only the icon, at the middle of its x-height and raised as a
+         face is, so its middle is a face's. Its height is taken back by its margins, so it never
+         makes a row taller or moves its title; on a row whose title stands higher than the
+         middle of its first 44px, it reaches as far above the row's top. A button shares no
+         baseline from a subgrid in WebKit, which is why it is not one, as the faces' box is. */
+      @media (hover: hover) {
+        .todo-row > .todo-info {
+          display: block;
+          box-sizing: border-box;
+          align-self: baseline;
+          margin-block: -22px;
+          padding-block: 12px;
+          font: inherit;
+          line-height: 0;
+          text-align: center;
+        }
+
+        .todo-row > .todo-info > .todo-icon {
+          display: inline-block;
+          vertical-align: middle;
+        }
+      }
+
+      @supports (height: 1cap) {
+        .todo-row > .todo-info {
           inset-block-start: calc(0.5ex - 0.5cap);
         }
       }
