@@ -13289,14 +13289,13 @@ class CalendarCardPro extends LitElement {
    * any page, day carried or day selected behind, as after any change to `start_date`. Where the
    * same day is named another way, a URL that names today where the card starts on today for want
    * of one, or the other way round, the card takes the new form, which decides whether its start
-   * moves on at midnight, and keeps its page. At home it keeps the events it holds too, as loaded
-   * under the new form's query, where they cover that very day and no load is under way; else it
-   * loads home again. Nothing happens where the URL stands for the same start date, which is most
-   * of the time: every dialog that closes goes back a history entry and fires `popstate` with the
-   * URL unchanged.
+   * moves on at midnight, and keeps its page; at home it loads that day again under the new form,
+   * as after a configuration changed in place. Nothing happens where the URL stands for the same
+   * start date, which is most of the time: every dialog that closes goes back a history entry and
+   * fires `popstate` with the URL unchanged.
    *
    * @returns What home wants: `moved` to go home on a new day and load it, `reload` to load the
-   *   same day again, or `none`
+   *   same day again under its new form, or `none`
    */
   private _adoptUrlStartDate(): 'moved' | 'reload' | 'none' {
     if (this._urlStartDate === null) return 'none';
@@ -13305,26 +13304,11 @@ class CalendarCardPro extends LitElement {
     if (startDate === current) return 'none';
     Logger.debug(`Start date from the page URL: ${startDate}`);
     const now = new Date();
-    const day = StartDate.startDayKey(startDate, now);
-    const moved = day !== StartDate.startDayKey(current, now);
-    const homeBefore = this._instanceId;
+    const moved = StartDate.startDayKey(startDate, now) !== StartDate.startDayKey(current, now);
     // A new object, never an edit: a configuration is not changed once it has been resolved.
     this.config = { ...this.config, start_date: startDate };
-    if (!moved) {
-      // A page's query names its own first day, so only home's moves with the form.
-      if (this._pageRequested !== null) return 'none';
-      const held =
-        !this.isLoading &&
-        this._pageShown === null &&
-        this._eventsInstanceId === homeBefore &&
-        this._completeDrawing.instanceId === homeBefore &&
-        StartDate.startDayKey(current, new Date(this._eventsFetchedAt)) === day;
-      if (!held) return 'reload';
-      const home = this._instanceId;
-      this._eventsInstanceId = home;
-      this._completeDrawing = { ...this._completeDrawing, instanceId: home };
-      return 'none';
-    }
+    // A page's query names its own first day, so only home's moves with the form.
+    if (!moved) return this._pageRequested === null ? 'reload' : 'none';
     if (this._pageRequested !== null) this._requestPage(null);
     this._carriedDay = null;
     this._monthSelection = null;
@@ -13345,9 +13329,11 @@ class CalendarCardPro extends LitElement {
     this._urlFrame = requestAnimationFrame(() => {
       this._urlFrame = null;
       if (dashboardOf(window.location.pathname) !== this._urlDashboard) return;
-      if (this._adoptUrlStartDate() !== 'none' && this._todoSetup.kind !== 'todo-only') {
-        void this.updateEvents('navigate');
-      }
+      const adopted = this._adoptUrlStartDate();
+      if (adopted === 'none' || this._todoSetup.kind === 'todo-only') return;
+      // A new day draws what is cached for it first, as one appearing; the same day keeps what it
+      // draws while it loads, as after a configuration changed in place.
+      void this.updateEvents(adopted === 'moved' ? 'navigate' : 'network');
     });
   }
 

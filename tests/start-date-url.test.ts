@@ -371,7 +371,8 @@ describe('a card that starts on the day the page URL names', () => {
     await navigate(card, '/family/day');
     expect(card.config.start_date).toBe('url');
     expect(drawnDays(card)).toEqual(['2026-06-17']);
-    expect(callApi.mock.calls.length).toBe(before);
+    // Home loads the same day again under its new form.
+    expect(fetched().slice(before)).toEqual([['2026-06-17', '2026-06-18']]);
     // What it holds is loaded for the query it now shows, which the refresh and live updates read.
     const held = card as unknown as { _eventsInstanceId: string; _instanceId: string };
     expect(held._eventsInstanceId).toBe(held._instanceId);
@@ -381,25 +382,6 @@ describe('a card that starts on the day the page URL names', () => {
     expect(new Date().getDate()).toBe(18);
     expect(drawnDays(card)).toEqual(['2026-06-18']);
   });
-
-  it.each([
-    ['comes to name today', '/family/day', '/family/day?date=2026-06-17'],
-    ['stops naming today', '/family/day?date=2026-06-17', '/family/day'],
-  ])(
-    'keeps what it draws at home where the URL %s, through a refresh that fails',
-    async (_name, from, to) => {
-      const card = await mount(from);
-      const before = callApi.mock.calls.length;
-      await navigate(card, to);
-      expect(callApi.mock.calls.length).toBe(before);
-      // The events it holds are its own under the new form, so a failing calendar keeps them.
-      callApi.mockRejectedValue(new Error('offline'));
-      await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
-      await settle(card);
-      expect(callApi.mock.calls.length).toBeGreaterThan(before);
-      expect(drawnDays(card)).toEqual(['2026-06-17']);
-    },
-  );
 
   it.each([
     ['a refresh', 'refresh'],
@@ -420,8 +402,8 @@ describe('a card that starts on the day the page URL names', () => {
       );
       const before = callApi.mock.calls.length;
       if (how === 'refresh') {
-        // The refresh, every 30 minutes, starts and waits for its answer.
-        await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+        // The refresh, every 30 minutes, starts and waits for its answer, well inside its timeout.
+        await vi.advanceTimersByTimeAsync(30 * 60 * 1000 + 1000);
       } else {
         // Put back a minute later, it draws what is cached and asks again.
         await vi.advanceTimersByTimeAsync(60 * 1000);
