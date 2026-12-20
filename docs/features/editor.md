@@ -50,8 +50,9 @@ setting has a value for every layout:
 
 **Which Events** opens with **Date Range**: Days to Show, and Start Date's choices, which write
 the existing `start_date` option. Tomorrow writes `today+1`, Start of Week writes
-`start_of_week`, and Relative to Today takes any offset, such as `today-29`. Month's page offers
-Today, A Fixed Date and Relative to Today. It shows Tomorrow and Start of Week as Today, since
+`start_of_week`, From the Page URL writes `url`, and Relative to Today takes any offset, such as
+`today-29` or `url+1`. Month's page offers Today, From the Page URL, A Fixed Date and Relative to
+Today. It shows Tomorrow and Start of Week as Today, since
 Month opens today's month for them, and names what the other layouts start on instead.
 Month's page also holds **First Week** and **Weeks Shown**, which show
 [the coming weeks](/features/month-view#the-coming-weeks) rather than a calendar month. A tap on

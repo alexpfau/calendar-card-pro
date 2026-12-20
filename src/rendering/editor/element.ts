@@ -4002,7 +4002,15 @@ export class CalendarCardProEditor extends LitElement {
     return Overview.radioChips(
       field.id,
       name,
-      { name: text.group, legend: text.label(field.node), helper: text.helper(field.node) },
+      {
+        name: text.group,
+        legend: text.label(field.node),
+        // From the Page URL says where the day comes from, only while it is chosen.
+        helper:
+          value === 'url'
+            ? this._string(ctx, `${name}.option.url.description`)
+            : text.helper(field.node),
+      },
       options.map((option) =>
         typeof option === 'string' ? { value: option, label: option } : option,
       ),
