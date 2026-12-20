@@ -466,6 +466,25 @@ describe('theming.md card-mod selectors', () => {
       expect(container.querySelector('.grid-more')).not.toBeNull();
       collect(container);
     }
+    // Grid once more opening the day before, so today is its second day and keeps the dot its
+    // now line starts at: a first day that is today starts its line at the now pill instead.
+    {
+      const config = buildConfig({ ...base, view: 'grid', start_date: '2026-06-16' });
+      const container = document.createElement('div');
+      litRender(
+        Grid.renderGridGroupedEvents(
+          EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'grid'),
+          ViewConfig.resolveEffectiveConfig(config, 'grid'),
+          'en',
+          undefined,
+          null,
+          FROZEN_NOW,
+        ),
+        container,
+      );
+      expect(container.querySelector('.grid-now-dot')).not.toBeNull();
+      collect(container);
+    }
     // `time_position: title` marks each event body whose time it puts on the title's line, and
     // draws the box that holds it, the same way in both agenda views, so one list render per
     // layout is enough to draw the classes: a wrapping title, and one capped at two lines.
@@ -852,6 +871,13 @@ describe('theming.md card-mod selectors', () => {
       turning,
     );
     collect(turning);
+    // The line naming the calendars a load still waits for, hidden and then shown (backlog item
+    // 837), drawn only while a slow load is out.
+    for (const shown of [null, { names: ['Ben'], language: 'en' }]) {
+      const waiting = document.createElement('div');
+      litRender(Render.renderWaitingNotice(shown, noop), waiting);
+      collect(waiting);
+    }
     // A touch screen's toolbar: larger arrows and chips, search, and two buttons of the
     // configuration's own, drawn in the row and then folded into the start's menu.
     const buttons = ['mdi:lightbulb', 'mdi:fan'].map((icon) => ({

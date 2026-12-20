@@ -1718,12 +1718,17 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   `eslint-plugin-import-x` 4.17.1 carried a nested `minimatch` 10.2.6. Alert 35
   (GHSA-c859-jr93-m5j4, patched from 11.0.8) was open against the same copy. Both are
   dev-only and neither reaches `dist/`. `eslint-plugin-import-x` 4.19.0 nests `minimatch`
-  11.0.10, so no copy in the lockfile is inside either range any more: `eslint`,
-  `@eslint/config-array` and `@typescript-eslint/typescript-estree` already resolved 11.0.9,
-  and `@eslint/eslintrc` keeps a `minimatch` 3 of its own, outside both ranges. Alert 33 stays
-  dismissed on GitHub, which is harmless, and alert 35 closes once the lockfile reaches
-  `main`. Alert 31 (`deepmerge`) was withdrawn by GitHub; `@rollup/plugin-node-resolve` still
-  depends on `deepmerge` 4.3.1, and the audit no longer reports it.
+  11.0.10, so no copy in the lockfile is inside either range any more, and `@eslint/eslintrc`
+  keeps a `minimatch` 3 of its own, outside both. Alert 33 stays dismissed on GitHub, which is
+  harmless, and alert 35 closes once the lockfile reaches `main`. Alert 38
+  (GHSA-3924-r96c-gp9w, 11.0.6 through 11.0.9, patched from 11.0.10) was open against the
+  copies nested under `eslint`, `@eslint/config-array` and
+  `@typescript-eslint/typescript-estree`, which resolved 11.0.9 and were outside the two older
+  ranges only. `npm audit fix --package-lock-only` moved all three to 11.0.13, so every
+  `minimatch` 11 copy now resolves 11.0.10 or later. Alert 38 is dev-only too, and closes once
+  the lockfile reaches `main`. Alert 31 (`deepmerge`) was withdrawn by GitHub;
+  `@rollup/plugin-node-resolve` still depends on `deepmerge` 4.3.1, and the audit no longer
+  reports it.
 
   `eslint-plugin-import-x` 4.18 and later compares `../x` and `./x` as whole strings in
   `alphabetize`, which puts parent imports before sibling ones in a `['sibling', 'parent']`
@@ -1857,7 +1862,7 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    `en-GB.json` differs from its `en.json`, since the difference would never be shown.
 
 2. `src/rendering/editor/translations/<code>.json` — the editor's strings, **optional and
-   may be partial**. Twelve of the 39 languages translate the editor; the other 27 have no
+   may be partial**. Twelve of the 40 languages translate the editor; the other 28 have no
    file here at all and the editor renders in English. Both are supported — `lookup()` in
    `src/rendering/editor/localize.ts` resolves each key on its own, falling back
    **requested language → English**, where English is `strings.ts`.

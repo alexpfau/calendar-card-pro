@@ -22,6 +22,8 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as Secondary from '../utils/secondary-date';
+import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
@@ -269,7 +271,7 @@ export function renderSharedDayHeader(
         aria-level=${heading ? '2' : nothing}
       >
         ${todayIndicator}
-        ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
+        ${renderDateContent(date, config, language, isToday, weatherContent, hass, 'header')}
       </div>
     </div>
     ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
@@ -479,6 +481,26 @@ export function datePartStyle(declarations: Record<string, string | undefined>) 
     : nothing;
 }
 
+function pairedMarker(config: Types.Config): 'dot' | 'pulse' | 'glow' | null {
+  if (
+    !config.today_indicator ||
+    (config.date_vertical_alignment !== 'middle' && !config._dayLine?.anchorToday)
+  ) {
+    return null;
+  }
+  const type = Helpers.getTodayIndicatorType(config.today_indicator);
+  if (type !== 'dot' && type !== 'pulse' && type !== 'glow') return null;
+  const position = parseIndicatorPosition(config.today_indicator_position);
+  if (
+    !/^\+?0*15(?:\.0+)?%$/.test(position['inset-inline-start']) ||
+    !/^\+?0*50(?:\.0+)?%$/.test(position.top)
+  ) {
+    return null;
+  }
+
+  return type;
+}
+
 /**
  * Render the contents of a date block: weekday, day number, optional month, and the already-rendered weather badge.
  *
@@ -489,6 +511,7 @@ export function datePartStyle(declarations: Record<string, string | undefined>) 
  * @param weatherContent Already-rendered weather badge, or `nothing`
  * @param hass Home Assistant instance, whose country decides which days are the weekend,
  *   or its language when no country is set
+ * @param place Where the block is drawn: the List's date column, or a Columns or Grid header
  * @returns Rendered date block contents
  */
 export function renderDateContent(
@@ -498,6 +521,7 @@ export function renderDateContent(
   isToday: boolean,
   weatherContent: TemplateResult | typeof nothing = nothing,
   hass?: Types.Hass | null,
+  place: 'list' | 'header' = 'list',
 ): TemplateResult {
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
   const { isPast } = classifyDay(date.getTime());
@@ -526,6 +550,20 @@ export function renderDateContent(
   const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[date.getDay()], mark);
   const day = date.getDate();
   const month = TextDirection.inLanguageDirection(translations.months[date.getMonth()], mark);
+  const dayClass = todayTile ? 'day today-tile' : 'day';
+  const dayStyle = {
+    'font-size': size(config.day_font_size),
+    color: dayColor,
+    'font-weight': weight,
+    opacity,
+  };
+  const calendar = Secondary.secondaryCalendarOf(config);
+  const alternate =
+    place === 'list' && calendar ? Secondary.secondaryDate(date, calendar, language, 'day') : null;
+  const full =
+    alternate && calendar ? Secondary.secondaryDate(date, calendar, language, 'full') : null;
+  const inline = alternate && full ? { day: alternate.text, full } : null;
+  const marker = inline && isToday ? pairedMarker(config) : null;
 
   // Prettier 3.9 would put the `${…}` below on lines of its own and re-indent the month
   // template inside it, which moves the whitespace beside its text node and with it the
@@ -544,15 +582,12 @@ export function renderDateContent(
       ${weekday}
     </div>
     <div
-      class=${todayTile ? 'day today-tile' : 'day'}
-      style=${datePartStyle({
-        'font-size': size(config.day_font_size),
-        color: dayColor,
-        'font-weight': weight,
-        opacity,
-      })}
+      class=${inline ? `list-date-line${marker ? ' paired-marker' : ''}${marker === 'pulse' ? ' paired-pulse' : ''}` : dayClass}
+      style=${inline ? 'position:relative' : datePartStyle(dayStyle)}
     >
-      ${day}
+      ${inline
+        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size), marker !== null)
+        : day}
     </div>
     ${config.show_month
       ? html`
@@ -569,8 +604,165 @@ export function renderDateContent(
           </div>
         `
       : nothing}
-    ${weatherContent}
+    ${inline
+      ? html`<span class="label-name">${inline.full.spoken ?? inline.full.text}</span>${weatherContent}`
+      : place === 'header'
+        ? withSecondaryDate(weatherContent, date, calendar, language, mark, opacity, () => size(config.month_font_size))
+        : weatherContent}
   `;
+}
+
+function renderListDay(
+  day: number,
+  dayClass: string,
+  dayStyle: Record<string, string | undefined>,
+  todayTile: boolean,
+  alternate: string,
+  title: string,
+  fontSize: string | undefined,
+  besideMarker: boolean,
+): TemplateResult {
+  // The strut sizes the block from the Gregorian day, so the flex line's two font sizes
+  // resolve independently. An alternate that wraps is clipped a line below the visible one.
+  return html`<div
+      style=${styleMap({
+        position: 'absolute',
+        inset: besideMarker ? undefined : '0',
+        'inset-inline': besideMarker ? undefined : '-3px',
+        display: 'flex',
+        'flex-wrap': 'wrap',
+        'align-items': 'baseline',
+        'align-content': 'flex-start',
+        'justify-content': 'center',
+        'white-space': 'nowrap',
+        'column-gap': '2px',
+        'row-gap': '1em',
+        overflow:
+          typeof CSS !== 'undefined' && CSS.supports?.('overflow', 'visible clip')
+            ? 'visible clip'
+            : 'hidden',
+      })}
+    >
+      <div
+        class=${dayClass}
+        style=${styleMap({
+          ...dayStyle,
+          // Start at the tile's ink width, growing back to its normal width where there is room.
+          ...(todayTile
+            ? {
+                'margin-inline': '0',
+                'inline-size': 'max-content',
+                'min-inline-size': '1.1em',
+                'max-inline-size': '1.45em',
+                'padding-inline': '0.025em',
+                flex: '1 0 auto',
+              }
+            : { flex: 'none' }),
+        })}
+      >
+        <bdi>${day}</bdi>
+      </div>
+      <span
+        class="secondary-date"
+        aria-hidden="true"
+        title=${title}
+        style=${styleMap({
+          flex: 'none',
+          color: 'var(--secondary-text-color)',
+          'font-size': fontSize ?? 'var(--calendar-card-font-size-month)',
+          'font-weight': '400',
+          'line-height': '1',
+          opacity: dayStyle.opacity,
+        })}
+        >· <bdi>${alternate}</bdi></span
+      >
+    </div>
+    <div
+      aria-hidden="true"
+      class="day"
+      style=${styleMap({
+        'font-size': dayStyle['font-size'],
+        'line-height': todayTile ? '1.5' : '1',
+        visibility: 'hidden',
+      })}
+    >
+      &#8203;
+    </div>`;
+}
+
+/**
+ * A second date's text: drawn as written, and where assistive technology reads it otherwise (a
+ * Hebrew date drawn in letters, read in digits), drawn hidden from it with the spoken form beside,
+ * in the card's visually hidden `label-name`.
+ *
+ * @param secondary - The date as `Secondary.secondaryDate` writes it
+ * @param mark - The card language's direction mark, where the dashboard runs the other way
+ * @returns The text
+ */
+export function secondaryDateText(
+  secondary: Secondary.SecondaryText,
+  mark: TextDirection.LanguageMark,
+): TemplateResult | string {
+  const text = TextDirection.inLanguageDirection(secondary.text, mark);
+  return secondary.spoken === undefined
+    ? text
+    : html`<span aria-hidden="true">${text}</span
+        ><span class="label-name">${secondary.spoken}</span>`;
+}
+
+/**
+ * The second date on the weekday's line of a Columns or Grid header, followed by its weather badge.
+ * For a card that does not draw a second date, this returns the
+ * badge it was handed, the very value the binding had before the option existed, so the date's
+ * markup is the same node for node, Lit's own markers included. Its styles are its own, so the
+ * card's stylesheet is the same with the option set or not.
+ *
+ * It starts the weekday's line's third track, above the weather badge, so it stays with its
+ * own date rather than drift against the next column's weekday, and is cut short with an ellipsis
+ * rather than wrap, so the header keeps its height.
+ *
+ * @param weatherContent - The date's weather badge, or `nothing`
+ * @param date - The day
+ * @param calendar - The second calendar, or `null` for none
+ * @param language - Card language
+ * @param mark - The card language's direction mark
+ * @param opacity - The date's own fade, a past day's
+ * @param fontSize - The month name's size where this day draws it at a scale of its own, asked only
+ *   once a second date is drawn
+ * @returns What the date's last binding draws
+ */
+export function withSecondaryDate(
+  weatherContent: TemplateResult | typeof nothing,
+  date: Date,
+  calendar: ReturnType<typeof Secondary.secondaryCalendarOf>,
+  language: string,
+  mark: TextDirection.LanguageMark,
+  opacity: string | undefined,
+  fontSize: () => string | undefined,
+): TemplateResult | typeof nothing {
+  if (calendar === null) return weatherContent;
+  const secondary = Secondary.secondaryDate(date, calendar, language, 'short');
+  if (secondary === null) return weatherContent;
+  const style = {
+    color: 'var(--secondary-text-color)',
+    'font-size': fontSize() ?? 'var(--calendar-card-font-size-month)',
+    'font-weight': '400',
+    opacity,
+    'grid-row': '1',
+    'grid-column': '3',
+    'justify-self': 'start',
+    'align-self': 'baseline',
+    'min-width': '0',
+    'max-width': '100%',
+    overflow: 'hidden',
+    'text-overflow': 'ellipsis',
+    'white-space': 'nowrap',
+    'line-height': '1',
+  };
+  return html`<div class="secondary-date" style=${styleMap(style)}>
+      ${secondaryDateText(secondary, mark)}
+    </div>
+    ${weatherContent}`;
 }
 
 //-----------------------------------------------------------------------------
@@ -677,11 +869,13 @@ export const PICTURE_FAILED = 'data-label-failed';
  *
  * @param parts - The event's shared content
  * @param matched - Its calendar's entry, for the label's icon color and shape
+ * @param hass - Connection whose template values are drawn
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
+  hass?: Types.Hass | null,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
@@ -691,10 +885,40 @@ export function renderLabelRun(
   }
   return renderLabel(
     parts.entityLabel,
-    matched?.label_icon_color,
+    TemplateValues.colorOf(matched?.label_icon_color, hass),
     matched?.label_type,
     parts.entityLabelAlt,
   );
+}
+
+/**
+ * The calendar names a row keeps for a screen reader while `show_labels: false` hides its label,
+ * drawn as text nothing shows, ahead of the title as the label is, and worded as Grid's accessible
+ * names are: each name isolated for direction, joined by a comma.
+ *
+ * @param names - The names, from `hiddenLabelNames`
+ * @returns The hidden text, or `nothing` where there is none
+ */
+export function renderHiddenLabelNames(names?: string[]): TemplateResult | typeof nothing {
+  if (!names?.length) return nothing;
+  const words = `${names.map((name) => `\u2068${name}\u2069`).join(', ')}, `;
+  return html`<span class="label-name">${words}</span>`;
+}
+
+/**
+ * Content with the hidden calendar names ahead of it, or the content itself where there are none,
+ * so a row that hides no label keeps the very markup it had: a binding of its own would add a
+ * node to every row, labels on or off.
+ *
+ * @param names - The names, from `hiddenLabelNames`
+ * @param content - What the names go ahead of
+ * @returns The content, with the names ahead of it where there are any
+ */
+export function withHiddenLabelNames<T>(
+  names: string[] | undefined,
+  content: T,
+): T | TemplateResult {
+  return names?.length ? html`${renderHiddenLabelNames(names)}${content}` : content;
 }
 
 /**
@@ -756,6 +980,7 @@ function renderEventTitle(
   mergedLabels?: Types.ResolvedLabel[],
   titleWords = false,
   entityLabelAlt = '',
+  hass?: Types.Hass | null,
   aside?: TemplateResult,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
@@ -779,7 +1004,7 @@ function renderEventTitle(
   const ownTitleColor = !isEmptyDay && Boolean(event._matchedConfig?.color);
   const titleInk = isEmptyDay || ownTitleColor ? entityColor : inlineCardValue(entityColor);
 
-  const labelIconColor = event._matchedConfig?.label_icon_color;
+  const labelIconColor = TemplateValues.colorOf(event._matchedConfig?.label_icon_color, hass);
   const labelType = event._matchedConfig?.label_type;
 
   const titleString = showEmptyDayCheckmark ? `✓ ${event.summary}` : event.summary;
@@ -1275,6 +1500,13 @@ export interface EventContentParts {
    */
   mergedLabels?: Types.ResolvedLabel[];
 
+  /**
+   * The names of the calendars whose label `show_labels: false` left out, for a screen reader
+   * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
+   * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
+   */
+  hiddenLabelNames?: string[];
+
   shouldShowTime: boolean;
 
   countdownStr: string | null;
@@ -1448,6 +1680,7 @@ export function renderEventContent(
     entityLabel,
     entityLabelAlt,
     mergedLabels,
+    hiddenLabelNames,
     nowLabel,
     languageMark = '',
   } = parts;
@@ -1631,8 +1864,10 @@ export function renderEventContent(
           mergedLabels,
           titleWords,
           entityLabelAlt,
+          hass,
           aside,
         ),
+      hiddenLabelNames,
       shouldShowTime,
       allDayBadgeEl,
       timeContent,
@@ -1654,7 +1889,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt)}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime
@@ -1730,6 +1965,8 @@ export function renderEventContent(
 interface TimeBesideTitlePieces {
   /** The title line, drawn with the given time row after the title. */
   title: (aside: TemplateResult) => TemplateResult;
+  /** The calendar names kept for assistive technology while `show_labels: false` hides the label. */
+  hiddenLabelNames?: string[];
   shouldShowTime: boolean;
   allDayBadgeEl: TemplateResult | typeof nothing;
   timeContent: TemplateResult | typeof nothing;
@@ -1778,7 +2015,7 @@ function renderTimeBesideTitle(pieces: TimeBesideTitlePieces): TemplateResult {
 
   return html`
     <div class="event-content time-beside-title">
-      ${pieces.title(timeRow)}
+      ${withHiddenLabelNames(pieces.hiddenLabelNames, pieces.title(timeRow))}
       <div class="time-location">
         ${pieces.progressRow} ${pieces.weatherRow}
         ${

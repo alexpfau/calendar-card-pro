@@ -12,6 +12,7 @@
 import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
+import type { PointerFeedback } from '../rendering/pointer-feedback';
 import { intlLocales } from '../translations/intl-locales';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
@@ -209,6 +210,8 @@ export interface PopoverParams {
   minuteStep?: number;
   /** Whether the popover is drawn dark. */
   dark: boolean;
+  /** Which answers to the pointer it draws, the card's (`hover_highlight`, `press_animation`). */
+  feedback?: PointerFeedback;
   anchor?: PopoverAnchor;
   /**
    * Called once Home Assistant has saved a change, naming the calendars written to: one, or

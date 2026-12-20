@@ -36,7 +36,7 @@ import {
   applyMoves,
   canReorder,
   inOrder,
-  lossless,
+  losslessPayload,
   previousFor,
   reorders,
 } from '../src/todos/reorder';
@@ -186,7 +186,7 @@ describe('a drop onto a list moving at once', () => {
       rows
         .slice()
         .sort((x, y) => x.item.summary.localeCompare(y.item.summary))
-        .map((row) => [row.item.summary, lossless(row, target(mask))]);
+        .map((row) => [row.item.summary, !!losslessPayload(row, target(mask))]);
     // Everything.
     expect(keeps(127)).toEqual([
       ['Dated', true],
@@ -392,6 +392,37 @@ const press = (element: Element, keyName: string, init: KeyboardEventInit = {}) 
 const moves = (at: Home) => at.fake.calls.filter((call) => call.message.type === 'todo/item/move');
 
 describe('the keyboard', () => {
+  it('reorders a dated row in Custom order against the full provider order and rolls it back on refusal', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`, {
+      todos: { default_sort: 'custom' },
+    });
+    const group = `list:${CHORES}`;
+    const bins = body(card, CHORES, 't1');
+    expect(drawn(card, group)).toEqual(['Dust', 'Bins out', 'Vacuum', 'Laundry']);
+    bins.focus();
+    expect(press(bins, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(true);
+    press(bins, 'Enter');
+    await draw();
+    expect(moves(at).map(({ message }) => message)).toEqual([
+      { type: 'todo/item/move', entity_id: CHORES, uid: 't1', previous_uid: 'c1' },
+    ]);
+    expect(drawn(card, group)).toEqual(['Dust', 'Vacuum', 'Bins out', 'Laundry']);
+    moves(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(drawn(card, group)).toEqual(['Dust', 'Bins out', 'Vacuum', 'Laundry']);
+    expect(card.shadowRoot!.activeElement).toBe(body(card, CHORES, 't1'));
+  });
+
+  it('does not offer a same-list keyboard reorder in Alphabetical', async () => {
+    const { at, card } = await onTodos(`list:${CHORES}`, {
+      todos: { default_sort: 'alphabetical' },
+    });
+    const dust = body(card, CHORES, 'u1');
+    expect(dust.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(press(dust, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(false);
+    expect(moves(at)).toEqual([]);
+  });
+
   it('names Alt+Arrow on the undated rows of a list with bit 8, and on no other', async () => {
     const { card } = await onTodos(`list:${CHORES}`);
     expect(
@@ -407,9 +438,13 @@ describe('the keyboard', () => {
     ]);
     // Inbox has no bit 8, and Today orders by due.
     const inbox = await onTodos(`list:${INBOX}`);
-    expect(inbox.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(inbox.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]')).toHaveLength(
+      0,
+    );
     const scheduled = await onTodos('scheduled');
-    expect(scheduled.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(
+      scheduled.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]'),
+    ).toHaveLength(0);
   });
 
   it('picks a row up, moves it, and drops it with one write, drawn before a snapshot shows it', async () => {
@@ -654,7 +689,9 @@ describe('the keyboard', () => {
     expect(
       press(body(locked.card, CHORES, 'u1'), 'ArrowDown', { altKey: true }).defaultPrevented,
     ).toBe(false);
-    expect(locked.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(locked.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]')).toHaveLength(
+      0,
+    );
     expect([...moves(at), ...moves(inbox.at), ...moves(locked.at)]).toEqual([]);
     expect(card.shadowRoot!.querySelector('[data-grabbed]')).toBeNull();
   });
@@ -894,12 +931,13 @@ describe('a pointer', () => {
     dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await settle([card]);
     expect(dialogs).toEqual([]);
+    expect($(card, '.todo-edit-row')).toBeNull();
     expect(moves(at)).toEqual([]);
-    // The next click is the row's own again.
+    // The next click is the row's own again: it opens the row in place (backlog item 755).
     await vi.advanceTimersByTimeAsync(0);
     dust.click();
     await settle([card]);
-    expect(dialogs).toHaveLength(1);
+    expect($(card, '.todo-edit-row')).not.toBeNull();
   });
 
   it('drags no row of Completed, one reopened there and kept in its place included', async () => {
@@ -976,6 +1014,36 @@ describe('a pointer', () => {
     const root = element.shadowRoot!;
     expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
+  });
+
+  it('drops a placeholder directly onto a datetime-only list with its original time', async () => {
+    const { at, card, dialogs, draw } = await onTodos(`list:${CHORES}`);
+    const due = '2026-11-22T23:59:59+00:00';
+    const item = pushed('t1', 'Bins out', { due });
+    const source = CHORES_NOW.map((each) => (each === BINS ? item : each));
+    at.fake.push(CHORES, source);
+    await draw();
+    const repairs = $(card, `.todo-rail-row[data-at="list:${REPAIRS}"]`)!;
+    layOut(card, (y) => (y > 400 ? repairs : null));
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(adds(at).map((call) => call.message.service_data)).toEqual([
+      { item: 'Bins out', due_datetime: due },
+    ]);
+    expect(dialogs).toEqual([]);
+    adds(at)[0].resolve();
+    await draw();
+    at.fake.push(REPAIRS, [pushed('r1', 'Bins out', { due })]);
+    await draw();
+    at.fake.reads[0].resolve({ items: source });
+    await draw();
+    removes(at)[0].resolve();
+    await draw();
+    at.fake.push(
+      CHORES,
+      source.filter((each) => each !== item),
+    );
+    await draw();
+    expect(text($(card, '.todo-status'))).toBe('Moved to Repairs');
   });
 
   it('starts the time a list requires when a date-only to-do is dropped on it, as choosing it does', async () => {

@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Ezt a kártyát a Calendar Card Pro újabb verziójával mentették. A megjelenítéséhez frissítsd a Calendar Card Pro-t.",
   "daysOfWeek": ["Vas", "Hét", "Kedd", "Sze", "Csüt", "Pén", "Szo"],
   "fullDaysOfWeek": ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"],
   "months": ["Jan", "Feb", "Már", "Ápr", "Máj", "Jún", "Júl", "Aug", "Szep", "Okt", "Nov", "Dec"],
@@ -27,6 +28,7 @@
   "loading": "Naptárbejegyzések betöltése...",
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
   "loadFailed": "Nem sikerült betölteni:",
+  "stillLoading": "Még töltődik:",
   "newEvent": "Új esemény",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",

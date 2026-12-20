@@ -85,6 +85,39 @@ describe('the List row', () => {
 });
 
 describe('before Save', () => {
+  it('keeps 23:59 on a datetime-only list and renames without writing a due', async () => {
+    const item = pushed('r1', 'Fix the porch', { due: '2026-11-22T23:59:59Z' });
+    const { at, root, draw, press, type } = await details('r1', {
+      source: REPAIRS,
+      repairs: [item],
+    });
+    const due = root.querySelector<HTMLButtonElement>('.todo-due-summary')!;
+    const readout = text(due);
+    due.click();
+    await draw();
+    const time = root.querySelector<HTMLInputElement>('input[type="time"]')?.value;
+    await type('textarea.title', 'Fix the front porch');
+    await press('Save');
+    expect(at.fake.calls.map((call) => [call.message.service, call.message.service_data])).toEqual([
+      ['update_item', { item: 'r1', rename: 'Fix the front porch' }],
+    ]);
+    expect(readout).toContain('23:59');
+    expect(time).toBe('23:59');
+  });
+
+  it('keeps a placeholder’s original instant when choosing a list that requires time', async () => {
+    const item = pushed('r1', 'Fix the porch', { due: '2026-11-22T23:59:59Z' });
+    const { at, root, pick, press } = await details('r1', { chores: [item] });
+    expect(text(root.querySelector('.todo-due-summary'))).not.toContain('23:59');
+    await pick(REPAIRS);
+    const timeField = root.querySelector('input[type="time"]');
+    await press('Save');
+    expect(adds(at).map((call) => call.message.service_data)).toEqual([
+      { item: 'Fix the porch', due_datetime: '2026-11-22T23:59:59+00:00' },
+    ]);
+    expect(timeField).toBeNull();
+  });
+
   it('keeps a move’s selected target while it is unavailable and when it returns', async () => {
     const { at, root, pick, listState, draw, button, press } = await details('d1');
     const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
@@ -133,7 +166,7 @@ describe('before Save', () => {
     expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:30', '300']);
     time()!.dispatchEvent(new Event('focus'));
     // The next to-do opened in the same popover ends this one's session; the field had no blur.
-    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-body`)!.click();
+    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-info`)!.click();
     await draw();
     (element as unknown as { showDialog(params: unknown): void }).showDialog(lastPopoverParams());
     await draw();

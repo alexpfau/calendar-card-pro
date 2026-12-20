@@ -125,6 +125,7 @@ export const COLUMN_OVERRIDE_KEYS = [
   'progress_bar_width',
   'event_icon_vertical_alignment',
   'show_time',
+  'show_labels',
   // Each view sets it on its own: a list row is usually wide enough for the time beside the
   // title, and a column near the default `min_day_width` almost never is.
   'time_position',
@@ -2060,6 +2061,8 @@ export function inheritsInView(key: string, value: unknown): boolean {
     return toFontWeightCss(value) === undefined;
   }
   if (key === 'countdown_max_days') return toValidNumber(value, 0) === undefined;
+  // A cleared color, as the editor leaves one, is the card's color rather than none.
+  if (key === 'now_color') return typeof value !== 'string' || value.trim() === '';
   return false;
 }
 
@@ -3433,6 +3436,18 @@ const GRID_MAX_CONTENT_AXIS_PX = 48;
 const GRID_MAX_CONTENT_AXIS_MINUTES_PX = 72;
 
 /**
+ * The widest the now pill is drawn, at the shipped {@link GRID_AXIS_BASE_FONT_PX}: `22:58` in bold
+ * at the hour labels' size, with its padding. It reserves nothing, since a content-sized axis keeps
+ * the hour labels' width and the pill reaches past it into the card's inline padding; it is only
+ * the width a pixel `axis_width` must hold for the pill to be drawn there ({@link axisHoldsNowPill}).
+ *
+ * Measured at the shipped font, 38.8px in Home Assistant's Roboto in Chromium and WebKit alike,
+ * and 43.8px in WebKit's system font, the widest seen. The whole pill is sized in its own em, so
+ * this scales with `time_font_size` whole.
+ */
+const GRID_NOW_PILL_PX = 44;
+
+/**
  * Width band, in pixels, by which the column-to-list threshold is lowered once
  * column view is already showing.
  *
@@ -3610,12 +3625,52 @@ function dayColumnViewOverheadPx(
 function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): number {
   const cadence = Number(resolveTimeGridOption(config, 'axis_label_minutes'));
   const base = cadence % 60 === 0 ? GRID_MAX_CONTENT_AXIS_PX : GRID_MAX_CONTENT_AXIS_MINUTES_PX;
-  const fontPx = parsePixelLength(
+  const fontPx = axisFontPx(config, view);
+
+  return (base - GRID_AXIS_PADDING_PX) * (fontPx / GRID_AXIS_BASE_FONT_PX) + GRID_AXIS_PADDING_PX;
+}
+
+/**
+ * The hour labels' size in pixels, the base size where only layout can resolve it.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - Effective view, so a `time_grid:` block override is honored
+ * @returns Pixels
+ */
+function axisFontPx(config: Types.Config, view: Types.EffectiveView): number {
+  return parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
     GRID_AXIS_BASE_FONT_PX,
   );
+}
 
-  return (base - GRID_AXIS_PADDING_PX) * (fontPx / GRID_AXIS_BASE_FONT_PX) + GRID_AXIS_PADDING_PX;
+/** A font size the reservation reads exactly: a pixel length. */
+const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * Whether Grid's axis has room for the now pill. A content-sized axis always does: the pill reaches
+ * past it into the card's inline padding, and where that padding is too narrow, the pill widens
+ * the axis just enough (`.grid-now-pill-sample`). A pixel `axis_width` does when the whole pill fits
+ * inside it, at a pixel `time_font_size`, since a fixed track cannot widen and the padding beside it
+ * is a theme's to remove. A narrower axis, or a font size only layout can resolve, would risk a
+ * clipped time, so it draws no pill and keeps its hour labels, and the faint line and today's line
+ * still mark the time.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns True when the pill is drawn
+ */
+export function axisHoldsNowPill(config: Types.Config): boolean {
+  const match = AXIS_WIDTH_PX.exec(String(resolveTimeGridOption(config, 'axis_width')).trim());
+  if (match === null) return true;
+  // A size only layout can resolve, such as `1.5rem`, cannot be measured against a pixel axis
+  // here, so the pill is left out rather than drawn clipped.
+  const font = String(resolveViewOption(config, 'time_font_size', 'grid'));
+  if (!PIXEL_FONT.test(font.trim())) return false;
+
+  return (
+    Number.parseFloat(match[1]) >=
+    (GRID_NOW_PILL_PX * axisFontPx(config, 'grid')) / GRID_AXIS_BASE_FONT_PX
+  );
 }
 
 // Resolved through `resolveViewOption` rather than by hand, so this cannot disagree with
@@ -3664,8 +3719,7 @@ export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveVi
   // Columns' lanes are rows, which take none of a day's width (`dayColumnViewOverheadPx`).
   const lanes = view === 'grid' ? laneFit(config, view) : null;
   if (lanes) return Math.max(dayWidth, lanes.count * lanes.width);
-  // Columns' days start later by a to-do ring's room where they draw lanes, so their events keep
-  // the width `min_day_width` promises them.
+  // The gutter and any extra room for a to-do's ring do not spend `min_day_width`.
   return view === 'column' && laneFit(config, view)
     ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
     : dayWidth;
@@ -3714,8 +3768,7 @@ export function laneFit(
   const effective = resolveEffectiveConfig(config, view);
   const count = Lanes.laneUniverse(effective, view).length;
   if (count === 0) return null;
-  // A list's lane is as wide again as its start's room for a to-do's ring, so its events keep the
-  // width `min_lane_width` promises them.
+  // List leaves the gutter and any extra room for a to-do's ring outside `min_lane_width`.
   const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
   return { count, width: effective.min_lane_width + room };
 }
@@ -3746,10 +3799,14 @@ export function columnRuleWidths(config: Types.Config): string[] {
  * or without the day line less the 5px its check cell's middle stands past the bar.
  *
  * Events keep `max((gap - rule) / 2, 8 - (rule - 1) / 2)` from the line before a lane, as they keep
- * it from the line after, the line standing in the middle of the gap, so the lane starts later only
- * by what the ring needs beyond that to keep `LANE_RING_CLEARANCE_PX` from the line: nothing at the
- * default size in a tinted event or without the day line, and 0.55px in an untinted one. A wider
- * line, and a bigger ring, take their share.
+ * it from the line after, the line standing in the middle of the gap. A lane holding to-dos adds
+ * 4px for their wash and whatever the ring needs beyond that base event gap to keep
+ * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default ring size in a tinted event or
+ * without the day line, and 0.55px in an untinted one. Wider rules and larger rings can need more.
+ * In an untinted List it is never less than the wash needs to keep those 4px from the line, the
+ * wash starting `LANE_TODO_WASH_REACH_PX` before an event's edge, or a larger ring's reach and 1px
+ * (backlog item 864), which only a wide line or a narrow gap calls on. Columns' fit, and a tinted
+ * List's, are not touched by it.
  *
  * The to-do stylesheet sets the room itself, from the same sizes as lengths
  * (`--calendar-card-lane-start-room`), and a scrolling List's tracks take that value directly. This
@@ -3765,12 +3822,18 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
   if (!days || (view !== 'list' && view !== 'column')) return 0;
   const ring =
     0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX) * days.scale;
-  let reach = ring - 5;
+  // How far the ring's center stands past the event's edge, less: 5px for its check cell's middle
+  // without the day line, its axis's own offset with it.
+  let center = 5;
   if (days.dayLine[view]) {
     const inset = config.event_background_opacity > 0 ? 4 : 0;
     const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
-    reach = ring - inset - bar / 2;
+    center = inset + bar / 2;
   }
+  const reach = ring - center;
+  // The wash starts before the edge by 8px, or by the ring's reach and 1px where a ring is larger;
+  // a ring never starts before its row, 13px before its center (backlog item 864).
+  const wash = Math.max(LANE_TODO_WASH_REACH_PX, Math.min(ring, 13) - center + 1);
   // The rail before the first lane stays 1px wide where the rule between lanes is none.
   const rule =
     view === 'list'
@@ -3780,7 +3843,12 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
         );
   const gap = view === 'list' ? UI.LANE_GAP : parsePx(config.day_spacing, DEFAULT_DAY_GAP_PX);
   const away = Math.max((gap - rule) / 2, LANE_EVENT_GAP_PX - (rule - 1) / 2);
-  return Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
+  const ringRoom = LANE_TODO_WASH_INSET_PX + Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
+  // An untinted List's wash reaches as far as its rings need, and keeps 4px from the line before a
+  // lane; Columns' fit, and a tinted List's, stay as they were.
+  return view === 'list' && config.event_background_opacity <= 0
+    ? Math.max(ringRoom, wash + LANE_TODO_WASH_INSET_PX - away)
+    : ringRoom;
 }
 
 /**
@@ -3808,6 +3876,12 @@ const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
 
 /** What an event keeps from the line on either side of its lane. */
 const LANE_EVENT_GAP_PX = 8;
+
+/** Additional room for the to-do wash in a List or Columns lane, and what it keeps from a line. */
+const LANE_TODO_WASH_INSET_PX = 4;
+
+/** How far a day's washes start before its events' edge, where a ring needs no more. */
+const LANE_TODO_WASH_REACH_PX = 8;
 
 /** What a to-do's ring keeps from the line before its lane at the least. */
 const LANE_RING_CLEARANCE_PX = 1.5;

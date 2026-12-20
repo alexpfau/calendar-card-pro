@@ -29,6 +29,10 @@ export const ICON_PLUS = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
 /** A button that opens a menu: the title menu's, and the add row's date and time. */
 export const ICON_MENU = 'M7,10L12,15L17,10H7Z';
 
+/** The list page's sort control (mdi sort). */
+export const ICON_SORT =
+  'M18 21L14 17H17V7H14L18 3L22 7H19V17H22M2 19V17H12V19M2 13V11H9V13M2 7V5H6V7H2Z';
+
 /** The overdue bullseye used by both day entries and individual to-dos. */
 export const ICON_OVERDUE =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z';

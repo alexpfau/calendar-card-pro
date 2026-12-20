@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Cette carte a été enregistrée avec une version plus récente de Calendar Card Pro. Mettez à jour Calendar Card Pro pour l’afficher.",
   "daysOfWeek": ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"],
   "fullDaysOfWeek": ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
   "months": ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"],
@@ -27,6 +28,7 @@
   "loading": "Chargement des événements...",
   "error": "Erreur: Entité de calendrier introuvable ou mal configurée",
   "loadFailed": "Échec du chargement:",
+  "stillLoading": "Chargement en cours:",
   "newEvent": "Nouvel événement",
   "movedTo": "Déplacé : {time}",
   "undo": "Annuler",

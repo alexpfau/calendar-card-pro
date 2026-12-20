@@ -293,4 +293,27 @@ describe(`what the notification after a move says, in ${ZONE}`, () => {
     );
     expect(message).toBe(`Moved to ${weekday(to)} ${clock(to)}`);
   });
+
+  it('writes a 12-hour time in the language of the card, as its rows do', () => {
+    // The oracle is Intl's own Arabic reading of the local clock, with its spaces made plain.
+    const reading = new Intl.DateTimeFormat('ar', {
+      timeZone: ZONE,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .format(to)
+      .replace(/\s/g, ' ');
+    const AR = getTranslations('ar');
+    const message = GridMove.movedMessage(
+      span(new Date(to.getTime() - HOUR)),
+      span(to),
+      AR,
+      false,
+      false,
+      'ar',
+    );
+    expect(message).toBe(AR.movedTo.replace('{time}', reading));
+    expect(reading).toMatch(/[صم]$/);
+  });
 });

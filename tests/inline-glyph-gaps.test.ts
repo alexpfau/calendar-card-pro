@@ -116,20 +116,28 @@ describe('inline glyph gaps in either text direction', () => {
     expect(declared(selector, prop)).toBe(value);
   });
 
-  it("leaves the list view's placed today indicator where its position puts it", () => {
+  it('moves a placed List Today indicator only for a paired date clearance rule', () => {
     // today_indicator_position places it from its inline start and a top
     // (today-indicator-position.test.ts), so ha-icon's inline-end gap sits on the side no
     // offset reads, in either direction, and moves nothing. Placed by a left offset it was the
-    // left margin in right-to-left and moved the indicator 4px, which a reset here canceled;
-    // with nothing left to cancel, no rule touches the indicator's margins.
+    // left margin in right-to-left and moved the indicator 4px. The only intentional
+    // shift now is the logical start margin on a paired default-position marker.
     expect(declared('ha-icon', 'margin-inline-end')).toBe('4px');
     const margins = RULES.filter(
       (rule) =>
         /\.today-indicator(?![\w-])/.test(rule.selector) &&
-        !rule.selector.includes('.today-indicator-container.inline') &&
-        declarations(rule.body).some(([prop]) => prop.startsWith('margin')),
-    ).map((rule) => rule.selector);
-    expect(margins).toEqual([]);
+        !rule.selector.includes('.today-indicator-container.inline'),
+    ).flatMap(({ selector, body }) =>
+      declarations(body)
+        .filter(([prop]) => prop.startsWith('margin'))
+        .map(([prop]) => [selector, prop]),
+    );
+    expect(margins).toEqual([
+      [
+        ':is(.date-column, .day-anchor):has(.paired-marker) > .today-indicator-container > .today-indicator',
+        'margin-inline-start',
+      ],
+    ]);
   });
 
   it('isolates a text label in its own direction, in either text direction, in every view', () => {

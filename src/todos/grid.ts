@@ -230,7 +230,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
-  const face = (session: Session, todo: DayTodo, extra?: string, labeled = true) => {
+  const face = (session: Session, todo: DayTodo, labeled: boolean, extra?: string) => {
     const label = labeled ? session.label(todo.list) : nothing;
     const mark = h.rowMark(todo.row);
     // One binding after the ring, so a pill or marker without a label keeps its markup.
@@ -278,7 +278,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       @click=${(ev: MouseEvent) => pressOne(session, todo, ev)}
       .calendarCardDaySlot=${COVERED}
     >
-      ${face(session, todo)}
+      ${face(session, todo, input.showLabels)}
     </button>`;
   };
 
@@ -398,7 +398,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >
-        ${face(session, first.todo)}
+        ${face(session, first.todo, input.showLabels)}
       </button>`;
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
@@ -427,10 +427,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       ${face(
         session,
         first.todo,
-        ` · ${more}`,
         // A collapsed marker names its first to-do and counts the rest, so a label would claim all
         // of them for one list; it carries one only where they all are that list's.
-        placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
+        input.showLabels &&
+          placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
+        ` · ${more}`,
       )}
     </button>`;
   };

@@ -14,8 +14,9 @@
 
 import { deepActive } from './checkoff';
 import { type DragSource, type Drop, attachDrag, targetList } from './drag';
+import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
-import { type MoveDraft, matchesPayload, moveOffer, moveText, repeats } from './move';
+import { type MovePayload, matchesPayload, moveOffer, moveText, repeats } from './move';
 import type { Operation } from './ops';
 import { reasonText } from './popover';
 import {
@@ -25,7 +26,7 @@ import {
   canReorder,
   grabOrder,
   inOrder,
-  lossless,
+  losslessPayload,
   moveGrab,
   previousFor,
 } from './reorder';
@@ -33,6 +34,9 @@ import { inFlight } from './row';
 import type { Session } from './session';
 import { fill } from './text';
 import { reorderWrite } from './writes';
+
+/** Whether a list's drawn group allows a same-list reorder, and which rows can take part. */
+export type RunMode = 'none' | 'undated' | 'all';
 
 /** The controls of a row that can hold focus, as a render that moves the row gives it back. */
 const ROW_CONTROLS = ['.todo-body', 'input.todo-ring', '.todo-info'];
@@ -45,6 +49,8 @@ export interface RowDragOptions {
   readonly scroller: string;
   /** The lists it draws as somewhere to drop a row, each naming its list (`targetList`). */
   readonly targets: string;
+  /** The reorder policy of a list's group; other surfaces reorder their undated rows. */
+  readonly runMode?: (list: ListModel, group: string) => RunMode;
   /**
    * Opens a row's details beside its details button, a list already chosen in its List row, as a
    * drop onto a list that would lose something opens them.
@@ -79,7 +85,7 @@ export interface Landing {
 
 /** A landing under way: what its copy carries, and the uids its list held at the drop. */
 interface LiveLanding extends Landing {
-  readonly draft: MoveDraft;
+  readonly payload: MovePayload;
   readonly before: ReadonlySet<string>;
   /**
    * The copy an earlier move of the row left in that list, its delete refused or unconfirmed,
@@ -94,7 +100,7 @@ export interface RowDrag {
   /** A list's own order as drawn: the snapshot's, with a reorder sent from here applied. */
   ownOrder(list: ListModel): readonly string[];
   /** A list's open rows in the order drawn: a reorder on its way shows before a snapshot does. */
-  drawnOrder(list: ListModel, rows: RowModel[]): RowModel[];
+  drawnOrder(list: ListModel, rows: RowModel[], includeDated?: boolean): RowModel[];
   /**
    * The model as the surface draws it: each row a drop here is moving gone from its own list and in
    * the list it was dropped on, until its move ends (backlog item 606).
@@ -111,7 +117,7 @@ export interface RowDrag {
    */
   drawKey(key: string): string;
   /** Whether a row can take a place of its own in its list from here. */
-  reorderable(list: ListModel, row: RowModel): boolean;
+  reorderable(list: ListModel, row: RowModel, group?: string): boolean;
   /** Whether a pointer holds a row lifted, or the keyboard holds one. */
   busy(): boolean;
   /** Refuses the click from a gesture the surface just handled. */
@@ -140,15 +146,21 @@ export interface RowDrag {
 }
 
 /**
- * Whether a row belongs to the run a drag reorders in its list's group: one of the list's, with a
- * uid, undated.
+ * Whether a row belongs to a reorder run: a row in the list with a UID and a due state the run allows.
  *
  * @param row - The row
  * @param listId - The list
+ * @param mode - Which rows may be reordered
  * @returns Whether it does
  */
-export function inRun(row: RowModel, listId: string): boolean {
-  return row.listId === listId && !!row.item.uid && row.item.due.kind === 'none' && !row.moving;
+export function inRun(row: RowModel, listId: string, mode: RunMode = 'undated'): boolean {
+  return (
+    mode !== 'none' &&
+    row.listId === listId &&
+    !!row.item.uid &&
+    (mode === 'all' || row.item.due.kind === 'none') &&
+    !row.moving
+  );
 }
 
 /**
@@ -245,8 +257,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     );
   };
 
-  const drawnOrder = (list: ListModel, rows: RowModel[]): RowModel[] =>
-    pendingMoves.has(list.id) ? inOrder(rows, ownOrder(list)) : rows;
+  const drawnOrder = (list: ListModel, rows: RowModel[], includeDated = false): RowModel[] =>
+    pendingMoves.has(list.id) ? inOrder(rows, ownOrder(list), includeDated) : rows;
 
   /**
    * A landing's copy, once the list it was dropped on shows one: an item that list did not hold at
@@ -263,7 +275,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
         (row) =>
           !!row.item.uid &&
           !landing.before.has(row.item.uid) &&
-          matchesPayload(row.item, landing.draft),
+          matchesPayload(row.item, landing.payload),
       );
 
   const project = (model: Model): Model => {
@@ -290,7 +302,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
               ...landing.row,
               key: landing.key,
               listId: list.id,
-              item: { ...landing.row.item, providerIndex: last + 1 },
+              item: { ...landing.row.item, due: landing.payload.due, providerIndex: last + 1 },
+              due: dueState(landing.payload.due, !landing.row.done, model.now),
               intent: undefined,
               checkable: landing.row.checkable && list.can.check,
               moving: true,
@@ -333,32 +346,42 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     return own.length === run.length && own.every((uid, index) => uid === run[index]);
   };
 
+  const modeOf = (list: ListModel, group: string): RunMode =>
+    options.runMode?.(list, group) ?? 'undated';
+
   /**
    * Whether a row can take a place of its own in its list from here: `canReorder`, with nothing
    * holding it, its check-off settled, and the card not edited.
    *
    * @param list - Its list
    * @param row - The row
+   * @param group - The group drawing it
    * @returns Whether it can
    */
-  const reorderable = (list: ListModel, row: RowModel): boolean =>
-    !host.inert() &&
-    !inFlight(row) &&
-    canReorder(list, row, session.todos()) &&
-    !session.consumer.ops?.busy(list.id, row.item.uid!);
+  const reorderable = (list: ListModel, row: RowModel, group = ''): boolean => {
+    const mode = modeOf(list, group);
+    return (
+      mode !== 'none' &&
+      !host.inert() &&
+      !inFlight(row) &&
+      canReorder(list, row, session.todos(), mode === 'all') &&
+      !session.consumer.ops?.busy(list.id, row.item.uid!)
+    );
+  };
 
   /**
-   * The rows of a run drawn in a group's rows: its undated ones, of one list, in the order drawn.
+   * The rows in a group's reorder run, in the order drawn.
    *
    * @param container - The group's `.todo-rows`
-   * @param listId - The list
+   * @param list - The list
    * @returns The rows
    */
-  const runRows = (container: Element, listId: string): HTMLElement[] => {
+  const runRows = (container: HTMLElement, list: ListModel): HTMLElement[] => {
     const model = session.model();
+    const mode = modeOf(list, container.dataset.group ?? '');
     return [...container.querySelectorAll<HTMLElement>(':scope > [data-key]')].filter((each) => {
       const row = findRow(model, each.dataset.key!);
-      return !!row && inRun(row, listId);
+      return !!row && inRun(row, list.id, mode);
     });
   };
 
@@ -472,13 +495,14 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     const target =
       offer.kind === 'move' ? offer.targets.find((each) => each.id === targetId) : undefined;
     if (!uid || !source || !target) return;
-    if (!lossless(row, target) || repeats(host.hass(), row.listId)) {
+    const payload = losslessPayload(row, target);
+    if (!payload || repeats(host.hass(), row.listId)) {
       options.openDetails(row, anchor, target.id);
       return;
     }
     const names = { source: source.name, target: target.name };
     const { summary, due, description } = row.item;
-    const draft: MoveDraft = { summary, due, description };
+    const draft = { summary, due, description };
     // A copy an earlier move left there, which the move takes up as `move.ts` › `reuse` does: held
     // by the list exactly once, as it was sent.
     const ops = session.consumer.ops;
@@ -489,7 +513,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       !ops?.list(target.id)?.behind &&
       there.length === 1 &&
       there[0].item.identity &&
-      matchesPayload(there[0].item, draft)
+      matchesPayload(there[0].item, payload)
         ? there[0].key
         : undefined;
     // Drawn in its new list from the drop, not once the move has run (backlog item 606). Each drop's
@@ -499,7 +523,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       row,
       target: target.id,
       key: `moving\n${target.id}\n${uid}\n${drops}`,
-      draft,
+      payload,
       before: new Set(target.rows.flatMap((each) => (each.item.uid ? [each.item.uid] : []))),
       kept,
     };
@@ -551,9 +575,9 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       container &&
       (group === `list:${list.id}` || group === `board:${list.id}`) &&
       !session.consumer.ops?.reordering(list.id) &&
-      reorderable(list, row)
+      reorderable(list, row, group)
     ) {
-      const rows = runRows(container, list.id);
+      const rows = runRows(container, list);
       // A run drawn in an order the list no longer has takes no place: it would land by it.
       if (
         rows.length > 1 &&
@@ -589,8 +613,8 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
   const dragCurrent = (source: DragSource): boolean => {
     if (!source.run) return true;
     const { rows, container } = source.run;
-    const now = container.isConnected ? runRows(container, source.listId) : [];
     const list = session.model().lists.find((each) => each.id === source.listId);
+    const now = container.isConnected && list ? runRows(container, list) : [];
     return (
       !!list &&
       now.length === rows.length &&
@@ -616,7 +640,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       if (element) dropOnList(row, dropped.listId, element);
       return;
     }
-    if (!source.run || !reorderable(list, row)) return;
+    if (!source.run || !reorderable(list, row, source.run.container.dataset.group)) return;
     const run = source.run.rows.flatMap((each) => uidOf(each.dataset.key ?? '') ?? []);
     const previous = previousFor(ownOrder(list), uid, run, dropped.at);
     if (previous === undefined) return;
@@ -726,7 +750,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       return;
     }
     options.moved(false);
-    if (row && list && held.at !== held.from && reorderable(list, row)) {
+    if (row && list && held.at !== held.from && reorderable(list, row, held.group)) {
       const previous = previousFor(ownOrder(list), held.uid, held.run, held.at);
       if (previous !== undefined) reorder(list, row, previous);
     }
@@ -801,11 +825,11 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       !list ||
       !container ||
       (group !== `list:${list.id}` && group !== `board:${list.id}`) ||
-      !reorderable(list, row)
+      !reorderable(list, row, group)
     ) {
       return;
     }
-    const run = runRows(container, list.id).flatMap((each) => uidOf(each.dataset.key!) ?? []);
+    const run = runRows(container, list).flatMap((each) => uidOf(each.dataset.key!) ?? []);
     const from = run.indexOf(row.item.uid!);
     if (run.length < 2 || from < 0) return;
     ev.preventDefault();
@@ -914,10 +938,11 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       // drew.
       if (grab) {
         const container = rowsOf(grab.group);
-        const run = container
-          ? runRows(container, grab.listId).flatMap((each) => uidOf(each.dataset.key!) ?? [])
-          : [];
         const list = session.model().lists.find((each) => each.id === grab!.listId);
+        const run =
+          container && list
+            ? runRows(container, list).flatMap((each) => uidOf(each.dataset.key!) ?? [])
+            : [];
         if (run.join('\n') === grab.run.join('\n') && list && inOwnOrder(list, run)) showGrab();
         else putBack(true);
       }

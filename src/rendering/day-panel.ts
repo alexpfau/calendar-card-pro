@@ -34,6 +34,7 @@ import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import {
   EVENT_WASH_HOVER,
@@ -48,6 +49,7 @@ import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
+import type { SecondaryText } from '../utils/secondary-date';
 import * as TitleFit from '../utils/title-fit';
 
 //-----------------------------------------------------------------------------
@@ -115,6 +117,11 @@ export interface DayPanelSource {
    * panel is open renames it with its rows; the panel keeps `DayPanelParams.title` without it.
    */
   title?(): string;
+  /**
+   * The day in the card's second calendar, in full, for a line under the title; `null` or absent
+   * for a card that sets no `secondary_calendar`.
+   */
+  secondary?(): SecondaryText | null;
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
@@ -230,6 +237,8 @@ export interface DayPanelParams {
   anchor?: Model.PopoverAnchor;
   /** Whether it is drawn dark, as Home Assistant's dark mode chooses. */
   dark: boolean;
+  /** Which answers to the pointer it draws, the card's (`hover_highlight`, `press_animation`). */
+  feedback?: PointerFeedback;
   /** The card's language, which its title and rows are written in, as the panel opens. */
   language: string;
   /** Whether this panel needs a live region for to-do outcomes. */
@@ -428,6 +437,10 @@ export class DayPanel extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   /** Drops what the panel showed, and runs the action of the row pressed, after it has gone. */
@@ -1053,6 +1066,55 @@ export class DayPanel extends Shell.PopoverShell {
     return value && value !== key ? value : fallback;
   }
 
+  /**
+   * The panel's title, under it the day in the card's second calendar on a line of its own, for a
+   * card that sets `secondary_calendar`. For any other card it is the title it was handed, the very
+   * value the binding had before the option existed. Its styles are its own, so the panel's
+   * stylesheet is the same with the option set or not. A Hebrew date drawn in letters is read in
+   * digits.
+   *
+   * @param title - The day, or the add button around it
+   * @param params - What the card handed the panel
+   * @param language - The card's language
+   * @returns What the title draws
+   */
+  private _withSecondaryLine(
+    title: TemplateResult,
+    params: DayPanelParams,
+    language: string,
+  ): TemplateResult {
+    const secondary = params.source.secondary?.();
+    if (!secondary) return title;
+    const hidden = {
+      position: 'absolute',
+      width: '1px',
+      height: '1px',
+      margin: '-1px',
+      padding: '0',
+      overflow: 'hidden',
+      'clip-path': 'inset(50%)',
+      'white-space': 'nowrap',
+      border: '0',
+    };
+    return html`${title}<span
+        class="day-panel-secondary"
+        lang=${language}
+        style=${styleMap({
+          display: 'block',
+          'margin-top': '2px',
+          'font-size': '0.8em',
+          'font-weight': '400',
+          color: 'var(--secondary-text-color)',
+        })}
+        >${
+          secondary.spoken === undefined
+            ? secondary.text
+            : html`<span aria-hidden="true">${secondary.text}</span
+                ><span style=${styleMap(hidden)}>${secondary.spoken}</span>`
+        }</span
+      >`;
+  }
+
   protected render(): TemplateResult {
     const params = this._params;
     if (!params) return html`<dialog></dialog>`;
@@ -1075,15 +1137,19 @@ export class DayPanel extends Shell.PopoverShell {
     const day = html`<span id="day-panel-day" lang=${language}
       >${params.source.title?.() ?? params.title}</span
     >`;
-    // The card's custom properties reach the rows alone, read once for both; the title's washes are
-    // the rows', so it takes the card's hover and press colors they mix, and a sidebar block's peek
-    // the color its title's ink is mixed from (backlog item 559), unset for a day.
+    // The card's custom properties reach the rows alone, read once for both; the title washes as
+    // the rows do, so it takes the card's hover and press colors they mix and the shares a dark
+    // theme writes (backlog item 732), and a sidebar block's peek the color its title's ink is mixed
+    // from (backlog item 559), unset for a day.
     const card = params.source.styles();
-    const headStyle = {
-      '--ha-ripple-hover-color': card['--ha-ripple-hover-color'],
-      '--ha-ripple-pressed-color': card['--ha-ripple-pressed-color'],
-      '--calendar-card-todo-ring': card['--calendar-card-todo-ring'],
-    };
+    const headStyle = Object.fromEntries(
+      Object.entries(card).filter(
+        ([property]) =>
+          /^--ha-ripple-(hover|pressed)-color$/.test(property) ||
+          property === '--calendar-card-todo-ring' ||
+          /^--calendar-card-(wash|disc)-(hover|pressed)-share$/.test(property),
+      ),
+    );
     const back = page
       ? html`<button
           type="button"
@@ -1129,7 +1195,7 @@ export class DayPanel extends Shell.PopoverShell {
               id="day-panel-title"
               style=${styleMap({ color: params.source.titleColor?.() })}
             >
-              ${
+              ${this._withSecondaryLine(
                 dayButton
                   ? html`<button
                       type="button"
@@ -1140,8 +1206,10 @@ export class DayPanel extends Shell.PopoverShell {
                     >
                       ${day}
                     </button>`
-                  : day
-              }
+                  : day,
+                params,
+                language,
+              )}
             </h2>
             <button
               type="button"
@@ -1269,7 +1337,7 @@ export class DayPanel extends Shell.PopoverShell {
       }
       /* The row whose popover is open above the panel, in its hover wash (backlog item 604). */
       .event-button[data-stacked]::before {
-        background-color: var(--calendar-card-event-wash-hover, ${EVENT_WASH_HOVER});
+        background-color: ${EVENT_WASH_HOVER};
       }
       @supports not (color: color-mix(in srgb, red, blue)) {
         .event-button[data-stacked]::before {
@@ -1298,6 +1366,36 @@ export class DayPanel extends Shell.PopoverShell {
       }
       .day-panel-close:active {
         background-image: linear-gradient(var(--press-wash), var(--press-wash));
+      }
+      /* The title's wash fades as the card's do, and in forced colors the title and Close outline
+         their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
+         backlog item 732). Close's step is a gradient, which cannot fade. */
+      .day-panel-add {
+        transition-property: background-color, box-shadow;
+        transition-duration: var(--calendar-card-motion-out, 15ms);
+        transition-timing-function: linear;
+      }
+      @media (hover: hover) {
+        .day-panel-add:hover {
+          transition-duration: var(--calendar-card-motion-in, 15ms);
+        }
+      }
+      .day-panel-add:active {
+        transition-duration: var(--calendar-card-motion-press, 15ms);
+      }
+      @media (forced-colors: active) {
+        @media (hover: hover) {
+          .day-panel-add:hover:not(:focus-visible),
+          .day-panel-close:hover:not(:focus-visible) {
+            outline: 1px dashed Highlight;
+            outline-offset: -1px;
+          }
+        }
+        .day-panel-add:active:not(:focus-visible),
+        .day-panel-close:active:not(:focus-visible) {
+          outline: 3px double Highlight;
+          outline-offset: -3px;
+        }
       }
       .day-panel-close svg {
         width: 16px;

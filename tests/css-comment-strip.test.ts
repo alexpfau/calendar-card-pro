@@ -279,7 +279,30 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(315_000);
+    expect(saved).toBeLessThan(332_000);
+    // The notes on the line naming the calendars a load still waits for, revealed by a delayed
+    // animation rather than a timer, and on List lanes' lines starting under the band's rule,
+    // move it to 332,000 (backlog item 837). The reading went to 331,368, taken with
+    // stripComments after the last comment was written.
+    // The notes on the day's wash as a layer fitted to the lines around the day, on why a header's
+    // layer is not isolated, on Grid's column box carrying it, on a scrolling date's strip keeping a
+    // translucent ground single and its ground in forced colors, and on browsers without :has(),
+    // move it to 331,000 (backlog items 842 and 854). The reading went to 330,258, taken with
+    // stripComments after the last comment was written.
+    // The paired List date and marker geometry moved the reading to 324,158 (issue 155).
+    // The notes on the now pill reaching into the card's padding rather than widening the axis, and
+    // on today's first day starting its line at the pill, move it to 324,000 (backlog item 798).
+    // The reading went to 323,125, taken with stripComments after the last comment was written.
+    // The notes on Grid's now indicator, its pill, faint line, today's line and dot and what forced
+    // colors draw of each, move it to 321,000 (backlog item 798). The reading went to 320,464,
+    // taken with stripComments after the last comment was written.
+    // The note on a filter menu's row washing in its calendar's color moves it to 318,000 (backlog
+    // item 756). The reading went to 317,103, taken with stripComments after the last comment was
+    // written.
+    // The notes on washing everything in its own color move it to 317,000 (backlog item 732): the
+    // washes' color and shares, their fade, what forced colors draw in their place, and the focus
+    // ring's token. The reading went to 315,761, taken with stripComments after the last comment
+    // was written.
     // The notes on Columns' laned band staying whole at the top of a scrolling area move it to
     // 315,000 (backlog item 729): its ground and gray, its rungs, and the week numbers, the headers
     // and a header's rule sticking where they stand. The reading went to 313,164, taken with

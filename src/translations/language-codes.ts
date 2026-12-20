@@ -14,6 +14,7 @@
  * the list with the files in `languages/` too.
  */
 export const CARD_LANGUAGES = [
+  'ar',
   'bg',
   'ca',
   'cs',
@@ -24,6 +25,7 @@ export const CARD_LANGUAGES = [
   'en-gb',
   'es',
   'et',
+  'eu',
   'fi',
   'fr',
   'he',
@@ -67,7 +69,10 @@ const SUPPORTED: ReadonlySet<string> = new Set(CARD_LANGUAGES);
  * which not every browser the card runs in has; `tests/clock-reading-bidi.test.ts` reconciles
  * it with CLDR for every language in `CARD_LANGUAGES`, so a new one cannot be left out.
  */
-export const RIGHT_TO_LEFT_LANGUAGES: ReadonlySet<CardLanguage> = new Set<CardLanguage>(['he']);
+export const RIGHT_TO_LEFT_LANGUAGES: ReadonlySet<CardLanguage> = new Set<CardLanguage>([
+  'ar',
+  'he',
+]);
 
 /**
  * Which way a card language is written.

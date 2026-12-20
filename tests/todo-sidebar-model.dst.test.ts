@@ -18,7 +18,7 @@ import { offersToday, todayBlocks } from '../src/todos/sidebar-model';
 import type { TodoItem } from '../src/todos/store';
 import { type Clock, shortDue, weekdayDay } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
-import { formatTime } from '../src/utils/format';
+import { formatTime, isolateClockReadings } from '../src/utils/format';
 
 const WORDS = { overdue: 'Overdue', timePassed: '{when} has passed' };
 
@@ -93,7 +93,7 @@ const list = (rows: RowModel[]) =>
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
-  useCardTime(formatTime);
+  useCardTime(formatTime, isolateClockReadings);
 });
 
 describe(`the sidebar's Today mode under ${ZONE}`, () => {
@@ -152,7 +152,13 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
     );
 
     it.each(moments)('says a Lists-mode row’s due in a short word, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
+      const clock: Clock = {
+        language: 'en',
+        hour24: true,
+        twoDigitHours: true,
+        now,
+        separator: ', ',
+      };
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));
         return shortDue(due, dueState(due, true, now), clock, WORDS, false);
@@ -194,7 +200,13 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
     });
 
     it.each(moments)('dates a checked row due on an earlier day, never Today, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
+      const clock: Clock = {
+        language: 'en',
+        hour24: true,
+        twoDigitHours: true,
+        now,
+        separator: ', ',
+      };
       // A row checked off is not overdue, and is held in its slot until the sidebar releases it.
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));

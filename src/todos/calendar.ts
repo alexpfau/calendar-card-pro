@@ -2,7 +2,7 @@
  * To-dos on the calendar's days (spec §4): the days a card's to-dos stand on, composed into its
  * drawn days, and the leaves every layout draws them with. A row of List, Columns, the Day List
  * and the Day Panel is the to-do surfaces' row (`row.ts`) with its two targets; a wide month day's
- * to-dos are dense lines on the tracks its events leave free, with its date-row mark; a narrow
+ * to-dos are dense lines on the tracks its events leave free or yield, with its date-row mark; a narrow
  * month day's are segments of its capsule, in their lists' colors. Events are the layout's own throughout: the
  * leaves place the rows it hands them, and never draw one.
  *
@@ -20,7 +20,7 @@ import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_CLOCK, ICON_OVERDUE } from './icons';
-import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
+import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
@@ -32,6 +32,7 @@ import {
   budgetDays,
   composeDays,
   dayKey,
+  freeTracks,
   mergeDay,
   overdueCount,
   overdueRows,
@@ -43,7 +44,15 @@ import {
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
-import { countNumber, countText, dayName, relativeDay, timePassedText, timeText } from './text';
+import {
+  countNumber,
+  countText,
+  dayName,
+  laidOut,
+  relativeDay,
+  timePassedText,
+  timeText,
+} from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
@@ -326,7 +335,7 @@ export function createCalendar(
       calendar.days,
       calendar.collapsed,
       (calendar.lanes ?? []).join(','),
-      host.hiddenLists().join(','),
+      session.screened().join(','),
       list?.calendarCardDaySlot?.timestamp ?? '',
       ready,
     ].join('|');
@@ -364,7 +373,8 @@ export function createCalendar(
   /** A session's to-dos by day, built once per model, filter and day. */
   const projectOnce = (session: Session): Projection => {
     const model = session.model();
-    const hidden = session.host.hiddenLists();
+    // The filter's lists and those `hide_when_empty` takes off (#1365): neither takes a day's room.
+    const hidden = session.screened();
     const today = dayKey(new Date());
     const memo = projected.get(model);
     const hiddenKey = hidden.join('\n');
@@ -494,9 +504,9 @@ export function createCalendar(
     if (!time) {
       if (!overdue) {
         const words = timePassedText(due, row.due, clock, session.strings().timePassed) || at;
-        return words ? session.inDirection(words) : '';
+        return words ? session.inDirection(laidOut(words)) : '';
       }
-      return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(at)}</bdi>` : ''}`;
+      return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(laidOut(at))}</bdi>` : ''}`;
     }
     const words = time.show
       ? timePassedText(due, row.due, clock, session.strings().timePassed) || at
@@ -510,7 +520,7 @@ export function createCalendar(
     // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
     // meta's text, which is its time and that time's direction marks alone.
     // prettier-ignore
-    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(words)}</span></div></div>`;
+    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(laidOut(words))}</span></div></div>`;
   };
 
   /**
@@ -693,7 +703,7 @@ export function createCalendar(
     const { session } = day;
     const { host } = session;
     if (host.inert()) return;
-    const rows = overdueRows({ model: session.model(), hidden: new Set(host.hiddenLists()) });
+    const rows = overdueRows({ model: session.model(), hidden: new Set(session.screened()) });
     if (!rows.length) return;
     const hold = { count: day.overdue };
     entryHolds.set(session, hold);
@@ -731,7 +741,7 @@ export function createCalendar(
     todo: DayTodo,
     prefix: string,
     inPanel: boolean,
-    omit?: LaneLabel,
+    label: unknown,
     time?: CalendarDay['time'],
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
@@ -740,7 +750,8 @@ export function createCalendar(
         if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
       },
       prefix,
-      label: day.session.label(todo.list, omit),
+      label,
+      calendarRow: true,
     });
 
   /**
@@ -856,7 +867,8 @@ export function createCalendar(
             end: at < count - 1 && !isEvent(at + 1),
           });
         }
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, omit, time)}${at === firstTodo ? edit : nothing}`;
+        const label = rows.showLabels ? day.session.label(item.todo.list, omit) : nothing;
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time)}${at === firstTodo ? edit : nothing}`;
         const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
@@ -933,9 +945,9 @@ export function createCalendar(
   };
 
   /** The status and list label that lead a wide month's line after its ring. */
-  const leadOf = (session: Session, todo: DayTodo) => {
+  const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
     const mark = rowMark(todo.row);
-    const label = session.label(todo.list);
+    const label = showLabels ? session.label(todo.list) : nothing;
     return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
   };
 
@@ -962,6 +974,10 @@ export function createCalendar(
   /** The tracks each of a day's to-dos holds: as many as a line at its list's scale is tall. */
   const linesOf = (cell: Pick<TodoMonthDay, 'linesAt'>) => (todo: DayTodo) =>
     cell.linesAt(todo.list.scale);
+
+  /** The first timed to-do still open at the provider, including a reversible check-off. */
+  const firstOpenTimed = (day: CalendarDay) =>
+    day.todos.find(({ row }) => row.item.state === 'open' && row.item.due.kind === 'datetime');
 
   /**
    * A to-do's own sizes at its list's scale, as an event of its linked calendar writes them where
@@ -1009,9 +1025,14 @@ export function createCalendar(
     const day = todos as CalendarDay;
     const { session } = day;
     const language = session.host.language();
+    const promoted = cell.promotedTrack === undefined ? undefined : firstOpenTimed(day);
+    // The yielded track is the only free one. Keep skipped to-dos in the overflow count.
+    const ordered = promoted
+      ? [promoted, ...day.todos.filter((todo) => todo !== promoted)]
+      : day.todos;
     const plan = planMonthDay(
       room(cell),
-      day.todos,
+      ordered,
       day.overdue,
       day.sidebarOpen,
       day.entryPlace,
@@ -1106,8 +1127,11 @@ export function createCalendar(
           <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${leadOf(
             session,
             todo,
+            cell.showLabels,
           )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
-            time ? html`<span class="month-line-time">${session.inDirection(time)}</span>` : nothing
+            time
+              ? html`<span class="month-line-time">${session.inDirection(laidOut(time))}</span>`
+              : nothing
           }
         </div>`,
       );
@@ -1242,6 +1266,19 @@ export function createCalendar(
         day.entryPlace,
         linesOf(cell),
       ).keep;
+    },
+    monthPromotes: (todos, cell, firstStart) => {
+      const day = todos as CalendarDay;
+      if (day.entryPlace && !day.sidebarOpen) return false;
+      const first = firstOpenTimed(day);
+      const due = first?.row.item.due;
+      return (
+        first !== undefined &&
+        due?.kind === 'datetime' &&
+        due.at < firstStart &&
+        linesOf(cell)(first) === 1 &&
+        freeTracks(room(cell)).length === 0
+      );
     },
     narrow: (todos, events) => {
       const day = todos as CalendarDay;

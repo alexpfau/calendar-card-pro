@@ -22,15 +22,18 @@ import { sharedAdd } from './add';
 import { type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import { TODO_SORT_ORDERS } from './config';
 import { densityOf, densityStyle } from './density';
-import type { Due } from './due';
+import { type Due, dueState } from './due';
 import {
   ICON_ALL,
+  ICON_CHECK,
   ICON_CHEVRON,
   ICON_COMPLETED,
   ICON_MENU,
   ICON_PLUS,
   ICON_SCHEDULED,
+  ICON_SORT,
   ICON_TODAY,
 } from './icons';
 import type { TodoSurfaceHandle } from './kit';
@@ -54,6 +57,7 @@ import { createRowMotion, leaving } from './motion';
 import type { AddOperation } from './ops';
 import {
   type AddSeed,
+  type ItemSeed,
   addSession,
   checkoffPress,
   checkoffText,
@@ -61,7 +65,7 @@ import {
   reasonText,
 } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
-import { createRowDrag, findRow } from './row-drag';
+import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
 import {
   completedDay,
@@ -74,6 +78,7 @@ import {
   dueText,
   fill,
   headingDate,
+  laidOut,
   monthDay,
   relativeDay,
   scheduledSection,
@@ -91,8 +96,10 @@ import {
 } from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import { type ClearProgress, FEATURE, clearCompleted } from './writes';
+import type { TodoSortOrder } from '../config/types';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { MenuParts } from '../rendering/menu';
+import type { TodoListSorts } from '../utils/todo-choice';
 
 /** The width from which the rail can show (spec §7.2). */
 export const RAIL_MIN_WIDTH = 720;
@@ -119,16 +126,28 @@ interface BoardReadings extends BoardMetrics {
   readonly width: number;
   /** The board's gap between columns. */
   readonly columnGap: number;
-  /** A row of one line, of two (its due), and of three (a status line under them). */
+  /**
+   * A row of one line, of two (its due), of three (a status line under them), and of four and
+   * five, where a card draws a to-do's notes under its title (backlog item 755).
+   */
   readonly row1: number;
   readonly row2: number;
   readonly row3: number;
+  readonly row4: number;
+  readonly row5: number;
 }
+
+/** The most lines a to-do's notes take on All's list cards (backlog item 755). */
+const BOARD_NOTE_LINES = 2;
 
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {
   /** Where the pane is. */
   destination(): Destination;
+  /** Explicit viewer sort choices, for Full Size to start with. */
+  sortChoices(): TodoListSorts;
+  /** Whether Reset would change a list page's sort order. */
+  sortDiffers(): boolean;
   /** Whether the rail can show: wide enough, and a body tall enough where measured. */
   railFits(): boolean;
   railOpen(): boolean;
@@ -196,6 +215,23 @@ export function createView(
   const { host, kit } = session;
   const { html, nothing, repeat, styleMap } = kit.lit;
   const stored = session.stored();
+  let savedSorts = stored.listSorts;
+  let pickedSorts: Partial<Record<string, TodoSortOrder>> = {};
+  const supportsSort = (list: ListModel, order: TodoSortOrder) =>
+    order !== 'custom' || (list.mask & FEATURE.move) !== 0;
+  const defaultSort = (list: ListModel): TodoSortOrder => {
+    const authored = session.todos().default_sort;
+    return supportsSort(list, authored) ? authored : 'due_date';
+  };
+  const sortOf = (list: ListModel): TodoSortOrder => {
+    const picked = !host.inert() && (pickedSorts[list.id] ?? savedSorts?.[list.id]);
+    return picked && supportsSort(list, picked) ? picked : defaultSort(list);
+  };
+  const runMode = (list: ListModel, group: string): RunMode => {
+    if (group !== `list:${list.id}`) return 'undated';
+    const order = sortOf(list);
+    return order === 'custom' ? 'all' : order === 'alphabetical' ? 'none' : 'undated';
+  };
   const known = (value: unknown): value is Destination =>
     value === 'today' ||
     value === 'scheduled' ||
@@ -211,7 +247,8 @@ export function createView(
   /** The frame that draws once the body's height moved the choice of panes. */
   let redrawFrame: number | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
-  let popoverOpen = false;
+  let popoverOpen: { readonly rowKey?: string } | undefined;
+  let detailsAfterEdit: { readonly row: RowModel; readonly seed: ItemSeed } | undefined;
   /** What the All board last measured: kept across bodies, so a return draws its plan at once. */
   let boardReadings: BoardReadings | undefined;
   /** The board's plan as last drawn, held while the viewer works in the pane (backlog item 545). */
@@ -271,6 +308,17 @@ export function createView(
   let paneMotion: Animation | undefined;
   let changes = 0;
   const kept = new Map<string, KeptRow>();
+  /**
+   * The lists the pane draws (#1365): those the filter shows, less those `hide_when_empty` takes
+   * off, but for a list holding a row kept in place, which stays until the row folds, so checking
+   * off its last to-do never takes the row away under the press.
+   *
+   * @returns The model on display
+   */
+  const display = (): Model =>
+    session.displayed(
+      kept.size ? new Set([...kept.keys()].map((key) => key.split('\n')[1])) : undefined,
+    );
   const unfolded = new Set<string>();
   const pages = new Map<string, number>();
   /**
@@ -290,6 +338,11 @@ export function createView(
   const addRows = createAddRows({
     session,
     openAdd: (seed, anchor, added) => openAdd(seed, anchor, added),
+    openDetails: (row, seed) => {
+      detailsAfterEdit = { row, seed };
+    },
+    swapping: () => motion.skip(),
+    checkOff: (key) => checkOffLater(key),
     changes: () => changes,
   });
 
@@ -360,7 +413,7 @@ export function createView(
     direction?: PaneDirection,
   ) => {
     if (host.inert()) return;
-    const model = session.shown();
+    const model = display();
     railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
@@ -370,6 +423,8 @@ export function createView(
       overdueFolded = undefined;
       boardPlan = undefined;
       restoreScroll = true;
+      // Leaving a destination saves the row open in it, as leaving the row does.
+      addRows.commitEdit();
       rowDrag.clearNotice();
       rowDrag.putBack(false);
       // A new pane is drawn where the viewer looked, not shifted under a press (R3-02).
@@ -416,7 +471,7 @@ export function createView(
   /** `◧` in this body: the card's left column, the calendar's sidebar with it (spec §7.2). */
   const toggleRail = () => {
     if (host.inert()) return;
-    releaseSettled(session.shown());
+    releaseSettled(display());
     motion.skip();
     host.toggleLeft();
   };
@@ -483,33 +538,98 @@ export function createView(
   };
 
   /**
+   * Checks off a to-do whose ring was pressed on its open row while its edit was sent, once the edit
+   * is confirmed (backlog item 755): from the lists as they are now, wherever its row is drawn, and
+   * kept in its place as a press keeps it. Not where it was checked off meanwhile.
+   *
+   * @param key - The row's key
+   */
+  const checkOffLater = (key: string) => {
+    const row = findRow(session.model(), key);
+    if (disposed || host.inert() || !row?.item.uid || row.done || inFlight(row)) return;
+    const box =
+      root()?.querySelector<HTMLInputElement>(`[data-key="${CSS.escape(key)}"] input.todo-ring`) ??
+      undefined;
+    const result = session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
+    if (result === 'held' && !kept.has(row.key)) kept.set(row.key, { side: 'open', due: row.due });
+    touch();
+    host.requestUpdate();
+  };
+
+  /**
    * Opens a row's details popover beside its details button.
    *
    * @param row - The row
    * @param anchor - Its details button
    * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
+   * @param seed - What a row open for editing changed, which the details open on, unsaved
    */
-  const openItem = (row: RowModel, anchor: Element, moveTo?: string) => {
-    if (host.inert()) return;
-    popoverOpen = true;
+  const openItem = (row: RowModel, anchor?: Element, moveTo?: string, seed?: ItemSeed) => {
+    if (disposed || host.inert()) return;
     host.openPopover(
-      ended(itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo)),
+      ended(
+        itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo, seed),
+        row.key,
+      ),
       anchor,
     );
+    host.requestUpdate();
   };
+
+  /**
+   * A row as it is drawn while an edit sent from it is out: with what it was edited to (backlog
+   * item 755), so it never flashes back to what it was before Home Assistant confirms it.
+   *
+   * @param model - The model
+   * @param row - The row
+   * @param side - Whether it is drawn among open or completed rows
+   * @returns The row as drawn
+   */
+  const shownRow = (model: Model, row: RowModel, side: 'open' | 'done'): RowModel => {
+    const list = model.lists.find((each) => each.id === row.listId);
+    const shown =
+      list && editsInPlace(list, row, side) ? addRows.editStatus(row.key)?.shown : undefined;
+    return shown
+      ? { ...row, item: { ...row.item, ...shown }, due: dueState(shown.due, !row.done, model.now) }
+      : row;
+  };
+
+  /**
+   * Whether a row opens in place for editing (backlog item 755): an open to-do of a list that takes
+   * changes, the lock allowing them, with an identity to write to. Completed rows, read-only lists
+   * and a to-do on its way elsewhere open their details, as everywhere else.
+   *
+   * @param list - Its list
+   * @param row - The row
+   * @param side - Whether it is drawn among open or completed rows
+   * @returns Whether it does
+   */
+  const editsInPlace = (list: ListModel, row: RowModel, side: 'open' | 'done') =>
+    side === 'open' &&
+    !row.done &&
+    !row.moving &&
+    list.can.edit &&
+    row.checkable &&
+    !!row.item.uid &&
+    row.item.identity;
 
   /**
    * A popover session that tells the pane when it ends, so the fold timer waits no longer.
    *
    * @param inner - The session
+   * @param rowKey - The row whose info stays visible, for item details only
    * @returns The same session
    */
-  const ended = (inner: TodoPopoverSession): TodoPopoverSession =>
-    whenEnded(inner, () => {
-      popoverOpen = false;
+  const ended = (inner: TodoPopoverSession, rowKey?: string): TodoPopoverSession => {
+    const current = { rowKey };
+    popoverOpen = current;
+    return whenEnded(inner, () => {
+      if (popoverOpen !== current) return;
+      popoverOpen = undefined;
       touch();
       host.requestUpdate();
     });
+  };
 
   /**
    * Opens the add form, seeded.
@@ -520,7 +640,6 @@ export function createView(
    */
   const openAdd = (seed: AddSeed, anchor?: Element, added?: (add: AddOperation) => void) => {
     if (host.inert()) return;
-    popoverOpen = true;
     host.openPopover(ended(addSession(session, seed, added)), anchor);
   };
 
@@ -534,7 +653,7 @@ export function createView(
    */
   const addHere = (anchor?: Element) => {
     const model = session.shown();
-    const list = defaultList(model, destination);
+    const list = defaultList(model, destination, session.veiled());
     if (!list) return;
     const now = new Date();
     const day = (offset: number) => ({
@@ -566,7 +685,6 @@ export function createView(
         )
       : undefined;
     if (shared) {
-      popoverOpen = true;
       host.openShared(shared, start, anchor);
       return;
     }
@@ -669,6 +787,7 @@ export function createView(
       pointerDown ||
       popoverOpen ||
       rowDrag.busy() ||
+      addRows.editing() ||
       kept.size > 0 ||
       (modality.keyboard && !!active && !!pane?.contains(active)) ||
       Date.now() < quietUntil
@@ -683,7 +802,7 @@ export function createView(
       idle = setTimeout(fold, FOLD_IDLE_MS);
       return;
     }
-    const model = session.shown();
+    const model = display();
     const active = deepActive();
     const surface = root();
     const busyGroup =
@@ -723,6 +842,7 @@ export function createView(
     scroller: '.todo-pane-body',
     // The rail's lists, and the board's cards.
     targets: '.todo-rail-row[data-at^="list:"], .todo-board-card[data-group^="board:"]',
+    runMode,
     openDetails: (row, anchor, moveTo) => openItem(row, anchor, moveTo),
     moved: () => touch(),
   });
@@ -759,35 +879,58 @@ export function createView(
     meta: TemplateResult | string,
     side: 'open' | 'done',
     moves = false,
-  ): TemplateResult =>
-    rowTemplate(
-      session,
-      model.lists.find((each) => each.id === row.listId)!,
-      row,
-      meta,
-      {
+  ): TemplateResult => {
+    const list = model.lists.find((each) => each.id === row.listId)!;
+    // A to-do's notes under its title (backlog item 720), wherever a destination draws it; on
+    // All's list cards, which plan their rows' heights by their lines, in a line or two (backlog
+    // item 755).
+    const notes = session.todos().show_notes;
+    const inPlace = editsInPlace(list, row, side);
+    if (inPlace) {
+      const open = addRows.edit(list, row, {
         press: (ev) => press(ev, row, side),
-        open: (anchor, ev) => {
-          if (!motion.moving(anchor, ev)) openItem(row, anchor);
-        },
-        prefix: 'todo',
-        info: true,
-        keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-        // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
-        // its label beside its name under the title; a list's own page, a card on the board and
-        // Completed's groups by list are one list's.
-        label:
-          destination === 'today' ||
-          destination === 'scheduled' ||
-          (destination === 'completed' && completedByDate)
-            ? session.label(model.lists.find((each) => each.id === row.listId)!)
-            : undefined,
-        labelInMeta: true,
-        // A to-do's notes under its title (backlog item 720), wherever a destination draws it but
-        // on the board, whose cards plan their rows' heights by their lines.
-        notes: destination !== 'all' && session.todos().show_notes,
+        notes,
+        meta,
+      });
+      if (open) return open;
+    }
+    const status = inPlace ? addRows.editStatus(row.key) : undefined;
+    return rowTemplate(session, list, shownRow(model, row, side), meta, {
+      press: (ev) => press(ev, row, side),
+      open: (anchor, ev) => {
+        if (motion.moving(anchor, ev)) return;
+        // A press on a to-do's body edits it in place, the caret where it was pressed; a key
+        // on the body does too, at the title's end. Its (i) opens its details.
+        if (inPlace) {
+          if (!session.consumer.ops?.busy(row.listId, row.item.uid!)) {
+            addRows.openEdit(list, row, ev, notes);
+          }
+          return;
+        }
+        openItem(row, anchor);
       },
-    );
+      details: (anchor, ev) => {
+        if (!motion.moving(anchor, ev)) openItem(row, anchor);
+      },
+      prefix: 'todo',
+      info: true,
+      infoOpen: popoverOpen?.rowKey === row.key,
+      keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
+      // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
+      // its label beside its name under the title; a list's own page, a card on the board and
+      // Completed's groups by list are one list's.
+      label:
+        destination === 'today' ||
+        destination === 'scheduled' ||
+        (destination === 'completed' && completedByDate)
+          ? session.label(list)
+          : undefined,
+      labelInMeta: true,
+      notes,
+      noteLines: destination === 'all' ? BOARD_NOTE_LINES : undefined,
+      edit: status?.text ? status : undefined,
+    });
+  };
 
   /**
    * Rows of one group, paged by {@link PAGE_ROWS}, keyed by item, each remembered where it was drawn
@@ -825,13 +968,16 @@ export function createView(
       positions.set(row.key, place);
     });
     const rest = rows.length - drawn.length;
-    // A list's own page and its board card reorder their undated rows, two or more of them.
+    // The list page's order decides its reorder run; the board keeps its undated run.
     const owner = model.lists.find(
       (list) => group === `list:${list.id}` || group === `board:${list.id}`,
     );
+    const moreOwner =
+      owner ??
+      model.lists.find((list) => group === `fold:${list.id}` || group === `completed:${list.id}`);
     const run =
       owner && side === 'open'
-        ? drawn.filter((row) => row.item.uid && row.item.due.kind === 'none').length
+        ? drawn.filter((row) => inRun(row, owner.id, runMode(owner, group))).length
         : 0;
     return html`<div class="todo-rows" data-group=${group}>
       ${repeat(
@@ -842,9 +988,9 @@ export function createView(
           renderRow(
             model,
             row,
-            meta(row),
+            meta(shownRow(model, row, side)),
             side,
-            run > 1 && !!owner && rowDrag.reorderable(owner, row),
+            run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
       )}
       ${
@@ -852,6 +998,7 @@ export function createView(
           ? html`<button
               type="button"
               class="todo-more"
+              style=${moreOwner ? `--calendar-card-todo-ring:${moreOwner.color}` : nothing}
               @click=${(ev: Event) => {
                 // Its last page: the line goes, and focus on it moves to the first row it brought.
                 if (rest <= PAGE_ROWS && deepActive() === ev.currentTarget) {
@@ -873,7 +1020,7 @@ export function createView(
     row.item.due.kind === 'none'
       ? ''
       : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
-          >${dueText(row.item.due, row.due, session.clock(), strings())}</bdi
+          >${laidOut(dueText(row.item.due, row.due, session.clock(), strings()))}</bdi
         >`;
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
@@ -910,8 +1057,17 @@ export function createView(
    */
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
-    if (!offersDates(model)) return html`<p class="todo-empty">${s.noDueDates}</p>`;
-    if (!settled(model)) return spinner();
+    const failures = model.lists.filter((list) => list.status === 'failed');
+    const notices = failures.map(
+      (list) =>
+        html`<p class="todo-empty todo-load-error" role="status">
+          ${session.t().loadFailed} ${list.name}
+        </p>`,
+    );
+    if (!offersDates(model)) {
+      return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.noDueDates}</p>`;
+    }
+    if (!settled(model)) return failures.length ? html`${notices}${spinner()}` : spinner();
     const now = model.now;
     const sections = todaySections(model, kept);
     const clock = session.clock();
@@ -955,7 +1111,7 @@ export function createView(
       !anyTimeAdd &&
       periods.every((period) => !period.rows.length && !period.add)
     ) {
-      return html`<p class="todo-empty">${s.nothingToday}</p>`;
+      return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.nothingToday}</p>`;
     }
     // Under Overdue's heading a row says its day alone; in a period, an earlier time says Overdue.
     const overdueMeta = (row: RowModel) => overdueDayMeta(model, row);
@@ -966,7 +1122,7 @@ export function createView(
         row.due.timePassed || row.due.overdue
           ? dueMeta(row)
           : row.item.due.kind === 'datetime'
-            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            ? html`<bdi>${laidOut(timeText(row.item.due.at, clock))}</bdi>`
             : '',
       );
     const section = (
@@ -1077,6 +1233,7 @@ export function createView(
     // Keyed by section, so a section coming or going leaves the others, their rows and the list
     // pictures those draw, where they are (backlog items 459, 547).
     return html`<div class="todo-today">
+      ${notices}
       <div class="todo-today-columns">
         ${repeat(
           columns,
@@ -1194,7 +1351,7 @@ export function createView(
         row.due.timePassed || row.due.overdue
           ? dueMeta(row)
           : row.item.due.kind === 'datetime'
-            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            ? html`<bdi>${laidOut(timeText(row.item.due.at, clock))}</bdi>`
             : '',
       );
     // Keyed by section, and each section's days by day, so one coming or going leaves the others,
@@ -1295,6 +1452,7 @@ export function createView(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${`--calendar-card-todo-ring:${list.color}`}
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
               @click=${(ev: Event) =>
                 openAdd(
@@ -1310,17 +1468,29 @@ export function createView(
   };
 
   /**
-   * A row's height on the board, as its probe measured it: one line, two with its due, three with
-   * a status line under them.
+   * A row's height on the board, as its probe measured it: one line, a line more for each of its
+   * due, a status line and its notes' lines drawn (backlog item 755). A row open for editing grows
+   * past it, which the plan, held while the row is open, does not count.
    *
    * @param row - The row
    * @param measured - What the board measured
    * @returns Its height
    */
   const boardRowHeight = (row: RowModel, measured: BoardReadings) => {
+    const notes = session.todos().show_notes
+      ? Math.min(
+          BOARD_NOTE_LINES,
+          (row.item.description ?? '').split('\n').filter((line) => line.trim()).length,
+        )
+      : 0;
     const lines =
-      1 + (row.item.due.kind === 'none' ? 0 : 1) + (checkoffText(row.intent, strings()) ? 1 : 0);
-    return lines === 1 ? measured.row1 : lines === 2 ? measured.row2 : measured.row3;
+      1 +
+      (row.item.due.kind === 'none' ? 0 : 1) +
+      (checkoffText(row.intent, strings()) || addRows.editStatus(row.key)?.text ? 1 : 0) +
+      notes;
+    return [measured.row1, measured.row2, measured.row3, measured.row4, measured.row5][
+      Math.min(lines, 5) - 1
+    ];
   };
 
   /**
@@ -1333,9 +1503,10 @@ export function createView(
    * @returns The columns, undefined for the stylesheet's, and each tile's rows
    */
   const planAll = (model: Model, orders: ReadonlyArray<readonly RowModel[]>) => {
+    const floor = session.todos().all_min_rows;
     const measured = boardReadings;
     if (!measured) {
-      return { columns: undefined, counts: orders.map((rows) => boardFloor(rows.length)) };
+      return { columns: undefined, counts: orders.map((rows) => boardFloor(rows.length, floor)) };
     }
     const lists = model.lists.map((list) => list.id).join('\n');
     const held = boardPlan;
@@ -1349,7 +1520,7 @@ export function createView(
       return {
         columns: held.columns,
         counts: model.lists.map((list, at) =>
-          Math.max(held.counts.get(list.id) ?? 0, boardFloor(orders[at].length)),
+          Math.max(held.counts.get(list.id) ?? 0, boardFloor(orders[at].length, floor)),
         ),
       };
     }
@@ -1364,6 +1535,7 @@ export function createView(
       fixed ? measured.room : null,
       measured,
       PAGE_ROWS,
+      floor,
     );
     boardPlan = {
       lists,
@@ -1396,7 +1568,7 @@ export function createView(
       </div>
       <div class="todo-board-probe">
         <div class="todo-rows">
-          ${[1, 2, 3].map(
+          ${[1, 2, 3, 4, 5].map(
             (lines) =>
               html`<div class="todo-row" data-measure=${`board-row${lines}`}>
                 <label class="todo-check"
@@ -1405,7 +1577,7 @@ export function createView(
                 <button type="button" class="todo-body" tabindex="-1">
                   <span class="todo-text"
                     ><span class="todo-title">M</span
-                    >${lines > 1 ? html`<span class="todo-meta">M</span>` : nothing}${lines > 2 ? html`<span class="todo-line-status">M</span>` : nothing}</span
+                    >${lines > 4 ? html`<span class="todo-notes todo-note-lines"><span class="todo-note-line">M</span><span class="todo-note-line">M</span></span>` : lines > 3 ? html`<span class="todo-notes todo-note-lines"><span class="todo-note-line">M</span></span>` : nothing}${lines > 1 ? html`<span class="todo-meta">M</span>` : nothing}${lines > 2 ? html`<span class="todo-line-status">M</span>` : nothing}</span
                   >
                 </button>
               </div>`,
@@ -1449,6 +1621,7 @@ export function createView(
                         ? html`<button
                             type="button"
                             class="todo-more todo-link"
+                            style=${`--calendar-card-todo-ring:${list.color}`}
                             @click=${() => handoff(`list:${list.id}`)}
                           >
                             ${session.inDirection(fill(session.t().moreEvents, { count: more }))}
@@ -1571,14 +1744,22 @@ export function createView(
     </button>`;
   };
 
+  /** A completion's date and time, joined by the card's separator. */
+  const completedWhen = (at: number) => {
+    const clock = session.clock();
+    return `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${timeText(at, clock)}`;
+  };
+
   /** A completed row's line: when it was completed, where the provider says (spec §7.6). */
   const completedMeta = (row: RowModel) =>
     row.item.completedAt === undefined
       ? ''
       : html`<bdi
-          >${session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
-            datetime: `${monthDay({ kind: 'datetime', at: row.item.completedAt }, host.language())}, ${timeText(row.item.completedAt, session.clock())}`,
-          })}</bdi
+          >${laidOut(
+            session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
+              datetime: completedWhen(row.item.completedAt),
+            }),
+          )}</bdi
         >`;
 
   /**
@@ -1638,7 +1819,7 @@ export function createView(
         model,
         row,
         html`<bdi
-          >${ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}, ${when}` : when}</bdi
+          >${laidOut(ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${when}` : when)}</bdi
         >`,
       );
     };
@@ -1792,7 +1973,10 @@ export function createView(
   const renderList = (model: Model, list: ListModel): TemplateResult => {
     const s = strings();
     const state = listState(list);
-    const open = rowDrag.drawnOrder(list, openRows(list, kept));
+    const order = sortOf(list);
+    const sorted = openRows(list, kept, order, host.language());
+    const open =
+      order === 'alphabetical' ? sorted : rowDrag.drawnOrder(list, sorted, order === 'custom');
     const done = completedRows(list, kept);
     const unfoldedNow = unfolded.has(list.id);
     // A confirmation with nothing it can remove asks no longer.
@@ -1835,6 +2019,74 @@ export function createView(
           ? html`<section class="todo-group todo-clear-reports">${renderClear(list, [])}</section>`
           : nothing
     }`;
+  };
+
+  /** The list heading's independent sort dialog, with the active order named on its button. */
+  const renderSort = (list: ListModel): TemplateResult => {
+    const s = strings();
+    const labels: Record<TodoSortOrder, string> = {
+      due_date: s.sortDue,
+      custom: s.sortCustom,
+      alphabetical: s.sortAlphabetical,
+    };
+    const current = sortOf(list);
+    return html`<button
+        type="button"
+        class="todo-sort toolbar-month-button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-label=${fill(s.sortCurrent, { order: labels[current] })}
+        title=${fill(s.sortCurrent, { order: labels[current] })}
+        @click=${(ev: MouseEvent) => {
+          ev.stopPropagation();
+          const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
+          if (dialog instanceof HTMLDialogElement) {
+            kit.menu.press(ev, dialog, host.inert() || rowDrag.busy(), MENU_PARTS);
+          }
+        }}
+      >
+        ${svg(ICON_SORT)}
+        ${(host.width() ?? 0) >= RAIL_MIN_WIDTH ? html`<span>${s.sortBy}</span>` : nothing}
+      </button>
+      <dialog
+        class="layout-menu todo-sort-menu"
+        tabindex="-1"
+        aria-label=${s.sortBy}
+        @pointerdown=${(ev: Event) => ev.stopPropagation()}
+        @click=${kit.menu.closeOnPressOutside}
+        @keydown=${(ev: KeyboardEvent) => {
+          if (ev.key === 'Escape') ev.stopPropagation();
+        }}
+      >
+        ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
+          (order) =>
+            html`<button
+              type="button"
+              class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
+              aria-pressed=${order === current ? 'true' : 'false'}
+              ?autofocus=${order === current}
+              @click=${(ev: MouseEvent) => {
+                const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+                if (!dialog || host.inert() || rowDrag.busy()) return;
+                const live = display().lists.find((each) => each.id === list.id);
+                if (!live || !supportsSort(live, order)) return;
+                kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
+                if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
+                  dialog.previousElementSibling.focus({ preventScroll: true });
+                }
+                pickedSorts[list.id] = order;
+                host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
+                session.announce(fill(s.sortChanged, { order: labels[order] }));
+                host.requestUpdate();
+              }}
+            >
+              <span class="layout-menu-label">${labels[order]}</span>
+              ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
+            </button>`,
+        )}
+        <span class="layout-menu-surface" aria-hidden="true"></span>
+        <span class="layout-menu-page" aria-hidden="true"></span>
+      </dialog>`;
   };
 
   /** The rail's tiles and My Lists, or the title menu's same choices. */
@@ -1944,13 +2196,14 @@ export function createView(
             type="button"
             class=${selected ? 'todo-tile selected' : 'todo-tile'}
             data-at=${tile.at}
+            style="--todo-disc:${tile.disc}"
             tabindex=${inMenu || tile.at === stop ? '0' : '-1'}
             aria-current=${selected ? 'true' : nothing}
             aria-label=${selectedName(tile.name, tile.count, tile.overdue)}
             ?autofocus=${inMenu && selected}
             @click=${pick(tile.at)}
           >
-            <span class="todo-tile-disc" style="--todo-disc:${tile.disc}"
+            <span class="todo-tile-disc"
               >${svg(tile.icon)}${
                 // "Has overdue" is a dot on the icon, as ◧ carries it, so "⊙ N" always counts
                 // overdue to-dos where it shows (backlog item 559).
@@ -1969,14 +2222,17 @@ export function createView(
         const ring = `--calendar-card-todo-ring:${list.color}`;
         // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
         // its overdue badge and its count (backlog items 559, 573).
-        const overdue = list.available ? list.overdueCount : 0;
-        const label = [
-          list.name,
-          list.available ? String(list.openCount) : s.unavailable,
-          overdue ? countText(s.overdueCount, language, overdue) : '',
-        ]
-          .filter(Boolean)
-          .join(', ');
+        const failed = list.status === 'failed';
+        const overdue = list.available && !failed ? list.overdueCount : 0;
+        const label = failed
+          ? `${session.t().loadFailed} ${list.name}`
+          : [
+              list.name,
+              list.available ? String(list.openCount) : s.unavailable,
+              overdue ? countText(s.overdueCount, language, overdue) : '',
+            ]
+              .filter(Boolean)
+              .join(', ');
         return html`<button
           type="button"
           class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
@@ -1990,12 +2246,16 @@ export function createView(
         >
           ${session.mark(list)}
           <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
-          <span class="todo-counts" aria-hidden="true"
-            >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
-              class="todo-count"
-              >${list.available ? list.openCount : s.unavailable}</span
-            ></span
-          >
+          ${
+            failed
+              ? nothing
+              : html`<span class="todo-counts" aria-hidden="true"
+                  >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                    class="todo-count"
+                    >${list.available ? list.openCount : s.unavailable}</span
+                  ></span
+                >`
+          }
         </button>`;
       })}`;
   };
@@ -2093,11 +2353,13 @@ export function createView(
       probe('board-row1'),
       probe('board-row2'),
       probe('board-row3'),
+      probe('board-row4'),
+      probe('board-row5'),
       probe('board-more'),
       probe('board-state'),
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [room, width, head, row1, row2, row3, more, state] = values as number[];
+    const [room, width, head, row1, row2, row3, row4, row5, more, state] = values as number[];
     const board = surface.querySelector('.todo-board');
     const style = board ? getComputedStyle(board) : undefined;
     const px = (value: string | undefined) => {
@@ -2111,6 +2373,8 @@ export function createView(
       row1,
       row2,
       row3,
+      row4,
+      row5,
       more,
       state,
       gap: px(style?.rowGap),
@@ -2178,6 +2442,13 @@ export function createView(
 
   return {
     destination: () => destination,
+    sortChoices: () => ({ ...savedSorts, ...pickedSorts }),
+    sortDiffers: () => display().lists.some((list) => sortOf(list) !== defaultSort(list)),
+    resetSorts() {
+      savedSorts = undefined;
+      pickedSorts = {};
+      rowDrag.putBack(false);
+    },
     railFits,
     railOpen: () => host.leftOpen(),
     toggleRail,
@@ -2198,7 +2469,7 @@ export function createView(
     },
     canAdd: () => session.shown().lists.some((list) => list.can.add),
 
-    render(heading?: TemplateResult): TemplateResult {
+    render(heading?: TemplateResult, separator?: TemplateResult): TemplateResult {
       visibleClears.clear();
       // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
       // in this draw: a list empties or leaves the page, or the to-dos stop having times.
@@ -2223,7 +2494,7 @@ export function createView(
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
       // The lists the filter shows, as the calendar draws them (backlog item 670).
-      const model = rowDrag.project(session.shown());
+      const model = rowDrag.project(display());
       rowDrag.beforeRender();
       // A list gone from the card, or a Today or Scheduled it no longer offers, draws All; what
       // the device remembers stays until a viewer chooses (spec §7.8).
@@ -2236,9 +2507,12 @@ export function createView(
         destination = 'all';
       }
       const two = railFits() && host.leftOpen();
+      // Completed keeps a list `hide_when_empty` takes off: it holds no open to-do, and its checked
+      // ones are still the viewer's to find or remove there.
+      const completedModel = destination === 'completed' ? rowDrag.project(session.shown()) : model;
       const list = model.lists.find((each) => `list:${each.id}` === destination);
-      const name = destinationName(model, destination);
-      const count = paneCount(model, destination);
+      const name = destinationName(completedModel, destination);
+      const count = paneCount(completedModel, destination);
       const tag = list ? listTag(list) : '';
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
@@ -2251,25 +2525,28 @@ export function createView(
       // A confirmation whose list the filter hides asks no longer, every list hidden included.
       if (
         confirming &&
-        !model.lists.some((each) => each.id === confirming!.listId && each.can.delete)
+        !completedModel.lists.some((each) => each.id === confirming!.listId && each.can.delete)
       ) {
         confirming = undefined;
       }
       // Every list hidden by the filter: a line saying so and Show Lists, as the sidebar draws
-      // (spec §6.8), never a blank pane (backlog item 670).
-      const content = !model.lists.length
-        ? html`<div class="todo-sb-hidden">
-            <p>${s.listsHidden}</p>
-            <button type="button" class="todo-button" @click=${() => host.showLists()}>
-              ${s.showLists}
-            </button>
-          </div>`
+      // (spec §6.8), never a blank pane (backlog item 670). Every list hidden for being empty
+      // (#1365): All done, with nothing to bring back.
+      const content = !completedModel.lists.length
+        ? session.allVeiled(completedModel.lists.length)
+          ? html`<div class="todo-sb-hidden"><p>${s.allDone}</p></div>`
+          : html`<div class="todo-sb-hidden">
+              <p>${s.listsHidden}</p>
+              <button type="button" class="todo-button" @click=${() => host.showLists()}>
+                ${s.showLists}
+              </button>
+            </div>`
         : destination === 'today'
           ? renderToday(model)
           : destination === 'scheduled'
             ? renderScheduled(model)
             : destination === 'completed'
-              ? renderCompleted(model)
+              ? renderCompleted(completedModel)
               : list
                 ? renderList(model, list)
                 : renderAll(model);
@@ -2345,6 +2622,7 @@ export function createView(
               </nav>`
             : nothing
         }
+        ${two ? (separator ?? nothing) : nothing}
         <section class="todo-pane" aria-labelledby="todo-pane-title">
           ${heading ?? nothing}
           <div class="todo-pane-title" ?inert=${host.inert()}>
@@ -2359,13 +2637,14 @@ export function createView(
                   : html`<button
                       type="button"
                       class="todo-title-menu toolbar-month-button"
+                      style=${list ? `--calendar-card-todo-ring:${list.color}` : nothing}
                       aria-haspopup="dialog"
                       aria-expanded="false"
                       aria-label=${session.inDirection(`${name}${count !== undefined ? `, ${count}` : ''}`)}
                       @click=${(ev: MouseEvent) => {
                         const dialog = (ev.currentTarget as HTMLElement)
                           .closest('.todo-pane-title')
-                          ?.querySelector('dialog');
+                          ?.querySelector<HTMLDialogElement>('.todo-menu');
                         if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
                       }}
                     >
@@ -2391,6 +2670,7 @@ export function createView(
                     <span class="layout-menu-page" aria-hidden="true"></span>
                   </dialog>`
             }
+            ${list ? renderSort(list) : nothing}
           </div>
           ${old ? html`<p class="todo-notice" ?inert=${host.inert()}>${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
           ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
@@ -2407,9 +2687,27 @@ export function createView(
 
     updated(): void {
       cancelRedraw();
+      const surface = root();
+      const details = detailsAfterEdit;
+      detailsAfterEdit = undefined;
+      if (surface && details) {
+        // Measure the closed row before addRows.updated gives it the editor's height to glide from.
+        const rows = surface.querySelectorAll(
+          `.todo-row[data-key="${CSS.escape(details.row.key)}"]`,
+        );
+        const row = [...rows].find((candidate) => !leaving(candidate));
+        const info = row?.querySelector('.todo-info');
+        openItem(
+          details.row,
+          info && getComputedStyle(info).display !== 'none'
+            ? info
+            : (row?.querySelector('.todo-body') ?? undefined),
+          undefined,
+          details.seed,
+        );
+      }
       rowDrag.updated();
       addRows.updated();
-      const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
       if (paneArrival) {
@@ -2430,7 +2728,7 @@ export function createView(
         observer?.disconnect();
         observer = undefined;
         observed = undefined;
-        if (kept.size) releaseSettled(session.shown());
+        if (kept.size) releaseSettled(display());
         if (confirming || clears.size) leaveClear();
         boardPlan = undefined;
         observeBoard(null);
@@ -2560,11 +2858,11 @@ export function createView(
       if (anchor !== undefined) {
         if (anchor !== 'coming' || destination !== 'scheduled') {
           anchor = undefined;
-        } else if (!settled(session.shown())) {
+        } else if (!settled(display())) {
           waiting = true;
         } else {
           anchor = undefined;
-          anchored = firstFutureHeading(surface, session.shown().now);
+          anchored = firstFutureHeading(surface, display().now);
           const body = surface.querySelector<HTMLElement>('.todo-pane-body');
           if (anchored && body) {
             const top =

@@ -178,6 +178,12 @@ async function settleFor(card: CardUnderTest, ms: number): Promise<void> {
 const drawn = (card: CardUnderTest): string[] =>
   [...card.shadowRoot!.querySelectorAll('.event-title')].map((el) => el.textContent!.trim());
 
+/**
+ * The one row a day drawn empty holds. Where a calendar answered beside one that failed, the days
+ * are drawn, empty ones included, beside the notice (backlog item 837).
+ */
+const EMPTY_DAY = ['✓ No events'];
+
 const failureNotice = (card: CardUnderTest): string =>
   card.shadowRoot!.querySelector('.fetch-error')?.textContent?.trim() ?? '';
 
@@ -196,6 +202,60 @@ afterEach(async () => {
   await vi.advanceTimersByTimeAsync(2 * Live.DISCONNECT_LINGER);
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('the card configuration version', () => {
+  it('draws only an update notice and starts no Home Assistant requests for version 7', async () => {
+    const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
+    const card = attach(ha.hass, {
+      config_version: 7,
+      title: 'Calendar title',
+      todo_lists: ['todo.chores'],
+      weather: { entity: 'weather.home' },
+    });
+    await settleFor(card, 100);
+
+    const body = card.shadowRoot!.querySelector('ha-card')!;
+    expect(body.textContent!.trim()).toBe(
+      'This card was saved with a newer version of Calendar Card Pro. Update Calendar Card Pro to view it.',
+    );
+    expect(body.querySelectorAll('.error')).toHaveLength(1);
+    expect(ha.callApi).not.toHaveBeenCalled();
+    expect(ha.connection.subscribeMessage).not.toHaveBeenCalled();
+    expect(ha.connection.subscribeEvents).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 1, 6, '7', 7.5])('still loads events for marker %s', async (version) => {
+    const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
+    const card = attach(ha.hass, version === undefined ? {} : { config_version: version });
+    await settleFor(card, 100);
+
+    expect(card.shadowRoot!.querySelector('.error')).toBeNull();
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(ha.calendarSubscribes()).toBe(2);
+  });
+
+  it('releases the old calendar and can recover to a supported configuration', async () => {
+    const ha = homeAssistant({ 'calendar.anna': [at(DAY, 14, 'Anna swim')] });
+    const config = { entities: ['calendar.anna'], days_to_show: 1 };
+    const card = attach(ha.hass, { ...config, config_version: 6 });
+    await settleFor(card, 100);
+    expect(drawn(card)).toEqual(['Anna swim']);
+
+    card.setConfig({ ...config, config_version: 7 });
+    await settleFor(card, 2 * Live.DISCONNECT_LINGER);
+    expect(card.shadowRoot!.querySelector('.error')!.textContent).toContain(
+      'Update Calendar Card Pro',
+    );
+    expect(ha.open()).toHaveLength(0);
+    expect(ha.calendarSubscribes()).toBe(1);
+
+    card.setConfig({ ...config, config_version: 6 });
+    await settleFor(card, 100);
+    expect(card.shadowRoot!.querySelector('.error')).toBeNull();
+    expect(drawn(card)).toEqual(['Anna swim']);
+    expect(ha.open()).toHaveLength(1);
+  });
 });
 
 describe('an entity listed that is no calendar', () => {
@@ -976,7 +1036,7 @@ describe('a calendar that empties while another fails', () => {
     ha.events['calendar.ben'] = [];
     await settleFor(card, 30 * 60_000);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -991,7 +1051,7 @@ describe('a calendar that empties while another fails', () => {
     ha.change('calendar.ben', []);
     await settleFor(card, 1000);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(load.mock.calls.filter(([mode]) => mode === 'live')).toHaveLength(1);
   });
@@ -1064,7 +1124,7 @@ describe('a calendar that empties while another fails', () => {
 
     // The bound is read by a load, and Anna is asked for every 30 minutes by now.
     await settleFor(card, 90 * 60_000);
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -1213,7 +1273,7 @@ describe('a calendar that fails while another answers with events', () => {
     void card.refreshEvents();
     await settleFor(card, 100);
 
-    expect(drawn(card)).toEqual([]);
+    expect(drawn(card)).toEqual(EMPTY_DAY);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 

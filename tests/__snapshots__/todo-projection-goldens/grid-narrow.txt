@@ -4,7 +4,7 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="grid-container" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
+  <div class="grid-container" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-gap: 1px; --calendar-card-grid-now-color: #34d399; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
     #text "\n      "
     #comment "?lit$#$"
     #text "\n      "
@@ -167,7 +167,7 @@
         #comment "?lit$#$"
         #comment ""
         #text "\n    "
-        <div class=" event grid-banner event-interactive " style="grid-column: 2 / span 1; grid-row: 1; --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
+        <div class=" event grid-banner event-interactive " style="grid-column: 2 / span 1; grid-row: 1; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
           <span class="grid-banner-title">
@@ -178,7 +178,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event grid-banner event-interactive continues-after" style="grid-column: 4 / span 1; grid-row: 1; --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+        <div class="event grid-banner event-interactive continues-after" style="grid-column: 4 / span 1; grid-row: 1; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
           <span class="grid-banner-title">
@@ -189,7 +189,7 @@
         #comment ""
         #comment ""
         #text "\n    "
-        <div class="event grid-banner event-interactive continues-after" style="grid-column: 4 / span 1; grid-row: 2; --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
+        <div class="event grid-banner event-interactive continues-after" style="grid-column: 4 / span 1; grid-row: 2; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
           <span class="grid-banner-title">
@@ -228,7 +228,7 @@
     #text "\n      "
     #comment "?lit$#$"
     #text "\n    "
-    <div class="grid-axis" style="grid-column: 1; grid-row: 4;">
+    <div class="grid-axis grid-axis-pill" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 20%;">
       #text "\n      "
       <div class="grid-axis-sizer" aria-hidden="true">
         #text "\n        "
@@ -313,6 +313,12 @@
           #comment "?lit$#$"
           #text "22"
         #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="grid-now-pill-sample">
+          <span>
+            #comment "?lit$#$"
+            #text "22:58"
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
@@ -429,6 +435,19 @@
         #text "\n          "
       #comment ""
       #text "\n    "
+    #text "\n    "
+    #comment "?lit$#$"
+    <div class="grid-now-pill-track" style="grid-column: 1; grid-row: 4; --calendar-card-grid-now-top: 20%;">
+      #text "\n            "
+      <div class="grid-now-pill-anchor">
+        #text "\n              "
+        <div class="grid-now-pill" aria-hidden="true">
+          #text "\n                "
+          #comment "?lit$#$"
+          #text "10:00"
+          #text "\n              "
+        #text "\n            "
+      #text "\n          "
     #text "\n  "
     #text " "
     #comment "?lit$#$"
@@ -442,12 +461,15 @@
     #text "\n  "
     #text "\n      "
     #comment "?lit$#$"
+    <div class="grid-now-rail" aria-hidden="true" style="--calendar-card-grid-now-top: 20%;">
+    #text "\n      "
+    #comment "?lit$#$"
     #comment ""
     #text "\n    "
     <div class=" grid-day-body today " style="grid-column: 2; grid-row: 4;">
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-line" aria-hidden="true" style="top: 20%;">
+      <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top: 20%;">
       #text "\n      "
       <div class=" grid-day-plane grid-day-plane-now " style="--calendar-card-grid-now-y: 20cqh;">
         #text "\n        "
@@ -697,7 +719,6 @@
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-dot" aria-hidden="true" style="top: 20%;">
       #text "\n    "
     #text "\n  "
     #comment ""

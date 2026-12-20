@@ -263,6 +263,47 @@ describe('a move that succeeds', () => {
     expect((await ended(world, moving)).outcome).toBe('moved');
   });
 
+  it('moves an end-of-day placeholder as a date to a list that keeps dates', async () => {
+    const source = pushed('a', 'Water the ferns', { due: '2026-11-22T23:59:59Z' });
+    const world = await setup({ chores: [source] });
+    const moving = move(world);
+    await settle();
+    expect(adds(world.fake).map(data)).toEqual([
+      { item: 'Water the ferns', due_date: '2026-11-22' },
+    ]);
+    await confirmCopy(world, [MILK, pushed('c1', 'Water the ferns', { due: '2026-11-22' })]);
+    await answerRead(world, [source]);
+    await confirmRemoval(world);
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
+  it('moves an early-offset placeholder to a datetime-only list at the same instant', async () => {
+    const source = pushed('a', 'Water the ferns', { due: '2026-11-23T00:59:59+01:00' });
+    const world = await setup({ chores: [source], masks: { groceries: 103 } });
+    const moving = move(world);
+    await settle();
+    expect(adds(world.fake).map(data)).toEqual([
+      { item: 'Water the ferns', due_datetime: '2026-11-22T23:59:59+00:00' },
+    ]);
+    await confirmCopy(world, [MILK, pushed('c1', 'Water the ferns', { due: source.due })]);
+    await answerRead(world, [source]);
+    await confirmRemoval(world);
+    expect((await ended(world, moving)).outcome).toBe('moved');
+  });
+
+  it('keeps the original when a datetime-only copy loses the placeholder’s seconds', async () => {
+    const source = pushed('a', 'Water the ferns', { due: '2026-11-22T23:59:59Z' });
+    const world = await setup({ chores: [source], masks: { groceries: 103 } });
+    const moving = move(world);
+    await settle();
+    expect(adds(world.fake)).toHaveLength(1);
+    await confirmCopy(world, [MILK, pushed('c1', 'Water the ferns', { due: '2026-11-22T23:59Z' })]);
+    await vi.advanceTimersByTimeAsync(COPY_TIMEOUT);
+    expect((await ended(world, moving)).outcome).toBe('notConfirmed');
+    expect(world.fake.reads).toEqual([]);
+    expect(removes(world.fake)).toEqual([]);
+  });
+
   it('takes an identical item that was there before the send for what it is, never the copy', async () => {
     const before = pushed('x', 'Water the ferns');
     const world = await setup({ groceries: [MILK, before] });

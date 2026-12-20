@@ -68,6 +68,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
+  'entity.year_pattern.aliases': {
+    field: 'year_pattern',
+    scope: 'calendar',
+    queries: ['birthday', 'birth year'],
+  },
   'days_to_show.aliases': {
     field: 'days_to_show',
     scope: 'card',
@@ -99,6 +104,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['week start'],
   },
   'time_format.aliases': { field: 'time_format', scope: 'card', queries: ['12h', 'AM/PM'] },
+  // The issue's own words for it (#155), and the calendars its label does not name.
+  'secondary_calendar_mode.aliases': {
+    field: 'secondary_calendar_mode',
+    scope: 'card',
+    queries: ['alternate calendar', 'Jewish', 'Islamic', 'lunar'],
+  },
   'event_type.aliases': { field: 'event_type', scope: 'card', queries: ['all-day events'] },
   'lanes.aliases': { field: 'lanes', scope: 'card', queries: ['column per person', 'swimlanes'] },
   'minute_step.aliases': {
@@ -183,6 +194,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     field: 'sidebar_min_rows',
     scope: 'card',
     queries: ['items per list', 'how many'],
+    todos: true,
+  },
+  'todos.all_min_rows.aliases': {
+    field: 'all_min_rows',
+    scope: 'card',
+    queries: ['max items', 'limit'],
     todos: true,
   },
   'todos.view_in.aliases': {

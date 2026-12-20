@@ -2,10 +2,10 @@
  * A to-do's due, read from the one field Home Assistant sends in three shapes (spec §3.2), and
  * what it means at a given moment: overdue, due today, due soon.
  *
- * The test of shape is the presence of `T`, as Home Assistant's own card uses: midnight is a
- * time, not a date. A date-only value is a civil date with no zone, placed on that local day and
- * never parsed with `new Date('YYYY-MM-DD')`, which reads UTC midnight and lands a day early west
- * of Greenwich. A datetime with an offset is an instant; one without is local wall time.
+ * A date-only value is a civil date with no zone, placed on that local day and never parsed
+ * with `new Date('YYYY-MM-DD')`, which reads UTC midnight and lands a day early west of
+ * Greenwich. A datetime with an offset is an instant; one without is local wall time.
+ * On lists that store dates, exactly 23:59:59 in the browser's zone is a date-only placeholder.
  *
  * Days are counted as civil dates, differenced in UTC from local fields, so a day with a clock
  * change counts once, and a day with no 00:00, as the Azores' spring day has, still starts where
@@ -20,6 +20,19 @@ export type Due =
 
 /** No due. */
 export const NO_DUE: Due = Object.freeze({ kind: 'none' });
+
+// Keep the provider's instant for a move without changing the civil date shared with the card.
+const placeholders = new WeakMap<Due, number>();
+
+/**
+ * Returns the instant a provider sent for a date-only placeholder, if any.
+ *
+ * @param due - The parsed due
+ * @returns The original epoch milliseconds
+ */
+export function placeholderInstant(due: Due): number | undefined {
+  return placeholders.get(due);
+}
 
 /** What a due means at a moment, for an open or a completed item. */
 export interface DueState {
@@ -56,9 +69,10 @@ function realDate(y: number, m: number, d: number): boolean {
  * Reads a due as Home Assistant sends it: `null`, `YYYY-MM-DD`, or an ISO datetime.
  *
  * @param value - The item's `due`
+ * @param storesDates - Whether the list can store a date without a time
  * @returns The due; none for anything absent or unreadable, which then draws as undated
  */
-export function parseDue(value: unknown): Due {
+export function parseDue(value: unknown, storesDates = false): Due {
   if (typeof value !== 'string') return NO_DUE;
   const text = value.trim();
   const date = DATE.exec(text);
@@ -70,16 +84,35 @@ export function parseDue(value: unknown): Due {
   if (!time) return NO_DUE;
   const [y, m, d, hh, mm, ss] = [1, 2, 3, 4, 5, 6].map((index) => Number(time[index] ?? 0));
   if (!realDate(y, m, d) || hh > 23 || mm > 59 || ss > 59) return NO_DUE;
-  const ms = Number((time[7] ?? '').slice(0, 3).padEnd(3, '0'));
+  const fraction = time[7] ?? '';
+  const ms = Number(fraction.slice(0, 3).padEnd(3, '0'));
   const zone = time[8];
-  if (!zone) return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm, ss, ms).getTime() };
   let offset = 0;
-  if (zone.toUpperCase() !== 'Z') {
+  if (zone && zone.toUpperCase() !== 'Z') {
     const digits = zone.slice(1).replace(':', '');
     offset = (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2) || 0)) * 60_000;
     if (zone[0] === '-') offset = -offset;
   }
-  return { kind: 'datetime', at: Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset };
+  const local = zone
+    ? new Date(Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset)
+    : new Date(y, m - 1, d, hh, mm, ss, ms);
+  if (
+    storesDates &&
+    local.getHours() === 23 &&
+    local.getMinutes() === 59 &&
+    local.getSeconds() === 59 &&
+    !/[1-9]/.test(fraction)
+  ) {
+    const due: Due = {
+      kind: 'date',
+      y: local.getFullYear(),
+      m: local.getMonth() + 1,
+      d: local.getDate(),
+    };
+    placeholders.set(due, local.getTime());
+    return due;
+  }
+  return { kind: 'datetime', at: local.getTime() };
 }
 
 /**

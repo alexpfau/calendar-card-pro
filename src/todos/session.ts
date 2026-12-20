@@ -14,13 +14,14 @@ import {
   type ResolvedTodos,
   listLane,
   normalizeTodoLists,
+  resolveLinkColors,
   resolveLinks,
   resolveTodos,
   scaledFor,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit } from './kit';
 import type { ListModel } from './model';
-import { type Model, buildModel } from './model';
+import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
@@ -43,6 +44,8 @@ export class Session {
     lists: ResolvedTodoList[];
   };
   private shownMemo?: { model: Model; hidden: string; shown: Model };
+  private veiledMemo?: { model: Model; veiled: ReadonlySet<string> };
+  private displayedMemo?: { shown: Model; drop: string; displayed: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
   private filterKey?: string;
   /** The lists the viewer's conditions hid at the last sync (`goneKey`); none before it. */
@@ -254,13 +257,16 @@ export class Session {
       this.host.frame(),
       Math.floor(now / 60_000),
       registry,
+      this.host.templateVersion?.(),
       this.gone(),
     ];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
     }
+    const colorOf = this.host.templateColor;
+    const lists = this.lists();
     const model = buildModel({
-      lists: this.lists(),
+      lists: colorOf ? lists.map((list) => resolveLinkColors(list, colorOf)) : lists,
       todos: this.todos(),
       consumer: this.consumer,
       hass,
@@ -291,6 +297,81 @@ export class Session {
     const shown = { ...model, lists: model.lists.filter((list) => !gone.has(list.id)) };
     this.shownMemo = { model, hidden: key, shown };
     return shown;
+  }
+
+  /**
+   * The lists `hide_when_empty` takes off the display now (#1365): those that set it and hold no
+   * open to-do in their loaded snapshot (`emptyOfOpen`). None, without building the model, on a
+   * card where no list sets it, and the same set while the model stays, so keys and memos built on
+   * it keep their hits.
+   *
+   * @returns The lists, by entity id
+   */
+  veiled(): ReadonlySet<string> {
+    if (!this.lists().some((list) => list.hide_when_empty)) return NO_LISTS;
+    const model = this.model();
+    if (this.veiledMemo?.model === model) return this.veiledMemo.veiled;
+    const opted = new Set(
+      this.lists()
+        .filter((list) => list.hide_when_empty)
+        .map((list) => list.entity),
+    );
+    const found = model.lists.filter((list) => opted.has(list.id) && emptyOfOpen(list));
+    const veiled = found.length ? new Set(found.map((list) => list.id)) : NO_LISTS;
+    this.veiledMemo = { model, veiled };
+    return veiled;
+  }
+
+  /**
+   * The lists the display leaves out: those the filter hides and those `hide_when_empty` takes off
+   * (#1365). What the calendar's days, the sidebar and search leave out; the add form and a move
+   * read the filter alone (`shown`), so a list hidden empty still takes its first to-do.
+   *
+   * @returns The lists, by entity id
+   */
+  screened(): ReadonlyArray<string> {
+    const hidden = this.host.hiddenLists();
+    const veiled = this.veiled();
+    if (veiled.size === 0) return hidden;
+    return [...hidden, ...[...veiled].filter((id) => !hidden.includes(id))];
+  }
+
+  /**
+   * The model the To-dos view draws (#1365): the lists the filter shows ({@link shown}) less those
+   * `hide_when_empty` takes off, but for those in `keep`, which hold a row the view keeps in place
+   * after a check-off until it folds. The shown model itself where none is taken off, and the same
+   * object while neither moved.
+   *
+   * @param keep - Lists to draw even while empty
+   * @returns The model of the lists on display
+   */
+  displayed(keep?: ReadonlySet<string>): Model {
+    const shown = this.shown();
+    const veiled = this.veiled();
+    if (veiled.size === 0) return shown;
+    const drop = new Set([...veiled].filter((id) => !keep?.has(id)));
+    if (drop.size === 0) return shown;
+    const key = [...drop].join('\n');
+    const memo = this.displayedMemo;
+    if (memo?.shown === shown && memo.drop === key) return memo.displayed;
+    const displayed = { ...shown, lists: shown.lists.filter((list) => !drop.has(list.id)) };
+    this.displayedMemo = { shown, drop: key, displayed };
+    return displayed;
+  }
+
+  /**
+   * Whether a surface drawing no list draws none because `hide_when_empty` took every one off and
+   * the filter hides none (#1365): the sidebar and the To-dos view then say All done, where with the
+   * filter hiding some they say so and offer Show Lists.
+   *
+   * @param drawn - How many lists the surface draws
+   * @returns Whether it does
+   */
+  allVeiled(drawn: number): boolean {
+    if (drawn > 0) return false;
+    const model = this.model();
+    const hidden = new Set(this.host.hiddenLists());
+    return model.lists.length > 0 && model.lists.every((list) => !hidden.has(list.id));
   }
 
   /**
@@ -341,6 +422,7 @@ export class Session {
       hour24: host.hour24(),
       twoDigitHours: host.twoDigitHours(),
       now: Date.now(),
+      separator: this.t().separator,
     };
   }
 
@@ -407,6 +489,7 @@ export class Session {
           destination: frame.destination,
           sidebarMode: frame.sidebarMode,
           add: frame.addMode,
+          listSorts: frame.listSorts,
           hiddenLists: [...frame.hiddenLists],
         }
       : this.host.stored(TODO_CHOICE_MEMBERS);
@@ -414,8 +497,8 @@ export class Session {
 
   /**
    * Where focus goes when every nearer place is gone (spec §13.3): the action row's first control,
-   * the title row's, the card's tap control, then `ha-card`, which a card with lists makes focusable
-   * for this, and at last the card itself.
+   * the title row's, the card's tap control, then `ha-card`, whose focus on a card with lists takes
+   * it for this alone (`render.ts` › `focusCardItself`), and at last the card itself.
    *
    * @returns The target
    */

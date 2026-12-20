@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Táto karta bola uložená v novšej verzii Calendar Card Pro. Ak ju chcete zobraziť, aktualizujte Calendar Card Pro.",
   "daysOfWeek": ["Ne", "Po", "Ut", "St", "Št", "Pi", "So"],
   "fullDaysOfWeek": ["nedele", "pondelka", "utorka", "stredy", "štvrtka", "piatku", "soboty"],
   "months": ["Jan", "Feb", "Mar", "Apr", "Máj", "Jún", "Júl", "Aug", "Sep", "Okt", "Nov", "Dec"],
@@ -27,6 +28,7 @@
   "loading": "Načítavam udalosti z kalendára...",
   "error": "Chyba: Entita kalendára nebola nájdená alebo je nesprávne nakonfigurovaná",
   "loadFailed": "Nepodarilo sa načítať:",
+  "stillLoading": "Stále sa načítava:",
   "newEvent": "Nová udalosť",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",

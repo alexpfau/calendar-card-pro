@@ -42,7 +42,7 @@ function gridTitleLineRung(configured: number, ladderMaximum: number): string {
  * @returns `accent_color`, or the shipped accent where that is the `home-assistant`
  *   sentinel or empty.
  */
-function cardAccentColor(config: Types.Config): string {
+export function cardAccentColor(config: Types.Config): string {
   return config.accent_color && !EntityColors.isEntityColorSentinel(config.accent_color)
     ? config.accent_color
     : String(Config.DEFAULT_CONFIG.accent_color);
@@ -166,6 +166,34 @@ function dateColorProperties(config: Types.Config): Record<string, string> {
   return props;
 }
 
+/** The shares a tinted event's washes take, light and dark (OWN-COLOR WASHES in the stylesheet). */
+const TINTED_SHARES = { hover: '13%', pressed: '24%' } as const;
+const TINTED_SHARES_DARK = { hover: '17%', pressed: '30%' } as const;
+
+/**
+ * The shares every wash and the to-do checkbox's disc take in a dark theme, where a translucent step
+ * shifts a dark ground less than a light one (OWN-COLOR WASHES in the stylesheet, backlog item 732).
+ * The card writes them where Home Assistant is dark, beside its other custom properties; unwritten,
+ * the stylesheet takes the light shares. A tinted card's events take their own.
+ *
+ * @param config - The card's configuration
+ * @param dark - Whether Home Assistant draws dark
+ * @returns The shares to write, none in a light theme
+ */
+export function darkStrengths(config: Types.Config, dark: boolean): Record<string, string> {
+  if (!dark) return {};
+  return {
+    '--calendar-card-wash-hover-share': '13%',
+    '--calendar-card-wash-pressed-share': '25%',
+    '--calendar-card-disc-hover-share': '24%',
+    '--calendar-card-disc-pressed-share': '34%',
+    ...(config.event_background_opacity > 0 && {
+      '--calendar-card-event-hover-share': TINTED_SHARES_DARK.hover,
+      '--calendar-card-event-pressed-share': TINTED_SHARES_DARK.pressed,
+    }),
+  };
+}
+
 /**
  * Generate CSS custom properties from card configuration.
  * @param config Card configuration.
@@ -271,10 +299,12 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
           : 'center',
     '--calendar-card-event-border-radius': 'calc(var(--ha-card-border-radius, 10px) / 2)',
     // The card's own hover color, which the ripple, the wash on an untinted event and the
-    // toolbar's hover and press all draw in.
-    '--ha-ripple-hover-opacity': '0.04',
+    // toolbar's hover and press all draw in. The ripple's strengths are its only reading of
+    // `hover_highlight` and `press_animation`: its rules are in a shadow root of its own, which
+    // the card's copies of its stylesheets do not reach (`pointer-feedback.ts`).
+    '--ha-ripple-hover-opacity': config.hover_highlight === false ? '0' : '0.04',
     '--ha-ripple-hover-color': cardAccentColor(config),
-    '--ha-ripple-pressed-opacity': '0.12',
+    '--ha-ripple-pressed-opacity': config.press_animation === false ? '0' : '0.12',
     '--ha-ripple-pressed-color': cardAccentColor(config),
 
     '--calendar-card-today-indicator-color': config.today_indicator_color,
@@ -375,25 +405,18 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
   // stylesheet. Unwritten, every rule falls back to its untinted value, so an untinted card
   // keeps exactly the inline style it carried before either existed.
   //
-  // The two washes follow the same switch: a tinted event under the pointer or pressed takes
-  // its own text color over the tint, where an untinted one takes the card's accent, as the
-  // card's ripple does (see TAPPABLE EVENTS in the stylesheet). currentColor is left for the
-  // event to resolve, since a custom property substitutes tokens rather than a color. A
-  // box-shadow reads them only behind content-visibility, because Safari 16.4 and 16.5 crash
-  // on a currentColor mix there; see the rules themselves. Without color-mix() (Safari before
-  // 16.2) they are not written: the stylesheet replaces every rule reading them with a gray.
+  // The washes follow the same switch: a tinted event under the pointer or pressed steps its own
+  // color further than an untinted one, 13% and 24% where the card's washes take 9% and 18%, as its
+  // tint is already under it (OWN-COLOR WASHES in the stylesheet). A share, not a color, so the
+  // event's own color is mixed where the event is; a dark theme raises it (darkStrengths).
   if (config.event_background_opacity > 0) {
     props['--calendar-card-event-accent-side-radius'] = 'var(--calendar-card-event-border-radius)';
     props['--calendar-card-event-accent-bar-inset'] = '4px';
     // A list or column event's text stops this far short of the tint's end, as it starts 12px past the
     // bar; see `.column-events > .event` in the stylesheet.
     props['--calendar-card-event-text-end'] = '12px';
-    if (ColorMix.supportsColorMix()) {
-      props['--calendar-card-event-wash-hover'] =
-        'color-mix(in srgb, currentColor 6%, transparent)';
-      props['--calendar-card-event-wash-pressed'] =
-        'color-mix(in srgb, currentColor 10%, transparent)';
-    }
+    props['--calendar-card-event-hover-share'] = TINTED_SHARES.hover;
+    props['--calendar-card-event-pressed-share'] = TINTED_SHARES.pressed;
   }
 
   // Weather event color has no default. If absent, both placements use their
@@ -453,15 +476,29 @@ const GRID_RULE_GRADIENTS = css`
 `;
 
 /**
- * The card's wash under a real pointer and while pressed: one step of its accent over nothing,
- * described at TAPPABLE EVENTS below. What an untinted event draws, and every control that rests on
- * nothing of its own: a day that adds, a "+N more", the month's button, a menu's row, and a to-do's
- * row, line, title and + (`todo-styles.ts`, `todos/styles.ts`), so neighbors answer alike (backlog
- * item 558). Beside them the event's keyboard focus ring. Each is a value alone, interpolated where
- * a rule writes it.
+ * The card's wash under a real pointer and while pressed, described at OWN-COLOR WASHES below: one
+ * step of the color of what is pointed at, mixed toward the text color, over nothing. What an event
+ * draws in its calendar's color, a to-do's row, line and pill in its list's, and every control that
+ * rests on nothing of its own in the card's accent: a day that adds, a "+N more", the month's button,
+ * a menu's row (`todo-styles.ts`, `todos/styles.ts`), so neighbors answer alike (backlog items 558
+ * and 732). Each reads the wash the element it paints sets, or inherits from the card. Beside them
+ * the event's keyboard focus ring. Each is a value alone, interpolated where a rule writes it.
  */
-export const EVENT_WASH_HOVER = css`color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)`;
-export const EVENT_WASH_PRESSED = css`color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)`;
+export const EVENT_WASH_HOVER = css`var(--calendar-card-wash-hover)`;
+export const EVENT_WASH_PRESSED = css`var(--calendar-card-wash-pressed)`;
+
+/**
+ * The wash a press lays under everything a day or an hour holds, a to-do's ring among them:
+ * described at OWN-COLOR WASHES below.
+ */
+export const WASH_GROUND = css`var(--calendar-card-wash-ground)`;
+
+/**
+ * A wash's color: the color of what is pointed at, `--calendar-card-state-color`, 72% of it mixed
+ * into the text color, so a calendar or a list in a very light or a very dark color still answers
+ * on any ground (backlog item 732).
+ */
+export const STATE_INK = css`color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))`;
 export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
 export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
 export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-focus-ring-color)`;
@@ -471,8 +508,8 @@ export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-focus-ring-col
  * sidebar and the To-dos view, which are drawn outside the toolbar (`todo-styles.ts`). The inside of
  * a rule, written as it is indented in the rule that interpolates it; Prettier would reindent it.
  *
- * A control with a fill answers by the wash's step laid over its gray, the same 8% and 16% of the
- * accent an event and a to-do's row take over nothing, so every control steps alike (backlog item
+ * A control with a fill answers by the wash's step laid over its gray, the same shares of the
+ * accent's ink an event and a to-do's row take over nothing, so every control steps alike (backlog item
  * 558). The two steps are the wash itself: a segment of a switcher lays them over its track, which
  * is the gray already, so it draws what a button beside it draws rather than the gray twice. Mixing
  * into transparent composes as laying over, so a step over the gray is exactly the fill. Their
@@ -482,12 +519,12 @@ export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-focus-ring-col
 export const TOOLBAR_FILLS = css`--calendar-card-toolbar-fill: color-mix(in srgb, var(--primary-text-color) 8%, transparent);
     --calendar-card-toolbar-fill-hover: color-mix(
       in srgb,
-      var(--ha-ripple-hover-color) 8%,
+      ${STATE_INK} var(--calendar-card-wash-hover-share, 9%),
       var(--calendar-card-toolbar-fill)
     );
     --calendar-card-toolbar-fill-pressed: color-mix(
       in srgb,
-      var(--ha-ripple-pressed-color) 16%,
+      ${STATE_INK} var(--calendar-card-wash-pressed-share, 18%),
       var(--calendar-card-toolbar-fill)
     );
     --calendar-card-toolbar-step-hover: ${EVENT_WASH_HOVER};
@@ -690,6 +727,274 @@ export const cardStyles = css`
     ha-card,
     .day-panel-rows {
       --calendar-card-focus-ring-color: var(--primary-text-color);
+    }
+  }
+
+  /* ===== OWN-COLOR WASHES =====
+     Everything that answers the pointer washes in the color of what it is (backlog item 732): an
+     event in its calendar's color, tinted or not, a to-do's row, line and pill in its list's
+     (todos.js), and every control that is the card's own, the toolbar, a day that adds, a "+N more"
+     or a menu's row, in the card's accent. Each sets the color it answers in,
+     --calendar-card-state-color, and the two washes from it, so every rule that paints a hover or a
+     press reads the wash of the element it paints, inherited from the card where that sets none.
+
+     The color is mixed 72% into the text color first (STATE_INK), so a very light or a very dark
+     calendar still shows on any ground. The shares are 9% hovered and 18% pressed; a tinted event
+     steps further, 13% and 24%, as its own color is already under it. In a dark theme every share is
+     raised (13% and 25%, a tinted event 17% and 30%), because a translucent step shifts a dark ground
+     less: the card writes the shares from Home Assistant's dark mode (darkStrengths), and a tinted
+     card its events' shares (generateCustomPropertiesObject). Without color-mix() (Safari before
+     16.2) every wash is the neutral gray it always was.
+
+     A press on a whole day or an hour (a wide month's day, Grid's hour, a lane's part of a day)
+     washes under all that stands on it, to-dos' rings among them, whose colors are held to 3:1
+     over 16% of the accent as it is. That ground wash keeps that strength, unmixed and not raised
+     in a dark theme, where the item washes' strength would take a ring under 3:1. */
+  ha-card,
+  .day-panel-head,
+  .day-panel-rows {
+    --calendar-card-state-color: var(--ha-ripple-hover-color);
+    --calendar-card-wash-hover: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-hover-share, 9%),
+      transparent
+    );
+    --calendar-card-wash-pressed: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-pressed-share, 18%),
+      transparent
+    );
+    --calendar-card-wash-ground: color-mix(
+      in srgb,
+      var(--calendar-card-state-color) 16%,
+      transparent
+    );
+  }
+
+  .event-interactive {
+    --calendar-card-state-color: var(
+      --calendar-card-event-accent-bar-color,
+      var(--ha-ripple-hover-color)
+    );
+    --calendar-card-wash-hover: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
+      transparent
+    );
+    --calendar-card-wash-pressed: color-mix(
+      in srgb,
+      ${STATE_INK}
+        var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
+      transparent
+    );
+  }
+
+  /* A filter menu's row answers in its calendar's or its list's color, the color of its check box,
+     as its chip on the toolbar does (backlog item 756). Show all and Hide all are the card's own
+     and keep its accent. */
+  .legend-menu-row {
+    --calendar-card-state-color: var(--calendar-card-legend-color, var(--ha-ripple-hover-color));
+    --calendar-card-wash-hover: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-hover-share, 9%),
+      transparent
+    );
+    --calendar-card-wash-pressed: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-pressed-share, 18%),
+      transparent
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    ha-card,
+    .day-panel-head,
+    .day-panel-rows,
+    .event-interactive,
+    .legend-menu-row {
+      --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+      --calendar-card-wash-ground: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  /* ===== HOVER MOTION =====
+     Every wash, in, out and on a press, crosses in 15 ms, linearly (backlog items 732 and 752): one
+     frame at 60 Hz, Home Assistant's own ripple hover duration, so the wash is on the row under the
+     pointer and nowhere else however fast it sweeps. A longer fade lagged it: 90 ms in and 150 ms
+     out on easing curves left the rows a quick sweep had passed still lit, the brightest behind the
+     pointer, and each fade is a color animation restyled and repainted every frame for every row
+     still fading. Color only, nothing moves. Under reduced motion every one is at once. The
+     durations are custom properties, so a later layout takes the same motion by reading them. A
+     to-do's controls fade the same way (todos.js). A step laid over a fill as a gradient, as a
+     popover's buttons and the add row's do, snaps, as no browser interpolates a gradient. */
+  ha-card,
+  .day-panel-head,
+  .day-panel-rows {
+    --calendar-card-motion-in: 15ms;
+    --calendar-card-motion-out: 15ms;
+    --calendar-card-motion-press: 15ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ha-card,
+    .day-panel-head,
+    .day-panel-rows {
+      --calendar-card-motion-in: 0s;
+      --calendar-card-motion-out: 0s;
+      --calendar-card-motion-press: 0s;
+    }
+  }
+
+  .event-interactive,
+  .event-button::before,
+  .event-link,
+  .toolbar-button,
+  .date-navigation-segment,
+  .view-switcher-segment,
+  .toolbar-month-button,
+  .legend-chip,
+  .custom-menu-row,
+  .layout-menu-row,
+  .legend-menu-row,
+  .legend-menu-action,
+  .legend-menu-disclose,
+  .column-day-header.day-add-button::after,
+  .month-day-list-header.day-add-button::before,
+  .grid-day-header::before,
+  .grid-more,
+  .month-more,
+  .month-day-list-more {
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
+  }
+
+  .day-table td.date-column:has(.day-add-button)::before,
+  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
+  }
+
+  @media (hover: hover) {
+    .event-interactive:hover,
+    .event-button:hover::before,
+    .event-link:hover,
+    .toolbar-button:hover,
+    .date-navigation-segment:hover,
+    .view-switcher-segment:hover,
+    .toolbar-month-button:hover,
+    .legend-chip:hover,
+    .custom-menu-row:hover,
+    .layout-menu-row:hover,
+    .legend-menu-row:hover,
+    .legend-menu-action:hover,
+    .legend-menu-disclose:hover,
+    .column-day-header.day-add-button:hover::after,
+    .month-day-list-header.day-add-button:hover::before,
+    .grid-day-header:hover::before,
+    .grid-more:hover,
+    .month-more:hover,
+    .month-day-list-more:hover {
+      transition-duration: var(--calendar-card-motion-in, 15ms);
+    }
+
+    .day-table td.date-column:has(.day-add-button):hover::before,
+    .lane-matrix:not(.lane-matrix-scrolls)
+      > .lane-day
+      > .date-column:has(.day-add-button):hover::before {
+      transition-duration: var(--calendar-card-motion-in, 15ms);
+    }
+  }
+
+  .event-interactive:active,
+  .event-button:active::before,
+  .event-link:active,
+  .toolbar-button:active,
+  .date-navigation-segment:active,
+  .view-switcher-segment:active,
+  .toolbar-month-button:active,
+  .legend-chip:active,
+  .custom-menu-row:active,
+  .layout-menu-row:active,
+  .legend-menu-row:active,
+  .legend-menu-action:active,
+  .legend-menu-disclose:active,
+  .grid-more:active,
+  .month-more:active,
+  .month-day-list-more:active {
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+  }
+
+  /* A day's wash is pressed by the recognizer's attribute, which a press anywhere in the day
+     sets (DAYS THAT ADD AN EVENT). */
+  .day-table[data-add-pressed] td.date-column::before,
+  .lane-day[data-add-pressed] > .date-column::before,
+  .day-column[data-add-pressed] > .column-day-header.day-add-button::after,
+  .grid-day-header[data-add-pressed] > .column-day-header.day-add-button::after,
+  .grid-day-header[data-add-pressed]::before,
+  .month-day-list[data-add-pressed] > .month-day-list-header.day-add-button::before {
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+  }
+
+  /* In forced colors (Windows' high contrast) a wash is discarded with every background and
+     shadow, and hover and press drew nothing. There they draw an outline in the system's highlight
+     instead: dashed under the pointer and doubled while pressed, never over the keyboard's ring,
+     which is solid (backlog item 732). */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .event-interactive:hover:not(:focus-visible),
+      .event-link:hover:not(:focus-visible),
+      .toolbar-button:hover:not(:focus-visible),
+      .date-navigation-segment:hover:not(:focus-visible),
+      .view-switcher-segment:hover:not(:focus-visible),
+      .toolbar-month-button:hover:not(:focus-visible),
+      .legend-chip:hover:not(:focus-visible),
+      .custom-menu-row:hover:not(:focus-visible),
+      .layout-menu-row:hover:not(:focus-visible),
+      .legend-menu-row:hover:not(:focus-visible),
+      .legend-menu-action:hover:not(:focus-visible),
+      .legend-menu-disclose:hover:not(:focus-visible),
+      .column-day-header.day-add-button:hover:not(:focus-visible),
+      .month-day-list-header.day-add-button:hover:not(:focus-visible),
+      .grid-more:hover:not(:focus-visible),
+      .month-more:hover:not(:focus-visible),
+      .month-day-list-more:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+
+      .date-column:has(.day-add-button):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .event-interactive:active:not(:focus-visible),
+    .event-link:active:not(:focus-visible),
+    .toolbar-button:active:not(:focus-visible),
+    .date-navigation-segment:active:not(:focus-visible),
+    .view-switcher-segment:active:not(:focus-visible),
+    .toolbar-month-button:active:not(:focus-visible),
+    .legend-chip:active:not(:focus-visible),
+    .custom-menu-row:active:not(:focus-visible),
+    .layout-menu-row:active:not(:focus-visible),
+    .legend-menu-row:active:not(:focus-visible),
+    .legend-menu-action:active:not(:focus-visible),
+    .legend-menu-disclose:active:not(:focus-visible),
+    .column-day-header.day-add-button:active:not(:focus-visible),
+    .month-day-list-header.day-add-button:active:not(:focus-visible),
+    .grid-more:active:not(:focus-visible),
+    .month-more:active:not(:focus-visible),
+    .month-day-list-more:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+
+    .date-column:has(.day-add-button):active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
     }
   }
 
@@ -1091,9 +1396,11 @@ export const cardStyles = css`
     vertical-align: baseline;
   }
 
-  /* The dates on screen, read out rather than shown: the month names the page, and this is
-     what it covers, for assistive technology. */
-  .toolbar-range-text {
+  /* Read out rather than shown: the dates on screen, which the month names the page for, and the
+     calendar names a row keeps while show_labels: false hides its label, for assistive
+     technology. */
+  .toolbar-range-text,
+  .label-name {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2391,8 +2698,47 @@ export const cardStyles = css`
     text-align: center;
     position: relative;
 
-    padding-inline-start: 8px;
-    padding-inline-end: 12px;
+    --date-pad-start: 8px;
+    --date-pad-end: 12px;
+    --date-room: calc(var(--date-pad-end) - 4px);
+    --date-pair-max: max(-3px, calc(var(--date-room) - 6px));
+    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) / 2);
+    padding-inline: var(--date-pad-start) var(--date-pad-end);
+  }
+
+  /* The marker measures from the padded cell, the pair from its content. Keep the pair's
+     ordinary width and leave room before the event accent even when a large marker needs more. */
+  .list-date-line.paired-marker > :first-child {
+    inset-block: 0;
+    inset-inline-start: clamp(
+      -3px,
+      calc(
+        15% + (var(--date-pad-start) + var(--date-pad-end)) * 0.15 - var(--date-pad-start) +
+          var(--date-marker-radius) + 1px
+      ),
+      var(--date-pair-max)
+    );
+    inline-size: calc(100% + 6px);
+  }
+
+  :is(.date-column, .day-anchor):has(.paired-pulse) {
+    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) * 0.55);
+  }
+
+  /* If the pair reaches its limit, move the marker only by the shortfall. In lanes a Day
+     Line anchor starts inside the date cell, so its edge is not the bound for the marker.
+     The circle paints 20 of the MDI icon's 24 units; its transparent edges need no room. */
+  :is(.date-column, .day-anchor):has(.paired-marker)
+    > .today-indicator-container
+    > .today-indicator {
+    --date-circle-radius: calc(var(--date-marker-radius) * 5 / 6);
+    margin-inline-start: min(
+      0px,
+      max(
+        calc(var(--date-marker-edge, 0px) + var(--date-circle-radius) - 15%),
+        calc(var(--date-pad-start) + var(--date-pair-max) - var(--date-circle-radius) - 1px - 15%)
+      )
+    );
   }
 
   /* List-view today indicators are positioned inside the full date cell.
@@ -2887,8 +3233,9 @@ export const cardStyles = css`
    * the title derives its ink by the rule the accent's is derived by, in the same four tiers,
    * so a color set for text stays legible on both themes and keeps its hue. The title derives
    * it, not the banner: the banner's times and badge read the banner's own ink and stay as they
-   * are. A private banner's lock sits inside the title and inherits the result. Without a color
-   * the title carries no mark, and reads the card's Event Color as it always has. */
+   * are. A private banner's lock inherits from the title; a separate Month label reads the same
+   * ink. Without a color these parts read the card's Event Color as they always have. */
+  .month-bar-start-label.own-color,
   .grid-banner-title.own-color {
     --calendar-card-title-ink: color-mix(
       in srgb,
@@ -2901,12 +3248,14 @@ export const cardStyles = css`
   /* Without color-mix() the ink is invalid, and the color with it. The floor is the theme's text
      color, as the accent's ink falls back to it. */
   @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: var(--primary-text-color);
     }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: color-mix(
         in oklab,
@@ -2918,6 +3267,7 @@ export const cardStyles = css`
 
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: oklab(
         from
@@ -2940,12 +3290,23 @@ export const cardStyles = css`
    * ink's, because an event whose text already takes its calendar's accent writes that
    * source inline, and would otherwise turn its "now" the calendar's color.
    *
-   * now_color chooses another color, and the grid's now line follows it. The reads keep
-   * the default as a fallback for a card that sets no custom properties at all. */
+   * now_color chooses another color. Grid's now indicator is drawn in the same ink, from the
+   * now_color Grid resolves, which the grid writes on its container as
+   * --calendar-card-grid-now-color: so the pill, its line and its dot are the green a list row
+   * writes "Now" in, in every tier below. The reads keep the default as a fallback for a card
+   * that sets no custom properties at all. */
   .event-now {
     --calendar-card-now-ink: color-mix(
       in srgb,
       var(--calendar-card-now-color, #34d399) 30%,
+      var(--primary-text-color)
+    );
+  }
+
+  .grid-container {
+    --calendar-card-grid-now-ink: color-mix(
+      in srgb,
+      var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 30%,
       var(--primary-text-color)
     );
   }
@@ -2957,6 +3318,13 @@ export const cardStyles = css`
     .event-now {
       --calendar-card-now-ink: var(--primary-text-color);
     }
+
+    /* Grid's now indicator cannot be mixed either: it takes a now_color the card sets as
+       written, which the grid writes as --calendar-card-grid-now-own, and otherwise the theme's
+       text color, since the shipped emerald is too pale to draw raw. */
+    .grid-container {
+      --calendar-card-grid-now-ink: var(--calendar-card-grid-now-own, var(--primary-text-color));
+    }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -2964,6 +3332,14 @@ export const cardStyles = css`
       --calendar-card-now-ink: color-mix(
         in oklab,
         var(--calendar-card-now-color, #34d399) 45%,
+        var(--primary-text-color)
+      );
+    }
+
+    .grid-container {
+      --calendar-card-grid-now-ink: color-mix(
+        in oklab,
+        var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 45%,
         var(--primary-text-color)
       );
     }
@@ -2978,6 +3354,18 @@ export const cardStyles = css`
           color-mix(
             in oklab,
             var(--calendar-card-now-color, #34d399) 45%,
+            var(--primary-text-color)
+          )
+          l calc(a * 2.2) calc(b * 2.2)
+      );
+    }
+
+    .grid-container {
+      --calendar-card-grid-now-ink: oklab(
+        from
+          color-mix(
+            in oklab,
+            var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 45%,
             var(--primary-text-color)
           )
           l calc(a * 2.2) calc(b * 2.2)
@@ -3186,6 +3574,7 @@ export const cardStyles = css`
      finished meeting that dimmed, and dimmed in list and column but not here. Same
      opacity, applied to what the banner does emit. */
   .grid-banner.past-event .grid-banner-title,
+  .grid-banner.past-event .month-bar-start-label,
   .grid-banner.past-event .grid-banner-time {
     opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
@@ -4299,12 +4688,18 @@ export const cardStyles = css`
      sets, which sat the words a pixel below the time before them. Columns keep the same
      phrase together below the title. */
   .time-beside-title .summary-row .title-aside .time-text > .time-countdown > .time-countdown-words,
-  .column-events .time-text > .time-countdown > .time-countdown-words {
+  .column-events .time-text > .time-countdown > .time-countdown-words,
+  .lane-matrix .time-text > .time-countdown > .time-countdown-words {
     display: inline-block;
     vertical-align: baseline;
   }
 
   .column-events
+    .event-content:not(.time-beside-title)
+    .time-text
+    > .time-countdown
+    > .time-countdown-words,
+  .lane-matrix
     .event-content:not(.time-beside-title)
     .time-text
     > .time-countdown
@@ -4574,7 +4969,7 @@ export const cardStyles = css`
      (rowLinksOn), so nothing else answers. Without color-mix() the wash is a neutral gray. */
   .event-link:active {
     border-radius: 2px;
-    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    background-color: ${EVENT_WASH_PRESSED};
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
@@ -5697,6 +6092,48 @@ export const cardStyles = css`
     overflow-wrap: anywhere;
   }
 
+  /* The line naming the calendars a first load still waits for (renderWaitingNotice), in the
+     notice's place. It is in the card from the load's first draw, hidden and no part of the
+     layout, and its animation, delayed by the 2 seconds a load may take unremarked, is the
+     card's cue to reveal it: no script timer, so a load that answers in time does nothing more
+     than it did. The animation changes nothing it can see, which reduced motion has no reason to
+     stop. Revealed, it reads as the notice does, quieter: the secondary color and no icon. */
+  .calendar-waiting {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    animation: calendar-card-waiting 1ms 2s;
+  }
+
+  @keyframes calendar-card-waiting {
+    to {
+      visibility: hidden;
+    }
+  }
+
+  .calendar-waiting.shown {
+    height: auto;
+    overflow: visible;
+    visibility: visible;
+    animation: none;
+    margin: 8px 0 0;
+    margin-inline-start: 8px;
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .calendar-card-pro.column-view .calendar-waiting.shown,
+  .calendar-card-pro.grid-view .calendar-waiting.shown,
+  .calendar-card-pro.month-view .calendar-waiting.shown {
+    margin-inline-start: 0;
+  }
+
+  .calendar-waiting-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   /* ===== TAPPABLE EVENTS =====
    * With event_tap_action set to details, each event is a button that opens Home
    * Assistant's event-detail dialog. The event's own background is an inline style, so the
@@ -5706,63 +6143,28 @@ export const cardStyles = css`
    * it is the only feedback a tap on an event gets, the card's ripple being muted over
    * events (below).
    *
-   * An untinted event washes in the card's own hover color, the ripple's accent, so an
-   * event under the pointer answers as the card does. Its 8% is twice the ripple's 4%, which
-   * a whole card carries and a single row does not, and its 16% pressed is what the card's
-   * press adds up to, the ripple's 12% over its 4% hover. A tinted event already has a
-   * color of its own, which an accent laid over it would muddy, so there the wash is the
-   * event's text color, lightening the tint on a dark theme and deepening it on a light one:
-   * the card writes the two properties below only while events are tinted, and unwritten
-   * they fall back to the accent. */
+   * An event washes in its own calendar's color, tinted or not (OWN-COLOR WASHES), so the
+   * event under the pointer says whose it is. It rests on a transparent inset shadow of the same
+   * shape, so the wash fades in and out (HOVER MOTION) rather than snapping. */
   .event-interactive {
     cursor: pointer;
+    box-shadow: inset 0 0 0 100vmax transparent;
   }
 
   @media (hover: hover) {
     .event-interactive:hover {
-      box-shadow: inset 0 0 0 100vmax
-        color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      box-shadow: inset 0 0 0 100vmax ${EVENT_WASH_HOVER};
     }
   }
 
   .event-interactive:active {
-    box-shadow: inset 0 0 0 100vmax
-      color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
-  }
-
-  /* The text-colored wash a tinted event takes is a color-mix() of currentColor, and Safari
-     16.4 and 16.5 crash the page's whole process on one in a box-shadow (WebKit bug 257255,
-     fixed in 16.6). Of the two ways the card draws it, only that one is affected: a
-     background-color resolves currentColor where it is used, so the list view's wash, drawn as
-     a background below, is safe there. The rules reading the two properties in a box-shadow
-     therefore sit behind content-visibility, which Safari first enabled by default in 18.0,
-     the same marker the relative colors use (#731). An engine it leaves out washes a tinted
-     event in the card's accent above, as an untinted one is. */
-  @supports (content-visibility: auto) {
-    @media (hover: hover) {
-      .event-interactive:hover {
-        box-shadow: inset 0 0 0 100vmax
-          var(
-            --calendar-card-event-wash-hover,
-            color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent)
-          );
-      }
-    }
-
-    .event-interactive:active {
-      box-shadow: inset 0 0 0 100vmax
-        var(
-          --calendar-card-event-wash-pressed,
-          color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)
-        );
-    }
+    box-shadow: inset 0 0 0 100vmax ${EVENT_WASH_PRESSED};
   }
 
   /* Without color-mix() (Safari before 16.2) every wash above is invalid, and an event under the
      pointer or pressed would answer with nothing at all. The accent cannot be made translucent
      there, so an event washes in a neutral gray at the same strengths, as a day does (DAYS THAT
-     ADD AN EVENT). After the content-visibility block, which an engine without color-mix() can
-     still read. */
+     ADD AN EVENT). */
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
       .event-interactive:hover {
@@ -5941,7 +6343,7 @@ export const cardStyles = css`
     }
 
     .event-button:hover::before {
-      background-color: var(--calendar-card-event-wash-hover, ${EVENT_WASH_HOVER});
+      background-color: ${EVENT_WASH_HOVER};
     }
   }
 
@@ -5950,7 +6352,7 @@ export const cardStyles = css`
   }
 
   .event-button:active::before {
-    background-color: var(--calendar-card-event-wash-pressed, ${EVENT_WASH_PRESSED});
+    background-color: ${EVENT_WASH_PRESSED};
   }
 
   /* Without color-mix() these washes are invalid too, and take the same gray as the shadow's. */
@@ -5990,34 +6392,30 @@ export const cardStyles = css`
    * inside the card are invisible to the grid's structure observers, which an element added for
    * the wash would not be. The hour's wash is the body's ::before, which paints before the day's
    * plane and so under its events. */
-  .date-column:has(> .day-add-button),
+  .date-column:has(.day-add-button),
   .day-add-button {
     cursor: pointer;
   }
 
+  /* The hover and the press only name the wash, in --calendar-card-day-add-wash; a layer of the
+     day's own paints it, fitted to the lines around the day (THE DAY'S WASH, below), so nothing
+     the day holds moves for it. A pinned column header (Column view) paints the same property
+     over its ground. */
   @media (hover: hover) {
-    .date-column:has(> .day-add-button):hover,
+    .date-column:has(.day-add-button):hover {
+      --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+    }
+
+    /* Apart from the date's, which a browser without :has() drops with any list holding it. */
     .column-day-header.day-add-button:hover {
-      --calendar-card-day-add-wash: color-mix(
-        in srgb,
-        var(--ha-ripple-hover-color) 8%,
-        transparent
-      );
-      background-color: var(--calendar-card-day-add-wash);
+      --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
     }
   }
 
-  /* Both washes are written as a property too, which a pinned column header paints over its
-     ground (Column view). */
   .day-table[data-add-pressed] td.date-column,
-  .day-column[data-add-pressed] > .column-day-header,
-  .grid-day-header[data-add-pressed] > .column-day-header {
-    --calendar-card-day-add-wash: color-mix(
-      in srgb,
-      var(--ha-ripple-pressed-color) 16%,
-      transparent
-    );
-    background-color: var(--calendar-card-day-add-wash);
+  .lane-day[data-add-pressed] > .date-column,
+  .day-column[data-add-pressed] > .column-day-header {
+    --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
   .grid-day-body[data-add-pressed]::before {
@@ -6026,7 +6424,7 @@ export const cardStyles = css`
     inset-inline: 0;
     top: var(--calendar-card-add-hour-top, 0);
     height: var(--calendar-card-add-hour-height, 0);
-    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    background-color: ${WASH_GROUND};
     pointer-events: none;
   }
 
@@ -6035,32 +6433,363 @@ export const cardStyles = css`
      be made translucent there, so they wash in a neutral gray at the same strengths, which
      darkens a light card and lightens a dark one alike. The two hover selectors are separate
      rules here, since a browser without :has() (Chrome before 105) drops a whole list holding
-     one, and would lose the column header's wash with it. The property a pinned column header
-     reads its wash from (Column view) gets the same gray. */
+     one, and would lose the column header's wash with it. */
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
-      .date-column:has(> .day-add-button):hover {
+      .date-column:has(.day-add-button):hover {
         --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
-        background-color: rgba(128, 128, 128, 0.08);
       }
 
       .column-day-header.day-add-button:hover {
         --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
-        background-color: rgba(128, 128, 128, 0.08);
       }
     }
 
     .day-table[data-add-pressed] td.date-column,
-    .day-column[data-add-pressed] > .column-day-header,
-    .grid-day-header[data-add-pressed] > .column-day-header {
+    .lane-day[data-add-pressed] > .date-column,
+    .day-column[data-add-pressed] > .column-day-header {
       --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
 
-    .day-table[data-add-pressed] td.date-column,
-    .day-column[data-add-pressed] > .column-day-header,
-    .grid-day-header[data-add-pressed] > .column-day-header,
     .grid-day-body[data-add-pressed]::before {
       background-color: rgba(128, 128, 128, 0.16);
+    }
+  }
+
+  /* ===== THE DAY'S WASH =====
+   * The wash is a layer of the day's own, behind its date: a pseudo-element drawn under the
+   * day's content (a date cell isolates it; a header's date box stands over it), so it takes no
+   * room and nothing the day holds moves. It fills
+   * the space the card's lines give the day: where lanes draw lines, from line to line, square,
+   * the lines left showing; where nothing bounds the day, a tile in the events' radius, clear
+   * of the events. Where a header's text starts at the header's own edge (Column and Grid
+   * without lanes), the wash starts there too, as the content clips anything further out at
+   * the first day. Its geometry is the same hovered, pressed and at rest; only its color
+   * changes, so the motion's fade is the layer's.
+   *
+   * List: the date cell, 8px in at its start, which is the content's edge and the rules', and
+   * 10px short of the events, clear of a to-do's ring where the day line runs, in the events'
+   * radius, as tall as the day. */
+  .day-table td.date-column:has(.day-add-button),
+  .lane-matrix > .lane-day > .date-column:has(.day-add-button) {
+    isolation: isolate;
+  }
+
+  .day-table td.date-column:has(.day-add-button)::before,
+  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    background-color: var(--calendar-card-day-add-wash, transparent);
+    pointer-events: none;
+  }
+
+  /* A rule of its own, as a browser without :has() drops a whole list holding one. */
+  .column-day-header.day-add-button::after {
+    content: '';
+    position: absolute;
+    background-color: var(--calendar-card-day-add-wash, transparent);
+    pointer-events: none;
+  }
+
+  /* Without :has() (Safari before 15.4, Chrome before 105, Firefox before 121) no date cell can
+     find its button, and a pressed date washes its whole cell, as it did before the layer: a lane
+     date as an image over its ground, which while the lanes scroll is opaque and set later; and
+     Grid's header, which keeps its own layer there (Grid, below), is pressed itself. */
+  @supports not selector(:has(a)) {
+    .day-table[data-add-pressed] td.date-column {
+      background-color: var(--calendar-card-day-add-wash);
+    }
+
+    .lane-day[data-add-pressed] > .date-column {
+      background-image: linear-gradient(
+        var(--calendar-card-day-add-wash),
+        var(--calendar-card-day-add-wash)
+      );
+    }
+
+    .grid-day-header[data-add-pressed] > .column-day-header {
+      --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .grid-day-header[data-add-pressed] > .column-day-header {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+      }
+    }
+  }
+
+  .day-table td.date-column:has(.day-add-button)::before {
+    inset-block: 0;
+    inset-inline: 8px 10px;
+    border-radius: var(--calendar-card-event-border-radius);
+  }
+
+  /* List with lanes: from the band's edge, 8px in from the date cell, to the near side of the
+     line beside the dates, and from the rule above the day to the rule below it. The first day
+     holds the room under the band's rule inside its cell; every other day reaches up over the
+     room under the rule above it. A day's rule is day_spacing below the day and day_spacing above
+     the next; a week's rule keeps day_spacing on both sides, a month's one and a half times that
+     (SEPARATOR_SPACING); with no rule between two days, each takes half the space between them. A
+     month rule that names its month stands on its name's line, and the wash stops at its top. */
+  .lane-matrix > .lane-day {
+    --calendar-card-day-wash-above: 0px;
+    --calendar-card-day-wash-below: var(--calendar-card-day-spacing);
+  }
+
+  .lane-matrix > :is(.separator, .week-separator) + .lane-day {
+    --calendar-card-day-wash-above: var(--calendar-card-day-spacing);
+  }
+
+  .lane-matrix > .month-separator + .lane-day {
+    --calendar-card-day-wash-above: calc(1.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day + .lane-day {
+    --calendar-card-day-wash-above: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day:has(+ .lane-day) {
+    --calendar-card-day-wash-below: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day:has(+ .week-separator) {
+    --calendar-card-day-wash-below: calc(2 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day:has(+ .month-separator) {
+    --calendar-card-day-wash-below: calc(2.5 * var(--calendar-card-day-spacing));
+  }
+
+  /* A week's row of numbers keeps half its rule's spacing on either side (renderWeekRow): half
+     day_spacing at a week, three quarters at a month, which only a row naming its month shows.
+     An unnamed row at a month keeps a quarter of day_spacing clear of the wash. */
+  .lane-matrix > .lane-day:has(+ .week-row-table) {
+    --calendar-card-day-wash-below: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .week-row-table + .lane-day {
+    --calendar-card-day-wash-above: calc(0.5 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .lane-day:has(+ .week-row-table .month-separator-labeled) {
+    --calendar-card-day-wash-below: calc(0.75 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix > .week-row-table:has(.month-separator-labeled) + .lane-day {
+    --calendar-card-day-wash-above: calc(0.75 * var(--calendar-card-day-spacing));
+  }
+
+  .lane-matrix:not(.lane-matrix-scrolls) > .lane-day > .date-column:has(.day-add-button)::before {
+    inset-block: calc(-1 * var(--calendar-card-day-wash-above))
+      calc(-1 * var(--calendar-card-day-wash-below));
+    inset-inline: 8px calc(-0.5 * (var(--calendar-card-lane-gap) - 1px));
+  }
+
+  /* While the lanes scroll, the date's two layers are its ground: the tail under it and the strip
+     beside it that carries the line (LIST VIEW: LANES). Washed, the strip reaches from the band's
+     edge over the date and up over the room under the rule above, behind the date's content
+     with the tail, and draws its own ground and line as layers only where it stood, so a
+     translucent card's ground is never laid twice; the wash, the top layer, stops a pixel short
+     of the line and at the rule below. At rest both are as they were. */
+  @media (hover: hover) {
+    .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::before,
+    .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after {
+      z-index: -1;
+    }
+
+    .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after {
+      inset-block-start: calc(-1 * var(--calendar-card-day-wash-above));
+      inset-inline-start: 8px;
+      inline-size: auto;
+      border-inline-end-color: transparent;
+      background-color: transparent;
+      background-image:
+        linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
+        linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
+        linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size:
+        calc(100% - 1px)
+          calc(
+            100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below)
+          ),
+        1px calc(100% - var(--calendar-card-day-wash-above)),
+        calc(0.5 * (var(--calendar-card-lane-gap) + 1px))
+          calc(100% - var(--calendar-card-day-wash-above));
+      background-position:
+        left top,
+        right bottom,
+        right bottom;
+    }
+
+    .lane-matrix-scrolls:dir(rtl) > .lane-day > .date-column:has(.day-add-button):hover::after {
+      background-position:
+        right top,
+        left bottom,
+        left bottom;
+    }
+  }
+
+  .lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::before,
+  .lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after {
+    z-index: -1;
+  }
+
+  .lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after {
+    inset-block-start: calc(-1 * var(--calendar-card-day-wash-above));
+    inset-inline-start: 8px;
+    inline-size: auto;
+    border-inline-end-color: transparent;
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--calendar-card-day-add-wash), var(--calendar-card-day-add-wash)),
+      linear-gradient(var(--calendar-card-lane-head-rule), var(--calendar-card-lane-head-rule)),
+      linear-gradient(var(--calendar-card-lane-paper), var(--calendar-card-lane-paper));
+    background-origin: border-box;
+    background-repeat: no-repeat;
+    background-size:
+      calc(100% - 1px)
+        calc(100% - var(--calendar-card-lane-date-tail, 0px) + var(--calendar-card-day-wash-below)),
+      1px calc(100% - var(--calendar-card-day-wash-above)),
+      calc(0.5 * (var(--calendar-card-lane-gap) + 1px))
+        calc(100% - var(--calendar-card-day-wash-above));
+    background-position:
+      left top,
+      right bottom,
+      right bottom;
+  }
+
+  .lane-matrix-scrolls:dir(rtl)
+    > .lane-day[data-add-pressed]
+    > .date-column:has(.day-add-button)::after {
+    background-position:
+      right top,
+      left bottom,
+      left bottom;
+  }
+
+  /* In forced colors a gradient is not drawn, and the strip would lose the ground that covers the
+     lanes passing under it: there it stays as it stands at rest, and the date's outline (HOVER
+     MOTION) answers the pointer and the press. */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after {
+        inset-block-start: 0;
+        inset-inline-start: auto;
+        inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+        border-inline-end-color: var(--calendar-card-lane-head-rule);
+        background-color: var(--calendar-card-lane-paper);
+        background-image: none;
+      }
+    }
+
+    .lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after {
+      inset-block-start: 0;
+      inset-inline-start: auto;
+      inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+      border-inline-end-color: var(--calendar-card-lane-head-rule);
+      background-color: var(--calendar-card-lane-paper);
+      background-image: none;
+    }
+  }
+
+  /* A header's layer needs no stacking of its own: everything a header holds is its date's box,
+     which stands over the layer at z-index 2. Isolating the header instead made Chromium
+     rasterize the header row differently from one render to the next, a level of one in a few
+     hundred pixels, with nothing hovered.
+
+     Column view: the header, a tile in the events' radius that stops halfway down the room above
+     the first event. Grid: the header from line to line, its top corners rounded, standing on
+     the line under the headers. Column view's lanes: the day's part of the band, from its top to
+     its rule and from the line before the day to the line after it, the last day to the band's
+     end in the band's corner. The rule under a header, where day_header_separator_width draws
+     one, stands over the wash (.column-header-separator). */
+  .column-day-header.day-add-button::after {
+    inset: 0 0 calc(var(--calendar-card-column-header-gap, 8px) / 2);
+    border-radius: var(--calendar-card-event-border-radius);
+  }
+
+  /* Grid: the day's column box carries the wash, as tall as the row of dates, which a header
+     taller than another's sets, so every day's wash stands on the line under the dates. It holds
+     nothing but the header, whose date's box stands over the layer. Where :has() is unknown the
+     header keeps its own layer, as tall as its own content. */
+  .grid-day-header > .column-day-header.day-add-button::after {
+    inset: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  @supports selector(:has(a)) {
+    .grid-day-header > .column-day-header.day-add-button::after {
+      content: none;
+      background-color: transparent;
+    }
+
+    .grid-day-header:has(> .column-day-header.day-add-button) {
+      position: relative;
+    }
+
+    .grid-day-header:has(> .column-day-header.day-add-button)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-start-start-radius: var(--calendar-card-event-border-radius);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+      background-color: var(--calendar-card-day-add-wash, transparent);
+      pointer-events: none;
+    }
+
+    @media (hover: hover) {
+      .grid-day-header:has(> .column-day-header.day-add-button:hover) {
+        --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+      }
+    }
+
+    /* As specific as the hover, and after it, so a mouse's press shows pressed. */
+    .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
+      --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .grid-day-header:has(> .column-day-header.day-add-button:hover) {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+        }
+      }
+
+      .grid-day-header[data-add-pressed]:has(> .column-day-header.day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+      }
+    }
+  }
+
+  /* The lanes' bounds take the band's lines, which the last day and a band with week numbers
+     only find with :has(): without it the header keeps the tile above, inside its own box, rather
+     than a wash that would run past the band or over the week's numbers. */
+  @supports selector(:has(a)) {
+    .column-grid.with-lanes > .day-column > .column-day-header.day-add-button::after {
+      inset-block: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px)) 0;
+      inset-inline: calc(-0.5 * (var(--calendar-card-column-gap) - 1px));
+      border-radius: 0;
+    }
+
+    .column-grid.with-lanes
+      > .day-column:not(:has(~ .day-column))
+      > .column-day-header.day-add-button::after {
+      inset-inline-end: 0;
+      border-start-end-radius: var(--calendar-card-lane-band-radius);
+    }
+
+    /* Week numbers take a row of the band above the headers, which is the week's rather than a
+       day's: the wash starts under it, at the 2px its badges keep below them, and the last day,
+       no longer at the band's top, keeps square corners. */
+    .column-grid.with-lanes:has(> .column-week-number)
+      > .day-column
+      > .column-day-header.day-add-button::after {
+      inset-block-start: -2px;
+      border-start-end-radius: 0;
     }
   }
 
@@ -6430,6 +7159,12 @@ export const cardStyles = css`
     margin-bottom: calc(var(--rule-gap) / 2 - var(--rule-width) / 2);
   }
 
+  /* Under a header that washes, the rule stands over the wash (THE DAY'S WASH), as the lines
+     between lanes do; positioned without an offset, it moves nothing. */
+  .column-day-header.day-add-button ~ .column-header-separator {
+    position: relative;
+  }
+
   /* Week numbers occupy the grid's own band row. Every column emits the cell and
    * hides non-starts, so the band is one uniform height across the card and the
    * weekday rows cannot stagger. Keeping the cell here rather than inside the day
@@ -6452,10 +7187,8 @@ export const cardStyles = css`
      offset measured from content could keep above the headers.
 
      z-index 1 lifts a header over the events, which are positioned but take no z-index. Its
-     ground (Pinned rows) is drawn by ::before, under everything in it, and ::after lays its wash
-     back over the ground while a day-add header is hovered or pressed, from the property the
-     wash rules write beside it. Its own background is cleared, so the wash is not laid twice
-     before the area scrolls. */
+     ground (Pinned rows) is drawn by ::before, under everything in it, and a day-add header's
+     wash (THE DAY'S WASH) lies over the ground on ::after. Its own background is cleared. */
   .column-grid[data-pinned] > .day-column {
     align-self: stretch;
   }
@@ -6467,17 +7200,12 @@ export const cardStyles = css`
     background-color: transparent;
   }
 
-  .column-grid[data-pinned] > .day-column > .column-day-header::before,
-  .column-grid[data-pinned] > .day-column > .column-day-header::after {
+  .column-grid[data-pinned] > .day-column > .column-day-header::before {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-  }
-
-  .column-grid[data-pinned] > .day-column > .column-day-header::after {
-    background-color: var(--calendar-card-day-add-wash, transparent);
   }
 
   /* An event that takes focus, or that a search rings, is brought into view below the pinned
@@ -6537,26 +7265,51 @@ export const cardStyles = css`
      separator being orphaned at the end of a line, and the word joiner in the folded
      separator's own content does that job properly. Scoped to the column, so the list
      view keeps its single line. */
-  .column-events .time {
+  .column-events .time,
+  .lane-matrix .time {
     justify-content: flex-start;
     box-sizing: border-box;
     column-gap: 4px;
     padding-inline-start: calc(var(--calendar-card-icon-size-time, 14px) + 4px);
   }
 
-  .column-events .time-actual {
+  .column-events .time-actual,
+  .lane-matrix .time-actual {
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
+  }
+
+  /* Inside List's day-table cell, WebKit's intrinsic sizing pass under-measures .time-actual by a
+     few pixels when it holds a folded countdown, wrapping the countdown onto a second line even in
+     a wide lane. Letting a non-empty .time-actual fill the .time row keeps wide lanes on one
+     line while :empty collapses to zero when show_time is false (backlog item 841). */
+  .lane-matrix .time-actual:not(:empty) {
+    flex: 1 1 auto;
+  }
+
+  .lane-matrix .time-actual > .now-time {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   /* anywhere, not break-word: a countdown word breaks only where it cannot fit a line of its
      own, and it stops holding the row at its own width. .time-actual is a flex item at
      min-width: auto, so an unhyphenated "tomorrow" otherwise stood out of an 80px column. The
      time and its dot still hold the row, so the dot never has to be broken off it. */
-  .column-events .time-countdown {
+  .column-events .time-countdown,
+  .lane-matrix .time-countdown {
     margin-inline-start: 0;
     text-align: start;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* List lanes use td.event inside .lane-matrix, so when show_time is false the trailing-countdown
+     rule (specificity 0,4,1) must be overridden at higher specificity (backlog item 841). */
+  .lane-matrix td.event .time-location > .time > .time-countdown {
+    flex-shrink: 1;
+    margin-inline-end: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   /* Generated, not baked into the strings: the countdown is translated into 35 languages
@@ -6574,7 +7327,8 @@ export const cardStyles = css`
      spaces as one word, and only where all of it allows hyphenation, so the countdown's
      first word, behind the zero-width space, also stops the word before the dot hyphenating
      there ("Ganztägig" before "morgen"). */
-  .column-events .time-countdown::before {
+  .column-events .time-countdown::before,
+  .lane-matrix .time > .time-countdown::before {
     content: '·';
     margin-inline-end: 4px;
     overflow-wrap: normal;
@@ -6602,21 +7356,27 @@ export const cardStyles = css`
      set the width the time's box could not go below, side by side: on a 240px list card the
      title kept a few pixels and the pill was cut short anyway. */
   .column-events .time-actual:has(> .allday-badge + .time-text),
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text),
   .time-beside-title .time-actual:has(> .allday-badge + .time-text) {
     flex-wrap: wrap;
     margin-inline-start: 0;
   }
 
-  .column-events .time-actual:has(> .allday-badge + .time-text) > ha-icon {
+  .column-events .time-actual:has(> .allday-badge + .time-text) > ha-icon,
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text) > ha-icon {
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
   }
 
   .column-events .time-actual:has(> .allday-badge + .time-text) > .allday-badge,
+  .lane-matrix .time-actual:has(> .allday-badge + .time-text) > .allday-badge,
   .time-beside-title .time-actual:has(> .allday-badge + .time-text) > .allday-badge {
     max-width: calc(100% - 5px);
   }
 
   .column-events
+    .time-actual:has(> .allday-badge + .time-text > .time-countdown:first-child)
+    > .allday-badge,
+  .lane-matrix
     .time-actual:has(> .allday-badge + .time-text > .time-countdown:first-child)
     > .allday-badge,
   .time-beside-title
@@ -6627,6 +7387,8 @@ export const cardStyles = css`
 
   .column-events .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .column-events .time-actual .allday-badge + .time-text > .time-countdown:first-child,
+  .lane-matrix .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
+  .lane-matrix .time-actual .allday-badge + .time-text > .time-countdown:first-child,
   .time-beside-title .time-actual .allday-badge + .time-text:has(> .time-countdown:first-child),
   .time-beside-title .time-actual .allday-badge + .time-text > .time-countdown:first-child {
     display: contents;
@@ -6750,11 +7512,10 @@ export const cardStyles = css`
   }
 
   /* A press on a lane's part of a day, where it adds an event in the lane's calendar or runs the
-     day's tap, washes that part, as a press on a day washes its date. Laid as an image, so a date
-     pinned on its own ground while the lanes scroll keeps that ground under the wash. */
-  .lane-cell[data-add-pressed],
-  .lane-day[data-add-pressed] > .date-column {
-    --calendar-card-lane-wash: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+     day's tap, washes that part, as a press on a day washes its date (THE DAY'S WASH). Laid as an
+     image, over whatever ground the part has. */
+  .lane-cell[data-add-pressed] {
+    --calendar-card-lane-wash: ${WASH_GROUND};
     background-image: linear-gradient(
       var(--calendar-card-lane-wash),
       var(--calendar-card-lane-wash)
@@ -6762,8 +7523,7 @@ export const cardStyles = css`
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .lane-cell[data-add-pressed],
-    .lane-day[data-add-pressed] > .date-column {
+    .lane-cell[data-add-pressed] {
       --calendar-card-lane-wash: rgba(128, 128, 128, 0.16);
     }
   }
@@ -6873,8 +7633,23 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     justify-content: var(--calendar-card-lane-date-justify, center);
-    padding-inline-start: 16px;
-    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    --date-pad-start: 16px;
+    --date-pad-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    --date-anchor-edge: calc(var(--day-anchor-start, 8px) - var(--date-pad-start));
+    --date-room: calc(
+      var(--date-pad-end) +
+        max(
+          0px,
+          (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width))) /
+            2 - 1px
+        )
+    );
+  }
+
+  .lane-matrix > .lane-day > .date-column > .day-anchor {
+    --date-pad-start: var(--day-anchor-start, 8px);
+    --date-pad-end: var(--day-anchor-end, 12px);
+    --date-marker-edge: var(--date-anchor-edge);
   }
 
   .lane-matrix > .lane-day > .lane-cell {
@@ -7296,11 +8071,15 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. */
+  /* Each line from the band's foot to the last day, in the middle of the gap before its lane. It
+     starts a pixel up, under the band's rule, which is drawn over it, as Columns' rule takes the
+     first pixel of the row under it: two edges that only met could round apart at a scale that
+     is not whole, such as Safari's pinch zoom, and leave a pixel of paper between the rule and
+     the lines. */
   .lane-matrix > :is(.lane-rule, .lane-rail) {
     position: absolute;
     grid-row: 2 / auto;
-    inset-block: 0;
+    inset-block: -1px 0;
     pointer-events: none;
   }
 
@@ -7383,6 +8162,18 @@ export const cardStyles = css`
     border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-paper);
     pointer-events: none;
+  }
+
+  /* The first day's rail starts a pixel up, under the band's rule, as the lines do (above). The
+     row naming the lanes stands over the dates for that, as it does while pinned, so the rule is
+     drawn over that pixel. */
+  .lane-matrix-scrolls > .lane-heads {
+    z-index: 3;
+  }
+
+  .lane-matrix-scrolls > .lane-heads + .lane-day > .date-column::after,
+  .lane-matrix-scrolls > .lane-heads + .lane-week-number + .lane-day > .date-column::after {
+    inset-block-start: -1px;
   }
 
   /* The tail by what follows the day: its own day_spacing below it, then a day's rule and the
@@ -7606,6 +8397,15 @@ export const cardStyles = css`
     margin-inline-start: 0;
   }
 
+  /* The events area's clip, out at the card's inline start, so the now pill can reach into the
+     card's padding beside the hour axis (.grid-now-pill). Its own padding stands for the card's,
+     so nothing inside it moves, and nothing else in the grid draws there. Not while a crammed
+     grid scrolls its days in the area, which would then scroll them under the padding. */
+  .calendar-card-pro.grid-view:not(.days-scroll) .content-container {
+    margin-inline-start: calc(-1 * var(--calendar-card-grid-inset));
+    padding-inline-start: var(--calendar-card-grid-inset);
+  }
+
   /* As in column view: the toolbar's 8px stands for the title's margin, gone here. */
   .calendar-card-pro.grid-view .card-toolbar {
     padding-inline-start: 0;
@@ -7706,6 +8506,13 @@ export const cardStyles = css`
 
   ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before {
     grid-row: 3;
+  }
+
+  /* The pill's track sticks with the axis, drawn over it on the same rung. */
+  ha-card.days-scroll .grid-container > .grid-now-pill-track {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
   }
 
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
@@ -8122,7 +8929,7 @@ export const cardStyles = css`
     }
   }
 
-  /* A banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
+  /* In Grid, a banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
      with the title's ellipsis rather than dropping it whole (bannerTitle in grid.ts). A banner is
      one line of text high, as a Month line is, so its picture stays the text's height whatever
      label_image_size says; the day's panel and the List rows draw rows, which take it. Each part
@@ -9971,30 +10778,59 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  /* Inside today's column only, so it says where today has got to rather than drawing
-     a line across days it makes no claim about.
+  /* ===== The now indicator =====
 
-     Beneath the blocks, like the hour rules, which is what this element is for: the line
-     where no block is, in the gaps between them and across the column's empty hours. No
-     z-index is what puts it there, not an oversight. It sits before .grid-day-plane in the
-     day body, and positioned boxes without one paint in document order, so every block
-     paints after it. That leaves it above the weekend tint and the hour rules, which are
-     not positioned, and below the vertical day rules at z-index 1, which only meet it at
-     the column's edges.
+     Four parts, all in one color: --calendar-card-grid-now-ink, the now ink a list row writes
+     "Now" in (.event-now, above), mixed from the now_color Grid resolves, which the renderer
+     writes as --calendar-card-grid-now-color: time_grid's now_color, else the card's own. Darker
+     than the stored color on a light card and lighter on a dark one, so the pill's time, written
+     in the page's background color, and both lines stand off the card in either.
+
+       .grid-now-pill   on the hour axis, the current time in the page's color on the ink,
+                        hiding the hour labels it covers (.grid-axis-pill .grid-axis-label,
+                        below); its end meets the first day's leading rule, where the lines begin
+       .grid-now-rail   a faint line at the same height across every day of the window, from
+                        the pill on, so the pill and today's line read as one line through the week
+       .grid-now-line   today's own line, solid, from its dot to the column's end
+       .grid-now-dot    centered on today's leading day rule; left out where today is the first
+                        day and the pill is drawn, since the line then starts at the pill
+
+     Drawn only while the window holds today and the time is inside the band; elsewhere none of
+     it is. Every part is centered on the time: 2px lines one pixel up, the dot and pill half
+     their height up. */
+
+  /* Beneath the blocks, like the hour rules: no z-index, and before .grid-day-plane in the day
+     body, so every block paints after it. Above the weekend tint and the hour rules, which are
+     not positioned, and below the vertical day rules at z-index 1, which it meets at the
+     column's leading edge under the dot. It starts at the dot's center, half the gutter before
+     the column, which on the first day is the pill's end, and runs past the column's end across the gutter to the next day's rule, which
+     its cap then covers: the solid line is one stroke from the dot to the next day. The last day
+     has no rule after it, and the renderer sets --calendar-card-grid-now-end to 0px there, so it
+     ends at its own edge with no cap.
 
      Within the width of the event under way, that block draws the line itself, over its own
-     fill and under its own text: see .grid-event-now below. Beneath the blocks alone, a tint
-     dimmed the line and a raised block's backdrop hid it outright, so the very event under
-     way stood between the reader and the line.
-
-     Its color is now_color, the same property a running event's time reads in list and
-     column view, so the card has one color for "now" in every view. */
+     fill and under its own text: see .grid-event-now below. */
   .grid-now-line {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: calc(-0.5 * var(--calendar-card-grid-gap, 0px))
+      calc(-1 * var(--calendar-card-grid-now-end, var(--calendar-card-grid-gap, 0px)));
     height: 2px;
-    background: var(--calendar-card-now-color, #34d399);
+    margin-top: -1px;
+    background: var(--calendar-card-grid-now-ink);
     pointer-events: none;
+  }
+
+  /* The cap over the next day's rule, which paints above the line at z-index 1. A pseudo-element
+     with a z-index of its own joins the day body's stacking context without making the line one,
+     so the line itself stays beneath the blocks. */
+  .grid-now-line::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--calendar-card-grid-now-end, var(--calendar-card-grid-gap, 0px));
+    background: inherit;
+    z-index: 2;
   }
 
   /* The now line again, inside the block that is under way, painted as that block's own
@@ -10025,43 +10861,246 @@ export const cardStyles = css`
      What this leaves: the hover and pressed washes are inset shadows, which paint over a
      background image, so they tint the line inside the block they wash. A translucent
      now_color reads stronger inside the block, where the copy lands on the original seen
-     through the fill. Forced colors and printing without backgrounds drop the copy, as they
-     drop the line itself. And .grid-now-line styles only the part between blocks, so the
-     line is restyled through now_color, not through that class. */
+     through the fill. Printing without backgrounds drops the copy, as it drops the line itself;
+     forced colors draw the line over the blocks instead (below). And .grid-now-line styles only the part between blocks, so the
+     line is restyled through its color, not through that class. The copy is centered on the
+     time, as the line is, hence the pixel up, and laid on a band of the card's own color a
+     pixel wider each side, so the line still stands off an event's fill. */
   @supports (background-position: 0 calc(1cqh - clamp(0px, 1cqh, 100cqh))) {
     .grid-day-plane-now .grid-event-now {
-      background-image: linear-gradient(
-        var(--calendar-card-now-color, #34d399),
-        var(--calendar-card-now-color, #34d399)
+      --calendar-card-grid-now-in-block: calc(
+        var(--calendar-card-grid-now-y) - clamp(
+            0px,
+            calc(
+              var(--calendar-card-grid-block-top-cqh) + var(--calendar-card-grid-block-gap-above)
+            ),
+            calc(100cqh - min(var(--calendar-card-grid-block-floor), 100cqh))
+          )
       );
-      background-repeat: no-repeat;
-      background-size: 100% 2px;
-      background-position: 0
-        calc(
-          var(--calendar-card-grid-now-y) - clamp(
-              0px,
-              calc(
-                var(--calendar-card-grid-block-top-cqh) + var(--calendar-card-grid-block-gap-above)
-              ),
-              calc(100cqh - min(var(--calendar-card-grid-block-floor), 100cqh))
-            )
+      background-image:
+        linear-gradient(var(--calendar-card-grid-now-ink), var(--calendar-card-grid-now-ink)),
+        linear-gradient(
+          var(--calendar-card-background-color, var(--card-background-color)),
+          var(--calendar-card-background-color, var(--card-background-color))
         );
+      background-repeat: no-repeat;
+      background-size:
+        100% 2px,
+        100% 4px;
+      background-position:
+        0 calc(var(--calendar-card-grid-now-in-block) - 1px),
+        0 calc(var(--calendar-card-grid-now-in-block) - 2px);
     }
   }
 
-  /* The dot that marks which column the line belongs to. Its own element, after the plane
-     and at z-index 2, so it stays above the blocks and the day rules while the line itself
-     goes under them. The negative top margin centers it on the 2px line. */
+  /* The dot that marks which column the line belongs to, centered on the day's leading rule:
+     the gutter's middle, half the gutter before the column. Its own element, after the plane and
+     at z-index 2, so it stays above the blocks and the day rules while the line itself goes
+     under them. */
   .grid-now-dot {
     position: absolute;
-    inset-inline-start: -3px;
-    width: 8px;
-    height: 8px;
-    margin-top: -3px;
+    inset-inline-start: calc(-0.5 * var(--calendar-card-grid-gap, 0px) - 4.5px);
+    width: 9px;
+    height: 9px;
+    margin-top: -4.5px;
     border-radius: 50%;
-    background: var(--calendar-card-now-color, #34d399);
+    background: var(--calendar-card-grid-now-ink);
+    /* A hairline of the card's own color around it, so the dot stands off the day rule it sits
+       on and off an event's fill. */
+    box-shadow: 0 0 0 1px var(--calendar-card-background-color, var(--card-background-color));
     pointer-events: none;
     z-index: 2;
+  }
+
+  /* The faint line across every day, one element over all of them, from where the pill ends, the
+     first day's leading rule (below). Beneath the blocks and the day rules as today's line is, so
+     an event's fill covers it: it marks the hour, not the events. A tenth of the color, the same
+     on past and future days. */
+  .grid-now-rail {
+    grid-column: 2 / -1;
+    grid-row: 4;
+    position: relative;
+    pointer-events: none;
+  }
+
+  .grid-now-rail::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: var(--calendar-card-grid-now-top);
+    height: 2px;
+    margin-top: -1px;
+    background: var(--calendar-card-grid-now-ink);
+    opacity: 0.1;
+    pointer-events: none;
+  }
+
+  /* The time, bold at the hour labels' size, in the page's color on the ink, as tall as a
+     label's line and a quarter, and fully rounded. Tabular digits, so it holds one width as the
+     minutes change.
+
+     It keeps the axis where the hour labels put it. Its end meets the first day's leading rule,
+     half the gutter past the axis, where the lines begin, and it reaches back past the labels into
+     the card's inline padding, which the events area keeps unclipped in Grid for it
+     (.grid-view:not(.days-scroll) .content-container). Kept inside the axis vertically at the
+     band's ends.
+
+     Its place across is set on .grid-now-pill-anchor around it, a zero-width strip down the axis,
+     and its room in the sizer on .grid-now-pill-sample around its copy there, both in the axis's
+     own font: the gutter and the card's padding may be written in em, which on the pill itself
+     would be the time's em, not the grid's. */
+  .grid-now-pill,
+  .grid-now-pill-sample > span {
+    font-size: var(--calendar-card-font-size-time);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.26em;
+    padding-inline: 0.33em;
+    white-space: nowrap;
+  }
+
+  /* The axis's cell over the axis, widened by the pill's reach and end, so a clip both ways keeps
+     it in the band. Inside the axis, which clipped top and bottom alone, Safari cut its start. */
+  .grid-now-pill-track {
+    position: relative;
+    margin-inline: calc(-1 * var(--calendar-card-grid-pill-reach))
+      calc(-1 * var(--calendar-card-grid-pill-end));
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* How far the pill may reach before the axis, into the card's padding: all of it but 3px, so it
+     stands clear of the card's edge. A crammed grid's events area scrolls, which clips at its own
+     edge where the axis starts, so there it may reach none. And how far past the axis it ends: at
+     the first day's leading rule, half the gutter on, where the faint line and today's line
+     begin. */
+  .grid-container {
+    --calendar-card-grid-pill-reach: calc(var(--calendar-card-grid-inset, 0px) - 3px);
+    --calendar-card-grid-pill-end: calc(0.5 * var(--calendar-card-grid-gap, 0px));
+  }
+
+  ha-card.days-scroll .grid-container {
+    --calendar-card-grid-pill-reach: 0px;
+  }
+
+  /* The pill-wide reading (22:58) in the axis's hidden sizer, less what the pill takes from beyond
+     the axis: its reach, the axis's own padding and its end past the axis. At the shipped sizes
+     that is about the width of an hour label, so the axis keeps the labels' width. Where it is
+     not, a larger time font or a padding a theme took away, the axis widens just enough for the
+     pill, whether or not today is shown, so paging never moves the days. */
+  .grid-axis-sizer .grid-now-pill-sample {
+    font-size: inherit;
+    line-height: inherit;
+    height: 0;
+    margin-inline-start: calc(
+      -1 *
+        (
+          var(--calendar-card-grid-pill-reach) +
+            ${GRID_AXIS_PADDING_START_PX + GRID_AXIS_PADDING_END_PX}px +
+            var(--calendar-card-grid-pill-end)
+        )
+    );
+  }
+
+  .grid-now-pill-anchor {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    pointer-events: none;
+  }
+
+  .grid-now-pill {
+    position: absolute;
+    inset-inline-end: 0;
+    top: clamp(0px, calc(var(--calendar-card-grid-now-top) - 0.63em), calc(100% - 1.26em));
+    border-radius: 0.63em;
+    background: var(--calendar-card-grid-now-ink);
+    /* The page's background rather than the card's, as the filled all-day pill's ink: the card's
+       may be transparent, and the time would be drawn in nothing. */
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
+    text-align: center;
+  }
+
+  /* The faint line, and the line of a first day that is today, start where the pill ends. */
+  .grid-now-rail {
+    margin-inline-start: calc(
+      var(--calendar-card-grid-pill-end) - var(--calendar-card-grid-gap, 0px)
+    );
+  }
+
+  .grid-now-line-from-pill {
+    inset-inline-start: calc(
+      var(--calendar-card-grid-pill-end) - var(--calendar-card-grid-gap, 0px)
+    );
+  }
+
+  /* An hour label the pill covers is not drawn, as a label under a badge would be: it moves a
+     whole axis down, where the axis clips it. Measured in pixels from the label's center to the
+     pill's, both as placed, clamps included, so it holds at any hour height, under a fixed height
+     that compresses the hours and at any label cadence; the two meet once that distance is under
+     the pill's half height, 0.63 of a label's em, and a label's ink, 0.4 of it. max(d, -d) is the
+     distance's size, which needs no abs(). The overlap is scaled by a hundred thousand, so the
+     move is a step: a label overlapping by a thousandth of a pixel already goes the whole axis.
+     Scaled by a thousand, one a few hundredths of a pixel inside the cutoff moved by only some of
+     the axis, and stood beside the wrong hour. */
+  .grid-axis-pill .grid-axis-label {
+    --calendar-card-grid-label-at: clamp(
+      0px,
+      calc(var(--calendar-card-grid-axis-label-top) - 0.5em),
+      calc(100% - 1em)
+    );
+    --calendar-card-grid-label-off: calc(
+      var(--calendar-card-grid-label-at) +
+        0.5em - clamp(0.63em, var(--calendar-card-grid-now-top), calc(100% - 0.63em))
+    );
+    top: calc(
+      var(--calendar-card-grid-label-at) +
+        clamp(
+          0px,
+          calc(
+            (
+                1.03em - max(
+                    var(--calendar-card-grid-label-off),
+                    -1 * var(--calendar-card-grid-label-off)
+                  )
+              ) *
+              100000
+          ),
+          100%
+        )
+    );
+  }
+
+  /* Forced colors drop backgrounds, and every part is one. The pill and today's line and dot take
+     system colors instead: the pill as a highlight, the line and dot in the text color. The line
+     goes over the blocks there, since the copy a block under way draws of it is a gradient, which
+     forced colors drop, and an event's tile would otherwise hide it. The faint line is decoration,
+     and is left out. */
+  @media (forced-colors: active) {
+    .grid-now-pill,
+    .grid-now-line,
+    .grid-now-line::after,
+    .grid-now-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      box-shadow: none;
+    }
+
+    .grid-now-pill {
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .grid-now-line {
+      z-index: 2;
+    }
+
+    .grid-now-rail {
+      display: none;
+    }
   }
 
   /* ===== MONTH VIEW STYLES ===== */
@@ -10498,6 +11537,51 @@ export const cardStyles = css`
     padding-block: 0.25px;
   }
 
+  .month-bar-labeled-title {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .month-bar-start-label {
+    flex: none;
+    min-width: 0;
+    max-inline-size: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--calendar-card-font-size-event);
+    font-weight: var(--calendar-card-font-weight-event, 500);
+    line-height: 1.2;
+    color: var(--calendar-card-color-event);
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .month-bar-start-label {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
+  .month-bar:not(.grid-banner-timed) > .month-bar-start-label {
+    margin-inline-end: 0.3em;
+  }
+
+  .grid-banner.continues-before .month-bar-start-label::before {
+    content: var(--calendar-card-banner-carry-before, '\\25C2\\00A0');
+  }
+
+  .grid-banner.continues-before .month-bar-labeled-title::before {
+    content: none;
+  }
+
+  .month-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: var(--calendar-card-inline-room);
+    margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
   .month-bar.continues-before {
     margin-inline-start: 0;
   }
@@ -10715,10 +11799,7 @@ export const cardStyles = css`
      today washes over its shade: a color here would replace the shade, and on a weekend today
      lose to the tint's more specific rule. */
   .month-day[data-add-pressed] {
-    background-image: linear-gradient(
-      color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent),
-      color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)
-    );
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
@@ -10805,15 +11886,24 @@ export const cardStyles = css`
     content: none;
   }
 
-  /* Every number sits in the same box, so today's tile and the selected day's mark draw
-     around it without moving it. The tile centers its digits its own way, on their cap height
-     where the browser can, so only the other numbers are made flex boxes here. */
+  /* Every number sits in the same box, so today's tile, the selected day's mark and the
+     pointer's tile draw around it without moving it, and in one shape: this box, its 0.6em
+     corner, and today's tile's continuous corners where the browser draws a squircle
+     (.day.today-tile). Without one, all three are plain round. The tile centers its digits its
+     own way, on their cap height where the browser can, so only the other numbers are made flex
+     boxes here. */
   .month-narrow .month-date > .day {
     box-sizing: border-box;
     width: 1.75em;
     height: 1.75em;
     margin: 0;
     border-radius: 0.6em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-narrow .month-date > .day {
+      corner-shape: squircle;
+    }
   }
 
   .month-narrow .month-date > .day:not(.today-tile) {
@@ -10860,12 +11950,58 @@ export const cardStyles = css`
     font-weight: 600;
   }
 
-  /* The mark takes today's tile's shape, so the two read as one shape in the same weeks (backlog
-     item 716): the box and the 0.6em corner above, both shared, and the tile's continuous corners
-     where the browser draws a squircle (.day.today-tile). Without one, both are plain round. */
-  @supports (corner-shape: squircle) {
-    .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
-      corner-shape: squircle;
+  /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
+     number's box above, the shape of today's tile and the selected day's mark (backlog items 716
+     and 752), the text color at 10%, 20% pressed. A faint step toward the mark a tap draws, and
+     gray rather than the accent, which on any other day would read as a second, fainter today.
+     Laid over the number's own fill as a gradient, so on today's tile it deepens the tile rather
+     than replacing it; as a gradient it changes at once, which no browser interpolates. Without
+     color-mix() the card's neutral gray stands in. */
+  ha-card {
+    --calendar-card-day-mark-hover: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
+    --calendar-card-day-mark-pressed: color-mix(
+      in srgb,
+      var(--primary-text-color) 20%,
+      transparent
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    ha-card {
+      --calendar-card-day-mark-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --calendar-card-day-mark-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  @media (hover: hover) {
+    .month-narrow .month-day:not(.month-selected):hover .month-date > .day {
+      background-image: linear-gradient(
+        var(--calendar-card-day-mark-hover),
+        var(--calendar-card-day-mark-hover)
+      );
+    }
+  }
+
+  .month-narrow .month-day:not(.month-selected):active .month-date > .day {
+    background-image: linear-gradient(
+      var(--calendar-card-day-mark-pressed),
+      var(--calendar-card-day-mark-pressed)
+    );
+  }
+
+  /* In forced colors, where the tile is discarded, the day outlines its hover dashed and its
+     press doubled, as every control does (HOVER MOTION), and never over the keyboard's ring. */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .month-narrow .month-day:not(.month-selected):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .month-narrow .month-day:not(.month-selected):active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
     }
   }
 
@@ -10995,6 +12131,24 @@ export const cardStyles = css`
      name moves 6px in rather than the box 6px out. */
   .month-day-list-header.day-add-button {
     padding-inline: 6px;
+  }
+
+  /* Its wash is a layer behind the name (THE DAY'S WASH), the header's own box less half the
+     room under the name, so it stops 4px short of the first row rather than touching it, and
+     nothing moves. */
+  .month-day-list-header.day-add-button {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .month-day-list-header.day-add-button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 4px;
+    border-radius: inherit;
+    background-color: var(--calendar-card-day-add-wash, transparent);
+    pointer-events: none;
   }
 
   .month-day-list-date {
@@ -11218,17 +12372,20 @@ export const cardStyles = css`
 
   @media (hover: hover) {
     .month-day-list-header.day-add-button:hover {
-      background-color: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
     }
   }
 
   .month-day-list[data-add-pressed] > .month-day-list-header {
-    background-color: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+    --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     @media (hover: hover) {
-      .month-day-list-header.day-add-button:hover,
+      .month-day-list-header.day-add-button:hover {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+      }
+
       .month-day-list-more:hover {
         background-color: rgba(128, 128, 128, 0.08);
       }
@@ -11239,7 +12396,7 @@ export const cardStyles = css`
     }
 
     .month-day-list[data-add-pressed] > .month-day-list-header {
-      background-color: rgba(128, 128, 128, 0.16);
+      --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
     }
   }
 `;

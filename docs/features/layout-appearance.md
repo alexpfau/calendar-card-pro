@@ -44,6 +44,11 @@ card_height: 600px
 
 Scrollbars are thin and show only while the pointer is over the events.
 
+The keyboard scrolls them too: Tab to an event, and the arrow keys and Page Down scroll the events
+from there. Where nothing among them but a link takes Tab, as with
+[`event_tap_action: none`](/features/actions#tapping-an-event), the events area takes a Tab stop of
+its own while it scrolls, which screen readers name by the card's title, or its layout's name.
+
 ::: details Values the Card Refuses
 A percentage, or a word such as `fit-content`, would let the events size the card, so the card
 warns and uses `auto` in its place, and `none` for `card_max_height`.
@@ -454,6 +459,51 @@ misspelled unit or a word that is not a font size falls back to the option's def
 
 :::
 
+### A Second Calendar
+
+`secondary_calendar` draws each date a second time in another calendar, small and gray beside the
+first, for a household that keeps the Hebrew date for Shabbat and holidays, the Hijri date for
+Ramadan, or the lunar date for family festivals:
+
+```yaml
+secondary_calendar: hebrew
+```
+
+| Option               | Type   | Default | Description                                                                                      |
+| -------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------ |
+| `secondary_calendar` | string | -       | `hebrew`, `islamic-umalqura`, `islamic-civil`, `persian`, `chinese` or `dangi`. Unset draws none |
+
+Each layout places it where it has room:
+
+- **List**: beside the Gregorian day number, `13 · 3`, in both expanded and compact List. If
+  the two numbers don't fit, only the Gregorian day is shown. The full second date is still
+  available to assistive technology and appears on hover where the second day is visible.
+- **Columns and Grid**: on the weekday's line in each day's header, after the date below it.
+- **Month**: the day alone in the corner opposite the day number, with the month named on the
+  second calendar's 1st and on the page's first day. Where the month's name leaves no room for the
+  day, it is shortened, `Jum. II 21`, or left out; where even the day has no room, as beside a
+  long Gregorian 1st in a narrow cell, that cell draws no second date. The Narrow Month
+  leaves its days as they are and shows the full date, `3 Tevet 5787`, under the Day List's title,
+  as the Day Panel does under its own.
+
+The date is written in the card's [language](/features/event-content#language), by the browser,
+so the option needs no translation. In a card set in Hebrew, a Hebrew date is written in Hebrew
+letters: `ג׳` in List and `ג׳ בטבת` where the month is shown. The option is card-wide: it cannot
+be set in a layout's block. In the editor it is **Second Calendar**, under Events, Weather &
+Language › Format & Language, and the Days page links to it.
+
+::: details Which Day Is Shown
+
+- The second date is the daytime equivalent of the day: the Hebrew date does not move on at sunset.
+- `islamic-umalqura` follows the Saudi Umm al-Qura calendar, and `islamic-civil` the tabular
+  calendar; on some days they differ by one. Where a month starts by a local sighting of the moon,
+  either can be a day off.
+- `chinese` and `dangi` name their months in Chinese, Japanese and Korean; in other languages the
+  month is a number, `11/5`.
+- A browser that cannot write the calendar draws no second date rather than a second Gregorian one.
+
+:::
+
 ### Today & Past Days
 
 `today_date_scale` and `today_date_font_weight` draw today's date larger and bolder, and
@@ -616,6 +666,13 @@ The first value follows the reading direction, as the rest of the list does: it 
 the left on a left-to-right dashboard, and from the right on a right-to-left one such as Hebrew
 or Arabic, where the dates sit on the right. So `15% 50%`, the default, puts the indicator beside
 the date's outer edge either way, and one configuration serves both.
+
+When List centers a [second date](#a-second-calendar) vertically, or anchors the indicator beside
+the date on the [Day Line](/features/todos#the-day-line), it leaves room for a Dot, Pulse, or Glow at the
+default position. The circle moves toward the outer edge only if the dates need more room. A
+large circle can still overlap the date if it runs out of space. If you set a different position
+or align the date at the top or bottom without the Day Line, check that the indicator clears both
+numbers.
 
 ::: tip Column View Places It For You
 `today_indicator_position` applies in list view only. Column view puts the indicator immediately

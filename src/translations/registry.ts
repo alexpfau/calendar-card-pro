@@ -10,9 +10,9 @@
  * asks for: a file nothing registers here is a language no test reads.
  */
 
-import * as Types from '../config/types';
 import { type CardLanguage } from './language-codes';
 
+import arTranslations from './languages/ar.json';
 import bgTranslations from './languages/bg.json';
 import caTranslations from './languages/ca.json';
 import csTranslations from './languages/cs.json';
@@ -23,6 +23,7 @@ import enGBTranslations from './languages/en-GB.json';
 import enTranslations from './languages/en.json';
 import esTranslations from './languages/es.json';
 import etTranslations from './languages/et.json';
+import euTranslations from './languages/eu.json';
 import fiTranslations from './languages/fi.json';
 import frTranslations from './languages/fr.json';
 import heTranslations from './languages/he.json';
@@ -52,6 +53,7 @@ import ukTranslations from './languages/uk.json';
 import viTranslations from './languages/vi.json';
 import zhCNTranslations from './languages/zh-CN.json';
 import zhTWTranslations from './languages/zh-TW.json';
+import type { CardTranslations } from './localize';
 
 /**
  * Every card language's strings, keyed by the lowercase code lookups use.
@@ -59,7 +61,8 @@ import zhTWTranslations from './languages/zh-TW.json';
  * `satisfies` holds the keys to `CARD_LANGUAGES`: a key missing here, or one not in the list,
  * fails `tsc`.
  */
-export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, Types.Translations>> = {
+export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, CardTranslations>> = {
+  ar: arTranslations,
   bg: bgTranslations,
   cs: csTranslations,
   ca: caTranslations,
@@ -70,6 +73,7 @@ export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, Types.Translations>>
   'en-gb': enGBTranslations,
   es: esTranslations,
   et: etTranslations,
+  eu: euTranslations,
   fi: fiTranslations,
   fr: frTranslations,
   he: heTranslations,
@@ -99,4 +103,4 @@ export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, Types.Translations>>
   tr: trTranslations,
   'zh-cn': zhCNTranslations,
   'zh-tw': zhTWTranslations,
-} satisfies Record<CardLanguage, Types.Translations>;
+} satisfies Record<CardLanguage, CardTranslations>;

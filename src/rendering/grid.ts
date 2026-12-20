@@ -30,6 +30,7 @@ import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
 import { type TodoGridInput, todoLeavesOf } from './todo-seam';
 import { stopCardGesture } from './toolbar';
+import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -470,18 +471,29 @@ function renderDayTints(
  * ruling draws `12:30` with no line beside it, which reads as a landmark in the gutter
  * rather than as a missing rule.
  *
+ * The now pill is drawn in a track of its own laid over the axis's cell, not inside the axis: it
+ * reaches past the axis into the card's padding, and a box that clips one axis and shows the other
+ * does not hold in Safari. Once WebKit gives the axis a layer of its own, its clip cuts both ways,
+ * and the pill was cut at the axis's start.
+ *
  * @param band - The visible band
  * @param config - Card configuration
  * @param hass - Home Assistant instance, for locale-aware hour formatting
- * @returns Rendered axis labels
+ * @param nowLine - Where the now pill goes, or `null` where none is drawn
+ * @param showNowLine - Whether the now indicator is on, which lays the pill's widest reading into
+ *   the axis's sizer even where none is drawn
+ * @returns Rendered axis labels, and the now pill's track after them
  */
 function renderAxis(
   band: Grid.GridBand,
   config: Types.Config,
-  hass?: Types.Hass | null,
+  hass: Types.Hass | null | undefined,
+  nowLine: NowLine | null,
+  showNowLine: boolean,
 ): TemplateResult {
   const bandLength = band.endMin - band.startMin;
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
+  const pill = ViewConfig.axisHoldsNowPill(config);
   const cadence = Grid.axisCadenceMinutes(
     Number(ViewConfig.resolveTimeGridOption(config, 'axis_label_minutes')),
   );
@@ -493,9 +505,21 @@ function renderAxis(
   }));
 
   return html`
-    <div class="grid-axis" style=${styleMap({ gridColumn: '1', gridRow: '4' })}>
+    <div
+      class=${nowLine !== null && pill ? 'grid-axis grid-axis-pill' : 'grid-axis'}
+      style=${styleMap({
+        gridColumn: '1',
+        gridRow: '4',
+        ...(nowLine ? { '--calendar-card-grid-now-top': `${nowLine.pct}%` } : {}),
+      })}
+    >
       <div class="grid-axis-sizer" aria-hidden="true">
         ${labels.map(({ text }) => html`<span>${text}</span>`)}
+        ${
+          showNowLine && pill
+            ? html`<span class="grid-now-pill-sample"><span>${NOW_PILL_SAMPLE}</span></span>`
+            : nothing
+        }
       </div>
       ${labels.map(
         ({ text, topPct }) =>
@@ -509,7 +533,64 @@ function renderAxis(
           </div>`,
       )}
     </div>
+    ${
+      nowLine && pill
+        ? html`<div
+            class="grid-now-pill-track"
+            style=${styleMap({
+              gridColumn: '1',
+              gridRow: '4',
+              '--calendar-card-grid-now-top': `${nowLine.pct}%`,
+            })}
+          >
+            <div class="grid-now-pill-anchor">
+              <div class="grid-now-pill" aria-hidden="true">
+                ${nowPillReading(nowLine.at, use24h, config.time_two_digit_hours)}
+              </div>
+            </div>
+          </div>`
+        : nothing
+    }
   `;
+}
+
+/**
+ * Where the now indicator is drawn: the minute it shows and its place in the band.
+ */
+interface NowLine {
+  /** The current minute, seconds dropped. */
+  at: Date;
+  /** Distance from the top of the band, as a percentage. */
+  pct: number;
+}
+
+/**
+ * The widest reading the now pill can show, laid into the axis's hidden sizer.
+ *
+ * The axis is as wide as its widest content. The pill reaches past it into the card's padding,
+ * so the sizer counts the pill less that reach (`.grid-now-pill-sample`), which at the shipped
+ * sizes leaves the hour labels the widest and the axis at their width. Where the reach falls short,
+ * the pill widens the axis, and sized from this rather than from the pill shown, the axis holds one
+ * width whatever the time and whichever days are shown. The pill's digits are tabular, so any
+ * two-digit hour is the widest.
+ */
+const NOW_PILL_SAMPLE = '22:58';
+
+/**
+ * The time the now pill reads: hours and minutes, `14:50` or `2:50`.
+ *
+ * A 12-hour reading leaves out its day period. The hour labels beside it already say AM or PM, and
+ * the period would make the pill half again as wide.
+ *
+ * @param at - The minute to read
+ * @param use24h - Whether the card writes 24-hour times
+ * @param twoDigitHours - Whether hours are padded to two digits
+ * @returns The reading
+ */
+export function nowPillReading(at: Date, use24h: boolean, twoDigitHours: boolean): string {
+  const hours = use24h ? at.getHours() : at.getHours() % 12 || 12;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${twoDigitHours ? pad(hours) : hours}:${pad(at.getMinutes())}`;
 }
 
 /**
@@ -1241,7 +1322,7 @@ function renderOverflow(
  *   and Month's is its first, with `month-bar`. Month also gives it an id, which its day's cell
  *   owns it by, and takes a tappable banner out of the Tab order (`tabIndex: '-1'`), since its
  *   day's panel is the keyboard's way to it, and the lines a bar set in larger text takes
- *   (`rows`)
+ *   (`rows`), and keeps its calendar label at the row's start (`labelAtStart`)
  * @returns Rendered banner
  */
 export function renderBanner(
@@ -1259,6 +1340,7 @@ export function renderBanner(
     id?: string;
     tabIndex?: string;
     rows?: number;
+    labelAtStart?: boolean;
   } = {
     firstColumn: 2,
   },
@@ -1278,11 +1360,26 @@ export function renderBanner(
       ? FormatUtils.formatEventDuration(event, language, bannerShowsPart(event, placement))
       : null;
   const duration = lasts ? html`<span class="grid-banner-duration">${lasts}</span>` : nothing;
-  // A title running against the dashboard is cut at its own end rather than its start
-  // (`titleAgainstDashboard`). Not where the banner carries on past the window: the marks saying so
-  // are the title's own ::before and ::after, which its direction would carry to the wrong ends.
+  const label = Leaves.renderLabelRun(presentation.contentParts, event._matchedConfig, hass);
+  const separateLabel = layout.labelAtStart === true && label !== nothing;
+  // Keep the continuation marks in the row's direction, even when its title reads the other way.
   const titleDir =
-    placement.continuesBefore || placement.continuesAfter ? undefined : presentation.titleDir;
+    separateLabel || placement.continuesBefore || placement.continuesAfter
+      ? nothing
+      : (presentation.titleDir ?? nothing);
+  const titleClassName = separateLabel
+    ? `${titleClass(event)} month-bar-labeled-title`
+    : titleClass(event);
+  const ink = titleStyle(event);
+  const startTime = bannerStartTime(times?.start);
+  const rowLabel = separateLabel ? bannerLabel(label, ink) : nothing;
+  const title = bannerTitle(
+    event,
+    presentation.contentParts,
+    label,
+    separateLabel,
+    presentation.titleDir,
+  );
 
   return html`
     <div
@@ -1307,6 +1404,9 @@ export function renderBanner(
             ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
             : { gridRow: String(row) }),
         backgroundColor: presentation.entityAccentBackgroundColor,
+        // A banner draws no bar, so it names the color its washes are in itself (OWN-COLOR
+        // WASHES, backlog item 732); inline, it outweighs the bar's color an event takes them from.
+        '--calendar-card-state-color': presentation.entityAccentColor,
         ...presentation.accentTextProperties,
         ...presentation.textScaleProperties,
       })}
@@ -1327,21 +1427,20 @@ export function renderBanner(
               language,
               hass,
               duration,
-              titleDir,
+              {
+                title,
+                titleDir,
+                titleClassName,
+                ink,
+                start: separateLabel ? html`${rowLabel}${startTime}` : startTime,
+              },
             )
-          : lasts
-            ? html`<span
-                  class=${titleClass(event)}
-                  dir=${titleDir ?? nothing}
-                  style=${titleStyle(event)}
-                  >${bannerTitle(event, presentation.contentParts)}</span
-                >${duration}`
-            : html`<span
-                class=${titleClass(event)}
-                dir=${titleDir ?? nothing}
-                style=${titleStyle(event)}
-                >${bannerTitle(event, presentation.contentParts)}</span
-              >`
+          : separateLabel
+            ? html`${rowLabel}<span class=${titleClassName} style=${ink}>${title}</span>${duration}`
+            : lasts
+              ? html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span
+                  >${duration}`
+              : html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span>`
       }
     </div>
   `;
@@ -1387,31 +1486,44 @@ function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private, and before
- * both its calendar's label, as a Month line and a timed block draw it (backlog item 486). The
- * label goes inside the title, inline, so a continuation mark still leads the banner and a banner
- * too narrow for both cuts the title, then the label, with an ellipsis. Banners are not drawn in
- * lanes, so a lane's header never takes it.
+ * The banner title, including its private-event lock or hidden calendar names. A visible
+ * label reads with the title in Grid, and with the row in Wide Month.
  *
  * @param event - The banner's event
  * @param parts - Its shared content, for its label
+ * @param label - The rendered calendar labels, if any
+ * @param separateLabel - Whether the title reads independently of its label
+ * @param direction - The independent title's direction
  * @returns The title
  */
 function bannerTitle(
   event: Types.CalendarEventData,
   parts: Leaves.EventContentParts,
+  label: ReturnType<typeof Leaves.renderLabelRun>,
+  separateLabel: boolean,
+  direction?: 'ltr' | 'rtl',
 ): TemplateResult | string {
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
-  if (label === nothing) return title;
-  // A real space after each part, so a banner named by its text reads a merged duplicate's labels
-  // and its title as words of their own, "Anna Ben Holiday"; `.grid-banner-label` takes the
-  // parts' own margins off, so each gap is that space.
+  if (label === nothing) return Leaves.withHiddenLabelNames(parts.hiddenLabelNames, title);
+  if (separateLabel) {
+    return html`<span class="month-bar-title" dir=${direction ?? nothing}>${title}</span>`;
+  }
+  // Keep the inline label and title in one template for Grid.
   const run = Array.isArray(label) ? label : [label];
   // prettier-ignore
   return html`<span class="grid-banner-label">${run.map((part) => html`${part} `)}</span>${title}`;
+}
+
+/** Render the separate Month label; a real space keeps each label distinct in the accessible name. */
+function bannerLabel(
+  label: ReturnType<typeof Leaves.renderLabelRun>,
+  ink: string | typeof nothing,
+): TemplateResult {
+  const run = Array.isArray(label) ? label : [label];
+  const classes = `grid-banner-label month-bar-start-label${ink === nothing ? '' : ' own-color'}`;
+  return html`<span class=${classes} style=${ink}>${run.map((part) => html`${part} `)}</span>`;
 }
 
 /**
@@ -1490,6 +1602,16 @@ function bannerTimes(
 }
 
 /**
+ * The start time of a timed banner, if it has one.
+ *
+ * @param start - The start time on this segment
+ * @returns The visible start time
+ */
+function bannerStartTime(start: string | null | undefined): TemplateResult | typeof nothing {
+  return start == null ? nothing : html`<span class="grid-banner-time">${start}</span>`;
+}
+
+/**
  * A timed banner's content: its start time, its title and its end time, drawn for the eye,
  * and a name of its own for assistive technology, as a timed block has (`grid-accessibility.ts`).
  *
@@ -1500,7 +1622,7 @@ function bannerTimes(
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
  * @param duration - The event's length, drawn after the title (`show_duration`)
- * @param titleDir - The title's own direction, where it runs against the dashboard
+ * @param content - The title, plus the start time and any label that precede it
  * @returns The content
  */
 function renderTimedBannerContent(
@@ -1509,9 +1631,15 @@ function renderTimedBannerContent(
   parts: Leaves.EventContentParts,
   config: Types.Config,
   language: string,
-  hass?: Types.Hass | null,
-  duration: TemplateResult | typeof nothing = nothing,
-  titleDir?: 'ltr' | 'rtl',
+  hass: Types.Hass | null | undefined,
+  duration: TemplateResult | typeof nothing,
+  content: {
+    title: TemplateResult | string;
+    titleDir: 'ltr' | 'rtl' | typeof nothing;
+    titleClassName: string;
+    ink: string | typeof nothing;
+    start: TemplateResult | typeof nothing;
+  },
 ): TemplateResult {
   return html`<div
       class="grid-event-accessible"
@@ -1527,9 +1655,9 @@ function renderTimedBannerContent(
       })}
       aria-hidden="true"
     >
-      ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
-        >${bannerTitle(event, parts)}</span
+      ${content.start}
+      <span class=${content.titleClassName} dir=${content.titleDir} style=${content.ink}
+        >${content.title}</span
       >${duration}
       ${
         times.end === null
@@ -1960,6 +2088,7 @@ export function renderGridGroupedEvents(
   // row only ever adds to the next, so this ends within one round per day.
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
+    showLabels: config.show_labels !== false,
     banners: layout.banners.map(({ placement, row }) => ({
       column: placement.columnIndex,
       span: placement.span,
@@ -2128,12 +2257,41 @@ export function renderGridGroupedEvents(
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
 
+  // The now indicator, drawn only while the days shown hold today and the time is inside the
+  // band: a pill on the axis, a faint line across every day, and today's own line and dot.
+  // Placed to the minute, so the render that a state change causes rewrites nothing until the
+  // minute does (`renderDayBody`).
+  const nowMinute = new Date(now);
+  nowMinute.setSeconds(0, 0);
+  const holdsToday = gridDays.some((day) => Leaves.classifyDay(day.timestamp).isToday);
+  const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
+  const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
+  const axis = showAxisLabels ? renderAxis(band, config, hass, nowLine, showNowLine) : nothing;
+  // The pill ends at the first day's leading rule, where today's line then starts, so a first
+  // day that is today needs no dot to say where its line begins.
+  const pillShown = showAxisLabels && nowLine !== null && ViewConfig.axisHoldsNowPill(config);
+
   return html`
     <div
       class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
+        '--calendar-card-grid-gap': gutter,
+        ...(showNowLine
+          ? {
+              '--calendar-card-grid-now-color': config.now_color,
+              // Where color-mix() is unknown the stylesheet cannot mix the ink, so it draws a
+              // color the card sets as written, and the shipped emerald, too pale to draw raw,
+              // in the theme's text color instead (.grid-container in the stylesheet). A blank
+              // YAML value arrives as null and counts as none.
+              ...(typeof config.now_color === 'string' &&
+              config.now_color.trim() !== '' &&
+              config.now_color.trim().toLowerCase() !== Config.DEFAULT_CONFIG.now_color
+                ? { '--calendar-card-grid-now-own': config.now_color }
+                : {}),
+            }
+          : {}),
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and
         // `calc(3vh + 2px)` survive intact. Under a fixed content height it is a track
@@ -2252,8 +2410,17 @@ export function renderGridGroupedEvents(
         }
         ${banded ? separators('3') : nothing} ${bandBoundaries}
       </div>
-      ${showAxisLabels ? renderAxis(band, config, hass) : nothing} ${renderRules(gridDays.length)}
+      ${axis} ${renderRules(gridDays.length)}
       ${Grid.bandEndHasRule(band, slotMinutes) ? renderGridEndRule(hourLineColor) : nothing}
+      ${
+        nowLine
+          ? html`<div
+              class="grid-now-rail"
+              aria-hidden="true"
+              style=${styleMap({ '--calendar-card-grid-now-top': `${nowLine.pct}%` })}
+            ></div>`
+          : nothing
+      }
       ${gridDays.map((day, index) =>
         renderDayBody(
           day,
@@ -2271,6 +2438,8 @@ export function renderGridGroupedEvents(
           eventsTappable,
           dayLabelIds[index],
           lanes,
+          index === gridDays.length - 1,
+          index === 0 && pillShown,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2549,6 +2718,9 @@ function layoutDayBlocks(
  * @param eventsTappable - Whether each timed block is a tap target of its own
  * @param dayLabelId - The id of the day's header, which describes each tappable block
  * @param lanes - The lanes the day is divided among, in order, or none
+ * @param lastDay - Whether the column is the grid's last, which has no day rule after it
+ * @param fromPill - Whether the now pill ends at the column's leading rule, so today's line starts
+ *   at the pill and draws no dot
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2567,6 +2739,8 @@ function renderDayBody(
   eventsTappable = false,
   dayLabelId?: string,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+  lastDay = false,
+  fromPill = false,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2602,6 +2776,10 @@ function renderDayBody(
   const nowPct = showNowLine && isToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowMin = nowPct === null ? null : Grid.minutesFromMidnight(nowMinute);
   const nowTop = styleMap({ top: `${nowPct}%` });
+  // The last day has no day rule after it, so its line ends at its own edge with no cap.
+  const lineStyle = lastDay
+    ? styleMap({ top: `${nowPct}%`, '--calendar-card-grid-now-end': '0px' })
+    : nowTop;
 
   // The line goes before the plane and the dot after it: positioned elements with no
   // z-index paint in document order, so the blocks cover the line the way they let the
@@ -2628,7 +2806,11 @@ function renderDayBody(
       ${
         nowPct === null
           ? nothing
-          : html`<div class="grid-now-line" aria-hidden="true" style=${nowTop}></div>`
+          : html`<div
+              class=${fromPill ? 'grid-now-line grid-now-line-from-pill' : 'grid-now-line'}
+              aria-hidden="true"
+              style=${lineStyle}
+            ></div>`
       }
       <div
         class=${classMap({ 'grid-day-plane': true, 'grid-day-plane-now': nowPct !== null })}
@@ -2673,7 +2855,7 @@ function renderDayBody(
         })}
       </div>
       ${
-        nowPct === null
+        nowPct === null || fromPill
           ? nothing
           : html`<div class="grid-now-dot" aria-hidden="true" style=${nowTop}></div>`
       }

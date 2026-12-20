@@ -34,6 +34,7 @@
  * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  * The single divider in the laned List header (backlog item 706) changes only that fingerprint.
  * The view switcher's touch-action rule (backlog item 715) also changes only that fingerprint.
+ * So does the calendar name kept for screen readers when labels are hidden (backlog item 737).
  * So does the narrow month's selected mark taking today's tile's continuous corners (backlog item
  * 716), which also brings back the tile's own squircle rules that backlog item 714 had dropped.
  * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
@@ -44,10 +45,58 @@
  * only the card's fingerprint.
  * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
  * changes only the card's fingerprint.
+ * Each calendar entry page also gained an Ages & Anniversaries group (`year_field` and
+ * `year_pattern`, backlog item 736, issue #1275), inserted whole between Text Replacement and
+ * Multi-Day Events; `editor-calendar-0.txt` and `editor-calendar-1.txt` differ in that section
+ * alone, and every card record and other editor page is unchanged.
  * One focus ring color that clears 3:1 on every ground (backlog item 732) changes only the
  * fingerprints of the card's stylesheet and of the popover shell's, which sets that color for its own.
+ * Washing everything in its own color (backlog item 732) changes the card's fingerprint again, the
+ * popover shell's in the event popover and the Day Panel (a dark disc's share), and the Day Panel's
+ * own (its title's fade and forced-colors outlines), and adds two reads to every card's activity,
+ * `themes` and `themes.darkMode`, which the card takes to raise its washes' shares in a dark theme.
+ * A tinted card's inline style writes its events' shares in place of the two currentColor washes it
+ * wrote before, and a Grid or Month banner writes its calendar's accent as the color its washes are
+ * in (`--calendar-card-state-color`). No other DOM changes.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
+ * Aligning visible Wide Month labels at the row's start changes only the card's stylesheet
+ * fingerprint; these fixtures have no visible labels on Month bars.
+ * A filter menu's row washing in its calendar's or its list's color (backlog item 756) changes only
+ * the card's fingerprint; the search panel's results washing in theirs is in a sheet no record reads.
+ * The solid red pill on the event popover's Delete question (backlog item 758) changes only the
+ * event popover's fingerprint, in `event-popover-open`.
+ * Grid's now indicator (backlog item 798) reaches every grid card, so its records were taken again:
+ * the card's stylesheet fingerprint, and in `grid`, `detached-and-reattached` and `overlay-open`
+ * the grid container's two new properties (its gap and the indicator's color), the axis's class
+ * and the time's place on it, the pill and the sizer's pill-wide reading inside the axis, the faint
+ * line before the day bodies, and the now line's timer, a timeout armed to the next minute where
+ * an interval ran. The Now Color and Now Line helpers changed their words in the editor records.
+ * Nothing else moved. Its pill then moved into the card's padding, which changed the card's
+ * stylesheet fingerprint again, and in `grid`, `detached-and-reattached` and `overlay-open`, whose
+ * window opens today: the pill sits in an anchor that places it, the sizer's reading in a span of
+ * its own, and today's line, which now starts at the pill, carries a class saying so and no dot.
+ * Its color then became the card's now ink, as a list row's "Now" is drawn, in place of a red of
+ * Grid's own: the card's stylesheet fingerprint changed again, `grid`, `detached-and-reattached`
+ * and `overlay-open` write the card's now_color on the grid container where they wrote the red,
+ * and the Now Color helper changed its words in the editor records. Nothing else moved.
+ * The pill then left the axis for a track of its own over the axis's cell, since Safari cut it at
+ * the axis's start once the axis took a layer: the card's stylesheet fingerprint changed again, and
+ * in `grid`, `detached-and-reattached` and `overlay-open` the pill's anchor moved, unchanged, from
+ * the end of the axis into that track, the grid container's next child. Nothing else moved.
+ *
+ * The paired List date's marker clearance (issue #155) changes only the card's stylesheet
+ * fingerprint; these fixtures have no paired date beside a marker.
+ *
+ * Aligning List lanes' countdown with Columns (backlog item 841) changes only the card's
+ * stylesheet fingerprint; these fixtures leave `show_countdown` off.
+ *
+ * The line naming the calendars a first load still waits for (backlog item 837), and List lanes'
+ * lines starting a pixel up under the band's rule, change only the card's stylesheet fingerprint.
+ * The line is drawn hidden and empty while a load is out, which no record holds, and these
+ * fixtures' calendars answer long before the animation that would reveal it; it arms no timer and
+ * reads nothing of `hass` until then. A card whose calendar answered beside one that failed now
+ * draws its days beside the notice; no fixture here has a failing calendar.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -367,6 +416,8 @@ const CASES: ReadonlyArray<Case> = [
     width: 800,
   },
   { name: 'columns', config: { view: 'column', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
+  { name: 'list-lanes', config: { view: 'list', days_to_show: 3, lanes: true }, width: 800 },
+  { name: 'column-lanes', config: { view: 'column', days_to_show: 3, lanes: true }, width: 900 },
   { name: 'grid', config: { view: 'grid', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
   { name: 'month-wide', config: { view: 'month', toolbar: TOOLBAR }, width: 900 },
   { name: 'month-narrow-day-list', config: { view: 'month', toolbar: TOOLBAR }, width: 360 },

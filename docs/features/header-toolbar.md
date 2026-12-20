@@ -512,6 +512,8 @@ One press brings back all of these at once:
   that [starts hidden](#starting-a-calendar-hidden), which is hidden again.
 - **A compact card collapsed,** after a tap or hold with the
   [`expand` action](/features/actions#expandable-calendar-card) opened it.
+- **The default [sidebar width](/features/todos#sidebar-width),** even if the card is too narrow
+  to show the sidebar or rail when you press Reset.
 
 The button, a U-turn arrow, is hidden while the card already shows how it is set up, or only
 dimmed where it is the top row's only control, and appears the moment something is changed, so

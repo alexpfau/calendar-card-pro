@@ -223,3 +223,54 @@ describe('midnight', () => {
     update.mockRestore();
   });
 });
+
+describe('the repaint lands on the minute', () => {
+  // The pill on the axis reads the time, so a repaint at some point inside the minute would show
+  // the last one for up to a minute more.
+  it('fires as each minute begins, however far into one the card mounted', async () => {
+    vi.setSystemTime(new Date(2026, 5, 17, 10, 0, 50, 800));
+    const element = await mounted({ view: 'grid' });
+    const tick = vi.spyOn(element, '_tickNowLine');
+
+    await vi.advanceTimersByTimeAsync(9_199);
+    expect(tick, 'still 10:00').not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tick, 'at 10:01:00.000').toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(tick).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tick, 'at 10:02:00.000').toHaveBeenCalledTimes(2);
+
+    tick.mockRestore();
+  });
+
+  it('fires no tick once the card is disconnected, and one a minute again once it returns', async () => {
+    // The timer count alone cannot show this: disconnecting clears other timers too.
+    vi.setSystemTime(new Date(2026, 5, 17, 10, 0, 30));
+    const element = await mounted({ view: 'grid' });
+    const tick = vi.spyOn(element, '_tickNowLine');
+
+    element.remove();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(tick).not.toHaveBeenCalled();
+
+    document.body.appendChild(element);
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(element._nowLineTimerId).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    tick.mockRestore();
+  });
+
+  it('arms one timer again after each tick, never a second', async () => {
+    const element = await mounted({ view: 'grid' });
+    const armed = vi.getTimerCount();
+
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+
+    expect(element._nowLineTimerId).not.toBeNull();
+    expect(vi.getTimerCount()).toBe(armed);
+  });
+});

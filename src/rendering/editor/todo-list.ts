@@ -68,7 +68,14 @@ export interface ListRow {
 }
 
 /** The fields a list's page edits, each a member of its entry. */
-export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane', 'link_calendar'] as const;
+export const LIST_FIELDS = [
+  'name',
+  'color',
+  'hide_when_empty',
+  'show_in_calendar',
+  'lane',
+  'link_calendar',
+] as const;
 
 export { isListId };
 
@@ -361,6 +368,7 @@ export function listFormData(
   return {
     name: text(own.name),
     color: text(own.color),
+    hide_when_empty: own.hide_when_empty === true,
     show_in_calendar: own.show_in_calendar !== false,
     lane: text(own.lane) ?? (mode === 'calendar' && held?.keepsLane ? '' : undefined),
     [LANE_MODE_NAME]: mode,
@@ -487,6 +495,9 @@ export function writeList(
     if (key === 'show_in_calendar') {
       if (value === false) own[key] = false;
       else delete own[key];
+    } else if (key === 'hide_when_empty') {
+      if (value === true) own[key] = true;
+      else delete own[key];
     } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
     else delete own[key];
   }
@@ -596,14 +607,15 @@ export function onCalendarDays(entry: unknown, mixed: boolean): 'on' | 'off' | u
  *
  * @param config - The card's configuration
  * @param registry - Each calendar's color in Home Assistant's registry, which a linked list may take
+ * @param lists - The lists with their linked colors resolved, when drawing the editor
  * @returns Each list's theme color by name, `purple`; a list with its own color, or its linked
  *   calendar's, has none
  */
 export function automaticColors(
   config: Readonly<Types.Config>,
   registry?: ReadonlyMap<string, string>,
+  lists = linkedLists(config),
 ): Map<string, string> {
-  const lists = linkedLists(config);
   const tokens = listColorTokens(
     lists.map((list) => list.color ?? linkedColor(list.linked, registry)),
     calendarColors(config),

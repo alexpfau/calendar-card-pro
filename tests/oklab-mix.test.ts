@@ -86,10 +86,11 @@ describe('relative colors restore chroma without a hue Chromium can drop', () =>
       ...css.matchAll(/calc\(\s*a\s*\*\s*([\d.]+)\s*\)\s+calc\(\s*b\s*\*\s*\1\s*\)/g),
     ];
     // The today tile's wash and ink, a set week pill's number, the accent ink, a banner title's
-    // own-color ink, the Now ink, and the badge's ink and wash.
+    // own-color ink, the Now ink and Grid's now indicator in it, and the badge's ink and wash.
     expect(scaled.map((match) => match[1]).sort()).toEqual([
       '1.8',
       '1.8',
+      '2.2',
       '2.2',
       '2.2',
       '2.2',

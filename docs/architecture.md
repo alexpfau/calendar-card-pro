@@ -188,7 +188,7 @@ src/
 │   ├── card-language-files.ts    # Loads a card language's file, with its to-do strings
 │   ├── language-file.ts          # What the card's and the editor's language files share
 │   ├── registry.ts               # Every card language's table, for the tests and the gates
-│   ├── languages/                # Translation files (39 supported languages)
+│   ├── languages/                # Translation files (41 supported languages)
 │   │   ├── en.json               # English translations
 │   │   ├── de.json               # German translations
 │   │   └── ...                   # Other language files
@@ -208,7 +208,7 @@ src/
     ├── format.ts                 # Date and text formatting
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
     ├── week.ts                   # The home's weekend and first weekday, from HA's settings
-    ├── event-age.ts              # The `YEAR=` marker: ages and anniversary counts
+    ├── event-age.ts              # Ages & anniversary counts: `YEAR=` markers and `year_pattern` / `year_field`
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens
     ├── paging.ts                 # Paging through dates: page length, home, the range's name

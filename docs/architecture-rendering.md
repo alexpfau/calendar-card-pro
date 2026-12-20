@@ -81,7 +81,7 @@ What a row shows is resolved on the display copy, one module per step; `_source`
   `accent` sentinels and fetches registry colors once per page, only for a card that uses them.
   Icons and person pictures come from entity state on `hass`, with no fetch.
 - **Text.** `text-replace.ts` applies `replace_pattern` for display only; `event-age.ts` turns a
-  `YEAR=` marker into an age; `format.ts` formats dates, times and locations; `links.ts` returns
+  `YEAR=` marker or per-calendar `year_pattern` / `year_field` into an age; `format.ts` formats dates, times and locations; `links.ts` returns
   text and link pieces, never markup, and links only `http` and `https`.
 - **Weather.** `weather.ts` matches forecasts to events; `weather-i18n.ts` words conditions in the
   card's language, not the user's. Each view's weather is resolved with the rest of its
@@ -212,7 +212,10 @@ arrives, takes the renderer's own path, untouched.
   the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
-  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. The Day
+  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. Every
+  drawn to-do time, here and on the other surfaces, also goes through the card's
+  `isolateClockReadings` (`TodoKit.isolateClockReadings`, `todos/text.ts` › `laidOut`), so a
+  12-hour reading reads whole beside right-to-left words; what is announced stays plain. The Day
   Panel's and the Day List's rows (`renderMonthDayRows`, the leaves' `day-rows`) are the same rows in
   `.month-day-table`, their time options those rows' own (`TodoRows.time`), the time beside the
   title.
@@ -261,8 +264,9 @@ arrives, takes the renderer's own path, untouched.
   An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
   count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
   button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
-- **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
-  leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
+- **Month.** After laying out events, `monthWeeks` may free the first timed track for an earlier
+  timed to-do, without taking any track from a bar or a continuing line. To-dos take the free
+  tracks (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
   hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
   date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
   List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one
@@ -391,7 +395,7 @@ the card's whole body.
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
   or with the rail closed, one pane whose title opens the same choices through the card's menu
   controller. Destinations and lists mount `PAGE_ROWS` rows at a time. Each list card on the All
-  board holds at least `BOARD_FLOOR` and a **+N more**, or every row where one more would show them
+  board holds at least `todos.all_min_rows` (`BOARD_FLOOR` unless set) and a **+N more**, or every row where one more would show them
   all; on a card whose height is its own (`TodoHost.fillsHeight`, which the card also writes as the
   view's flex basis `1 1 0`) the cards
   fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly
@@ -411,11 +415,24 @@ the card's whole body.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
-  the row washes under the pointer and takes the keyboard's ring as a List view event does, in the
-  values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
-  `todo-styles.ts`). The Day Panel draws its rows in a root of its own, which `todo-styles.ts`
-  never reaches, so `todos.js` gives `.day-panel-rows` the same two washes, held to them by value
-  in `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
+  the row washes under the pointer and takes the keyboard's ring as a List view event does. On a card
+  whose events are untinted (no `todo-days-tinted` class), List's and Columns' days start the row's
+  wash and ring 8 px before the events' edge, or past a larger ring by 1 px, and an event's wash and
+  rings start there too, the wash on a layer of its own rather than its hit area (the cell's in
+  List, its content's in Columns), so the date beside it keeps its presses. In Columns the reach
+  stops 4 px short of the line before a day (the lane rule, or without lanes the day separator drawn
+  before it), down to none, so Columns' fit is unchanged. A to-do's wash still reaches as far as its
+  ring needs, up to the line, and where the ring meets the line it is washed and ringed as on base.
+  Without lanes the card writes each ruled day's room on the day. With or without lanes, a gutter or
+  rule given as a percentage, which the stylesheet reads against another box, leaves no room, so
+  those washes are drawn as on base, a lane's to-do no further than the line. A tinted card keeps the
+  washes it had. Each
+  to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
+  `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
+  inherited from the card would be the card's accent; `tests/hover-harmony.test.ts` holds the two
+  formulas equal. The Day Panel draws its rows in a root of its own, which `todo-styles.ts` never
+  reaches, so `todos.js` gives `.day-panel-rows` the card's washes, held to them by value in
+  `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
   theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).
 - **Motion** (backlog item 459). In the sidebar's scroller and the To-dos view's pane, a block that
   left (a row, or the section, fold or line that went with it) is put back where it sat as an

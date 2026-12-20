@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Þetta spjald var vistað með nýrri útgáfu af Calendar Card Pro. Uppfærðu Calendar Card Pro til að skoða það.",
   "daysOfWeek": ["Sun", "Mán", "Þri", "Mið", "Fim", "Fös", "Lau"],
   "fullDaysOfWeek": [
     "sunnudagur",
@@ -35,6 +36,7 @@
   "loading": "Hleður inn dagatal...",
   "error": "Villa: Dagatalseining finnst ekki eða er vanstillt",
   "loadFailed": "Tókst ekki að hlaða inn:",
+  "stillLoading": "Enn að hlaðast inn:",
   "newEvent": "Nýr viðburður",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",

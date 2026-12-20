@@ -325,7 +325,9 @@ alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
 - **The minimal switcher.** A card with calendars whose toolbar draws no switcher of its own still
   needs a way into To-dos, so it draws `_minimalSwitcher`: the layout underneath and To-dos. With a
   toolbar it takes the switcher's place; without one it sits at the end of the title row
-  (`renderTitleRow`), with + while the To-dos view shows and the overlay's Close. Its layout segment
+  (`renderTitleRow`), with the overlay's Close. That row holds no +: without a toolbar the card adds
+  events only through `day_tap_action: add-event`, as before it had lists, and each list adds from
+  its own card under All, its page and Today's sections (#1352). Its layout segment
   returns to the calendar and changes no layout, so it has no menu and never collapses
   (`ViewSwitcher.fixed`, `ActionRow.fixed`).
 

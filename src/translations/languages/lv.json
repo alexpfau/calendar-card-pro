@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Šī kartīte tika saglabāta ar jaunāku Calendar Card Pro versiju. Lai to skatītu, atjauniniet Calendar Card Pro.",
   "daysOfWeek": ["Sv", "Pr", "Ot", "Tr", "Ce", "Pk", "Se"],
   "fullDaysOfWeek": [
     "svētdienai",
@@ -35,6 +36,7 @@
   "loading": "Ielādē kalendāra notikumus...",
   "error": "Kļūda: Kalendāra entitīja nav atrasta vai nav pareizi konfigurēta",
   "loadFailed": "Neizdevās ielādēt:",
+  "stillLoading": "Vēl tiek ielādēts:",
   "newEvent": "Jauns notikums",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",

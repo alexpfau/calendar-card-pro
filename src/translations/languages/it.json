@@ -1,4 +1,5 @@
 {
+  "futureConfig": "Questa scheda è stata salvata con una versione più recente di Calendar Card Pro. Aggiorna Calendar Card Pro per visualizzarla.",
   "daysOfWeek": ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"],
   "fullDaysOfWeek": ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"],
   "months": ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"],
@@ -27,6 +28,7 @@
   "loading": "Caricamento eventi del calendario...",
   "error": "Errore: entità calendario non trovata o configurata in modo errato",
   "loadFailed": "Impossibile caricare:",
+  "stillLoading": "Ancora in caricamento:",
   "newEvent": "Nuovo evento",
   "movedTo": "Nuovo orario: {time}",
   "undo": "Annulla",
