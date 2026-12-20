@@ -262,7 +262,16 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 **➡️ View the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) for a complete list of features.**
 
-### Latest Release: v7.0
+### Latest Release: v7.1
+
+- ☑️ **To-dos You Edit Where They Are**: in the To-dos view an open, editable to-do [opens for editing in place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place), each list's page can be [sorted](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list), the sidebar takes [the width you drag it to](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width), and [`hide_when_empty`](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) keeps an empty list out of sight but in the toolbar's **+** form
+- 🎨 **Calendars Your Way**: a calendar's colors take [a template](https://calendar-card-pro.alexpfau.com/features/title-templates#dynamic-calendar-colors), [`show_labels`](https://calendar-card-pro.alexpfau.com/features/event-content#hiding-calendar-labels) keeps labels out of a layout, and [`year_pattern`](https://calendar-card-pro.alexpfau.com/features/event-content#reading-birth-years-from-a-read-only-calendar) reads ages from birthday calendars you cannot edit
+- 🗓️ **The Time & the Date**: Grid shows the time in [a pill beside its hours](https://calendar-card-pro.alexpfau.com/features/grid-view#the-now-line), and [`secondary_calendar`](https://calendar-card-pro.alexpfau.com/features/layout-appearance#a-second-calendar) adds the Hebrew, Islamic, Persian or lunar date beside each date
+- 🖱️ **Pointing & Pressing**: events light up in their calendar's color and to-dos in their list's, and [`hover_highlight` and `press_animation`](https://calendar-card-pro.alexpfau.com/features/actions#hover-press-feedback) turn the shading off
+- 🌍 **Arabic & Basque**: the card speaks both, 41 languages in all, and the visual editor now speaks Spanish and Basque
+- 🐛 **A Slow Calendar Says So**: when the card loads dates it hasn't drawn yet, it [names a slow calendar](https://calendar-card-pro.alexpfau.com/features/performance#loading-refreshing) after 2 seconds, and at the deadline draws the days of the calendars it shows that answered rather than a blank card; where none answered, the error notice stands alone
+
+### v7.0
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.webp" alt="A family wall card with a lane for each person: a to-do is checked off in the sidebar and shows as done on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view" width="600">
 
@@ -271,7 +280,6 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - 📱 **Columns Stay Columns on a Phone**: with date navigation, Columns [drops down to one day](https://calendar-card-pro.alexpfau.com/features/column-view#showing-fewer-columns-on-narrow-cards) before it draws a list, and [`cramp`](https://calendar-card-pro.alexpfau.com/features/column-view#when-even-the-fewest-columns-will-not-fit) keeps each day readable and scrolls the days sideways
 - ⏱️ **Minute Steps**: the popover's time fields step by 5 minutes; [`minute_step`](https://calendar-card-pro.alexpfau.com/features/actions#minute-steps) sets another step, and `minute_step: 1` keeps the old one
 - ⚠️ **Changes to Existing Cards**: a manual install needs the card's [language file](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation) for any language but English, and Grid's banners and Month's bars now show their calendar's label. [Upgrading From v6.2 to v7](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-from-v62-to-v7) lists every change and how to go back
-- 🐛 **The Editor Saves Only What You Apply**: in the card's own editor, switching to the code editor while Quick Setup or Split This Calendar showed a preview no longer puts the unapplied preview into the YAML
 
 ### v6.2
 
@@ -286,16 +294,6 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 - ⏩ **Month Shows the Coming Weeks**: [`month: { start: week }`](https://calendar-card-pro.alexpfau.com/features/month-view#the-coming-weeks) starts Month on this week rather than the week of the 1st
 - 🏷️ **Larger Pictures & Labels of Several Parts**: [`label_image_size`](https://calendar-card-pro.alexpfau.com/features/core-settings#sizing-a-picture-label) draws a face larger, and [`label` as a list](https://calendar-card-pro.alexpfau.com/features/core-settings#combining-a-picture-an-icon-text) puts a face and an icon before one event
 - 👆 **A Tap on a Day Runs Your Own Action**: [`day_tap_action`](https://calendar-card-pro.alexpfau.com/features/actions#running-another-action-from-a-day) takes Home Assistant's own actions, with the day you tapped filled in
-
-### v6.0
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide.png" alt="A wide Month card for October 2026: six weeks, a vacation, a business trip and a weekend at the lake as bars across their days, the rest as lines with their start time, and +3 more where a day is full" width="600"></picture>
-
-- 📅 **Month View**: [`view: month`](https://calendar-card-pro.alexpfau.com/features/month-view) lays the card out as a wall calendar, six weeks with every event on its day, and on a phone draws [a narrow month](https://calendar-card-pro.alexpfau.com/features/month-view#the-narrow-month)
-- ✏️ **A Rebuilt Visual Editor**: an [overview of the card](https://calendar-card-pro.alexpfau.com/features/editor#the-overview) with pages for each layout, every setting in words, [search](https://calendar-card-pro.alexpfau.com/features/editor#search) across all of them, and [Undo & Redo](https://calendar-card-pro.alexpfau.com/features/editor#undo-redo)
-- 🔒 **Private Calendars**: [`private: true`](https://calendar-card-pro.alexpfau.com/features/core-settings#keeping-a-calendar-private) shows when a calendar's events are, and nothing they say
-- 🌦️ **Weather & Height Per Layout**: one [`weather_entity`](https://calendar-card-pro.alexpfau.com/features/weather#weather-per-layout) with each layout choosing where it shows the forecast, and one [`card_height`](https://calendar-card-pro.alexpfau.com/features/layout-appearance#card-dimensions-scrolling) for every layout
-- ⚠️ **A Tap on an Event Opens It**: in every layout; `private: true` keeps what it says off the card, and [Upgrading & Going Back](https://calendar-card-pro.alexpfau.com/guide/upgrading) lists every change to existing cards
 
 _Older releases are covered in the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES)._
 
