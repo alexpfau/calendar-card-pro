@@ -346,16 +346,50 @@ describe('a card that starts on the day the page URL names', () => {
     expect(drawnDays(card)).toEqual(['2026-06-23']);
   });
 
-  it('does nothing where the URL comes to name today, the day it starts on for want of one', async () => {
+  it('takes a URL naming today, where it started on today for want of one, and stays on it at midnight', async () => {
     const card = await mount('/family/day');
     await press(card, 'next');
     const before = callApi.mock.calls.length;
-    const config = card.config;
     await navigate(card, '/family/day?date=2026-06-17');
-    await pop(card, '/family/day');
+    // The same day, so the page it was paged to stays, and nothing is loaded for it.
+    expect(card.config.start_date).toBe('2026-06-17');
+    expect(callApi.mock.calls.length).toBe(before);
+    expect(drawnDays(card)).toEqual(['2026-06-18']);
+    await press(card, 'home');
+    expect(drawnDays(card)).toEqual(['2026-06-17']);
+
+    // The URL names a day, so the card stays on it as the date changes.
+    await vi.advanceTimersByTimeAsync(15 * 60 * 60 * 1000);
+    await settle(card);
+    expect(new Date().getDate()).toBe(18);
+    expect(drawnDays(card)).toEqual(['2026-06-17']);
+  });
+
+  it('takes a URL that stops naming today, and moves on with today at midnight', async () => {
+    const card = await mount('/family/day?date=2026-06-17');
+    await navigate(card, '/family/day');
+    expect(card.config.start_date).toBe('url');
+    expect(drawnDays(card)).toEqual(['2026-06-17']);
+    // What it holds is loaded for the query it now shows, which the refresh and live updates read.
+    const held = card as unknown as { _eventsInstanceId: string; _instanceId: string };
+    expect(held._eventsInstanceId).toBe(held._instanceId);
+
+    await vi.advanceTimersByTimeAsync(15 * 60 * 60 * 1000);
+    await settle(card);
+    expect(new Date().getDate()).toBe(18);
+    expect(drawnDays(card)).toEqual(['2026-06-18']);
+  });
+
+  it('acts on nothing for a URL on another dashboard, which may load while it stays on the page', async () => {
+    const card = await mount('/family/day?date=2026-06-22');
+    const before = callApi.mock.calls.length;
+    const config = card.config;
+    await navigate(card, '/config/areas');
     expect(callApi.mock.calls.length).toBe(before);
     expect(card.config).toBe(config);
-    expect(drawnDays(card)).toEqual(['2026-06-18']);
+    // Another view of its own dashboard is its own.
+    await navigate(card, '/family/0?date=2026-06-24');
+    expect(drawnDays(card)).toEqual(['2026-06-24']);
   });
 
   it('acts on nothing where the change takes it off the page, as leaving its view does', async () => {
@@ -429,6 +463,16 @@ describe('a card that starts on the day the page URL names', () => {
   it("runs a layout's own day count from the URL day", async () => {
     await mount('/family/day?date=2026-06-22', { days_to_show: 7, list: { days_to_show: 2 } });
     expect(fetched()).toEqual([['2026-06-22', '2026-06-24']]);
+  });
+
+  it('loads the longest count among the layouts it can show, from the URL day', async () => {
+    await mount('/family/day?date=2026-06-22', {
+      days_to_show: 7,
+      list: { days_to_show: 2 },
+      column: { days_to_show: 4 },
+      toolbar: { ...BASE.toolbar, view_switcher: true, view_switcher_layouts: ['list', 'column'] },
+    } as Partial<Types.Config>);
+    expect(fetched()).toEqual([['2026-06-22', '2026-06-26']]);
   });
 
   it('listens for the URL only while it reads it, and only while on the page', async () => {

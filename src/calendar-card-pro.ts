@@ -656,6 +656,18 @@ function countRealEvents(days: ReadonlyArray<Types.EventsByDay>): number {
   );
 }
 
+/**
+ * A page path's dashboard, its first segment: `/family/day` is on `family`. Home Assistant switches
+ * views of one dashboard without leaving it, and may rewrite a view's path in place, as it fills in
+ * a default view's, so the view is not compared.
+ *
+ * @param pathname - The page URL's path
+ * @returns The first segment
+ */
+function dashboardOf(pathname: string): string {
+  return pathname.split('/')[1] ?? '';
+}
+
 /** What the start group's menu held as drawn, and the configuration and width it was drawn for. */
 interface StartMenuDrawn {
   held: ReadonlyArray<ToolbarFold.StartControl>;
@@ -6259,6 +6271,7 @@ class CalendarCardPro extends LitElement {
     if (calendars) this.startRefreshTimer();
 
     // The page URL may have moved while the card was away, unheard; read before the load below.
+    this._urlDashboard = dashboardOf(window.location.pathname);
     this._adoptUrlStartDate();
     this._listenToUrl(this._urlStartDate !== null);
 
@@ -13220,6 +13233,9 @@ class CalendarCardPro extends LitElement {
   /** The listener for the page URL changing, while the card listens (`_listenToUrl`). */
   private _urlListener: (() => void) | null = null;
 
+  /** The dashboard the card was put on the page under, as `dashboardOf` names it. */
+  private _urlDashboard = '';
+
   /** The frame a URL change waits for, so a card the change takes off the page acts on nothing. */
   private _urlFrame: number | null = null;
 
@@ -13269,26 +13285,27 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Takes up the day the page URL names now, where it moved: the card goes home on it and leaves
-   * any page, day carried or day selected behind, as after any change to `start_date`. Nothing
-   * happens where it stands for the same day, which is most of the time: every dialog that closes
-   * goes back a history entry and fires `popstate` with the URL unchanged. A URL that names today,
-   * where the card already starts on today for want of one, or the other way round, changes
-   * nothing either, not even whether the start moves on at midnight, until the day it names
-   * moves.
+   * Takes up what the page URL names now. Where the day moved, the card goes home on it and leaves
+   * any page, day carried or day selected behind, as after any change to `start_date`. Where the
+   * same day is named another way, a URL that names today where the card starts on today for want
+   * of one, or the other way round, the card takes the new form, which decides whether its start
+   * moves on at midnight, and keeps its page. Nothing happens where the URL stands for the same
+   * start date, which is most of the time: every dialog that closes goes back a history entry and
+   * fires `popstate` with the URL unchanged.
    *
-   * @returns Whether the start date moved, and wants loading
+   * @returns Whether home wants loading: where the day moved, or its form changed at home
    */
   private _adoptUrlStartDate(): boolean {
     if (this._urlStartDate === null) return false;
     const startDate = this._urlStartDateNow(this._urlStartDate);
     const current = String(this.config.start_date ?? '');
     if (startDate === current) return false;
-    const now = new Date();
-    if (StartDate.startDayKey(startDate, now) === StartDate.startDayKey(current, now)) return false;
     Logger.debug(`Start date from the page URL: ${startDate}`);
+    const now = new Date();
+    const moved = StartDate.startDayKey(startDate, now) !== StartDate.startDayKey(current, now);
     // A new object, never an edit: a configuration is not changed once it has been resolved.
     this.config = { ...this.config, start_date: startDate };
+    if (!moved) return this._pageRequested === null;
     if (this._pageRequested !== null) this._requestPage(null);
     this._carriedDay = null;
     this._monthSelection = null;
@@ -13301,12 +13318,14 @@ class CalendarCardPro extends LitElement {
    * later. Home Assistant fires `location-changed` before it takes the view being left off the
    * page, so a card on that view would otherwise start on today, and load it, on its way out.
    * Taken off the page by then, it has stopped listening and the frame with it (`_listenToUrl`),
-   * and it reads the URL again if it is put back.
+   * and it reads the URL again if it is put back. A URL on another dashboard is not the card's
+   * either: Home Assistant can keep the dashboard on the page while the next one loads.
    */
   private _handleUrlChanged(): void {
     if (this._urlFrame !== null) return;
     this._urlFrame = requestAnimationFrame(() => {
       this._urlFrame = null;
+      if (dashboardOf(window.location.pathname) !== this._urlDashboard) return;
       if (this._adoptUrlStartDate() && this._todoSetup.kind !== 'todo-only') {
         void this.updateEvents('navigate');
       }

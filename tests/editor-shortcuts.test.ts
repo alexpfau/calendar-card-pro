@@ -150,7 +150,7 @@ describe('Start Date’s Expression', () => {
 });
 
 describe('Start Date on Which Events', () => {
-  it('offers the five chips in order', async () => {
+  it('offers the six chips in order', async () => {
     const editor = await mountEditor({ config_version: VERSION, entities: ['calendar.anna'] });
     await openPageOf(editor, 'content:start_date_mode');
     const chips = [
@@ -160,6 +160,7 @@ describe('Start Date on Which Events', () => {
       'Today',
       'Tomorrow',
       'Start of Week',
+      'From the Page URL',
       'A Fixed Date',
       'Relative to Today',
     ]);

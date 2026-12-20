@@ -11,8 +11,9 @@ itself as the days pass.
 
 ## 📅 Start Date Configuration
 
-`start_date` takes a fixed date or an expression relative to today. Each fence below shows one
-value, with the others commented out:
+`start_date` takes a fixed date or an expression relative to today, or relative to
+[the day in the page URL](#starting-on-the-day-in-the-page-url). Each fence below shows one value,
+with the others commented out:
 
 | Option       | Type   | Default | Description                                                                                                                                            |
 | ------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
