@@ -97,6 +97,10 @@ can make the start of the week look empty, so pair `start_of_week` with `show_pa
 there to see the full week. Grid view shows past events by default and needs nothing.
 :::
 
+With fewer than seven days, a `start_of_week` card's date navigation pages from week to week, so
+`days_to_show: 5` from Monday shows the next Monday to Friday rather than the weekend; see
+[Paging Through Dates](/features/header-toolbar#paging-through-dates).
+
 When using `start_date` with `days_to_show`, the calendar shows that number of days starting from the specified date. A layout can set its own count in its block ([Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout)), and Columns and Grid may draw fewer on a narrow card:
 
 ```yaml
