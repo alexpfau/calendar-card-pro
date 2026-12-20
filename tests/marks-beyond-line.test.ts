@@ -444,7 +444,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     'the overlay’s scrolling day list, whose rows keep their own padding',
   '.month-day-list-name': 'the day named in full, read out, never drawn',
   '.month-day-list-fit': [OUTSIDE_TEXT],
-  '.lane-header': "a lane's header, whose own padding holds its picture's ring",
+  '.lane-header': "a lane's header, which cuts only a label or a name too wide for it",
   '.lane-name': [OUTSIDE_TEXT],
   // A name in Columns' track, which takes two lines before it is cut.
   '.column-grid.with-lanes > .lane-header > .lane-name': [OUTSIDE_TEXT],
