@@ -58,6 +58,8 @@ const recorder = vi.hoisted(() => {
     /** How often an editor checked its title template (`TemplateSubscription.update`). */
     templates: 0,
     members: new Set<string>(),
+    /** What is read inside `hass.config`, which the editor's key holds only `time_zone` of. */
+    config: new Set<string>(),
     states: new Set<string>(),
     /** Runs a wrapper's copy with the recorder disarmed. */
     disarmed<T>(copy: () => T): T {
@@ -201,7 +203,8 @@ function recordedHass(): Types.Hass {
     states: STATES,
     localize: (key: string) => key,
     themes: { darkMode: false },
-    config: { country: 'DE' },
+    // A zone of Home Assistant's own, so the editor resolves its zone rather than stopping short.
+    config: { country: 'DE', time_zone: 'Europe/Berlin' },
     user: { id: 'anna', name: 'Anna' },
   });
   const states = new Proxy(hass.states, {
@@ -218,9 +221,24 @@ function recordedHass(): Types.Hass {
       return Reflect.ownKeys(target);
     },
   });
+  const config = new Proxy(hass.config!, {
+    get(target, key, receiver) {
+      if (recorder.armed > 0 && typeof key === 'string') recorder.config.add(key);
+      return Reflect.get(target, key, receiver);
+    },
+    has(target, key) {
+      if (recorder.armed > 0 && typeof key === 'string') recorder.config.add(key);
+      return Reflect.has(target, key);
+    },
+    ownKeys(target) {
+      if (recorder.armed > 0) recorder.config.add('*');
+      return Reflect.ownKeys(target);
+    },
+  });
   return new Proxy(hass, {
     get(target, member, receiver) {
       recorder.member(member);
+      if (member === 'config') return config;
       return member === 'states' ? states : Reflect.get(target, member, receiver);
     },
     has(target, member) {
@@ -320,6 +338,7 @@ afterEach(() => {
   disarm();
   document.body.replaceChildren();
   recorder.members.clear();
+  recorder.config.clear();
   recorder.states.clear();
   recorder.registry = 0;
   recorder.templates = 0;
@@ -358,7 +377,12 @@ describe('what the editor reads of hass while it renders', () => {
         await settle();
       }
 
-      const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, 'states']);
+      const allowed = new Set<string>([
+        ...EDITOR_HASS_MEMBERS,
+        // Home Assistant's own zone alone, which the key compares (`serverZoneMoved`).
+        'config',
+        'states',
+      ]);
       const drawn = keyedEntities(editor);
       console.info(
         `Read set: ${recorder.members.size} members and ${recorder.states.size} states, ` +
@@ -372,6 +396,8 @@ describe('what the editor reads of hass while it renders', () => {
       expect(recorder.members).toContain('locale');
       expect(recorder.states).toContain('calendar.anna');
       expect([...recorder.members].filter((member) => !allowed.has(member))).toEqual([]);
+      expect(recorder.config).toContain('time_zone');
+      expect([...recorder.config].filter((key) => key !== 'time_zone')).toEqual([]);
       expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
       // Over a second in a full local run; the limit is set for CI's slower runner under load
       // rather than for a hang.
@@ -452,10 +478,12 @@ describe('what the editor reads of hass while it renders', () => {
     expect(recorder.states).toContain('calendar.anna');
     expect(recorder.states).toContain('weather.home');
     expect([...recorder.members].filter((member) => member !== 'states')).toEqual(
-      [...recorder.members].filter((member) =>
-        (EDITOR_HASS_MEMBERS as ReadonlyArray<string>).includes(member),
+      [...recorder.members].filter(
+        (member) =>
+          (EDITOR_HASS_MEMBERS as ReadonlyArray<string>).includes(member) || member === 'config',
       ),
     );
+    expect([...recorder.config].filter((key) => key !== 'time_zone')).toEqual([]);
     expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
   });
 });

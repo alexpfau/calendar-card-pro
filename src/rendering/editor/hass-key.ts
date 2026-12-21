@@ -30,6 +30,7 @@ import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { isConfigBlock, labelParts } from '../../utils/helpers';
 import { isPersonEntityId } from '../../utils/person-pictures';
+import { resolvedBrowserZone } from '../../utils/zone-loader';
 
 /**
  * The members of `hass`, other than its states, that anything the editor draws reads, compared
@@ -44,6 +45,21 @@ export const EDITOR_HASS_MEMBERS = ['language', 'locale', 'localize', 'themes'] 
  * neither.
  */
 export const TODO_HASS_MEMBERS = ['entities', 'config'] as const;
+
+/**
+ * Whether Home Assistant's own zone moved where the editor draws in it: the one value the editor
+ * reads of `hass.config` on a card without to-do lists (`zone-loader.ts` › `cardZone`). The editor
+ * follows it where the profile asks for the server's zone, or where Home Assistant does not know
+ * the browser's, as its resolver says; anywhere else a new zone there changes nothing it draws.
+ *
+ * @param previous - The `hass` the editor last saw
+ * @param next - The new `hass`
+ * @returns Whether the editor's zone may have moved with it
+ */
+export function serverZoneMoved(previous: Types.Hass, next: Types.Hass): boolean {
+  if (previous.config?.time_zone === next.config?.time_zone) return false;
+  return (next.locale?.time_zone ?? 'local') !== 'local' || resolvedBrowserZone() === undefined;
+}
 
 /** The selectors whose forms take the live feed: they read states or name the card's actions. */
 export const LIVE_SELECTORS = ['entity', 'icon', 'object', 'ui_action'] as const;
@@ -111,7 +127,8 @@ export function editorEntityIds(
 }
 
 /**
- * Compares two `hass` objects by the editor's key: the members in `EDITOR_HASS_MEMBERS`, those in
+ * Compares two `hass` objects by the editor's key: the members in `EDITOR_HASS_MEMBERS`, Home
+ * Assistant's own zone where the editor follows it (`serverZoneMoved`), the members in
  * `TODO_HASS_MEMBERS` on a card with to-do lists, and the state of every entity the editor draws.
  *
  * @param previous - The `hass` the editor last saw, undefined before the first
@@ -131,6 +148,7 @@ export function editorHassKey(
 ): boolean {
   if (!previous || !next) return previous !== next;
   if (EDITOR_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
+  if (serverZoneMoved(previous, next)) return true;
   if (lists && TODO_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
   if (registry && !lists && previous.entities !== next.entities) return true;
   if (previous.states === next.states) return false;

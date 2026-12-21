@@ -14,6 +14,9 @@ import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 import '../src/calendar-card-pro';
 
+/** The switch as it ships, which each test leaves it as. */
+const SHIPPED = SERVER_ZONE.enabled;
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
@@ -89,7 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  SERVER_ZONE.enabled = false;
+  SERVER_ZONE.enabled = SHIPPED;
   setZoneImporter(undefined);
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -226,4 +229,41 @@ it('closes the Day Panel, whose day is a midnight of the old zone', async () => 
   card.hass = hass('server');
   await quiet(card);
   expect(close).toHaveBeenCalled();
+});
+
+it('moves its zone for a change of either setting, and for nothing else', async () => {
+  const card = await mount({ days_to_show: 3 });
+  const proto = Object.getPrototypeOf(card) as { render(): unknown };
+  const render = vi.spyOn(proto, 'render');
+  const local = card.hass;
+  const settled = async (next: Types.Hass) => {
+    render.mockClear();
+    const revision = Zone.currentRevision();
+    const fetched = asked.length;
+    card.hass = next;
+    await quiet(card);
+    return {
+      drawn: render.mock.calls.length > 0,
+      moved: Zone.currentRevision() !== revision,
+      fetched: asked.length > fetched,
+    };
+  };
+
+  // The same settings, held in the same objects: nothing at all.
+  expect(await settled({ ...local })).toEqual({ drawn: false, moved: false, fetched: false });
+  // A new core configuration holding the same zone draws, as any change of it does; the zone stays.
+  expect(await settled({ ...local, config: { ...local.config } })).toEqual({
+    drawn: true,
+    moved: false,
+    fetched: false,
+  });
+  // The profile's setting.
+  const server = { ...local, locale: { ...local.locale, time_zone: 'server' } } as Types.Hass;
+  expect(await settled(server)).toEqual({ drawn: true, moved: true, fetched: true });
+  expect(last(asked)).toBe('2026-01-14T10:00:00.000Z');
+  // Home Assistant's own zone, while the profile follows it.
+  const tokyo = { ...server, config: { ...server.config, time_zone: 'Asia/Tokyo' } } as Types.Hass;
+  expect(await settled(tokyo)).toEqual({ drawn: true, moved: true, fetched: true });
+  // 05:00 on the 15th in Tokyo; its day began at 15:00 UTC on the 14th.
+  expect(last(asked)).toBe('2026-01-14T15:00:00.000Z');
 });

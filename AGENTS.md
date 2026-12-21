@@ -2014,9 +2014,10 @@ getRelativeTimeString(futureDate, 'lv'); // -> 'pēc 2 dienām', not 'in 2 days'
 ## Time zones
 
 Home Assistant's profile can ask for the server's time zone instead of the browser's (#1496,
-backlog item 900). The card is gaining that in stages, and until the last stage
-`SERVER_ZONE.enabled` in `src/utils/zone-loader.ts` is false, so the card draws in the browser's
-zone whatever the profile says. What is already in place, and binds new code:
+backlog item 900), and the card draws in whichever zone it resolves to. `SERVER_ZONE.enabled` in
+`src/utils/zone-loader.ts` can switch that off, back to the browser's zone whatever the profile
+says, and `tests/zone-lint.test.ts` requires `ZONE_PENDING` to be empty while it is on. What binds
+new code:
 
 - **Every wall-clock reading and calendar day goes through `src/utils/zone.ts`**: `Zone.hours(d)`
   for `d.getHours()`, `Zone.at(y, m, d)` for `new Date(y, m, d)`, `Zone.setDate(d, n)` for
@@ -2043,6 +2044,16 @@ zone whatever the profile says. What is already in place, and binds new code:
   the engine from the browser's zone, each in a fresh module graph, and compares. That suits pure
   functions; a mounted card cannot be re-imported, since its element would be defined twice.
   Before trusting a new zone file, plant a native read in a site it covers and watch it fail.
+- **A change of zone is a transition**, run once per card in `updated()` when
+  `Zone.currentRevision()` moves (`_zoneMoved`), as a change of the first weekday is: a move or a
+  draft ends without writing, the event popover closes itself without writing (a write under way
+  finishes first), search and the Day Panel close, the timers forget their day and boundary, the
+  forecast is asked for again, the to-do lists read their dues again from the snapshots they hold
+  (`todos/store.ts` › `inZone`; subscribing again would end a write under way), and the events are
+  worked out again, a paged card's page loaded again though its day key stays. Anything new
+  that keeps a day, an hour or a wall-clock reading across updates belongs in that list, or keyed
+  by `Zone.key()`, which is empty on the browser's zone so existing keys stay as they were;
+  `tests/zone-switch.test.ts` follows a card from one setting to the other and back.
 - **Mirror, don't improve, Home Assistant's resolver.** `resolveTimeZone` is Home Assistant's,
   line for line, so the card's days agree with every other card. `isKnownTimeZone` stands in for
   `@vvo/tzdb`'s name list, and `tests/zone-resolver.test.ts` holds it to that list, vendored in

@@ -24,6 +24,9 @@ import {
 } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 
+/** The switch as it ships, which each test leaves it as. */
+const SHIPPED = SERVER_ZONE.enabled;
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
@@ -142,7 +145,7 @@ describe('cardZone', () => {
     setZoneImporter(undefined);
   });
   afterEach(() => {
-    SERVER_ZONE.enabled = false;
+    SERVER_ZONE.enabled = SHIPPED;
     setZoneImporter(undefined);
   });
 
@@ -172,14 +175,57 @@ describe('cardZone', () => {
     expect(cardZone(undefined)).toBeNull();
   });
 
-  it('answers afresh when the name Home Assistant read before its polyfill changes', () => {
+  it('takes the name read before the polyfill as the zone the browser runs in', () => {
+    // A polyfill that could not learn the device's zone reports its own default, this UTC; the
+    // browser's `Date` runs in the zone Home Assistant read before it loaded.
     const native = globalThis as { __haNativeTimeZone?: string };
     try {
       expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
+      expect(cardZone(hass('server', 'UTC'))).toBeUndefined();
       native.__haNativeTimeZone = 'America/New_York';
-      expect(cardZone(hass('local', 'Europe/Berlin'))).toBe('America/New_York');
+      expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
+      expect(cardZone(hass('server', 'UTC'))).toBe('UTC');
+      expect(cardZone(hass('server', 'America/New_York'))).toBeUndefined();
     } finally {
       delete native.__haNativeTimeZone;
+    }
+  });
+
+  it('builds no formatter for a hass whose zone settings are unchanged', () => {
+    expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
+    const built = vi.spyOn(Intl, 'DateTimeFormat');
+    try {
+      for (let update = 0; update < 5; update++) {
+        expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
+      }
+      expect(built).not.toHaveBeenCalled();
+    } finally {
+      built.mockRestore();
+    }
+  });
+
+  it("takes UTC's names as one zone, which some engines report apart", () => {
+    const format = Intl.DateTimeFormat;
+    // JavaScriptCore reports `Etc/UTC` as given, where V8 reports `UTC`.
+    const keepsNames = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
+      locales?: string | string[],
+      options?: Intl.DateTimeFormatOptions,
+    ) {
+      const real = new format(locales, options);
+      const given = options?.timeZone;
+      return Object.assign(Object.create(real) as Intl.DateTimeFormat, {
+        resolvedOptions: () => ({
+          ...real.resolvedOptions(),
+          ...(given ? { timeZone: given } : {}),
+        }),
+      });
+    } as unknown as typeof Intl.DateTimeFormat);
+    try {
+      expect(cardZone(hass('server', 'Etc/UTC'))).toBeUndefined();
+      expect(cardZone(hass('server', 'Etc/Universal'))).toBeUndefined();
+      expect(cardZone(hass('server', 'Europe/Berlin'))).toBe('Europe/Berlin');
+    } finally {
+      keepsNames.mockRestore();
     }
   });
 

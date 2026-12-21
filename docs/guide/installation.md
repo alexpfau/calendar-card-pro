@@ -56,6 +56,9 @@ repositories, so there is no custom repository to add.
 
    If the card shows to-do lists, also download [todos.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/todos.js).
 
+   Also download [zone.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/zone.js),
+   which the card loads only when it shows a time zone other than the device's.
+
 2. **Put the files** into a folder of their own: in the folder that holds `configuration.yaml`,
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
@@ -84,7 +87,9 @@ A language file goes beside them too: the card's, without which the card draws i
 the editor's, without which the visual editor opens in English.
 
 So does `todos.js`, which only a card with to-do lists loads. Without it, those lists say they
-couldn't load, and the rest of the card works.
+couldn't load, and the rest of the card works. And `zone.js`, which a card loads only to show
+[a time zone other than the device's](/features/start-date-offset#which-time-zone-the-card-uses),
+usually Home Assistant's. Without it, that card shows the device's time zone.
 :::
 
 ::: details Compressing the Files Yourself

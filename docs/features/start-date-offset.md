@@ -212,6 +212,35 @@ day_tap_action:
 
 :::
 
+## 🕰️ Which Time Zone the Card Uses
+
+The card reads its days and times in the time zone your Home Assistant profile sets, as every
+other card does. Its **Time zone** setting is your device's own zone by default; choose
+**Use server time zone** there, and a tablet in another zone shows the card in Home Assistant's.
+
+That zone decides which day is today and which day each event falls on, the times the card
+prints, the rows Grid draws them on and the line marking now, the weeks Month draws, the
+countdowns, the days and times you enter when adding or editing an event, a to-do's due date and
+time, and the hours of a [`time` condition](/features/core-settings#showing-a-calendar-under-conditions)
+and of a calendar's [time window](/features/filtering#showing-events-that-start-at-certain-hours). The card changes
+along with the setting, without a reload.
+
+- The card reads Home Assistant's zone from a file of its own, `zone.js`, which it fetches only
+  when that zone is not your device's. HACS installs it with the card; a manual install needs it
+  beside the card (see [Installation](/guide/installation)). Without it the card stays on your
+  device's zone and says so in the browser's console, while a `time` condition still reads Home
+  Assistant's, as Home Assistant's own conditions do.
+
+::: details When the Card Uses Another Zone
+
+- Where your device reports a time zone Home Assistant does not recognize, Home Assistant uses
+  its own zone even on the default setting, and so does the card.
+- Where your browser does not know Home Assistant's zone, the card uses your device's.
+- An event you are adding or editing when the setting changes closes without being saved, since
+  the times you entered were read in the other zone.
+
+:::
+
 ## 🔄 Dynamic vs. Fixed Date Ranges
 
 - **Fixed date range**: Using a specific date for `start_date` creates a static calendar view that always shows the same range

@@ -9,8 +9,8 @@
  * calls the browser's own `Date` methods. Only for another zone is `zone.js` fetched, beside the
  * card and busted with it, as the language files are.
  *
- * {@link SERVER_ZONE} keeps all of that off until the feature is complete: while it is off, the card
- * draws in the browser's zone whatever the profile says, and never asks for `zone.js`.
+ * {@link SERVER_ZONE} can switch all of that off: while it is off, the card draws in the browser's
+ * zone whatever the profile says, and never asks for `zone.js`.
  */
 
 import * as Logger from './logger';
@@ -21,11 +21,12 @@ import { siblingFileUrl } from '../translations/language-file';
 import type { ZoneEngine, ZoneModule } from '../zone/types';
 
 /**
- * Whether the card honors Home Assistant's server-zone setting at all. Off until every part of the
- * card reads its days through `zone.ts`; tests turn it on to reach the zoned path, and
- * `tests/zone-resolver.test.ts` pins the shipped value. Nothing else writes it.
+ * Whether the card honors Home Assistant's server-zone setting at all. On since every part of the
+ * card reads its days through `zone.ts` (`ZONE_PENDING` is empty, which `tests/zone-lint.test.ts`
+ * requires while it is on); tests turn it off to reach the browser-only path. Nothing else writes
+ * it.
  */
-export const SERVER_ZONE = { enabled: false };
+export const SERVER_ZONE = { enabled: true };
 
 //-----------------------------------------------------------------------------
 // RESOLVING
@@ -162,12 +163,7 @@ export function cardZone(hass: Types.Hass | null | undefined): string | undefine
   const server = hass?.config?.time_zone;
   if (!server) return null;
   const option = hass?.locale?.time_zone ?? 'local';
-  let browser: string;
-  try {
-    browser = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    browser = '';
-  }
+  const browser = reportedZone();
   const native = (globalThis as { __haNativeTimeZone?: string }).__haNativeTimeZone ?? '';
   const key = [option, server, browser, native].join('\n');
   if (last?.key === key) return last.zone;
@@ -184,10 +180,72 @@ export function cardZone(hass: Types.Hass | null | undefined): string | undefine
     }
     answer = undefined;
   } else {
-    answer = zone === canonical(browser) ? undefined : resolved;
+    // The zone the browser's own `Date` methods run in: the one read before Home Assistant's
+    // `Intl` polyfill loaded, where it did, since the polyfill may report a default of its own.
+    answer = sameZone(zone, canonical(native || browser)) ? undefined : resolved;
   }
   last = { key, zone: answer };
   return answer;
+}
+
+/** The names of UTC, which some engines report as given rather than as one canonical name. */
+const UTC_NAMES: ReadonlySet<string> = new Set([
+  'UTC',
+  'Etc/UTC',
+  'UCT',
+  'Etc/UCT',
+  'Universal',
+  'Etc/Universal',
+  'Zulu',
+  'Etc/Zulu',
+  'GMT',
+  'Etc/GMT',
+  'GMT0',
+  'Etc/GMT0',
+  'GMT+0',
+  'Etc/GMT+0',
+  'GMT-0',
+  'Etc/GMT-0',
+  'Greenwich',
+  'Etc/Greenwich',
+  '+00:00',
+]);
+
+/**
+ * Whether two canonical names are one zone. `Intl` gives each zone one name, except that
+ * JavaScriptCore keeps UTC's names apart, `UTC` and `Etc/UTC` among them.
+ *
+ * @param a - A canonical name
+ * @param b - Another
+ * @returns Whether they are the same zone
+ */
+function sameZone(a: string, b: string | undefined): boolean {
+  return a === b || (b !== undefined && UTC_NAMES.has(a) && UTC_NAMES.has(b));
+}
+
+/** The browser's reported zone, by the clock offset and the minute it was read at. */
+let reported: { at: string; zone: string } | undefined;
+
+/**
+ * The zone `Intl` reports the browser in, read again only when the clock's offset or the minute
+ * changes: building a formatter on every `hass` a card is handed costs more than all the rest of
+ * {@link cardZone}, and a device changing zone changes its offset, or at worst waits a minute.
+ *
+ * @returns The zone's name, empty where `Intl` reports none
+ */
+function reportedZone(): string {
+  // The device's own offset, which moves when the device changes zone.
+  const at = `${new Date().getTimezoneOffset()}|${Math.floor(Date.now() / 60_000)}`;
+  if (reported?.at !== at) {
+    let zone: string;
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      zone = '';
+    }
+    reported = { at, zone };
+  }
+  return reported.zone;
 }
 
 //-----------------------------------------------------------------------------

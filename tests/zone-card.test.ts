@@ -14,6 +14,9 @@ import * as Zone from '../src/utils/zone';
 import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 
+/** The switch as it ships, which each test leaves it as. */
+const SHIPPED = SERVER_ZONE.enabled;
+
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
@@ -77,7 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.replaceChildren();
-  SERVER_ZONE.enabled = false;
+  SERVER_ZONE.enabled = SHIPPED;
   setZoneImporter(undefined);
   vi.useRealTimers();
 });
@@ -159,5 +162,23 @@ describe('a card asking for a zone other than the browser’s', () => {
     document.body.appendChild(second);
     await settle([second]);
     expect(Zone.key()).toBe('Europe/Berlin');
+  });
+});
+
+describe('a card whose zone is the browser’s, with the switch on', () => {
+  it.each([
+    ['the server’s zone, named as the browser names it', 'server', 'UTC'],
+    ['the server’s zone, under another name', 'server', 'Etc/UTC'],
+    ['the browser’s zone by setting', 'local', 'Europe/Berlin'],
+  ] as const)('never asks for zone.js: %s', async (_case, option, server) => {
+    const importer = vi.fn(() => Promise.resolve(ZoneModule));
+    setZoneImporter(importer);
+    const hass = home(option);
+    const element = card({ ...hass, config: { ...hass.config, time_zone: server } } as Types.Hass);
+    document.body.appendChild(element);
+    await settle([element]);
+    expect(element.hasUpdated).toBe(true);
+    expect(importer).not.toHaveBeenCalled();
+    expect(Zone.key()).toBe('');
   });
 });
