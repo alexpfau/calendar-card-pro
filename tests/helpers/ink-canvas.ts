@@ -13,10 +13,15 @@ import { graphemes } from '../../src/todos/avatar';
  * Hands every canvas the measuring context until `restore` is called.
  *
  * @param half - How far each grapheme's ink reaches either side, at 100px
- * @returns The texts measured, in order, and a way to stop
+ * @returns The texts measured and the fonts they were measured in, in order, and a way to stop
  */
-export function measureInk(half = 70): { measured: string[]; restore: () => void } {
+export function measureInk(half = 70): {
+  measured: string[];
+  fonts: unknown[];
+  restore: () => void;
+} {
   const measured: string[] = [];
+  const fonts: unknown[] = [];
   const set: Record<PropertyKey, unknown> = {};
   const context = new Proxy(set, {
     get(target, key) {
@@ -24,6 +29,7 @@ export function measureInk(half = 70): { measured: string[]; restore: () => void
       if (key === 'measureText') {
         return (text: string) => {
           measured.push(text);
+          fonts.push(target.font);
           const across = half * graphemes(text).length;
           return {
             width: 2 * across,
@@ -45,5 +51,5 @@ export function measureInk(half = 70): { measured: string[]; restore: () => void
   const spy = vi
     .spyOn(HTMLCanvasElement.prototype, 'getContext')
     .mockReturnValue(context as unknown as CanvasRenderingContext2D);
-  return { measured, restore: () => spy.mockRestore() };
+  return { measured, fonts, restore: () => spy.mockRestore() };
 }

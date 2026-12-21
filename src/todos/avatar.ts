@@ -85,15 +85,15 @@ const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}\p{M}]*$/u;
  * share as it is; the letters of any other script are measured to fit the circle.
  */
 const SETTLED_SCRIPT =
-  /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}]*$/u;
+  /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}\p{M}]*$/u;
 
 /**
- * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character
- * with the marks, variation selectors, skin tones and tag characters after it, a joined emoji's
- * next part, and the consonant after a virama that joins a conjunct (Unicode 15.1's rule).
+ * A grapheme where the browser has no segmenter: a flag's two regional indicators, a Hangul
+ * syllable spelled in its jamo, or a character with the marks after it (Thai's and Lao's am among
+ * them), its variation selectors, skin tones and tag characters, and a joined emoji's next part.
  */
 const CLUSTER =
-  /\p{Regional_Indicator}{2}|\r\n|[\s\S](?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?\p{L}|[\p{M}\u200C\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[\s\S])*/gu;
+  /\p{Regional_Indicator}{2}|\r\n|[\u1100-\u115F]+[\u1160-\u11A7]*[\u11A8-\u11FF]*|[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
 
 type GraphemeSegmenter = {
   segment(text: string): Iterable<{ segment: string }>;
@@ -110,9 +110,22 @@ const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme'
 const MARK_FIRST = /^\p{M}/u;
 
 /**
+ * A grapheme ending in the sign that joins its consonant to the next: a virama Unicode 15.1 joins
+ * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the invisible stacking
+ * signs of Myanmar, Khmer and Tai Tham, or Sinhala's virama before a joiner.
+ */
+const JOINS_NEXT =
+  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?|[\u1039\u17D2\u1A60]|\u0DCA\u200D)$/u;
+
+/** A grapheme that starts with a letter. */
+const LETTER_FIRST = /^\p{L}/u;
+
+/**
  * A text's graphemes, as a reader counts characters: an accented letter, a conjunct, a joined
- * emoji, a flag or a skin tone is one. A mark Unicode leaves on its own, as Myanmar's tall aa after
- * its letter, stays with the letter before it, so "ဏော" is one, as the browser draws it.
+ * emoji, a flag or a skin tone is one. Two things a browser may still split stay together: a mark
+ * Unicode leaves on its own, as Myanmar's tall aa, with the letter before it, so "ဏော" is one; and
+ * a conjunct, joined by its virama or stacking sign, where the browser's Unicode predates 15.1 or
+ * leaves the script out, so "क्ष" and Khmer's "ក្រុ" are one.
  *
  * @param text - The text
  * @returns Its graphemes, in order
@@ -123,8 +136,13 @@ export function graphemes(text: string): string[] {
     : (text.match(CLUSTER) ?? []);
   const joined: string[] = [];
   for (const each of split) {
-    if (joined.length > 0 && MARK_FIRST.test(each)) joined[joined.length - 1] += each;
-    else joined.push(each);
+    const last = joined[joined.length - 1];
+    if (
+      last !== undefined &&
+      (MARK_FIRST.test(each) || (JOINS_NEXT.test(last) && LETTER_FIRST.test(each)))
+    ) {
+      joined[joined.length - 1] = last + each;
+    } else joined.push(each);
   }
   return joined;
 }
@@ -136,7 +154,7 @@ export function graphemes(text: string): string[] {
  * @param locale - The card's language
  * @returns It, upper case
  */
-export function upperLetter(letter: string, locale?: string): string {
+function upperLetter(letter: string, locale?: string): string {
   return graphemes(upper(letter, locale))[0] ?? letter;
 }
 
@@ -183,30 +201,33 @@ export function lettersAreWide(letters: string): boolean {
   return !NARROW_SCRIPT.test(letters);
 }
 
-/** How far each measured text's ink reaches from its center, per unit of font size. */
+/** How far each measured text's ink reaches from its center, per unit of font size, by font. */
 const REACH = new Map<string, number>();
 
 /**
  * How far letters' ink reaches from the point an avatar centers them on, in units of their font
- * size: the corner of their ink's box, measured once in a bold sans-serif, which is the font a
- * script the card's own font has no letters for falls back to. Undefined where nothing can
- * measure it.
+ * size: the corner of their ink's box, measured in bold in the page's font, the one Home
+ * Assistant and its theme give the card, with the browser's sans-serif after it as the card's own
+ * stack ends. Kept per letters and font once the page's fonts have loaded. Undefined where nothing
+ * can measure it.
  *
  * @param letters - The letters
  * @returns The reach, or undefined
  */
 function inkReach(letters: string): number | undefined {
-  const known = REACH.get(letters);
+  if (typeof document === 'undefined' || !document.body) return undefined;
+  const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  const key = `${family}\n${letters}`;
+  const known = REACH.get(key);
   if (known !== undefined) return known;
   let context: CanvasRenderingContext2D | null = null;
   try {
-    context =
-      typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    context = document.createElement('canvas').getContext('2d');
   } catch {
     context = null;
   }
   if (!context) return undefined;
-  context.font = '700 100px sans-serif';
+  context.font = `700 100px ${family}, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   const box = context.measureText(letters);
@@ -214,7 +235,8 @@ function inkReach(letters: string): number | undefined {
   const down = Math.max(box.actualBoundingBoxAscent, box.actualBoundingBoxDescent);
   const reach = Math.hypot(across, down) / 100;
   if (!Number.isFinite(reach) || reach <= 0) return undefined;
-  REACH.set(letters, reach);
+  // A font still loading measures in its fallback, so it is measured again on the next draw.
+  if (document.fonts?.status !== 'loading') REACH.set(key, reach);
   return reach;
 }
 
@@ -222,7 +244,7 @@ function inkReach(letters: string): number | undefined {
  * The size letters take in a circle, in hundredths of its diameter: the share asked for, or less
  * where the letters' ink would reach past the circle at it. Only a script the shares were not
  * judged on is measured (Devanagari, Tamil, Thai, Arabic, …), so Latin, Greek, Cyrillic, Han,
- * Hangul and kana keep their share as it is.
+ * Hangul and kana, with or without marks of their own, keep their share as it is.
  *
  * @param letters - The letters
  * @param share - Their size, in hundredths of the diameter

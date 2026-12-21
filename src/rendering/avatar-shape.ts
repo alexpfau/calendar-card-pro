@@ -12,7 +12,6 @@ import {
   NO_LETTERS_ICON,
   graphemes,
   initialsOf,
-  upperLetter,
 } from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
 import * as Helpers from '../utils/helpers';
@@ -32,6 +31,21 @@ export interface AvatarProfile {
   readonly iconSource?: string;
 }
 
+/**
+ * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ *
+ * @param text - The text
+ * @param locale - The card's language
+ * @returns The text, upper case
+ */
+function upper(text: string, locale?: string): string {
+  try {
+    return text.toLocaleUpperCase(locale);
+  } catch {
+    return text.toLocaleUpperCase();
+  }
+}
+
 /** One letter as a reader counts it: a letter with the marks that accent or join it. */
 const WRITTEN_LETTER = /^\p{L}[\p{L}\p{M}\u200C\u200D]*$/u;
 
@@ -47,7 +61,13 @@ const WRITTEN_LETTER = /^\p{L}[\p{L}\p{M}\u200C\u200D]*$/u;
 function writtenLetters(written: string, locale?: string): string | undefined {
   const letters = graphemes(written);
   if (letters.length > 2 || !letters.every((each) => WRITTEN_LETTER.test(each))) return undefined;
-  return letters.map((each) => upperLetter(each, locale)).join('');
+  // A letter whose upper case is two, as "ß" is "SS", stays as written, so "ßa" never reads "sa".
+  return letters
+    .map((each) => {
+      const up = upper(each, locale);
+      return graphemes(up).length === 1 ? up : each;
+    })
+    .join('');
 }
 
 /**

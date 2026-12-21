@@ -70,6 +70,10 @@ describe('initials', () => {
     expect(graphemes('श्रीक्ष')).toEqual(['श्री', 'क्ष']);
     // Myanmar's tall aa, which Unicode leaves apart from its letter, stays with it.
     expect(graphemes('ဏောမြ')).toEqual(['ဏော', 'မြ']);
+    // Khmer's subscript consonant, which Unicode leaves apart, joins its conjunct.
+    expect(graphemes('ក្រុម')).toEqual(['ក្រុ', 'ម']);
+    // Sinhala's conjunct, a virama and a joiner before its consonant, which Unicode leaves apart.
+    expect(graphemes('ශ්‍රී')).toEqual(['ශ්‍රී']);
     expect(initialsOf('ဏော မြ')).toBe('ဏောမြ');
   });
 
@@ -90,6 +94,11 @@ describe('initials', () => {
       'ဏောမြ',
       'صالح ضياء',
       'ഝൌമൊ',
+      'ក្រុម',
+      'คำแก้ว ທຳ',
+      'ශ්‍රී ලංකා',
+      '\u1100\u1161\u1102\u1161',
+      'A\u200DB',
     ];
     const withSegmenter = corpus.map((text) => graphemes(text));
     // A browser without Intl.Segmenter.
@@ -164,8 +173,8 @@ describe('resolveAvatar', () => {
     expect(shape('किर')).toEqual({ kind: 'initials', letters: 'किर' });
     expect(shape('श्रीक्ष')).toEqual({ kind: 'initials', letters: 'श्रीक्ष' });
     expect(shape('ဏောမြ')).toEqual({ kind: 'initials', letters: 'ဏောမြ' });
-    // Upper case keeps each letter one letter, as a name's initials do.
-    expect(shape('ßa')).toEqual({ kind: 'initials', letters: 'SA' });
+    // A letter whose upper case is two stays as written, so "ßa" never reads as "sa".
+    expect(shape('ßa')).toEqual({ kind: 'initials', letters: 'ßA' });
     // Three letters are a name, which draws its initials.
     expect(shape('zoë')).toEqual({ kind: 'initials', letters: 'Z' });
   });
@@ -306,7 +315,8 @@ describe('renderAvatar', () => {
   it('draws letters a measured script would carry past the circle smaller, and no other (backlog item 894)', () => {
     // Each letter's ink 70 either side of its center at 100px: two reach 1.456 font sizes from
     // it, past a 38% share.
-    const { measured, restore } = measureInk();
+    const { measured, fonts, restore } = measureInk();
+    document.body.style.fontFamily = 'Roboto, Noto';
     try {
       const share = (letters: string) =>
         draw({ shape: { kind: 'initials', letters }, name: letters }, '12px')
@@ -322,8 +332,11 @@ describe('renderAvatar', () => {
       expect(share('ЖЩ')).toBe('38');
       expect(share('王芳')).toBe('38');
       expect(measured.some((text) => /[A-ZЖЩ王]/u.test(text))).toBe(false);
+      // In bold, in the page's font, the browser's sans-serif after it.
+      expect(new Set(fonts)).toEqual(new Set(['700 100px Roboto, Noto, sans-serif']));
     } finally {
       restore();
+      document.body.style.fontFamily = '';
     }
     // Where nothing can measure, the share stays as it is.
     expect(lettersShare('ಝೂಮ', 38)).toBe(38);
