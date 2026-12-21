@@ -705,6 +705,29 @@ describe('calendars and lists named alike in a profile’s split (backlog item 8
       'calendar.ben_home',
       'calendar.ben_work',
     ]);
+
+    // Named "Ben" and "Calendar" there, both would read "Calendar": compared as drawn, they keep
+    // their ids.
+    const base = hass();
+    const state = (id: string, name: string) => ({
+      ...base.states[ANNA],
+      entity_id: id,
+      attributes: { friendly_name: name },
+    });
+    card.hass = {
+      ...base,
+      states: {
+        ...base.states,
+        'calendar.ben_home': state('calendar.ben_home', 'Ben'),
+        'calendar.ben_work': state('calendar.ben_work', 'Calendar'),
+      },
+    } as Types.Hass;
+    await settle([card]);
+    expect(
+      split(card)
+        .map(([label]) => label)
+        .slice(4),
+    ).toEqual(['calendar.ben_home', 'calendar.ben_work']);
   });
 });
 

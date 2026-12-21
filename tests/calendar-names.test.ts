@@ -210,4 +210,21 @@ describe('names that tell apart calendars listed together (backlog item 893)', (
       'calendar.ben_work',
     ]);
   });
+
+  it('compares names as they are drawn', () => {
+    const rows = [
+      { entity: ANNA, name: 'Anna' },
+      { entity: 'calendar.anna_icloud', name: 'Anna' },
+    ];
+    const hassNames = named({ [ANNA]: 'Anna', 'calendar.anna_icloud': 'Calendar' });
+    const drawn = (name: string) => (name === 'Anna' ? 'Calendar' : name);
+    expect(distinctNames(rows, hassNames)).toEqual(['Anna', 'Calendar']);
+    expect(distinctNames(rows, hassNames, drawn)).toEqual([ANNA, 'calendar.anna_icloud']);
+    // Two names that differ but draw alike: one named as the profile, one named "Calendar".
+    const apart = [
+      { entity: ANNA, name: 'Anna' },
+      { entity: 'calendar.anna_icloud', name: 'Calendar' },
+    ];
+    expect(distinctNames(apart, hassNames, drawn)).toEqual([ANNA, 'calendar.anna_icloud']);
+  });
 });

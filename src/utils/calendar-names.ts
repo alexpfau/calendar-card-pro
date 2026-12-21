@@ -88,20 +88,24 @@ export function calendarName(
  * Names that tell apart things listed together, as a profile's calendars, or its lists, are in the
  * filter's menu (backlog item 893). Each keeps its name unless another shares it; one that does
  * takes Home Assistant's name where nothing else there ends up named that, else its entity id.
- * Without this, two calendars named as their profile both read "Calendar" in its split.
+ * Without this, two calendars named as their profile both read "Calendar" in its split. Names are
+ * compared as they are drawn, through `drawn`, so a name the menu draws as "Calendar" and one that
+ * is "Calendar" count as one.
  *
  * @param rows - Each one's entity id and its name as the card shows it; ids are distinct
  * @param hass - Home Assistant state
+ * @param drawn - What the list draws for a name, itself by default
  * @returns A name for each row, in order
  */
 export function distinctNames(
   rows: ReadonlyArray<{ entity: string; name: string }>,
   hass: Types.Hass | null | undefined,
+  drawn: (name: string) => string = (name) => name,
 ): string[] {
   const tally = (names: ReadonlyArray<string>) => {
     const counts = new Map<string, number>();
-    for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-    return (name: string) => (counts.get(name) ?? 0) > 1;
+    for (const name of names) counts.set(drawn(name), (counts.get(drawn(name)) ?? 0) + 1);
+    return (name: string) => (counts.get(drawn(name)) ?? 0) > 1;
   };
   const shared = tally(rows.map((row) => row.name));
   const proposed = rows.map((row) =>
