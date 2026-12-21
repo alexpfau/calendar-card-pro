@@ -10,7 +10,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW } from './fixtures';
 import { pushed } from './helpers/todo-fakes';
 import { mountStory, settle, shadow } from './story-card';
+import { pickerStarter } from '../src/config/config';
+import * as Profiles from '../src/rendering/editor/profiles';
+import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { identityStyles } from '../src/rendering/identity-styles';
+import { listAvatarData } from '../src/todos/list-avatar';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -559,5 +563,131 @@ describe('a profile’s avatar on its to-dos', () => {
     const done = root.querySelector('.todo-completed')!;
     expect(done.querySelector('.ccp-avatar-picture')).not.toBeNull();
     expect(done.querySelector('.label-tag')?.textContent).toBe('Errands');
+  });
+});
+
+describe('a card with one profile (backlog item 895)', () => {
+  const BEN = { id: 'ben', calendars: ['calendar.ben'] };
+
+  /** What leads Gym's row on a list card of these profiles. */
+  const gymLead = async (profiles: unknown[], extra: Record<string, unknown> = {}) => {
+    const { root } = await mount({ view: 'list', days_to_show: 1, profiles, ...extra });
+    const summary = summaryOf(root, 'Gym');
+    expect(summary).toBeDefined();
+    const lead = leadOf(summary);
+    document.body.replaceChildren();
+    return lead;
+  };
+
+  it('draws no Automatic initials before its titles', async () => {
+    expect(await gymLead([BEN])).toEqual([]);
+    // A card written before profiles reads as one profile whose calendar draws none, as before.
+    expect(
+      await gymLead([], {
+        config_version: undefined,
+        profiles: undefined,
+        entities: ['calendar.ben'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('draws an avatar the profile writes, a linked person, or one its calendar turns on', async () => {
+    expect(await gymLead([{ ...BEN, avatar: 'mdi:home' }])).toEqual(['avatar:icon']);
+    expect(await gymLead([{ ...BEN, avatar: 'BW' }])).toEqual(['avatar:initials']);
+    expect(await gymLead([{ ...BEN, person: 'person.anna' }])).toEqual(['avatar:picture']);
+    expect(
+      await gymLead([{ ...BEN, calendars: [{ entity: 'calendar.ben', show_avatar: true }] }]),
+    ).toEqual(['avatar:initials']);
+    // An older card's icon label became its one profile's avatar, and keeps leading its rows.
+    expect(
+      await gymLead([], {
+        config_version: undefined,
+        profiles: undefined,
+        entities: [{ entity: 'calendar.ben', label: 'mdi:dumbbell' }],
+      }),
+    ).toEqual(['avatar:icon']);
+  });
+
+  it('counts every profile the configuration holds: one of lists alone, and one a condition hides', async () => {
+    expect(await gymLead([BEN, { id: 'shopping', todo_lists: ['todo.shopping'] }])).toEqual([
+      'avatar:initials',
+    ]);
+    const hidden = {
+      id: 'anna',
+      calendars: ['calendar.anna'],
+      visibility: [{ condition: 'user', users: ['nobody'] }],
+    };
+    expect(await gymLead([BEN, hidden])).toEqual(['avatar:initials']);
+  });
+
+  it('holds in what Quick Setup builds, as its preview draws it in the story’s own layout', async () => {
+    const opening = Profiles.open(pickerStarter(['calendar.ben'])).working;
+    const build = (story: 'simple_agenda' | 'family_hub') =>
+      Profiles.toNested(
+        QuickSetup.buildQuickSetupConfig(opening, {
+          ...QuickSetup.initialAnswers(opening, story, STATES),
+          calendars: ['calendar.ben'],
+          weather: '',
+        }),
+      );
+    const agenda = await mount({ ...build('simple_agenda'), days_to_show: 1 });
+    const summary = summaryOf(agenda.root, 'Gym');
+    expect(summary).toBeDefined();
+    expect(leadOf(summary)).toEqual([]);
+    document.body.replaceChildren();
+    const hub = await mount({ ...build('family_hub'), days_to_show: 1 });
+    const block = [...hub.root.querySelectorAll('.grid-event')].find((each) =>
+      each.textContent?.includes('Gym'),
+    );
+    expect(block).toBeDefined();
+    expect(block!.querySelector('.ccp-avatar')).toBeNull();
+    document.body.replaceChildren();
+  });
+
+  it('keeps marking a list by its lone profile’s avatar where the list is named', () => {
+    const session = {
+      everyList: () => [{ entity: 'todo.anna' }],
+      host: {
+        profiles: () => [
+          {
+            id: 'anna',
+            lists: ['todo.anna'],
+            avatar: { shape: { kind: 'initials', letters: 'A' }, name: 'Anna' },
+          },
+        ],
+        config: () => ({
+          _profiles: {
+            profiles: [{ id: 'anna', calendars: ['calendar.anna'], lists: ['todo.anna'] }],
+          },
+        }),
+      },
+      model: () => ({ lists: [{ id: 'todo.anna', name: 'Errands' }] }),
+    } as never;
+    expect(listAvatarData(session, 'todo.anna')).toBeUndefined();
+    expect(listAvatarData(session, 'todo.anna', undefined, true)?.data.name).toBe('Anna');
+  });
+
+  it('draws no Automatic initials before its to-dos either, and a second profile brings them back', async () => {
+    const water = async (profiles: unknown[]) => {
+      const { root } = await mount(
+        { view: 'list', days_to_show: 1, profiles },
+        { 'todo.anna': [pushed('a2', 'Water plants', { due: '2026-06-17' })] },
+      );
+      await vi.waitFor(() => expect(root.querySelector('.todo-cell .todo-title')).not.toBeNull());
+      const avatar = root.querySelector('.todo-cell .ccp-avatar');
+      document.body.replaceChildren();
+      return avatar;
+    };
+    const anna = {
+      id: 'anna',
+      name: 'Anna',
+      calendars: ['calendar.anna'],
+      todo_lists: ['todo.anna'],
+    };
+    expect(await water([anna])).toBeNull();
+    expect(
+      await water([{ ...anna, todo_lists: [{ entity: 'todo.anna', show_avatar: true }] }]),
+    ).not.toBeNull();
+    expect(await water([anna, BEN])).not.toBeNull();
   });
 });

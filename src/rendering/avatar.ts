@@ -23,6 +23,7 @@ import {
   type AvatarOptions,
   type AvatarTags,
   renderAvatar,
+  soleAutomaticAvatar,
 } from '../todos/avatar';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
@@ -109,7 +110,8 @@ export function profileById(
 
 /**
  * The avatar ahead of a calendar entry's events: its profile's, unless the entry turns it off with
- * `show_avatar: false` (backlog item 821).
+ * `show_avatar: false` (backlog item 821), or it is the card's only profile drawing its Automatic
+ * avatar (`soleAutomaticAvatar`, backlog item 895).
  *
  * @param entry - The entry that admitted the event, as the card stamped it
  * @param config - The card's configuration
@@ -125,6 +127,9 @@ export function entryAvatar(
 ): { readonly data: AvatarData; readonly size?: string } | undefined {
   if (entry === undefined || entry.show_avatar === false) return undefined;
   const profile = profileById(entry._ownerId, config);
+  if (profile && soleAutomaticAvatar(config._profiles?.profiles, profile, entry.show_avatar)) {
+    return undefined;
+  }
   const data = profile && profileAvatar(profile, config, hass, locale);
   if (data === undefined) return undefined;
   return { data, ...(profile!.avatar_size !== undefined && { size: profile!.avatar_size }) };

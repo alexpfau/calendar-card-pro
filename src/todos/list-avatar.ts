@@ -1,14 +1,14 @@
 /**
  * The avatar ahead of a to-do on calendar days and in the Month's lines (backlog item 821): its
  * list's profile's, as the card resolved it (`TodoHost.profiles`, `rendering/avatar.ts`), unless
- * the list turns it off with `show_avatar: false`, or its profile is that list alone under its own
- * name. A lane one profile has alone carries it in its header, so its rows leave it out; in a lane
+ * the list turns it off with `show_avatar: false`, its profile is that list alone under its own
+ * name, or it is the card's only profile drawing its Automatic avatar (`soleAutomaticAvatar`). A lane one profile has alone carries it in its header, so its rows leave it out; in a lane
  * several profiles share, each row keeps its own.
  */
 
 import type { TemplateResult } from 'lit';
 
-import { type AvatarData, renderAvatar } from './avatar';
+import { type AvatarData, renderAvatar, soleAutomaticAvatar } from './avatar';
 import type { TodoProfile } from './kit';
 import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
@@ -46,12 +46,15 @@ function standsForList(session: Session, profile: TodoProfile, listId: string): 
  * @param session - The surface's session
  * @param listId - The to-do's list
  * @param lane - The lane the row is in, whose header may carry the avatar in its place
+ * @param mark - Whether it marks the list where the list is named, which a lone profile's
+ *   Automatic avatar still does, rather than leading a to-do's title
  * @returns The avatar and its size, or undefined where none leads the row
  */
 export function listAvatarData(
   session: Session,
   listId: string,
   lane?: string,
+  mark = false,
 ): { readonly data: AvatarData; readonly size?: string } | undefined {
   const shown = session.everyList().find((list) => list.entity === listId)?.show_avatar;
   if (shown === false) return undefined;
@@ -59,6 +62,9 @@ export function listAvatarData(
   if (profile?.avatar === undefined) return undefined;
   // Written on, the avatar leads even a list that is its profile alone.
   if (shown !== true && standsForList(session, profile, listId)) return undefined;
+  const written = session.host.config()._profiles?.profiles;
+  const own = written?.find((each) => each.id === profile.id);
+  if (!mark && own !== undefined && soleAutomaticAvatar(written, own, shown)) return undefined;
   // A lane this profile holds alone, its own or one named in free text, carries the avatar in its
   // header (A12).
   if (lane !== undefined && laneIsOnly(session.host.config(), lane, profile.id)) {
@@ -72,15 +78,15 @@ export function listAvatarData(
  *
  * @param session - The surface's session
  * @param listId - The to-do's list
- * @param options - The lane the row is in
+ * @param options - The lane the row is in, and whether it marks the list where it is named
  * @returns The avatar, or undefined where none leads the row
  */
 export function listAvatar(
   session: Session,
   listId: string,
-  options: { readonly lane?: string } = {},
+  options: { readonly lane?: string; readonly mark?: boolean } = {},
 ): TemplateResult | undefined {
-  const avatar = listAvatarData(session, listId, options.lane);
+  const avatar = listAvatarData(session, listId, options.lane, options.mark);
   if (avatar === undefined) return undefined;
   return renderAvatar(
     { html: session.kit.lit.html, picture: session.kit.picture, hold: session.kit.holdPicture },
