@@ -16,6 +16,7 @@ import {
   resolveTimeFormat24h,
 } from '../utils/format';
 import { labelWords } from '../utils/label-names';
+import * as Zone from '../utils/zone';
 
 function labelNames(
   event: Types.CalendarEventData,
@@ -100,8 +101,8 @@ export function gridEventAccessibleName(
     laneName && !labels.some((label) => label.trim() === laneName.trim()) ? [laneName] : [];
   let time = original.eventTime;
   if (!config.show_end_time && source.start.dateTime && source.end.dateTime) {
-    const start = new Date(source.start.dateTime);
-    const end = new Date(source.end.dateTime);
+    const start = Zone.parse(source.start.dateTime);
+    const end = Zone.parse(source.end.dateTime);
     if (getCalendarDayDiff(start, end) > 0) {
       time = formatTime(
         start,

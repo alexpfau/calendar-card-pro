@@ -30,6 +30,7 @@ import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // WEATHER LEAVES
@@ -109,17 +110,16 @@ export function classifyDay(timestamp: number): {
   isPast: boolean;
 } {
   const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayStart = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
   const day = new Date(timestamp);
-  const dayDateString = day.toDateString();
 
   const tomorrowStart = new Date(todayStart);
-  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  Zone.setDate(tomorrowStart, Zone.date(tomorrowStart) + 1);
 
   return {
-    isToday: dayDateString === todayStart.toDateString(),
-    isTomorrow: dayDateString === tomorrowStart.toDateString(),
-    isPast: new Date(day.getFullYear(), day.getMonth(), day.getDate()) < todayStart,
+    isToday: Zone.sameDay(day, todayStart),
+    isTomorrow: Zone.sameDay(day, tomorrowStart),
+    isPast: Zone.at(Zone.year(day), Zone.month(day), Zone.date(day)) < todayStart,
   };
 }
 
@@ -550,9 +550,9 @@ export function renderDateContent(
   // ends in punctuation in several languages ("пон.", "ม.ค.", "ג'"), which a line running the
   // other way moves to the word's start.
   const mark = TextDirection.languageMark(language, hass);
-  const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[date.getDay()], mark);
-  const day = date.getDate();
-  const month = TextDirection.inLanguageDirection(translations.months[date.getMonth()], mark);
+  const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(date)], mark);
+  const day = Zone.date(date);
+  const month = TextDirection.inLanguageDirection(translations.months[Zone.month(date)], mark);
   const dayClass = todayTile ? 'day today-tile' : 'day';
   const dayStyle = {
     'font-size': size(config.day_font_size),
@@ -1433,7 +1433,7 @@ export function eventWeatherContent(
 
   if (event.end?.dateTime) {
     const now = new Date();
-    const eventEndTime = new Date(event.end.dateTime);
+    const eventEndTime = Zone.parse(event.end.dateTime);
 
     if (eventEndTime < now) {
       return null;
