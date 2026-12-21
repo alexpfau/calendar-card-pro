@@ -1045,6 +1045,39 @@ describe('how the overlay opens and closes', () => {
     expect(widthAt(2400)).toBe(MAX_WIDTH);
   });
 
+  it('fills the screen edge to edge where `size: screen` asks, as on a phone, and not otherwise', async () => {
+    const panel = await open(await mount());
+    expect(lastParams().screen).toBeUndefined();
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(false);
+    expect('size' in panel.config).toBe(false);
+
+    document.body.replaceChildren();
+    overlay = null;
+    const screen = await open(await mount({ overlay: { size: 'screen', view: 'month' } }));
+    expect(lastParams().screen).toBe(true);
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(true);
+    // The size is the overlay's; its card takes the rest of the block.
+    expect('size' in screen.config).toBe(false);
+    expect(screen.config.view).toBe('month');
+
+    // The phone's declarations, on any screen, after the rule for an opener with lists.
+    const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
+    const PHONE = '@media (max-width: 599.98px), (max-height: 499.98px)';
+    const of = (at: string, selector: string) =>
+      sheet
+        .filter((d) => d.at.join() === at && d.selectors.join() === selector)
+        .map(({ property, value }) => [property, value]);
+    expect(of('', 'dialog[data-screen]')).toEqual(of(PHONE, 'dialog'));
+    expect(of('', 'dialog[data-screen] .frame')).toEqual(of(PHONE, '.frame'));
+    expect(of('', 'dialog[data-screen] .frame')).toContainEqual(['border-radius', '0']);
+    const docks = sheet.find((d) => d.selectors.join() === 'dialog[data-docks]')!;
+    const fills = sheet.find(
+      (d) => d.selectors.join() === 'dialog[data-screen]' && d.property === 'width',
+    )!;
+    expect(fills.value).toBe('100vw');
+    expect(fills.index).toBeGreaterThan(docks.index);
+  });
+
   it('marks the dialog of an opener with lists, and no other', async () => {
     const without = await openFrom();
     expect(without.shadowRoot!.querySelector('dialog')!.hasAttribute('data-docks')).toBe(false);

@@ -406,9 +406,13 @@ export type SwitcherEntry = EffectiveView | 'todos';
 
 /**
  * The `overlay:` block: any option of the card, for the card the `overlay` action opens, which
- * takes them over the card's own. Its size is the overlay's, so the height options do nothing here.
+ * takes them over the card's own. Its size is the overlay's, so the height options do nothing here,
+ * and `size` says how large the overlay is drawn (`config/overlay.ts` › `overlaySize`).
  */
-export type OverlayConfig = Partial<Omit<Config, 'overlay'>>;
+export type OverlayConfig = Partial<Omit<Config, 'overlay'>> & { size?: OverlaySize };
+
+/** How large the overlay is drawn: a panel over the dimmed dashboard, or the whole screen. */
+export type OverlaySize = 'panel' | 'screen';
 
 /** How finely the grid rules its time axis. */
 export type TimeGridSlotMinutes = 15 | 20 | 30 | 60;

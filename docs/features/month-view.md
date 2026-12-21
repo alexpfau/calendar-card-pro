@@ -81,6 +81,29 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 - **Search** pages to the month of the event you pick, and opens the day's list where the
   event is behind "+N more", or selects its day on a [narrow month](#the-narrow-month).
 
+### Opening a Day Full Size
+
+A tap on a day can open that day large, over the whole screen, which reads better on a wall tablet
+than a month's small lines. Set `day_tap_action` to
+[`overlay`](/features/actions#opening-the-card-full-size), and give the full-size card one day in
+Grid with the card's [lanes](/features/lanes):
+
+```yaml
+view: month
+day_tap_action:
+  action: overlay
+overlay:
+  view: grid
+  days_to_show: 1
+  lanes: true
+  size: screen
+```
+
+- **Close returns to the month,** as do Back and Escape; the month stays on the page it was on.
+- **Its arrows page a day at a time,** and its layout switcher offers the month again, larger.
+- **On a narrow month,** a tap selects the day, and a tap on its name over the list opens it.
+- **For the month itself, larger,** set `view: month` under `overlay` instead.
+
 ## ⏩ The Coming Weeks
 
 `month → start: week` shows the coming weeks instead of a calendar month: the first row is the

@@ -1334,7 +1334,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-overlay>
     #shadow-root
-      #adopted 1115 7c604d06977e4403
+      #adopted 1355 322ed1601cf207ae
       #comment ""
       #text "\n      "
       <dialog class="overlay" aria-label="Anna" open="">

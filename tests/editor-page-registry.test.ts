@@ -692,7 +692,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Full-Size Settings',
     'Opens With',
     '',
-    ['actions:overlay.view E', 'actions:overlay.days_to_show E'],
+    ['actions:overlay.view E', 'actions:overlay.days_to_show E', 'actions:overlay.size A'],
   ],
   [
     'Full-Size Settings',
@@ -849,8 +849,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
-    expect(BUILT.size).toBe(308);
-    expect(PLACED).toHaveLength(308);
+    // Then Full Size's Size (backlog item 891).
+    expect(BUILT.size).toBe(309);
+    expect(PLACED).toHaveLength(309);
   });
 
   it('has no field built but unplaced', () => {

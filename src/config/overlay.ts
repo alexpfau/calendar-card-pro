@@ -205,7 +205,8 @@ function withoutOverlayAction(config: Record<string, unknown>): void {
  * (`OVERLAY_ASSUMES`); the card's own, without its `overlay:` block, Home Assistant's own keys
  * (`HA_CARD_KEYS`), its size, its compact limits, its day count and the press actions that leave
  * the press to the card (`PRESS_ACTIONS`); then the overlay's defaults
- * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside.
+ * (`OVERLAY_DEFAULTS`); then its `overlay:` block, which may set any option, size aside, and
+ * whose own `size` is the overlay's (`overlaySize`).
  * Blocks merge option by option, as `setConfig` merges a card's over the defaults, so
  * `overlay: { toolbar: { search: false } }` keeps the rest of the toolbar. The overlay action is
  * taken out last, wherever it was written.
@@ -226,6 +227,8 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
   }
 
   const own = Helpers.isConfigBlock(raw.overlay) ? withoutOptions(raw.overlay, SIZE_OPTIONS) : {};
+  // How large the overlay is drawn is the overlay's own (`overlaySize`), not its card's.
+  delete own.size;
   // The card's profiles are the card's: the block cannot write its own over them, and its own
   // `entities` are placed under them (`config/migrate.ts` › `overlayProfiles`). The card's
   // flattened `entities` and `todo_lists` are its profiles' and are read again from them.
@@ -295,4 +298,22 @@ function keptColors(
 export function overlayView(config: Readonly<Pick<Types.Config, 'overlay'>>): Types.EffectiveView {
   const view = Helpers.isConfigBlock(config.overlay) ? config.overlay.view : undefined;
   return VIEWS.find((candidate) => candidate === view) ?? 'grid';
+}
+
+/**
+ * How large the overlay is drawn, by its block's `size`: `panel`, the default, a panel over the
+ * dimmed dashboard on a screen large enough for one; `screen`, the whole screen edge to edge on any
+ * screen, as a phone draws it anyway. Anything else is `panel`.
+ */
+export const OVERLAY_SIZES: ReadonlyArray<Types.OverlaySize> = ['panel', 'screen'];
+
+/**
+ * How large the overlay is drawn: its block's `size`, else `panel` (`OVERLAY_SIZES`).
+ *
+ * @param config - The card's configuration
+ * @returns The size
+ */
+export function overlaySize(config: Readonly<Pick<Types.Config, 'overlay'>>): Types.OverlaySize {
+  const size = Helpers.isConfigBlock(config.overlay) ? config.overlay.size : undefined;
+  return size === 'screen' ? 'screen' : 'panel';
 }

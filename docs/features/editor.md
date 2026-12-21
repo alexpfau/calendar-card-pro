@@ -103,7 +103,7 @@ with when the [`overlay` action](/features/actions#opening-the-card-full-size) o
 Open Full Size button opens it over the dashboard.
 
 The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+`overlay`, and **Size**, Panel or Whole Screen, which writes `size`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
 them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
 card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
 full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
