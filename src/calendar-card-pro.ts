@@ -153,6 +153,8 @@ import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import * as Zone from './utils/zone';
+import * as ZoneLoader from './utils/zone-loader';
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
@@ -2196,7 +2198,7 @@ class CalendarCardPro extends LitElement {
   /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
   /** The parts `_firstPaintHold` still waits for. */
-  private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  private readonly _firstPaintWaits = new Set<'todos' | 'language' | 'zone'>();
   /**
    * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
    * for a language only a late `hass` named, waits no longer than the first would have.
@@ -6163,7 +6165,7 @@ class CalendarCardPro extends LitElement {
    * @param settles - Settles once that part is in or refused
    */
   private _holdFirstPaint(
-    part: 'todos' | 'language',
+    part: 'todos' | 'language' | 'zone',
     settles: Promise<unknown>,
     current: () => boolean = () => true,
   ): void {
@@ -6203,7 +6205,10 @@ class CalendarCardPro extends LitElement {
    * @param part - The part no longer waited for
    * @param release - The hold the part joined; a later hold is left alone
    */
-  private _endFirstPaintWait(part: 'todos' | 'language', release = this._releaseFirstPaint): void {
+  private _endFirstPaintWait(
+    part: 'todos' | 'language' | 'zone',
+    release = this._releaseFirstPaint,
+  ): void {
     if (!release || release !== this._releaseFirstPaint) return;
     this._firstPaintWaits.delete(part);
     if (this._firstPaintWaits.size === 0) release();
@@ -6232,6 +6237,26 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Asks for the time zone the card draws in (`zone-loader.ts`), on every `hass`: the browser's own,
+   * or, where Home Assistant's profile asks for the server's zone and it is not the browser's, that
+   * zone once `zone.js` is in. A first draw waits for it under the same hold as the language file.
+   * While `ZoneLoader.SERVER_ZONE` is off it reads nothing and asks for nothing.
+   */
+  private _askZone(): void {
+    const zone = ZoneLoader.cardZone(this.hass);
+    if (zone === null) return;
+    const load = ZoneLoader.wantZone(zone);
+    if (ZoneLoader.zoneReady()) {
+      this._endFirstPaintWait('zone');
+      return;
+    }
+    this._holdFirstPaint('zone', load, () => ZoneLoader.zoneWanted() === zone);
+  }
+
+  /** Stops drawing again whenever the card's zone changes (`Zone.onChange`). */
+  private _stopZoneWatch?: () => void;
+
+  /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
    * card appears once, in its language, its events and, from the to-do cache, its to-dos in the
@@ -6247,6 +6272,7 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
+    this._askZone();
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
@@ -6293,6 +6319,9 @@ class CalendarCardPro extends LitElement {
 
   private _startCard(): void {
     Logger.debug('Component connected');
+    // Every card on the page shares one zone, so one that has not seen the new `hass` yet still
+    // draws again when another card's moves it.
+    this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
@@ -6382,6 +6411,8 @@ class CalendarCardPro extends LitElement {
   }
 
   private _stopCard(): void {
+    this._stopZoneWatch?.();
+    this._stopZoneWatch = undefined;
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
@@ -7169,6 +7200,7 @@ class CalendarCardPro extends LitElement {
     }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
+    if (args[0] === 'hass') this._askZone();
   }
 
   /**

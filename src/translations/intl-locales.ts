@@ -6,6 +6,7 @@
  * popover can all use it without pulling in a string table.
  */
 import { DEFAULT_LANGUAGE } from './language-codes';
+import * as Zone from '../utils/zone';
 
 /**
  * Languages whose readers read another language as well, where a browser can carry `Intl` data
@@ -133,5 +134,5 @@ export function intlGeneration(): number {
  * @returns The same date, at noon UTC
  */
 export function utcCalendarDay(date: Date): Date {
-  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
+  return new Date(Date.UTC(Zone.year(date), Zone.month(date), Zone.date(date), 12));
 }
