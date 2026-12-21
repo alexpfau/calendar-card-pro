@@ -32,7 +32,7 @@ export const STORY_GUIDES = [
     join(__dirname, '..', 'docs', 'guide', `${page}.md`),
   ),
   AGENDA_GUIDE,
-  ...['chores-and-shopping', 'cafe-and-shop', 'birthdays-and-holidays', 'bin-day', 'house-log'].map(
+  ...['chores-and-shopping', 'coffee-shop', 'birthdays-and-holidays', 'bin-day', 'house-log'].map(
     (page) => join(__dirname, '..', 'docs', 'guide', `${page}.md`),
   ),
 ];

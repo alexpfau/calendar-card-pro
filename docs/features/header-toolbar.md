@@ -452,53 +452,64 @@ chips and the filter button do nothing.
 ## 🎯 Showing One Profile With Only
 
 **Only** shows one profile's calendars and to-dos and hides everything else, so on a shared wall
-tablet each worker sees what is theirs in one press, and the next one switches in one more. It is
-chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
+tablet each worker sees what is theirs in one press, and the next one switches in one more.
+
+<!-- Clip needed: .github/img/clip_assign_only.mp4, the Coffee Shop story's back-room tablet, 6 to
+9 seconds: "Set up the birthday party" is given to Kofi and Elif in its details, Save puts both
+their faces on it, and Only on Elif's row of the filter's menu leaves her shifts and the one job
+she shares. The same clip as on /guide/coffee-shop. -->
+
+It is chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
 [to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
 its own. A card of plain lists alone, each profile one list and nothing else, draws no filter and so
-no Only:
+no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
 
 ```yaml
 type: custom:calendar-card-pro
-title: Café
 config_version: 7
 profiles:
-  - id: maya
-    name: Maya
-    person: person.maya
-  - id: ben
-    name: Ben
-    avatar: mdi:coffee
-  - id: shifts
-    name: Shifts
+  - id: kofi
+    name: Kofi
+    color: '#00897b'
     calendars:
-      - calendar.shifts
+      - entity: calendar.cafe_rota
+        allowlist: Kofi
+  - id: elif
+    name: Elif
+    color: '#c2185b'
+    calendars:
+      - entity: calendar.cafe_rota
+        allowlist: Elif
   - id: cafe
     name: Café
-    avatar: mdi:coffee-maker
-    color: '#8d6e63'
+    color: '#795548'
+    avatar: mdi:coffee
+    calendars:
+      - calendar.cafe_bookings
     todo_lists:
-      - todo.cafe
+      - todo.cafe_jobs
 toolbar:
   show: true
   legend: chips
 ```
 
-- **Each profile's row in the menu ends in Only.** A press on Maya's shows Maya alone, and a press
+- **Each profile's row in the menu ends in Only.** A press on Kofi's shows Kofi alone, and a press
   on it again shows everyone. The menu stays open, so the next person is one press away. On a card
   that [assigns to-dos](/features/todos#assignees-priority), **Not assigned** at the menu's end
   shows the to-dos nobody took.
 - **The filter's button is always drawn on such a card**, beside the chips too, so Only is one
   press away at every width. Under Only every chip but the one shown is gray; where the chips fold
   into the button, as on most phones, and in the To-dos view, a line under the heading says so,
-  **Only Maya**, and its **×** shows everyone again.
-- **Only Maya shows Maya's calendars, every to-do assigned to her on any list, and the to-dos
-  nobody took on her own lists**, and hides the rest: other profiles' calendars, shared calendars
-  such as Shifts, and the to-dos nobody took on other lists. A to-do on Maya's list given to Ben
-  is under Only Ben, not Only Maya.
+  **Only Kofi**, and its **×** shows everyone again.
+- **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos
+  nobody took on his own lists**, and hides the rest: other profiles' calendars, the Café's
+  bookings among them, and the to-dos nobody took on other lists. His shifts stay, since the rota
+  under his profile is his. A to-do on one profile's own list given to another is under Only that
+  other profile.
 - **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
-- **A profile that holds one list and nothing else** is shown in the menu as that list, by the profile's name: **Only**
-  on the café's row shows the café's to-dos nobody took, and any given to the café itself.
+- **A profile that holds one list and nothing else** is shown in the menu as that list, by the
+  profile's name: **Only** on its row shows the list's to-dos nobody took, and any given to the
+  profile itself.
 - **With `todos → assignees: false`**, Only shows a profile's own calendars and lists, whatever
   their to-dos' notes say, and **Not assigned** is not offered.
 - **The chips keep their own choices.** Only shows everyone again exactly as the chips were. A
@@ -517,9 +528,10 @@ toolbar:
   never shows what they hide from this viewer.
 - A profile [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
   unless it is the one shown.
-- Under Only Ben, a shared Shifts calendar hides with everything else, his own late shift on it
-  included. To keep a shift in view, give each worker a calendar of their own, or put Shifts under
-  each worker's profile as well; see
+- A calendar in a profile of its own, such as a shared rota, hides under Only with everything
+  else, the viewer's own shifts on it included. To keep a shift in view, give each worker a
+  calendar of their own, or put the rota under each worker's profile, filtered to their name, as
+  the [Coffee Shop](/guide/coffee-shop) does; see
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - Two cards with the same configuration share Only, as they share their hidden calendars, in other
   tabs of the same browser too. Opened full size, the card starts with the Only it was opened with.

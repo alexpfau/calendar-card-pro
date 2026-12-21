@@ -18,7 +18,7 @@ Three cards cover most homes. Pick the one for where yours will go:
 ## 🎯 One Job Each
 
 - **[Chores & Shopping](/guide/chores-and-shopping)**: what is left to do or buy, on the kitchen tablet and on a phone at the store. _To-do lists alone, no calendar · copy it_
-- **[Café & Shop](/guide/cafe-and-shop)**: who does what today, on a café's back-room tablet and the staff's phones. _A week in lanes, staff who take to-dos, Only · copy it_
+- **[Coffee Shop](/guide/coffee-shop)**: who is on, what is booked and who does which job, on a coffee shop's back-room tablet and the staff's phones. _A week in lanes, one rota under each person, a job two people share, Only · copy it_
 - **[Birthdays & Holidays](/guide/birthdays-and-holidays)**: birthdays with ages, anniversaries and the next holidays. _Two months as a list · Quick Setup_
 - **[Bin Day](/guide/bin-day)**: which bin goes out next. _A small list for half a section · copy it, then match your feed's words_
 - **[House Log](/guide/house-log)**: every job as it was done, newest first, with how long ago. _The last month as a list · Quick Setup_

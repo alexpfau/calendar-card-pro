@@ -289,21 +289,26 @@ profiles:
 
 ## 🙋 Assigning To-dos
 
-Every profile on a card can be handed to-dos, the café's staff and its own lists alike. A to-do's
-details offer **Assigned to** with **None** and then every profile, by avatar and name, in profile
-order. A press checks or unchecks a profile, so a to-do can go to one profile or several, and their
-faces then show on the to-do wherever it is drawn, overlapping, up to three and then "+N".
+Every profile on a card can be handed to-dos, the staff of a shop and its own lists alike. A
+to-do's details offer **Assigned to** with **None** and then every profile, by avatar and name, in
+profile order. A press checks or unchecks a profile, so a to-do can go to one profile or several,
+and their faces then show on the to-do wherever it is drawn, overlapping, up to three and then
+"+N". The [Coffee Shop](/guide/coffee-shop) story is built on it; here its staff without their
+rota:
 
 ```yaml
 profiles:
-  - name: Maya
-    person: person.maya
-  - name: Ben
+  - name: Sami
+    color: '#3949ab'
+  - name: Kofi
+    color: '#00897b'
+  - name: Elif
+    color: '#c2185b'
   - name: Café
     avatar: mdi:coffee
-    color: '#8d6e63'
+    color: '#795548'
     todo_lists:
-      - todo.cafe
+      - todo.cafe_jobs
 ```
 
 - **Assigned to** shows on lists whose integration keeps notes, on a card with two or more
