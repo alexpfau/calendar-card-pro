@@ -152,6 +152,7 @@ import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import * as ZoneLoader from './utils/zone-loader';
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
 const TODO_NOTES_FEATURE = 64;
@@ -2195,7 +2196,7 @@ class CalendarCardPro extends LitElement {
   /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
   /** The parts `_firstPaintHold` still waits for. */
-  private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  private readonly _firstPaintWaits = new Set<'todos' | 'language' | 'zone'>();
   /**
    * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
    * for a language only a late `hass` named, waits no longer than the first would have.
@@ -6162,7 +6163,7 @@ class CalendarCardPro extends LitElement {
    * @param settles - Settles once that part is in or refused
    */
   private _holdFirstPaint(
-    part: 'todos' | 'language',
+    part: 'todos' | 'language' | 'zone',
     settles: Promise<unknown>,
     current: () => boolean = () => true,
   ): void {
@@ -6202,7 +6203,10 @@ class CalendarCardPro extends LitElement {
    * @param part - The part no longer waited for
    * @param release - The hold the part joined; a later hold is left alone
    */
-  private _endFirstPaintWait(part: 'todos' | 'language', release = this._releaseFirstPaint): void {
+  private _endFirstPaintWait(
+    part: 'todos' | 'language' | 'zone',
+    release = this._releaseFirstPaint,
+  ): void {
     if (!release || release !== this._releaseFirstPaint) return;
     this._firstPaintWaits.delete(part);
     if (this._firstPaintWaits.size === 0) release();
@@ -6231,6 +6235,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Asks for the time zone the card draws in (`zone-loader.ts`), on every `hass`: the browser's own,
+   * or, where Home Assistant's profile asks for the server's zone and it is not the browser's, that
+   * zone once `zone.js` is in. A first draw waits for it under the same hold as the language file.
+   * While `ZoneLoader.SERVER_ZONE` is off it reads nothing and asks for nothing.
+   */
+  private _askZone(): void {
+    const zone = ZoneLoader.cardZone(this.hass);
+    const load = ZoneLoader.wantZone(zone);
+    if (zone !== undefined && !ZoneLoader.zoneReady()) this._holdFirstPaint('zone', load);
+  }
+
+  /**
    * Holds the card from drawing for the first time until what it waits for is in, or
    * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
    * card appears once, in its language, its events and, from the to-do cache, its to-dos in the
@@ -6246,6 +6262,7 @@ class CalendarCardPro extends LitElement {
   protected override scheduleUpdate(): void | Promise<unknown> {
     if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
     this._askLanguage();
+    this._askZone();
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
@@ -7168,6 +7185,7 @@ class CalendarCardPro extends LitElement {
     }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
+    if (args[0] === 'hass') this._askZone();
   }
 
   /**

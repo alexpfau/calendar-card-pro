@@ -44,6 +44,7 @@ const VARIANTS = {
     languages: 'editor-',
     cardLanguages: 'calendar-card-pro-',
     todos: 'todos.js',
+    zone: 'zone.js',
     label: 'production',
   },
   'calendar-card-pro-dev.js': {
@@ -51,6 +52,7 @@ const VARIANTS = {
     languages: 'editor-dev-',
     cardLanguages: 'calendar-card-pro-dev-',
     todos: 'todos-dev.js',
+    zone: 'zone-dev.js',
     label: 'dev',
   },
 };
@@ -839,17 +841,24 @@ function findVariant(jsFiles) {
   }
 
   const card = cards[0];
-  const { editor, languages: prefix, cardLanguages: cardPrefix, todos, label } = VARIANTS[card];
+  const {
+    editor,
+    languages: prefix,
+    cardLanguages: cardPrefix,
+    todos,
+    zone,
+    label,
+  } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
   const cardLanguages = cardLanguageCodes().map((code) => `${cardPrefix}${code.toLowerCase()}.js`);
-  const expected = [card, ...cardLanguages, editor, ...languages, todos];
+  const expected = [card, ...cardLanguages, editor, ...languages, todos, zone];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
   for (const file of unexpected) {
     error(
       `dist/${file}`,
-      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ` +
+      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ${zone}, ` +
         `${cardLanguages.length} card language files named ${cardPrefix}<code>.js and ` +
         `${languages.length} editor language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
@@ -890,7 +899,15 @@ function findVariant(jsFiles) {
     );
   }
 
-  return { card, editor, prefix, languages, cardPrefix, cardLanguages, todos, label };
+  if (!jsFiles.includes(zone)) {
+    error(
+      'dist/',
+      `holds ${card} but not ${zone}. A card drawing in Home Assistant's server time zone from a ` +
+        "browser in another imports it by URL at runtime, so nothing fails until such a card loads — and then it stays in the browser's zone",
+    );
+  }
+
+  return { card, editor, prefix, languages, cardPrefix, cardLanguages, todos, zone, label };
 }
 
 /**
@@ -1621,6 +1638,64 @@ function checkTodosImport(file, ast, variant) {
 }
 
 /**
+ * The card's naming of `zone.js`: this build's file and not the other build's. The URL is built by
+ * `siblingFileUrl`, which copies the card's query and which the language files share, so the
+ * literal is what is left to check.
+ *
+ * @param file - The card file
+ * @param ast - Its AST
+ * @param variant - The build variant
+ */
+function checkZoneName(file, ast, variant) {
+  const other = Object.values(VARIANTS).find((each) => each.zone !== variant.zone).zone;
+  const literals = [];
+  walk(ast.body, (node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') literals.push(node.value);
+  });
+  if (!literals.includes(`./${variant.zone}`) || literals.includes(`./${other}`)) {
+    error(
+      `dist/${file}`,
+      `does not name './${variant.zone}' alone. The replace() entry for './zone-dev.js' in ` +
+        "rollup.config.mjs names this build's file; a mismatch is a card that cannot draw in " +
+        "Home Assistant's server time zone, and nothing else",
+    );
+  }
+}
+
+/**
+ * What `zone.js` must and must not hold: no import of any kind, no Lit, no custom element, no
+ * Day.js locale, and the card's version, which the card checks before it uses the file.
+ *
+ * @param file - The time-zone file
+ * @param code - Its text
+ * @param ast - Its AST
+ */
+function checkZoneFile(file, code, ast) {
+  let imports = 0;
+  walk(ast.body, (node) => {
+    if (node.type === 'ImportExpression' || node.type === 'ImportDeclaration') imports += 1;
+  });
+  if (imports > 0) {
+    error(`dist/${file}`, 'imports a module. The time-zone engine imports nothing');
+  }
+  if (code.includes('litHtmlVersions') || code.includes('customElements')) {
+    error(`dist/${file}`, 'carries Lit or defines an element. It is the time-zone engine alone');
+  }
+  if (dayjsLocalesIn(ast).length > 0) {
+    error(`dist/${file}`, 'holds Day.js locale data');
+  }
+  const exported = exportedConstants(ast);
+  if (exported.get('VERSION') !== VERSION) {
+    error(
+      `dist/${file}`,
+      `exports VERSION ${JSON.stringify(exported.get('VERSION'))}, not ${VERSION}. The card ` +
+        "refuses a time-zone file of another version; the replace() of CURRENT: 'vPLACEHOLDER' " +
+        'did not reach src/zone/index.ts',
+    );
+  }
+}
+
+/**
  * What `todos.js` must and must not hold: no import of any kind, since it is handed everything
  * it needs as the card's kit; no Lit of its own, which would draw with another build's Lit; no
  * custom element; no Day.js locale; and the card's version and kit version, which the card
@@ -1923,7 +1998,8 @@ function main() {
     const language = editorLanguage || cardLanguage;
 
     const bytes = Buffer.byteLength(code);
-    if (!language && bytes < STUB_MAX_BYTES) {
+    // The time-zone engine is small by design, and `checkZoneFile` holds it to what it must be.
+    if (!language && file !== variant?.zone && bytes < STUB_MAX_BYTES) {
       error(
         `dist/${file}`,
         `is only ${bytes} B — too small to be a real build, so it is a stub or a facade. The ` +
@@ -1993,6 +2069,11 @@ function main() {
       continue;
     }
 
+    if (variant && file === variant.zone) {
+      checkZoneFile(file, code, ast);
+      continue;
+    }
+
     if (variant && file === variant.todos) {
       checkTodosFile(file, code, ast);
       if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast, true));
@@ -2002,6 +2083,7 @@ function main() {
     if (!variant || file !== variant.card) continue;
 
     checkTodosImport(file, ast, variant);
+    checkZoneName(file, ast, variant);
     checkCardLanguageUrls(file, ast, variant);
     if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
 

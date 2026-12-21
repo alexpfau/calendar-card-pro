@@ -454,6 +454,14 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/utils/visibility.ts', call: 'Intl.DateTimeFormat', locales: '' },
   // Reads a time zone's wall clock from a format's parts, for the same; the text is never shown.
   { file: 'src/utils/visibility.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Canonicalizes a time-zone name to compare it with the browser's; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Asks the browser its own time zone, as Home Assistant's resolver does; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: '' },
+  // The same, for the card's own zone; writes nothing.
+  { file: 'src/utils/zone-loader.ts', call: 'Intl.DateTimeFormat', locales: '' },
+  // Reads a time zone's offset from a format's parts in `zone.js`; the text is never shown.
+  { file: 'src/zone/engine.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
 ];
 
 function sourceFiles(directory: string): string[] {

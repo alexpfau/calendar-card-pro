@@ -32,6 +32,9 @@ const cardFile = `calendar-card-pro${suffix}.js`;
 const editorFile = `editor${suffix}.js`;
 // The third bundle, loaded only by a card with a to-do list (`src/todos/index.ts`).
 const todosFile = `todos${suffix}.js`;
+// The time-zone engine, loaded only by a card drawing in a zone other than the browser's
+// (`src/zone/index.ts`, backlog item 900).
+const zoneFile = `zone${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
@@ -640,6 +643,9 @@ export function createBuildPlugins({ compactPayloads = true, editor = false, tod
       // And `todos.js`, which `src/utils/todos-loader.ts` names the same way, with the same risk:
       // a card with lists whose to-do file 404s, and nothing else.
       './todos-dev.js': `./${todosFile}`,
+      // And `zone.js`, which `src/utils/zone-loader.ts` names the same way: a card drawing in the
+      // server's zone that cannot find it stays in the browser's.
+      './zone-dev.js': `./${zoneFile}`,
     }),
     json({ exclude: compactPayloads ? EDITOR_TRANSLATION_GLOB : undefined }),
     esbuild({
@@ -740,13 +746,13 @@ const cleanDist = {
 
 /**
  * Every file this build writes into `dist/`, which `cleanDist` keeps: the card, the editor, each
- * editor and card language and `todos.js`. A file left out would be deleted by every card-only rebuild of
+ * editor and card language, `todos.js` and `zone.js`. A file left out would be deleted by every card-only rebuild of
  * a watch, since the watcher rebuilds only the configuration whose inputs moved.
  *
  * @returns File names
  */
 export function distFiles() {
-  return [cardFile, editorFile, ...languageFiles(), todosFile];
+  return [cardFile, editorFile, ...languageFiles(), todosFile, zoneFile];
 }
 
 /**
@@ -768,6 +774,24 @@ const todosGraph = {
         `todos.js imports outside src/todos/ at run time: ${strays.join(', ')}. ` +
           'Hand it through the kit (src/todos/kit.ts) instead.',
       );
+    }
+  },
+};
+
+/**
+ * Refuses a `zone.js` that imports anything outside `src/zone/` at run time: it is the engine
+ * alone, and the card hands it nothing. Its types are shared with the card by `import type`,
+ * which leaves no trace in the graph.
+ */
+const zoneGraph = {
+  name: 'zone-graph',
+  buildEnd() {
+    const allowed = resolvePath('src/zone') + sep;
+    const strays = [...this.getModuleIds()].filter(
+      (id) => !id.startsWith('\0') && !id.startsWith(allowed),
+    );
+    if (strays.length > 0) {
+      this.error(`zone.js imports outside src/zone/ at run time: ${strays.join(', ')}.`);
     }
   },
 };
@@ -866,5 +890,13 @@ export default [
     output: output(todosFile),
     onwarn: failOnCycle,
     plugins: [...createBuildPlugins({ todos: true }), todosGraph],
+  },
+  // A fourth, for the same reason: the card names it by a URL it computes at runtime
+  // (`src/utils/zone-loader.ts`), and fetches it only for a zone other than the browser's.
+  {
+    input: 'src/zone/index.ts',
+    output: output(zoneFile),
+    onwarn: failOnCycle,
+    plugins: [...createBuildPlugins(), zoneGraph],
   },
 ];

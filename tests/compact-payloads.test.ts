@@ -1338,7 +1338,8 @@ describe('the template whitespace gate', () => {
       expect(transform(planted, 'src/rendering/probe.ts')).toBeNull();
     }
     expect(gated({})).toBeUndefined();
-    // The emitted files' own builds: the card's collapses no html, the editor's and todos.js's do.
+    // The emitted files' own builds: the card's and zone.js's collapse no html, the editor's and
+    // todos.js's do.
     const named = (buildConfigs as Array<{ input: string; plugins: Plugin[] }>).map(
       ({ input, plugins }) => [
         input,
@@ -1349,6 +1350,7 @@ describe('the template whitespace gate', () => {
       ['src/calendar-card-pro.ts', false],
       ['src/rendering/editor/index.ts', true],
       ['src/todos/index.ts', true],
+      ['src/zone/index.ts', false],
     ]);
   });
 });
