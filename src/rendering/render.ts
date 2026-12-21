@@ -600,18 +600,21 @@ export function renderWaitingNotice(
 /**
  * Render card content based on state
  *
- * Both messages are marked where the card's language runs against the dashboard
+ * Every message is marked where the card's language runs against the dashboard
  * (`TextDirection.languageMark`): the loading message ends in punctuation in every card
  * language, which a line running the other way moves to its start, and two languages end the
  * error message so.
  *
- * @param state Card state (loading, error, or unsupported configuration)
+ * Setup guidance, for a card holding no calendar and no to-do list yet, is no error: a plain
+ * paragraph in the primary text color, which announces nothing.
+ *
+ * @param state Card state (loading, setup, error, or unsupported configuration)
  * @param language Language code for translations
  * @param hass Home Assistant instance, which says which way the dashboard runs
  * @returns Template result for card content
  */
 export function renderCardContent(
-  state: 'loading' | 'error' | 'futureConfig',
+  state: 'loading' | 'setup' | 'error' | 'futureConfig',
   language: string,
   hass?: Types.Hass | null,
 ): TemplateResult {
@@ -622,6 +625,14 @@ export function renderCardContent(
     return html`
       <div class="calendar-card">
         <div class="loading">${TextDirection.inLanguageDirection(translations.loading, mark)}</div>
+      </div>
+    `;
+  }
+
+  if (state === 'setup') {
+    return html`
+      <div class="calendar-card">
+        <p class="setup">${TextDirection.inLanguageDirection(translations.setup, mark)}</p>
       </div>
     `;
   }

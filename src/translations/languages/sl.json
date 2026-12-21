@@ -27,6 +27,7 @@
   "noEvents": "Ni dogodkov",
   "loading": "Nalagam dogodke...",
   "error": "Napaka: Entiteta ni bila najdena ali pa je nepravilno konfigurirana.",
+  "setup": "V nastavitvah kartice izberite koledar ali seznam opravil.",
   "loadFailed": "Nalaganje ni uspelo:",
   "stillLoading": "Še se nalaga:",
   "newEvent": "Nov dogodek",

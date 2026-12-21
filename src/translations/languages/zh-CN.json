@@ -40,6 +40,7 @@
   "noEvents": "没有活动",
   "loading": "正在加载日历事件...",
   "error": "错误：找不到日历实体或配置不正确",
+  "setup": "请在卡片设置中选择日历或待办事项清单。",
   "loadFailed": "无法加载：",
   "stillLoading": "仍在加载：",
   "newEvent": "新活动",

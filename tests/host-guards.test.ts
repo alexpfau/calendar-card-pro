@@ -229,10 +229,10 @@ describe('the card reports an unusable configuration', () => {
     return element.shadowRoot?.textContent ?? '';
   }
 
-  it('shows the error state when no calendars are configured', async () => {
+  it('says what to do when no calendars are configured', async () => {
     // Reachable from the editor, which can hold an empty calendar list mid-edit. Without
     // this arm the card renders an ordinary empty agenda and gives no hint that it is
-    // waiting for configuration rather than for events.
+    // waiting for configuration rather than for events (backlog item 896).
     const text = await textFor(
       { entities: [] },
       {
@@ -242,7 +242,7 @@ describe('the card reports an unusable configuration', () => {
       },
     );
 
-    expect(text).toMatch(/error|entities|configur/i);
+    expect(text).toMatch(/choose a calendar or to-do list/i);
   });
 
   it('renders normally when calendars are configured', async () => {
