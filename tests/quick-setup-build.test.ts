@@ -203,7 +203,7 @@ describe('buildQuickSetupConfig', () => {
 
   it('keeps the story’s weather per layout under the entity chosen, and overrides a leaf of its toolbar', () => {
     const answers: QuickSetupAnswers = {
-      ...initialAnswers(OPENING, 'today_and_tomorrow', {}),
+      ...initialAnswers(OPENING, 'family_hub', {}),
       weather: 'weather.cabin',
       toolbar: true,
     };
@@ -211,18 +211,12 @@ describe('buildQuickSetupConfig', () => {
 
     expect(built.weather_entity).toBe('weather.cabin');
     expect(built).not.toHaveProperty('weather');
-    for (const block of ['list', 'time_grid']) {
+    for (const block of ['list', 'column', 'time_grid']) {
       expect((built[block] as Record<string, unknown>).weather, block).toEqual({
-        position: 'both',
-        event: { show_conditions: false },
+        position: 'date',
       });
     }
-    expect(built.toolbar).toEqual({
-      show: true,
-      view_switcher: false,
-      legend: false,
-      overlay: true,
-    });
+    expect(built.toolbar).toEqual({ show: true, legend: 'chips', reset: true });
   });
 
   it('keeps the story’s own actions that Quick Setup does not ask about', () => {
@@ -483,9 +477,7 @@ describe('initialAnswers', () => {
   });
 
   it('takes the story’s title when the card has none', () => {
-    expect(initialAnswers({ entities: [] }, 'today_and_tomorrow', {}).title).toBe(
-      'Today & Tomorrow',
-    );
+    expect(initialAnswers({ entities: [] }, 'birthdays_and_holidays', {}).title).toBe('Coming Up');
   });
 });
 
@@ -494,8 +486,8 @@ describe('answersForStory', () => {
 
   it('keeps what the user typed when the story changes, and follows the story otherwise', () => {
     const family = initialAnswers(opening, 'family_hub', ONE_WEATHER);
-    const switched = answersForStory(family, 'today_and_tomorrow', opening, ONE_WEATHER);
-    expect(switched.title).toBe('Today & Tomorrow');
+    const switched = answersForStory(family, 'birthdays_and_holidays', opening, ONE_WEATHER);
+    expect(switched.title).toBe('Coming Up');
     expect(switched.toolbar).toBe(true);
 
     const typed = answersForStory(

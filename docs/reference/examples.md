@@ -7,12 +7,11 @@ Each story is one complete card, built for a real place in a home or a small bus
 Three cards cover most homes. Pick the one for where yours will go:
 
 - **[Small Card, Big Picture](/guide/small-card-big-picture)**, for a dashboard you already have: the next three days in one column with the family's to-dos on them, and the weeks ahead a tap away, full size. _A three-day list · Quick Setup_
-- **[Family Hub](/guide/family-calendar)**, for a shared screen such as a wall tablet: who is busy when this week and what is left to do, with every control on the card, and the same card on a phone. _A week on the hours, a lane per person in Columns and List · Quick Setup_
+- **[Family Hub](/guide/family-calendar)**, for a shared screen such as a wall tablet: who is busy when this week and what is left to do, with every control on the card, and the same card on a phone; a [variation](/guide/family-calendar#today-tomorrow-by-the-hour) puts today and tomorrow on the hours. _A week on the hours, a lane per person in Columns and List · Quick Setup_
 - **[Now & Next](/guide/now-and-next)**, for a phone: what is on now, how long it has left, and what comes next. _A four-event tile that expands on a tap · Quick Setup_
 
 ## 🔍 For a Closer Look
 
-- **[Today & Tomorrow](/guide/today-and-tomorrow)**: where the day stands, hour by hour, on a phone, a dashboard section or a portrait tablet. _Two days on the hours · Quick Setup_
 - **[Hallway Agenda](/guide/one-calendar-many-purposes)**: the next three days from calendars that mix several kinds of event, with most of Ben's work shown only as _Busy_. _A three-day list · copy it, then match your calendars' words_
 
 ## 🎯 One Job Each

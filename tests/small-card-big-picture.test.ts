@@ -71,7 +71,7 @@ const WEEK: StoryHass = {
   },
   // Every calendar accepts new events, so the add button is the toolbar's choice alone.
   states: Object.fromEntries(
-    ['anna', 'ben', 'leo', 'family', 'trash_pickup'].map((name) => [
+    ['anna', 'ben', 'leo', 'family'].map((name) => [
       `calendar.${name}`,
       { entity_id: `calendar.${name}`, state: 'off', attributes: { supported_features: 7 } },
     ]),
@@ -160,7 +160,6 @@ describe('the Small Card, Big Picture card behaves as its page describes', () =>
       'calendar.ben',
       'calendar.leo',
       'calendar.family',
-      'calendar.trash_pickup',
     ]);
     expect(CARD.view).toBeUndefined();
     expect(CARD.event_tap_action).toBeUndefined();
@@ -281,13 +280,13 @@ describe('the Small Card, Big Picture card behaves as its page describes', () =>
     const card = await mountStory(CARD, WEEK);
     await tap(card, haCard(card));
     const root = shadow(await fullSize());
-    // A chip per calendar, Anna's and Ben's lists sharing theirs, and one each for the two lists
-    // that belong to no calendar.
+    // A chip per profile, Anna's and Ben's lists sharing theirs, and one for the household's list,
+    // which belongs to no calendar.
     expect(
       [...root.querySelectorAll('.legend-chip .legend-chip-label')].map((name) =>
         name.textContent?.trim(),
       ),
-    ).toEqual(['Anna', 'Ben', 'Leo', 'Family', 'Trash pickup', 'Household', 'Shopping']);
+    ).toEqual(['Anna', 'Ben', 'Leo', 'Family', 'Household']);
     expect(root.querySelector('.add-event-button')).not.toBeNull();
     expect(root.querySelector('.search-button')).not.toBeNull();
     expect(root.querySelector('.overlay-button')).toBeNull();

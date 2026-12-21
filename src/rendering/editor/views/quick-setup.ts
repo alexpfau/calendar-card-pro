@@ -6,7 +6,6 @@
 
 import {
   mdiCakeVariant,
-  mdiCalendarToday,
   mdiFormatListBulleted,
   mdiFullscreen,
   mdiHomeHeart,
@@ -26,7 +25,6 @@ const STORY_ICONS: Readonly<Record<StoryId, string>> = {
   family_hub: mdiHomeHeart,
   small_card_big_picture: mdiFullscreen,
   now_and_next: mdiTimelineClockOutline,
-  today_and_tomorrow: mdiCalendarToday,
   birthdays_and_holidays: mdiCakeVariant,
   house_log: mdiWrenchClock,
 };

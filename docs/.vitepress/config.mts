@@ -107,7 +107,6 @@ const EXAMPLE_STORIES = [
   { text: 'Small Card, Big Picture', link: '/guide/small-card-big-picture' },
   { text: 'Family Hub', link: '/guide/family-calendar' },
   { text: 'Now & Next', link: '/guide/now-and-next' },
-  { text: 'Today & Tomorrow', link: '/guide/today-and-tomorrow' },
   { text: 'Hallway Agenda', link: '/guide/one-calendar-many-purposes' },
   { text: 'Chores & Shopping', link: '/guide/chores-and-shopping' },
   { text: 'Café & Shop', link: '/guide/cafe-and-shop' },

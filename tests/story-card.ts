@@ -184,8 +184,8 @@ export function setOnProfiles(
 
 /**
  * The face each calendar's events lead with, as the card draws it (backlog item 821): the avatar
- * of the profile holding the calendar, unless the calendar sets `show_avatar: false`; by its first
- * block, `null` for none.
+ * of the profile holding the calendar, or the person it links, unless the calendar sets
+ * `show_avatar: false`; by its first block, `null` for none.
  *
  * @param config - The page's card
  * @returns Each calendar's face, by entity id
@@ -200,8 +200,9 @@ export function facesOf(config: Record<string, unknown>): Record<string, string 
       >;
       const entity = String(block.entity);
       if (entity in faces) continue;
-      faces[entity] =
-        block.show_avatar === false || typeof profile.avatar !== 'string' ? null : profile.avatar;
+      // A profile linked to a person takes that person's picture where it writes no avatar.
+      const avatar = profile.avatar ?? profile.person;
+      faces[entity] = block.show_avatar === false || typeof avatar !== 'string' ? null : avatar;
     }
   }
   return faces;

@@ -133,12 +133,7 @@ const STORIES_WITH_LISTS: Record<
   { lists: string[]; onDays: string[]; keepsChecked: boolean }
 > = {
   'family-calendar': { lists: [...PEOPLE, 'todo.shopping'], onDays: PEOPLE, keepsChecked: true },
-  'small-card-big-picture': {
-    lists: [...PEOPLE, 'todo.shopping'],
-    onDays: PEOPLE,
-    keepsChecked: false,
-  },
-  'today-and-tomorrow': { lists: PEOPLE, onDays: PEOPLE, keepsChecked: false },
+  'small-card-big-picture': { lists: PEOPLE, onDays: PEOPLE, keepsChecked: false },
   'one-calendar-many-purposes': {
     lists: ['todo.errands'],
     onDays: ['todo.errands'],
@@ -204,12 +199,12 @@ it.each(Object.keys(STORIES_WITH_LISTS))(
 // Grid places a timed to-do by measuring the hours, which happy-dom cannot, so this case draws
 // a dated one in the all-day band; tests/todo-grid.test.ts covers placement at a time.
 it(
-  'today-and-tomorrow: draws a dated to-do in Grid’s all-day band, with its calendar’s face',
+  'family-calendar: draws a dated to-do in Grid’s all-day band, with its calendar’s face',
   { timeout: 10_000 },
   async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FROZEN_NOW);
-    const { config } = readStoryCard('today-and-tomorrow');
+    const { config } = readStoryCard('family-calendar');
     expect(config.view).toBe('grid');
     const card = await mountStory(config, {
       payload: {},
@@ -224,6 +219,7 @@ it(
         'todo.anna': [pushed('a1', 'Call the garage', { due: '2026-06-17' })],
         'todo.ben': [],
         'todo.household': [],
+        'todo.shopping': [],
       },
     });
     const root = shadow(card);
