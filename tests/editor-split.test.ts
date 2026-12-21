@@ -32,6 +32,8 @@ import type * as Types from '../src/config/types';
 import { freeSwatch } from '../src/rendering/editor/colors';
 import { toNested } from '../src/rendering/editor/profiles';
 import { refusals, splitEntry, splitInList } from '../src/rendering/editor/split';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -937,5 +939,45 @@ describe('a word list the card cannot read', () => {
       '[data-field="calendar:blocklist"] ha-form',
     );
     expect(form?.error).toBeUndefined();
+  });
+});
+
+describe('Review across a change of the time zone (backlog item 900)', () => {
+  afterEach(() => {
+    Zone.use(undefined);
+  });
+
+  it('reads the events again for the window the new zone gives, and drops the old reply', async () => {
+    const replies: Array<(events: Types.CalendarEventData[]) => void> = [];
+    const { editor, paths } = await onBensPage(undefined, {
+      callApi: () => new Promise((resolve) => replies.push(resolve)),
+    });
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    expect(paths).toHaveLength(1);
+
+    // The card's zone moves while the first read is still out; the editor draws again once it has.
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    editor.requestUpdate();
+    await settle(editor);
+    expect(paths).toHaveLength(2);
+    const start = (path: string): number =>
+      Date.parse(new URLSearchParams(path.split('?')[1]).get('start')!);
+    // Honolulu's midnight is ten hours after UTC's, on today or the day before.
+    expect([10, -14]).toContain((start(paths[1]) - start(paths[0])) / 3_600_000);
+
+    replies[1](upcoming());
+    await settle(editor);
+    replies[0]([]);
+    await settle(editor);
+    const cards = [...root(editor).querySelectorAll('.split-part')].map(text);
+    expect(cards[0]).toContain('· Soccer Tournament');
+
+    // Nothing moved since: drawing again reads nothing more.
+    editor.requestUpdate();
+    await settle(editor);
+    expect(paths).toHaveLength(2);
   });
 });

@@ -424,6 +424,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._touched = pressedWith === 'touch' || pressedWith === 'pen';
       this._ghostPossible = this._touched;
       this._phase = 'edit';
+      this._zoneMoved = false;
       this._error = undefined;
       this._place = undefined;
       this._openId++;
@@ -468,6 +469,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._touched = pressedWith === 'touch' || pressedWith === 'pen';
     this._ghostPossible = this._touched;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
+    this._zoneMoved = false;
     this._error = undefined;
     this._written = new Set();
     this._unanswered = [];
@@ -537,6 +539,9 @@ export class EventPopover extends Shell.PopoverShell {
   //---------------------------------------------------------------------------
 
   protected updated(changed: PropertyValues): void {
+    if (this._zoneMoved && this._params && !this._busy && !this._closing) {
+      this._requestClose('discard');
+    }
     // The profiles' stylesheet while the title draws who the event is for, before the shell draws
     // every sheet with the card's answers to the pointer, as the search panel takes it on; an
     // event nobody's avatar leads adopts nothing.
@@ -1039,8 +1044,29 @@ export class EventPopover extends Shell.PopoverShell {
     }
   }
 
+  /** Stops closing the popover when the card's zone changes. */
+  private _stopZoneWatch?: () => void;
+
+  /** Whether the card's zone changed since the popover opened. */
+  private _zoneMoved = false;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Its fields hold wall times read in the zone it opened in; saved in another they would move
+    // the event. So a change of zone closes it without writing, a question about which events to
+    // change included. A write under way finishes; should it fail, the popover closes then
+    // rather than offer its fields again (`updated`).
+    this._stopZoneWatch ??= Zone.onChange(() => {
+      if (!this._params) return;
+      this._zoneMoved = true;
+      this._requestClose('discard');
+    });
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopZoneWatch?.();
+    this._stopZoneWatch = undefined;
     this._followPress(false);
     this._endTodo();
   }

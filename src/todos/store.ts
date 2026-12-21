@@ -154,6 +154,13 @@ interface Entry {
   readonly holders: Set<Consumer>;
   sub: Subscription | null;
   items: TodoItem[];
+  /**
+   * The snapshot `items` were read from, and the card's zone they were read in (`Zone.key`): a
+   * due's date-only placeholder is read in that zone, so a change of zone reads them again
+   * (`inZone`) without subscribing again, which would end the writes the list has under way.
+   */
+  raw?: unknown;
+  zone?: string;
   seq: number;
   fresh: boolean;
   /**
@@ -359,7 +366,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       if (!registry || seen.has(registry)) continue;
       seen.add(registry);
       for (const entry of registry.lists.values()) {
-        for (const item of entry.items) if (item.state === 'open') dues.push(item.due);
+        for (const item of inZone(registry, entry)) if (item.state === 'open') dues.push(item.due);
       }
     }
     const now = Date.now();
@@ -411,7 +418,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         const entry = registry.lists.get(listId);
         return (
           entry && {
-            items: entry.items,
+            items: inZone(registry, entry),
             seq: entry.seq,
             lease: entry.sub?.lease ?? 0,
             fresh: entry.fresh,
@@ -655,6 +662,28 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   }
 
   /**
+   * A list's items as the card's zone reads them: read again from their snapshot, under the same
+   * sequence number, where the zone changed since. Only a due's date-only placeholder can read
+   * otherwise, so nothing a write waits on moves.
+   *
+   * @param registry - Its registry
+   * @param entry - The list
+   * @returns Its items
+   */
+  function inZone(registry: Registry, entry: Entry): TodoItem[] {
+    if (entry.zone === Zone.key() || entry.raw === undefined) return entry.items;
+    entry.zone = Zone.key();
+    const items = normalizeItems(
+      entry.listId,
+      entry.raw,
+      entry.seq,
+      registry.ops.mask(entry.listId),
+    );
+    if (items) entry.items = items;
+    return entry.items;
+  }
+
+  /**
    * Takes a snapshot pushed or read, unless it is malformed, and shows it to the coordinator. A
    * baseline, answering a request sent before any write it might show, confirms none of them.
    *
@@ -683,9 +712,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       return false;
     }
     taken?.();
-    const change = diffItems(entry.items, items);
+    const change = diffItems(inZone(registry, entry), items);
     entry.seq += 1;
     entry.items = items;
+    entry.raw = payload;
+    entry.zone = Zone.key();
     entry.fresh = true;
     entry.cached = false;
     // Where storage refuses it, the snapshot before it is not left to be drawn next time.
@@ -773,6 +804,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     removeTodoCache(registry.scope, entry.listId);
     entry.cached = false;
     entry.items = [];
+    entry.raw = undefined;
   }
 
   /**
@@ -844,6 +876,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         holders: new Set(),
         sub: null,
         items: items ?? [],
+        raw: items ? kept : undefined,
+        zone: Zone.key(),
         seq: 0,
         fresh: false,
         cached: !!items,
@@ -967,7 +1001,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           return {
             listId,
             status,
-            items: entry.items,
+            items: inZone(consumer.registry!, entry),
             seq: entry.seq,
             fresh: entry.fresh,
             lease: entry.sub?.lease ?? 0,

@@ -20,6 +20,7 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import { hiddenLabelNames } from '../utils/label-names';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Everything about a single event that is independent of the view rendering it.
@@ -88,7 +89,7 @@ export function isEventPast(event: Types.CalendarEventData): boolean {
   const isEmptyDay = Boolean(event._isEmptyDay);
 
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 
   let isPastEvent = false;
 
@@ -123,13 +124,13 @@ export function isEventPast(event: Types.CalendarEventData): boolean {
 
       if (endDate) {
         const adjustedEndDate = new Date(endDate);
-        adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+        Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
         endDate = adjustedEndDate;
       }
 
       isPastEvent = endDate !== null && today > endDate;
     } else {
-      const endDateTime = event.end.dateTime ? new Date(event.end.dateTime) : null;
+      const endDateTime = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
       isPastEvent = endDateTime !== null && now > endDateTime;
     }
   }
@@ -346,7 +347,7 @@ export function movingCountdownWords(
       return true;
     }
     if (!countdowns || !settings.show_countdown || !event.start?.dateTime) return false;
-    const start = new Date(event.start.dateTime).getTime();
+    const start = Zone.parse(event.start.dateTime).getTime();
     return (
       (start > now.getTime() && start < midnight) ||
       (countsUp && FormatUtils.countsUpTheClock(event, now))
@@ -398,7 +399,7 @@ export function repeatedCountdowns(
 
     const countsTheClock =
       (event.start.dateTime !== undefined &&
-        FormatUtils.getCalendarDayDiff(now, new Date(event.start.dateTime)) === 0) ||
+        FormatUtils.getCalendarDayDiff(now, Zone.parse(event.start.dateTime)) === 0) ||
       FormatUtils.countsUpTheClock(event, now);
     if (countdown === above && !countsTheClock && oncePerDay(settings[index])) {
       repeated.add(index);

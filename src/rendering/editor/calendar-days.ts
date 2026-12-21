@@ -13,6 +13,7 @@
 import { intlCache, intlLocales } from '../../translations/intl-locales';
 import { getTimeFormat24h } from '../../utils/helpers';
 import { type WeekHome, getFirstDayOfWeek, isWeekendDate } from '../../utils/week';
+import * as Zone from '../../utils/zone';
 
 /** The parts of Home Assistant the week and the clock are read from. */
 export interface Home extends WeekHome {
@@ -53,11 +54,10 @@ function dayPeriod(language: string, hour: number) {
   if (cached !== undefined) return cached;
   let found: { period: string; before: boolean; gap: string } | null = null;
   try {
-    const parts = new Intl.DateTimeFormat(intlLocales(language.toLowerCase()), {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).formatToParts(new Date(2000, 0, 1, hour, 5));
+    const parts = new Intl.DateTimeFormat(
+      intlLocales(language.toLowerCase()),
+      Zone.intl({ hour: 'numeric', minute: '2-digit', hour12: true }),
+    ).formatToParts(Zone.at(2000, 0, 1, hour, 5));
     const at = parts.findIndex((part) => part.type === 'dayPeriod');
     const hourAt = parts.findIndex((part) => part.type === 'hour');
     const period = parts[at]?.value.trim();
@@ -97,8 +97,8 @@ export function formatTime(
     config.time_24h === true ||
     (config.time_24h !== false && getTimeFormat24h(home?.locale, false));
   const pad = (n: number): string => String(n).padStart(2, '0');
-  const hour = date.getHours();
-  const minutes = pad(date.getMinutes());
+  const hour = Zone.hours(date);
+  const minutes = pad(Zone.minutes(date));
   if (use24h) return `${config.time_two_digit_hours ? pad(hour) : hour}:${minutes}`;
   const digits = `${config.time_two_digit_hours ? pad(hour % 12 || 12) : hour % 12 || 12}:${minutes}`;
   const native = language ? dayPeriod(language, hour) : null;

@@ -46,6 +46,7 @@ import {
 import { parseStartDateExpression } from '../../utils/start-date';
 import { readStartWindow, startsInWindow } from '../../utils/start-window';
 import { wordPattern } from '../../utils/word-match';
+import * as Zone from '../../utils/zone';
 
 /** How long the review waits for Home Assistant before showing each part's rule alone. */
 export const READ_TIMEOUT = 15000;
@@ -92,20 +93,20 @@ function windowStart(startDate: unknown, firstDay: number, now: Date): Date {
       if (parsed.kind === 'ok') {
         if (!isNaN(parsed.date.getTime())) start = parsed.date;
       } else if (parsed.kind === 'nomatch' && text.includes('T')) {
-        const iso = new Date(text);
+        const iso = Zone.parse(text);
         if (!isNaN(iso.getTime())) start = iso;
       } else if (parsed.kind === 'nomatch') {
         const [year, month, date] = text.split('-').map(Number);
-        const fixed = new Date(year, month - 1, date);
+        const fixed = Zone.at(year, month - 1, date);
         if (
           year &&
           month >= 1 &&
           month <= 12 &&
           date >= 1 &&
           date <= 31 &&
-          fixed.getFullYear() === year &&
-          fixed.getMonth() === month - 1 &&
-          fixed.getDate() === date
+          Zone.year(fixed) === year &&
+          Zone.month(fixed) === month - 1 &&
+          Zone.date(fixed) === date
         ) {
           start = fixed;
         }
@@ -114,7 +115,7 @@ function windowStart(startDate: unknown, firstDay: number, now: Date): Date {
       start = startOfDay(now);
     }
   }
-  start.setHours(0, 0, 0, 0);
+  Zone.setHours(start, 0, 0, 0, 0);
   return start;
 }
 
@@ -166,7 +167,7 @@ export function entryKeeps(
   const type = effectiveEventType(own, card);
   if (type !== 'all' && !event.start.dateTime !== (type === 'all_day')) return false;
   const hours = readStartWindow(own.starts_after, own.starts_before).window;
-  if (hours && event.start.dateTime && !startsInWindow(new Date(event.start.dateTime), hours)) {
+  if (hours && event.start.dateTime && !startsInWindow(Zone.parse(event.start.dateTime), hours)) {
     return false;
   }
   const field = filterFieldOf(own.filter_field);
@@ -209,10 +210,10 @@ function wellFormed(event: Types.CalendarEventData): Types.CalendarEventData | n
   ];
   if (texts.some((value) => value != null && typeof value !== 'string')) return null;
   if (event.start.dateTime) {
-    const startMs = Date.parse(event.start.dateTime);
+    const startMs = Zone.parse(event.start.dateTime).getTime();
     if (event.start.date || end?.date || !Number.isFinite(startMs)) return null;
     if (end?.dateTime) {
-      const endMs = Date.parse(end.dateTime);
+      const endMs = Zone.parse(end.dateTime).getTime();
       if (!Number.isFinite(endMs)) return null;
       if (endMs >= startMs) return event;
     }
@@ -252,17 +253,17 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
   if (start.date && end.date) {
     const first = parseAllDayDate(start.date);
     const last = parseAllDayDate(end.date);
-    last.setDate(last.getDate() - 1);
-    if (first.toDateString() === last.toDateString()) return [{ start, end }];
+    Zone.setDate(last, Zone.date(last) - 1);
+    if (Zone.sameDay(first, last)) return [{ start, end }];
     const lastKey = getLocalDateKey(last);
     const rows: Row[] = [];
     for (
       let date = new Date(first);
       getLocalDateKey(date) <= lastKey;
-      date.setDate(date.getDate() + 1)
+      Zone.setDate(date, Zone.date(date) + 1)
     ) {
       const next = new Date(date);
-      next.setDate(next.getDate() + 1);
+      Zone.setDate(next, Zone.date(next) + 1);
       rows.push({
         start: { date: getLocalDateKey(date) },
         end: { date: getLocalDateKey(next) },
@@ -270,11 +271,11 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
     }
     return rows;
   }
-  const from = new Date(start.dateTime!);
-  const to = new Date(end.dateTime!);
-  if (from.toDateString() === to.toDateString()) return [{ start, end }];
+  const from = Zone.parse(start.dateTime!);
+  const to = Zone.parse(end.dateTime!);
+  if (Zone.sameDay(from, to)) return [{ start, end }];
   const firstEnd = new Date(from);
-  firstEnd.setHours(23, 59, 59, 999);
+  Zone.setHours(firstEnd, 23, 59, 59, 999);
   if (new Date(firstEnd.getTime() + 1) >= to) return [{ start, end }];
   const rows: Row[] = [
     {
@@ -284,13 +285,13 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
     },
   ];
   const middle = new Date(from);
-  middle.setDate(middle.getDate() + 1);
-  middle.setHours(0, 0, 0, 0);
+  Zone.setDate(middle, Zone.date(middle) + 1);
+  Zone.setHours(middle, 0, 0, 0, 0);
   const lastStart = new Date(to);
-  lastStart.setHours(0, 0, 0, 0);
-  for (let date = new Date(middle); date < lastStart; date.setDate(date.getDate() + 1)) {
+  Zone.setHours(lastStart, 0, 0, 0, 0);
+  for (let date = new Date(middle); date < lastStart; Zone.setDate(date, Zone.date(date) + 1)) {
     const next = new Date(date);
-    next.setDate(next.getDate() + 1);
+    Zone.setDate(next, Zone.date(next) + 1);
     rows.push({
       start: { date: getLocalDateKey(date) },
       end: { date: getLocalDateKey(next) },
@@ -346,16 +347,13 @@ function inBand(
   band: readonly [number, number],
 ): boolean {
   const ofDay = (date: Date): number =>
-    date.getHours() * 60 +
-    date.getMinutes() +
-    date.getSeconds() / 60 +
-    date.getMilliseconds() / 60000;
+    Zone.hours(date) * 60 +
+    Zone.minutes(date) +
+    Zone.seconds(date) / 60 +
+    Zone.milliseconds(date) / 60000;
   const startMin = !startsEvent && from.getTime() === startOfDay(from).getTime() ? 0 : ofDay(from);
   let endMin = startOfDay(to).getTime() > startOfDay(from).getTime() ? 1440 : ofDay(to);
-  if (
-    Math.floor(endMin) <= Math.floor(startMin) &&
-    to.getTimezoneOffset() > from.getTimezoneOffset()
-  ) {
+  if (Math.floor(endMin) <= Math.floor(startMin) && Zone.offset(to) > Zone.offset(from)) {
     endMin = startMin + (to.getTime() - from.getTime()) / 60000;
   }
   if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin < startMin) return false;
@@ -388,8 +386,8 @@ function gridRows(
     const banner = banners === true && fullDaySpan(event.start, event.end) !== null;
     const drawn = (from: Date, to: Date, startsEvent: boolean): boolean =>
       banner || band === undefined || inBand(from, to, startsEvent, band);
-    const start = new Date(event.start.dateTime);
-    const end = new Date(event.end.dateTime!);
+    const start = Zone.parse(event.start.dateTime);
+    const end = Zone.parse(event.end.dateTime!);
     if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return [];
     if (end.getTime() === start.getTime()) {
       return start >= window.start && start < window.end && drawn(start, end, true)
@@ -455,10 +453,10 @@ function expiry(last: Date, configured: unknown): Date {
       : null;
   const at = new Date(last);
   if (match && Number(match[1]) <= 23) {
-    at.setHours(Number(match[1]), Number(match[2]), match[3] ? Number(match[3]) : 0, 0);
+    Zone.setHours(at, Number(match[1]), Number(match[2]), match[3] ? Number(match[3]) : 0, 0);
   } else {
-    at.setDate(at.getDate() + 1);
-    at.setHours(0, 0, 0, 0);
+    Zone.setDate(at, Zone.date(at) + 1);
+    Zone.setHours(at, 0, 0, 0, 0);
   }
   return at;
 }
@@ -503,7 +501,7 @@ function firstShown(
           ),
         );
   const referenceEnd = new Date(window.start);
-  referenceEnd.setHours(23, 59, 59, 999);
+  Zone.setHours(referenceEnd, 23, 59, 59, 999);
   const weekdays =
     own.days_of_week === 'weekdays' || own.days_of_week === 'weekends'
       ? own.days_of_week
@@ -516,15 +514,15 @@ function firstShown(
       start = parseAllDayDate(row.start.date!);
       end = addDaysKeepingTime(parseAllDayDate(row.end.date!), -1);
     } else {
-      start = new Date(row.start.dateTime!);
-      end = new Date(row.end.dateTime!);
+      start = Zone.parse(row.start.dateTime!);
+      end = Zone.parse(row.end.dateTime!);
     }
     if (start >= window.end) continue;
     const onTheDay = start >= window.start && start <= referenceEnd;
     if (!(onTheDay || start > referenceEnd || end >= window.start)) continue;
     if (!config.show_past_events) {
       const pastAt =
-        row.banner && row.source?.end.dateTime ? new Date(row.source.end.dateTime) : end;
+        row.banner && row.source?.end.dateTime ? Zone.parse(row.source.end.dateTime) : end;
       if (!allDay && pastAt < now) continue;
       const last = row.source?.end.date ? addDays(parseAllDayDate(row.source.end.date), -1) : end;
       if (allDay && now >= expiry(last, row.fromTimed ? undefined : own.allday_expires_at))
@@ -534,7 +532,7 @@ function firstShown(
     const shown =
       start >= window.start
         ? start
-        : end.toDateString() === window.start.toDateString() || end > window.start
+        : Zone.sameDay(end, window.start) || end > window.start
           ? window.start
           : start;
     if (weekdays && Days.isWeekend(shown, hass) !== (weekdays === 'weekends')) continue;
@@ -626,7 +624,7 @@ export function reviewParts(
   now: Date = new Date(),
 ): readonly [ReviewPart, ReviewPart] {
   const config = window.config;
-  const weekday = new Intl.DateTimeFormat(intlLocales(language), { weekday: 'short' });
+  const weekday = new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ weekday: 'short' }));
   const shown = events
     .flatMap((event) => {
       const first = firstShown(event, original, window, view, hass, now);
@@ -636,7 +634,8 @@ export function reviewParts(
       (a, b) =>
         a.day.getTime() - b.day.getTime() ||
         Number(Boolean(a.row.start.dateTime)) - Number(Boolean(b.row.start.dateTime)) ||
-        Date.parse(a.row.start.dateTime ?? '') - Date.parse(b.row.start.dateTime ?? '') ||
+        Zone.parse(a.row.start.dateTime ?? '').getTime() -
+          Zone.parse(b.row.start.dateTime ?? '').getTime() ||
         0,
     );
   const parts = pair.map((part) => shown.filter(({ event }) => entryKeeps(event, part, config)));
@@ -646,13 +645,13 @@ export function reviewParts(
     const lines = landed.slice(0, LISTED).map(({ event, day: on, row }) => {
       const date = interpolate(lookup(language, 'split.review.day') ?? '{weekday} {day}', {
         weekday: weekday.format(on),
-        day: String(on.getDate()),
+        day: String(Zone.date(on)),
       });
       const title = event.summary ?? '';
       return row.start.dateTime
         ? interpolate(lookup(language, 'split.review.event_time') ?? '{day} · {time} · {title}', {
             day: date,
-            time: Days.formatTime(new Date(row.start.dateTime), config, hass, language),
+            time: Days.formatTime(Zone.parse(row.start.dateTime), config, hass, language),
             title,
           })
         : interpolate(lookup(language, 'split.review.event') ?? '{day} · {title}', {

@@ -9,6 +9,8 @@ import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 
 /**
  * The event popover as Home Assistant's dialog manager drives it: `showDialog` before the
@@ -4354,5 +4356,71 @@ describe('on a pinch-zoomed page (backlog item 859)', () => {
     viewport.offsetTop = 274;
     expect(placed((await open({ anchor })).root)).toEqual(before);
     expect(before.dialog).toBe('left:922px;top:388px;');
+  });
+});
+
+describe('a change of the time zone (backlog item 900)', () => {
+  // The fields hold wall times read in the zone the popover opened in; saved in another they
+  // would move the event.
+  afterEach(() => {
+    Zone.use(undefined);
+  });
+
+  it('closes without writing while it asks which occurrences to change', async () => {
+    const { el, root, type, writes, closed } = await open({ entry: WEEKLY });
+    await type('textarea.title', 'Swim lesson');
+    expect(save(el)).toBe(false);
+    await el.updateComplete;
+    expect(root.querySelector('.ask')).not.toBeNull();
+
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toEqual([]);
+  });
+
+  it('lets a write under way finish, then closes rather than offer its fields again', async () => {
+    let fail!: (reason: unknown) => void;
+    const { el, type, writes, closed } = await open(
+      {},
+      { write: () => new Promise((_resolve, reject) => (fail = reject)) },
+    );
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    await el.updateComplete;
+    expect(writes()).toHaveLength(1);
+
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    await el.updateComplete;
+    expect(closed).not.toHaveBeenCalled();
+
+    fail({ message: 'Not found' });
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('opens again undisturbed after the zone moved while it was closed', async () => {
+    const { el, closed } = await open({});
+    el.closeDialog();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    el.showDialog({
+      mode: 'event',
+      calendarId: BEN.id,
+      entry: SWIM,
+      display: { title: 'Swim', location: SWIM.location, description: SWIM.description },
+      canEdit: true,
+      canDelete: true,
+      color: BEN.color,
+      calendars: [BEN],
+      language: 'en',
+      hour24: true,
+      dark: false,
+      updated: () => undefined,
+    });
+    await el.updateComplete;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect((el as unknown as { _params?: unknown })._params).toBeDefined();
   });
 });

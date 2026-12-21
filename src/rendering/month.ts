@@ -65,6 +65,7 @@ import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Secondary from '../utils/secondary-date';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Lines a month day is laid out for before the card has measured how many fit under its date:
@@ -336,7 +337,11 @@ function promoteMonthTodos(
           !placement.item.placement.continuesBefore &&
           !placement.item.placement.continuesAfter,
       ) ||
-      !leaves.monthPromotes(todos, { column, capacity, layout, linesAt }, Date.parse(start))
+      !leaves.monthPromotes(
+        todos,
+        { column, capacity, layout, linesAt },
+        Zone.parse(start).getTime(),
+      )
     )
       continue;
 
@@ -475,7 +480,7 @@ function weekdayName(date: Date, language: string): string {
   }
   return format
     ? format.format(utcCalendarDay(date))
-    : Localize.getTranslations(language).daysOfWeek[date.getDay()];
+    : Localize.getTranslations(language).daysOfWeek[Zone.day(date)];
 }
 
 /**
@@ -511,8 +516,8 @@ function firstOfMonthParts(
   }
   if (!format) {
     return [
-      { day: true, text: String(date.getDate()) },
-      { day: false, text: ` ${translations.months[date.getMonth()]}` },
+      { day: true, text: String(Zone.date(date)) },
+      { day: false, text: ` ${translations.months[Zone.month(date)]}` },
     ];
   }
   // The month and the literals around it are one part, so a space or a dot stays with its word.
@@ -759,7 +764,7 @@ export function monthDayTitles(date: Date, language: string): string[] {
 function isOtherMonth(date: Date, headerMonth: Date | null): boolean {
   return (
     headerMonth !== null &&
-    (date.getMonth() !== headerMonth.getMonth() || date.getFullYear() !== headerMonth.getFullYear())
+    (Zone.month(date) !== Zone.month(headerMonth) || Zone.year(date) !== Zone.year(headerMonth))
   );
 }
 
@@ -814,7 +819,7 @@ function renderDay(
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
   const otherMonth = isOtherMonth(date, headerMonth);
   const translations = Localize.getTranslations(language);
-  const showsMonth = date.getDate() === 1 && config.show_month;
+  const showsMonth = Zone.date(date) === 1 && config.show_month;
   const dashboardDirection = TextDirection.dashboardDirection(hass);
   const direction = languageDirection(language);
   // When the text runs the other way, the date's flex-start is the dashboard's inline end.
@@ -833,7 +838,7 @@ function renderDay(
   const number = html`<span
     class=${todayTile ? 'day today-tile' : 'day'}
     style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
-    >${date.getDate()}</span
+    >${Zone.date(date)}</span
   >`;
   const parts = showsMonth
     ? firstOfMonthParts(date, language, translations).map((part) =>
@@ -925,7 +930,7 @@ function dayLabelText(
     ? firstOfMonthParts(date, language, translations)
         .map((part) => part.text)
         .join('')
-    : String(date.getDate());
+    : String(Zone.date(date));
   const secondary = monthDaySecondary(date, language, config);
   return secondary === null
     ? drawn
@@ -1078,8 +1083,8 @@ function lineTime(
     FormatUtils.isolateClockReadings(
       FormatUtils.formatTime(date, use24h, config.time_two_digit_hours, language),
     );
-  if (!placement.continuesBefore) return reading(new Date(event.start.dateTime));
-  const end = new Date(event.end.dateTime);
+  if (!placement.continuesBefore) return reading(Zone.parse(event.start.dateTime));
+  const end = Zone.parse(event.end.dateTime);
   return end.getTime() === Dates.startOfDay(end).getTime()
     ? null
     : Localize.getTranslations(language).untilTime.replace('{time}', () => reading(end));
@@ -1294,7 +1299,7 @@ function renderWeek(
       linesAt,
       weekNumber,
       monthText:
-        date.getDate() === 1 && config.show_month
+        Zone.date(date) === 1 && config.show_month
           ? firstOfMonthParts(date, language, Localize.getTranslations(language))
               .filter((part) => !part.day)
               .map((part) => part.text)
@@ -1427,7 +1432,7 @@ function renderWeek(
  */
 function monthWeekNumber(weekStart: Date, index: number, config: Types.Config): number | null {
   return config.show_week_numbers !== null && (index > 0 || config.show_current_week_number)
-    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, weekStart.getDay())
+    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, Zone.day(weekStart))
     : null;
 }
 
@@ -1479,7 +1484,7 @@ function renderWeekdays(
           role="columnheader"
           aria-label=${weekdayName(start, language)}
         >
-          ${TextDirection.inLanguageDirection(translations.daysOfWeek[start.getDay()], mark)}
+          ${TextDirection.inLanguageDirection(translations.daysOfWeek[Zone.day(start)], mark)}
         </div>`,
     )}
   </div>`;
@@ -1893,9 +1898,9 @@ function renderNarrowDay(
   // does; elsewhere the month's color, stepping back on a weekend as the number does. Its size
   // comes from month_font_size (NARROW_FIRST_MONTH_SCALE).
   const monthName =
-    headerMonth === null && date.getDate() === 1 && config.show_month
+    headerMonth === null && Zone.date(date) === 1 && config.show_month
       ? TextDirection.inLanguageDirection(
-          Localize.getTranslations(language).months[date.getMonth()],
+          Localize.getTranslations(language).months[Zone.month(date)],
           TextDirection.languageMark(language, hass),
         )
       : null;
@@ -1908,7 +1913,7 @@ function renderNarrowDay(
   const dayClass = monthName === null ? tileClass : `${tileClass} month-first`;
   const number =
     monthName === null
-      ? date.getDate()
+      ? Zone.date(date)
       : html`<span
             class="month-date-month"
             style=${Leaves.datePartStyle({
@@ -1916,7 +1921,7 @@ function renderNarrowDay(
               'font-size': `min(${ViewConfig.scaleFontSize(config.month_font_size, NARROW_FIRST_MONTH_SCALE)}, ${NARROW_FIRST_MONTH_CAP})`,
             })}
             >${monthName}</span
-          ><span>${date.getDate()}</span>`;
+          ><span>${Zone.date(date)}</span>`;
 
   return html`<div
     class=${classMap({
