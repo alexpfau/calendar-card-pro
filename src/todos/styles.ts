@@ -1497,6 +1497,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       font-size: var(--calendar-card-font-size-event);
     }
 
+    /* Its priority's marks in the title's font too, as its label is: in the day's, they stood a
+       third taller than the title, and every later line of their week sat 4.8px lower (backlog
+       item 874). */
+    .todo-line > .todo-priority {
+      font-size: var(--calendar-card-font-size-event);
+    }
+
     /* The ring is lowered by a relative shift, which leaves its whole height above the baseline in
        the line's layout: every to-do line came out 1.5 to 2.2px taller than the pitch the month
        plans its lines by, so a week of them overflowed its cell and cut the last ring. A margin
@@ -6966,6 +6973,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         forced-color-adjust: none;
         background: CanvasText;
         box-shadow: none;
+      }
+      /* The add form's list dot takes its fill from its markup, so the disc is drawn over it. */
+      .todo-add-dot {
+        position: relative;
+      }
+      .todo-add-dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        forced-color-adjust: none;
+        background: CanvasText;
       }
       /* Where the view is: filled in the system's selection colors, as the system draws a chosen
          item, with everything in it in the selection's text color (backlog item 756). Its tokens

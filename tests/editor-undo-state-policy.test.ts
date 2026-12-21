@@ -169,6 +169,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   derived: [
     '_config',
     '_lastDispatched',
+    // The element holding the editor, where a preview's restore goes once Home Assistant's code
+    // editor has taken the editor away.
+    '_host',
     '_drawing',
     '_bareUpdatePending',
     '_registryWanted',

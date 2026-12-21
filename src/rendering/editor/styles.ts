@@ -4217,6 +4217,51 @@ export default css`
     outline-offset: 2px;
   }
 
+  /* Forced colors would drop every swatch's fill, and with it the one thing that tells one color
+     from the next. Where the color is what a dot shows, a choice or a value (the color control,
+     Quick Setup's colors, Split's parts, Move & Copy's comparison), it keeps its color, ringed in
+     the system's text color so it stands apart from any system background, the chosen one ringed
+     in the selection's color; None is crossed in the text color. Where a dot only marks a calendar
+     beside its name, it is a disc in the text color, as a list's dot is on the card. */
+  @media (forced-colors: active) {
+    .color-dot,
+    .move-swatch {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+    }
+
+    .color-dot.crossed {
+      background: linear-gradient(135deg, transparent 46%, CanvasText 46% 54%, transparent 54%);
+    }
+
+    .move-swatch:not(.neutral) {
+      box-shadow: 0 0 0 1px CanvasText;
+    }
+
+    .color-swatch:has(input:checked) .color-dot,
+    .custom-swatch:not(.add) .color-dot {
+      outline-color: Highlight;
+    }
+
+    .cal-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    .quick-setup-swatches .cal-dot,
+    .split-part-head .cal-dot,
+    .split-done-row .cal-dot {
+      background: var(--cal-dot, var(--primary-color));
+      box-shadow: 0 0 0 1px CanvasText;
+    }
+
+    /* A chosen chip, whose tint is dropped, says so in the selection's color. */
+    .chip-choice:has(input:checked):not(:has(input:focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   /* Clear of a focused swatch's ring, which reaches 4px past it: the tip is the text color, which
      the ring does not clear. */
   .color-tip {

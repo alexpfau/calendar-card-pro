@@ -18,7 +18,10 @@
  *   that limitation stays there. Every preview is then rebuilt from `opening`, never from a
  *   configuration Home Assistant echoed back, and `previews` holds every one sent, so that an echo
  *   of an earlier preview arriving after a later one is still known for what it is. Cancel sends
- *   `opening` back, with the authorship it was opened with.
+ *   `opening` back, with the authorship it was opened with. Switching that editor to its code
+ *   editor takes the editor away before Home Assistant would take anything from it, so the run is
+ *   canceled as it goes and `opening` is sent to the element that held it, which still takes it in
+ *   a stack's editor (`element.ts` › `_send`), so the YAML holds the card as it was.
  *
  * DOM-free.
  */

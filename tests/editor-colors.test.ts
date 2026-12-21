@@ -1143,7 +1143,7 @@ describe('a swatch as drawn', () => {
       const where = `${selectors.join(', ')} { ${property} }`;
       if (value === 'var(--dot)') continue;
       if (
-        /^linear-gradient\( 135deg, transparent [\d.]+%,.*, transparent [\d.]+% \)$/.test(value)
+        /^linear-gradient\( ?135deg, transparent [\d.]+%,.*, transparent [\d.]+% ?\)$/.test(value)
       ) {
         continue;
       }
