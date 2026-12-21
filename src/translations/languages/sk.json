@@ -52,5 +52,8 @@
   "onlyEveryone": "Iba, zobrazení všetci",
   "onlyStatus": "Zobrazené iba: {name}.",
   "everyoneShown": "Zobrazení všetci.",
-  "private": "Súkromné"
+  "private": "Súkromné",
+  "starterSimpleAgenda": "Jednoduchý program",
+  "starterTwoDays": "Dva dni po hodinách",
+  "starterEverything": "Všetko"
 }

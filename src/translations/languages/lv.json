@@ -60,5 +60,8 @@
   "onlyEveryone": "Tikai, rāda visus",
   "onlyStatus": "Rāda tikai: {name}.",
   "everyoneShown": "Rāda visus.",
-  "private": "Privāts"
+  "private": "Privāts",
+  "starterSimpleAgenda": "Vienkārša dienas kārtība",
+  "starterTwoDays": "Divas dienas pa stundām",
+  "starterEverything": "Viss"
 }

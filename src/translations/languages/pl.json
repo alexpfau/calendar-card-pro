@@ -60,5 +60,8 @@
   "onlyEveryone": "Tylko, pokazano wszystkich",
   "onlyStatus": "Pokazano tylko: {name}.",
   "everyoneShown": "Pokazano wszystkich.",
-  "private": "Prywatne"
+  "private": "Prywatne",
+  "starterSimpleAgenda": "Prosty terminarz",
+  "starterTwoDays": "Dwa dni godzina po godzinie",
+  "starterEverything": "Wszystko"
 }

@@ -52,5 +52,8 @@
   "onlyEveryone": "Yalnızca, herkes gösteriliyor",
   "onlyStatus": "Yalnızca {name} gösteriliyor.",
   "everyoneShown": "Herkes gösteriliyor.",
-  "private": "Özel"
+  "private": "Özel",
+  "starterSimpleAgenda": "Basit ajanda",
+  "starterTwoDays": "Saat saat iki gün",
+  "starterEverything": "Her şey"
 }
