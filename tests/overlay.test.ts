@@ -461,7 +461,7 @@ describe('opening the overlay', () => {
 });
 
 /** A pointer's press and release where it started, as a mouse's tap. */
-function tap(target: Element): void {
+function tap(target: Element, clientX = 0): void {
   for (const type of ['pointerdown', 'pointerup']) {
     const ev = new Event(type, { bubbles: true, composed: true });
     target.dispatchEvent(
@@ -470,7 +470,7 @@ function tap(target: Element): void {
         button: 0,
         isPrimary: true,
         pointerType: 'mouse',
-        clientX: 0,
+        clientX,
         clientY: 0,
       }),
     );
@@ -495,6 +495,25 @@ describe('opening on the day pressed', () => {
     expect((inner() as unknown as { _pageRequested: string | null })._pageRequested).toBe(
       '2026-11-24',
     );
+  });
+
+  it('opens on the day under the pointer from an event’s line a wide month lays across its week', async () => {
+    const card = await mount({ view: 'month', event_tap_action: { action: 'none' } });
+    // Each day of the month a hundred pixels wide, Monday first: Thursday the 19th from 300.
+    for (const cell of card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')) {
+      const day = (cell as unknown as { calendarCardMonthCell: number }).calendarCardMonthCell;
+      const column = (new Date(day).getDay() + 6) % 7;
+      vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(column * 100, 0, 100, 100),
+      );
+    }
+    const line = [...card.shadowRoot!.querySelectorAll<HTMLElement>('*')].find(
+      (node) => node.children.length === 0 && node.textContent?.includes('Football'),
+    )!;
+    expect(line.closest('.month-day')).toBe(null);
+    tap(line, 350);
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 19));
   });
 
   it('opens on the day a list’s day tap lands on', async () => {

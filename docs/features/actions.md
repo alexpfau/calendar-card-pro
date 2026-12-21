@@ -843,8 +843,8 @@ tap_action:
   the bottom of the screen, and a month's list scrolls under it.
 
 A tap on a day opens it on that day with `day_tap_action: overlay`, while the rest of the card
-keeps its own `tap_action`. With one day in Grid and [lanes](/features/lanes), a day of a month
-opens large, a lane for each calendar, and Close brings you back to the month:
+keeps its own `tap_action`. With one day in Grid and the card's [lanes](/features/lanes), a day of
+a month opens large, and Close brings you back to the month:
 
 ```yaml
 view: month
@@ -856,8 +856,9 @@ overlay:
   lanes: true
 ```
 
-It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included.
-Inside, a tap on a day adds an event there, as above.
+It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
+on a narrow month a tap selects the day and a tap on its name over the list opens it. Inside, a tap
+on a day adds an event there, as above.
 
 The toolbar's own [Open Full Size button](/features/header-toolbar#opening-the-card-full-size)
 opens it too, as can a [button of your own](/features/header-toolbar#your-own-buttons). The

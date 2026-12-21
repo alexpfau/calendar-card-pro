@@ -2032,8 +2032,13 @@ class CalendarCardPro extends LitElement {
    *
    * @param target - The event and the accent color it is drawn in
    * @param origin - Where the press was, for the cue while the dialog loads
+   * @param day - The day the event was held on, which the card's `overlay` opens on
    */
-  private _runEventHold(target: Activation.EventTapTarget, origin?: Feedback.PressOrigin): void {
+  private _runEventHold(
+    target: Activation.EventTapTarget,
+    origin?: Feedback.PressOrigin,
+    day?: number,
+  ): void {
     if (this._eventHoldRuns) {
       this._runEventAction(target, 'hold', origin);
     } else if (this._hasHoldAction) {
@@ -2042,7 +2047,7 @@ class CalendarCardPro extends LitElement {
         this,
         this.config,
         'hold',
-        this._cardActions(null, origin),
+        this._cardActions(null, origin, day),
         this._shownEntries,
       );
     }
@@ -8422,7 +8427,7 @@ class CalendarCardPro extends LitElement {
         activate: (target, origin, gesture, stack) =>
           this._runAbove(stack, () =>
             gesture === 'hold'
-              ? this._runEventHold(target, origin)
+              ? this._runEventHold(target, origin, day.getTime())
               : this._activate({ event: target }, origin),
           ),
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
@@ -12079,7 +12084,8 @@ class CalendarCardPro extends LitElement {
   /**
    * The day a press landed on, events walked past, for the card's own `overlay` action, which opens
    * the card full size on that day: read only while `tap_action` or `hold_action` is `overlay`, so
-   * a tap on Thursday in a month opens Thursday. A press on no day opens on the date in view.
+   * a tap on Thursday in a month opens Thursday, an event's line a wide month lays across the week
+   * included (`Activation.monthDayAt`). A press on no day opens on the date in view.
    *
    * @param ev - A pointer-down on `ha-card`
    * @param path - The path the press is read from (`_pressPath`)
@@ -12094,8 +12100,11 @@ class CalendarCardPro extends LitElement {
     if (!path || (!opens(this.config.tap_action) && !opens(this.config.hold_action))) {
       return undefined;
     }
-    return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY }, true)
-      ?.timestamp;
+    const at = { x: ev.clientX, y: ev.clientY };
+    return (
+      Activation.findDayHit(path, ev.currentTarget, at, true)?.timestamp ??
+      Activation.monthDayAt(path, ev.currentTarget, at)
+    );
   }
 
   /**

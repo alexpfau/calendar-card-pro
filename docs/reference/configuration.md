@@ -632,8 +632,8 @@ entry under `entities`; see [Per-Entity Options](#per-entity-options).
 
 Each action option takes an object whose `action` key picks the behavior. In `tap_action` and
 `hold_action`, every action but the card's own `expand`, `refresh`, `add-event`, `reset`,
-`overlay` and `back` is run by Home Assistant; in `day_tap_action`, every action but `add-event` and
-`overlay`; in
+`overlay` and `back` is run by Home Assistant; in `day_tap_action`, every action but the card's own
+and `details`; in
 `event_tap_action` and `event_hold_action`, every action but `details`. The other keys are
 therefore Home Assistant's and depend on the action you chose:
 

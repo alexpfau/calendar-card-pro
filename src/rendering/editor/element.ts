@@ -6895,7 +6895,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold opens it,
+   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold, or a tap
+   * on a day, opens it,
    * and To-dos View's, while Offered On keeps the To-dos view for the card opened full size and
    * something on the card opens it (`QuickSetup.opensFullSize`). Where nothing does, a hint says so
    * instead (`_renderSwitcherHint`).
@@ -6914,7 +6915,9 @@ export class CalendarCardProEditor extends LitElement {
     const opens = (action: unknown): boolean =>
       Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
     const config = this._config!;
-    if (!opens(config.tap_action) && !opens(config.hold_action)) return undefined;
+    if (!opens(config.tap_action) && !opens(config.hold_action) && !opens(config.day_tap_action)) {
+      return undefined;
+    }
     return this._fullSizeLinkTo('xlink:full_size', ctx);
   }
 

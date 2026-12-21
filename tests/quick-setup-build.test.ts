@@ -368,12 +368,13 @@ describe('buildQuickSetupConfig', () => {
 });
 
 describe('opensFullSize', () => {
-  it('reads a tap or hold on the card, and the shown toolbar’s button or one of its own', () => {
+  it('reads a tap or hold on the card, a tap on a day, and the shown toolbar’s button or one of its own', () => {
     const overlay = { action: 'overlay' };
     const own = { icon: 'mdi:fullscreen', tap_action: overlay };
 
     expect(opensFullSize({ tap_action: overlay })).toBe(true);
     expect(opensFullSize({ hold_action: overlay })).toBe(true);
+    expect(opensFullSize({ day_tap_action: overlay })).toBe(true);
     expect(opensFullSize({ toolbar: { show: true, overlay: true } })).toBe(true);
     expect(opensFullSize({ toolbar: { show: true, buttons: [own] } })).toBe(true);
     // A hidden toolbar draws neither button.
