@@ -25,6 +25,18 @@ const RING = '--calendar-card-editor-focus-ring';
 const SUPPORTS = '@supports (color: color-mix(in oklab, red, blue))';
 const SHEET = declarations(styles.cssText);
 
+/**
+ * A declaration forced colors draw in a system color (backlog item 874): a swatch's ring, a dot,
+ * the chosen chip's outline. The system's colors are the user's, which no theme check measures,
+ * and none of them is the keyboard's ring.
+ *
+ * @param d - The declaration
+ * @returns True for one drawn in a system color in forced colors
+ */
+const systemDrawn = (d: { readonly at: readonly string[]; readonly value: string }): boolean =>
+  d.at.includes('@media (forced-colors: active)') &&
+  /\b(CanvasText|Highlight|ButtonText|GrayText)\b/.test(d.value);
+
 type Rgb = readonly [number, number, number];
 
 /** The white over a dialog's surface on a dark theme (`.add-dialog`'s background-image). */
@@ -165,7 +177,7 @@ function surfaces(): Map<string, Surface> {
     if (declaration.property !== 'background' && declaration.property !== 'background-color') {
       continue;
     }
-    if (FILLS.has(declaration.value)) continue;
+    if (FILLS.has(declaration.value) || systemDrawn(declaration)) continue;
     // The text color laid thinly over what is below: All Calendars & Lists' heads.
     const ink = /^color-mix\(in srgb, var\(--primary-text-color\) (\d+)%, transparent\)$/.exec(
       declaration.value,
@@ -412,6 +424,12 @@ describe('the editor’s focus rings', () => {
       '.color-swatch:has(input:checked) .color-dot | outline-offset: 2px',
       '.custom-swatch:not(.add) .color-dot | outline: 2px solid var(--primary-text-color)',
       '.custom-swatch:not(.add) .color-dot | outline-offset: 2px',
+      // Forced colors: a kept swatch's ring and the chosen one's, and the chosen chip's outline.
+      '@media (forced-colors: active) .move-swatch:not(.neutral) | box-shadow: 0 0 0 1px CanvasText',
+      '@media (forced-colors: active) .color-swatch:has(input:checked) .color-dot, .custom-swatch:not(.add) .color-dot | outline-color: Highlight',
+      '@media (forced-colors: active) .quick-setup-swatches .cal-dot | box-shadow: 0 0 0 1px CanvasText',
+      '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline: 2px solid Highlight',
+      '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline-offset: -2px',
     ]);
   });
 
@@ -427,7 +445,9 @@ describe('the editor’s focus rings', () => {
       (d) =>
         ((d.property === 'outline' || d.property === 'outline-color') && d.value !== 'none') ||
         (d.property === 'box-shadow' && /^0 0 0 \d+px /.test(d.value)),
-    ).filter((d) => !d.selectors.every((selector) => MARKS.has(selector)));
+    )
+      .filter((d) => !d.selectors.every((selector) => MARKS.has(selector)))
+      .filter((d) => !systemDrawn(d));
     expect(rings.length).toBeGreaterThan(10);
     expect(
       rings
@@ -617,7 +637,10 @@ describe('the editor’s focus rings', () => {
       (d) => d.property === 'outline' && d.value.includes(`var(${RING})`),
     ).map((d) => d.value.split(' ')[0]);
     expect(new Set(widths)).toEqual(new Set(['2px']));
+    // An outline forced colors draw in a system color is no ring of the theme's.
+    const system = new Set(SHEET.filter(systemDrawn).flatMap((d) => d.selectors));
     const reaching = SHEET.filter((d) => d.property === 'outline-offset')
+      .filter((d) => !(d.at.length > 0 && d.selectors.every((selector) => system.has(selector))))
       .filter((d) => {
         const offset = Number(/^(-?\d+)px$/.exec(d.value)![1]);
         return offset < 0 && offset > -4;

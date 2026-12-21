@@ -6967,6 +6967,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         background: CanvasText;
         box-shadow: none;
       }
+      /* The add form's list dot takes its fill from its markup, so the disc is drawn over it. */
+      .todo-add-dot {
+        position: relative;
+      }
+      .todo-add-dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
       /* Where the view is: filled in the system's selection colors, as the system draws a chosen
          item, with everything in it in the selection's text color (backlog item 756). Its tokens
          are set here as specifically as the rules above set them, Completed's included, so every

@@ -2913,6 +2913,22 @@ export class EventPopover extends Shell.PopoverShell {
       height: 12px;
       border-radius: 50%;
     }
+    /* Forced colors drop a calendar's or list's dot with its fill, which its markup sets, leaving
+       a gap before its name: a disc in the system's text color stands in, as a list's dot does on
+       the card. */
+    @media (forced-colors: active) {
+      .dot {
+        position: relative;
+      }
+      .dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
+    }
     .notes {
       min-height: 2.6em;
       resize: vertical;

@@ -225,6 +225,12 @@
  * changes the profiles' sheet's fingerprint in every record that adopts it,
  * `reconfigured-from-a-list` included; no card here holds a profile of two calendars, so nothing
  * drawn moved.
+ *
+ * Forced colors' dots and chip states (backlog item 874) change four fingerprints and nothing
+ * drawn: the card's, for a hidden chip's grayed name, and the profiles', for Only's dot, in every
+ * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
+ * calendar's dot, in `event-popover-open`; and the editor's, for its swatches, dots and chosen
+ * chip, in every editor record.
  */
 
 import { readFileSync } from 'node:fs';

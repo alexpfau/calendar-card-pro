@@ -595,9 +595,16 @@ export const identityStyles: CSSResult = css`
     }
   }
 
+  /* Forced colors drop the dot's fill and the pill's tint with it: the dot is drawn in the system's
+     text color, as a list's dot is. */
   @media (forced-colors: active) {
     .legend-only-pill {
       border: 1px solid ButtonText;
+    }
+
+    .legend-only-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
     }
 
     .legend-menu-only[aria-pressed='true'] {

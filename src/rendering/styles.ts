@@ -2048,6 +2048,15 @@ export const cardStyles = css`
     color: var(--secondary-text-color);
   }
 
+  /* Forced colors drop the tint that tells a shown calendar's chip from a hidden one's, and set
+     both names in the same color: a hidden one's name is grayed in the system's color for it, as
+     a person's chip is when off. */
+  @media (forced-colors: active) {
+    .legend-chip.hidden-calendar {
+      color: GrayText;
+    }
+  }
+
   /* Chips that do not all fit, while three of them do, scroll sideways in their own box
      (rendering/chip-strip.ts). The strip stands 16px from the title's block and its fade 16px from
      the arrows, the header's next step above the row's 8px, and keeps its 4px gutter at the end
