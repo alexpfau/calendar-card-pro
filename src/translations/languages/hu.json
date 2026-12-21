@@ -53,5 +53,8 @@
   "onlyEveryone": "Csak, mindenki látható",
   "onlyStatus": "Csak {name} látható.",
   "everyoneShown": "Mindenki látható.",
-  "private": "Privát"
+  "private": "Privát",
+  "starterSimpleAgenda": "Egyszerű napirend",
+  "starterTwoDays": "Két nap óránként",
+  "starterEverything": "Minden"
 }

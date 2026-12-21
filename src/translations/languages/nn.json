@@ -53,5 +53,8 @@
   "onlyEveryone": "Berre, alle blir viste",
   "onlyStatus": "Berre {name} blir vist.",
   "everyoneShown": "Alle blir viste.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Enkel agenda",
+  "starterTwoDays": "To dagar time for time",
+  "starterEverything": "Alt"
 }

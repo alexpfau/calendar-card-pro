@@ -53,5 +53,8 @@
   "onlyEveryone": "선택 보기, 모두 표시됨",
   "onlyStatus": "{name}만 표시됨.",
   "everyoneShown": "모두 표시됨.",
-  "private": "비공개"
+  "private": "비공개",
+  "starterSimpleAgenda": "간단한 일정표",
+  "starterTwoDays": "이틀을 시간별로",
+  "starterEverything": "전체"
 }

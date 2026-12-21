@@ -66,5 +66,8 @@
   "onlyEveryone": "只看，当前显示全部",
   "onlyStatus": "当前仅显示 {name}。",
   "everyoneShown": "当前显示全部。",
-  "private": "私人"
+  "private": "私人",
+  "starterSimpleAgenda": "简单日程",
+  "starterTwoDays": "按小时显示两天",
+  "starterEverything": "全部"
 }

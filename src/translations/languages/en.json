@@ -53,5 +53,8 @@
   "onlyEveryone": "Only, everyone shown",
   "onlyStatus": "Only {name} shown.",
   "everyoneShown": "Everyone shown.",
-  "private": "Private"
+  "private": "Private",
+  "starterSimpleAgenda": "Simple Agenda",
+  "starterTwoDays": "Two Days by the Hour",
+  "starterEverything": "Everything"
 }

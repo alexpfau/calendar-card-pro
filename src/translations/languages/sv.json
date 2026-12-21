@@ -53,5 +53,8 @@
   "onlyEveryone": "Bara, alla visas",
   "onlyStatus": "Bara {name} visas.",
   "everyoneShown": "Alla visas.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Enkel agenda",
+  "starterTwoDays": "Två dagar timme för timme",
+  "starterEverything": "Allt"
 }

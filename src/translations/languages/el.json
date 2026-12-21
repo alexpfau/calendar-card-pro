@@ -61,5 +61,8 @@
   "onlyEveryone": "Μόνο, εμφανίζονται όλοι",
   "onlyStatus": "Εμφανίζεται μόνο {name}.",
   "everyoneShown": "Εμφανίζονται όλοι.",
-  "private": "Ιδιωτικό"
+  "private": "Ιδιωτικό",
+  "starterSimpleAgenda": "Απλή ατζέντα",
+  "starterTwoDays": "Δύο ημέρες ανά ώρα",
+  "starterEverything": "Όλα"
 }

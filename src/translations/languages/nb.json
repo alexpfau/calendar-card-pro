@@ -53,5 +53,8 @@
   "onlyEveryone": "Bare, alle vises",
   "onlyStatus": "Bare {name} vises.",
   "everyoneShown": "Alle vises.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Enkel agenda",
+  "starterTwoDays": "To dager time for time",
+  "starterEverything": "Alt"
 }

@@ -61,5 +61,8 @@
   "onlyEveryone": "Tik, rodomi visi",
   "onlyStatus": "Rodoma tik: {name}.",
   "everyoneShown": "Rodomi visi.",
-  "private": "Privatus"
+  "private": "Privatus",
+  "starterSimpleAgenda": "Paprasta darbotvarkė",
+  "starterTwoDays": "Dvi dienos valandomis",
+  "starterEverything": "Viskas"
 }

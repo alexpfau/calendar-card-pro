@@ -61,5 +61,8 @@
   "onlyEveryone": "Только, показаны все",
   "onlyStatus": "Показано только: {name}.",
   "everyoneShown": "Показаны все.",
-  "private": "Личное"
+  "private": "Личное",
+  "starterSimpleAgenda": "Простое расписание",
+  "starterTwoDays": "Два дня по часам",
+  "starterEverything": "Всё"
 }

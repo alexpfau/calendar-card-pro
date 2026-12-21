@@ -53,5 +53,8 @@
   "onlyEveryone": "Samo, prikazani svi",
   "onlyStatus": "Prikazano samo: {name}.",
   "everyoneShown": "Prikazani svi.",
-  "private": "Privatno"
+  "private": "Privatno",
+  "starterSimpleAgenda": "Jednostavan raspored",
+  "starterTwoDays": "Dva dana po satima",
+  "starterEverything": "Sve"
 }

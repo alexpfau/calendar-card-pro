@@ -66,5 +66,8 @@
   "onlyEveryone": "فقط، يُعرض الجميع",
   "onlyStatus": "المعروض: {name} فقط.",
   "everyoneShown": "يُعرض الجميع.",
-  "private": "خاص"
+  "private": "خاص",
+  "starterSimpleAgenda": "جدول أعمال بسيط",
+  "starterTwoDays": "يومان بالساعة",
+  "starterEverything": "كل شيء"
 }

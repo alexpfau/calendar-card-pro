@@ -53,5 +53,8 @@
   "onlyEveryone": "Jen, zobrazeni všichni",
   "onlyStatus": "Zobrazeno jen: {name}.",
   "everyoneShown": "Zobrazeni všichni.",
-  "private": "Soukromé"
+  "private": "Soukromé",
+  "starterSimpleAgenda": "Jednoduchý program",
+  "starterTwoDays": "Dva dny po hodinách",
+  "starterEverything": "Vše"
 }

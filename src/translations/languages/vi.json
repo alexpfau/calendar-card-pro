@@ -53,5 +53,8 @@
   "onlyEveryone": "Chỉ, đang hiện mọi người",
   "onlyStatus": "Đang chỉ hiện {name}.",
   "everyoneShown": "Đang hiện mọi người.",
-  "private": "Riêng tư"
+  "private": "Riêng tư",
+  "starterSimpleAgenda": "Lịch trình đơn giản",
+  "starterTwoDays": "Hai ngày theo giờ",
+  "starterEverything": "Tất cả"
 }

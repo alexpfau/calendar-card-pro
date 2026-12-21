@@ -61,5 +61,8 @@
   "onlyEveryone": "Només, es mostra tothom",
   "onlyStatus": "Només es mostra {name}.",
   "everyoneShown": "Es mostra tothom.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Agenda senzilla",
+  "starterTwoDays": "Dos dies per hores",
+  "starterEverything": "Tot"
 }

@@ -61,5 +61,8 @@
   "onlyEveryone": "Alleen, iedereen wordt weergegeven",
   "onlyStatus": "Alleen {name} wordt weergegeven.",
   "everyoneShown": "Iedereen wordt weergegeven.",
-  "private": "Privé"
+  "private": "Privé",
+  "starterSimpleAgenda": "Eenvoudige agenda",
+  "starterTwoDays": "Twee dagen per uur",
+  "starterEverything": "Alles"
 }

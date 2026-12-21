@@ -61,5 +61,8 @@
   "onlyEveryone": "Soilik, denak ikusgai",
   "onlyStatus": "{name} soilik ikusgai.",
   "everyoneShown": "Denak ikusgai.",
-  "private": "Pribatua"
+  "private": "Pribatua",
+  "starterSimpleAgenda": "Agenda sinplea",
+  "starterTwoDays": "Bi egun orduz ordu",
+  "starterEverything": "Dena"
 }

@@ -53,5 +53,8 @@
   "onlyEveryone": "Doar, se afișează toate",
   "onlyStatus": "Se afișează doar {name}.",
   "everyoneShown": "Se afișează toate.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Agendă simplă",
+  "starterTwoDays": "Două zile pe ore",
+  "starterEverything": "Totul"
 }

@@ -53,5 +53,8 @@
   "onlyEveryone": "のみ表示、全員を表示中",
   "onlyStatus": "{name}のみ表示中。",
   "everyoneShown": "全員を表示中。",
-  "private": "非公開"
+  "private": "非公開",
+  "starterSimpleAgenda": "シンプルな予定表",
+  "starterTwoDays": "2日間を時間ごとに",
+  "starterEverything": "すべて"
 }

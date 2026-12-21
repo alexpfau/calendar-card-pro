@@ -53,5 +53,8 @@
   "onlyEveryone": "Лише, показано всіх",
   "onlyStatus": "Показано лише: {name}.",
   "everyoneShown": "Показано всіх.",
-  "private": "Приватне"
+  "private": "Приватне",
+  "starterSimpleAgenda": "Простий розклад",
+  "starterTwoDays": "Два дні по годинах",
+  "starterEverything": "Усе"
 }

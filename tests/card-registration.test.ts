@@ -13,13 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  CURRENT_CONFIG_VERSION,
-  PICKER_CALENDAR_KEY,
-  getEntitySuggestion,
-  getStubConfig,
-} from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, PICKER_CALENDAR_KEY, getStubConfig } from '../src/config/config';
 import '../src/calendar-card-pro';
+import { entitySuggestion } from '../src/translations/starter-names';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -51,7 +47,7 @@ describe('the window.customCards entry', () => {
   });
 
   it('offers the card for calendar entities through getEntitySuggestion', () => {
-    expect(entry?.getEntitySuggestion).toBe(getEntitySuggestion);
+    expect(entry?.getEntitySuggestion).toBe(entitySuggestion);
   });
 });
 
