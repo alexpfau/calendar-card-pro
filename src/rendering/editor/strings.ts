@@ -1910,6 +1910,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.days_to_show': 'Days To Show',
   'overlay.days_to_show.helper':
     'In List, Columns and Grid. Where fewer fit, Columns and Grid show as many as fit.',
+  // How large it is drawn: a panel over the dimmed dashboard, or the whole screen edge to edge.
+  'overlay.size': 'Size',
+  'overlay.size.helper':
+    'Whole Screen covers the dashboard edge to edge, as on a phone. Panel leaves the dashboard dimmed around it.',
+  'overlay.size.aliases': 'full screen, fullscreen, kiosk',
+  'overlay.size.option.panel.label': 'Panel',
+  'overlay.size.option.screen.label': 'Whole Screen',
   'overlay.toolbar.show': 'Show Toolbar',
   'overlay.toolbar.show.helper': 'Off leaves Close alone: no arrows, and no other layout.',
   // Only the date navigation and the calendar chips change size; the label says so, since the

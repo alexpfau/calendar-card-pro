@@ -266,6 +266,8 @@ describe('the rewrite', () => {
       'data-press',
       'data-probe',
       'data-right',
+      // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
+      'data-screen',
       'data-scroll-labels',
       'data-sheet-drag',
       'data-stacked',

@@ -795,6 +795,7 @@ tap_action:
 | `overlay`                | object | -       | Options for the card the overlay shows, over the card's own, its size aside         |
 | `overlay → view`         | string | `grid`  | The layout it opens in: `list`, `column`, `grid` or `month`; `view` for the overlay |
 | `overlay → days_to_show` | number | `7`     | The days it shows in List, Columns and Grid, whatever the card shows                |
+| `overlay → size`         | string | `panel` | `panel` over the dimmed dashboard, or `screen` for the whole screen, edge to edge   |
 
 - **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
   is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
@@ -821,7 +822,7 @@ tap_action:
   ```
 
 - **Close it** with the red Close button at the end of its toolbar, Back, Escape, or a tap
-  outside it. It keeps Close however its toolbar is set.
+  outside it where the dashboard shows around it. It keeps Close however its toolbar is set.
 - **Inside, it works as the card does.** Events open, the Day Panel, search and adding an event
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
@@ -840,11 +841,15 @@ tap_action:
   92% of the screen, up to 1600 pixels wide, and never under 720 pixels where the screen is that
   wide, so a card that showed the To-dos sidebar keeps it, and no narrower than the card it opened from
   when that showed the sidebar docked. On a phone it keeps clear of the home indicator at
-  the bottom of the screen, and a month's list scrolls under it.
+  the bottom of the screen, and a month's list scrolls under it. `size: screen` under `overlay`
+  draws it as on a phone on every screen: the whole screen, edge to edge, over Home Assistant's
+  sidebar and header, with no corners or margin. The browser's own bars stay, and Close, Back and
+  Escape close it as before.
 
 A tap on a day opens it on that day with `day_tap_action: overlay`, while the rest of the card
 keeps its own `tap_action`. With one day in Grid and the card's [lanes](/features/lanes), a day of
-a month opens large, and Close brings you back to the month:
+a month opens large, and Close brings you back to the month. `size: screen` gives the day the whole
+screen:
 
 ```yaml
 view: month
@@ -854,9 +859,12 @@ overlay:
   view: grid
   days_to_show: 1
   lanes: true
+  size: screen
 ```
 
-It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
+Month View's [Opening a Day Full Size](/features/month-view#opening-a-day-full-size) says what to
+add on a card whose start date is relative to the week, or that sets lanes for Grid alone. It runs
+from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
 on a narrow month a tap selects the day and a tap on its name over the list opens it. Inside, a tap
 on a day adds an event there, as above.
 

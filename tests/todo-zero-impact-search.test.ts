@@ -25,6 +25,8 @@
  * already found on the profile's page alone: Private moves under Name & Look and its trail with it,
  * and an unset Own Color reads "Same as Anna" as its page does, which moves each workspace's hash;
  * the counts are unchanged.
+ * Full-Size Settings then gained Size, Panel or Whole Screen (backlog item 891), adding one row per
+ * workspace and updating each workspace's count and hash; every prior row is unchanged.
  *
  * Every name is invented.
  */

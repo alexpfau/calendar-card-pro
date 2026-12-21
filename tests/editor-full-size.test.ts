@@ -622,6 +622,9 @@ describe('where a full-size value comes from', () => {
     expect(fullSizeSource(card, ['days_to_show'])).toBe('default');
     expect(fullSizeSource(card, ['view'])).toBe('default');
     expect(fullSizeSource(card, ['toolbar', 'show'])).toBe('default');
+    // How large it is drawn is the overlay's own, never the card's.
+    expect(fullSizeSource(card, ['size'])).toBe('default');
+    expect(fullSizeSource({ ...card, overlay: { size: 'screen' } }, ['size'])).toBe('set');
     // The card's title reaches the full-size card; its compact limit is left out.
     expect(fullSizeSource(card, ['title'])).toBe('card');
     expect(fullSizeSource(card, ['compact_events_to_show'])).toBe('default');
@@ -659,6 +662,15 @@ describe('where a full-size value comes from', () => {
 describe('the overlay block as stored', () => {
   it('drops what the full-size card opens with anyway, unless the YAML holds it', () => {
     expect(stripOverlayDefaults(merged({ overlay: { view: 'grid' } }))).toBeUndefined();
+    expect(stripOverlayDefaults(merged({ overlay: { size: 'panel' } }))).toBeUndefined();
+    expect(stripOverlayDefaults(merged({ overlay: { size: 'panel' } }), { size: 'panel' })).toEqual(
+      {
+        size: 'panel',
+      },
+    );
+    expect(stripOverlayDefaults(merged({ overlay: { size: 'screen' } }))).toEqual({
+      size: 'screen',
+    });
     expect(stripOverlayDefaults(merged({ overlay: { view: 'grid' } }), { view: 'grid' })).toEqual({
       view: 'grid',
     });
@@ -698,7 +710,12 @@ describe('the overlay block as stored', () => {
       navigation: true,
       size: 'normal',
     };
-    expect(overlayFormBlock(merged({}))).toEqual({ view: 'grid', days_to_show: 7, toolbar });
+    expect(overlayFormBlock(merged({}))).toEqual({
+      view: 'grid',
+      days_to_show: 7,
+      size: 'panel',
+      toolbar,
+    });
     // Each control as full size draws it: the card's own where neither says otherwise.
     expect(
       overlayFormBlock(
@@ -711,6 +728,7 @@ describe('the overlay block as stored', () => {
       view: 'month',
       title: 'Big',
       days_to_show: 7,
+      size: 'panel',
       toolbar: { ...toolbar, show: false, search: false, legend: 'off', size: 'large' },
     });
   });

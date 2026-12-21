@@ -10,7 +10,7 @@ import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
 import { todosApply } from './todos';
 import * as Config from '../../config/config';
 import * as DayLine from '../../config/day-line';
-import { OVERLAY_DEFAULTS, overlayView } from '../../config/overlay';
+import { OVERLAY_DEFAULTS, overlaySize, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
@@ -1275,7 +1275,8 @@ function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unk
 /**
  * Builds the `overlay:` block as the form should show it: the block as written, with what the
  * full-size card opens with where it says nothing (`OVERLAY_DEFAULTS`): the layout, Grid where it
- * names none or one the card does not offer (`overlayView`), seven days, and its toolbar, each
+ * names none or one the card does not offer (`overlayView`), seven days, its size, the panel where
+ * it names no other (`overlaySize`), and its toolbar, each
  * control as the full-size card draws it, the card's own where neither says otherwise.
  *
  * @param config - Merged configuration
@@ -1288,6 +1289,7 @@ export function overlayFormBlock(config: Readonly<Types.Config>): Record<string,
     ...block,
     view: overlayView(config),
     days_to_show: block.days_to_show ?? overlayDefault(['days_to_show']),
+    size: overlaySize(config),
     toolbar: { ...toolbar, ...fullSizeToolbarForm(config) },
   };
 }
@@ -1369,10 +1371,11 @@ function withoutEmptied(value: unknown, authored: unknown): unknown {
 
 /**
  * Strips the `overlay:` block down to what it does. The Full Size page's settings go where they
- * equal what the full-size card opens with anyway (Grid, seven days), and its toolbar's where the
- * full-size card's toolbar would be the same without them (`stripOverlayToolbar`), unless the
- * YAML holds them unchanged; so do the lines and blocks a reset emptied. Every other option in it
- * is kept as written, as is a value that is no block at all, which the card reads as none.
+ * equal what the full-size card opens with anyway (Grid, seven days, the panel), and its toolbar's
+ * where the full-size card's toolbar would be the same without them (`stripOverlayToolbar`),
+ * unless the YAML holds them unchanged; so do the lines and blocks a reset emptied. Every other
+ * option in it is kept as written, as is a value that is no block at all, which the card reads as
+ * none.
  *
  * @param config - Merged configuration
  * @param authored - The `overlay:` block as the YAML holds it
@@ -1386,6 +1389,9 @@ export function stripOverlayDefaults(config: Readonly<Types.Config>, authored?: 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
     if (value === undefined) continue;
     if (key === 'view' && value === 'grid' && !unchangedFromAuthored(authored, key, value)) {
+      continue;
+    }
+    if (key === 'size' && value === 'panel' && !unchangedFromAuthored(authored, key, value)) {
       continue;
     }
     result[key] = value;

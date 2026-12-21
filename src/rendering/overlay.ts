@@ -5,7 +5,8 @@
  * hands it `hass`, gives it Back to close, and stacks it with whatever opens above it: a popover,
  * the Day Panel or the search panel opened inside it close before it does. Drawn as a native modal
  * `<dialog>` in the top layer, the whole screen below `SHEET_BELOW_PX` wide or below 500 px tall,
- * and otherwise 92% of it, no wider than `MAX_WIDTH` and no narrower than the sidebar's floor. It opens and closes as a popover does,
+ * or wherever `overlay: { size: screen }` asks for it (`OverlayParams.screen`), and otherwise 92% of
+ * it, no wider than `MAX_WIDTH` and no narrower than the sidebar's floor. It opens and closes as a popover does,
  * growing out of the press that opened it and fading in, and shrinking back toward it as it fades
  * out. The popover shell gives it the contract, the guard on the page behind, Escape, the press
  * on the backdrop and focus coming back; it places nothing.
@@ -77,6 +78,11 @@ export interface OverlayParams {
    * least that width, so the layouts that need more than the sidebar's floor to dock it still do.
    */
   dockWidth?: number;
+  /**
+   * Whether it fills the whole screen edge to edge on any screen, as it does on a phone anyway:
+   * `overlay: { size: screen }` (`config/overlay.ts` › `overlaySize`). Absent for the panel.
+   */
+  screen?: boolean;
   /** The overlay's accessible name: the card's title, or its first calendar's name. */
   label: string;
   /**
@@ -116,6 +122,27 @@ export const IN_OVERLAY_ATTRIBUTE = 'in-overlay';
 
 /** The widest the overlay grows on a large screen, in CSS pixels. */
 export const MAX_WIDTH = 1600;
+
+/**
+ * The overlay edge to edge, on a phone and wherever the card asks for it (`OverlayParams.screen`):
+ * the dialog's size, and its frame's, whose padding takes the device's safe areas at the top and
+ * the sides and hands the one at the foot to the card (`IN_OVERLAY_ATTRIBUTE`).
+ */
+const EDGE_TO_EDGE = {
+  dialog: css`
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+  `,
+  frame: css`
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
+    border-radius: 0;
+    box-shadow: none;
+    --ha-card-border-radius: 0;
+    --ha-card-border-width: 0;
+  `,
+};
 
 //-----------------------------------------------------------------------------
 // ELEMENT
@@ -331,6 +358,7 @@ export class CardOverlay extends Shell.PopoverShell {
       <dialog
         class="overlay"
         data-docks=${params.todos ? '' : nothing}
+        data-screen=${params.screen ? '' : nothing}
         style=${
           params.dockWidth && params.dockWidth > 0
             ? `--overlay-dock-width: ${Math.ceil(params.dockWidth)}px`
@@ -388,7 +416,8 @@ export class CardOverlay extends Shell.PopoverShell {
 
   /*
    * The whole screen on a phone, upright or turned, where 92% of it would leave a frame of nothing
-   * worth seeing; the card's corners and border go there, and its padding takes the device's safe
+   * worth seeing, and on any screen where the card asks for it (data-screen, EDGE_TO_EDGE); the
+   * card's corners and border go there, and its padding takes the device's safe
    * areas at the top and the sides. The one at the foot, the home indicator's, goes to the card as
    * a property, which keeps clear of it itself (IN_OVERLAY_ATTRIBUTE): the larger of its own foot
    * room and the indicator's, and a narrow month's list scrolls under it. Otherwise 92% of the
@@ -444,18 +473,19 @@ export class CardOverlay extends Shell.PopoverShell {
     }
     @media (max-width: 599.98px), (max-height: 499.98px) {
       dialog {
-        width: 100vw;
-        height: 100vh;
-        height: 100dvh;
+        ${EDGE_TO_EDGE.dialog}
       }
       .frame {
-        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-        --calendar-card-safe-area-bottom: env(safe-area-inset-bottom);
-        border-radius: 0;
-        box-shadow: none;
-        --ha-card-border-radius: 0;
-        --ha-card-border-width: 0;
+        ${EDGE_TO_EDGE.frame}
       }
+    }
+    /* After the rule for an opener with lists, which it overrides: the whole screen is wider than
+       any width that rule asks for. */
+    dialog[data-screen] {
+      ${EDGE_TO_EDGE.dialog}
+    }
+    dialog[data-screen] .frame {
+      ${EDGE_TO_EDGE.frame}
     }
     /* The frame grows in from script (_position), from the press that opened it; the backdrop
        fades in with it here. */

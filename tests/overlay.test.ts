@@ -477,6 +477,11 @@ function tap(target: Element, clientX = 0): void {
   }
 }
 
+/** Lets go of the overlay the dialog manager's stand-in made, so the next one is made afresh. */
+const resetOverlay = (): void => {
+  overlay = null;
+};
+
 /** The month's cell for a day of November 2026. */
 const monthCell = (card: CardUnderTest, day: number): HTMLElement =>
   [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')].find(
@@ -514,6 +519,28 @@ describe('opening on the day pressed', () => {
     tap(line, 350);
     await settle();
     expect(lastParams().day).toEqual(new Date(2026, 10, 19));
+  });
+
+  it('opens the Month recipe’s one day on the tapped day, a week-relative start set again for it', async () => {
+    const recipe = { view: 'grid', days_to_show: 1, lanes: true, size: 'screen' };
+    const page = async (overlay: Record<string, unknown>) => {
+      document.body.replaceChildren();
+      resetOverlay();
+      const card = await mount({
+        view: 'month',
+        start_date: 'start_of_week',
+        tap_action: { action: 'none' },
+        day_tap_action: { action: 'overlay' },
+        overlay,
+      });
+      tap(monthCell(card, 26));
+      await settle();
+      expect(lastParams().day).toEqual(new Date(2026, 10, 26));
+      return (inner() as unknown as { _pageRequested: string | null })._pageRequested;
+    };
+    // The card's week-relative start pages one day a week: Thursday the 26th opens its Monday.
+    expect(await page(recipe)).toBe('2026-11-23');
+    expect(await page({ ...recipe, start_date: 'today' })).toBe('2026-11-26');
   });
 
   it('opens on the day a list’s day tap lands on', async () => {
@@ -1043,6 +1070,39 @@ describe('how the overlay opens and closes', () => {
       expect(widthAt(vw)).toBeGreaterThanOrEqual(DOCK_MIN_WIDTH);
     expect(widthAt(1000)).toBe(920);
     expect(widthAt(2400)).toBe(MAX_WIDTH);
+  });
+
+  it('fills the screen edge to edge where `size: screen` asks, as on a phone, and not otherwise', async () => {
+    const panel = await open(await mount());
+    expect(lastParams().screen).toBeUndefined();
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(false);
+    expect('size' in panel.config).toBe(false);
+
+    document.body.replaceChildren();
+    overlay = null;
+    const screen = await open(await mount({ overlay: { size: 'screen', view: 'month' } }));
+    expect(lastParams().screen).toBe(true);
+    expect(overlay!.shadowRoot!.querySelector('dialog')!.hasAttribute('data-screen')).toBe(true);
+    // The size is the overlay's; its card takes the rest of the block.
+    expect('size' in screen.config).toBe(false);
+    expect(screen.config.view).toBe('month');
+
+    // The phone's declarations, on any screen, after the rule for an opener with lists.
+    const sheet = declarations((CardOverlay.styles as CSSResult).cssText);
+    const PHONE = '@media (max-width: 599.98px), (max-height: 499.98px)';
+    const of = (at: string, selector: string) =>
+      sheet
+        .filter((d) => d.at.join() === at && d.selectors.join() === selector)
+        .map(({ property, value }) => [property, value]);
+    expect(of('', 'dialog[data-screen]')).toEqual(of(PHONE, 'dialog'));
+    expect(of('', 'dialog[data-screen] .frame')).toEqual(of(PHONE, '.frame'));
+    expect(of('', 'dialog[data-screen] .frame')).toContainEqual(['border-radius', '0']);
+    const docks = sheet.find((d) => d.selectors.join() === 'dialog[data-docks]')!;
+    const fills = sheet.find(
+      (d) => d.selectors.join() === 'dialog[data-screen]' && d.property === 'width',
+    )!;
+    expect(fills.value).toBe('100vw');
+    expect(fills.index).toBeGreaterThan(docks.index);
   });
 
   it('marks the dialog of an opener with lists, and no other', async () => {

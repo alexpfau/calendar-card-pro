@@ -52,6 +52,7 @@ export const FULL_SIZE_TOOLBAR_KEYS: ReadonlyArray<string> = [
 export const FULL_SIZE_PATHS: ReadonlyArray<ReadonlyArray<string>> = [
   ['view'],
   ['days_to_show'],
+  ['size'],
   ...FULL_SIZE_TOOLBAR_KEYS.map((key) => ['toolbar', key]),
 ];
 
@@ -285,6 +286,8 @@ export function fullSizeSource(
 ): FullSizeSource {
   const own = atPath(raw[FULL_SIZE_KEY], path);
   if (own !== undefined && own !== null && own !== '') return 'set';
+  // How large the overlay is drawn is its own, never the card's (`overlaySize`).
+  if (path.length === 1 && path[0] === 'size') return 'default';
   const held = atPath(raw, path);
   if (held === undefined || path[0] === FULL_SIZE_KEY) {
     return atPath(cardOnly(raw), path) === undefined ? 'card' : 'default';

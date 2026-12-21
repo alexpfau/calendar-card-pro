@@ -2619,6 +2619,9 @@ function readEnumOptions() {
       if (values.length > 1) out.set(field[1], values);
     }
   }
+  // An option of the `overlay:` block's own, beside the card's options it takes: its row is checked
+  // against its own type, not against a same-named option elsewhere (`toolbar → size`).
+  if (aliases.has('OverlaySize')) out.set('overlay → size', aliases.get('OverlaySize'));
   assertFound(out, 'enumerated options', TYPES_TS);
   return out;
 }
@@ -2642,6 +2645,11 @@ function checkEnumValues(enums) {
     const found = sources.flatMap(({ file, lines }) =>
       lines
         .filter((line) => new RegExp(`^\\|\\s*\`(?:[a-z0-9_]+ → )?${field}\``).test(line))
+        // A row with a type of its own (`overlay → size`) is checked against that type alone.
+        .filter((line) => {
+          const name = line.match(/^\|\s*`([^`]+)`/)?.[1];
+          return name === field || !enums.has(name);
+        })
         .map((row) => ({ file, row })),
     );
     // Check 2 already requires every option to be documented somewhere.
