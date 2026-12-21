@@ -56,5 +56,7 @@
   "private": "Privatno",
   "starterSimpleAgenda": "Jednostavan raspored",
   "starterTwoDays": "Dva dana po satima",
-  "starterEverything": "Sve"
+  "starterEverything": "Sve",
+  "starterTodos": "Zadaci",
+  "starterTodosCalendars": "Zadaci i kalendari"
 }

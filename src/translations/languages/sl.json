@@ -56,5 +56,7 @@
   "private": "Zasebno",
   "starterSimpleAgenda": "Preprost urnik",
   "starterTwoDays": "Dva dneva po urah",
-  "starterEverything": "Vse"
+  "starterEverything": "Vse",
+  "starterTodos": "Opravila",
+  "starterTodosCalendars": "Opravila in koledarji"
 }

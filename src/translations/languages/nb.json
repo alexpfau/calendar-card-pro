@@ -56,5 +56,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Enkel agenda",
   "starterTwoDays": "To dager time for time",
-  "starterEverything": "Alt"
+  "starterEverything": "Alt",
+  "starterTodos": "Gjøremål",
+  "starterTodosCalendars": "Gjøremål og kalendere"
 }

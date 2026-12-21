@@ -69,5 +69,7 @@
   "private": "Частно",
   "starterSimpleAgenda": "Прост дневен ред",
   "starterTwoDays": "Два дни по часове",
-  "starterEverything": "Всичко"
+  "starterEverything": "Всичко",
+  "starterTodos": "Задачи",
+  "starterTodosCalendars": "Задачи и календари"
 }

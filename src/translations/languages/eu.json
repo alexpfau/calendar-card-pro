@@ -64,5 +64,7 @@
   "private": "Pribatua",
   "starterSimpleAgenda": "Agenda sinplea",
   "starterTwoDays": "Bi egun orduz ordu",
-  "starterEverything": "Dena"
+  "starterEverything": "Dena",
+  "starterTodos": "Egitekoak",
+  "starterTodosCalendars": "Egitekoak eta egutegiak"
 }

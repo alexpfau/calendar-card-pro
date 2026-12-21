@@ -56,5 +56,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Enkel agenda",
   "starterTwoDays": "Två dagar timme för timme",
-  "starterEverything": "Allt"
+  "starterEverything": "Allt",
+  "starterTodos": "Att göra",
+  "starterTodosCalendars": "Att göra och kalendrar"
 }

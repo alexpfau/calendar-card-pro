@@ -56,5 +56,7 @@
   "private": "Soukromé",
   "starterSimpleAgenda": "Jednoduchý program",
   "starterTwoDays": "Dva dny po hodinách",
-  "starterEverything": "Vše"
+  "starterEverything": "Vše",
+  "starterTodos": "Úkoly",
+  "starterTodosCalendars": "Úkoly a kalendáře"
 }

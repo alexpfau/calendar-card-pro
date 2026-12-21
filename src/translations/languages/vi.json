@@ -56,5 +56,7 @@
   "private": "Riêng tư",
   "starterSimpleAgenda": "Lịch trình đơn giản",
   "starterTwoDays": "Hai ngày theo giờ",
-  "starterEverything": "Tất cả"
+  "starterEverything": "Tất cả",
+  "starterTodos": "Việc cần làm",
+  "starterTodosCalendars": "Việc cần làm và lịch"
 }

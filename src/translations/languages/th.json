@@ -69,5 +69,7 @@
   "private": "ส่วนตัว",
   "starterSimpleAgenda": "กำหนดการแบบง่าย",
   "starterTwoDays": "สองวันรายชั่วโมง",
-  "starterEverything": "ทั้งหมด"
+  "starterEverything": "ทั้งหมด",
+  "starterTodos": "สิ่งที่ต้องทำ",
+  "starterTodosCalendars": "สิ่งที่ต้องทำและปฏิทิน"
 }

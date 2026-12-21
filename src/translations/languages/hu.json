@@ -56,5 +56,7 @@
   "private": "Privát",
   "starterSimpleAgenda": "Egyszerű napirend",
   "starterTwoDays": "Két nap óránként",
-  "starterEverything": "Minden"
+  "starterEverything": "Minden",
+  "starterTodos": "Teendők",
+  "starterTodosCalendars": "Teendők és naptárak"
 }

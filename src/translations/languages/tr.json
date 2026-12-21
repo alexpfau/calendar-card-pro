@@ -56,5 +56,7 @@
   "private": "Özel",
   "starterSimpleAgenda": "Basit ajanda",
   "starterTwoDays": "Saat saat iki gün",
-  "starterEverything": "Her şey"
+  "starterEverything": "Her şey",
+  "starterTodos": "Yapılacaklar",
+  "starterTodosCalendars": "Yapılacaklar ve takvimler"
 }

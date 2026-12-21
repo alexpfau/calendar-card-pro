@@ -77,5 +77,7 @@
   "private": "Yksityinen",
   "starterSimpleAgenda": "Yksinkertainen asialista",
   "starterTwoDays": "Kaksi päivää tunneittain",
-  "starterEverything": "Kaikki"
+  "starterEverything": "Kaikki",
+  "starterTodos": "Tehtävät",
+  "starterTodosCalendars": "Tehtävät ja kalenterit"
 }
