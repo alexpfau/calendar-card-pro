@@ -48,8 +48,8 @@ one, from two columns to a wall tablet.
 <p class="showcase-hint">The same card at two sizes: switch to see how it adapts.</p>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, coffee with Jana at 16:00 and Pilates at 19:00, each with the face of whose it is" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, coffee with Jana at 16:00 and Pilates at 19:00, each with the face of whose it is" width="380">
 <figcaption><b>List</b> · what is next, in a few lines</figcaption>
 </figure>
 <figure>
@@ -89,9 +89,6 @@ one, from two columns to a wall tablet.
 <img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide_dark.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as wrapping Tom's present above the hours, and shared plans in gold with the faces of everyone in them" width="1100">
 <figcaption><b>Grid</b> · a family's week and to-dos, hour by hour</figcaption>
 </figure>
-<!-- Still needed: .github/img/showcase_profiles_wide.png and showcase_profiles_wide_dark.png, the
-Coffee Shop story's tablet under Only on one staff member, showing their share of the day and the
-to-dos handed to them. -->
 <figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="A coffee shop's tablet under Only on one staff member, showing just their share of the day and the to-dos handed to them">
 <img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png" alt="A coffee shop's tablet under Only on one staff member, showing just their share of the day and the to-dos handed to them">

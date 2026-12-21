@@ -4,7 +4,7 @@ A small tile with no title and no toolbar, for the top of a phone dashboard: wha
 
 ## 🖼️ See It
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_now_and_next.png" alt="Two phone screenshots in dark mode: the compact card showing the first four of today's events with their faces, each in its calendar's color, Leo's two-day daycare closure, how long each of the two events under way has left, and a countdown on the next, and the same card tapped open, adding tomorrow's events with tomorrow written on the first of them"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_now_and_next.png" alt="Two phone screenshots in dark mode: the compact card showing the next four events with their faces, each in its calendar's color: Leo's two-day daycare closure, Anna's parcel collection under way with five minutes left, a countdown on the playdate, and tomorrow's zoo trip with tomorrow written on it; and the same card tapped open, adding the haircut that follows"><br>
 
 Collapsed on the left, tapped open on the right.
 

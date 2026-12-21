@@ -308,7 +308,7 @@ month:
 
 ### The Day Panel
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Saturday, October 17 open in the Day Panel over it: Grandma's birthday and the grandparents' visit all day, then a bike ride, a birthday lunch and grocery shopping with their times, each with its calendar's color and faces" width="1100"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_month_day_panel.png" alt="The wide month with Monday, October 19 open in the Day Panel over it: Anna's invoice to send, the boarding pass already checked off and the oven to clean, then the office, baby gym and book club with their times, each with its calendar's color and faces" width="1100"><br>
 
 Where a day has more events than its week holds, its last line reads "+2 more", and a press
 opens the day in the Day Panel: every event that day, drawn as in [the Day List](#the-day-list) of a
