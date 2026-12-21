@@ -88,12 +88,14 @@ const SETTLED_SCRIPT =
   /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}\p{M}]*$/u;
 
 /**
- * A grapheme where the browser has no segmenter: a flag's two regional indicators, a Hangul
- * syllable spelled in its jamo, or a character with the marks after it (Thai's and Lao's am among
- * them), its variation selectors, skin tones and tag characters, and a joined emoji's next part.
+ * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character,
+ * with the signs before it that attach to the next letter (Unicode's prepend) and, after it, its
+ * marks (Thai's and Lao's am among them), variation selectors, skin tones and tag characters and a
+ * joined emoji's next part. A Hangul syllable written in jamo, or a syllable and the jamo after it,
+ * is one character.
  */
 const CLUSTER =
-  /\p{Regional_Indicator}{2}|\r\n|[\u1100-\u115F]+[\u1160-\u11A7]*[\u11A8-\u11FF]*|[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
+  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{1193F}\u{11941}\u{11A3A}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*(?:(?:[\u1100-\u115F\uA960-\uA97F]+(?:[\uAC00-\uD7A3]|[\u1160-\u11A7\uD7B0-\uD7C6])?|[\uAC00-\uD7A3]|[\u1160-\u11A7\uD7B0-\uD7C6]|[\u11A8-\u11FF\uD7CB-\uD7FB])[\u1160-\u11A7\uD7B0-\uD7C6]*[\u11A8-\u11FF\uD7CB-\uD7FB]*|[\s\S])(?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
 
 type GraphemeSegmenter = {
   segment(text: string): Iterable<{ segment: string }>;
@@ -113,10 +115,10 @@ const MARK_FIRST = /^\p{M}/u;
  * A grapheme ending in the sign that joins its consonant to the next: a virama Unicode 15.1 joins
  * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the stacking signs
  * Unicode 16 added (Myanmar, Khmer, Tai Tham, Balinese, Sundanese, Javanese, Kharoshthi, Chakma,
- * Dives Akuru, Kawi), or Sinhala's virama before a joiner.
+ * Dives Akuru, Kawi), with any joiner or mark after it, or Sinhala's virama before a joiner.
  */
 const JOINS_NEXT =
-  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?|[\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{1193E}\u{11F42}]|\u0DCA\u200D)$/u;
+  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{1193E}\u{11F42}][\p{M}\u200D]*|\u0DCA\u200D)$/u;
 
 /** A grapheme that starts with a letter. */
 const LETTER_FIRST = /^\p{L}/u;
