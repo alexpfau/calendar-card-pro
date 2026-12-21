@@ -37,6 +37,7 @@ import {
   slugId,
 } from '../../config/profiles';
 import type * as Types from '../../config/types';
+import { graphemes } from '../../todos/avatar';
 
 /** The key a working entry or list names its profile by. Never written to the YAML. */
 export const OWNER = '_ownerId';
@@ -1023,7 +1024,7 @@ export function avatarKindOf(avatar: unknown): AvatarKind {
 export function avatarFor(kind: AvatarKind, value: string | undefined): string | undefined {
   if (kind === 'none') return 'none';
   if (kind === 'automatic' || value === undefined || value === '') return undefined;
-  if (kind === 'letters') return [...value].slice(0, 2).join('');
+  if (kind === 'letters') return graphemes(value).slice(0, 2).join('');
   return value;
 }
 

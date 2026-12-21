@@ -166,6 +166,10 @@ describe('the operations', () => {
       ),
     ).toEqual(['automatic', 'none', 'person', 'picture', 'icon', 'emoji', 'letters']);
     expect(Profiles.avatarFor('letters', 'Anna')).toBe('An');
+    // Two letters as a reader counts them: an accent, a vowel sign or a conjunct stays with its
+    // letter (backlog item 894).
+    expect(Profiles.avatarFor('letters', 'Ze\u0301ro')).toBe('Ze\u0301');
+    expect(Profiles.avatarFor('letters', 'श्रीक्षमा')).toBe('श्रीक्ष');
     expect(Profiles.avatarFor('automatic', 'x')).toBeUndefined();
     expect(Profiles.avatarFor('icon', '')).toBeUndefined();
   });

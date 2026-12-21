@@ -74,8 +74,26 @@ const WORD_BREAK = /[\s·&\-/_]+/u;
 /** A letter, in any script. */
 const LETTER = /\p{L}/u;
 
-/** Scripts whose two letters fit a circle at the narrow pair's size. */
-const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}]*$/u;
+/**
+ * Scripts whose two letters fit a circle at the narrow pair's size, with the marks that accent
+ * them, so a decomposed "É" reads as the composed one does.
+ */
+const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}\p{M}]*$/u;
+
+/**
+ * Scripts whose letters the built shares were judged on (backlog item 890), which keep their
+ * share as it is; the letters of any other script are measured to fit the circle.
+ */
+const SETTLED_SCRIPT =
+  /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}]*$/u;
+
+/**
+ * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character
+ * with the marks, variation selectors, skin tones and tag characters after it, a joined emoji's
+ * next part, and the consonant after a virama that joins a conjunct (Unicode 15.1's rule).
+ */
+const CLUSTER =
+  /\p{Regional_Indicator}{2}|\r\n|[\s\S](?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?\p{L}|[\p{M}\u200C\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u200D[\s\S])*/gu;
 
 type GraphemeSegmenter = {
   segment(text: string): Iterable<{ segment: string }>;
@@ -88,14 +106,38 @@ const Segmenter = (
 ).Segmenter;
 const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
+/** A grapheme that starts with a mark, which Unicode leaves apart from the letter it follows. */
+const MARK_FIRST = /^\p{M}/u;
+
 /**
- * A text's graphemes, as a reader counts characters: an accented letter or a joined emoji is one.
+ * A text's graphemes, as a reader counts characters: an accented letter, a conjunct, a joined
+ * emoji, a flag or a skin tone is one. A mark Unicode leaves on its own, as Myanmar's tall aa after
+ * its letter, stays with the letter before it, so "ဏော" is one, as the browser draws it.
  *
  * @param text - The text
  * @returns Its graphemes, in order
  */
 export function graphemes(text: string): string[] {
-  return GRAPHEMES ? Array.from(GRAPHEMES.segment(text), (each) => each.segment) : Array.from(text);
+  const split = GRAPHEMES
+    ? Array.from(GRAPHEMES.segment(text), (each) => each.segment)
+    : (text.match(CLUSTER) ?? []);
+  const joined: string[] = [];
+  for (const each of split) {
+    if (joined.length > 0 && MARK_FIRST.test(each)) joined[joined.length - 1] += each;
+    else joined.push(each);
+  }
+  return joined;
+}
+
+/**
+ * A letter upper case, kept to one grapheme, so "ß" stays one letter rather than becoming "SS".
+ *
+ * @param letter - One grapheme
+ * @param locale - The card's language
+ * @returns It, upper case
+ */
+export function upperLetter(letter: string, locale?: string): string {
+  return graphemes(upper(letter, locale))[0] ?? letter;
 }
 
 /**
@@ -122,14 +164,12 @@ function upper(text: string, locale?: string): string {
  * @returns One or two letters; '' for a name with no letter at all
  */
 export function initialsOf(name: string, locale?: string): string {
-  // Each letter is upper-cased on its own and kept to one character, so "ß" stays one letter
-  // rather than becoming "SS".
   return name
     .split(WORD_BREAK)
     .map((word) => graphemes(word).find((each) => LETTER.test(each)))
     .filter((first): first is string => first !== undefined)
     .slice(0, 2)
-    .map((letter) => graphemes(upper(letter, locale))[0] ?? letter)
+    .map((letter) => upperLetter(letter, locale))
     .join('');
 }
 
@@ -141,6 +181,59 @@ export function initialsOf(name: string, locale?: string): string {
  */
 export function lettersAreWide(letters: string): boolean {
   return !NARROW_SCRIPT.test(letters);
+}
+
+/** How far each measured text's ink reaches from its center, per unit of font size. */
+const REACH = new Map<string, number>();
+
+/**
+ * How far letters' ink reaches from the point an avatar centers them on, in units of their font
+ * size: the corner of their ink's box, measured once in a bold sans-serif, which is the font a
+ * script the card's own font has no letters for falls back to. Undefined where nothing can
+ * measure it.
+ *
+ * @param letters - The letters
+ * @returns The reach, or undefined
+ */
+function inkReach(letters: string): number | undefined {
+  const known = REACH.get(letters);
+  if (known !== undefined) return known;
+  let context: CanvasRenderingContext2D | null = null;
+  try {
+    context =
+      typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  } catch {
+    context = null;
+  }
+  if (!context) return undefined;
+  context.font = '700 100px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const box = context.measureText(letters);
+  const across = Math.max(box.actualBoundingBoxLeft, box.actualBoundingBoxRight);
+  const down = Math.max(box.actualBoundingBoxAscent, box.actualBoundingBoxDescent);
+  const reach = Math.hypot(across, down) / 100;
+  if (!Number.isFinite(reach) || reach <= 0) return undefined;
+  REACH.set(letters, reach);
+  return reach;
+}
+
+/**
+ * The size letters take in a circle, in hundredths of its diameter: the share asked for, or less
+ * where the letters' ink would reach past the circle at it. Only a script the shares were not
+ * judged on is measured (Devanagari, Tamil, Thai, Arabic, …), so Latin, Greek, Cyrillic, Han,
+ * Hangul and kana keep their share as it is.
+ *
+ * @param letters - The letters
+ * @param share - Their size, in hundredths of the diameter
+ * @returns The size that keeps them inside the circle, to a tenth
+ */
+export function lettersShare(letters: string, share: number): number {
+  if (SETTLED_SCRIPT.test(letters)) return share;
+  const reach = inkReach(letters);
+  // The circle's radius is half its diameter, 50 hundredths.
+  if (reach === undefined || reach * share <= 50) return share;
+  return Math.floor(500 / reach) / 10;
 }
 
 /**
@@ -187,7 +280,7 @@ export function renderAvatar(
     html,
     'ccp-avatar-letters',
     letters,
-    count > 1 ? (lettersAreWide(letters) ? 38 : 44) : 56,
+    lettersShare(letters, count > 1 ? (lettersAreWide(letters) ? 38 : 44) : 56),
   );
   if (shape.kind === 'picture') hold(shape.src, data.person);
   const inner =

@@ -31,7 +31,14 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
-import { type AvatarData, graphemes, initialsOf, lettersAreWide, renderAvatar } from './avatar';
+import {
+  type AvatarData,
+  graphemes,
+  initialsOf,
+  lettersAreWide,
+  lettersShare,
+  renderAvatar,
+} from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import { isListOwner } from './list-avatar';
@@ -165,7 +172,7 @@ function faceOf(session: Session, token: string): Face {
  * @returns One character, in upper case
  */
 function initialOf(name: string): string {
-  const [first = '?'] = Array.from(name.trim());
+  const [first = '?'] = graphemes(name.trim());
   return first.toLocaleUpperCase();
 }
 
@@ -187,8 +194,14 @@ function faceLetters(
     ? '?'
     : initialsOf(face.name, session.host.language()) || initialOf(face.name);
   const pair = graphemes(letters).length > 1;
+  const wide = pair && lettersAreWide(letters);
+  // The stylesheet's share of the face (todos/styles.ts › .todo-face > span), less where the
+  // letters' ink would reach past the circle at it.
+  const share = (48 * (pair ? (wide ? 38 : 44) : 56)) / 56;
+  const fits = lettersShare(letters, share);
   return html`<span
-    class=${pair ? (lettersAreWide(letters) ? 'todo-face-pair todo-face-wide' : 'todo-face-pair') : nothing}
+    class=${pair ? (wide ? 'todo-face-pair todo-face-wide' : 'todo-face-pair') : nothing}
+    style=${fits < share ? `font-size: calc(var(--todo-face) * ${fits / 100})` : nothing}
     >${letters}</span
   >`;
 }

@@ -6,7 +6,14 @@
  */
 
 import type * as Types from '../config/types';
-import { type AvatarData, type AvatarShape, NO_LETTERS_ICON, initialsOf } from '../todos/avatar';
+import {
+  type AvatarData,
+  type AvatarShape,
+  NO_LETTERS_ICON,
+  graphemes,
+  initialsOf,
+  upperLetter,
+} from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
 import * as Helpers from '../utils/helpers';
 import * as PersonPictures from '../utils/person-pictures';
@@ -25,22 +32,22 @@ export interface AvatarProfile {
   readonly iconSource?: string;
 }
 
-/** At most this many letters are drawn as written rather than as a name's initials. */
-const WRITTEN_LETTERS = /^\p{L}{1,2}$/u;
+/** One letter as a reader counts it: a letter with the marks that accent or join it. */
+const WRITTEN_LETTER = /^\p{L}[\p{L}\p{M}\u200C\u200D]*$/u;
 
 /**
- * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ * One or two letters written as the avatar, upper case, counted as a reader counts them, so an
+ * accent, a vowel sign or a conjunct stays with its letter: `zé` draws "ZÉ" however the é is
+ * encoded. Anything else is a name, which draws its initials.
  *
- * @param text - The text
+ * @param written - `avatar` as written
  * @param locale - The card's language
- * @returns The text, upper case
+ * @returns The letters, or undefined for a name
  */
-function upper(text: string, locale?: string): string {
-  try {
-    return text.toLocaleUpperCase(locale);
-  } catch {
-    return text.toLocaleUpperCase();
-  }
+function writtenLetters(written: string, locale?: string): string | undefined {
+  const letters = graphemes(written);
+  if (letters.length > 2 || !letters.every((each) => WRITTEN_LETTER.test(each))) return undefined;
+  return letters.map((each) => upperLetter(each, locale)).join('');
 }
 
 /**
@@ -151,8 +158,6 @@ function avatarShape(
     };
   }
   if (Helpers.isGlyphLabel(written)) return { kind: 'emoji', text: written };
-  if (WRITTEN_LETTERS.test(written)) {
-    return { kind: 'initials', letters: upper(written, locale) };
-  }
-  return lettersShape(written, locale);
+  const letters = writtenLetters(written, locale);
+  return letters === undefined ? lettersShape(written, locale) : { kind: 'initials', letters };
 }
