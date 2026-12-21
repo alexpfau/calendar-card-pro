@@ -9,6 +9,7 @@
 
 import { addDays, getLocalDateKey, startOfDay } from './dates';
 import * as Logger from './logger';
+import * as Zone from './zone';
 
 const MAX_OPERATORS = 8;
 
@@ -72,12 +73,12 @@ export function startDateShortcut(value: string): 'tomorrow' | 'start_of_week' |
 }
 
 function forwardToWeekday(date: Date, weekday: number): Date {
-  const delta = (weekday - date.getDay() + 7) % 7;
+  const delta = (weekday - Zone.day(date) + 7) % 7;
   return addDays(date, delta);
 }
 
 function backwardToWeekday(date: Date, weekday: number): Date {
-  const delta = (date.getDay() - weekday + 7) % 7;
+  const delta = (Zone.day(date) - weekday + 7) % 7;
   return addDays(date, -delta);
 }
 
@@ -174,12 +175,12 @@ export function resolveUrlStartDate(
   // Reading the fields back tells a real day from one `Date` moved: a day its month lacks rolls
   // into the next, a year below 100 reads as 19xx, and a day a zone skipped whole, as Pacific/Apia
   // skipped December 30, 2011, lands on the next.
-  const date = new Date(year, month - 1, day, 12);
+  const date = Zone.at(year, month - 1, day, 12);
   if (
     !match ||
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
+    Zone.year(date) !== year ||
+    Zone.month(date) !== month - 1 ||
+    Zone.date(date) !== day
   ) {
     return { startDate: value, invalid: raw };
   }
@@ -309,7 +310,7 @@ export function getTimeWindow(
 ): { start: Date; end: Date } {
   let start: Date;
 
-  const today = (): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = (): Date => Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 
   const rawStartDate = startDate === undefined || startDate === null ? '' : String(startDate);
 
@@ -334,7 +335,7 @@ export function getTimeWindow(
         Logger.warn(`Invalid start_date "${trimmed}": ${parsed.message}. Falling back to today.`);
         start = today();
       } else if (trimmed.includes('T')) {
-        start = new Date(trimmed);
+        start = Zone.parse(trimmed);
 
         if (isNaN(start.getTime())) {
           Logger.warn(`Invalid ISO date: ${trimmed}, falling back to today`);
@@ -344,16 +345,16 @@ export function getTimeWindow(
         const [year, month, day] = trimmed.split('-').map(Number);
 
         if (year && month && day && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-          start = new Date(year, month - 1, day);
+          start = Zone.at(year, month - 1, day);
 
           // `new Date(y, m - 1, d)` cannot fail on numbers this guard already bounded —
           // it rolls a day past the end of its month forward instead, so `2025-02-30`
           // becomes March 2 and an `isNaN` check here never fires. Reading the parts back
           // is the only way to tell a real date from one JavaScript quietly moved.
           if (
-            start.getFullYear() !== year ||
-            start.getMonth() !== month - 1 ||
-            start.getDate() !== day
+            Zone.year(start) !== year ||
+            Zone.month(start) !== month - 1 ||
+            Zone.date(start) !== day
           ) {
             Logger.warn(`Impossible date: ${trimmed}, falling back to today`);
             start = today();
@@ -371,7 +372,7 @@ export function getTimeWindow(
     start = today();
   }
 
-  start.setHours(0, 0, 0, 0);
+  Zone.setHours(start, 0, 0, 0, 0);
 
   const days = parseInt(daysToShow.toString()) || 3;
   return { start, end: addDays(start, days) };
@@ -394,7 +395,7 @@ export function startDateFollowsToday(
   startDate: string | undefined,
   now: Date = new Date(),
 ): boolean {
-  const weekLater = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 12);
+  const weekLater = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 7, 12);
   return (
     getTimeWindow(1, startDate, 1, now).start.getTime() !==
     getTimeWindow(1, startDate, 1, weekLater).start.getTime()

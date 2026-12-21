@@ -10,6 +10,7 @@ import * as ColorMix from './color-mix';
 import * as EntityIcons from './entity-icons';
 import * as PersonPictures from './person-pictures';
 import { isWeekRelative } from './start-date';
+import * as Zone from './zone';
 import { labelPartsOf } from '../todos/label-parts';
 import { intlLocales } from '../translations/intl-locales';
 
@@ -526,7 +527,7 @@ export function hashString(str: string): string {
  * 13:00 is the only hour that renders unambiguously: a 12-hour locale must emit
  * a day period to distinguish it from 01:00, while a 24-hour locale never does.
  */
-const HOUR_CYCLE_PROBE = new Date(2000, 0, 1, 13, 0, 0);
+const HOUR_CYCLE_PROBE = Zone.at(2000, 0, 1, 13, 0, 0);
 
 /**
  * Resolve whether a locale uses a 24-hour clock, using the platform's CLDR data
@@ -542,9 +543,10 @@ const HOUR_CYCLE_PROBE = new Date(2000, 0, 1, 13, 0, 0);
  */
 function resolveIs24Hour(locale: string): boolean | undefined {
   try {
-    const parts = new Intl.DateTimeFormat(intlLocales(locale), { hour: 'numeric' }).formatToParts(
-      HOUR_CYCLE_PROBE,
-    );
+    const parts = new Intl.DateTimeFormat(
+      intlLocales(locale),
+      Zone.intl({ hour: 'numeric' }),
+    ).formatToParts(HOUR_CYCLE_PROBE);
 
     return !parts.some((part) => part.type === 'dayPeriod');
   } catch {

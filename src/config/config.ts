@@ -2107,6 +2107,7 @@ function findPickerCalendars(states: unknown, timeZone?: string): string[] {
   // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
   const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/;
   const now = pickerWallTime(timeZone);
+  // eslint-disable-next-line zone/local-time -- zone: a UTC instant, written with its Z
   const windowEnd = new Date(`${now.slice(0, 10)}T00:00:00Z`);
   windowEnd.setUTCDate(windowEnd.getUTCDate() + PICKER_DAYS);
   const exclusiveEnd = `${windowEnd.toISOString().slice(0, 10)} 00:00:00`;
@@ -2135,6 +2136,7 @@ function findPickerCalendars(states: unknown, timeZone?: string): string[] {
 function pickerWallTime(timeZone?: string): string {
   const now = new Date();
   const format = (zone?: string): string =>
+    // eslint-disable-next-line zone/local-time -- zone: Home Assistant's own zone, as its states are written
     now.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: zone });
   try {
     return format(timeZone);

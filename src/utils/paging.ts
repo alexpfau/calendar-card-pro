@@ -15,6 +15,7 @@
 
 import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
 import { isWeekRelative, parseStartDateExpression } from './start-date';
+import * as Zone from './zone';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 
 //-----------------------------------------------------------------------------
@@ -201,7 +202,7 @@ function weekPlace(
   let first = addDays(day, -into);
   if (into >= window.days) {
     const weekday = ((firstDayOfWeek % 7) + 7) % 7;
-    const weekStart = addDays(day, -((day.getDay() - weekday + 7) % 7));
+    const weekStart = addDays(day, -((Zone.day(day) - weekday + 7) % 7));
     if (getCalendarDayDiff(addDays(first, window.days - 1), weekStart) > 0) {
       first = addDays(first, 7);
     }
@@ -351,17 +352,17 @@ export function majorityMonth(range: PageRange): Date {
   const counts = new Map<number, number>();
   for (let i = 0; i < days; i++) {
     const day = addDays(range.start, i);
-    const month = day.getFullYear() * 12 + day.getMonth();
+    const month = Zone.year(day) * 12 + Zone.month(day);
     counts.set(month, (counts.get(month) ?? 0) + 1);
   }
   const most = Math.max(...counts.values());
   const middle = addDays(range.start, Math.floor(days / 2));
-  const middleMonth = middle.getFullYear() * 12 + middle.getMonth();
+  const middleMonth = Zone.year(middle) * 12 + Zone.month(middle);
   const month =
     counts.get(middleMonth) === most
       ? middleMonth
       : [...counts].find(([, count]) => count === most)![0];
-  return new Date(Math.floor(month / 12), month % 12, 1);
+  return Zone.at(Math.floor(month / 12), month % 12, 1);
 }
 
 //-----------------------------------------------------------------------------
@@ -407,9 +408,9 @@ function dateFormat(
  * @returns That year
  */
 function nearestNewYear(now: Date): number {
-  const year = now.getFullYear();
-  const sinceThis = now.getTime() - new Date(year, 0, 1).getTime();
-  const untilNext = new Date(year + 1, 0, 1).getTime() - now.getTime();
+  const year = Zone.year(now);
+  const sinceThis = now.getTime() - Zone.at(year, 0, 1).getTime();
+  const untilNext = Zone.at(year + 1, 0, 1).getTime() - now.getTime();
   return sinceThis <= untilNext ? year : year + 1;
 }
 
@@ -437,21 +438,21 @@ function nearestNewYear(now: Date): number {
 export function rangeLabel(range: PageRange, language: string, now: Date): string {
   const start = startOfDay(range.start);
   const end = addDays(start, Math.max(1, range.days) - 1);
-  const year = now.getFullYear();
+  const year = Zone.year(now);
 
   if (range.days <= 1) {
-    return dateFormat(language, start.getFullYear() !== year, true).format(utcCalendarDay(start));
+    return dateFormat(language, Zone.year(start) !== year, true).format(utcCalendarDay(start));
   }
 
-  if (start.getFullYear() === end.getFullYear()) {
-    const format = dateFormat(language, start.getFullYear() !== year, false) as RangeFormat;
+  if (Zone.year(start) === Zone.year(end)) {
+    const format = dateFormat(language, Zone.year(start) !== year, false) as RangeFormat;
     const separator = rangeSeparator(dateFormat(language, false, false) as RangeFormat);
     return typeof format.formatRange === 'function'
       ? format.formatRange(utcCalendarDay(start), utcCalendarDay(end))
       : `${format.format(utcCalendarDay(start))}${separator}${format.format(utcCalendarDay(end))}`;
   }
 
-  const withYear = end.getFullYear() !== nearestNewYear(now);
+  const withYear = Zone.year(end) !== nearestNewYear(now);
   const startFormat = dateFormat(language, false, false) as RangeFormat;
   const endFormat = dateFormat(language, withYear, false);
   return `${startFormat.format(utcCalendarDay(start))}${rangeSeparator(startFormat)}${endFormat.format(utcCalendarDay(end))}`;
@@ -750,7 +751,7 @@ export function monthHeadings(
   let headings = monthHeadingSets.get(key);
   if (!headings) {
     headings = Array.from({ length: 12 }, (_, month) =>
-      monthHeadingParts(new Date(2000, month, 1), language, form),
+      monthHeadingParts(Zone.at(2000, month, 1), language, form),
     );
     monthHeadingSets.set(key, headings);
   }
@@ -825,7 +826,7 @@ export function homeButtonName(
  */
 export function monthHomeButtonName(home: PageRange, language: string, now: Date): string {
   const month = majorityMonth(home);
-  return month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth()
+  return Zone.year(month) === Zone.year(now) && Zone.month(month) === Zone.month(now)
     ? todayWord(language)
     : monthHeading(month, language);
 }
