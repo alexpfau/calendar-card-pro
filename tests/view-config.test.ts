@@ -22,6 +22,7 @@ import {
   VIEW_SWITCH_HYSTERESIS_PX,
   columnFitCrams,
   computeColumnThresholdPxFor,
+  findMisplacedOptions,
   isZeroLength,
   multidaySplitPolicy,
   resolveColumnFit,
@@ -1026,9 +1027,11 @@ describe('column view config surface', () => {
     expect([...FETCH_TIME_KEYS].sort()).toEqual([
       'entities',
       'first_day_of_week',
+      'profiles',
       'refresh_interval',
       'refresh_on_navigate',
       'start_date',
+      'todo_lists',
       'weather',
       'weather_entity',
     ]);
@@ -1036,6 +1039,18 @@ describe('column view config surface', () => {
     for (const key of FETCH_TIME_KEYS) {
       expect(COLUMN_OVERRIDE_KEYS, key).not.toContain(key);
     }
+  });
+
+  it('sends profiles and lists written in a view block to the top level', () => {
+    // Before v7.2's profiles joined the set, `list.profiles` read as an option the card does not
+    // know, with no Move button, though it is the card's calendars written one level too deep.
+    const profiles = [{ calendars: ['calendar.anna'] }];
+    expect(
+      findMisplacedOptions({ list: { profiles }, month: { todo_lists: ['todo.chores'] } }),
+    ).toEqual([
+      { kind: 'fetch-time', key: 'profiles', from: 'list', to: [null] },
+      { kind: 'fetch-time', key: 'todo_lists', from: 'month', to: [null] },
+    ]);
   });
 
   // Pinned by value so a key leaving the table, or joining it unannounced, fails here: a loop

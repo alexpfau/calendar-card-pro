@@ -892,8 +892,14 @@ export function entityScopeFor(key: string): ReadonlySet<Types.EffectiveView> | 
 // every layout draws from: each decides the forecast subscription, which is shared by every
 // view. A view block's own `weather:` is per view (`RESOLVED_BLOCK_KEYS`), and the forecasts it
 // needs are subscribed for every view the card can show at once (`weatherForecastTypes`).
+//
+// `profiles` holds the card's calendars and lists since v7.2, as `entities` and `todo_lists` did
+// before it, so each decides what is loaded for every view; written inside a view block, it is
+// reported as an option to move to the top level rather than as one the card does not know.
 export const FETCH_TIME_KEYS: ReadonlySet<string> = new Set([
   'entities',
+  'profiles',
+  'todo_lists',
   'start_date',
   'first_day_of_week',
   'weather',

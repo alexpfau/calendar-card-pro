@@ -73,16 +73,13 @@ describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, st
   const documented = documentedCard(story.page);
 
   it('is the card its page documents, without its calendars or to-dos', () => {
-    const { type, config_version, entities, profiles } = documented;
+    const { type, config_version, profiles } = documented;
 
     expect(type).toBe('custom:calendar-card-pro');
-    // Usage's Your First Card, Simple Agenda's, is the README's quick start, which states none
-    // and lists its calendars flat; every story writes them under profiles.
-    if (story.id === 'simple_agenda') expect(Array.isArray(entities)).toBe(true);
-    else {
-      expect(config_version).toBe(CURRENT_CONFIG_VERSION);
-      expect(Array.isArray(profiles)).toBe(true);
-    }
+    // Every story writes its calendars under profiles, Usage's Your First Card (Simple Agenda's,
+    // and the README's quick start) included.
+    expect(config_version).toBe(CURRENT_CONFIG_VERSION);
+    expect(Array.isArray(profiles)).toBe(true);
     expect(story.shell()).toEqual(documentedShell(documented));
   });
 

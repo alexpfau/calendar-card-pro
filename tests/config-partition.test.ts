@@ -113,17 +113,11 @@ const CARD_LEVEL_REASONS = {
   metadata: ['config_version'],
 
   /**
-   * The to-do lists a card shows, beside its calendars: the card's, whichever layout draws it,
-   * as `entities` is. To-dos have no per-view options at launch.
+   * The v7.2 people and shared spaces a card is still read from: the card's, as `profiles` is, so
+   * a calendar keeps one owner and one look whichever layout draws it. `profiles` and `todo_lists`
+   * themselves decide what is loaded, so they are fetch-time keys.
    */
-  todos: ['todo_lists'],
-
-  /**
-   * The profiles every calendar and list belongs to, and the v7.2 people and shared spaces a card
-   * is still read from: the card's, as `entities` is, so a calendar keeps one owner and one look
-   * whichever layout draws it.
-   */
-  people: ['identities', 'profiles'],
+  people: ['identities'],
 
   /**
    * What touching the card does. Stored whole rather than option by option; reconciled

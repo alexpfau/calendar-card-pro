@@ -129,7 +129,7 @@ a solid color, and text set to a calendar's color, an all-day pill's label and t
 event under way are in the main text color, and so are the card's focus rings. The search's
 selected result is drawn in the solid accent there, and a filled all-day pill is the calendar's
 color itself. A
-calendar's chip or row in the filter is gray, ringed in its color. The toolbar's buttons stay
+profile's chip or row in the filter is gray, ringed in its color. The toolbar's buttons stay
 gray under the pointer, when pressed and after a refresh, an event or a day you press washes
 gray, a to-do's circle lights up gray, and the wash of an all-day pill, the progress bar's track
 and the loading spinner are gray.

@@ -101,8 +101,9 @@ profiles:
 | `todo_lists → label_type`       | string         | derived from `label` | Forces how `label` is read: `none`, `text`, `icon`, `image` or `tag`                                                               |
 | `todo_lists → label_icon_color` | string         | -                    | The color of an icon label                                                                                                         |
 
-- The avatar is the profile's: its person's picture, else its initials, or the picture, icon, emoji
-  or letters its `avatar` writes; see [Name, Color & Avatar](/features/people#name-color-avatar).
+- The avatar, [where the card draws one](/features/people#avatars-before-a-title), is the profile's: its person's picture, else its initials, or the
+  picture, icon, emoji or letters its `avatar` writes; see
+  [Name, Color & Avatar](/features/people#name-color-avatar).
   `show_avatar: false` leaves it out for this list alone, and hides an assignee's face only where
   that profile alone is assigned.
 - `label` takes what a calendar's does: text, a tag, an emoji, an icon such as `mdi:broom`, a
@@ -1425,9 +1426,11 @@ keep no dates or notes. The card offers only what the list takes, so nothing is 
 the list would throw away.
 
 ```yaml
-todo_lists:
-  - todo.chores # Local To-do: dates, times and notes
-  - todo.shopping_list # titles alone
+profiles:
+  - todo_lists:
+      - todo.chores # Local To-do: dates, times and notes
+  - todo_lists:
+      - todo.shopping_list # titles alone
 ```
 
 | The list takes                | What the card offers                                                                                   |

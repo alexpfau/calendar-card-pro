@@ -12,8 +12,9 @@ A card with no `view` is a list, so the smallest card is one:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 ```
 
 `view: list` says the same thing, and is what the [view switcher](/features/header-toolbar#switching-between-layouts)
@@ -24,32 +25,34 @@ writes when someone picks List. The options only List reads go in its own `list:
 - [`date_vertical_alignment`](/features/layout-appearance#spacing-alignment),
   [`today_indicator_position`](/features/layout-appearance#today-indicator) and the
   [month's name on its rule](/features/layout-appearance#naming-the-month-on-its-rule);
-- [`lanes_fallback`](#a-column-per-calendar), what a list drawing lanes does once they no
+- [`lanes_fallback`](#a-column-per-profile), what a list drawing lanes does once they no
   longer fit.
 
 Every other option is shared with the other layouts; see [Choose a Layout](/features/layouts).
 On a card with [to-do lists](/features/todos#on-calendar-days), a day's dated to-dos sit among its
 events, every one of them.
 
-## 🏊 A Column per Calendar
+## 🏊 A Column per Profile
 
-`lanes: true` gives each calendar a column beside the dates, under a header with its picture and
-name, so each day reads across and each person down:
+`lanes: true` gives each [profile](/features/people#one-lane-per-profile) a column beside the
+dates, under a header with its avatar and name, so each day reads across and each person down:
 
 ```yaml
 view: list
 lanes: true
-entities:
-  - entity: calendar.anna
-    label: person.anna
-  - entity: calendar.ben
-    label: person.ben
+profiles:
+  - person: person.anna
+    calendars:
+      - calendar.anna
+  - person: person.ben
+    calendars:
+      - calendar.ben
 ```
 
 On a card too narrow for every column at `min_lane_width`, 112px by default, the columns scroll
 sideways under the dates; `list: { lanes_fallback: list }` draws the plain list there instead.
-See [Calendar Lanes](/features/lanes) for grouping calendars into one person's column, and for
-turning lanes on in some layouts only.
+See [Calendar Lanes](/features/lanes) for sharing a column between profiles, and for turning
+lanes on in some layouts only.
 
 ## 📊 Compact Mode & Event Limits
 
@@ -106,16 +109,18 @@ for column view, or the matching
 Neither has a default: unset, there is no cap.
 
 ```yaml
-entities:
-  - entity: calendar.family # No cap of its own
-  - entity: calendar.work
-    compact_events_to_show: 2 # At most 2 work events, from the top of the list
+profiles:
+  - calendars:
+      - entity: calendar.family # No cap of its own
+  - calendars:
+      - entity: calendar.work
+        compact_events_to_show: 2 # At most 2 work events, from the top of the list
 ```
 
 - **Each calendar's cap comes first.** A calendar keeps its events from the top of the list, up
   to its own limit: its earliest by default, its most recent with
-  [`latest_first`](#event-order). The cap belongs to the entry in `entities`, so a calendar listed
-  twice has one per block. A calendar with no cap of its own keeps all of its events at this step.
+  [`latest_first`](#event-order). The cap belongs to the calendar's entry under its profile, so a
+  calendar listed twice has one per entry. A calendar with no cap of its own keeps all of its events at this step.
 - **The card's cap comes second.** It counts the events left from every calendar together, in
   date and time order with each day's all-day events first, so a calendar without a cap of
   its own still counts toward it.
@@ -176,8 +181,9 @@ On a card with [to-do lists](/features/todos#on-calendar-days), the compact limi
 to-dos as they count its events, so a folded card stays as short with to-dos as without.
 
 ```yaml
-todo_lists:
-  - todo.chores
+profiles:
+  - todo_lists:
+      - todo.chores
 list:
   compact_events_to_show: 6 # six rows in all, events and to-dos together
 ```
@@ -248,14 +254,16 @@ type: vertical-stack
 cards:
   - type: custom:calendar-card-pro
     title: Now
-    entities:
-      - calendar.anna
+    profiles:
+      - calendars:
+          - calendar.anna
     list:
       compact_events_to_show: 1
   - type: custom:calendar-card-pro
     title: Later
-    entities:
-      - calendar.anna
+    profiles:
+      - calendars:
+          - calendar.anna
     list:
       skip_first_events: 1
 ```
@@ -302,8 +310,9 @@ detections, where the newest entry is the one that matters.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.visitors
+profiles:
+  - calendars:
+      - calendar.visitors
 start_date: today-29
 days_to_show: 30
 show_past_events: true
