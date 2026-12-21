@@ -455,7 +455,8 @@ regression: in the repeated hour, constructing the first day's end as local 23:5
 first occurrence, before an event that started in the second.
 `tests/grid-move-midnight-change.dst.test.ts` is a grid drop late on the day the clocks go back:
 there a two-hour event dropped at 22:30 ends in the second 23:30, before the next midnight, which
-a drop measured against a 24-hour day clamps to 22:00 (backlog item 903). The other projects do
+a drop measured against a 24-hour day clamps to 22:00 (backlog item 903). It runs each case in
+the browser's own zone and again on a card reading Santiago from a UTC browser. The other projects do
 not repeat that hour and cannot expose either defect.
 
 **Every general `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**

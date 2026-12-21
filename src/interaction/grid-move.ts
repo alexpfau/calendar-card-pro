@@ -86,17 +86,11 @@ export function movedTimes(
   const start = times.start;
   const length = times.end.getTime() - start.getTime();
   const startMin = Zone.hours(start) * 60 + Zone.minutes(start);
-  const lengthMin = Math.ceil(length / 60_000);
   const lowest = Math.ceil(-startMin / step);
-  // It starts on the day, and it ends there too, at the next midnight at the latest: a move
-  // never makes a single-day event run into a day the grid may not even show.
-  const highest = Math.max(
-    lowest,
-    Math.min(
-      Math.floor((24 * 60 - 1 - startMin) / step),
-      Math.floor((24 * 60 - startMin - lengthMin) / step),
-    ),
-  );
+  // It starts on the day. Where it ends is judged below, by the day's real length: a day the
+  // clocks go back holds 25 hours, so an event can start later than on a 24-hour day and still
+  // end by the next midnight (backlog item 903).
+  const highest = Math.max(lowest, Math.floor((24 * 60 - 1 - startMin) / step));
   const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
   const days = getCalendarDayDiff(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
   const day = addDays(start, days);
@@ -112,7 +106,9 @@ export function movedTimes(
     const again = new Date(wall.getTime() + shift);
     return shift !== 0 && sameWallClock(again, wall) ? again : wall;
   };
-  // On a clock-change day, the nominal last fitting quarter can still end after midnight.
+  // It ends there too, at the next midnight at the latest: a move never makes a single-day event
+  // run into a day the grid may not even show. The latest quarter that fits is found by stepping
+  // back from the one asked for, since a day's length in time is not its length on the clock.
   for (let count = steps; count >= lowest; count--) {
     const newStart = place(count);
     const end = newStart.getTime() + length;
