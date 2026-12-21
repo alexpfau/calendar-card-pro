@@ -409,14 +409,14 @@ for.
 `vitest.config.mjs` defines a `projects` array, so `npm test` runs the same files under
 more than one timezone:
 
-| Project        | `TZ`               | Files                                                 |
-| -------------- | ------------------ | ----------------------------------------------------- |
-| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts`   |
-| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
-| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
-| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
-| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
-| `dst-santiago` | `America/Santiago` | `list-repeated-evening.dst.test.ts`, `*.zone.test.ts` |
+| Project        | `TZ`               | Files                                                      |
+| -------------- | ------------------ | ---------------------------------------------------------- |
+| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts`        |
+| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`, `*.zone.test.ts`                 |
+| `dst-santiago` | `America/Santiago` | two `.dst` files of its own, named below, `*.zone.test.ts` |
 
 The UTC pin on `unit` is deliberate and must stay — without it a date renders one way
 locally and another in CI. But UTC is also the **only zone with no DST transitions**, so any
@@ -449,10 +449,14 @@ one as one, and an event running past the spring change lost its last day.
 `tests/all-day-multiday-split.dst.test.ts` pins them, and planting either fix's revert fails
 only `dst-azores`. When you add a zone, say which failure mode it is the only one able to see.
 
-**Santiago repeats 23:xx rather than an hour earlier in the day.** It runs only the List
-split regression: in the repeated hour, constructing the first day's end as local 23:59
-selects its first occurrence, before an event that started in the second. The other projects
-do not repeat that hour and cannot expose that defect.
+**Santiago repeats 23:xx rather than an hour earlier in the day.** Of the `.dst` files it runs
+only two, which the general projects exclude. `tests/list-repeated-evening.dst.test.ts` is the List split
+regression: in the repeated hour, constructing the first day's end as local 23:59 selects its
+first occurrence, before an event that started in the second.
+`tests/grid-move-midnight-change.dst.test.ts` is a grid drop late on the day the clocks go back:
+there a two-hour event dropped at 22:30 ends in the second 23:30, before the next midnight, which
+a drop measured against a 24-hour day clamps to 22:00 (backlog item 903). The other projects do
+not repeat that hour and cannot expose either defect.
 
 **Every general `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
 Its summer offset is zero, so a fixture meant to read differently from UTC belongs in January,
