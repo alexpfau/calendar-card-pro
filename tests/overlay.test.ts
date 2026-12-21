@@ -460,6 +460,122 @@ describe('opening the overlay', () => {
   });
 });
 
+/** A pointer's press and release where it started, as a mouse's tap. */
+function tap(target: Element, clientX = 0): void {
+  for (const type of ['pointerdown', 'pointerup']) {
+    const ev = new Event(type, { bubbles: true, composed: true });
+    target.dispatchEvent(
+      Object.assign(ev, {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX,
+        clientY: 0,
+      }),
+    );
+  }
+}
+
+/** The month's cell for a day of November 2026. */
+const monthCell = (card: CardUnderTest, day: number): HTMLElement =>
+  [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')].find(
+    (cell) =>
+      (cell as unknown as { calendarCardMonthCell?: number }).calendarCardMonthCell ===
+      new Date(2026, 10, day).getTime(),
+  )!;
+
+describe('opening on the day pressed', () => {
+  it('opens on the day a tap lands on, a month’s day included, where the card’s tap opens it', async () => {
+    const card = await mount({ view: 'month' });
+    tap(monthCell(card, 24));
+    await settle();
+
+    expect(lastParams().day).toEqual(new Date(2026, 10, 24));
+    expect((inner() as unknown as { _pageRequested: string | null })._pageRequested).toBe(
+      '2026-11-24',
+    );
+  });
+
+  it('opens on the day under the pointer from an event’s line a wide month lays across its week', async () => {
+    const card = await mount({ view: 'month', event_tap_action: { action: 'none' } });
+    // Each day of the month a hundred pixels wide, Monday first: Thursday the 19th from 300.
+    for (const cell of card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')) {
+      const day = (cell as unknown as { calendarCardMonthCell: number }).calendarCardMonthCell;
+      const column = (new Date(day).getDay() + 6) % 7;
+      vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(column * 100, 0, 100, 100),
+      );
+    }
+    const line = [...card.shadowRoot!.querySelectorAll<HTMLElement>('*')].find(
+      (node) => node.children.length === 0 && node.textContent?.includes('Football'),
+    )!;
+    expect(line.closest('.month-day')).toBe(null);
+    tap(line, 350);
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 19));
+  });
+
+  it('opens on the day a list’s day tap lands on', async () => {
+    const card = await mount({ show_empty_days: true });
+    tap(card.shadowRoot!.querySelectorAll('.day-table')[2]);
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 20));
+  });
+
+  it('opens from `day_tap_action: overlay` on the day tapped, and adds an event there inside', async () => {
+    const card = await mount({
+      view: 'month',
+      tap_action: { action: 'none' },
+      day_tap_action: { action: 'overlay' },
+    });
+    tap(monthCell(card, 27));
+    await settle();
+
+    expect(lastParams().day).toEqual(new Date(2026, 10, 27));
+    expect(inner()!.config.view).toBe('grid');
+    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
+  });
+
+  it('names each day’s button as the toolbar’s Open Full Size, and opens on it from the keyboard', async () => {
+    const card = await mount({
+      show_empty_days: true,
+      tap_action: { action: 'none' },
+      day_tap_action: { action: 'overlay' },
+    });
+    const buttons = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
+    expect(buttons.length).toBeGreaterThan(1);
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(
+      buttons.map(() => 'Open full size'),
+    );
+    buttons[1].focus();
+    buttons[1].dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 19));
+  });
+
+  it('opens nothing from a day while the card is being edited, and draws no day buttons', async () => {
+    const card = await mount({
+      show_empty_days: true,
+      tap_action: { action: 'none' },
+      day_tap_action: { action: 'overlay' },
+    });
+    card.preview = true;
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('.day-add-button')).toBe(null);
+    tap(card.shadowRoot!.querySelectorAll('.day-table')[1]);
+    await settle();
+    expect(dialogs).toEqual([]);
+  });
+});
+
 describe('the toolbar’s Open Full Size button', () => {
   it('is off until the toolbar asks for it', async () => {
     const card = await mount();

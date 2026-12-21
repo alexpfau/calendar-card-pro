@@ -106,7 +106,7 @@ const DAY_COUNT_OPTIONS: ReadonlyArray<string> = ['days_to_show'];
  * The card's actions for a press on an event or a day, each with whether a value runs something
  * there. The overlay's card takes the card's own only where it does; one that leaves the press to
  * the card's `tap_action` or `hold_action` (`eventActionKind`, `dayActionKind`: `none`, a bare
- * action, or one the card runs itself) is left out, so the overlay's card takes its default, as a
+ * action, or one the card runs itself), or a day's that opens the overlay, is left out, so the overlay's card takes its default, as a
  * card that never set one does: a tap on an event opens it, a tap on a day adds an event there
  * (`OVERLAY_ASSUMES`), and a hold on an event runs nothing. A card whose every tap opens the
  * overlay sets such a value for the small card, and inside the overlay that tap becomes `none`
@@ -116,7 +116,10 @@ const DAY_COUNT_OPTIONS: ReadonlyArray<string> = ['days_to_show'];
 const PRESS_ACTIONS: Readonly<Record<string, (action: Types.ActionConfig | null) => boolean>> = {
   event_tap_action: (action) => eventActionKind(action) !== 'none',
   event_hold_action: (action) => eventActionKind(action) !== 'none',
-  day_tap_action: (action) => dayActionKind(action) !== 'none',
+  day_tap_action: (action) => {
+    const kind = dayActionKind(action);
+    return kind === 'add' || kind === 'forward';
+  },
 };
 
 /**
@@ -174,13 +177,14 @@ function opensOverlay(action: unknown): boolean {
 
 /**
  * Takes the overlay action out of a configuration, so the overlay's card never opens another:
- * a tap or a hold that would becomes `none`, and a toolbar button that would is left out, the
- * built-in one (`toolbar.overlay`) with the configuration's own. Close takes its place.
+ * a tap, a hold or a tap on a day that would becomes `none`, and a toolbar button that would is
+ * left out, the built-in one (`toolbar.overlay`) with the configuration's own. Close takes its
+ * place.
  *
  * @param config - A merged overlay configuration; changed in place
  */
 function withoutOverlayAction(config: Record<string, unknown>): void {
-  for (const key of ['tap_action', 'hold_action']) {
+  for (const key of ['tap_action', 'hold_action', 'day_tap_action']) {
     if (opensOverlay(config[key])) config[key] = { action: 'none' };
   }
   const toolbar = config.toolbar;
