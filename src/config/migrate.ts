@@ -712,6 +712,21 @@ function migrateWith(
     }
   }
   config.config_version = PROFILES_CONFIG_VERSION;
+  // An older card's Full Size calendars never read `show_avatar` either: left in `overlay.entities`,
+  // it would wake up there (`overlayProfiles`), so it goes, as from the card's own entries.
+  if (isBlock(config.overlay) && Array.isArray(config.overlay.entities)) {
+    config.overlay.entities = (config.overlay.entities as unknown[]).map((item) => {
+      if (!isBlock(item) || item.show_avatar === undefined) return item;
+      const rest: Block = { ...item };
+      delete rest.show_avatar;
+      dropped.push({
+        source: text(item.entity) ?? '',
+        key: 'show_avatar',
+        why: 'a key the profile shape would read',
+      });
+      return rest;
+    });
+  }
   config.profiles = [...kept, ...out];
   const automatic = colors ? giveColors(raw, entries, lists, [...kept, ...out], cardAccent) : [];
   const before = lists.map((list) => list.entity);
@@ -1099,7 +1114,8 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
       loose.push(item);
       continue;
     }
-    const child: Block = { entity, show_avatar: false };
+    // As an older card's entry did, it draws no avatar, unless it says so itself.
+    const child: Block = { entity, show_avatar: bool(block.show_avatar) ?? false };
     for (const [key, value] of Object.entries(block)) {
       if ([...ENTRY_PROFILE_KEYS, ...ENTRY_STRUCTURE, 'show_avatar'].includes(key)) continue;
       if (key === 'accent_color') child.color = clone(value);
@@ -1116,6 +1132,22 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
   const extra = loose.length
     ? (migrateWith({ entities: loose }, ids, false).config.profiles as Block[])
     : [];
+  // Read as an older card's entries, they lose a `show_avatar` they write (`NEW_KEYS`); written
+  // on a card of profiles, it is the author's, so it is put back on the calendar it was written on.
+  for (const item of loose) {
+    const shown = isBlock(item) ? bool(item.show_avatar) : undefined;
+    const entity = isBlock(item) ? text(item.entity) : undefined;
+    if (shown === undefined || entity === undefined) continue;
+    for (const profile of extra) {
+      const calendars = Array.isArray(profile.calendars) ? (profile.calendars as unknown[]) : [];
+      profile.calendars = calendars.map((child) => {
+        const block = typeof child === 'string' ? { entity: child } : child;
+        return isBlock(block) && text(block.entity) === entity
+          ? { ...block, show_avatar: shown }
+          : child;
+      });
+    }
+  }
   return [...tree, ...extra];
 }
 
