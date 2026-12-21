@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
 import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { measureInk } from './helpers/ink-canvas';
 import type { PopoverRequest } from './popover-spy';
 import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
@@ -236,6 +237,33 @@ describe('a list drawing lanes', () => {
     const han = $$(wide, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
     expect(text(han)).toBe('山花');
     expect(han.classList.contains('lane-initial-wide')).toBe(true);
+  });
+
+  it('keeps a lane’s letters whole and inside its circle (backlog item 894)', async () => {
+    // A name with no letter keeps its first character whole: a toned emoji, a flag.
+    expect(laneInitials('👍🏽')).toBe('👍🏽');
+    expect(laneInitials('🇩🇪')).toBe('🇩🇪');
+    // Where nothing can measure them, a wide pair keeps the stylesheet's size.
+    const { card: plain } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'கௌதம் மொழி' }],
+    });
+    const unmeasured = $$(plain, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(unmeasured)).toBe('கௌமொ');
+    expect(unmeasured.hasAttribute('style')).toBe(false);
+    // Each letter's ink 70 either side of its center at 100px: two reach 1.456 font sizes from
+    // it, past the stylesheet's 38/44em in a 2.25em circle, 38.4 hundredths of it.
+    measureInk();
+    const { card } = await mount({
+      entities: [ENTITIES[0], ENTITIES[1], { entity: BEN, name: 'ಝೂಮ ಮೊ' }],
+    });
+    const initial = $$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
+    expect(text(initial)).toBe('ಝೂಮೊ');
+    expect(initial.classList.contains('lane-initial-wide')).toBe(true);
+    // 45 / 1.456 = 30.9 hundredths of the circle, 0.695em, in a circle kept 2.25 of the
+    // header's ems across.
+    expect(initial.getAttribute('style')).toBe(
+      'font-size: 0.695em; width: 3.236em; height: 3.236em',
+    );
   });
 
   it('lays a day’s notice across the empty lanes, which a press reaches through it', async () => {

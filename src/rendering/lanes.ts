@@ -16,7 +16,13 @@ import * as Leaves from './leaves';
 import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type AvatarData, graphemes, initialsOf, lettersAreWide } from '../todos/avatar';
+import {
+  type AvatarData,
+  graphemes,
+  initialsOf,
+  lettersAreWide,
+  lettersShare,
+} from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
 import { laneIsOnly, laneOwners } from '../todos/lane-owners';
 import { calendarName } from '../utils/calendar-names';
@@ -369,7 +375,7 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
 export function laneInitials(name: string, locale?: string): string {
   const letters = initialsOf(name, locale);
   if (letters !== '') return letters;
-  const [first = ''] = Array.from(name.trim());
+  const [first = ''] = graphemes(name.trim());
   return first.toLocaleUpperCase();
 }
 
@@ -381,11 +387,19 @@ export function laneInitials(name: string, locale?: string): string {
  * @returns The circle
  */
 function laneInitial(letters: string): TemplateResult {
+  const wide = graphemes(letters).length > 1 && lettersAreWide(letters);
+  // The stylesheet draws the letters at 1em, or 38/44em for a wide pair, in a circle 2.25 of the
+  // header's ems across (styles.ts › .lane-initial). Letters whose ink would come too near its
+  // edge (todos/avatar.ts › lettersShare) take a smaller size, and the circle keeps its own,
+  // which is set in the letters' ems.
+  const share = (100 * (wide ? 38 / 44 : 1)) / 2.25;
+  const fits = lettersShare(letters, share);
+  const em = (fits * 2.25) / 100;
+  const across = `${(2.25 / em).toFixed(3)}em`;
   return html`<span
-    class=${
-      graphemes(letters).length > 1 && lettersAreWide(letters)
-        ? 'lane-initial lane-initial-wide'
-        : 'lane-initial'
+    class=${wide ? 'lane-initial lane-initial-wide' : 'lane-initial'}
+    style=${
+      fits < share ? `font-size: ${em.toFixed(3)}em; width: ${across}; height: ${across}` : nothing
     }
     >${letters}</span
   >`;

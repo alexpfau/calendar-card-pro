@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { choiceAt } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { measureInk } from './helpers/ink-canvas';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -367,6 +368,30 @@ describe('a list under one person', () => {
     expect(ruleOf(todoStyles(css).cssText, '.todo-face > span.todo-face-pair')['font-size']).toBe(
       'calc(var(--todo-face) * 0.48 * 44 / 56)',
     );
+  });
+
+  it('draws a face’s letters smaller where they would reach past its circle (backlog item 894)', async () => {
+    // Each letter's ink 90 either side of its center at 100px: two reach 1.844 font sizes from
+    // it, past the stylesheet's wide pair, 48 × 38 / 56 = 32.6 hundredths of the face, and take
+    // 45 / 1.844 = 24.4.
+    const ink = measureInk(90);
+    try {
+      const config = {
+        ...PROFILES,
+        profiles: PROFILES.profiles.map((profile) =>
+          profile.id === 'maya' ? { ...profile, name: 'ഝൌ മൊ', avatar: 'none' } : profile,
+        ),
+      };
+      const { card } = await onDestination('today', config);
+      const initial = row(card, CHORES, 'y1')?.querySelector(
+        '.todo-faces-end .todo-face-initial > span',
+      );
+      expect(text(initial)).toBe('ഝൌമൊ');
+      expect(initial?.classList.contains('todo-face-wide')).toBe(true);
+      expect(initial?.getAttribute('style')).toBe('font-size: calc(var(--todo-face) * 0.244)');
+    } finally {
+      ink.restore();
+    }
   });
 
   it('holds a view row’s (i) for a pointer come to rest on its faces, not one moving on from its body (DESIGN A35)', async () => {

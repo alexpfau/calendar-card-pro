@@ -7,6 +7,7 @@
 import { html, render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { measureInk } from './helpers/ink-canvas';
 import * as Config from '../src/config/config';
 import { flattenProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
@@ -19,7 +20,14 @@ import {
 import { type EventContentParts, givesWay, renderLabel } from '../src/rendering/leaves';
 import { heldPictures, holdPicture, renderPicture, settlePictures } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
-import { type AvatarData, initialsOf, lettersAreWide, renderAvatar } from '../src/todos/avatar';
+import {
+  type AvatarData,
+  graphemes,
+  initialsOf,
+  lettersAreWide,
+  lettersShare,
+  renderAvatar,
+} from '../src/todos/avatar';
 import { normalizeTodoLists } from '../src/todos/config';
 import * as EventUtils from '../src/utils/events';
 import { labelParts, labelPartsOf, readLabel } from '../src/utils/helpers';
@@ -52,6 +60,81 @@ describe('initials', () => {
     expect(lettersAreWide('AW')).toBe(false);
     expect(lettersAreWide('ЖЩ')).toBe(true);
     expect(lettersAreWide('王芳')).toBe(true);
+    // An accent written as a mark of its own reads as the composed letter does (backlog item 894).
+    expect(lettersAreWide('ZE\u0301')).toBe(false);
+  });
+
+  it('count a letter with its marks, a conjunct, a flag and a joined emoji as one (backlog item 894)', () => {
+    expect(graphemes('👍🏽🇩🇪👨‍👩‍👧')).toEqual(['👍🏽', '🇩🇪', '👨‍👩‍👧']);
+    expect(graphemes('Ze\u0301')).toEqual(['Z', 'e\u0301']);
+    expect(graphemes('श्रीक्ष')).toEqual(['श्री', 'क्ष']);
+    // Myanmar's tall aa, which Unicode leaves apart from its letter, stays with it.
+    expect(graphemes('ဏောမြ')).toEqual(['ဏော', 'မြ']);
+    // Khmer's subscript consonant, which Unicode leaves apart, joins its conjunct.
+    expect(graphemes('ក្រុម')).toEqual(['ក្រុ', 'ម']);
+    // Sinhala's conjunct, a virama and a joiner before its consonant, which Unicode leaves apart.
+    expect(graphemes('ශ්‍රී')).toEqual(['ශ්‍රී']);
+    expect(initialsOf('ဏော မြ')).toBe('ဏောမြ');
+  });
+
+  it('take a Thai or Lao word’s first consonant, not a vowel written before it (backlog item 894)', () => {
+    expect(initialsOf('เพชร ใจดี')).toBe('พจ');
+    expect(initialsOf('แก้ว โสภา')).toBe('ก้ส');
+    expect(initialsOf('ແກ້ວ ໄຊ')).toBe('ກ້ຊ');
+    // A word of a leading vowel alone keeps it.
+    expect(initialsOf('ไ')).toBe('ไ');
+  });
+
+  it('keep Georgian as written, never in its capitals (backlog item 894)', () => {
+    expect(initialsOf('ლაშა გიორგაძე')).toBe('ლგ');
+    expect(resolveAvatar({ name: 'X', avatar: 'ლშ' })?.shape).toEqual({
+      kind: 'initials',
+      letters: 'ლშ',
+    });
+    // Other scripts still take their capitals.
+    expect(initialsOf('anna ben')).toBe('AB');
+  });
+
+  it('count them alike where the browser has no segmenter', async () => {
+    const corpus = [
+      'Ze\u0301ro',
+      'A\u030A\u0301B',
+      '👍🏽 👋🏿',
+      '🇩🇪🇫🇷',
+      '👨‍👩‍👧‍👦',
+      '🏳️‍🌈',
+      '1️⃣',
+      '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+      'श्रीक्षमा',
+      'কৌশিক',
+      'கௌதம் மொழி',
+      'ฒึ๋ฬื้',
+      'ဏောမြ',
+      'صالح ضياء',
+      'ഝൌമൊ',
+      'ក្រុម',
+      'คำแก้ว ທຳ',
+      'ꦱ꧀ꦮꦫ ꦏ꧀ꦠ ᬓ᭄ᬓ ᮊ᮫ᮊ 𑄇𑄳𑄇',
+      'ꦏ꧀\u200Dꦠ ក្\u200Dរ क्\u093Cष',
+      '가\u11A8 \u1161\u11A8 \u11A8\u11A8 \uA960\u1161 각\u11A8 각\u1161 \u11A8\u1161 \u1100\u11A8 \u1100\u1161\u11A8가',
+      'ൎക \u0600\u0661',
+      'ﾀﾞｲｽｹ ｶﾞｸ',
+      'ශ්‍රී ලංකා',
+      '\u1100\u1161\u1102\u1161',
+      'A\u200DB',
+    ];
+    const withSegmenter = corpus.map((text) => graphemes(text));
+    // A browser without Intl.Segmenter.
+    const intl = Intl as unknown as { Segmenter?: unknown };
+    const segmenter = intl.Segmenter;
+    vi.resetModules();
+    try {
+      delete intl.Segmenter;
+      const fallback = await import('../src/todos/avatar');
+      expect(corpus.map((text) => fallback.graphemes(text))).toEqual(withSegmenter);
+    } finally {
+      intl.Segmenter = segmenter;
+    }
   });
 });
 
@@ -105,6 +188,18 @@ describe('resolveAvatar', () => {
     expect(shape('🗑️')).toEqual({ kind: 'emoji', text: '🗑️' });
     expect(shape('bz')).toEqual({ kind: 'initials', letters: 'BZ' });
     expect(shape('Work Bench')).toEqual({ kind: 'initials', letters: 'WB' });
+  });
+
+  it('reads written letters as a reader counts them, never cutting one (backlog item 894)', () => {
+    // An accent written as a mark of its own, a vowel sign and a conjunct stay with their letter.
+    expect(shape('ze\u0301')).toEqual({ kind: 'initials', letters: 'ZE\u0301' });
+    expect(shape('किर')).toEqual({ kind: 'initials', letters: 'किर' });
+    expect(shape('श्रीक्ष')).toEqual({ kind: 'initials', letters: 'श्रीक्ष' });
+    expect(shape('ဏောမြ')).toEqual({ kind: 'initials', letters: 'ဏောမြ' });
+    // A letter whose upper case is two stays as written, so "ßa" never reads as "sa".
+    expect(shape('ßa')).toEqual({ kind: 'initials', letters: 'ßA' });
+    // Three letters are a name, which draws its initials.
+    expect(shape('zoë')).toEqual({ kind: 'initials', letters: 'Z' });
   });
 
   it('keeps the color, and leaves it out for the neutral disc', () => {
@@ -238,6 +333,37 @@ describe('renderAvatar', () => {
     const wide = draw({ shape: { kind: 'initials', letters: '王芳' }, name: '王芳' }, '12px');
     expect(wide.className).toContain('ccp-avatar-pair ccp-avatar-wide');
     expect(wide.querySelector('text')?.getAttribute('font-size')).toBe('38');
+  });
+
+  it('draws letters a measured script would carry past the circle smaller, and no other (backlog item 894)', () => {
+    // Each letter's ink 70 either side of its center at 100px: two reach 1.456 font sizes from
+    // it, past a 38% share.
+    const { measured, fonts, restore } = measureInk();
+    document.body.style.fontFamily = 'Roboto, Noto';
+    try {
+      const share = (letters: string) =>
+        draw({ shape: { kind: 'initials', letters }, name: letters }, '12px')
+          .querySelector('text')
+          ?.getAttribute('font-size');
+      // At 38 hundredths of the diameter two letters reach 55 of the radius's 50, so they take
+      // 45 / 1.456 = 30.9, keeping the ink to nine tenths of the radius; one letter at 56 reaches
+      // 45.1 and takes 45 / 0.806 = 55.8.
+      expect(share('कौमौ')).toBe('30.9');
+      expect(share('क')).toBe('55.8');
+      expect(lettersShare('கௌமொ', 38)).toBe(30.9);
+      // The scripts the shares were judged on keep them, and are never measured.
+      expect(share('AW')).toBe('44');
+      expect(share('ЖЩ')).toBe('38');
+      expect(share('王芳')).toBe('38');
+      expect(measured.some((text) => /[A-ZЖЩ王]/u.test(text))).toBe(false);
+      // In bold, in the page's font, the browser's sans-serif after it.
+      expect(new Set(fonts)).toEqual(new Set(['700 100px Roboto, Noto, sans-serif']));
+    } finally {
+      restore();
+      document.body.style.fontFamily = '';
+    }
+    // Where nothing can measure, the share stays as it is.
+    expect(lettersShare('ಝೂಮ', 38)).toBe(38);
   });
 
   it('draws a picture over its letters, which show once it fails', () => {
