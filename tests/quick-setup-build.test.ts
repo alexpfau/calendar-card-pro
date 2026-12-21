@@ -111,7 +111,7 @@ describe('buildQuickSetupConfig', () => {
     };
     const upgraded = migrate(V71).config;
 
-    it('is fresh as written and as the upgrade writes it', () => {
+    it('is fresh as written and as the editor opens it, through the upgrade', () => {
       // The upgrade moves each color to the profile and keeps each calendar's look.
       expect(upgraded.profiles).toEqual([
         {
@@ -125,11 +125,46 @@ describe('buildQuickSetupConfig', () => {
           calendars: [{ entity: 'calendar.family', show_avatar: false }],
         },
       ]);
-      for (const written of [V71, upgraded]) {
+      for (const written of [V71, opened(V71)]) {
         expect(isFreshCard(written)).toBe(true);
         expect(startedWith(written)).toEqual(['calendar.ben', 'calendar.family']);
-        expect(isFreshCard(opened(written))).toBe(true);
-        expect(startedWith(opened(written))).toEqual(['calendar.ben', 'calendar.family']);
+      }
+    });
+
+    it('is not fresh once the upgrade is saved back, as a current starter told to hide initials is not', () => {
+      // Saved back, the upgrade reads exactly as a current starter whose calendars were each told
+      // to hide their initials, which someone did on purpose.
+      const now = pickerStarter(['calendar.ben', 'calendar.family']);
+      const hiding = {
+        ...now,
+        profiles: (now.profiles as Array<Record<string, unknown>>).map((profile) => ({
+          ...profile,
+          calendars: (profile.calendars as string[]).map((entity) => ({
+            entity,
+            show_avatar: false,
+          })),
+        })),
+      };
+      const one = pickerStarter(['calendar.ben']);
+      const hidingOne = {
+        ...one,
+        profiles: [
+          { color: '#1e88e5', calendars: [{ entity: 'calendar.ben', show_avatar: false }] },
+        ],
+      };
+      for (const written of [
+        upgraded,
+        hiding,
+        hidingOne,
+        migrate({
+          ...V71,
+          entities: [(V71.entities as unknown[])[0]],
+          _ccp_picker_calendar: ['calendar.ben'],
+        }).config,
+      ]) {
+        expect(isFreshCard(written)).toBe(false);
+        expect(startedWith(written)).toEqual([]);
+        expect(startedWith(opened(written))).toEqual([]);
       }
     });
 
@@ -162,29 +197,14 @@ describe('buildQuickSetupConfig', () => {
       ],
     ])('is not fresh with %s', (_name, edit) => {
       const edited = edit(V71);
-      for (const written of [edited, migrate(edited).config]) {
+      for (const written of [edited, opened(edited)]) {
         expect(isFreshCard(written)).toBe(false);
         expect(startedWith(written)).toEqual([]);
       }
     });
 
-    it('is not fresh where the current starter has one calendar hiding its initials', () => {
-      const now = pickerStarter(['calendar.ben', 'calendar.family']);
-      const profiles = Profiles.toNested(opened(now)).profiles as Array<Record<string, unknown>>;
-      const [first, ...rest] = profiles;
-      const edited = {
-        ...now,
-        profiles: [
-          { ...first, calendars: [{ entity: 'calendar.ben', show_avatar: false }] },
-          ...rest,
-        ],
-      };
-      expect(isFreshCard(edited)).toBe(false);
-    });
-
     it('builds a story with the story’s colors and every profile’s initials', () => {
-      for (const written of [V71, upgraded]) {
-        const opening = opened(written);
+      for (const opening of [opened(V71)]) {
         const calendars = ['calendar.anna', 'calendar.ben', 'calendar.family'];
         const hub = initialAnswers(opening, 'family_hub', {});
         expect(hub.calendars).toEqual([]);

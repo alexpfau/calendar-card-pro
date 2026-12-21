@@ -713,7 +713,7 @@ describe('Quick Setup banner', () => {
     expect(focused?.closest('ha-form.filter-form')).toBeTruthy();
   });
 
-  it('shows on a card the v7.1 picker started, as written and as upgraded (backlog item 899)', async () => {
+  it('shows on a card the v7.1 picker started, saved untouched (backlog item 899)', async () => {
     const v71 = {
       type: 'custom:calendar-card-pro',
       config_version: 6,
@@ -731,13 +731,16 @@ describe('Quick Setup banner', () => {
       day_font_size: '24px',
       _ccp_picker_calendar: ['calendar.anna', 'calendar.ben'],
     };
-    for (const written of [v71, migrate(v71).config]) {
+    const banner = async (written: Record<string, unknown>) => {
       const editor = await mountEditor(written);
-      expect(editor.shadowRoot!.querySelector('.quick-setup-dismiss')).not.toBeNull();
+      const shown = editor.shadowRoot!.querySelector('.quick-setup-dismiss') !== null;
       editor.remove();
-    }
-    const edited = await mountEditor({ ...v71, event_gap: '4px' });
-    expect(edited.shadowRoot!.querySelector('.quick-setup-dismiss')).toBeNull();
+      return shown;
+    };
+    expect(await banner(v71)).toBe(true);
+    expect(await banner({ ...v71, event_gap: '4px' })).toBe(false);
+    // Saved back upgraded, it reads as a current starter told to hide its initials.
+    expect(await banner(migrate(v71).config)).toBe(false);
   });
 
   it('shows on a card fresh from the card picker', () => {
