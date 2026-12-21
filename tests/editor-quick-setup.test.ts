@@ -259,18 +259,16 @@ describe('Quick Setup', () => {
       'family_hub',
       'small_card_big_picture',
       'now_and_next',
-      'today_and_tomorrow',
       'birthdays_and_holidays',
       'house_log',
     ]);
-    // Each link is named for its example, so a list of links reads as seven different ones.
+    // Each link is named for its example, so a list of links reads as six different ones.
     const links = [...root(editor).querySelectorAll<HTMLAnchorElement>('.story-link')];
     expect(links.map((link) => link.textContent!.trim())).toEqual([
       'Read about Simple Agenda',
       'Read about Family Hub',
       'Read about Small Card, Big Picture',
       'Read about Now & Next',
-      'Read about Today & Tomorrow',
       'Read about Birthdays & Holidays',
       'Read about House Log',
     ]);
@@ -371,7 +369,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
-    await click(editor, '[data-story="today_and_tomorrow"]');
+    await click(editor, '[data-story="now_and_next"]');
     await click(editor, '[data-quick-setup-cancel]');
 
     expect(step(editor)).toBeUndefined();
@@ -561,21 +559,24 @@ describe('Quick Setup', () => {
       ),
     );
     await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="today_and_tomorrow"]');
+    await click(editor, '[data-story="simple_agenda"]');
     for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
 
-    // The toolbar's Open Full Size; full size keeps the story's own hours.
+    // A tap opens full size, on the home's 24-hour clock.
     expect(reviewRows(editor).filter((row) => /^(Layout|Full Size)/.test(row))).toEqual([
-      'Layouts: Grid · 2 days · 7:00–21:00; List · 2 days',
-      'Full Size: Grid · 7 days · 7:00–21:00',
+      'Layout: List · 3 days',
+      'Full Size: Grid · 7 days · 7:00–22:00',
     ]);
 
-    // Without the toolbar nothing opens full size, and the review says nothing of it.
-    await click(editor, '[data-quick-setup-back]');
-    await changeField(editor, 'quick_setup:show_toolbar', false);
-    await click(editor, '[data-quick-setup-next]');
+    // The Family Hub's card opens nothing full size, and the review says nothing of it.
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
+    await click(editor, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
     expect(reviewRows(editor).some((row) => row.startsWith('Full Size'))).toBe(false);
-    expect(hints(editor)).toEqual(['Grid leaves out events entirely outside its hours.']);
+    expect(hints(editor)).toEqual([
+      'Each layout keeps its own number of days. Change one on that layout’s Which Events page once applied.',
+      'Grid leaves out events entirely outside its hours.',
+    ]);
 
     // A List card that opens nothing has neither note.
     for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-back]');
@@ -590,7 +591,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount();
     await click(editor, '[data-quick-setup-open]');
     const rows = [...root(editor).querySelectorAll<HTMLElement>('.story-option')];
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(6);
     for (const row of rows) expect(getComputedStyle(row).flexDirection).toBe('row');
   });
 
@@ -850,13 +851,13 @@ describe('Quick Setup', () => {
     await click(editor, '[data-story="family_hub"]');
     expect(lastConfig(editor)!.title).toBe('Family');
 
-    await click(editor, '[data-story="today_and_tomorrow"]');
-    expect(lastConfig(editor)!.title).toBe('Today & Tomorrow');
+    await click(editor, '[data-story="birthdays_and_holidays"]');
+    expect(lastConfig(editor)!.title).toBe('Coming Up');
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:card_title', 'Hall');
     await click(editor, '[data-quick-setup-back]');
-    await click(editor, '[data-story="birthdays_and_holidays"]');
+    await click(editor, '[data-story="house_log"]');
     expect(lastConfig(editor)!.title).toBe('Hall');
   });
 });
@@ -913,7 +914,7 @@ describe('Quick Setup against Home Assistant’s echo', () => {
     const { editor, current } = await mountLikeHomeAssistant();
     await click(editor, '[data-quick-setup-open]');
     root(editor).querySelector<HTMLButtonElement>('[data-story="family_hub"]')!.click();
-    root(editor).querySelector<HTMLButtonElement>('[data-story="today_and_tomorrow"]')!.click();
+    root(editor).querySelector<HTMLButtonElement>('[data-story="now_and_next"]')!.click();
     root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-cancel]')!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await editor.updateComplete;

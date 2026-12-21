@@ -9,7 +9,9 @@ import MOVED from '../moved-anchors.json';
  * release notes on GitHub, issue comments, and the Documentation links in an editor already
  * installed. `moved-anchors.json` maps `/page#anchor` to the new `/page#anchor`, or to a bare
  * `/page` where the section became the page. It only fires for an anchor the page no longer has,
- * so a heading that comes back wins over its forward. `check:docs` holds the map to that rule
+ * so a heading that comes back wins over its forward. A key naming a page alone forwards a page
+ * that was retired, whatever anchor the link carries, where no entry names that anchor; the site
+ * serves its 404 page there, which this theme draws. `check:docs` holds the map to those rules
  * and resolves every target.
  *
  * @param path - The route, as the router reports it
@@ -17,11 +19,12 @@ import MOVED from '../moved-anchors.json';
  * @returns The address to go to instead, or `undefined`
  */
 function movedTo(path: string, hash: string): string | undefined {
-  if (hash.length < 2) return undefined;
+  const moved = MOVED as Record<string, string>;
+  const page = path.replace(/\.html$/, '').replace(/\/index$/, '/');
+  if (hash.length < 2) return moved[page];
   const anchor = decodeURIComponent(hash.slice(1));
   if (document.getElementById(anchor) !== null) return undefined;
-  const page = path.replace(/\.html$/, '').replace(/\/index$/, '/');
-  return (MOVED as Record<string, string>)[`${page}#${anchor}`];
+  return moved[`${page}#${anchor}`] ?? moved[page];
 }
 
 /**

@@ -1,12 +1,12 @@
 /**
- * The Today & Tomorrow story's card, mounted, doing what its page says.
+ * The Family Hub's Today & Tomorrow by the Hour variation, mounted, doing what its page says.
  *
- * `docs/guide/today-and-tomorrow.md` prints a two-day grid for "where are we in the day, and
- * what is still to come", and each row of its "What It Adds" table is a promise about what is
+ * `docs/guide/family-calendar.md` lays a two-day grid over the Hub's card for "where are we in
+ * the day, and what is still to come", and each bullet under it is a promise about what is
  * drawn: two days on a 07:00–21:00 axis, a bar on the running event, a face and a color per
  * person with shared plans once and in gold, the day's forecast over each column and the hour's
- * icon and temperature inside each timed event, and a tap that opens the event with Edit and
- * Delete except on a shared plan. Nothing ran this card before this file.
+ * temperature inside each timed event, and a tap that opens the event, with Edit and Delete
+ * except on a shared plan. It was a story page of its own until v7.2.
  *
  * The card is mounted with a weather entity whose forecasts arrive over a fake websocket, so the
  * weather is the card's own subscription, not a forecast table handed to a renderer. Each
@@ -27,12 +27,10 @@ import {
   type StoryCard,
   type StoryEvent,
   type StoryHass,
-  dropFromBlocks,
   dropOption,
   facesOf,
   mountStory,
   readStoryCard,
-  setOnProfiles,
   shadow,
   storyGuide,
   styleValue,
@@ -40,7 +38,6 @@ import {
   text,
   withOptions,
 } from './story-card';
-import { overlayConfig } from '../src/config/overlay';
 
 vi.mock('../src/utils/logger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/utils/logger')>()),
@@ -48,7 +45,29 @@ vi.mock('../src/utils/logger', async (importOriginal) => ({
   info: vi.fn(),
 }));
 
-const { config: CARD, entities: BLOCKS } = readStoryCard('today-and-tomorrow');
+const { config: HUB, entities: BLOCKS } = readStoryCard('family-calendar');
+
+/**
+ * The Hub's card with the variation laid over it: "Change these lines on the card above, replace
+ * its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its
+ * `list:`, `column:` and `month:` blocks".
+ */
+function variation(): Record<string, unknown> {
+  const page = readFileSync(storyGuide('family-calendar'), 'utf8');
+  expect(page).toContain(
+    'Change these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks',
+  );
+  const section = page.split('### Today & Tomorrow by the Hour')[1];
+  expect(section, 'the variation moved').toBeDefined();
+  const fragment = parse(/^```yaml\n([\s\S]*?)^```$/m.exec(section as string)![1]) as Record<
+    string,
+    unknown
+  >;
+  const card = withOptions(HUB, fragment);
+  for (const block of ['list', 'column', 'month']) delete card[block];
+  return card;
+}
+const CARD = variation();
 
 /** A timed event on a day of June 2026, in UTC like `FROZEN_NOW`. */
 function at(day: number, from: string, to: string, summary: string, uid: string): StoryEvent {
@@ -61,10 +80,9 @@ function at(day: number, from: string, to: string, summary: string, uid: string)
 }
 
 /**
- * Wednesday the 17th at 10:00: Ben's standup is under way, a design review sits on his work
- * calendar, and the zoo trip is on Anna's and Leo's calendars both. Thursday has dinner on the
- * family calendar and Leo's paper round at 06:00, before the axis starts. Friday is past the two
- * days the card shows.
+ * Wednesday the 17th at 10:00: Ben's standup is under way, and the zoo trip is on Anna's and
+ * Leo's calendars both. Thursday has dinner on the family calendar and Leo's paper round at 06:00,
+ * before the axis starts. Friday is past the two days the card shows.
  */
 const DAYS: StoryHass = {
   payload: {
@@ -75,7 +93,6 @@ const DAYS: StoryHass = {
       at(18, '06:00', '06:45', 'Paper round', 'paper'),
       at(19, '10:00', '11:00', 'Football', 'football'),
     ],
-    'calendar.work': [at(17, '11:00', '12:00', 'Design review', 'review')],
     'calendar.family': [at(18, '17:30', '18:30', 'Dinner', 'dinner')],
   },
   states: {
@@ -91,7 +108,7 @@ const DAYS: StoryHass = {
     ),
     // Every calendar can be written to, so whatever withholds Edit and Delete is the card.
     ...Object.fromEntries(
-      ['anna', 'ben', 'leo', 'work', 'family'].map((name) => [
+      ['anna', 'ben', 'leo', 'family', 'trash_pickup'].map((name) => [
         `calendar.${name}`,
         { entity_id: `calendar.${name}`, state: 'off', attributes: { supported_features: 7 } },
       ]),
@@ -203,7 +220,7 @@ const withWeatherAt = (position: string) =>
     weather: { ...((CARD.time_grid as Record<string, unknown>).weather as object), position },
   });
 
-describe('the Today & Tomorrow card behaves as its page describes', () => {
+describe("the Family Hub's two-day variation behaves as its page describes", () => {
   let popovers: ReturnType<typeof spyOnPopovers>;
 
   beforeEach(() => {
@@ -220,18 +237,16 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
   });
 
   it('reads the card off the page, with the options the page teaches', () => {
-    // The denominator: five calendars, Ben's face on his own and on his work calendar.
-    // Each face is its profile's avatar, each color its profile's (backlog item 821).
+    // The denominator: the Hub's five calendars, each face its profile's person, each color its
+    // profile's (backlog item 821).
     const faces = facesOf(CARD);
     expect(BLOCKS.map((b) => [b.entity, faces[String(b.entity)], b.accent_color])).toEqual([
       ['calendar.anna', 'person.anna', '#ff6c92'],
       ['calendar.ben', 'person.ben', '#03a9f4'],
       ['calendar.leo', 'person.leo', '#66bb6a'],
-      ['calendar.work', 'person.ben', '#90a4ae'],
       ['calendar.family', null, '#ffb74d'],
+      ['calendar.trash_pickup', null, '#b388ff'],
     ]);
-    // Only the work calendar leaves the weather out.
-    expect(BLOCKS.map((b) => b.show_weather ?? null)).toEqual([null, null, null, false, null]);
     expect(CARD).toMatchObject({
       view: 'grid',
       days_to_show: 2,
@@ -247,9 +262,10 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
         slot_minutes: 30,
         weather: { position: 'both', event: { show_conditions: false } },
       },
-      // A phone shows the list in the grid's place, with the same forecast.
-      list: { weather: { position: 'both', event: { show_conditions: false } } },
+      toolbar: { show: true, view_switcher: false, legend: false, overlay: true },
+      todos: { sidebar: 'closed', view_in: 'full_size', show_completed: false },
     });
+    for (const block of ['list', 'column', 'month']) expect(CARD).not.toHaveProperty(block);
   });
 
   it('makes each day a way to add an event', async () => {
@@ -275,12 +291,7 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
 
     // "An event wholly outside them is not drawn": the 06:00 paper round, on a day the card
     // does draw. Friday's football is outside the two days.
-    expect(placed(card)).toEqual([
-      '2026-06-17 Standup',
-      '2026-06-17 Design review',
-      '2026-06-17 Zoo 🦒',
-      '2026-06-18 Dinner',
-    ]);
+    expect(placed(card)).toEqual(['2026-06-17 Standup', '2026-06-17 Zoo 🦒', '2026-06-18 Dinner']);
 
     // Controls. Start the axis at 06:00 and the paper round is drawn, so the bound removed it.
     // Show three days and Friday's football arrives, so the window kept it out.
@@ -328,25 +339,12 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
     ]);
 
     // The hour each event starts in: 09:00 is 19°, 14:00 is 24°, and Thursday's 17:00 is 15°.
-    // An icon on each, and no condition words. Ben's design review is on his work calendar,
-    // which leaves the weather out, so its 11:00 stays blank.
+    // An icon on each, and no condition words.
     expect(blocks(card).map((b) => [b.title, b.weather])).toEqual([
       ['Standup', { temperature: '19°', icon: 'mdi:weather-partly-cloudy', condition: null }],
-      ['Design review', null],
       ['Zoo 🦒', { temperature: '24°', icon: 'mdi:weather-partly-cloudy', condition: null }],
       ['Dinner', { temperature: '15°', icon: 'mdi:weather-partly-cloudy', condition: null }],
     ]);
-
-    // Control: without the work calendar's `show_weather: false` its 11:00 is there, 21°.
-    const allWeather = await mountStory(
-      dropFromBlocks(CARD, 'show_weather', (b) => b.entity === 'calendar.work'),
-      DAYS,
-    );
-    expect(block(allWeather, 'Design review').weather).toEqual({
-      temperature: '21°',
-      icon: 'mdi:weather-partly-cloudy',
-      condition: null,
-    });
 
     // Control: without `event.show_conditions: false` every block with weather names its
     // condition.
@@ -354,42 +352,15 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
       dropOption(CARD, 'time_grid.weather.event.show_conditions'),
       DAYS,
     );
-    expect(blocks(worded).map((b) => b.weather?.condition ?? null)).toEqual([
-      'Partly cloudy',
-      null,
-      'Partly cloudy',
-      'Partly cloudy',
-    ]);
+    expect(blocks(worded).map((b) => b.weather?.condition ?? null)).toEqual(
+      Array(3).fill('Partly cloudy'),
+    );
 
     // Control: `both` is what puts it in both places. Each single position empties the other.
     const dateOnly = await mountStory(withWeatherAt('date'), DAYS);
-    expect(blocks(dateOnly).map((b) => b.weather)).toEqual(Array(4).fill(null));
+    expect(blocks(dateOnly).map((b) => b.weather)).toEqual(Array(3).fill(null));
     const eventOnly = await mountStory(withWeatherAt('event'), DAYS);
     expect(shadow(eventOnly).querySelectorAll('.grid-day-header .weather')).toHaveLength(0);
-  });
-
-  it("puts Ben's work calendar under Ben's face, in the work calendar's gray", async () => {
-    const card = await mountStory(CARD, DAYS);
-    expect([block(card, 'Design review').faces, block(card, 'Design review').accent]).toEqual([
-      ['Ben'],
-      '#90a4ae',
-    ]);
-    expect([block(card, 'Standup').faces, block(card, 'Standup').accent]).toEqual([
-      ['Ben'],
-      '#03a9f4',
-    ]);
-    const picture = shadow(card).querySelectorAll('.ccp-avatar[aria-label="Ben"] img');
-    expect([...picture].map((image) => image.getAttribute('src'))).toEqual([
-      '/api/image/Ben.jpg',
-      '/api/image/Ben.jpg',
-    ]);
-
-    // Control: the work profile's avatar set to none, and its event has no face.
-    const faceless = await mountStory(
-      setOnProfiles(CARD, 'avatar', 'none', (p) => p.id === 'work'),
-      DAYS,
-    );
-    expect(block(faceless, 'Design review').faces).toEqual([]);
   });
 
   it('fills a bar on the running event and on nothing else', async () => {
@@ -397,7 +368,6 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
     const card = await mountStory(CARD, DAYS);
     expect(blocks(card).map((b) => [b.title, b.progress])).toEqual([
       ['Standup', '50%'],
-      ['Design review', null],
       ['Zoo 🦒', null],
       ['Dinner', null],
     ]);
@@ -408,8 +378,8 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
   });
 
   it('opens the event on tap, with Edit and Delete, but not on a shared plan', async () => {
-    // "The whole event on tap, with Edit and Delete where the calendar allows, but not on a
-    // shared plan." Every calendar here allows both.
+    // The Hub's Shared-Screen Safety: Edit and Delete where the calendar allows, while a shared
+    // plan opens each calendar's own copy instead. Every calendar here allows both.
     const card = await mountStory(CARD, DAYS);
     const opened = () => {
       const { calendarId, entry, canEdit, canDelete } = popovers.opened.mock.lastCall![0];
@@ -445,50 +415,5 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
       canEdit: true,
       canDelete: true,
     });
-  });
-
-  it('keeps full size read only too, as the Read only line says', () => {
-    // "set `day_tap_action` to `action: none` under `overlay:`, since the card opened full size
-    // adds an event on a tap on a free hour unless told otherwise".
-    expect(readFileSync(storyGuide('today-and-tomorrow'), 'utf8')).toContain(
-      'set `day_tap_action` to `action: none` under `overlay:`',
-    );
-    const readOnly = withOptions(dropOption(CARD, 'day_tap_action'), {
-      allow_event_edit: false,
-      allow_event_delete: false,
-      toolbar: { ...(CARD.toolbar as Record<string, unknown>), add_event: false },
-      overlay: { day_tap_action: { action: 'none' } },
-    });
-    const full = overlayConfig(readOnly);
-    expect(full.day_tap_action).toEqual({ action: 'none' });
-    expect((full.toolbar as Record<string, unknown>).add_event).toBe(false);
-    expect(full).toMatchObject({ allow_event_edit: false, allow_event_delete: false });
-
-    // Control: without the `overlay:` line, full size adds an event on a tap on a free hour.
-    expect(overlayConfig(dropOption(readOnly, 'overlay')).day_tap_action).toEqual({
-      action: 'add-event',
-    });
-  });
-
-  it('gives each person a slice of the day in the tablet variation, Ben and his work in one', () => {
-    // "Add `lanes: true` to the card's `time_grid:` block, and give Ben's profile and the work
-    // profile the same `lane`": a fragment laid over the card, Ben's two calendars in one slice.
-    const page = readFileSync(storyGuide('today-and-tomorrow'), 'utf8');
-    const section = page.split('## 👥 A Slice per Person on a Tablet')[1];
-    expect(section, 'the variation moved').toBeDefined();
-    const fragment = parse(/^```yaml\n([\s\S]*?)^```$/m.exec(section as string)![1]) as {
-      time_grid: Record<string, unknown>;
-      profiles: Array<Record<string, unknown>>;
-    };
-    expect(fragment.time_grid).toEqual({ lanes: true });
-    const lanes = Object.fromEntries(fragment.profiles.map((p) => [p.id, p.lane]));
-    expect(lanes).toEqual({ ben: 'Ben', work: 'Ben' });
-    // Each profile in the fragment is the card's own, with its lane added and nothing else changed.
-    const own = CARD.profiles as Array<Record<string, unknown>>;
-    for (const profile of fragment.profiles) {
-      const rest = { ...profile };
-      delete rest.lane;
-      expect(rest).toEqual(own.find((each) => each.id === profile.id));
-    }
   });
 });

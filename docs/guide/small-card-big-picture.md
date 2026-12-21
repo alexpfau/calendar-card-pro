@@ -6,7 +6,7 @@ Anna, Ben and their baby son Leo, the invented family of [the Family Hub](/guide
 
 The card in use on a tablet's dashboard, then three stills: the card in its column, full size on a tablet, and full size on a phone.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_small_card.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_small_card_poster.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A tablet dashboard with the small card in a narrow column, listing the next three days: a finger switches it to Month, the four weeks from this one, where each day has a colored capsule under its number and Monday's events are listed under the weeks, and taps Family lunch, whose popover shows its time, that it repeats every 4 weeks and Anna's, Ben's and Leo's calendars; then it presses Open Full Size, and the card opens over the dashboard on the same four weeks, with a chip for each calendar; it taps +2 more on Saturday, October 31, and the whole day opens in a panel; it taps Call Clara there, one of the two the day had no room for, whose popover opens above the panel, and Escape returns to the day; it taps Thursday's zoo trip, whose popover shows London on a small map; it switches to Grid, the week on the hours; and it closes full size and switches the small card back to List"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_small_card.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_small_card_poster.jpg" width="800" height="500" loop muted playsinline controls preload="metadata" aria-label="A tablet dashboard with the small card in a narrow column, listing the next three days: a finger switches it to Month, the four weeks from this one, where each day has a colored capsule under its number and Monday's events are listed under the weeks, and taps Family lunch, whose popover shows its time, that it repeats every 4 weeks and Anna's, Ben's and Leo's calendars; then it presses Open Full Size, and the card opens over the dashboard on the same four weeks, with a chip for each profile; it taps +2 more on Saturday, October 31, and the whole day opens in a panel; it taps Call Clara there, one of the two the day had no room for, whose popover opens above the panel, and Escape returns to the day; it taps Thursday's zoo trip, whose popover shows London on a small map; it switches to Grid, the week on the hours; and it closes full size and switches the small card back to List"></video><br>
 
 Switch to Month and tap an event, open the coming weeks full size, open a busy Saturday and an event it had no room for, see the zoo trip on a map, switch to Grid, and close it again.
 
@@ -24,7 +24,7 @@ On a phone, full size covers the screen, and Month lists the chosen day's events
 
 ## 📋 Copy the Card
 
-Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` avatar with someone from **Settings → People**, and each `todo.*` with a to-do list of your own.
+Replace the `calendar.*` ids with your own calendars, each `person.*` with someone from **Settings → People**, and each `todo.*` with a to-do list of your own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -58,7 +58,7 @@ config_version: 7
 profiles:
   - id: anna
     color: '#ff6c92'
-    avatar: person.anna
+    person: person.anna
     calendars:
       - entity: calendar.anna
         name: Anna
@@ -66,7 +66,7 @@ profiles:
       - todo.anna
   - id: ben
     color: '#03a9f4'
-    avatar: person.ben
+    person: person.ben
     calendars:
       - entity: calendar.ben
         name: Ben
@@ -74,7 +74,7 @@ profiles:
       - todo.ben
   - id: leo
     color: '#66bb6a'
-    avatar: person.leo
+    person: person.leo
     calendars:
       - entity: calendar.leo
         name: Leo
@@ -84,12 +84,6 @@ profiles:
       - entity: calendar.family
         show_avatar: false
         name: Family
-  - id: trash_pickup
-    color: '#b388ff'
-    calendars:
-      - entity: calendar.trash_pickup
-        show_avatar: false
-        name: Trash pickup
   - id: household
     lane: false
     avatar: mdi:home
@@ -98,15 +92,6 @@ profiles:
         name: Household
         label: mdi:home
         show_avatar: false
-  - id: shopping
-    lane: false
-    avatar: mdi:cart
-    todo_lists:
-      - entity: todo.shopping
-        name: Shopping
-        label: mdi:cart
-        show_avatar: false
-        show_in_calendar: false
 ```
 
 ::: tip Leave Edit Mode to Try It
@@ -114,22 +99,22 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 :::
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The people above are this family's: link each profile to someone of your own with **Home Assistant Person** on its page, or give it a **Name** and **Avatar**. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 What It Adds
 
-| Editor                                      | YAML                                                                                 | What it adds                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Layouts · List › Which Events › Date Range  | `days_to_show: 3`                                                                    | Today and the next two days                                                                                             |
-| Card & Header › Toolbar                     | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, Open Full Size and the arrows, and nothing else, so a narrow column has room for them              |
-| Taps & Refresh                              | `tap_action: overlay`                                                                | A tap anywhere but on an event opens the card full size too; a tap on an event opens it in the popover, as by default   |
-| Full Size › Full-Size Settings              | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per profile, the add button and search                                            |
-| Which Events · Calendars                    | `filter_duplicates`, `duplicate_accent_color`, avatars and colors                    | A face and a color per person; a plan on several calendars once, in gold                                                |
-| To-do Lists                                 | a profile's `todo_lists`, `show_in_calendar: false` on Shopping                      | Anna's and Ben's to-dos on their days with their faces, the household's beside them, and the shopping list off the days |
-| To-dos                                      | `todos → show_completed: false`                                                      | A to-do checked off leaves its day after its 3 seconds to take it back, so the column keeps only what is left           |
-| Size & Spacing                              | `event_gap: 4px`, `month → event_gap: 4px`                                           | A box per event in List, and in Month's lists, which would otherwise start from Month's own 6px                         |
-| Layouts · Month › Which Events › Date Range | `month → start: week`, `month → weeks: 4`                                            | Month shows the four weeks from this one, in the column and full size, so no row goes to weeks already over             |
+| Editor                                      | YAML                                                                                 | What it adds                                                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Layouts · List › Which Events › Date Range  | `days_to_show: 3`                                                                    | Today and the next two days                                                                                           |
+| Card & Header › Toolbar                     | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, Open Full Size and the arrows, and nothing else, so a narrow column has room for them            |
+| Taps & Refresh                              | `tap_action: overlay`                                                                | A tap anywhere but on an event opens the card full size too; a tap on an event opens it in the popover, as by default |
+| Full Size › Full-Size Settings              | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per profile, the add button and search                                          |
+| Which Events · Calendars                    | `filter_duplicates`, `duplicate_accent_color`, each profile's `person` and `color`   | A face and a color per [profile](/features/people); a plan on several calendars once, in gold                         |
+| To-do Lists                                 | a profile's `todo_lists`                                                             | Anna's and Ben's to-dos on their days with their faces, and the household's beside them                               |
+| To-dos                                      | `todos → show_completed: false`                                                      | A to-do checked off leaves its day after its 3 seconds to take it back, so the column keeps only what is left         |
+| Size & Spacing                              | `event_gap: 4px`, `month → event_gap: 4px`                                           | A box per event in List, and in Month's lists, which would otherwise start from Month's own 6px                       |
+| Layouts · Month › Which Events › Date Range | `month → start: week`, `month → weeks: 4`                                            | Month shows the four weeks from this one, in the column and full size, so no row goes to weeks already over           |
 
 Full size is the same card, over the dashboard: the same calendars, colors and faces, on the coming weeks, with every layout on its switcher. Close it with the red Close button, Back, Escape or a tap outside it, and the card in the column is as it was. See [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 
@@ -138,7 +123,7 @@ Full size is the same card, over the dashboard: the same calendars, colors and f
 - **Full size on a wall or a laptop**, Month draws each event's title in its day, and a day with more than its week holds ends in "+N more", which opens the whole day. Four weeks leave each week taller than six would, so fewer days need it. See [The Day Panel](/features/month-view#the-day-panel).
 - **Full size on a phone** covers the screen, and Month draws its narrow form again, listing every event of the chosen day. In Grid it draws as many of seven days as fit. See [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 - **The to-dos in the column** stand on their days among the events, each with its circle to check it off, and today counts the overdue ones, such as **⊙ 2**. **To-dos** at the end of the switcher gives the column the lists, opening on every list's next to-dos; a list's page ends with an **Add to-do** line. In a column this narrow, the switcher shows its layouts as icons. See [On Calendar Days](/features/todos#on-calendar-days) and [The To-dos View](/features/todos#the-to-dos-view).
-- **Full size with the lists** docks the [sidebar](/features/todos#the-sidebar) beside Month on a wall or a laptop about 1,000px wide or wider, with **Today** and every list at a glance, the shopping list among them; on a phone, full size has no room for it, and the lists are a press on **To-dos** away. See [Opening the Card Full Size](/features/todos#opening-the-card-full-size).
+- **Full size with the lists** docks the [sidebar](/features/todos#the-sidebar) beside Month on a wall or a laptop about 1,000px wide or wider, with **Today** and every list at a glance; on a phone, full size has no room for it, and the lists are a press on **To-dos** away. See [Opening the Card Full Size](/features/todos#opening-the-card-full-size).
 - **Adding** happens full size: the add button opens a form for an event or a to-do, and a tap on a free day does too; a tap on a free hour or a drag down Grid's hours adds an event. A to-do also goes on from **Add to-do** on a list's page in To-dos, in the column too. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event) and [Adding Events & To-dos](/features/todos#adding-events-to-dos).
 
 ## 🔀 Adapt It
