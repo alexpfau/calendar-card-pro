@@ -90,11 +90,12 @@ const SETTLED_SCRIPT =
 /**
  * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character,
  * with the signs before it that attach to the next letter (Unicode's prepend) and, after it, its
- * marks (Thai's and Lao's am among them), variation selectors, skin tones and tag characters and a
- * joined emoji's next part. Hangul jamo are joined after it ({@link joinJamo}).
+ * marks (Thai's and Lao's am and half-width kana's voicing marks among them), variation
+ * selectors, skin tones and tag characters and a joined emoji's next part. Hangul jamo are joined
+ * after it ({@link joinJamo}).
  */
 const CLUSTER =
-  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{113D1}\u{1193F}\u{11941}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
+  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{113D1}\u{1193F}\u{11941}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\uFF9E\uFF9F\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
 
 /**
  * A Hangul character's part in a syllable: a leading consonant, a vowel, a trailing consonant, or
@@ -155,10 +156,11 @@ const MARK_FIRST = /^\p{M}/u;
  * A grapheme ending in the sign that joins its consonant to the next: a virama Unicode 15.1 joins
  * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the stacking signs
  * Unicode 16 added (Myanmar, Khmer, Tai Tham, Balinese, Sundanese, Javanese, Kharoshthi, Chakma,
- * Dives Akuru, Kawi), with any joiner or mark after it, or Sinhala's virama before a joiner.
+ * Tulu-Tigalari, Dives Akuru, Kawi), with any joiner or mark after it, or Sinhala's virama
+ * before a joiner.
  */
 const JOINS_NEXT =
-  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{1193E}\u{11F42}][\p{M}\u200D]*|\u0DCA\u200D)$/u;
+  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{113D0}\u{1193E}\u{11F42}][\p{M}\u200D]*|\u0DCA\u200D)$/u;
 
 /** A grapheme that starts with a letter. */
 const LETTER_FIRST = /^\p{L}/u;
