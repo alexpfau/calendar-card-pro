@@ -84,6 +84,7 @@ import {
   weekdayDay,
 } from './text';
 import { type NotesChange, addData, editWrite, editedNotes, notesToSend } from './writes';
+import { Zone } from './zone';
 import type { MenuParts } from '../rendering/menu';
 
 /** A send from an add row, drawn under its field until it lands (spec §3.5). */
@@ -316,11 +317,11 @@ const redraws = new Map<string, Set<() => void>>();
  * @returns The days
  */
 export function presets(now: Date, firstDay: number, weekend: readonly number[]): Presets {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const d = now.getDate();
-  const day = now.getDay();
-  const ahead = (offset: number) => new Date(y, m, d + offset);
+  const y = Zone.year(now);
+  const m = Zone.month(now);
+  const d = Zone.date(now);
+  const day = Zone.day(now);
+  const ahead = (offset: number) => Zone.at(y, m, d + offset);
   // Today within the weekend, else the nearest weekend day ahead, which is the weekend's first
   // however the list is ordered: Saturday and Sunday come as `[0, 6]`.
   const toWeekend = weekend.length
@@ -837,7 +838,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const time = setTime(draft.due, list);
     if (time) {
       const [hh, mm] = time.split(':').map(Number);
-      return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
+      return { kind: 'datetime', at: Zone.at(y, m - 1, d, hh, mm).getTime() };
     }
     return { kind: 'date', y, m, d };
   };
@@ -851,7 +852,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if (state.overdue) {
       return { text: dueText(due, state, clock, session.strings()), overdue: true };
     }
-    const day = new Date(y, m - 1, d);
+    const day = Zone.at(y, m - 1, d);
     const days = daysFrom(day, clock.now);
     const text =
       days === 0 || days === 1
@@ -863,7 +864,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /** A time of day, `HH:MM`, in the card's hour cycle. */
   const timeWords = (time: string) => {
     const [hh, mm] = time.split(':').map(Number);
-    return timeText(new Date(2026, 0, 1, hh, mm).getTime(), session.clock());
+    return timeText(Zone.at(2026, 0, 1, hh, mm).getTime(), session.clock());
   };
 
   /**
@@ -1229,7 +1230,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         )}<span class="todo-add-sep" role="separator"></span>${named.map(([word, day]) =>
           choice(
             dateValue(day) === chosen,
-            dayIcon(day.getDate()),
+            dayIcon(Zone.date(day)),
             word,
             shortDate(day, language, now),
             (ev) => pick(ev, rowKey, 'date', () => setDate(list, rowKey, dateValue(day))),
@@ -1239,7 +1240,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           own,
           svg(ICON_DOTS),
           s.pickDate,
-          own ? shortDate(new Date(y, m - 1, d), language, now) : '',
+          own ? shortDate(Zone.at(y, m - 1, d), language, now) : '',
           (ev) =>
             pick(ev, rowKey, 'date', () => {
               const state = stateOf(rowKey);
@@ -1911,7 +1912,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       const [y, m, d] = draft.due.date.split('-').map(Number);
       return {
         kind: section.timed ? 'time' : 'day',
-        text: fill(s.timePassed, { when: weekdayDay(new Date(y, m - 1, d), clock.language) }),
+        text: fill(s.timePassed, { when: weekdayDay(Zone.at(y, m - 1, d), clock.language) }),
       };
     }
     const due = dueFrom(draft.due, list);

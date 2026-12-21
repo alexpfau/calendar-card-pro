@@ -54,6 +54,7 @@ import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
 import { fill } from './text';
 import { FEATURE, addData, deleteWrite, sameDue } from './writes';
+import { Zone } from './zone';
 import type { Hass } from '../config/types';
 
 /** How long a move waits for a confirming snapshot of its copy after the add's result. */
@@ -182,7 +183,7 @@ export function freezePayload(draft: MoveDraft, mask: number): MovePayload | nul
     if (has(FEATURE.datetime)) due = draft.due;
     else if (has(FEATURE.date)) {
       const at = new Date(draft.due.at);
-      due = { kind: 'date', y: at.getFullYear(), m: at.getMonth() + 1, d: at.getDate() };
+      due = { kind: 'date', y: Zone.year(at), m: Zone.month(at) + 1, d: Zone.date(at) };
     }
   }
   const description = has(FEATURE.notes) && draft.description ? draft.description : null;

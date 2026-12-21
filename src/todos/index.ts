@@ -27,6 +27,7 @@ import { todoStrings, useTodoLanguages } from './strings';
 import { todoStyles } from './styles';
 import { countText } from './text';
 import { type ViewSurface, createView } from './view';
+import { useZone } from './zone';
 
 /**
  * The unseen copy a narrow month's Day List measures its fit on (`utils/month-list-fit.ts` ›
@@ -58,6 +59,7 @@ let runtime: TodoRuntime | undefined;
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
+  useZone(kit.zone);
   useCardTime(kit.formatTime, kit.isolateClockReadings);
   useTodoLanguages({
     table: kit.todoLanguage,

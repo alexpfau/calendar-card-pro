@@ -1,3 +1,4 @@
+import { Zone } from './zone';
 /**
  * A to-do's due, read from the one field Home Assistant sends in three shapes (spec §3.2), and
  * what it means at a given moment: overdue, due today, due soon.
@@ -95,19 +96,19 @@ export function parseDue(value: unknown, storesDates = false): Due {
   }
   const local = zone
     ? new Date(Date.UTC(y, m - 1, d, hh, mm, ss, ms) - offset)
-    : new Date(y, m - 1, d, hh, mm, ss, ms);
+    : Zone.at(y, m - 1, d, hh, mm, ss, ms);
   if (
     storesDates &&
-    local.getHours() === 23 &&
-    local.getMinutes() === 59 &&
-    local.getSeconds() === 59 &&
+    Zone.hours(local) === 23 &&
+    Zone.minutes(local) === 59 &&
+    Zone.seconds(local) === 59 &&
     !/[1-9]/.test(fraction)
   ) {
     const due: Due = {
       kind: 'date',
-      y: local.getFullYear(),
-      m: local.getMonth() + 1,
-      d: local.getDate(),
+      y: Zone.year(local),
+      m: Zone.month(local) + 1,
+      d: Zone.date(local),
     };
     placeholders.set(due, local.getTime());
     return due;
@@ -137,7 +138,7 @@ function dueDate(due: Due): readonly [number, number, number] | null {
   if (due.kind === 'date') return [due.y, due.m, due.d];
   if (due.kind !== 'datetime') return null;
   const at = new Date(due.at);
-  return [at.getFullYear(), at.getMonth() + 1, at.getDate()];
+  return [Zone.year(at), Zone.month(at) + 1, Zone.date(at)];
 }
 
 /**
@@ -157,7 +158,7 @@ export function dueState(due: Due, open: boolean, now: number): DueState {
   if (!open) return { dayKey, overdue: false, timePassed: false, dueToday: false, dueSoon: false };
   const today = new Date(now);
   const days =
-    civilDay(y, m, d) - civilDay(today.getFullYear(), today.getMonth() + 1, today.getDate());
+    civilDay(y, m, d) - civilDay(Zone.year(today), Zone.month(today) + 1, Zone.date(today));
   return {
     dayKey,
     overdue: days < 0,
@@ -180,7 +181,7 @@ export const LONGEST_TIMER = 2 ** 31 - 1;
  */
 export function nextBoundary(dues: Iterable<Due>, now: number): number {
   const today = new Date(now);
-  let next = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+  let next = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today) + 1).getTime();
   for (const due of dues) {
     if (due.kind === 'datetime' && due.at > now && due.at < next) next = due.at;
   }

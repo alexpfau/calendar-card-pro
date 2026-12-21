@@ -17,6 +17,7 @@
  */
 
 import { intlLocales } from '../translations/intl-locales';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -164,7 +165,7 @@ function readIsoDate(value: string): [number, number, number] | undefined {
 
 /** A date's local weekday. Home Assistant's `getWeekday` in `recurrence.ts`. */
 function weekdayOf(date: Date): Weekday {
-  return WEEKDAYS[(date.getDay() + 6) % 7];
+  return WEEKDAYS[(Zone.day(date) + 6) % 7];
 }
 
 //-----------------------------------------------------------------------------
@@ -301,7 +302,7 @@ function readUntil(value: string): string | undefined {
 
   const instant = utcDate(year, month - 1, day);
   instant.setUTCHours(hours, minutes, seconds);
-  return isoDate(instant.getFullYear(), instant.getMonth() + 1, instant.getDate());
+  return isoDate(Zone.year(instant), Zone.month(instant) + 1, Zone.date(instant));
 }
 
 function isWeekday(value: string): value is Weekday {
@@ -354,7 +355,7 @@ export function defaultRule(freq: Exclude<RepeatFreq, 'none'>, start: Date): Rep
     weekdays: freq === 'weekly' ? [weekdayOf(start)] : [],
     end: { kind: 'never' },
   };
-  if (freq === 'monthly') rule.monthly = { kind: 'day', day: start.getDate() };
+  if (freq === 'monthly') rule.monthly = { kind: 'day', day: Zone.date(start) };
   return rule;
 }
 
@@ -378,7 +379,7 @@ export function defaultEnd(
   if (kind === 'never') return { kind };
   if (kind === 'after') return { kind, count };
 
-  const [year, monthIndex, day] = [today.getFullYear(), today.getMonth(), today.getDate()];
+  const [year, monthIndex, day] = [Zone.year(today), Zone.month(today), Zone.date(today)];
   if (freq === 'daily' || freq === 'weekly') {
     const date = utcDate(year, monthIndex, day + count * (freq === 'weekly' ? 7 : 1));
     return {
@@ -408,9 +409,9 @@ export function defaultEnd(
  * @returns The choices, first the default
  */
 export function monthlyOptions(start: Date): MonthlyMode[] {
-  const day = start.getDate();
+  const day = Zone.date(start);
   const weekday = weekdayOf(start);
-  const length = daysInMonth(start.getFullYear(), start.getMonth());
+  const length = daysInMonth(Zone.year(start), Zone.month(start));
   const inLastWeek = day + 7 > length;
 
   const options: MonthlyMode[] = [{ kind: 'day', day }];
@@ -483,7 +484,7 @@ function monthlyPart(monthly: MonthlyMode, start: Date): string | undefined {
       if (!Number.isInteger(monthly.day) || monthly.day < 1 || monthly.day > 31) {
         throw new RangeError(`Invalid day of the month: ${monthly.day}`);
       }
-      return monthly.day === start.getDate() ? undefined : `BYMONTHDAY=${monthly.day}`;
+      return monthly.day === Zone.date(start) ? undefined : `BYMONTHDAY=${monthly.day}`;
     case 'weekday':
       if (!MONTHLY_NTH.includes(monthly.nth) || !isWeekday(monthly.weekday)) {
         throw new RangeError(`Invalid monthly weekday: ${monthly.nth}${monthly.weekday}`);
@@ -500,7 +501,7 @@ function untilValue(until: string, allDay: boolean, start: Date): string {
   if (allDay) return until.replace(/-/g, '');
 
   const last = new Date(start.getTime());
-  last.setFullYear(date[0], date[1] - 1, date[2]);
+  Zone.setFullYear(last, date[0], date[1] - 1, date[2]);
   return `${last.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`;
 }
 

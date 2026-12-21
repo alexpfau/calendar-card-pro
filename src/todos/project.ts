@@ -17,6 +17,7 @@
 
 import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
+import { Zone } from './zone';
 import type { CalendarEventData, TodoListConfig } from '../config/types';
 
 /** One to-do on a calendar day. */
@@ -55,8 +56,8 @@ export interface ProjectedDay {
  * @returns Its key
  */
 export function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate(),
+  return `${Zone.year(date)}-${String(Zone.month(date) + 1).padStart(2, '0')}-${String(
+    Zone.date(date),
   ).padStart(2, '0')}`;
 }
 
@@ -123,7 +124,7 @@ export function projectTodos(input: ProjectionInput): Map<string, DayTodo[]> {
       const due = row.item.due;
       const minute =
         due.kind === 'datetime'
-          ? new Date(due.at).getHours() * 60 + new Date(due.at).getMinutes()
+          ? Zone.hours(new Date(due.at)) * 60 + Zone.minutes(new Date(due.at))
           : null;
       const key = row.due.dayKey!;
       const day = days.get(key) ?? [];
@@ -196,7 +197,7 @@ const CARRIED_OVER = -Number.MAX_VALUE;
 function eventTime(event: CalendarEventData, key: string): number {
   const at = event.start?.dateTime;
   if (!at) return ALL_DAY;
-  const start = new Date(at);
+  const start = Zone.parse(at);
   if (Number.isNaN(start.getTime())) return ALL_DAY;
   return dayKey(start) < key ? CARRIED_OVER : start.getTime();
 }
@@ -407,7 +408,7 @@ export function composeDays<D extends GroupedDay, T>(
   for (const [key, todos] of attached) {
     if (seen.has(key) || key < first || key > last) continue;
     const [y, m, d] = key.split('-').map(Number);
-    composed.push({ ...makeDay(new Date(y, m - 1, d)), todos });
+    composed.push({ ...makeDay(Zone.at(y, m - 1, d)), todos });
     added = true;
   }
   if (added) {

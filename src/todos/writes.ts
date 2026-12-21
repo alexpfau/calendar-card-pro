@@ -24,6 +24,7 @@ import {
 } from './notes-line';
 import type { Operation, Reason, TodoOps, WriteRequest } from './ops';
 import type { TodoItem } from './store';
+import { Zone } from './zone';
 
 /** The feature bits a list reports (`supported_features`). */
 export const FEATURE = {
@@ -127,11 +128,11 @@ const pad = (n: number, width = 2) => String(n).padStart(width, '0');
  */
 export function localIso(at: number): string {
   const date = new Date(at);
-  const offset = -date.getTimezoneOffset();
+  const offset = -Zone.offset(date);
   const sign = offset < 0 ? '-' : '+';
   return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${Zone.year(date)}-${pad(Zone.month(date) + 1)}-${pad(Zone.date(date))}` +
+    `T${pad(Zone.hours(date))}:${pad(Zone.minutes(date))}:${pad(Zone.seconds(date))}` +
     `${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
   );
 }

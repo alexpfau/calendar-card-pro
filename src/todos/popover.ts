@@ -53,6 +53,7 @@ import {
   notesToSend,
   sameDue,
 } from './writes';
+import { Zone } from './zone';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { ChoiceOption } from '../rendering/choice-menu';
 
@@ -73,7 +74,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * @returns `YYYY-MM-DD`
  */
 export const dateValue = (at: Date) =>
-  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  `${Zone.year(at)}-${pad(Zone.month(at) + 1)}-${pad(Zone.date(at))}`;
 
 /**
  * A due as the form's draft.
@@ -92,7 +93,7 @@ export function draftOf(due: Due, fallback: Date): DueDraft {
       on: true,
       date: dateValue(at),
       timeOn: true,
-      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+      time: `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`,
     };
   }
   return { on: false, date: dateValue(fallback), timeOn: false, time: '' };
@@ -114,9 +115,9 @@ export function startTime(date: string, now: number): string {
   const [y, m, d] = date.split('-').map(Number);
   if (!y || !m || !d) return '';
   const next = new Date(now);
-  next.setMinutes(60, 0, 0);
-  const at = dateValue(next) === date ? next : new Date(y, m - 1, d, new Date(now).getHours());
-  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  Zone.setMinutes(next, 60, 0, 0);
+  const at = dateValue(next) === date ? next : Zone.at(y, m - 1, d, Zone.hours(new Date(now)));
+  return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
 }
 
 /**
@@ -166,7 +167,7 @@ export function dueFrom(draft: DueDraft, list: ListModel): Due | null {
   if (!timed) return { kind: 'date', y, m, d };
   if (!/^\d{2}:\d{2}$/.test(draft.time)) return null;
   const [hh, mm] = draft.time.split(':').map(Number);
-  return { kind: 'datetime', at: new Date(y, m - 1, d, hh, mm).getTime() };
+  return { kind: 'datetime', at: Zone.at(y, m - 1, d, hh, mm).getTime() };
 }
 
 /**
@@ -466,8 +467,8 @@ function dueEditor(
     const [y, m, d] = draft.date.split('-').map(Number);
     if (!y || !/^\d{2}:\d{2}$/.test(time)) return time;
     const [hh, mm] = time.split(':').map(Number);
-    const at = new Date(y, m - 1, d, hh, mm);
-    return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    const at = Zone.at(y, m - 1, d, hh, mm);
+    return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
   };
   // Both fields are read as they are typed into (`input`) and as the browser commits them
   // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`

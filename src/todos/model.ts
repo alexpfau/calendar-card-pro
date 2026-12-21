@@ -20,6 +20,7 @@ import { type Priority, assigneesOf, parseNotes, priorityOf } from './notes-line
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
+import { Zone } from './zone';
 import type { Hass, ResolvedTodoList, TodoSortOrder } from '../config/types';
 
 /** One list as a card reads it. */
@@ -305,7 +306,7 @@ function dueRank(row: RowModel): readonly [number, number, number] {
   if (due.kind === 'date') return [Date.UTC(due.y, due.m - 1, due.d), 0, 0];
   if (due.kind === 'datetime') {
     const at = new Date(due.at);
-    return [Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()), 1, due.at];
+    return [Date.UTC(Zone.year(at), Zone.month(at), Zone.date(at)), 1, due.at];
   }
   return [Infinity, 0, 0];
 }
