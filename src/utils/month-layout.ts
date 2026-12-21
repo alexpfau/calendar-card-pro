@@ -30,6 +30,7 @@
 
 import * as FormatUtils from './format';
 import * as Grid from './grid';
+import * as Zone from './zone';
 import * as Types from '../config/types';
 
 /** An event as one week row draws it. */
@@ -104,7 +105,7 @@ export function isMonthBar(event: Types.CalendarEventData): boolean {
  * @returns Milliseconds since the epoch, or NaN for neither
  */
 function instantOf(point: Types.CalendarEventData['start']): number {
-  if (point.dateTime) return Date.parse(point.dateTime);
+  if (point.dateTime) return Zone.parse(point.dateTime).getTime();
   if (point.date) return FormatUtils.parseAllDayDate(point.date).getTime();
   return Number.NaN;
 }
