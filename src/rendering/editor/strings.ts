@@ -1914,7 +1914,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'overlay.size': 'Size',
   'overlay.size.helper':
     'Whole Screen covers the dashboard edge to edge, as on a phone. Panel leaves the dashboard dimmed around it.',
-  'overlay.size.aliases': 'full screen, fullscreen, edge to edge, kiosk',
+  'overlay.size.aliases': 'full screen, fullscreen, kiosk',
   'overlay.size.option.panel.label': 'Panel',
   'overlay.size.option.screen.label': 'Whole Screen',
   'overlay.toolbar.show': 'Show Toolbar',

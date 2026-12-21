@@ -1106,7 +1106,10 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
     ]);
 
     await goPage(editor, 'full_size');
-    expect(gateLines(editor)[0]).toBe('Appears once the card has a calendar: Opens With.');
+    // Size stays, since a card with lists alone opens full size too; Layout and Days To Show wait.
+    expect(gateLines(editor)[0]).toBe(
+      'Appears once the card has a calendar: Layout, Days To Show.',
+    );
   });
 
   it('draws them all on a card with a calendar, the control', async () => {

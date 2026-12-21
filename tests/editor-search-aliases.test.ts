@@ -163,6 +163,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   // The YAML's own word for what the editor calls Full Size, the name of the toolbar chip and the
   // action that open it, and what people call it elsewhere.
+  'overlay.size.aliases': {
+    field: 'size',
+    scope: 'card',
+    queries: ['full screen', 'kiosk'],
+  },
   'page.full_size.aliases': {
     field: 'full_size',
     scope: 'page',

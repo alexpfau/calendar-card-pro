@@ -862,7 +862,9 @@ overlay:
   size: screen
 ```
 
-It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
+Month View's [Opening a Day Full Size](/features/month-view#opening-a-day-full-size) says what to
+add on a card whose start date is relative to the week, or that sets lanes for Grid alone. It runs
+from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
 on a narrow month a tap selects the day and a tap on its name over the list opens it. Inside, a tap
 on a day adds an event there, as above.
 

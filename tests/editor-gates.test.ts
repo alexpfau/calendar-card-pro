@@ -1029,13 +1029,14 @@ describe('the universe', () => {
     // gained the To-dos page's To-dos Per List (issue #1352). Then every calendar gained Match
     // Words (backlog item 818). Then every calendar gained Show Avatar, in every workspace
     // (DESIGN §5, §8). Then every calendar lost its chip, Hidden by Default, Lane and conditions,
-    // which are its profile's (DESIGN A28); Month never offered the Lane.
+    // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
+    // gained Full Size's Size (backlog item 891).
     expect(sizes).toEqual({
-      shared: { card: 182, calendar: 39 },
-      list: { card: 213, calendar: 40 },
-      column: { card: 204, calendar: 39 },
-      grid: { card: 201, calendar: 38 },
-      month: { card: 146, calendar: 33 },
+      shared: { card: 183, calendar: 39 },
+      list: { card: 214, calendar: 40 },
+      column: { card: 205, calendar: 39 },
+      grid: { card: 202, calendar: 38 },
+      month: { card: 147, calendar: 33 },
     });
   });
 

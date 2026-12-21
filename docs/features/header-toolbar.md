@@ -945,6 +945,8 @@ toolbar:
     size: screen
   ```
 
+  See [Opening a Day Full Size](/features/month-view#opening-a-day-full-size) for the details.
+
 - Its toolbar draws date navigation and the view switcher whatever the card's toolbar says, and
   takes every other control from the card's toolbar, so a control the card turns off is off
   there too. Set one under `overlay → toolbar` to draw it full size alone:
