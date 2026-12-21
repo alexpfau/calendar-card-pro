@@ -65,5 +65,8 @@
   "onlyEveryone": "เฉพาะ แสดงทุกคน",
   "onlyStatus": "แสดงเฉพาะ {name}",
   "everyoneShown": "แสดงทุกคน",
-  "private": "ส่วนตัว"
+  "private": "ส่วนตัว",
+  "starterSimpleAgenda": "กำหนดการแบบง่าย",
+  "starterTwoDays": "สองวันรายชั่วโมง",
+  "starterEverything": "ทั้งหมด"
 }

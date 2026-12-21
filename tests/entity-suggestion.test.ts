@@ -1,18 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { cardLanguageFileSource, cardTableValues } from '../scripts/compact-payloads.mjs';
 import {
   CURRENT_CONFIG_VERSION,
-  getEntitySuggestion,
   readProfileConfig,
   resolveToolbar,
   switcherOffers,
 } from '../src/config/config';
+import * as Constants from '../src/config/constants';
 import { shapeOf } from '../src/config/migrate';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { storyById } from '../src/rendering/editor/stories';
+import { cardLanguageReady, forgetCardLanguage } from '../src/translations/card-language-files';
+import { setLanguageImporter } from '../src/translations/language-file';
+import englishCard from '../src/translations/languages/en.json';
+import { TRANSLATIONS } from '../src/translations/localize';
+import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
+import { entitySuggestion as getEntitySuggestion } from '../src/translations/starter-names';
+import englishTodos from '../src/translations/todos/en.json';
+import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
 
 const calendar = 'calendar.anna';
 const hass = (states: Record<string, unknown> = {}) =>
@@ -241,5 +250,73 @@ describe('getEntitySuggestion', () => {
         .filter((value) => value !== undefined);
       expect(new Set(values).size, key).toBe(values.length);
     }
+  });
+});
+
+describe('the starters By entity offers, named in the user’s language (backlog item 897)', () => {
+  const named = (language?: string) =>
+    getEntitySuggestion(
+      { ...hass(), ...(language ? { locale: { language } } : {}) } as Types.Hass,
+      calendar,
+    )!.map(({ label }) => label);
+  const ENGLISH = ['Simple Agenda', 'Two Days by the Hour', 'Everything'];
+
+  it('names each starter in the language Home Assistant is in, English where the card has none', () => {
+    expect(named('de')).toEqual(['Einfache Terminliste', 'Zwei Tage nach Stunden', 'Alles']);
+    // Home Assistant names its Chinese by script, the card by region.
+    expect(named('zh-Hant')).toEqual([
+      CARD_LANGUAGE_STRINGS['zh-tw'].starterSimpleAgenda,
+      CARD_LANGUAGE_STRINGS['zh-tw'].starterTwoDays,
+      CARD_LANGUAGE_STRINGS['zh-tw'].starterEverything,
+    ]);
+    expect(named('en-GB')).toEqual(ENGLISH);
+    expect(named('tlh')).toEqual(ENGLISH);
+    expect(named()).toEqual(ENGLISH);
+  });
+
+  it('names them in English until the language’s file is in, then renames the same suggestions', async () => {
+    const french = TRANSLATIONS.fr;
+    forgetCardLanguage('fr');
+    let deliver!: (file: unknown) => void;
+    const restore = setLanguageImporter(() => new Promise((resolve) => (deliver = resolve)));
+    onTestFinished(() => {
+      setLanguageImporter(restore);
+      forgetCardLanguage('fr');
+      TRANSLATIONS.fr = french;
+    });
+
+    const offered = getEntitySuggestion(
+      { ...hass(), locale: { language: 'fr' } } as Types.Hass,
+      calendar,
+    )!;
+    const configs = offered.map(({ config }) => config);
+    expect(offered.map(({ label }) => label)).toEqual(ENGLISH);
+    expect(cardLanguageReady('fr')).toBe(false);
+
+    // The file as the build writes it for this card.
+    const table = (english: object, strings: object) => ({
+      keys: Object.keys(english),
+      values: cardTableValues(english, strings, 'fr'),
+    });
+    const source = cardLanguageFileSource(
+      Constants.VERSION.CURRENT,
+      table(englishCard, CARD_LANGUAGE_STRINGS.fr),
+      table(englishTodos, TODO_LANGUAGE_STRINGS.fr),
+    );
+    deliver({
+      default: new Function(
+        `return ${source.replace(/^export default/, '').replace(/;\n$/, '')}`,
+      )(),
+    });
+    await vi.waitFor(() => expect(cardLanguageReady('fr')).toBe(true));
+    await Promise.resolve();
+
+    expect(offered.map(({ label }) => label)).toEqual([
+      'Agenda simple',
+      'Deux jours heure par heure',
+      'Tout',
+    ]);
+    // The same suggestions, which Home Assistant keys by configuration: only their names moved.
+    expect(offered.map(({ config }) => config)).toEqual(configs);
   });
 });
