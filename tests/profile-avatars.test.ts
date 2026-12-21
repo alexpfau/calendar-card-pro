@@ -536,6 +536,42 @@ describe('a Month line giving way', () => {
     fitMonthLineLabels(host);
     expect(element.hasAttribute(GIVEN)).toBe(false);
   });
+
+  /*
+   * Backlog item 892: the full-size overlay grows in from a tenth of its size, and its card drew
+   * every Month line with its avatars given way. A line's boxes are read in the page's pixels,
+   * which the scale shrinks, and its six characters on a canvas, which it does not.
+   */
+  it('decides a line an ancestor scales as it decides it unscaled', async () => {
+    vi.resetModules();
+    const fit = await import('../src/utils/month-line-fit');
+    // Ten pixels a character, in the title's own pixels, as a canvas measures whatever scales it.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: (text: string) => ({ width: 10 * Array.from(text).length }),
+    } as unknown as CanvasRenderingContext2D);
+    const at = (room: number, scale: number) => {
+      const host = document.createElement('div');
+      host.innerHTML = `<div class="month-line" ${fit.GIVES_WAY} style="width: 200px"><span class="month-line-label">${AVATAR}</span><span class="month-line-title" style="font: 12px sans-serif"><!--?lit$1$-->Team meeting</span></div>`;
+      document.body.append(host);
+      const element = host.firstElementChild!;
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 200 * scale, 20 * scale),
+      );
+      vi.spyOn(
+        element.querySelector('.month-line-title')!,
+        'getBoundingClientRect',
+      ).mockReturnValue(new DOMRect(0, 0, room * scale, 14 * scale));
+      fit.fitMonthLineLabels(host);
+      return element.getAttribute(fit.GIVEN);
+    };
+    // Room for the six characters' 60 pixels keeps the avatar at every scale, and 59 of them,
+    // within the half pixel a measurement may carry, gives it way at every scale too.
+    for (const scale of [1, 0.5, 0.1]) {
+      expect(at(80, scale), `room 80 at ${scale}`).toBeNull();
+      expect(at(59, scale), `room 59 at ${scale}`).toBe('all');
+    }
+  });
 });
 
 describe('what leads a one-line entry and gives way', () => {
