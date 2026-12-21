@@ -86,7 +86,6 @@ export function movedTimes(
   const start = times.start;
   const length = times.end.getTime() - start.getTime();
   const startMin = Zone.hours(start) * 60 + Zone.minutes(start);
-  const lengthMin = Math.ceil(length / 60_000);
   const lowest = Math.ceil(-startMin / step);
   const days = getCalendarDayDiff(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
   const day = addDays(start, days);
@@ -97,12 +96,12 @@ export function movedTimes(
   // reach is reckoned on a 24-hour day, or on the day's own length where the clocks go back: a
   // 25-hour day can end an event that starts up to an hour later, where its repeated hour is its
   // last (backlog item 903). The search below settles the exact quarter.
-  const dayMin = Math.max(24 * 60, Math.round((nextDay - day.getTime()) / 60_000));
+  const dayMs = Math.max(24 * 3_600_000, nextDay - day.getTime());
   const highest = Math.max(
     lowest,
     Math.min(
       Math.floor((24 * 60 - 1 - startMin) / step),
-      Math.floor((dayMin - startMin - lengthMin) / step),
+      Math.floor((dayMs - startMin * 60_000 - length) / (step * 60_000)),
     ),
   );
   const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
