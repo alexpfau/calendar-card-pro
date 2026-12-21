@@ -50,6 +50,7 @@ import 'dayjs/locale/zh-tw';
 
 import { intlCache, intlLocales, intlSpeaks } from './intl-locales';
 import { DEFAULT_LANGUAGE } from './language-codes';
+import * as Zone from '../utils/zone';
 
 const relativeUnitFormatters = intlCache<string, Intl.RelativeTimeFormat>();
 
@@ -110,6 +111,25 @@ export function getNowString(locale: string): string {
 }
 
 /**
+ * A date whose browser fields read the card zone's wall clock at `date`.
+ *
+ * @param date - An instant
+ * @returns The browser-local date with the same wall reading
+ */
+function browserWall(date: Date): Date {
+  // eslint-disable-next-line zone/local-time -- zone: Day.js reads the browser's own fields
+  return new Date(
+    Zone.year(date),
+    Zone.month(date),
+    Zone.date(date),
+    Zone.hours(date),
+    Zone.minutes(date),
+    Zone.seconds(date),
+    Zone.milliseconds(date),
+  );
+}
+
+/**
  * Get relative time string (e.g., "in 2 days")
  *
  * Day.js decides the unit and the count, by its own thresholds, in every language. Where its
@@ -123,6 +143,22 @@ export function getNowString(locale: string): string {
  * @returns Formatted relative time string
  */
 export function getRelativeTimeString(date: Date, locale: string, reference?: Date): string {
+  // Day.js counts seconds, minutes and hours by the time between two moments, and days, months
+  // and years on the browser's wall clock. In another zone both are handed over as dates whose
+  // browser fields read the zone's wall clock, so it counts the zone's calendar; below the 22
+  // hours at which it turns from hours to days, the later one is the same time after the
+  // earlier instead, so an hour the clocks repeat or skip still counts as the time that passed.
+  if (Zone.key() === '') return wordedRelative(date, locale, reference);
+  const from = reference ?? new Date();
+  const wall = browserWall(from);
+  const elapsed = date.getTime() - from.getTime();
+  const target =
+    Math.abs(elapsed) < 22 * 3_600_000 ? new Date(wall.getTime() + elapsed) : browserWall(date);
+  return wordedRelative(target, locale, wall);
+}
+
+/** {@link getRelativeTimeString} on dates whose browser fields are the wall clock to count. */
+function wordedRelative(date: Date, locale: string, reference?: Date): string {
   const mappedLocale = mapLocale(locale);
   // A plain identifier, because the Day.js source guard in scripts/compact-payloads.mjs admits
   // nothing else as the argument to locale().

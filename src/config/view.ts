@@ -43,6 +43,7 @@ import {
   showsEventWeather,
   weatherEntityOf,
 } from '../utils/weather-position';
+import * as Zone from '../utils/zone';
 
 export { VIEWS };
 
@@ -4165,7 +4166,7 @@ export function loadedDaysToShow(config: Types.Config): number {
  */
 export function monthRowsStart(day: Date, firstDayOfWeek: number): Date {
   const first = ((Math.trunc(firstDayOfWeek) % 7) + 7) % 7;
-  return addDays(day, -((day.getDay() - first + 7) % 7));
+  return addDays(day, -((Zone.day(day) - first + 7) % 7));
 }
 
 /**
@@ -4176,7 +4177,7 @@ export function monthRowsStart(day: Date, firstDayOfWeek: number): Date {
  * @returns The grid's first day, at local midnight
  */
 export function monthHomeRowsStart(day: Date, firstDayOfWeek: number): Date {
-  return monthRowsStart(new Date(day.getFullYear(), day.getMonth(), 1), firstDayOfWeek);
+  return monthRowsStart(Zone.at(Zone.year(day), Zone.month(day), 1), firstDayOfWeek);
 }
 
 /**
@@ -4261,7 +4262,7 @@ export function monthOpensToday(startDate: string | undefined): boolean {
  * @returns The day, at local midnight
  */
 export function monthHomeDay(start: Date, opensToday: boolean, now: Date): Date {
-  return opensToday ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : start;
+  return opensToday ? Zone.at(Zone.year(now), Zone.month(now), Zone.date(now)) : start;
 }
 
 /**
@@ -4641,7 +4642,7 @@ export function visibleDayWindowStart(
     return 0;
   }
 
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfToday = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now)).getTime();
   const firstFromToday = days.findIndex((day) => day.timestamp >= startOfToday);
 
   return Math.min(firstFromToday === -1 ? days.length : firstFromToday, days.length - count);
