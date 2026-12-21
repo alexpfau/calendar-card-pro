@@ -2822,6 +2822,91 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
     ).toEqual(['', '']);
   });
 
+  it("gives a profile's chevron the menu's text color where its ink would not hold 3:1 (backlog item 893)", async () => {
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'anna', name: 'Anna', color: '#e53935', calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN, 'calendar.leo'] },
+      ],
+    } as Partial<Types.Config>);
+    stubCanvas();
+    themeTheMenu(card);
+    // Each chevron's ink, carried as the stylesheet carries it: Anna's the default theme's
+    // secondary text color, 4.8:1 on white; Ben's a theme's pale one, 1.6:1.
+    const INK: Record<string, string> = {
+      'profile:anna': 'rgb(114, 114, 114)',
+      'profile:ben': 'rgb(208, 208, 208)',
+    };
+    // Laid over the themed menu's colors, which the spy already returns.
+    const spy = vi.mocked(window.getComputedStyle);
+    const themed = spy.getMockImplementation()!;
+    spy.mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (!element.matches('.legend-menu-disclose')) return style;
+      const person = element
+        .closest('.legend-menu-person-head')
+        ?.querySelector<HTMLElement>('[data-person]')?.dataset.person;
+      return {
+        ...style,
+        textDecorationColor: INK[person ?? ''],
+        columnRuleColor: 'rgba(11, 131, 185, 0.18)',
+      } as CSSStyleDeclaration;
+    });
+    legendButton(card)!.click();
+    await settle(card);
+
+    const fallbacks = [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-disclose')].map(
+      (button) => button.style.getPropertyValue('--calendar-card-menu-disclose-fallback'),
+    );
+    expect(fallbacks).toEqual(['', TEXT]);
+  });
+
+  it('gives a row whose profile name is cut after two lines the full name as its tooltip (backlog item 893)', async () => {
+    const LONG = 'Alexandra Konstantinopoulou-Whitfield';
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'alex', name: LONG, calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    // Layout, which happy-dom has none of: a long name runs past its two lines, a short one fits.
+    const cut = (element: HTMLElement) =>
+      element.matches('.legend-menu-name') && (element.textContent ?? '').length > 20;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return cut(this) ? 60 : 40;
+    });
+    const titles = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-row')].map((row) =>
+        row.getAttribute('title'),
+      );
+    const directions = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-name')].map((name) =>
+        name.getAttribute('dir'),
+      );
+    // Closed, the menu has no layout, and nothing is marked.
+    expect(titles()).toEqual([null, null]);
+    expect(directions()).toEqual([null, null]);
+    legendButton(card)!.click();
+    await settle(card);
+    expect(titles()).toEqual([LONG, null]);
+    // The cut name reads in its own direction, so its ellipsis ends it; a name that fits is left
+    // as drawn.
+    expect(directions()).toEqual(['auto', null]);
+  });
+
   it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
     const card = await mount({
       title: 'Family',

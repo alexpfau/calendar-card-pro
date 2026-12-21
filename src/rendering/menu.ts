@@ -95,6 +95,18 @@ const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
 /** The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes (A41). */
 const ROW_CHECKS = ':scope.checks .legend-menu-check';
 
+/**
+ * The property a filter profile's chevron reads its ink from first, set to the menu's text color
+ * where the secondary text color would not hold 3:1 on the menu or under its press wash.
+ */
+const DISCLOSE_FALLBACK = '--calendar-card-menu-disclose-fallback';
+
+/** The chevrons opening a profile's calendars and lists in the filter's menu (A23). */
+const DISCLOSES = ':scope .legend-menu-disclose';
+
+/** The profiles' names in the filter's menu, cut after two lines (identity-styles.ts). */
+const PROFILE_NAMES = ':scope .legend-menu-name';
+
 //-----------------------------------------------------------------------------
 // PLACEMENT
 //-----------------------------------------------------------------------------
@@ -394,6 +406,38 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
         text: menu.color,
       }),
     );
+  }
+  // A profile's chevron, tested as a check is: its ink and its press wash carried the same way
+  // (identity-styles.ts).
+  for (const disclose of dialog.querySelectorAll<HTMLElement>(DISCLOSES)) {
+    const button = getComputedStyle(disclose);
+    setSurfaceColor(
+      disclose,
+      DISCLOSE_FALLBACK,
+      checkFallback(dialog.ownerDocument, {
+        check: button.textDecorationColor,
+        pressed: button.columnRuleColor,
+        surface: menu.backgroundColor,
+        text: menu.color,
+      }),
+    );
+  }
+  // A profile's name cut short shows in full as its row's tooltip, as a chip's does
+  // (`markShortenedChips`): only layout says which are cut, and the menu has layout only while open.
+  // A cut name also takes its own text's direction, so its ellipsis ends the name: in a
+  // right-to-left menu a Latin name's ellipsis otherwise fell on its left and covered its first
+  // letter. A name that fits is left as it is drawn.
+  for (const name of dialog.querySelectorAll<HTMLElement>(PROFILE_NAMES)) {
+    const row = name.closest('.legend-menu-row');
+    if (!row) continue;
+    // Measured as the menu draws it, before a direction of its own changes nothing but the ellipsis.
+    if (name.scrollHeight > name.clientHeight + 0.5) {
+      row.setAttribute('title', name.textContent?.trim() ?? '');
+      name.setAttribute('dir', 'auto');
+    } else {
+      row.removeAttribute('title');
+      name.removeAttribute('dir');
+    }
   }
 }
 

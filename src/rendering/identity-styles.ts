@@ -335,6 +335,29 @@ export const identityStyles: CSSResult = css`
     min-width: 0;
   }
 
+  /* A profile's name takes two lines at most, then an ellipsis (backlog item 893): at 320px a long
+     one wrapped to three or four beside its chevron and Only. Its row then shows the full name as
+     its tooltip, as a chip does (menu.ts › paintMenu), and a screen reader reads it whole. A shared
+     space's name keeps the second line saying what it holds, so it is left to wrap. */
+  .legend-menu-name:not(:has(.legend-menu-sources)) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* A cut name reads in its own text's direction, so its ellipsis ends it (menu.ts › paintMenu),
+     and keeps the menu's side, beside its avatar. Right-aligned, a left-to-right name's ellipsis
+     overhangs its box in Chromium, which clipped its last dot; the end padding takes it in. */
+  .legend-menu-name[dir='auto'] {
+    text-align: left;
+  }
+
+  .legend-menu-row:dir(rtl) > .legend-menu-name[dir='auto'] {
+    padding-inline-end: 0.3em;
+    text-align: right;
+  }
+
   .legend-menu-disclose {
     position: relative;
     display: flex;
@@ -347,9 +370,18 @@ export const identityStyles: CSSResult = css`
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: var(--secondary-text-color);
+    color: var(--calendar-card-menu-disclose-fallback, var(--secondary-text-color));
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The chevron's ink and its press wash, carried in two colors a button does not draw, so the
+     menu's controller tests the ink on the menu and under the wash and hands it the menu's text
+     color where it would not hold 3:1 (menu.ts › paintMenu), as it does a filter row's check.
+     The secondary text color holds on the default themes, so they draw it as before. */
+  .legend-menu-disclose {
+    text-decoration-color: var(--secondary-text-color);
+    column-rule-color: var(--calendar-card-toolbar-step-pressed);
   }
 
   .legend-menu-disclose::before {
@@ -359,6 +391,15 @@ export const identityStyles: CSSResult = css`
     inset-inline-start: -1px;
     width: 1px;
     background: var(--divider-color);
+  }
+
+  /* Forced colors drop every background, the hairline's with them: it is drawn in the system's
+     text color there, as Only's edge and the menu's other rules are. */
+  @media (forced-colors: active) {
+    .legend-menu-disclose::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
   }
 
   .legend-menu-disclose svg {
@@ -494,7 +535,8 @@ export const identityStyles: CSSResult = css`
   }
 
   /* The filter menu's rows each end in Only, a text button outside the row's label so it never
-     toggles the chip: in the accent, as the menu's commands are, with a 44px target. */
+     toggles the chip: in the accent, as the menu's commands are, with a 44px target. Its corners
+     round at the row's end alone, by logical side, so a right-to-left menu mirrors them. */
   .legend-menu-only-row {
     display: flex;
     align-items: center;
@@ -518,7 +560,10 @@ export const identityStyles: CSSResult = css`
     padding-inline: 12px;
     border: none;
     border-inline-start: 1px solid var(--divider-color);
-    border-radius: 0 8px 8px 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+    border-end-start-radius: 0;
     background: transparent;
     --calendar-card-accent-ink-source: var(--primary-color);
     color: var(--calendar-card-accent-ink, var(--primary-color));

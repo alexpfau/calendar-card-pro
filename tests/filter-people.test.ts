@@ -664,6 +664,73 @@ describe('a profile of several calendars on a card without lists (A23)', () => {
   });
 });
 
+describe('calendars and lists named alike in a profile’s split (backlog item 893)', () => {
+  it('names each so no two read alike: Home Assistant’s name where that tells it apart, else its id', async () => {
+    const card = await mount({
+      ...MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [
+            { entity: ANNA, name: 'Anna' },
+            { entity: LEO, name: 'Anna' },
+          ],
+          todo_lists: [
+            { entity: CHORES, name: 'Anna' },
+            { entity: HOMEWORK, name: 'Anna' },
+          ],
+        },
+        {
+          id: 'ben',
+          name: 'Ben',
+          calendars: [
+            { entity: 'calendar.ben_home', name: 'Ben' },
+            { entity: 'calendar.ben_work', name: 'Ben' },
+          ],
+        },
+      ],
+    });
+    for (const at of [0, 1]) await press(card, $$(card, '.legend-menu-disclose')[at]);
+    // Home Assistant calls Anna's calendar and her chores list "Anna", so each still reads as hers;
+    // it names Ben's two calendars nothing, so they read as their ids.
+    expect(split(card).map(([label]) => label)).toEqual([
+      'Calendar',
+      'Leo',
+      'To-dos',
+      'Homework',
+      'calendar.ben_home',
+      'calendar.ben_work',
+    ]);
+
+    // Named "Ben" and "Calendar" there, both would read "Calendar": compared as drawn, they keep
+    // their ids.
+    const base = hass();
+    const state = (id: string, name: string) => ({
+      ...base.states[ANNA],
+      entity_id: id,
+      attributes: { friendly_name: name },
+    });
+    card.hass = {
+      ...base,
+      states: {
+        ...base.states,
+        'calendar.ben_home': state('calendar.ben_home', 'Ben'),
+        'calendar.ben_work': state('calendar.ben_work', 'Calendar'),
+      },
+    } as Types.Hass;
+    await settle([card]);
+    expect(
+      split(card)
+        .map(([label]) => label)
+        .slice(4),
+    ).toEqual(['calendar.ben_home', 'calendar.ben_work']);
+  });
+});
+
 describe('a calendar its viewer’s conditions hide, under a profile of several (A23)', () => {
   const CONDITIONED = {
     ...MENU,
@@ -684,16 +751,38 @@ describe('a calendar its viewer’s conditions hide, under a profile of several 
   const annaSource = 'source:anna/calendar.anna';
   const benSource = 'source:anna/calendar.ben';
 
-  it('has no row in the profile’s split, and leaves the profile hidden once the rest is', async () => {
+  it('draws the profile as one of a single calendar, its row hiding that calendar alone (backlog item 893)', async () => {
     const card = await mount(CONDITIONED);
-    await press(card, disclose(card));
-    expect(split(card).map(([, id]) => id)).toEqual([annaSource]);
-    await press(
-      card,
-      $(card, `.legend-menu-split [data-calendar="source:anna/calendar.anna"] input`)!,
-    );
-    expect(head(card, P_ANNA).checked).toBe(false);
-    expect(head(card, P_ANNA).indeterminate).toBe(false);
+    // No split to open for one row: Anna's row is her one calendar's, named and drawn as hers.
+    expect($(card, '.legend-menu-disclose')).toBeNull();
+    expect($(card, '.legend-menu-split')).toBeNull();
+    const row = () => $(card, `.legend-menu-row[data-calendar="${annaSource}"]`)!;
+    expect(row().querySelector('.legend-menu-name')!.textContent).toBe('Anna');
+    expect(row().querySelector('.legend-menu-face')).not.toBeNull();
+    await press(card, row().querySelector('input')!);
+    // Ben's calendar, which the conditions hide here, keeps what it was set to.
+    expect(hidden(card)).toEqual([annaSource]);
+    expect(row().querySelector('input')!.checked).toBe(false);
+    expect(row().classList.contains('hidden-calendar')).toBe(true);
+
+    // Shown to Ben, the profile holds both again, and opens to them as they were left.
+    card.hass = { ...hass(), user: { id: 'u-ben' } } as Types.Hass;
+    await settle([card]);
+    expect(head(card, P_ANNA).indeterminate).toBe(true);
+    expect(split(card).map(([, id, checked]) => [id, checked])).toEqual([
+      [annaSource, false],
+      [benSource, true],
+    ]);
+  });
+
+  it('draws its chip as one calendar’s, pressed while that calendar shows', async () => {
+    const card = await mount({ ...CONDITIONED, ...CHIPS });
+    expect(chip(card, P_ANNA).hasAttribute('role')).toBe(false);
+    expect(chip(card, P_ANNA).getAttribute('aria-pressed')).toBe('true');
+    await press(card, chip(card, P_ANNA));
+    expect(hidden(card)).toEqual([annaSource]);
+    expect(chip(card, P_ANNA).getAttribute('aria-pressed')).toBe('false');
+    expect(chip(card, P_ANNA).classList.contains('hidden-calendar')).toBe(true);
   });
 
   it('preserves the conditioned source’s filter choice across both bulk actions', async () => {

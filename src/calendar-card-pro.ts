@@ -16814,12 +16814,34 @@ class CalendarCardPro extends LitElement {
             };
           })
         : undefined;
+    // Its split names each calendar, and each list, so no two of them read alike (backlog item 893),
+    // compared as the menu draws them: one named as the profile reads "Calendar" or "To-dos" there.
+    const named = <T extends Legend.LegendCalendar>(
+      rows: T[],
+      entity: (row: T, at: number) => string,
+      generic: string,
+    ) =>
+      CalendarNames.distinctNames(
+        rows.map((row, at) => ({ entity: entity(row, at), name: row.name })),
+        this.hass,
+        (each) => (each === name ? generic : each),
+      ).map((distinct, at) =>
+        distinct === rows[at].name ? rows[at] : { ...rows[at], name: distinct },
+      );
+    const ownCalendars =
+      calendars &&
+      named(calendars, (_, at) => entityIds[at], this._haString('panel.calendar') ?? 'Calendar');
+    const ownParts = named(
+      [...parts],
+      (part) => part.id,
+      Localize.getTranslations(this.effectiveLanguage).viewTodos,
+    );
     return {
       id,
       name,
       shown: !hidden.has(id),
-      ...(calendars && { calendars }),
-      ...(parts.length > 0 && { parts }),
+      ...(ownCalendars && { calendars: ownCalendars }),
+      ...(parts.length > 0 && { parts: ownParts }),
       // A profile of lists alone is its lists: its key hides nothing of its own.
       ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
       color,
