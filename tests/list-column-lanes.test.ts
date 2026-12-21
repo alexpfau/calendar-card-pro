@@ -259,10 +259,10 @@ describe('a list drawing lanes', () => {
     const initial = $$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial')!;
     expect(text(initial)).toBe('ಝೂಮೊ');
     expect(initial.classList.contains('lane-initial-wide')).toBe(true);
-    // 50 / 1.456 = 34.3 hundredths of the circle, 0.772em, in a circle kept 2.25 of the
+    // 45 / 1.456 = 30.9 hundredths of the circle, 0.695em, in a circle kept 2.25 of the
     // header's ems across.
     expect(initial.getAttribute('style')).toBe(
-      'font-size: 0.772em; width: 2.915em; height: 2.915em',
+      'font-size: 0.695em; width: 3.236em; height: 3.236em',
     );
   });
 

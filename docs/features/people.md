@@ -148,8 +148,11 @@ profiles:
   fit the circle, so an avatar written `AB` never reads as one written `A`.
 - **A letter is counted as you read it**, its accents, vowel signs and conjuncts with it, so
   `avatar: श्रीक्ष` is two letters and `avatar: zé` draws **ZÉ**. Letters of a script that would
-  reach past the circle, such as Tamil, Malayalam or Thai with its tone marks, are drawn smaller
-  until they fit.
+  reach the circle's edge, such as Tamil, Malayalam or Thai with its tone marks, are drawn smaller
+  until they sit inside it with the margin the widest Latin letters have.
+- **Initials follow the script.** A Thai or Lao word's initial is its first consonant, not a
+  vowel written before it, so **เพชร** gives **พ**, and Georgian initials stay as written rather
+  than in capitals.
 
 ## 🏷️ Avatars Before a Title
 

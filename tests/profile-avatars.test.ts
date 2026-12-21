@@ -77,6 +77,24 @@ describe('initials', () => {
     expect(initialsOf('ဏော မြ')).toBe('ဏောမြ');
   });
 
+  it('take a Thai or Lao word’s first consonant, not a vowel written before it (backlog item 894)', () => {
+    expect(initialsOf('เพชร ใจดี')).toBe('พจ');
+    expect(initialsOf('แก้ว โสภา')).toBe('ก้ส');
+    expect(initialsOf('ແກ້ວ ໄຊ')).toBe('ກ້ຊ');
+    // A word of a leading vowel alone keeps it.
+    expect(initialsOf('ไ')).toBe('ไ');
+  });
+
+  it('keep Georgian as written, never in its capitals (backlog item 894)', () => {
+    expect(initialsOf('ლაშა გიორგაძე')).toBe('ლგ');
+    expect(resolveAvatar({ name: 'X', avatar: 'ლშ' })?.shape).toEqual({
+      kind: 'initials',
+      letters: 'ლშ',
+    });
+    // Other scripts still take their capitals.
+    expect(initialsOf('anna ben')).toBe('AB');
+  });
+
   it('count them alike where the browser has no segmenter', async () => {
     const corpus = [
       'Ze\u0301ro',
@@ -328,10 +346,11 @@ describe('renderAvatar', () => {
           .querySelector('text')
           ?.getAttribute('font-size');
       // At 38 hundredths of the diameter two letters reach 55 of the radius's 50, so they take
-      // 50 / 1.456 = 34.3; one letter at 56 reaches 45 and keeps its share.
-      expect(share('कौमौ')).toBe('34.3');
-      expect(share('क')).toBe('56');
-      expect(lettersShare('கௌமொ', 38)).toBe(34.3);
+      // 45 / 1.456 = 30.9, keeping the ink to nine tenths of the radius; one letter at 56 reaches
+      // 45.1 and takes 45 / 0.806 = 55.8.
+      expect(share('कौमौ')).toBe('30.9');
+      expect(share('क')).toBe('55.8');
+      expect(lettersShare('கௌமொ', 38)).toBe(30.9);
       // The scripts the shares were judged on keep them, and are never measured.
       expect(share('AW')).toBe('44');
       expect(share('ЖЩ')).toBe('38');

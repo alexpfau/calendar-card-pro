@@ -12,6 +12,7 @@ import {
   NO_LETTERS_ICON,
   graphemes,
   initialsOf,
+  upper,
 } from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
 import * as Helpers from '../utils/helpers';
@@ -29,21 +30,6 @@ export interface AvatarProfile {
   readonly avatar?: string;
   /** The entity `home-assistant` reads its icon from: its first calendar or list. */
   readonly iconSource?: string;
-}
-
-/**
- * Upper case in a locale, falling back to the browser's where it cannot read the locale.
- *
- * @param text - The text
- * @param locale - The card's language
- * @returns The text, upper case
- */
-function upper(text: string, locale?: string): string {
-  try {
-    return text.toLocaleUpperCase(locale);
-  } catch {
-    return text.toLocaleUpperCase();
-  }
 }
 
 /** One letter as a reader counts it: a letter with the marks that accent or join it. */

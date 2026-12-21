@@ -203,19 +203,40 @@ function upperLetter(letter: string, locale?: string): string {
   return graphemes(upper(letter, locale))[0] ?? letter;
 }
 
+/** Georgian as it is written, Mkhedruli, whose capitals Georgian does not use for initials. */
+const MKHEDRULI = /[\u10D0-\u10FA\u10FD-\u10FF]/u;
+
 /**
- * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ * Upper case in a locale, falling back to the browser's where it cannot read the locale. Georgian
+ * stays as written: its capitals, Mtavruli, are a display style rather than initials.
  *
  * @param text - The text
  * @param locale - The card's language
  * @returns The text, upper case
  */
-function upper(text: string, locale?: string): string {
+export function upper(text: string, locale?: string): string {
+  if (MKHEDRULI.test(text)) return text;
   try {
     return text.toLocaleUpperCase(locale);
   } catch {
     return text.toLocaleUpperCase();
   }
+}
+
+/** A Thai or Lao vowel written before the consonant it is said after. */
+const LEADING_VOWEL = /^[\u0E40-\u0E44\u0EC0-\u0EC4]/u;
+
+/**
+ * A word's first letter: in Thai and Lao, the consonant after a vowel written ahead of it, as
+ * "เพชร" begins with พ.
+ *
+ * @param word - The word
+ * @returns Its first letter, or undefined for a word with none
+ */
+function firstLetter(word: string): string | undefined {
+  const letters = graphemes(word).filter((each) => LETTER.test(each));
+  const [first, next] = letters;
+  return first !== undefined && LEADING_VOWEL.test(first) && next !== undefined ? next : first;
 }
 
 /**
@@ -229,7 +250,7 @@ function upper(text: string, locale?: string): string {
 export function initialsOf(name: string, locale?: string): string {
   return name
     .split(WORD_BREAK)
-    .map((word) => graphemes(word).find((each) => LETTER.test(each)))
+    .map(firstLetter)
     .filter((first): first is string => first !== undefined)
     .slice(0, 2)
     .map((letter) => upperLetter(letter, locale))
@@ -287,8 +308,8 @@ function inkReach(letters: string): number | undefined {
 
 /**
  * The size letters take in a circle, in hundredths of its diameter: the share asked for, or less
- * where the letters' ink would reach past the circle at it. Only a script the shares were not
- * judged on is measured (Devanagari, Tamil, Thai, Arabic, …), so Latin, Greek, Cyrillic, Han,
+ * where the letters' ink would reach past nine tenths of the circle's radius at it. Only a script
+ * the shares were not judged on is measured (Devanagari, Tamil, Thai, Arabic, …), so Latin, Greek, Cyrillic, Han,
  * Hangul and kana, with or without marks of their own, keep their share as it is.
  *
  * @param letters - The letters
@@ -298,9 +319,10 @@ function inkReach(letters: string): number | undefined {
 export function lettersShare(letters: string, share: number): number {
   if (SETTLED_SCRIPT.test(letters)) return share;
   const reach = inkReach(letters);
-  // The circle's radius is half its diameter, 50 hundredths.
-  if (reach === undefined || reach * share <= 50) return share;
-  return Math.floor(500 / reach) / 10;
+  // The ink keeps to 45 hundredths, nine tenths of the circle's radius of 50: a margin like the
+  // widest Latin pair's at its share.
+  if (reach === undefined || reach * share <= 45) return share;
+  return Math.floor(450 / reach) / 10;
 }
 
 /**

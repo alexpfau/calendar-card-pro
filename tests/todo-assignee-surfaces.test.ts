@@ -361,7 +361,7 @@ describe('a list under one person', () => {
   it('draws a face’s letters smaller where they would reach past its circle (backlog item 894)', async () => {
     // Each letter's ink 90 either side of its center at 100px: two reach 1.844 font sizes from
     // it, past the stylesheet's wide pair, 48 × 38 / 56 = 32.6 hundredths of the face, and take
-    // 50 / 1.844 = 27.1.
+    // 45 / 1.844 = 24.4.
     const ink = measureInk(90);
     try {
       const config = {
@@ -376,7 +376,7 @@ describe('a list under one person', () => {
       );
       expect(text(initial)).toBe('ഝൌമൊ');
       expect(initial?.classList.contains('todo-face-wide')).toBe(true);
-      expect(initial?.getAttribute('style')).toBe('font-size: calc(var(--todo-face) * 0.271)');
+      expect(initial?.getAttribute('style')).toBe('font-size: calc(var(--todo-face) * 0.244)');
     } finally {
       ink.restore();
     }

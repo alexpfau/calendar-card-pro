@@ -196,7 +196,7 @@ function faceLetters(
   const pair = graphemes(letters).length > 1;
   const wide = pair && lettersAreWide(letters);
   // The stylesheet's share of the face (todos/styles.ts › .todo-face > span), less where the
-  // letters' ink would reach past the circle at it.
+  // letters' ink would come too near its edge (avatar.ts › lettersShare).
   const share = (48 * (pair ? (wide ? 38 : 44) : 56)) / 56;
   const fits = lettersShare(letters, share);
   return html`<span
