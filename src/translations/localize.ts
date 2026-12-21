@@ -11,8 +11,9 @@ import * as Types from '../config/types';
  * Includes the notice drawn before the card starts, the label before the calendars a load still
  * waits for (backlog item 837), the event popover's names for its title and notes fields,
  * where Home Assistant's dialog says Summary and Description, "Add event" where a new event's
- * title is empty, and the names of the starters Home Assistant offers under By entity (backlog
- * item 897). The to-do kit uses `Types.Translations`, whose shape is part of its contract, so
+ * title is empty, the names of the starters Home Assistant offers under By entity (backlog
+ * item 897), and what to do on a card holding no calendar and no list yet (backlog item 896).
+ * The to-do kit uses `Types.Translations`, whose shape is part of its contract, so
  * strings only the card reads stay here.
  */
 export type CardTranslations = Types.Translations &
@@ -22,6 +23,7 @@ export type CardTranslations = Types.Translations &
     eventTitle: string;
     eventNotes: string;
     addEvent: string;
+    setup: string;
   };
 
 /**

@@ -2539,8 +2539,6 @@ export interface Translations {
   loading: string;
   noEvents: string;
   error: string;
-  /** What to do on a card holding no calendar and no to-do list yet. */
-  setup: string;
   /** Label before the names of calendars that could not be loaded. */
   loadFailed: string;
   /** The title a new event drawn in a grid shows until it has one of its own. */
