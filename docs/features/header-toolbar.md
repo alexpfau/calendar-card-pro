@@ -472,13 +472,13 @@ profiles:
     name: Kofi
     color: '#00897b'
     calendars:
-      - entity: calendar.cafe_rota
+      - entity: calendar.cafe_shifts
         allowlist: Kofi
   - id: elif
     name: Elif
     color: '#c2185b'
     calendars:
-      - entity: calendar.cafe_rota
+      - entity: calendar.cafe_shifts
         allowlist: Elif
   - id: cafe
     name: Café
@@ -503,8 +503,8 @@ toolbar:
   **Only Kofi**, and its **×** shows everyone again.
 - **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos
   nobody took on his own lists**, and hides the rest: other profiles' calendars, the Café's
-  bookings among them, and the to-dos nobody took on other lists. His shifts stay, since the rota
-  under his profile is his. A to-do on one profile's own list given to another is under Only that
+  bookings among them, and the to-dos nobody took on other lists. His shifts stay, since the shift
+  schedule under his profile is his. A to-do on one profile's own list given to another is under Only that
   other profile.
 - **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
 - **A profile that holds one list and nothing else** is shown in the menu as that list, by the
@@ -528,9 +528,9 @@ toolbar:
   never shows what they hide from this viewer.
 - A profile [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
   unless it is the one shown.
-- A calendar in a profile of its own, such as a shared rota, hides under Only with everything
+- A calendar in a profile of its own, such as a shared shift schedule, hides under Only with everything
   else, the viewer's own shifts on it included. To keep a shift in view, give each worker a
-  calendar of their own, or put the rota under each worker's profile, filtered to their name, as
+  calendar of their own, or put the schedule under each worker's profile, filtered to their name, as
   the [Coffee Shop](/guide/coffee-shop) does; see
   [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - Two cards with the same configuration share Only, as they share their hidden calendars, in other

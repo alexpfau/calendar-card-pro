@@ -292,9 +292,8 @@ profiles:
 Every profile on a card can be handed to-dos, the staff of a shop and its own lists alike. A
 to-do's details offer **Assigned to** with **None** and then every profile, by avatar and name, in
 profile order. A press checks or unchecks a profile, so a to-do can go to one profile or several,
-and their faces then show on the to-do wherever it is drawn, overlapping, up to three and then
-"+N". The [Coffee Shop](/guide/coffee-shop) story is built on it; here its staff without their
-rota:
+and their faces then show on the to-do, overlapping, up to three and then "+N". The [Coffee Shop](/guide/coffee-shop) story is built on it; here its staff without their
+shifts:
 
 ```yaml
 profiles:
@@ -318,8 +317,8 @@ profiles:
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
-- **Only**, in the calendar filter's menu, shows one profile's calendars and lists and the to-dos
-  handed to it; see [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
+- **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos handed to it
+  on any list, and those nobody took on its own lists; see [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 
 ## 👁️ Who Sees a Profile
 

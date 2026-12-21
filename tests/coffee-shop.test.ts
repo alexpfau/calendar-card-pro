@@ -1,10 +1,10 @@
 /**
- * The Coffee Shop card, read off its page and mounted: one rota under each person, filtered to
+ * The Coffee Shop card, read off its page and mounted: one shift schedule under each person, filtered to
  * their name, the shop's bookings and jobs under its own profile, a job two people share, and Only.
  *
  * The page promises a chip for each of Sami, Kofi and Elif ahead of the Café's, each person's
  * shifts under their own profile, and Only Kofi showing his shifts and his jobs, the shared one
- * included, and nothing else. A card that dropped a rota entry's `allowlist`, or read the shared
+ * included, and nothing else. A card that dropped a schedule entry's `allowlist`, or read the shared
  * job's second assignee as nobody, would still render and look plausible.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +29,7 @@ const shift = (summary: string, day: '17' | '18', start: string, end: string) =>
 });
 
 const PAYLOAD = {
-  'calendar.cafe_rota': [
+  'calendar.cafe_shifts': [
     shift('Early shift: Sami', '17', '04:30', '12:30'),
     shift('Mid shift: Kofi', '17', '08:00', '16:30'),
     shift('Late shift: Elif', '17', '10:00', '16:30'),
@@ -47,6 +47,10 @@ const ITEMS = {
     }),
     pushed('c2', 'Order oat milk', { due: '2026-06-17', description: line('sami') }),
     pushed('c3', 'Write the specials board', { due: '2026-06-17' }),
+    pushed('c4', 'Backflush the espresso machine', {
+      due: '2026-06-19',
+      description: `${line('kofi')}; priority=medium`,
+    }),
   ],
 };
 
@@ -99,7 +103,7 @@ const sharedFaces = (root: ShadowRoot) =>
     );
 
 describe('the Coffee Shop card behaves as its page describes', () => {
-  it('puts the rota under each person, filtered to their name, and the jobs under the Café', () => {
+  it('puts the shifts under each person, filtered to their name, and the jobs under the Café', () => {
     const { config, entities } = readStoryCard('coffee-shop');
     const profiles = config.profiles as Array<Record<string, unknown>>;
     expect(
@@ -111,15 +115,15 @@ describe('the Coffee Shop card behaves as its page describes', () => {
         profile.todo_lists ?? [],
       ]),
     ).toEqual([
-      ['Sami', [['calendar.cafe_rota', 'Sami']], []],
-      ['Kofi', [['calendar.cafe_rota', 'Kofi']], []],
-      ['Elif', [['calendar.cafe_rota', 'Elif']], []],
+      ['Sami', [['calendar.cafe_shifts', 'Sami']], []],
+      ['Kofi', [['calendar.cafe_shifts', 'Kofi']], []],
+      ['Elif', [['calendar.cafe_shifts', 'Elif']], []],
       ['Café', [['calendar.cafe_bookings']], ['todo.cafe_jobs']],
     ]);
     expect(entities.map((entity) => entity.entity)).toEqual([
-      'calendar.cafe_rota',
-      'calendar.cafe_rota',
-      'calendar.cafe_rota',
+      'calendar.cafe_shifts',
+      'calendar.cafe_shifts',
+      'calendar.cafe_shifts',
       'calendar.cafe_bookings',
     ]);
   });
@@ -137,31 +141,69 @@ describe('the Coffee Shop card behaves as its page describes', () => {
     },
   );
 
+  /** What Only shows, by person: the shifts in their lane, the jobs in the Café's. */
   const ONLY = {
-    Kofi: ['Early shift: Kofi', 'Mid shift: Kofi', 'Set up the birthday party'],
-    Elif: ['Late shift: Elif', 'Set up the birthday party'],
+    Kofi: {
+      shifts: ['Early shift: Kofi', 'Mid shift: Kofi'],
+      jobs: ['Backflush the espresso machine', 'Set up the birthday party'],
+    },
+    Elif: { shifts: ['Late shift: Elif'], jobs: ['Set up the birthday party'] },
   };
 
-  for (const view of ['column', 'list'] as const) {
-    for (const [who, expected] of Object.entries(ONLY)) {
-      it(
-        `shows ${who}’s shifts and jobs, the shared one with both faces, under Only ${who} in ${view}`,
-        { timeout: 15_000 },
-        async () => {
-          const { card, root } = await coffeeShop(view === 'list' ? 'list' : undefined);
-          expect(card.effectiveView).toBe(view);
-          expect(drawn(root)).toContain('Birthday party, 14 guests');
-          (
-            root.querySelector(`.legend-menu-only[aria-label="Show only ${who}"]`) as HTMLElement
-          ).click();
-          await settle(card);
-          await settle(card);
-          await vi.waitFor(() => expect(drawn(root)).toEqual(expected), { timeout: 5_000 });
-          const faces = sharedFaces(root);
-          expect(faces.length).toBeGreaterThan(0);
-          expect(new Set(faces)).toEqual(new Set(['KE']));
-        },
-      );
-    }
+  for (const [who, { shifts, jobs }] of Object.entries(ONLY)) {
+    it(
+      `puts ${who}’s shifts in that lane and the jobs in the Café’s under Only ${who} in Columns`,
+      { timeout: 15_000 },
+      async () => {
+        const { card, root } = await coffeeShop();
+        expect(card.effectiveView).toBe('column');
+        expect(drawn(root)).toContain('Birthday party, 14 guests');
+        (
+          root.querySelector(`.legend-menu-only[aria-label="Show only ${who}"]`) as HTMLElement
+        ).click();
+        await settle(card);
+        await settle(card);
+        const lane = (key: string) => {
+          const cells = root.querySelectorAll(`.lane-cell[data-lane="profile:${key}"]`);
+          return [...cells].flatMap((cell) =>
+            [...cell.querySelectorAll('.event-title:not(.empty-day-title), .todo-title')].map(
+              titleText,
+            ),
+          );
+        };
+        await vi.waitFor(() => expect(lane(who.toLowerCase()).sort()).toEqual(shifts), {
+          timeout: 5_000,
+        });
+        expect(lane('cafe').sort()).toEqual(jobs);
+        for (const other of ['sami', 'kofi', 'elif'].filter((id) => id !== who.toLowerCase())) {
+          expect(lane(other)).toEqual([]);
+        }
+        expect(drawn(root)).toEqual([...shifts, ...jobs].sort());
+        // The Café lane's row. The docked sidebar needs a measured width, which happy-dom has not,
+        // so its Today is left to the capture plan's checks.
+        const faces = sharedFaces(root);
+        expect(faces.length).toBeGreaterThan(0);
+        expect(new Set(faces)).toEqual(new Set(['KE']));
+      },
+    );
+
+    it(
+      `shows ${who}’s shifts and jobs, the shared one with both faces, under Only ${who} in List`,
+      { timeout: 15_000 },
+      async () => {
+        const { card, root } = await coffeeShop('list');
+        expect(card.effectiveView).toBe('list');
+        expect(drawn(root)).toContain('Birthday party, 14 guests');
+        (
+          root.querySelector(`.legend-menu-only[aria-label="Show only ${who}"]`) as HTMLElement
+        ).click();
+        await settle(card);
+        await settle(card);
+        await vi.waitFor(() => expect(drawn(root)).toEqual([...shifts, ...jobs].sort()), {
+          timeout: 5_000,
+        });
+        expect(new Set(sharedFaces(root))).toEqual(new Set(['KE']));
+      },
+    );
   }
 });
