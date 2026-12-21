@@ -35,6 +35,7 @@
   "noEvents": "Engir viðburðir",
   "loading": "Hleður inn dagatal...",
   "error": "Villa: Dagatalseining finnst ekki eða er vanstillt",
+  "setup": "Veldu dagatal eða verkefnalista í stillingum spjaldsins.",
   "loadFailed": "Tókst ekki að hlaða inn:",
   "stillLoading": "Enn að hlaðast inn:",
   "newEvent": "Nýr viðburður",
@@ -60,5 +61,10 @@
   "onlyEveryone": "Aðeins, öll sýnd",
   "onlyStatus": "Aðeins sýnt: {name}.",
   "everyoneShown": "Öll sýnd.",
-  "private": "Einka"
+  "private": "Einka",
+  "starterSimpleAgenda": "Einföld dagskrá",
+  "starterTwoDays": "Tveir dagar eftir klukkustundum",
+  "starterEverything": "Allt",
+  "starterTodos": "Verkefni",
+  "starterTodosCalendars": "Verkefni og dagatöl"
 }

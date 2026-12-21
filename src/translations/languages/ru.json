@@ -35,6 +35,7 @@
   "noEvents": "Нет событий",
   "loading": "Загрузка событий календаря...",
   "error": "Ошибка: Объект календарь, не найден или неправильно настроен",
+  "setup": "Выберите календарь или список дел в настройках карточки.",
   "loadFailed": "Не удалось загрузить:",
   "stillLoading": "Ещё загружается:",
   "newEvent": "Новое событие",
@@ -60,5 +61,10 @@
   "onlyEveryone": "Только, показаны все",
   "onlyStatus": "Показано только: {name}.",
   "everyoneShown": "Показаны все.",
-  "private": "Личное"
+  "private": "Личное",
+  "starterSimpleAgenda": "Простое расписание",
+  "starterTwoDays": "Два дня по часам",
+  "starterEverything": "Всё",
+  "starterTodos": "Задачи",
+  "starterTodosCalendars": "Задачи и календари"
 }

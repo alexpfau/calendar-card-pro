@@ -27,6 +27,7 @@
   "noEvents": "אין אירועים",
   "loading": "טוען אירועי לוח שנה...",
   "error": "שגיאה: ישות לוח השנה לא נמצאה או לא מוגדרת כראוי",
+  "setup": "יש לבחור לוח שנה או רשימת מטלות בהגדרות הכרטיס.",
   "loadFailed": "הטעינה נכשלה:",
   "stillLoading": "עדיין בטעינה:",
   "newEvent": "אירוע חדש",
@@ -52,5 +53,10 @@
   "onlyEveryone": "רק, כולם מוצגים",
   "onlyStatus": "בתצוגה: {name} בלבד.",
   "everyoneShown": "כולם מוצגים.",
-  "private": "פרטי"
+  "private": "פרטי",
+  "starterSimpleAgenda": "יומן פשוט",
+  "starterTwoDays": "יומיים לפי שעות",
+  "starterEverything": "הכול",
+  "starterTodos": "משימות",
+  "starterTodosCalendars": "משימות ולוחות שנה"
 }

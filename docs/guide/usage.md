@@ -19,13 +19,18 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
    - To change the card later, edit the dashboard again and choose the card's **Edit**
 
 ::: tip Shortcut (Home Assistant 2026.6+)
-Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears under **Community** with three starting points, each using the calendar you selected:
+Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears under **Community** with three starting points, each using the calendar you selected and named in your Home Assistant language:
 
 - **Simple Agenda**: a three-day [List](/features/list-view) without a toolbar. Tap an event for its details or tap elsewhere on the card to open it full size.
 - **Two Days by the Hour**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
 - **Everything**: starts in [Month](/features/month-view) and offers every calendar layout in the switcher. The toolbar includes date navigation, the calendar filter, search, Add where available, and Full Size, without Reset or Refresh. [Lanes](/features/lanes) are enabled for List, Columns, and Grid and can separate calendars as you add them.
 
 **Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. Each list is a [profile](/features/people) of its own, outside the lanes; to control which tasks appear on the dashboard, change or remove them under **Profiles**. If Home Assistant has exactly one working weather entity (one that is not unavailable or unknown), **Two Days by the Hour** and **Everything** add a [forecast](/features/weather) in List, Columns, and Grid. Everything's starting Month view does not show that forecast.
+
+Pick a `todo.*` entity instead and Calendar Card Pro offers the list under a profile of its own, even while the list is unavailable:
+
+- **To-dos**: the list alone, which the card shows as its [To-dos view](/features/todos#a-card-of-to-do-lists-alone), with the toolbar.
+- **To-dos & Calendars**: a three-day [List](/features/list-view) of up to three calendars, chosen as the **By card** preview chooses them, with the toolbar. The list's dated to-dos show on their days; the list opens in the sidebar where it fits, and the card offers the To-dos view. It is offered only where Home Assistant has an available calendar.
 
 Selecting a starter puts it straight on the dashboard. Use the card's **Edit** to add calendars or choose **More → Start From an Example** for more [Example Stories](/reference/examples). The picker shows the same configuration the dashboard gets, but its narrow tile can crop the Grid and shows the Narrow Month. Toolbar actions and event editing are available on the dashboard; editing depends on what the calendar integration supports.
 :::

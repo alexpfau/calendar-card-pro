@@ -106,6 +106,7 @@ import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
+import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
@@ -14695,6 +14696,9 @@ class CalendarCardPro extends LitElement {
       content = html``;
     } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
+    } else if (this.safeHass && !this.config.entities.length && this._todoSetup.kind === 'none') {
+      // A card with no calendar and no list yet says what to do, not that something failed.
+      content = Render.renderCardContent('setup', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
     } else if (
@@ -18555,5 +18559,5 @@ window.customCards.push({
     'Events and to-dos in one card, grouped by person or purpose, as a list, columns, a time grid or a month.',
   // Home Assistant shows it as the help icon of its card editor dialog, so it opens on the docs.
   documentationURL: 'https://calendar-card-pro.alexpfau.com',
-  getEntitySuggestion: Config.getEntitySuggestion,
+  getEntitySuggestion: entitySuggestion,
 });

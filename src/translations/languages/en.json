@@ -27,6 +27,7 @@
   "noEvents": "No events",
   "loading": "Loading calendar events...",
   "error": "Error: Calendar entity not found or improperly configured",
+  "setup": "Choose a calendar or to-do list in the card settings.",
   "loadFailed": "Couldn't load:",
   "stillLoading": "Still loading:",
   "newEvent": "New event",
@@ -52,5 +53,10 @@
   "onlyEveryone": "Only, everyone shown",
   "onlyStatus": "Only {name} shown.",
   "everyoneShown": "Everyone shown.",
-  "private": "Private"
+  "private": "Private",
+  "starterSimpleAgenda": "Simple Agenda",
+  "starterTwoDays": "Two Days by the Hour",
+  "starterEverything": "Everything",
+  "starterTodos": "To-dos",
+  "starterTodosCalendars": "To-dos & Calendars"
 }

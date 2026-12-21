@@ -27,6 +27,7 @@
   "noEvents": "Nu sunt evenimente",
   "loading": "Încărcare evenimente de calendar...",
   "error": "Eroare: Entitatea de calendar nu a fost găsită sau este configurată incorect",
+  "setup": "Alegeți un calendar sau o listă de sarcini în setările cardului.",
   "loadFailed": "Nu s-a putut încărca:",
   "stillLoading": "Încă se încarcă:",
   "newEvent": "Eveniment nou",
@@ -52,5 +53,10 @@
   "onlyEveryone": "Doar, se afișează toate",
   "onlyStatus": "Se afișează doar {name}.",
   "everyoneShown": "Se afișează toate.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Agendă simplă",
+  "starterTwoDays": "Două zile pe ore",
+  "starterEverything": "Totul",
+  "starterTodos": "Sarcini",
+  "starterTodosCalendars": "Sarcini și calendare"
 }

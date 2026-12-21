@@ -27,6 +27,7 @@
   "noEvents": "Không có sự kiện",
   "loading": "Đang tải sự kiện...",
   "error": "Lỗi: Không tìm thấy lịch hoặc cấu hình không đúng",
+  "setup": "Trong phần cài đặt thẻ, hãy chọn lịch hoặc danh sách việc cần làm.",
   "loadFailed": "Không tải được:",
   "stillLoading": "Vẫn đang tải:",
   "newEvent": "Sự kiện mới",
@@ -52,5 +53,10 @@
   "onlyEveryone": "Chỉ, đang hiện mọi người",
   "onlyStatus": "Đang chỉ hiện {name}.",
   "everyoneShown": "Đang hiện mọi người.",
-  "private": "Riêng tư"
+  "private": "Riêng tư",
+  "starterSimpleAgenda": "Lịch trình đơn giản",
+  "starterTwoDays": "Hai ngày theo giờ",
+  "starterEverything": "Tất cả",
+  "starterTodos": "Việc cần làm",
+  "starterTodosCalendars": "Việc cần làm và lịch"
 }

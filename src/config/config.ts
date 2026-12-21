@@ -2209,21 +2209,29 @@ function listProfiles(lists: ReadonlyArray<string>, lane: boolean): Record<strin
 }
 
 /**
+ * The card's type and configuration version, which every starter opens with.
+ *
+ * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
+ * literal to the production element name.
+ *
+ * @returns A new object each call
+ */
+function cardShell(): Record<string, unknown> {
+  return { type: 'custom:calendar-card-pro-dev', config_version: CURRENT_CONFIG_VERSION };
+}
+
+/**
  * Build the opinionated starting configuration for a set of calendar entities.
  *
  * Shared by the card picker and the entity suggestion. An entity suggestion keeps the
  * selected calendar in the simplest valid form, an entity ID.
- *
- * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
- * literal to the production element name.
  *
  * @param entities - Calendar entity IDs to pre-fill
  * @returns A ready-to-use card configuration
  */
 function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string, unknown> {
   return {
-    type: 'custom:calendar-card-pro-dev',
-    config_version: CURRENT_CONFIG_VERSION,
+    ...cardShell(),
     profiles: entities.map((entity) => ({ calendars: [entity] })),
     days_to_show: PICKER_DAYS,
   };
@@ -2283,16 +2291,82 @@ export function getStubConfig(hass: unknown): Record<string, unknown> {
   return lists.length ? { ...starter, profiles: listProfiles(lists, true) } : starter;
 }
 
+/** A By entity starter's name, as the key of its words among the card's strings. */
+export type StarterName =
+  | 'starterSimpleAgenda'
+  | 'starterTwoDays'
+  | 'starterEverything'
+  | 'starterTodos'
+  | 'starterTodosCalendars';
+
 /**
- * Offer three dashboard starters on the selected calendar. Home Assistant mounts and saves the
+ * The starters offered on a to-do list (backlog item 898): the list alone, which a card of lists
+ * alone draws as its To-dos view, and, where the home has an available calendar, the list beside
+ * up to three calendars, chosen as the card picker chooses them (`findPickerCalendars`). The list
+ * is a profile of its own, after the calendars' and out of their lanes, as Everything writes its
+ * lists; every profile takes the card's Automatic color.
+ *
+ * @param hass - Home Assistant, whose states hold the list
+ * @param entityId - The list picked
+ * @param name - Each starter's name, by the key of its words
+ * @returns One or two starters
+ */
+function todoStarters(
+  hass: Types.Hass,
+  entityId: string,
+  name: (key: StarterName) => string,
+): Types.EntitySuggestion[] {
+  const timeZone = Helpers.isConfigBlock(hass.config) ? hass.config.time_zone : undefined;
+  const calendars = findPickerCalendars(
+    hass.states,
+    typeof timeZone === 'string' ? timeZone : undefined,
+  );
+  const grid_options = { ...SUGGESTION_GRID_OPTIONS };
+  const toolbar = () => ({ show: true });
+  const alone: Types.EntitySuggestion = {
+    label: name('starterTodos'),
+    config: {
+      ...cardShell(),
+      profiles: listProfiles([entityId], true),
+      toolbar: toolbar(),
+      grid_options,
+    },
+  };
+  if (!calendars.length) return [alone];
+  const beside = buildDefaultCardConfig(calendars);
+  return [
+    alone,
+    {
+      label: name('starterTodosCalendars'),
+      config: {
+        ...beside,
+        profiles: [...(beside.profiles as unknown[]), ...listProfiles([entityId], false)],
+        toolbar: toolbar(),
+        grid_options: { ...SUGGESTION_GRID_OPTIONS },
+      },
+    },
+  ];
+}
+
+/**
+ * Offer three dashboard starters on the selected calendar, or those `todoStarters` offers on a
+ * to-do list. Home Assistant mounts and saves the
  * same recipes, so each keeps its own date span rather than sharing a preview-only one.
- * Home Assistant prefixes these labels with the registered card name and displays them verbatim.
+ * Home Assistant prefixes these labels with the registered card name and displays them verbatim,
+ * so each is named through `name`, in the user's language (`translations/starter-names.ts`).
+ *
+ * @param hass - Home Assistant, treated as possibly malformed
+ * @param entityId - The entity picked
+ * @param name - Each starter's name, by the key of its words
+ * @returns The starters, or `null` for an entity they do not start from
  */
 export function getEntitySuggestion(
   hass: Types.Hass | null | undefined,
   entityId: string,
+  name: (key: StarterName) => string,
 ): Types.EntitySuggestion[] | null {
-  if (typeof entityId !== 'string' || entityId.split('.')[0] !== 'calendar') {
+  const calendar = typeof entityId === 'string' && entityId.split('.')[0] === 'calendar';
+  if (!calendar && !isTodoListId(entityId)) {
     return null;
   }
 
@@ -2304,6 +2378,8 @@ export function getEntitySuggestion(
   if (!states || typeof states !== 'object' || !states[entityId]) {
     return null;
   }
+
+  if (!calendar) return todoStarters(hass, entityId, name);
 
   const weatherEntity = findWeatherEntity(states);
   const config = (options: Record<string, unknown>) => ({
@@ -2323,15 +2399,15 @@ export function getEntitySuggestion(
 
   return [
     {
-      label: 'Simple Agenda',
+      label: name('starterSimpleAgenda'),
       config: config(simpleAgenda()),
     },
     {
-      label: 'Two Days by the Hour',
+      label: name('starterTwoDays'),
       config: config(twoDayOptions(weatherEntity)),
     },
     {
-      label: 'Everything',
+      label: name('starterEverything'),
       config: everything(suggestionLists(states)),
     },
   ];

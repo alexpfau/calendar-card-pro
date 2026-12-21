@@ -27,6 +27,7 @@
   "noEvents": "Ingen hendingar",
   "loading": "Lastar kalenderhendingar...",
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
+  "setup": "Vel ein kalender eller ei gjeremålsliste i kortinnstillingane.",
   "loadFailed": "Kunne ikkje lastast:",
   "stillLoading": "Lastar framleis:",
   "newEvent": "Ny hending",
@@ -52,5 +53,10 @@
   "onlyEveryone": "Berre, alle blir viste",
   "onlyStatus": "Berre {name} blir vist.",
   "everyoneShown": "Alle blir viste.",
-  "private": "Privat"
+  "private": "Privat",
+  "starterSimpleAgenda": "Enkel agenda",
+  "starterTwoDays": "To dagar time for time",
+  "starterEverything": "Alt",
+  "starterTodos": "Gjeremål",
+  "starterTodosCalendars": "Gjeremål og kalendrar"
 }

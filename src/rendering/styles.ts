@@ -6403,6 +6403,17 @@ export const cardStyles = css`
     color: var(--error-color);
   }
 
+  /* Setup guidance on a card holding no calendar and no list yet: no error, so not in the error
+     color, and centered as the other status messages are. In the primary text color, as the
+     loading message is: it is all the card says, and a theme's secondary text can fall below
+     4.5:1 on a translucent card. A paragraph, so its own margins go. */
+  .setup {
+    margin: 0;
+    padding: 16px;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+
   /* Names the calendars that could not be loaded, below everything else, so the events
      that did load keep their place and a failure never reads as an empty calendar.
      The 8px start margin matches the title's in list view, where the card itself pads

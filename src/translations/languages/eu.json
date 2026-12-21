@@ -35,6 +35,7 @@
   "noEvents": "Ez dago gertaerarik",
   "loading": "Egutegiko gertaerak kargatzen...",
   "error": "Errorea: ez da egutegi-entitatea aurkitu edo gaizki konfiguratuta dago",
+  "setup": "Aukeratu egutegi bat edo egitekoen zerrenda bat txartelaren ezarpenetan.",
   "loadFailed": "Ezin izan da kargatu:",
   "stillLoading": "Oraindik kargatzen:",
   "newEvent": "Gertaera berria",
@@ -60,5 +61,10 @@
   "onlyEveryone": "Soilik, denak ikusgai",
   "onlyStatus": "{name} soilik ikusgai.",
   "everyoneShown": "Denak ikusgai.",
-  "private": "Pribatua"
+  "private": "Pribatua",
+  "starterSimpleAgenda": "Agenda sinplea",
+  "starterTwoDays": "Bi egun orduz ordu",
+  "starterEverything": "Dena",
+  "starterTodos": "Egitekoak",
+  "starterTodosCalendars": "Egitekoak eta egutegiak"
 }

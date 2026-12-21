@@ -35,6 +35,7 @@
   "noEvents": "Geen afspraken",
   "loading": "Kalender afspraken laden...",
   "error": "Fout: Kalender niet gevonden of verkeerd geconfigureerd",
+  "setup": "Kies een kalender of takenlijst in de kaartinstellingen.",
   "loadFailed": "Laden mislukt:",
   "stillLoading": "Nog bezig met laden:",
   "newEvent": "Nieuwe afspraak",
@@ -60,5 +61,10 @@
   "onlyEveryone": "Alleen, iedereen wordt weergegeven",
   "onlyStatus": "Alleen {name} wordt weergegeven.",
   "everyoneShown": "Iedereen wordt weergegeven.",
-  "private": "Privé"
+  "private": "Privé",
+  "starterSimpleAgenda": "Eenvoudige agenda",
+  "starterTwoDays": "Twee dagen per uur",
+  "starterEverything": "Alles",
+  "starterTodos": "Taken",
+  "starterTodosCalendars": "Taken en kalenders"
 }

@@ -35,6 +35,7 @@
   "noEvents": "Nėra įvykių",
   "loading": "Įkeliami kalendoriaus įvykiai...",
   "error": "Klaida: Kalendoriaus objektas nerastas arba neteisingai sukonfigūruotas",
+  "setup": "Kortelės nustatymuose pasirinkite kalendorių arba užduočių sąrašą.",
   "loadFailed": "Nepavyko įkelti:",
   "stillLoading": "Vis dar įkeliama:",
   "newEvent": "Naujas įvykis",
@@ -60,5 +61,10 @@
   "onlyEveryone": "Tik, rodomi visi",
   "onlyStatus": "Rodoma tik: {name}.",
   "everyoneShown": "Rodomi visi.",
-  "private": "Privatus"
+  "private": "Privatus",
+  "starterSimpleAgenda": "Paprasta darbotvarkė",
+  "starterTwoDays": "Dvi dienos valandomis",
+  "starterEverything": "Viskas",
+  "starterTodos": "Užduotys",
+  "starterTodosCalendars": "Užduotys ir kalendoriai"
 }
