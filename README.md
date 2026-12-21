@@ -131,7 +131,7 @@ This motivated me to build a **dedicated calendar card**, fast by design. It has
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts and show or hide calendars and lists](https://calendar-card-pro.alexpfau.com/features/header-toolbar).
 - ✏️ **Add & Edit Events** – Right on the card, in [its own event popover](https://calendar-card-pro.alexpfau.com/features/actions#the-event-popover), as far as each calendar allows.
 - 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](https://calendar-card-pro.alexpfau.com/features/people), with one chip, lane, color and face, [hand to-dos to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), and show one person's share with [Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only).
-- ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](https://calendar-card-pro.alexpfau.com/features/filtering#labeling-coloring-shared-events) with every face on it.
+- ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](https://calendar-card-pro.alexpfau.com/features/filtering#labeling-coloring-shared-events) with its profiles' faces on it.
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](https://calendar-card-pro.alexpfau.com/features/editor#search) for any setting.
 - 🌦️ **Weather** – [Forecasts](https://calendar-card-pro.alexpfau.com/features/weather) beside the date or each event.
 - 🎨 **Fits Your Theme** – Follows your theme's colors, with [custom properties](https://calendar-card-pro.alexpfau.com/features/theming) for finer styling.
@@ -254,8 +254,8 @@ tap_action:
 ```
 
 Swap `calendar.family` for one of your own `calendar.*` entities and you have a working card. The
-calendar sits under a [profile](https://calendar-card-pro.alexpfau.com/features/people), whose
-initials lead each event; a `person` or an `avatar` on the profile replaces them.
+calendar sits under a [profile](https://calendar-card-pro.alexpfau.com/features/people); add more
+profiles for more people, and each one's avatar leads its events.
 
 </details>
 

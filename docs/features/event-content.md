@@ -293,8 +293,7 @@ _are_ whole days, and those rows get a pill while its first and last days keep t
 ### A Calendar's Label Inside The Pill
 
 At `title`, a calendar's [`label`](/features/core-settings#choosing-how-a-label-is-read) moves
-inside the pill, ahead of the title, so the pill carries the whole event. Here the calendar's
-own icon stands in for its profile's avatar:
+inside the pill, ahead of the title, so the pill carries the whole event:
 
 ```yaml
 allday_badge: title
@@ -302,7 +301,6 @@ profiles:
   - calendars:
       - entity: calendar.trash_pickup
         label: mdi:trash-can
-        show_avatar: false
 ```
 
 - An icon sits in a circle at the start of the pill, drawn in the pill's own two colors, so it
@@ -360,7 +358,8 @@ That card keeps Anna's picture, the house and the School label in List, Columns 
 drops all three from Month. Grid's block is `time_grid:`, so `time_grid: { show_labels: false }` hides them there.
 
 The switch also hides the list labels beside to-dos on calendar days, and their profiles'
-avatars; a to-do's [assignees](/features/people#assigning-to-dos) keep their faces. Screen readers
+avatars; a to-do's [assignees](/features/people#assigning-to-dos) keep their faces, unless it is
+given only to its list's own profile, when it looks as one given to nobody. Screen readers
 still identify the list for individual to-dos, and the switch does not change labels in the
 sidebar or the To-dos view. The
 Day Panel follows Month's setting even when it opens from another layout.

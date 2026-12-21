@@ -631,8 +631,7 @@ avatars stack on a shared row.
 
 Listing one calendar once per category, each block with its own filter, label and accent
 color, styles different kinds of event from the same calendar differently. A last block
-blocks every pattern above it and catches the rest. `show_avatar: false` on every block lets
-each label lead its titles alone, without the profile's avatar before it:
+blocks every pattern above it and catches the rest:
 
 ```yaml
 profiles:
@@ -641,16 +640,13 @@ profiles:
         allowlist: 'shopping|grocery' # Only show shopping-related events
         label: '🛒' # Add shopping cart label to these events
         color: '#1e88e5' # Blue accent for shopping events
-        show_avatar: false
       - entity: calendar.family
         allowlist: 'birthday|anniversary' # Only show celebration events
         label: '🎉' # Add celebration label to these events
         color: '#e91e63' # Pink accent for celebration events
-        show_avatar: false
       - entity: calendar.family
         blocklist: 'shopping|grocery|birthday|anniversary' # Show all other events
         color: '#607d8b' # Neutral accent for all other events
-        show_avatar: false
         # No label for remaining events
 ```
 
@@ -676,24 +672,18 @@ profiles:
       - entity: calendar.family
         allowlist: swim
         label: mdi:swim
-        show_avatar: false
       - entity: calendar.family
         allowlist: meeting
         label: mdi:briefcase
-        show_avatar: false
       - entity: calendar.family
         allowlist: birthday
         label: mdi:cake
-        show_avatar: false
       - entity: calendar.family
         blocklist: 'swim|meeting|birthday'
-        show_avatar: false
 ```
 
 The last block is the catch-all: it blocks every keyword the blocks above it match, so
-anything unmapped still appears, with no icon. Each block, the catch-all included, sets
-`show_avatar: false`, or every row would also start with the profile's avatar and an unmapped
-event would carry its initials. Give it a `label` of its own —
+anything unmapped still appears, with no icon. Give it a `label` of its own —
 `mdi:calendar-blank`, say — if you would rather unmapped events carried a fallback icon
 than none.
 

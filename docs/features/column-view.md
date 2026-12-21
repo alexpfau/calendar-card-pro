@@ -236,7 +236,7 @@ ignored inside `list:`, `column:`, `time_grid:` or `month:`. Set them at the top
 
 Which events and forecasts the card loads:
 
-`profiles` · `start_date` · `first_day_of_week` · `weather_entity` · `refresh_interval` · `refresh_on_navigate`
+`entities` · `start_date` · `first_day_of_week` · `weather_entity` · `refresh_interval` · `refresh_on_navigate`
 
 Its actions, how it answers the pointer, its toolbar and how it opens full size:
 

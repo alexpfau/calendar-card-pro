@@ -51,7 +51,7 @@ tap_action:
 
 A tap on an event opens it, and a tap anywhere else on the card opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead.
 
-The calendar sits under a [profile](/features/people), the card's way of saying whose it is, and each event's title starts with that profile's avatar: its initials, from the calendar's name in Home Assistant, such as **F** for Family. Give the profile a `person` or an `avatar` to show a picture or an icon instead, or write `show_avatar: false` on the calendar to leave the avatar out; a [label](/features/core-settings#choosing-how-a-label-is-read) on the calendar stays either way.
+The calendar sits under a [profile](/features/people), the card's way of saying whose it is. On a card with two or more profiles, each event's title starts with its profile's avatar, its initials unless the profile has a `person` or an `avatar`; write `show_avatar: false` on a calendar to leave the avatar out there, and a [label](/features/core-settings#choosing-how-a-label-is-read) on the calendar still shows.
 
 ::: info Reading Examples in These Docs
 Configuration snippets on the feature pages usually show **only the options being discussed**, so the relevant option is easy to spot. To use one, add it to a card that already has `type:` and `profiles:` — like the one above.

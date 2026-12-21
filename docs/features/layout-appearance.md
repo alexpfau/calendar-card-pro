@@ -166,8 +166,9 @@ Colors can be written as:
 - Named colors (`red`, `blue`)
 
 `accent_color` follows your theme's primary color by default, `var(--primary-color, #03a9f4)`,
-so a card's first [profile](/features/people) takes a custom theme's accent unless you color it.
-Set it card-wide, or give a profile or one of its calendars a `color`, to choose a color yourself.
+so the first [profile](/features/people) that holds a calendar, and takes no color from it or
+from you, draws in a custom theme's accent. Set it card-wide, or give a profile or one of its
+calendars a `color`, to choose a color yourself.
 
 ::: warning Changed In v5
 Before v5, `accent_color` and `today_indicator_color` were a fixed `#03a9f4`, and the

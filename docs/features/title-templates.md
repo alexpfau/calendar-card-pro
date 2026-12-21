@@ -68,14 +68,13 @@ profiles:
         label: mdi:delete
         label_icon_color: "{{ 'red' if is_state('binary_sensor.bin_day', 'on') else 'gray' }}"
         color: "{{ '#3f51b5' if is_state('sun.sun', 'below_horizon') else '#03a9f4' }}"
-        show_avatar: false # the tinted icon leads its titles, not the profile's avatar
 ```
 
 In the visual editor, open the calendar and paste the template into the color control's **Custom** field. The control labels it **Template**. The swatch and the calendar's overview row show the resolved colors.
 
 Return a CSS color such as `red`, `#3f51b5`, or `var(--primary-color)`. An empty result, an invalid color, or a keyword such as `home-assistant` or `accent` counts as unset. To follow the calendar color stored in Home Assistant, write `home-assistant` as a fixed `color`, not as the output of a template.
 
-Until a color arrives, the calendar uses its normal fallback: its profile's color or the icon's surrounding text color. A [to-do list under the same profile](/features/todos#putting-a-list-with-a-calendar) follows the rendered colors unless the list overrides them.
+Until a color arrives, the calendar uses its normal fallback: the card's `accent_color` or the icon's surrounding text color. A calendar's own `color` reaches that calendar alone; a template in the profile's `color` reaches its chip, its avatar and every [calendar and list under it](/features/todos#putting-a-list-with-a-calendar) that sets no color of its own.
 
 Only a calendar's `color` and `label_icon_color`, and a profile's `color`, accept color templates. On a card written before profiles, the calendar's accent in `entities` is `accent_color`, which takes them too. Card-wide colors, filters, date ranges, layouts, and actions do not.
 
