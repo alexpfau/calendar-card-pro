@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Declaration, declarations } from './helpers/css-declarations';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 
@@ -15,6 +16,7 @@ type Rgb = [number, number, number];
 
 const CARD = declarations(cardStyles.cssText);
 const SEAMS = declarations(todoSeamStyles.cssText);
+const IDENTITY = declarations(identityStyles.cssText);
 const flat = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
 /** Home Assistant's default themes: the text the menu mixes toward, and the menu's surface. */
@@ -298,7 +300,7 @@ describe('the filter menu draws a calendar’s color in its checkbox (backlog it
   it('keeps every target 44px tall, and the system’s checkbox under forced colors', () => {
     expect(find(CARD, '.legend-menu-row', 'min-height').map((d) => d.value)).toEqual(['44px']);
     expect(find(CARD, '.legend-menu-action', 'min-height').map((d) => d.value)).toEqual(['44px']);
-    expect(find(SEAMS, '.legend-menu-disclose', 'width').map((d) => d.value)).toEqual(['44px']);
+    expect(find(IDENTITY, '.legend-menu-disclose', 'width').map((d) => d.value)).toEqual(['44px']);
     expect(
       find(CARD, '.legend-menu-check', 'appearance', /forced-colors: active/).map((d) => d.value),
     ).toEqual(['auto']);

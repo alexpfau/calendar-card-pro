@@ -382,7 +382,9 @@ a list no profile holds in a second, and Not assigned in a third with no heading
 row carry the `todo-list` class: an 8px ring in the chip's start padding
 (`rendering/todo-styles.ts`), and the lists' heading as its description (`listsName`).
 
-A profile holding two or more calendars and lists opens in the menu to each of them. A calendar of a
+A profile holding two or more calendars and lists opens in the menu to each of them: its row, the
+chevron button that opens it and its split are styled by the profiles' sheet
+(`rendering/identity-styles.ts`), which a card without lists adopts too. A calendar of a
 profile holding several is hidden on its own by a key of its own, `source:<profile>/<calendar>`
 (`config/profiles.ts` › `sourceKey`), stored with the calendars. The hidden set is held one way
 only (`collapseSources`): a profile whose every calendar is hidden holds its `profile:` key, so Only,

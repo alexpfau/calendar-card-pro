@@ -22,6 +22,7 @@ import { type Declaration, declarations } from './helpers/css-declarations';
 import { DayPanel } from '../src/rendering/day-panel';
 import editorStyles from '../src/rendering/editor/styles';
 import { EventPopover } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { cellStyles, shellStyles } from '../src/rendering/popover-shell';
 import { SearchPanel } from '../src/rendering/search-panel';
 import {
@@ -49,6 +50,7 @@ const dayPanelOwn = dayPanelStyles[dayPanelStyles.length - 1];
 const SHEETS: Readonly<Record<string, CSSResult>> = {
   card: cardStyles,
   seams: todoSeamStyles,
+  profiles: identityStyles,
   todos: todoStyles(css),
   'day panel': dayPanelOwn,
   'event popover': EventPopover.styles as CSSResult,
@@ -233,10 +235,15 @@ describe('every hover and press, by family (backlog item 558)', () => {
       "seams | .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover | step",
       "seams | .view-switcher.split .view-switcher-pill[aria-pressed='false']:active | step",
       "seams | .view-switcher.split .view-switcher-pill[aria-pressed='true']:active | step",
-      // The button opening a person's split in the filter's menu rests on nothing beside the
-      // person's row, and steps as the row washes (backlog items 563, 571).
-      'seams | .legend-menu-disclose:hover | step',
-      'seams | .legend-menu-disclose:active | step',
+      // The button opening a profile's split in the filter's menu rests on nothing beside the
+      // profile's row, and steps as the row washes (backlog items 563, 571). In the profiles'
+      // sheet, which a card without lists adopts too (backlog item 889).
+      'profiles | .legend-menu-disclose:hover | step',
+      'profiles | .legend-menu-disclose:active | step',
+      // Only and its clear, beside a profile's row (backlog item 823), as they are.
+      'profiles | .legend-menu-only:hover | color-mix(in srgb, var(--primary-text-color) 6%, transparent)',
+      'profiles | .legend-menu-only:active | wash',
+      'profiles | .legend-only-clear:active | wash',
       // To-dos: a row and everything resting on nothing wash, as the rows do.
       'todos | .todo-row > .todo-body:hover | wash',
       'todos | .todo-view-surface button.todo-row.todo-failed:hover | wash',
