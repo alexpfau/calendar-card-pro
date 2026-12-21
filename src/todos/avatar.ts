@@ -111,11 +111,12 @@ const MARK_FIRST = /^\p{M}/u;
 
 /**
  * A grapheme ending in the sign that joins its consonant to the next: a virama Unicode 15.1 joins
- * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the invisible stacking
- * signs of Myanmar, Khmer and Tai Tham, or Sinhala's virama before a joiner.
+ * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the stacking signs
+ * Unicode 16 added (Myanmar, Khmer, Tai Tham, Balinese, Sundanese, Javanese, Kharoshthi, Chakma,
+ * Dives Akuru, Kawi), or Sinhala's virama before a joiner.
  */
 const JOINS_NEXT =
-  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?|[\u1039\u17D2\u1A60]|\u0DCA\u200D)$/u;
+  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D]\u200D?|[\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{1193E}\u{11F42}]|\u0DCA\u200D)$/u;
 
 /** A grapheme that starts with a letter. */
 const LETTER_FIRST = /^\p{L}/u;
