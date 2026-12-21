@@ -724,6 +724,8 @@ export class CalendarCardProEditor extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    const root = this.getRootNode();
+    this._host = root instanceof ShadowRoot ? root.host : undefined;
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
     // putting it back without a new configuration: Lit draws a reattached element only when
     // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
@@ -768,8 +770,13 @@ export class CalendarCardProEditor extends LitElement {
     this._titleError = undefined;
     this._colorTemplates.stop();
     // Leaving the visual editor, for the code editor or by closing the dialog, cancels a split
-    // that has not been made, so the preview is never what is kept.
+    // that has not been made, so the preview is never what is kept. A Quick Setup that previewed
+    // through Home Assistant is canceled too, where its host can still take the card back
+    // (`_send`); one that cannot stays open, so Cancel can take it back on the way back.
     this._cancelSplit(false);
+    if ((this._quickSetup?.previews.length ?? 0) > 0 && this._hostHolding() !== undefined) {
+      this._cancelQuickSetup();
+    }
     awaitingConditionsEditor.delete(this);
     // The warm-up's search ends here, and starts again should the editor come back.
     this._endWarmUp();
@@ -1666,6 +1673,15 @@ export class CalendarCardProEditor extends LitElement {
 
   private _lastDispatched?: Record<string, unknown>;
 
+  /**
+   * The element whose shadow root holds the editor, as Home Assistant's own editor holds it: where a
+   * preview sent through Home Assistant is taken back once the editor is gone (`_send`).
+   */
+  private _host?: Element;
+
+  /** The configuration the editor last handed Home Assistant, a preview's included. */
+  private _sentLast?: Record<string, unknown>;
+
   private _gridResetKeys = new Set<string>();
 
   /** The language Home Assistant's `Intl` polyfill was last asked for (`willUpdate`). */
@@ -2339,9 +2355,7 @@ export class CalendarCardProEditor extends LitElement {
         ? structuredClone(opened.raw)
         : Profiles.toNested(config);
     this._lastDispatched = nested;
-    this.dispatchEvent(
-      new CustomEvent('config-changed', { detail: { config: structuredClone(nested) } }),
-    );
+    this._dispatchConfig(structuredClone(nested));
   }
 
   /**
@@ -3815,7 +3829,73 @@ export class CalendarCardProEditor extends LitElement {
   private _send(config: Record<string, unknown>): void {
     const nested = Profiles.toNested(config);
     this._lastDispatched = nested;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: nested } }));
+    this._dispatchConfig(nested);
+  }
+
+  /**
+   * Hands Home Assistant a configuration, as every write does.
+   *
+   * Gone from the page, the editor reaches no one: Home Assistant switching its element editor to
+   * the code editor takes the editor away before a preview's restore can be sent, which then
+   * stayed in the YAML that Save stores (backlog item 874). Its host still listens where it stands
+   * in a stack's editor, so a write made then goes there, and into the code editor it shows
+   * (`_showInHostYaml`), but only while the host still holds the editor's last write: once it holds
+   * another card, as on another tab of a stack, the write would overwrite that card.
+   *
+   * @param config - The configuration, nested
+   */
+  private _dispatchConfig(config: Record<string, unknown>): void {
+    const host = this.isConnected ? undefined : this._hostHolding();
+    this._sentLast = config;
+    // Sent from the host, it carries what the host adds as it passes one on: whether its visual
+    // editor can show the card, which a stack's editor reads to let its toggle back to it.
+    const detail = host === undefined ? { config } : { config, guiModeAvailable: true };
+    (host ?? this).dispatchEvent(new CustomEvent('config-changed', { detail }));
+    if (host !== undefined) void this._showInHostYaml(host, config);
+  }
+
+  /**
+   * Shows a write sent to the host in its code editor: Home Assistant's YAML editor takes the
+   * configuration it opens with and no later one, so it would go on showing the preview the host
+   * no longer holds. Only while the host is in its code editor and still holds the write, and only
+   * through the editor's own `setValue`; where either is missing, the YAML is left as it is.
+   *
+   * @param host - The host the write went to
+   * @param config - The write
+   */
+  private async _showInHostYaml(host: Element, config: Record<string, unknown>): Promise<void> {
+    type Updating = { updateComplete?: Promise<unknown> };
+    await (host as Element & Updating).updateComplete;
+    const yaml = host.shadowRoot?.querySelector('ha-yaml-editor') as
+      (Element & Updating & { setValue?: (value: unknown) => void }) | null | undefined;
+    await yaml?.updateComplete;
+    const editor = host as Element & { GUImode?: boolean; value?: unknown };
+    if (
+      editor.GUImode === false &&
+      typeof yaml?.setValue === 'function' &&
+      editor.value !== null &&
+      typeof editor.value === 'object' &&
+      Value.equalConfigs(editor.value as Record<string, unknown>, config)
+    ) {
+      yaml.setValue(config);
+    }
+  }
+
+  /**
+   * The editor's host, while it is on the page and still holds what the editor last sent, as Home
+   * Assistant's element editor shows it in its `value`.
+   *
+   * @returns The host, or undefined
+   */
+  private _hostHolding(): Element | undefined {
+    const host = this._host as (Element & { value?: unknown }) | undefined;
+    const held = host?.isConnected ? host.value : undefined;
+    return held !== null &&
+      typeof held === 'object' &&
+      this._sentLast !== undefined &&
+      Value.equalConfigs(held as Record<string, unknown>, this._sentLast)
+      ? host
+      : undefined;
   }
 
   /**
@@ -14675,11 +14755,7 @@ export class CalendarCardProEditor extends LitElement {
         // Held before it is sent, so an echo Home Assistant answers at once reads as this run's.
         this._split = session;
         if (!session.onCard) {
-          this.dispatchEvent(
-            new CustomEvent('config-changed', {
-              detail: { config: Profiles.toNested(preview as Record<string, unknown>) },
-            }),
-          );
+          this._dispatchConfig(Profiles.toNested(preview as Record<string, unknown>));
         }
       }
     }
@@ -16983,9 +17059,7 @@ export class CalendarCardProEditor extends LitElement {
     // an earlier preview reads as an echo of it (`Preview.isPreviewEcho`) and leaves Home Assistant
     // holding that one. The write sent as one more is read as the editor's own.
     this._lastDispatched = nested;
-    this.dispatchEvent(
-      new CustomEvent('config-changed', { detail: { config: this._lastDispatched } }),
-    );
+    this._dispatchConfig(this._lastDispatched);
   }
 
   /**

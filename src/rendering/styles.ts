@@ -2048,6 +2048,44 @@ export const cardStyles = css`
     color: var(--secondary-text-color);
   }
 
+  /* Forced colors drop the tint that tells a shown calendar's chip from a hidden one's, and set
+     both names in the same color. Each keeps a shape of its own in system colors, as a person's
+     chip does: shown, a solid edge; hidden, a dashed one, with the name grayed in the system's
+     color for it. An edge rather than an outline, which the pointer and the keyboard draw. The
+     edge takes 1px from inside the chip, so its 44px target reaches 1px further, and the pointer's
+     and the press's outlines are drawn 1px further in, inside the edge rather than on it. */
+  @media (forced-colors: active) {
+    .legend-chip {
+      border: 1px solid ButtonText;
+    }
+
+    .legend-chip.hidden-calendar {
+      border-style: dashed;
+      border-color: GrayText;
+      color: GrayText;
+    }
+
+    .legend-chip::before {
+      inset-block: -11px;
+      inset-inline: -3px;
+    }
+
+    .large-controls .legend-chip::before {
+      inset-block: -7px;
+      inset-inline: -5px;
+    }
+
+    @media (hover: hover) {
+      .legend-chip:hover:not(:focus-visible) {
+        outline-offset: -2px;
+      }
+    }
+
+    .legend-chip:active:not(:focus-visible) {
+      outline-offset: -4px;
+    }
+  }
+
   /* Chips that do not all fit, while three of them do, scroll sideways in their own box
      (rendering/chip-strip.ts). The strip stands 16px from the title's block and its fade 16px from
      the arrows, the header's next step above the row's 8px, and keeps its 4px gutter at the end

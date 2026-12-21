@@ -190,6 +190,18 @@ describe('a shared list’s page', () => {
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
 
+  it('sets a wide month line’s priority marks in its title’s size (backlog item 874)', () => {
+    // In the day's font they stood 19.2px tall beside a 14.4px title and pushed every later line
+    // of their week 4.8px down, in Chromium and WebKit alike.
+    const sheet = declarations(todoStyles(css).cssText);
+    const sizes = (selector: string) =>
+      sheet
+        .filter((d) => d.selectors.includes(selector) && d.property === 'font-size')
+        .map((d) => d.value);
+    expect(sizes('.todo-line > .todo-priority')).toEqual(['var(--calendar-card-font-size-event)']);
+    expect(sizes('.todo-line > .todo-line-ring')).toEqual(sizes('.todo-line > .todo-priority'));
+  });
+
   it('draws priority marks wherever it assigns, and none with `todos.priority: false`', async () => {
     const off = await onDestination(`list:${CHORES}`, {
       ...PEOPLE,
