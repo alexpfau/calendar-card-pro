@@ -63,5 +63,7 @@
   "private": "Einka",
   "starterSimpleAgenda": "Einföld dagskrá",
   "starterTwoDays": "Tveir dagar eftir klukkustundum",
-  "starterEverything": "Allt"
+  "starterEverything": "Allt",
+  "starterTodos": "Verkefni",
+  "starterTodosCalendars": "Verkefni og dagatöl"
 }

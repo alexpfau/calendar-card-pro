@@ -63,5 +63,7 @@
   "private": "Ιδιωτικό",
   "starterSimpleAgenda": "Απλή ατζέντα",
   "starterTwoDays": "Δύο ημέρες ανά ώρα",
-  "starterEverything": "Όλα"
+  "starterEverything": "Όλα",
+  "starterTodos": "Εργασίες",
+  "starterTodosCalendars": "Εργασίες και ημερολόγια"
 }

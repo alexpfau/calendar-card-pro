@@ -55,5 +55,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Agendă simplă",
   "starterTwoDays": "Două zile pe ore",
-  "starterEverything": "Totul"
+  "starterEverything": "Totul",
+  "starterTodos": "Sarcini",
+  "starterTodosCalendars": "Sarcini și calendare"
 }

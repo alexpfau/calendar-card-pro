@@ -55,5 +55,7 @@
   "private": "非公開",
   "starterSimpleAgenda": "シンプルな予定表",
   "starterTwoDays": "2日間を時間ごとに",
-  "starterEverything": "すべて"
+  "starterEverything": "すべて",
+  "starterTodos": "ToDo",
+  "starterTodosCalendars": "ToDoとカレンダー"
 }

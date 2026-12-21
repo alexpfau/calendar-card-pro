@@ -55,5 +55,7 @@
   "private": "비공개",
   "starterSimpleAgenda": "간단한 일정표",
   "starterTwoDays": "이틀을 시간별로",
-  "starterEverything": "전체"
+  "starterEverything": "전체",
+  "starterTodos": "할 일",
+  "starterTodosCalendars": "할 일과 캘린더"
 }
