@@ -27,6 +27,7 @@
   "noEvents": "Ingen begivenheder",
   "loading": "Indlæser kalenderbegivenheder...",
   "error": "Fejl: Kalenderenheden blev ikke fundet eller er ikke konfigureret korrekt",
+  "setup": "Vælg en kalender eller en opgaveliste i kortets indstillinger.",
   "loadFailed": "Kunne ikke indlæses:",
   "stillLoading": "Indlæses stadig:",
   "newEvent": "Ny begivenhed",

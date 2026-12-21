@@ -230,6 +230,23 @@ describe('the full-size card of a card with lists', () => {
     expect(all(inner.shadowRoot, '.todo-title').map(text)).not.toContain('Milk');
   });
 
+  it('gives no setup guidance where its block leaves no calendar but the lists stay', async () => {
+    // Backlog item 896: the guidance is for a card holding nothing, and this one holds a list.
+    const at = home();
+    const card = await mount(
+      {
+        entities: [ANNA],
+        todo_lists: [CHORES],
+        toolbar: { show: true },
+        overlay: { entities: [] },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    expect(subscribed(at)).toEqual([CHORES]);
+    expect(inner.shadowRoot!.querySelector('.setup')).toBeNull();
+  });
+
   it('takes a linked list’s label as the opener read it, whatever its own calendars', async () => {
     const at = home();
     const card = await mount(

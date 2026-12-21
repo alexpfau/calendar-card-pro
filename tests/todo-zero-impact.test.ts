@@ -198,6 +198,10 @@
  * FILTER_MENU_COLORED_NAMES, which no record turns on. `reconfigured-from-a-list` takes both by
  * hand.
  *
+ * The setup line on a card holding no calendar and no list (backlog item 896) changes only the
+ * card's stylesheet fingerprint, with its rule, in every record and in `reconfigured-from-a-list`
+ * by hand. Every card here holds calendars, so none draws the line.
+ *
  * The hue wheel of the swatch of a color of one's own, sized to its border box so it no longer
  * repeats under the swatch's translucent border, changes only the editor's stylesheet fingerprint,
  * in every editor record.

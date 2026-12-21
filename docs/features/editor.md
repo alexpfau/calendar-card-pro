@@ -260,6 +260,10 @@ list:
   descriptions, which no question can guess for your calendars; copy them from their pages.
 - A story's names and labels for each calendar are not carried over: they belong to the
   story's family.
+- On a card from before profiles, the `show_avatar: false` the card's upgrade gave each calendar
+  to keep its old look is left behind, so in a story of several profiles each one draws its
+  initials or picture before its events. A card already saved with `profiles:` keeps the line
+  where it is written.
 - A calendar listed more than once keeps every one of its entries, each under its profile, and
   the profiles keep their order, whatever order you pick the calendars in.
 - A profile whose calendars you all take off stays where it holds a list, where the card has lists

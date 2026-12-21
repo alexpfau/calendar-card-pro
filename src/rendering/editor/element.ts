@@ -410,6 +410,8 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly step: QuickSetupStep;
   /** Unset until a story is picked; nothing is previewed before that. */
   readonly answers?: QuickSetup.QuickSetupAnswers;
+  /** What Quick Setup knows of the card it opened on: the upgrade's `show_avatar: false` lines. */
+  readonly found: QuickSetup.QuickSetupOpening;
 }
 
 /**
@@ -1327,6 +1329,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
 
+  /**
+   * The calendars whose `show_avatar: false` the profile upgrade wrote as the card opened
+   * (`QuickSetup.upgradeAvatarCalendars`), less any whose `show_avatar` an edit has changed since.
+   */
+  private _upgradeAvatars: Set<string> = new Set();
+
   /** The configuration as Home Assistant last sent it from outside, and its working form. */
   private _opened?: {
     readonly raw: Readonly<Record<string, unknown>>;
@@ -1852,6 +1860,10 @@ export class CalendarCardProEditor extends LitElement {
       this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
+    // After the adoption, which would otherwise read the change from the last card as an edit.
+    if (!isEcho) {
+      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming, opened.upgraded));
+    }
     this._migration = this._migrationState(rawConfig);
     if (!isEcho) {
       this._pendingUpgrade =
@@ -3821,7 +3833,6 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
-
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
 
@@ -3833,6 +3844,33 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * Takes out of `_upgradeAvatars` each calendar whose `show_avatar` lines a change moves, so a
+   * line the user sets, even back to `false`, or copies from another calendar, is never read as
+   * the upgrade's. A change that only repeats the line, as Duplicate does, takes it out too, which
+   * keeps the line: the safe side.
+   *
+   * @param before - The working form before the write
+   * @param after - The working form the write stores
+   */
+  private _forgetEditedAvatars(
+    before: Readonly<Record<string, unknown>> | undefined,
+    after: Readonly<Record<string, unknown>>,
+  ): void {
+    if (this._upgradeAvatars.size === 0) return;
+    const avatars = (config: Readonly<Record<string, unknown>> | undefined) =>
+      (Array.isArray(config?.entities) ? (config.entities as unknown[]) : []).map((entry) => [
+        Profiles.entityOf(entry),
+        Helpers.isConfigBlock(entry) ? entry.show_avatar : undefined,
+      ]);
+    const was = avatars(before);
+    const now = avatars(after);
+    for (const id of [...this._upgradeAvatars]) {
+      const of = (list: unknown[][]) => JSON.stringify(list.filter(([entity]) => entity === id));
+      if (of(was) !== of(now)) this._upgradeAvatars.delete(id);
+    }
+  }
+
+  /**
    * Makes a configuration the editor's own: the YAML as a copy, and the configuration with every
    * default under it, its calendars always a list.
    *
@@ -3840,6 +3878,9 @@ export class CalendarCardProEditor extends LitElement {
    * @param merged - What the defaults are spread under; the copy of the YAML where omitted
    */
   private _adopt(raw: object, merged?: object): void {
+    // Every write, Undo and Redo included, comes through here: none may leave a line the user set
+    // read as the upgrade's.
+    this._forgetEditedAvatars(this._rawConfig, raw as Record<string, unknown>);
     this._rawConfig = structuredClone(raw) as Record<string, unknown>;
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
     this._listsBefore = TodoList.listsBefore(this._rawConfig) ?? this._listsBefore;
@@ -17172,7 +17213,7 @@ export class CalendarCardProEditor extends LitElement {
     const list = (items: ReadonlyArray<string>): string =>
       EditorLocalize.formatList(ctx.language, items, 'conjunction');
     const none = t('quick_setup.review.none');
-    const built = QuickSetup.buildQuickSetupConfig(session.opening, answers);
+    const built = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
     const merged = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
     const view = this._viewForConfig(merged);
     const colored = QuickSetup.storyColors(session.opening, answers).map(({ calendar, color }) => ({
@@ -17385,6 +17426,7 @@ export class CalendarCardProEditor extends LitElement {
       step: 'story',
       onCard: this._previewsOnCard(),
       previews: [],
+      found: { upgradeAvatars: new Set(this._upgradeAvatars) },
     };
     this._keepFocusInQuickSetup();
   };
@@ -17472,7 +17514,7 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
 
-    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers);
+    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
     // Compared with Quick Setup's own last write, not `_lastDispatched`: an echo recomputes that
     // under the authorship Quick Setup opened with, so it no longer reads as the preview.
     const next = Preview.withPreview(Preview.withChannel(session, this._previewsOnCard()), preview);
@@ -17561,7 +17603,7 @@ export class CalendarCardProEditor extends LitElement {
     // The working form of exactly what is sent (backlog item 821), so the editor holds the
     // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
     const nested = Profiles.toNested(
-      QuickSetup.buildQuickSetupConfig(session.opening, session.answers),
+      QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found),
     );
     const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;
