@@ -100,15 +100,7 @@ describe('a profile’s avatar ahead of its calendars’ events', () => {
     expect(leadOf(summaryOf(root, 'Dentist'))).toEqual(['avatar:picture']);
     expect(leadOf(summaryOf(root, 'Standup'))).toEqual(['tag:Work']);
     expect(leadOf(summaryOf(root, 'Gym'))).toEqual(['avatar:initials']);
-    // A row's avatar is a label's 1em, 14px, under the 16px two letters need: one letter.
-    expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('B');
-  });
-
-  it('draws two letters where the profile writes an avatar_size large enough for them', async () => {
-    const sized = PROFILES.map((profile) =>
-      profile.id === 'ben' ? { ...profile, avatar_size: '1.5em' } : profile,
-    );
-    const { root } = await mount({ view: 'list', days_to_show: 1, profiles: sized });
+    // A row's avatar is a label's 1em, 14px, and draws both letters (backlog item 890).
     expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('BW');
   });
 
@@ -129,13 +121,19 @@ describe('a profile’s avatar ahead of its calendars’ events', () => {
     );
   });
 
-  it('draws one letter on a Month line', async () => {
+  it('draws both letters on a Month line and a Grid block, where "BW" and "B" stay apart', async () => {
     const { root } = await mount({ view: 'month' });
     const gym = [...root.querySelectorAll('.month-line')].find((line) =>
       line.textContent?.includes('Gym'),
     );
-    expect(gym?.querySelector('.ccp-avatar')?.textContent).toBe('B');
+    expect(gym?.querySelector('.ccp-avatar')?.textContent).toBe('BW');
+    expect(gym?.querySelector('.ccp-avatar')?.classList.contains('ccp-avatar-pair')).toBe(true);
     expect(gym?.hasAttribute('data-gives-way')).toBe(true);
+    const grid = await mount({ view: 'grid', days_to_show: 1 });
+    const block = [...grid.root.querySelectorAll('.grid-event')].find((each) =>
+      each.textContent?.includes('Gym'),
+    );
+    expect(block?.querySelector('.ccp-avatar')?.textContent).toBe('BW');
   });
 
   it('leaves the avatar to a lane one profile has, and keeps each row’s own in a shared lane', async () => {
@@ -371,7 +369,7 @@ describe('a profile’s avatar on its to-dos', () => {
     const plants = cells.find((cell) => cell.textContent?.includes('Water plants'));
     // Ben's avatar in the list avatar's place, though Anna's list turns its avatar off.
     const face = stamps?.querySelector('.todo-avatar-lead > .ccp-avatar.row-avatar');
-    expect(face?.textContent).toBe('B');
+    expect(face?.textContent).toBe('BW');
     expect(face?.getAttribute('style')).toContain('#ffeb3b');
     // Anna's list draws no avatar of its own.
     expect(plants?.querySelector('.ccp-avatar')).toBeNull();
@@ -401,7 +399,7 @@ describe('a profile’s avatar on its to-dos', () => {
     expect(cell('Pump the tires')?.querySelector('.ccp-avatar')).toBeNull();
     expect(cell('Oil the chain')?.querySelector('.ccp-avatar')).toBeNull();
     expect(cell('Buy stamps')?.querySelector('.todo-avatar-lead > .ccp-avatar')?.textContent).toBe(
-      'B',
+      'BW',
     );
   });
 
@@ -428,16 +426,16 @@ describe('a profile’s avatar on its to-dos', () => {
     const both = cell('Book the dentist')?.querySelector('.todo-avatar-lead > .todo-slot-stack');
     expect(
       [...(both?.querySelectorAll('.ccp-avatar') ?? [])].map((each) => each.textContent),
-    ).toEqual(['A', 'B']);
+    ).toEqual(['A', 'BW']);
     expect(both?.querySelector('.todo-slot-more')).toBeNull();
   });
 
-  it('draws an assignee after a lane’s title with one letter, as the row’s own avatar', async () => {
+  it('draws an assignee after a lane’s title with both letters, as the row’s own avatar', async () => {
     const { root } = await mount({ view: 'list', days_to_show: 1, lanes: true }, ITEMS);
     await vi.waitFor(() =>
       expect(root.querySelector('.todo-cell .todo-faces-after')).not.toBeNull(),
     );
-    expect(root.querySelector('.todo-cell .todo-faces-after .ccp-avatar')?.textContent).toBe('B');
+    expect(root.querySelector('.todo-cell .todo-faces-after .ccp-avatar')?.textContent).toBe('BW');
   });
 
   it('draws no face after a lane’s title for a to-do given to its list’s own profile alone', async () => {
@@ -464,7 +462,7 @@ describe('a profile’s avatar on its to-dos', () => {
       [...(cell('Book the dentist')?.querySelectorAll('.todo-faces-after .ccp-avatar') ?? [])].map(
         (each) => each.textContent,
       ),
-    ).toEqual(['A', 'B']);
+    ).toEqual(['A', 'BW']);
   });
 
   it('draws a row’s avatar at the profile’s avatar_size, the title hanging after it', async () => {

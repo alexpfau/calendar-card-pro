@@ -141,10 +141,11 @@ profiles:
   holding a calendar follows Home Assistant too. Adding, removing or reordering profiles in YAML
   can move the Automatic colors after it; write `color` to keep one.
 - **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
-  and in Month's Day List and Day Panel. Unset, it is a picture label's size, the text's `1em`,
-  and initials draw one letter there; written as `16px` or larger, or in any other unit, they draw
-  two. One-line entries, such as Month's wide lines and Grid's banners, draw it at the line's size
-  and with one letter.
+  and in Month's Day List and Day Panel. Unset, it is a picture label's size, the text's `1em`.
+  One-line entries, such as Month's wide lines, Grid's blocks and its banners, draw it at the
+  line's size.
+- **Two letters stay two at every size**, on a Month line and a Grid block too, drawn smaller to
+  fit the circle, so an avatar written `AB` never reads as one written `A`.
 
 ## 🏷️ Avatars Before a Title
 

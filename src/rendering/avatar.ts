@@ -175,8 +175,6 @@ export function drawAvatarRun(
         { shape: { kind: 'initials', letters: `+${rest}` }, name: `+${rest}` },
         {
           ...options,
-          // Two characters, which a small circle would cut to its first, the "+".
-          small: false,
           className: `${options.className ?? ''} ccp-avatar-more`.trim(),
         },
       ),

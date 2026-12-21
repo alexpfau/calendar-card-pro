@@ -15,7 +15,7 @@ import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type AvatarData, isSmallRowAvatar } from '../todos/avatar';
+import type { AvatarData } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -878,9 +878,7 @@ export function renderLabelRun(
 ): TemplateResult | TemplateResult[] | typeof nothing {
   const own = renderOwnLabelRun(parts, matched, hass);
   if (parts.avatar === undefined) return own;
-  // On a line one line of text high the circle is small, and initials draw one letter.
   const avatars = drawAvatarRun([parts.avatar, ...(parts.moreAvatars ?? [])], {
-    small: true,
     className: 'row-avatar',
   });
   return own === nothing ? avatars : [avatars, ...(Array.isArray(own) ? own : [own])];
@@ -1653,7 +1651,7 @@ export interface EventContentParts {
  */
 export interface EventContentOptions {
   weatherForecasts?: Types.WeatherForecasts;
-  /** Whether the row's avatar is a small one, as on a Grid block, where initials draw one letter. */
+  /** Whether the row is one line of text high, a Grid block's, whose avatar takes the line's size. */
   smallAvatar?: boolean;
   /**
    * Where the event weather badge goes. `'title'` uses the summary row; `'row'`
@@ -1793,10 +1791,7 @@ export function renderEventContent(
   const avatarEl =
     avatar === undefined
       ? undefined
-      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], {
-          small: smallAvatar || isSmallRowAvatar(avatarSize),
-          className: 'row-avatar',
-        });
+      : drawAvatarRun([avatar, ...(moreAvatars ?? [])], { className: 'row-avatar' });
   // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
   const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 
