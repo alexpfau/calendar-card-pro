@@ -17,6 +17,7 @@
  */
 
 import * as Logger from './logger';
+import * as Zone from './zone';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 
@@ -855,7 +856,7 @@ const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function inZone(value: string, timeZone: string | undefined): string {
   if (!timeZone || !WHOLE_SECONDS.test(value)) return value;
-  const instant = Date.parse(value);
+  const instant = Zone.parse(value).getTime();
   if (Number.isNaN(instant)) return value;
 
   let format = ZONE_FORMATS.get(timeZone);
@@ -928,7 +929,7 @@ export function normalizeEvent(
  */
 export function fingerprintEvents(events: readonly Types.CalendarEventData[]): string {
   const when = (at: Types.CalendarEventData['start'] | undefined): string =>
-    at?.date ? `d${at.date}` : at?.dateTime ? `t${Date.parse(at.dateTime)}` : '';
+    at?.date ? `d${at.date}` : at?.dateTime ? `t${Zone.parse(at.dateTime).getTime()}` : '';
   return events
     .map((event) => {
       const record = event as unknown as Record<string, unknown>;

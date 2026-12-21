@@ -211,8 +211,6 @@ const zoneRule = {
  */
 export const ZONE_PENDING = [
   'src/calendar-card-pro.ts',
-  'src/config/config.ts',
-  'src/config/view.ts',
   'src/rendering/editor/calendar-days.ts',
   'src/rendering/editor/quick-setup.ts',
   'src/rendering/editor/split-review.ts',
@@ -222,19 +220,6 @@ export const ZONE_PENDING = [
   'src/rendering/month.ts',
   'src/rendering/presentation.ts',
   'src/rendering/render.ts',
-  'src/utils/events.ts',
-  'src/utils/format.ts',
-  'src/utils/grid.ts',
-  'src/utils/helpers.ts',
-  'src/utils/live-calendars.ts',
-  'src/utils/month-day.ts',
-  'src/utils/month-layout.ts',
-  'src/utils/paging.ts',
-  'src/utils/search.ts',
-  'src/utils/start-date.ts',
-  'src/utils/start-window.ts',
-  'src/utils/weather.ts',
-  'src/utils/week.ts',
 ];
 
 export default [

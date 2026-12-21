@@ -20,6 +20,7 @@ import * as StartWindow from './start-window';
 import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
 import { wordPattern } from './word-match';
+import * as Zone from './zone';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -1077,7 +1078,7 @@ function processRawEvents(
 
     let eventDate: Date;
     if (event.start.dateTime) {
-      eventDate = new Date(event.start.dateTime);
+      eventDate = Zone.parse(event.start.dateTime);
     } else if (event.start.date) {
       eventDate = FormatUtils.parseAllDayDate(event.start.date);
     } else {
@@ -1166,12 +1167,12 @@ function keepWellFormedEvents(
     if (fields.some((value) => value != null && typeof value !== 'string')) return [];
 
     if (event.start.dateTime) {
-      const startMs = Date.parse(event.start.dateTime);
+      const startMs = Zone.parse(event.start.dateTime).getTime();
       if (event.start.date || end?.date || !Number.isFinite(startMs)) return [];
 
       // An end that is there but cannot be read is malformed, not missing.
       if (end?.dateTime) {
-        const endMs = Date.parse(end.dateTime);
+        const endMs = Zone.parse(end.dateTime).getTime();
         if (!Number.isFinite(endMs)) return [];
         if (endMs >= startMs) return [event];
       }
@@ -1399,7 +1400,7 @@ function entryPosition(part: Types.MergedLocation, config: Types.Config): number
  */
 function resolveDisplayDate(startDate: Date, endDate: Date, referenceStart: Date): Date {
   if (startDate >= referenceStart) return startDate;
-  if (endDate.toDateString() === referenceStart.toDateString()) return referenceStart;
+  if (Zone.sameDay(endDate, referenceStart)) return referenceStart;
   if (endDate > referenceStart) return referenceStart;
 
   return startDate;
@@ -1521,14 +1522,14 @@ function allDayExpiryInstant(endDate: Date, configured: unknown): Date {
     // Midnight after the last day, built by adding a calendar day rather than by naming
     // 24:00, so a DST transition on that night shifts it correctly.
     const midnight = new Date(endDate);
-    midnight.setDate(midnight.getDate() + 1);
-    midnight.setHours(0, 0, 0, 0);
+    Zone.setDate(midnight, Zone.date(midnight) + 1);
+    Zone.setHours(midnight, 0, 0, 0, 0);
 
     return midnight;
   }
 
   const expiresAt = new Date(endDate);
-  expiresAt.setHours(time.hours, time.minutes, time.seconds, 0);
+  Zone.setHours(expiresAt, time.hours, time.minutes, time.seconds, 0);
 
   return expiresAt;
 }
@@ -1779,7 +1780,7 @@ export function groupEventsByDay(
   );
   const referenceStart = new Date(referenceDate);
   const referenceEnd = new Date(referenceStart);
-  referenceEnd.setHours(23, 59, 59, 999);
+  Zone.setHours(referenceEnd, 23, 59, 59, 999);
 
   // Upper bound of the window this view draws. Multi-day events become per-day segments
   // below, and a segment can land past the window when an event starts inside it but runs
@@ -1834,12 +1835,12 @@ export function groupEventsByDay(
 
       if (endDate) {
         const adjustedEndDate = new Date(endDate);
-        adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+        Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
         endDate = adjustedEndDate;
       }
     } else {
-      startDate = event.start.dateTime ? new Date(event.start.dateTime) : null;
-      endDate = event.end.dateTime ? new Date(event.end.dateTime) : null;
+      startDate = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+      endDate = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
     }
 
     if (!startDate || !endDate) return false;
@@ -1881,13 +1882,13 @@ export function groupEventsByDay(
     const whole = event._pastAsWhole ? event._sourceEnd : undefined;
 
     if (!config.show_past_events && whole?.dateTime) {
-      if (new Date(whole.dateTime) < now) return false;
+      if (Zone.parse(whole.dateTime) < now) return false;
     } else if (!config.show_past_events) {
       // A day of a banner is past only once the whole event is, as an all-day banner's is:
       // the banner stands for the event, so on Wednesday it still starts on Monday.
       const pastAt =
         event._gridBanner && event._gridSource?.end.dateTime
-          ? new Date(event._gridSource.end.dateTime)
+          ? Zone.parse(event._gridSource.end.dateTime)
           : endDate;
       if (!isAllDayEvent && pastAt < now) {
         return false;
@@ -1988,12 +1989,12 @@ export function groupEventsByDay(
 
         if (endDate) {
           const adjustedEndDate = new Date(endDate);
-          adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+          Zone.setDate(adjustedEndDate, Zone.date(adjustedEndDate) - 1);
           endDate = adjustedEndDate;
         }
       } else {
-        startDate = event.start.dateTime ? new Date(event.start.dateTime) : null;
-        endDate = event.end.dateTime ? new Date(event.end.dateTime) : null;
+        startDate = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+        endDate = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
       }
 
       if (!startDate || !endDate) return;
@@ -2005,9 +2006,9 @@ export function groupEventsByDay(
 
       if (!eventsByDay[eventDateKey]) {
         eventsByDay[eventDateKey] = {
-          weekday: translations.daysOfWeek[displayDate.getDay()],
-          day: displayDate.getDate(),
-          month: translations.months[displayDate.getMonth()],
+          weekday: translations.daysOfWeek[Zone.day(displayDate)],
+          day: Zone.date(displayDate),
+          month: translations.months[Zone.month(displayDate)],
           timestamp: displayDate.getTime(),
           events: [],
         };
@@ -2065,14 +2066,12 @@ export function groupEventsByDay(
       // count change from one day to the next while the card just sits there.
       const sourceStart = event._gridSource?.start ?? event._sourceStart;
       const occurrenceStart = sourceStart?.dateTime
-        ? new Date(sourceStart.dateTime)
+        ? Zone.parse(sourceStart.dateTime)
         : sourceStart?.date
           ? FormatUtils.parseAllDayDate(sourceStart.date)
           : startDate;
       const ageCount =
-        birthYear === null
-          ? null
-          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), birthYear);
+        birthYear === null ? null : EventAge.resolveAgeCount(Zone.year(occurrenceStart), birthYear);
 
       // Per-calendar text replacement (#153, #212). Read once per event and applied to
       // whichever single field it names — one field per block, because two blocks of one
@@ -2200,7 +2199,7 @@ export function groupEventsByDay(
 
     day.weekNumber = calculateWeekNumberWithMajorityRule(dayDate, config, firstDayOfWeek);
 
-    day.monthNumber = dayDate.getMonth();
+    day.monthNumber = Zone.month(dayDate);
   });
 
   // A calendar listed more than once has its events in this day put back in the order it sent
@@ -2233,13 +2232,13 @@ export function groupEventsByDay(
       if (aIsAllDay && a.start.date) {
         aStart = FormatUtils.parseAllDayDate(a.start.date).getTime();
       } else {
-        aStart = a.start.dateTime ? new Date(a.start.dateTime).getTime() : 0;
+        aStart = a.start.dateTime ? Zone.parse(a.start.dateTime).getTime() : 0;
       }
 
       if (bIsAllDay && b.start.date) {
         bStart = FormatUtils.parseAllDayDate(b.start.date).getTime();
       } else {
-        bStart = b.start.dateTime ? new Date(b.start.dateTime).getTime() : 0;
+        bStart = b.start.dateTime ? Zone.parse(b.start.dateTime).getTime() : 0;
       }
 
       if (aIsAllDay && bIsAllDay && aStart === bStart) {
@@ -2329,7 +2328,7 @@ export function groupEventsByDay(
     if (stoppedIn) {
       const date = new Date(stoppedIn.timestamp);
       const next = stoppedIn.events.length > 0 ? 0 : latestFirst ? -1 : 1;
-      continueFrom = new Date(date.getFullYear(), date.getMonth(), date.getDate() + next);
+      continueFrom = Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + next);
     }
   }
 
@@ -2447,7 +2446,7 @@ export function groupEventsByDay(
   // the skip continues from.
   let emptyToday: Date | undefined;
   if (config.show_empty_today && !showEmptyDays) {
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
     const offset = FormatUtils.getCalendarDayDiff(referenceStart, today);
     const hasEvents = Boolean(eventsByDay[FormatUtils.getLocalDateKey(today)]);
     const skippedOver =
@@ -2471,7 +2470,7 @@ export function groupEventsByDay(
     // (`continueFrom`), held inside the window. Built from local date fields, so a range across
     // a daylight-saving change is still whole days.
     const dayOf = (date: Date, offset = 0) =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + offset);
     const windowFirstDay = dayOf(referenceDate);
     const windowLastDay = dayOf(referenceDate, config.days_to_show - 1);
     const listStart = continueFrom
@@ -2531,7 +2530,7 @@ export function groupEventsByDay(
 
     for (let i = 0; i <= dayDiff; i++) {
       const currentDate = new Date(startDateForEmptyDays);
-      currentDate.setDate(startDateForEmptyDays.getDate() + i);
+      Zone.setDate(currentDate, Zone.date(startDateForEmptyDays) + i);
 
       const dateKey = FormatUtils.getLocalDateKey(currentDate);
 
@@ -2539,9 +2538,9 @@ export function groupEventsByDay(
         const weekNumber = calculateWeekNumberWithMajorityRule(currentDate, config, firstDayOfWeek);
 
         const dayObj: Types.EventsByDay = {
-          weekday: translations.daysOfWeek[currentDate.getDay()],
-          day: currentDate.getDate(),
-          month: translations.months[currentDate.getMonth()],
+          weekday: translations.daysOfWeek[Zone.day(currentDate)],
+          day: Zone.date(currentDate),
+          month: translations.months[Zone.month(currentDate)],
           timestamp: currentDate.getTime(),
           events: [
             {
@@ -2555,7 +2554,7 @@ export function groupEventsByDay(
             },
           ],
           weekNumber,
-          monthNumber: currentDate.getMonth(),
+          monthNumber: Zone.month(currentDate),
         };
 
         allDays.push(dayObj);
@@ -2590,9 +2589,9 @@ export function emptyDay(
 ): Types.EventsByDay {
   const translations = Localize.getTranslations(language);
   return {
-    weekday: translations.daysOfWeek[date.getDay()],
-    day: date.getDate(),
-    month: translations.months[date.getMonth()],
+    weekday: translations.daysOfWeek[Zone.day(date)],
+    day: Zone.date(date),
+    month: translations.months[Zone.month(date)],
     timestamp: date.getTime(),
     events: [],
     weekNumber: calculateWeekNumberWithMajorityRule(
@@ -2600,7 +2599,7 @@ export function emptyDay(
       config,
       FormatUtils.getFirstDayOfWeek(config.first_day_of_week, hass?.locale),
     ),
-    monthNumber: date.getMonth(),
+    monthNumber: Zone.month(date),
   };
 }
 
@@ -2700,16 +2699,16 @@ function isMultiDayEvent(event: Types.CalendarEventData): boolean {
   if (event.start.date && event.end.date) {
     const startDate = FormatUtils.parseAllDayDate(event.start.date);
     const endDate = FormatUtils.parseAllDayDate(event.end.date);
-    endDate.setDate(endDate.getDate() - 1);
+    Zone.setDate(endDate, Zone.date(endDate) - 1);
 
-    return startDate.toDateString() !== endDate.toDateString();
+    return !Zone.sameDay(startDate, endDate);
   }
 
   if (event.start.dateTime && event.end.dateTime) {
-    const startDate = new Date(event.start.dateTime);
-    const endDate = new Date(event.end.dateTime);
+    const startDate = Zone.parse(event.start.dateTime);
+    const endDate = Zone.parse(event.end.dateTime);
 
-    return startDate.toDateString() !== endDate.toDateString();
+    return !Zone.sameDay(startDate, endDate);
   }
 
   return false;
@@ -2735,7 +2734,7 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
   if (event.start.date && event.end.date) {
     const startDate = FormatUtils.parseAllDayDate(event.start.date);
     const endDate = FormatUtils.parseAllDayDate(event.end.date);
-    endDate.setDate(endDate.getDate() - 1); // Adjust end date (exclusive in iCal)
+    Zone.setDate(endDate, Zone.date(endDate) - 1); // Adjust end date (exclusive in iCal)
     // Compared as dates, not instants. Where the clocks change at midnight, a day whose 00:00
     // does not exist starts at 01:00, and `setDate` keeps that hour on every later day, so an
     // instant comparison against the last day's 00:00 stopped one day short.
@@ -2744,12 +2743,12 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
     for (
       let date = new Date(startDate);
       FormatUtils.getLocalDateKey(date) <= lastDateStr;
-      date.setDate(date.getDate() + 1)
+      Zone.setDate(date, Zone.date(date) + 1)
     ) {
       const currentDateStr = FormatUtils.getLocalDateKey(date);
 
       const nextDate = new Date(date);
-      nextDate.setDate(nextDate.getDate() + 1);
+      Zone.setDate(nextDate, Zone.date(nextDate) + 1);
       const nextDateStr = FormatUtils.getLocalDateKey(nextDate);
 
       const segment: Types.CalendarEventData = {
@@ -2764,8 +2763,8 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
       segments.push(segment);
     }
   } else if (event.start.dateTime && event.end.dateTime) {
-    const startDateTime = new Date(event.start.dateTime);
-    const endDateTime = new Date(event.end.dateTime);
+    const startDateTime = Zone.parse(event.start.dateTime);
+    const endDateTime = Zone.parse(event.end.dateTime);
 
     // Midnight opens the next date but occupies no time there. Keep a one-day event
     // whole. A day with a repeated 23:xx hour ends after its second pass through it.
@@ -2986,7 +2985,7 @@ function filterEventsForEntity(
     matchedEvents = matchedEvents.filter(
       (event) =>
         !event.start.dateTime ||
-        StartWindow.startsInWindow(new Date(event.start.dateTime), startWindow),
+        StartWindow.startsInWindow(Zone.parse(event.start.dateTime), startWindow),
     );
   }
 
@@ -3067,8 +3066,8 @@ function generateEventSignature(event: Types.CalendarEventData, ignoreLocation =
   let timeSignature = '';
 
   if (event.start.dateTime) {
-    const startTime = new Date(event.start.dateTime).getTime();
-    const endTime = event.end.dateTime ? new Date(event.end.dateTime).getTime() : 0;
+    const startTime = Zone.parse(event.start.dateTime).getTime();
+    const endTime = event.end.dateTime ? Zone.parse(event.end.dateTime).getTime() : 0;
     timeSignature = `${startTime}|${endTime}`;
   } else {
     timeSignature = `${event.start.date || ''}|${event.end.date || ''}`;
@@ -3514,8 +3513,8 @@ export function isEventCurrentlyRunning(event: Types.CalendarEventData): boolean
 
   if (isAllDayEvent) return false;
 
-  const startDateTime = event.start.dateTime ? new Date(event.start.dateTime) : null;
-  const endDateTime = event.end.dateTime ? new Date(event.end.dateTime) : null;
+  const startDateTime = event.start.dateTime ? Zone.parse(event.start.dateTime) : null;
+  const endDateTime = event.end.dateTime ? Zone.parse(event.end.dateTime) : null;
 
   if (!startDateTime || !endDateTime) return false;
 
@@ -3550,7 +3549,7 @@ export function nextEventBoundary(
 ): number | null {
   let next: number | null = null;
   const today = new Date(now);
-  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+  const midnight = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today) + 1).getTime();
   const consider = (at: number): void => {
     if (at > now && (next === null || at < next)) next = at;
   };
@@ -3562,12 +3561,12 @@ export function nextEventBoundary(
       const configured = getEntitySetting(event._entityId, 'allday_expires_at', config, event);
       if (parseTimeOfDay(configured)) {
         const lastDay = FormatUtils.parseAllDayDate(event.end.date);
-        lastDay.setDate(lastDay.getDate() - 1);
+        Zone.setDate(lastDay, Zone.date(lastDay) - 1);
         const day = FormatUtils.parseAllDayDate(event.start.date);
-        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const startOfToday = Zone.at(Zone.year(today), Zone.month(today), Zone.date(today));
         if (day < startOfToday) day.setTime(startOfToday.getTime());
         // Today's and tomorrow's: one of them is the next ahead, whatever the hour.
-        for (let i = 0; i < 2 && day <= lastDay; i++, day.setDate(day.getDate() + 1)) {
+        for (let i = 0; i < 2 && day <= lastDay; i++, Zone.setDate(day, Zone.date(day) + 1)) {
           consider(allDayExpiryInstant(day, configured).getTime());
         }
       }
@@ -3576,8 +3575,8 @@ export function nextEventBoundary(
 
     if (!event.start?.dateTime || !event.end?.dateTime) continue;
 
-    const start = new Date(event.start.dateTime).getTime();
-    const end = new Date(event.end.dateTime).getTime();
+    const start = Zone.parse(event.start.dateTime).getTime();
+    const end = Zone.parse(event.end.dateTime).getTime();
     // An event running through midnight changes there too when split_multiday_events splits
     // it: one day's segment ends and the next day's begins, though the event does neither.
     const crossings = start < midnight && end > midnight ? [start, end, midnight] : [start, end];
@@ -3597,7 +3596,7 @@ export function nextEventBoundary(
 function progressSlice(event: Types.CalendarEventData): [Date, Date] | null {
   if (event._isEmptyDay) return null;
   if (event.start.dateTime && event.end.dateTime) {
-    return [new Date(event.start.dateTime), new Date(event.end.dateTime)];
+    return [Zone.parse(event.start.dateTime), Zone.parse(event.end.dateTime)];
   }
   if (event._splitFromTimedEvent && event.start.date && event.end.date) {
     return [
@@ -3621,7 +3620,7 @@ function progressSource(event: Types.CalendarEventData): [Date, Date] | null {
     (event._splitFromTimedEvent ? { start: event._sourceStart, end: event._sourceEnd } : null);
   const start = source?.start?.dateTime;
   const end = source?.end?.dateTime;
-  return start && end ? [new Date(start), new Date(end)] : null;
+  return start && end ? [Zone.parse(start), Zone.parse(end)] : null;
 }
 
 /**
@@ -3741,7 +3740,7 @@ export function resolveDayOfEvent(
 export function eventHasStarted(event: Types.CalendarEventData, now: Date): boolean {
   const start = event._sourceStart ?? event.start;
   const instant = start?.dateTime
-    ? new Date(start.dateTime)
+    ? Zone.parse(start.dateTime)
     : start?.date
       ? FormatUtils.parseAllDayDate(start.date)
       : null;
@@ -4134,7 +4133,7 @@ function getStartDateReference(config: Types.Config, firstDayOfWeek: number): Da
   }
 
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Zone.at(Zone.year(now), Zone.month(now), Zone.date(now));
 }
 
 /**
@@ -4165,10 +4164,10 @@ export function calculateWeekNumberWithMajorityRule(
   firstDayOfWeek: number,
 ): number | null {
   if (FormatUtils.resolveWeekNumberMethod(config.show_week_numbers) === 'iso') {
-    const intoWeek = (date.getDay() - firstDayOfWeek + 7) % 7;
+    const intoWeek = (Zone.day(date) - firstDayOfWeek + 7) % 7;
     // Built from the date's fields, so the step is in calendar days whatever the offset does.
     return FormatUtils.getISOWeekNumber(
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() - intoWeek + 3, 12),
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) - intoWeek + 3, 12),
     );
   }
 

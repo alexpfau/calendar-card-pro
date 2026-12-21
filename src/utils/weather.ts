@@ -7,6 +7,7 @@ import * as FormatUtils from './format';
 import * as Logger from './logger';
 import * as WeatherI18n from './weather-i18n';
 import { weatherEntityOf } from './weather-position';
+import * as Zone from './zone';
 import * as Types from '../config/types';
 
 // Kept in a module of their own, which imports nothing, so the editor can ask them without
@@ -44,8 +45,8 @@ function processForecastData(
     let date: Date;
 
     if (forecastType === 'hourly') {
-      date = new Date(item.datetime);
-      hour = date.getHours();
+      date = Zone.parse(item.datetime);
+      hour = Zone.hours(date);
       night = isNightForecast(item.is_daytime, hour);
 
       key = `${FormatUtils.getLocalDateKey(date)}_${hour}`;
@@ -54,7 +55,7 @@ function processForecastData(
       // for a timed event beyond the hourly horizon — so it keeps the day icon and its
       // `is_daytime` is deliberately not read. A whole day has no single answer to it, and
       // an entry that gave `false` would put a moon on the day header.
-      date = new Date(item.datetime);
+      date = Zone.parse(item.datetime);
       key = FormatUtils.getLocalDateKey(date);
     }
 
@@ -123,9 +124,9 @@ export function findForecastForEvent(
     return undefined;
   }
 
-  const eventStart = new Date(event.start.dateTime);
+  const eventStart = Zone.parse(event.start.dateTime);
   const eventDate = FormatUtils.getLocalDateKey(eventStart);
-  const eventHour = eventStart.getHours();
+  const eventHour = Zone.hours(eventStart);
 
   if (hourlyForecasts) {
     const exactMatch = hourlyForecasts[`${eventDate}_${eventHour}`];

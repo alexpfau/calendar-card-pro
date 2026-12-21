@@ -1,3 +1,4 @@
+import * as Zone from './zone';
 /**
  * The card's week, as Home Assistant sets it: which days are the weekend, and which day the
  * week starts on. One resolver for every surface that asks: the calendar's weekend colors and
@@ -167,7 +168,7 @@ export function getWeekendDays(hass?: WeekHome | null): readonly number[] {
  * @returns True when the date falls on a weekend day for that home
  */
 export function isWeekendDate(date: Date, hass?: WeekHome | null): boolean {
-  return getWeekendDays(hass).includes(date.getDay());
+  return getWeekendDays(hass).includes(Zone.day(date));
 }
 
 /**

@@ -1,3 +1,4 @@
+import * as Zone from './zone';
 /**
  * A calendar entry's `starts_after` and `starts_before` (#346): the hours of the day a timed
  * event of that entry has to start in to be shown.
@@ -140,7 +141,7 @@ export function readStartWindow(after: unknown, before: unknown): StartWindowRea
  * @returns True where the event starts in the window's hours
  */
 export function startsInWindow(start: Date, window: StartWindow): boolean {
-  const seconds = start.getHours() * 3600 + start.getMinutes() * 60 + start.getSeconds();
+  const seconds = Zone.hours(start) * 3600 + Zone.minutes(start) * 60 + Zone.seconds(start);
 
   return window.from < window.until
     ? seconds >= window.from && seconds < window.until

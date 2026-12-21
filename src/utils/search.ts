@@ -11,6 +11,7 @@
 import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
 import * as Grid from './grid';
 import { isPrivate } from './private-events';
+import * as Zone from './zone';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { AvatarData } from '../todos/avatar';
@@ -180,10 +181,10 @@ export interface SearchResults {
  * @returns That day at local midnight
  */
 function sameDayIn(day: Date, years: number): Date {
-  const year = day.getFullYear() + years;
-  const month = day.getMonth();
-  const last = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(day.getDate(), last));
+  const year = Zone.year(day) + years;
+  const month = Zone.month(day);
+  const last = Zone.date(Zone.at(year, month + 1, 0));
+  return Zone.at(year, month, Math.min(Zone.date(day), last));
 }
 
 /**
@@ -297,7 +298,7 @@ export interface Occurrence {
  */
 function instantOf(point: Types.CalendarEventData['start'] | undefined): Date | null {
   if (point?.dateTime) {
-    const date = new Date(point.dateTime);
+    const date = Zone.parse(point.dateTime);
     return isNaN(date.getTime()) ? null : date;
   }
   return point?.date ? parseAllDayDate(point.date) : null;
@@ -569,7 +570,7 @@ export function findRows(
  */
 function pointKey(point: Types.CalendarEventData['start'] | null | undefined): string {
   if (point?.dateTime) {
-    const instant = Date.parse(point.dateTime);
+    const instant = Zone.parse(point.dateTime).getTime();
     return isNaN(instant) ? point.dateTime : new Date(instant).toISOString();
   }
   return point?.date ?? '';
