@@ -117,10 +117,12 @@ export function isBorrowed(appearance: Appearance): appearance is 'copy' | 'refe
  * holds beyond the Full Size page's own settings; `full-size-link` is the line leading to that
  * page, drawn while a tap or a hold opens it; `todos-full-size-link` is the same line, drawn while
  * Offered On keeps the To-dos view for the card opened full size and something opens it;
- * `todo-facts` is what a to-do list can do, read from Home Assistant.
+ * `todo-facts` is what a to-do list can do, read from Home Assistant; `rules` is a calendar entry's
+ * rules (`rules.ts`).
  */
 export type HeadingExtra =
   | 'own-buttons'
+  | 'rules'
   | 'split'
   | 'full-size-lines'
   | 'full-size-link'
@@ -998,6 +1000,8 @@ export const STARTING_LAYOUT_BLOCK = { titleKey: 'view' } as const;
 export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
   {
     key: 'heading.name_and_look',
+    // Label & Color by Words, after the calendar's own look: what changes it for some events.
+    extras: ['rules'],
     // In a list's page's order: its name, then its color. Its chip, its lane and who sees it are
     // its profile's, on the profile's page (DESIGN A28).
     fields: [

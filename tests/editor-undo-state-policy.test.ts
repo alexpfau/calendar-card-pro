@@ -25,6 +25,7 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   entryKeys: '_entryKeys',
   buttonKeys: '_buttonKeys',
   todoListKeys: '_todoListKeys',
+  ruleKeys: '_ruleKeys',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -35,6 +36,11 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   session: [
     // The toolbar buttons' rows open, Add Button's among them.
     '_openButtons',
+    // A calendar entry's rule rows open, and how each edits its label where it was switched.
+    '_openRules',
+    '_ruleLabelModes',
+    // How often each rule row was removed, so a form drawn before cannot write once Undo returns it.
+    '_ruleRemovals',
     '_quickSetup',
     '_filter',
     '_banner',
@@ -135,6 +141,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   counters: [
     '_nextEntryKey',
     '_nextButtonKey',
+    '_nextRuleKey',
     '_nextTodoListKey',
     '_reads',
     // A profile's reordering key, by its id, which a restored profile keeps.
@@ -235,7 +242,8 @@ interface Internals {
 }
 
 /** A field as a snapshot holds it: a set as its members, in order. */
-const asHeld = (value: unknown): unknown => (value instanceof Set ? [...value] : value);
+const asHeld = (value: unknown): unknown =>
+  value instanceof Set || value instanceof Map ? [...value] : value;
 
 describe('the undo state policy', () => {
   it('classifies every field of the editor', async () => {
@@ -295,6 +303,7 @@ describe('the undo state policy', () => {
     state._migration = { kind: 'automatic' };
     state._entryKeys = [99];
     state._buttonKeys = [98];
+    state._ruleKeys = new Map([[97, [96]]]);
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

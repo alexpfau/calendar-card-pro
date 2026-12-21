@@ -51,6 +51,7 @@ events' titles, and the profile holds `lane`, `visibility`, `show_in_legend` and
 | `accent_color`           | string            | `accent_color`           | On an older card's entry: the color for the accent bar and event background (when `event_background_opacity` is >0), which `color` is under a profile. Either takes `home-assistant` to follow this calendar's Home Assistant color, or a [template](/features/title-templates#dynamic-calendar-colors) for a live color                                                                                                                                                                       |
 | `label_icon_color`       | string            | `-`                      | Custom color or [template](/features/title-templates#dynamic-calendar-colors) for label icons. Not inside an [all-day title pill](/features/event-content#a-calendars-label-inside-the-pill), which draws icons in its own colors                                                                                                                                                                                                                                                              |
 | `label_image_size`       | string            | `1em`                    | Height of a picture label, such as `2em` or `40px`; a bare number is pixels. Icons, text and emoji keep the text's size; see [Sizing a Picture Label](#sizing-a-picture-label)                                                                                                                                                                                                                                                                                                                 |
+| `rules`                  | list              | `-`                      | A label and a color for this calendar's events by the words in their titles, each rule with its `words`, `match`, `label` and `color`; the first rule a title matches gives the event its look. Style only. See [Labels & Colors by Words](/features/filtering#labels-colors-by-words)                                                                                                                                                                                                         |
 | `text_scale`             | number            | `1`                      | Draws this calendar's event text, and the icons beside it, at this multiple of the card's sizes: `0.75` at three quarters; see [Scaling One Calendar's Text](#scaling-one-calendars-text)                                                                                                                                                                                                                                                                                                      |
 | `show_time`              | boolean           | `show_time`              | Whether to show event times for this calendar (overrides global `show_time` option)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `show_location`          | boolean           | `show_location`          | Whether to show event locations for this calendar (overrides global `show_location` option). The [event popover](/features/actions#event-details) shows them whatever this says; [`private`](#keeping-a-calendar-private) keeps them out of it                                                                                                                                                                                                                                                 |
@@ -617,13 +618,11 @@ profiles:
     avatar: none
     calendars:
       - entity: calendar.anna
-        label: [person.anna, mdi:briefcase]
-        label_image_size: 2em
-        allowlist: Office|WFH
-      - entity: calendar.anna
         label: person.anna
         label_image_size: 2em
-        blocklist: Office|WFH
+        rules:
+          - words: Office|WFH
+            label: [person.anna, mdi:briefcase]
 ```
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_label_parts.png" alt="Three days of Anna's events, each led by her face drawn at twice the text's height: her Office and WFH rows also carry a briefcase icon after the face, while Baby gym, Book club, Call Ben, Coffee with Jana and Pilates show the face alone" width="450"><br>
@@ -632,10 +631,9 @@ Each part is read on its own, as a single `label` is: text or an emoji, an `mdi:
 address, a `person.` entity ID, or `home-assistant`. A part written `{tag: Work}` is a tag, so
 `label: ['💼', {tag: Work}]` draws a briefcase and a gray **Work** tag; a part written as plain
 text stays text. `label_icon_color` tints every icon in the
-list, and [`label_image_size`](#sizing-a-picture-label) sizes every picture. Listing a calendar
-twice, as above, gives each kind of its events a label of its own;
-[Mapping Icons Onto Events by Keyword](/features/filtering#mapping-icons-onto-events-by-keyword)
-shows the pattern.
+list, and [`label_image_size`](#sizing-a-picture-label) sizes every picture. A rule, as above,
+gives the events whose titles hold some words a label of their own;
+[Labels & Colors by Words](/features/filtering#labels-colors-by-words) shows how.
 
 ::: tip Visual Editor
 Choose **Several Parts** as the label type. Each part takes a line of its own, with **Label Icon

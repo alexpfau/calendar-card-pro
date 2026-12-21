@@ -28,6 +28,7 @@ import { isTodoListId } from '../todos/id';
 import { type WrittenLabel, readLabel } from '../todos/label-parts';
 import type { LabelType } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
+import { wordPattern } from '../utils/word-match';
 
 /** Starts the key of a profile's unit in the calendar filter and of its lane. */
 export const PROFILE_PREFIX = 'profile:';
@@ -417,6 +418,41 @@ export function profileNameOn(
 }
 
 /**
+ * Whether a rule's words compile as the card builds them, so it applies the rule at all.
+ *
+ * @param words - The rule's words
+ * @param match - Its `match`
+ * @returns False for a rule the card skips
+ */
+function compilesAs(words: string, match: unknown): boolean {
+  try {
+    wordPattern(words, match);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The colors a calendar's `rules` draw its events in: a rule with words, on a calendar that is not
+ * private, whose rules do nothing (`events.ts` › `entryForTitle`).
+ *
+ * @param child - A calendar under a profile
+ * @returns Each such rule's color that is a string
+ */
+function ruleColors(child: Record<string, unknown>): Array<string | undefined> {
+  if (child.private === true || !Array.isArray(child.rules)) return [];
+  return child.rules.map((rule) =>
+    isBlock(rule) &&
+    typeof rule.words === 'string' &&
+    rule.words.trim() !== '' &&
+    compilesAs(rule.words, rule.match)
+      ? text(rule.color)
+      : undefined,
+  );
+}
+
+/**
  * Every profile's color, by id: as written, else its Automatic one (`config/profile-colors.ts`),
  * resolved in profile order from the configuration alone. Every profile has one (DESIGN A22).
  *
@@ -437,7 +473,10 @@ export function profileColors(
       ...(profile.color !== undefined && { color: profile.color }),
       // A Full-Size profile none of whose calendars its block names still holds them on the card.
       calendars: calendars.length > 0 || profile._source !== undefined,
-      calendarColors: calendars.map(own).filter((color) => color !== undefined),
+      // A calendar's rules write colors its events draw in too, which a profile keeps clear of.
+      calendarColors: calendars
+        .flatMap((child) => [own(child), ...ruleColors(child)])
+        .filter((color) => color !== undefined),
       listColors: lists.map(own).filter((color) => color !== undefined),
       ...((calendars[0] ?? lists[0]) !== undefined &&
         own(calendars[0] ?? lists[0]) !== undefined && { first: own(calendars[0] ?? lists[0]) }),
