@@ -1,0 +1,82 @@
+/**
+ * Quick Setup on a card the profile upgrade read (backlog item 895): the upgrade gives each older
+ * calendar `show_avatar: false` to keep the look it had, and a story built on that card must not
+ * carry the line, or a story of several profiles draws initials before every profile's events but
+ * that one's. A card already written at version 7 is left as written: there the line may be the
+ * user's, and nothing tells the two apart.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FROZEN_NOW } from './fixtures';
+import { type StoryEvent, mountStory, shadow } from './story-card';
+import * as Profiles from '../src/rendering/editor/profiles';
+import { buildQuickSetupConfig, initialAnswers } from '../src/rendering/editor/quick-setup';
+
+/** An older one-calendar card, as a card added before profiles stores it. */
+const OLDER = { type: 'custom:calendar-card-pro-dev', entities: ['calendar.family'] };
+/** The same card written at version 7, its calendar hiding its initials. */
+const WRITTEN = {
+  type: 'custom:calendar-card-pro-dev',
+  config_version: 7,
+  profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
+};
+const CALENDARS = ['calendar.family', 'calendar.anna', 'calendar.ben'];
+
+/** Family Hub on Family, Anna and Ben, built as the editor builds it, as the YAML holds it. */
+function hub(card: Record<string, unknown>, upgraded: boolean): Record<string, unknown> {
+  const opened = Profiles.open(card);
+  expect(opened.upgraded).toBe(upgraded);
+  const answers = { ...initialAnswers(opened.working, 'family_hub', {}), calendars: CALENDARS };
+  return Profiles.toNested(buildQuickSetupConfig(opened.working, answers, { upgraded }));
+}
+
+/** One timed event per calendar, this morning. */
+const PAYLOAD: Record<string, StoryEvent[]> = Object.fromEntries(
+  CALENDARS.map((id, index) => [
+    id,
+    [
+      {
+        summary: `${id.slice('calendar.'.length)} plan`,
+        uid: id,
+        start: { dateTime: `2026-06-17T${String(8 + 2 * index).padStart(2, '0')}:00:00Z` },
+        end: { dateTime: `2026-06-17T${String(9 + 2 * index).padStart(2, '0')}:00:00Z` },
+      },
+    ],
+  ]),
+);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FROZEN_NOW);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('Quick Setup on a card the profile upgrade read', () => {
+  it('leaves the upgrade’s show_avatar: false behind', () => {
+    expect(hub(OLDER, true).profiles).toEqual([
+      { id: 'family', color: '#ff6c92', calendars: ['calendar.family'] },
+      { id: 'anna', color: '#03a9f4', calendars: ['calendar.anna'] },
+      { id: 'ben', color: '#66bb6a', calendars: ['calendar.ben'] },
+    ]);
+  });
+
+  it('draws every profile’s disc in the story it builds', async () => {
+    const card = await mountStory(hub(OLDER, true), { payload: PAYLOAD });
+    const events = [...shadow(card).querySelectorAll('.grid-event:not(.grid-event-overflow)')];
+    expect(events).toHaveLength(3);
+    for (const event of events) {
+      expect(event.querySelector('.summary > .ccp-avatar'), event.textContent!).not.toBeNull();
+    }
+  });
+
+  it('keeps the line on a card already written at version 7', () => {
+    expect((hub(WRITTEN, false).profiles as Array<{ calendars: unknown[] }>)[0].calendars).toEqual([
+      { entity: 'calendar.family', show_avatar: false },
+    ]);
+  });
+});

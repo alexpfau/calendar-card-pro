@@ -408,6 +408,8 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly step: QuickSetupStep;
   /** Unset until a story is picked; nothing is previewed before that. */
   readonly answers?: QuickSetup.QuickSetupAnswers;
+  /** What Quick Setup knows of the card it opened on: whether the profile upgrade read it. */
+  readonly found: QuickSetup.QuickSetupOpening;
 }
 
 /**
@@ -16655,7 +16657,7 @@ export class CalendarCardProEditor extends LitElement {
     const list = (items: ReadonlyArray<string>): string =>
       EditorLocalize.formatList(ctx.language, items, 'conjunction');
     const none = t('quick_setup.review.none');
-    const built = QuickSetup.buildQuickSetupConfig(session.opening, answers);
+    const built = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
     const merged = { ...Config.DEFAULT_CONFIG, ...built } as unknown as Types.Config;
     const view = this._viewForConfig(merged);
     const colored = QuickSetup.storyColors(session.opening, answers).map(({ calendar, color }) => ({
@@ -16868,6 +16870,7 @@ export class CalendarCardProEditor extends LitElement {
       step: 'story',
       onCard: this._previewsOnCard(),
       previews: [],
+      found: { upgraded: this._profilesUpgrade },
     };
     this._keepFocusInQuickSetup();
   };
@@ -16955,7 +16958,7 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
 
-    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers);
+    const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers, session.found);
     // Compared with Quick Setup's own last write, not `_lastDispatched`: an echo recomputes that
     // under the authorship Quick Setup opened with, so it no longer reads as the preview.
     const next = Preview.withPreview(Preview.withChannel(session, this._previewsOnCard()), preview);
@@ -17044,7 +17047,7 @@ export class CalendarCardProEditor extends LitElement {
     // The working form of exactly what is sent (backlog item 821), so the editor holds the
     // entries in the order, and under the profiles, that Home Assistant's echo will hand back.
     const nested = Profiles.toNested(
-      QuickSetup.buildQuickSetupConfig(session.opening, session.answers),
+      QuickSetup.buildQuickSetupConfig(session.opening, session.answers, session.found),
     );
     const stored = Profiles.toWorking(nested);
     this._quickSetup = undefined;

@@ -377,16 +377,29 @@ export function storyColors(
   return given;
 }
 
+/** What Quick Setup knows of the card it opened on, beyond the configuration itself. */
+export interface QuickSetupOpening {
+  /**
+   * Whether the YAML was written before profiles and the profile upgrade read it
+   * (`migrate.ts` › `migrate`, receipt `upgraded`). Every `show_avatar: false` on its calendars is
+   * then the upgrade's, keeping the look the card had, since the upgrade drops one written on an
+   * older source.
+   */
+  readonly upgraded?: boolean;
+}
+
 /**
  * The configuration Quick Setup writes, as the editor would store it.
  *
  * @param opening - The configuration as Quick Setup found it, as the YAML holds it
  * @param answers - What Quick Setup has been told
+ * @param found - What Quick Setup knows of the card beyond its configuration
  * @returns The configuration to store
  */
 export function buildQuickSetupConfig(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
+  found: QuickSetupOpening = {},
 ): Record<string, unknown> {
   const story: Story = storyById(answers.story);
   const shell = story.shell();
@@ -430,7 +443,7 @@ export function buildQuickSetupConfig(
     };
   }
 
-  desired.entities = entitiesFor(opening, answers);
+  desired.entities = entitiesFor(opening, answers, found.upgraded === true);
 
   for (const key of Value.VIEW_BLOCK_KEYS) {
     const block = shell[key];
@@ -692,13 +705,19 @@ function keptOptions(block: Readonly<Record<string, unknown>>): Record<string, u
 /**
  * The card's calendars, each with every block it had, and the story's colors.
  *
+ * On a card the profile upgrade read, each `show_avatar: false` is the upgrade's, and stays
+ * behind: kept, a story of several profiles would draw initials before every profile's events but
+ * that one's.
+ *
  * @param opening - The configuration as Quick Setup found it
  * @param answers - What Quick Setup has been told
+ * @param upgraded - Whether the profile upgrade read the card (`QuickSetupOpening`)
  * @returns The `entities` to write
  */
 function entitiesFor(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
+  upgraded: boolean,
 ): Array<string | Types.EntityConfig> {
   const colors = new Map(
     storyColors(opening, answers).map(({ calendar, color }) => [calendar, color]),
@@ -706,7 +725,9 @@ function entitiesFor(
   const entries: Array<string | Types.EntityConfig> = [];
 
   for (const calendar of answers.calendars) {
-    const blocks = blocksOf(opening, calendar);
+    const blocks = blocksOf(opening, calendar).map((block) =>
+      upgraded ? withoutUpgradeAvatar(block) : block,
+    );
     const color = colors.get(calendar);
     for (const block of blocks.length > 0 ? blocks : [calendar]) {
       if (color === undefined) entries.push(structuredClone(block));
@@ -737,6 +758,13 @@ function blocksOf(
 
 function asObject(entry: string | Types.EntityConfig): Types.EntityConfig {
   return typeof entry === 'string' ? { entity: entry } : entry;
+}
+
+/** An entry without the upgrade's `show_avatar: false`; any other entry as it is. */
+function withoutUpgradeAvatar(entry: string | Types.EntityConfig): string | Types.EntityConfig {
+  if (typeof entry === 'string' || entry.show_avatar !== false) return entry;
+  const { show_avatar: _avatar, ...rest } = entry;
+  return rest;
 }
 
 /**

@@ -529,6 +529,31 @@ describe('Quick Setup', () => {
     }
   });
 
+  it('leaves the upgrade’s show_avatar: false behind on a card the upgrade read, and only there', async () => {
+    // Backlog item 895: the editor tells Quick Setup the profile upgrade read the card.
+    const apply = async (config: Record<string, unknown>) => {
+      const { editor, reports } = await mount(config);
+      await click(editor, '[data-quick-setup-open]');
+      await click(editor, '[data-story="family_hub"]');
+      for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
+      expect(step(editor)).toBe('review');
+      await click(editor, '[data-quick-setup-apply]');
+      const written = reports[reports.length - 1].profiles as Array<{ calendars: unknown[] }>;
+      editor.remove();
+      return written.map((profile) => profile.calendars);
+    };
+    expect(
+      await apply({ type: 'custom:calendar-card-pro', entities: ['calendar.family'] }),
+    ).toEqual([['calendar.family']]);
+    expect(
+      await apply({
+        type: 'custom:calendar-card-pro',
+        config_version: 7,
+        profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
+      }),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+  });
+
   it('says what the card opens full size with, and that the preview does not open it', async () => {
     // Backlog item 438. Simple Agenda's tap opens full size, which the editor's preview refuses.
     const { editor } = await mount();
