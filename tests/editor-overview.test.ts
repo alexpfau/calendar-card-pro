@@ -24,6 +24,7 @@ import {
   searchFor,
 } from './helpers/editor-host';
 import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { migrate } from '../src/config/migrate';
 import { PAGES } from '../src/rendering/editor/pages';
 import { isFreshCard } from '../src/rendering/editor/quick-setup';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
@@ -710,6 +711,33 @@ describe('Quick Setup banner', () => {
     const focused = editor.shadowRoot!.activeElement;
     expect(focused?.tagName).toBe('INPUT');
     expect(focused?.closest('ha-form.filter-form')).toBeTruthy();
+  });
+
+  it('shows on a card the v7.1 picker started, as written and as upgraded (backlog item 899)', async () => {
+    const v71 = {
+      type: 'custom:calendar-card-pro',
+      config_version: 6,
+      entities: [
+        { entity: 'calendar.anna', accent_color: '#1e88e5' },
+        { entity: 'calendar.ben', accent_color: '#f4511e' },
+      ],
+      days_to_show: 3,
+      toolbar: { show: true, refresh: false },
+      event_gap: '3px',
+      event_spacing: '3px',
+      event_background_opacity: 12,
+      vertical_line_width: '3px',
+      show_location: false,
+      day_font_size: '24px',
+      _ccp_picker_calendar: ['calendar.anna', 'calendar.ben'],
+    };
+    for (const written of [v71, migrate(v71).config]) {
+      const editor = await mountEditor(written);
+      expect(editor.shadowRoot!.querySelector('.quick-setup-dismiss')).not.toBeNull();
+      editor.remove();
+    }
+    const edited = await mountEditor({ ...v71, event_gap: '4px' });
+    expect(edited.shadowRoot!.querySelector('.quick-setup-dismiss')).toBeNull();
   });
 
   it('shows on a card fresh from the card picker', () => {

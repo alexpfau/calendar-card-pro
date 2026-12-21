@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
+import { migrate } from '../src/config/migrate';
 import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
@@ -87,6 +88,113 @@ describe('buildQuickSetupConfig', () => {
         { id: 'family', calendars: ['calendar.family'] },
       ]);
     }
+  });
+
+  describe('a card the v7.1 picker started, saved untouched (backlog item 899)', () => {
+    /** The card picker's starter exactly as v7.1.0 wrote it, before profiles. */
+    const V71: Record<string, unknown> = {
+      type: 'custom:calendar-card-pro',
+      config_version: 6,
+      entities: [
+        { entity: 'calendar.ben', accent_color: '#1e88e5' },
+        { entity: 'calendar.family', accent_color: '#f4511e' },
+      ],
+      days_to_show: 3,
+      toolbar: { show: true, refresh: false },
+      event_gap: '3px',
+      event_spacing: '3px',
+      event_background_opacity: 12,
+      vertical_line_width: '3px',
+      show_location: false,
+      day_font_size: '24px',
+      _ccp_picker_calendar: ['calendar.ben', 'calendar.family'],
+    };
+    const upgraded = migrate(V71).config;
+
+    it('is fresh as written and as the upgrade writes it', () => {
+      // The upgrade moves each color to the profile and keeps each calendar's look.
+      expect(upgraded.profiles).toEqual([
+        {
+          id: 'ben',
+          color: '#1e88e5',
+          calendars: [{ entity: 'calendar.ben', show_avatar: false }],
+        },
+        {
+          id: 'family',
+          color: '#f4511e',
+          calendars: [{ entity: 'calendar.family', show_avatar: false }],
+        },
+      ]);
+      for (const written of [V71, upgraded]) {
+        expect(isFreshCard(written)).toBe(true);
+        expect(startedWith(written)).toEqual(['calendar.ben', 'calendar.family']);
+        expect(isFreshCard(opened(written))).toBe(true);
+        expect(startedWith(opened(written))).toEqual(['calendar.ben', 'calendar.family']);
+      }
+    });
+
+    it.each<[string, (card: Record<string, unknown>) => Record<string, unknown>]>([
+      ['a style changed', (card) => ({ ...card, event_gap: '4px' })],
+      ['an option added', (card) => ({ ...card, show_past_events: true })],
+      [
+        'a color changed',
+        (card) => ({
+          ...card,
+          entities: [
+            { entity: 'calendar.ben', accent_color: '#000000' },
+            { entity: 'calendar.family', accent_color: '#f4511e' },
+          ],
+        }),
+      ],
+      [
+        'a calendar given an option',
+        (card) => ({
+          ...card,
+          entities: [
+            { entity: 'calendar.ben', accent_color: '#1e88e5', show_location: true },
+            { entity: 'calendar.family', accent_color: '#f4511e' },
+          ],
+        }),
+      ],
+      [
+        'its calendars reordered',
+        (card) => ({ ...card, entities: [...(card.entities as unknown[])].reverse() }),
+      ],
+    ])('is not fresh with %s', (_name, edit) => {
+      const edited = edit(V71);
+      for (const written of [edited, migrate(edited).config]) {
+        expect(isFreshCard(written)).toBe(false);
+        expect(startedWith(written)).toEqual([]);
+      }
+    });
+
+    it('is not fresh where the current starter has one calendar hiding its initials', () => {
+      const now = pickerStarter(['calendar.ben', 'calendar.family']);
+      const profiles = Profiles.toNested(opened(now)).profiles as Array<Record<string, unknown>>;
+      const [first, ...rest] = profiles;
+      const edited = {
+        ...now,
+        profiles: [
+          { ...first, calendars: [{ entity: 'calendar.ben', show_avatar: false }] },
+          ...rest,
+        ],
+      };
+      expect(isFreshCard(edited)).toBe(false);
+    });
+
+    it('builds a story with the story’s colors and every profile’s initials', () => {
+      for (const written of [V71, upgraded]) {
+        const opening = opened(written);
+        const calendars = ['calendar.anna', 'calendar.ben', 'calendar.family'];
+        const hub = initialAnswers(opening, 'family_hub', {});
+        expect(hub.calendars).toEqual([]);
+        expect(profilesOf(buildQuickSetupConfig(opening, { ...hub, calendars }))).toEqual([
+          { id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] },
+          { id: 'ben', color: '#03a9f4', calendars: ['calendar.ben'] },
+          { id: 'family', color: '#66bb6a', calendars: ['calendar.family'] },
+        ]);
+      }
+    });
   });
 
   it.each([

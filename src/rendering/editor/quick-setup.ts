@@ -207,7 +207,34 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
       (key) =>
         key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
     ) && Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key));
-  return matches(nestedOf(starter)) || matches(nestedOf(colorOnCalendars(starter))) ? ids : [];
+  return [starter, colorOnCalendars(starter), releasedStarter(starter)].some((shape) =>
+    matches(nestedOf(shape)),
+  )
+    ? ids
+    : [];
+}
+
+/**
+ * The picker starter as v7.0 and v7.1 wrote it, before profiles: each color an `accent_color` on
+ * its calendar's entry. Read through the card's own upgrade (`nestedOf`), as the card is, so the
+ * upgraded card compares equal however it is held: its colors moved to the profiles and its
+ * calendars given `show_avatar: false` to keep the look they had.
+ *
+ * @param starter - The picker starter
+ * @returns The same starter, as the released versions before profiles wrote it
+ */
+function releasedStarter(starter: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { profiles, ...rest } = starter;
+  const heads = Array.isArray(profiles) ? (profiles as unknown[]) : [];
+  return {
+    ...rest,
+    config_version: 6,
+    entities: heads.flatMap((head) =>
+      Helpers.isConfigBlock(head) && Array.isArray(head.calendars)
+        ? (head.calendars as unknown[]).map((entity) => ({ entity, accent_color: head.color }))
+        : [],
+    ),
+  };
 }
 
 /**
