@@ -55,5 +55,7 @@
   "private": "Приватно",
   "starterSimpleAgenda": "Једноставан распоред",
   "starterTwoDays": "Два дана по сатима",
-  "starterEverything": "Све"
+  "starterEverything": "Све",
+  "starterTodos": "Задаци",
+  "starterTodosCalendars": "Задаци и календари"
 }

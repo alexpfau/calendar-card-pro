@@ -55,5 +55,7 @@
   "private": "Private",
   "starterSimpleAgenda": "Simple Agenda",
   "starterTwoDays": "Two Days by the Hour",
-  "starterEverything": "Everything"
+  "starterEverything": "Everything",
+  "starterTodos": "To-dos",
+  "starterTodosCalendars": "To-dos & Calendars"
 }

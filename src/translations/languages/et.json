@@ -76,5 +76,7 @@
   "private": "Privaatne",
   "starterSimpleAgenda": "Lihtne päevakava",
   "starterTwoDays": "Kaks päeva tunni kaupa",
-  "starterEverything": "Kõik"
+  "starterEverything": "Kõik",
+  "starterTodos": "Ülesanded",
+  "starterTodosCalendars": "Ülesanded ja kalendrid"
 }

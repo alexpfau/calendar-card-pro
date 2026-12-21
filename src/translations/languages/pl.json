@@ -63,5 +63,7 @@
   "private": "Prywatne",
   "starterSimpleAgenda": "Prosty terminarz",
   "starterTwoDays": "Dwa dni godzina po godzinie",
-  "starterEverything": "Wszystko"
+  "starterEverything": "Wszystko",
+  "starterTodos": "Zadania",
+  "starterTodosCalendars": "Zadania i kalendarze"
 }

@@ -63,5 +63,7 @@
   "private": "Privatus",
   "starterSimpleAgenda": "Paprasta darbotvarkė",
   "starterTwoDays": "Dvi dienos valandomis",
-  "starterEverything": "Viskas"
+  "starterEverything": "Viskas",
+  "starterTodos": "Užduotys",
+  "starterTodosCalendars": "Užduotys ir kalendoriai"
 }

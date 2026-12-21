@@ -55,5 +55,7 @@
   "private": "פרטי",
   "starterSimpleAgenda": "יומן פשוט",
   "starterTwoDays": "יומיים לפי שעות",
-  "starterEverything": "הכול"
+  "starterEverything": "הכול",
+  "starterTodos": "משימות",
+  "starterTodosCalendars": "משימות ולוחות שנה"
 }

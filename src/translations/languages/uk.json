@@ -55,5 +55,7 @@
   "private": "Приватне",
   "starterSimpleAgenda": "Простий розклад",
   "starterTwoDays": "Два дні по годинах",
-  "starterEverything": "Усе"
+  "starterEverything": "Усе",
+  "starterTodos": "Завдання",
+  "starterTodosCalendars": "Завдання та календарі"
 }

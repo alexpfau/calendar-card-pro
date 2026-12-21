@@ -63,5 +63,7 @@
   "private": "Privé",
   "starterSimpleAgenda": "Eenvoudige agenda",
   "starterTwoDays": "Twee dagen per uur",
-  "starterEverything": "Alles"
+  "starterEverything": "Alles",
+  "starterTodos": "Taken",
+  "starterTodosCalendars": "Taken en kalenders"
 }

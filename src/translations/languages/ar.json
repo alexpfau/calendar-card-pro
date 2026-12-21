@@ -68,5 +68,7 @@
   "private": "خاص",
   "starterSimpleAgenda": "جدول أعمال بسيط",
   "starterTwoDays": "يومان بالساعة",
-  "starterEverything": "كل شيء"
+  "starterEverything": "كل شيء",
+  "starterTodos": "مهام",
+  "starterTodosCalendars": "المهام والتقويمات"
 }

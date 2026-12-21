@@ -1735,4 +1735,8 @@ filter. With a profile that holds two lists, links a person or holds none, someo
 to, a toolbar draws the filter and
 [Only](/features/header-toolbar#showing-one-profile-with-only) with it.
 
+To start one from a list, pick it under **By entity** in Home Assistant's **Add Card** and choose
+**To-dos** (Home Assistant 2026.6 and later). See
+[Adding the Card to Your Dashboard](/guide/usage#adding-the-card-to-your-dashboard).
+
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every to-do option.

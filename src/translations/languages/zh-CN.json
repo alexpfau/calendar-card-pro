@@ -68,5 +68,7 @@
   "private": "私人",
   "starterSimpleAgenda": "简单日程",
   "starterTwoDays": "按小时显示两天",
-  "starterEverything": "全部"
+  "starterEverything": "全部",
+  "starterTodos": "待办",
+  "starterTodosCalendars": "待办和日历"
 }

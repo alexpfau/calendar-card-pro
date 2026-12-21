@@ -63,5 +63,7 @@
   "private": "Privāts",
   "starterSimpleAgenda": "Vienkārša dienas kārtība",
   "starterTwoDays": "Divas dienas pa stundām",
-  "starterEverything": "Viss"
+  "starterEverything": "Viss",
+  "starterTodos": "Uzdevumi",
+  "starterTodosCalendars": "Uzdevumi un kalendāri"
 }

@@ -63,5 +63,7 @@
   "private": "Личное",
   "starterSimpleAgenda": "Простое расписание",
   "starterTwoDays": "Два дня по часам",
-  "starterEverything": "Всё"
+  "starterEverything": "Всё",
+  "starterTodos": "Задачи",
+  "starterTodosCalendars": "Задачи и календари"
 }
