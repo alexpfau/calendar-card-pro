@@ -3189,7 +3189,9 @@ function checkDeprecatedTable(maps) {
  * The site's theme forwards a link to a section that moved to another page, so release notes,
  * issue comments and installed editors keep landing on it. It forwards only where the old page
  * no longer has the anchor, so an entry whose anchor came back is dead weight that would hide the
- * next move of the same name; and a target nothing publishes forwards a reader into a 404.
+ * next move of the same name; and a target nothing publishes forwards a reader into a 404. An
+ * entry naming a page alone forwards a page that was retired, and only a page no file publishes
+ * any more may be named so, or the forward would never fire.
  *
  * @param docs - Every markdown page under `docs/`
  * @returns The number of forwards checked
@@ -3203,10 +3205,13 @@ function checkMovedAnchors(docs) {
   for (const [from, to] of entries) {
     const [page, anchor] = from.split('#');
     if (anchor === undefined) {
-      error(`${rel}: ${from} names no anchor; only a section's anchor can be forwarded.`);
-      continue;
-    }
-    if (anchors.get(page)?.has(anchor)) {
+      if (anchors.has(page)) {
+        error(
+          `${rel}: ${from} names a page alone, but ${page} is still published, so the forward ` +
+            `never fires. Only a retired page can be forwarded whole.`,
+        );
+      }
+    } else if (anchors.get(page)?.has(anchor)) {
       error(
         `${rel}: ${from} is still a heading on ${page}, so the forward never fires. ` +
           `Remove the entry, or rename the heading.`,
@@ -3822,6 +3827,9 @@ function checkNoEffectLists(viewScope) {
  */
 function checkAbsoluteSiteLinks(docs) {
   const { anchors } = buildAnchorMap(docs);
+  // A link written before its page or section moved still lands, through the theme's forward,
+  // so the published record keeps its URL. Check 35 holds every forward's target to a real page.
+  const moved = JSON.parse(readFileSync(MOVED_ANCHORS, 'utf8'));
 
   const surfaces = [...docs];
   for (const name of ['README.md', 'CONTRIBUTING.md']) {
@@ -3866,6 +3874,9 @@ function checkAbsoluteSiteLinks(docs) {
 
           const where = `${relative(ROOT, file)}:${i + 1}`;
 
+          if (!anchors.has(path) && (moved[`${path}#${anchor}`] ?? moved[path]) !== undefined) {
+            continue;
+          }
           if (!anchors.has(path)) {
             error(`${where} links to ${SITE}${target}, but no page publishes at ${path}.`);
             continue;

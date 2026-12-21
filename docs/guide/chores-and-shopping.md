@@ -21,7 +21,6 @@ config_version: 7
 profiles:
   - id: shopping
     color: '#26a69a'
-    lane: false
     avatar: mdi:cart
     todo_lists:
       - entity: todo.shopping
@@ -30,7 +29,6 @@ profiles:
         show_avatar: false
   - id: household
     color: '#8d6e63'
-    lane: false
     avatar: mdi:home
     todo_lists:
       - entity: todo.household
@@ -69,12 +67,12 @@ A card with lists and no calendars is the [To-dos view](/features/todos#the-to-d
     # shopping and household as above
     - id: anna
       color: '#ff6c92'
-      avatar: person.anna
+      person: person.anna
       todo_lists:
         - todo.anna
     - id: ben
       color: '#03a9f4'
-      avatar: person.ben
+      person: person.ben
       todo_lists:
         - todo.ben
   ```

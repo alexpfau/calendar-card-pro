@@ -84,19 +84,22 @@ profiles:
     calendars:
       - entity: calendar.house_log
         show_avatar: false
-        allowlist: '^Plants watered'
+        allowlist: Plants watered
+        filter_match: start
         compact_events_to_show: 1
       - entity: calendar.house_log
         show_avatar: false
-        allowlist: '^Lawn mowed'
+        allowlist: Lawn mowed
+        filter_match: start
         compact_events_to_show: 1
       - entity: calendar.house_log
         show_avatar: false
-        allowlist: '^Smoke alarms tested'
+        allowlist: Smoke alarms tested
+        filter_match: start
         compact_events_to_show: 1
 ```
 
-Each `allowlist` matches the title its script writes, and `^` holds it to the start of the title, so the _Lawn mowed_ block never also claims a _Front lawn mowed_ entry. [`compact_events_to_show: 1`](/features/list-view#entity-level-vs-global-event-limits) counts per block, and newest first it keeps the latest entry. A job with no entry in the year has no row, so a missing row means not in the last year, not never.
+Each `allowlist` matches the title its script writes, and [`filter_match: start`](/features/filtering#matching-whole-words) holds it to the title's first words, so the _Lawn mowed_ block never also claims a _Front lawn mowed_ entry. [`compact_events_to_show: 1`](/features/list-view#entity-level-vs-global-event-limits) counts per block, and newest first it keeps the latest entry. A job with no entry in the year has no row, so a missing row means not in the last year, not never.
 
 ### A Visitor or Camera Log
 
