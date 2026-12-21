@@ -35,6 +35,7 @@
   "noEvents": "Nav notikumu",
   "loading": "Ielādē kalendāra notikumus...",
   "error": "Kļūda: Kalendāra entitīja nav atrasta vai nav pareizi konfigurēta",
+  "setup": "Kartītes iestatījumos izvēlieties kalendāru vai darāmo lietu sarakstu.",
   "loadFailed": "Neizdevās ielādēt:",
   "stillLoading": "Vēl tiek ielādēts:",
   "newEvent": "Jauns notikums",
@@ -63,5 +64,7 @@
   "private": "Privāts",
   "starterSimpleAgenda": "Vienkārša dienas kārtība",
   "starterTwoDays": "Divas dienas pa stundām",
-  "starterEverything": "Viss"
+  "starterEverything": "Viss",
+  "starterTodos": "Uzdevumi",
+  "starterTodosCalendars": "Uzdevumi un kalendāri"
 }

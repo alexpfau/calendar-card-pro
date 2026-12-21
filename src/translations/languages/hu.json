@@ -27,6 +27,7 @@
   "noEvents": "Nincs esemény",
   "loading": "Naptárbejegyzések betöltése...",
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
+  "setup": "Válassz egy naptárt vagy teendőlistát a kártya beállításaiban.",
   "loadFailed": "Nem sikerült betölteni:",
   "stillLoading": "Még töltődik:",
   "newEvent": "Új esemény",
@@ -55,5 +56,7 @@
   "private": "Privát",
   "starterSimpleAgenda": "Egyszerű napirend",
   "starterTwoDays": "Két nap óránként",
-  "starterEverything": "Minden"
+  "starterEverything": "Minden",
+  "starterTodos": "Teendők",
+  "starterTodosCalendars": "Teendők és naptárak"
 }

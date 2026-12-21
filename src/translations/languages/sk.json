@@ -27,6 +27,7 @@
   "noEvents": "Žiadne udalosti",
   "loading": "Načítavam udalosti z kalendára...",
   "error": "Chyba: Entita kalendára nebola nájdená alebo je nesprávne nakonfigurovaná",
+  "setup": "Vyberte kalendár alebo zoznam úloh v nastaveniach karty.",
   "loadFailed": "Nepodarilo sa načítať:",
   "stillLoading": "Stále sa načítava:",
   "newEvent": "Nová udalosť",
@@ -55,5 +56,7 @@
   "private": "Súkromné",
   "starterSimpleAgenda": "Jednoduchý program",
   "starterTwoDays": "Dva dni po hodinách",
-  "starterEverything": "Všetko"
+  "starterEverything": "Všetko",
+  "starterTodos": "Úlohy",
+  "starterTodosCalendars": "Úlohy a kalendáre"
 }

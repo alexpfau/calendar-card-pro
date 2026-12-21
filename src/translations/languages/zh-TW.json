@@ -40,6 +40,7 @@
   "noEvents": "沒有活動",
   "loading": "正在加載日曆事件...",
   "error": "錯誤：找不到日曆實體或配置不正確",
+  "setup": "請在卡片設定中選擇日曆或待辦事項列表。",
   "loadFailed": "無法載入：",
   "stillLoading": "仍在載入：",
   "newEvent": "新活動",
@@ -68,5 +69,7 @@
   "private": "私人",
   "starterSimpleAgenda": "簡單行程",
   "starterTwoDays": "按小時顯示兩天",
-  "starterEverything": "全部"
+  "starterEverything": "全部",
+  "starterTodos": "待辦",
+  "starterTodosCalendars": "待辦和日曆"
 }

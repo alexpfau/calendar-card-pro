@@ -48,6 +48,7 @@
   "noEvents": "Sündmusi pole",
   "loading": "Kalendrisündmuste laadimine...",
   "error": "Viga: kalendri entiteeti ei leitud või see on valesti seadistatud",
+  "setup": "Vali kaardi seadetes kalender või ülesannete loend.",
   "loadFailed": "Laadimine ebaõnnestus:",
   "stillLoading": "Laaditakse veel:",
   "newEvent": "Uus sündmus",
@@ -76,5 +77,7 @@
   "private": "Privaatne",
   "starterSimpleAgenda": "Lihtne päevakava",
   "starterTwoDays": "Kaks päeva tunni kaupa",
-  "starterEverything": "Kõik"
+  "starterEverything": "Kõik",
+  "starterTodos": "Ülesanded",
+  "starterTodosCalendars": "Ülesanded ja kalendrid"
 }

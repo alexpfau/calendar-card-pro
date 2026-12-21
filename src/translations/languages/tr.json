@@ -27,6 +27,7 @@
   "noEvents": "Etkinlik yok",
   "loading": "Takvim etkinlikleri yükleniyor...",
   "error": "Hata: Takvim içeriği bulunamadı veya yanlış yapılandırılmış",
+  "setup": "Kart ayarlarından bir takvim veya yapılacaklar listesi seçin.",
   "loadFailed": "Yüklenemedi:",
   "stillLoading": "Hâlâ yükleniyor:",
   "newEvent": "Yeni etkinlik",
@@ -55,5 +56,7 @@
   "private": "Özel",
   "starterSimpleAgenda": "Basit ajanda",
   "starterTwoDays": "Saat saat iki gün",
-  "starterEverything": "Her şey"
+  "starterEverything": "Her şey",
+  "starterTodos": "Yapılacaklar",
+  "starterTodosCalendars": "Yapılacaklar ve takvimler"
 }

@@ -101,6 +101,10 @@ describe('getEntitySuggestion', () => {
       expect(getEntitySuggestion(bad as Types.Hass, calendar)).toBeNull();
     }
     expect(getEntitySuggestion(hass(), undefined as unknown as string)).toBeNull();
+    for (const id of ['todo.', 'todo.bad.extra', 'todo']) {
+      expect(getEntitySuggestion(hass({ [id]: { state: '1' } }), id), id).toBeNull();
+    }
+    expect(getEntitySuggestion(hass(), 'todo.absent')).toBeNull();
   });
 
   it('offers three complete dashboard starters without weather or to-do lists', () => {
@@ -318,5 +322,113 @@ describe('the starters By entity offers, named in the user’s language (backlog
     ]);
     // The same suggestions, which Home Assistant keys by configuration: only their names moved.
     expect(offered.map(({ config }) => config)).toEqual(configs);
+  });
+});
+
+describe('the starters By entity offers on a to-do list (backlog item 898)', () => {
+  const list = 'todo.chores';
+  const offered = (states: Record<string, unknown>, language?: string) =>
+    getEntitySuggestion(
+      {
+        states: { [list]: { state: '2' }, ...states },
+        ...(language ? { locale: { language } } : {}),
+      } as unknown as Types.Hass,
+      list,
+    )!;
+  const shell = {
+    type: 'custom:calendar-card-pro-dev',
+    config_version: CURRENT_CONFIG_VERSION,
+  };
+  const alone = {
+    label: 'To-dos',
+    config: {
+      ...shell,
+      profiles: [{ todo_lists: [list] }],
+      toolbar: { show: true },
+      grid_options: { columns: 'full', rows: 'auto' },
+    },
+  };
+
+  it('starts a card of the list alone, its To-dos view, in a home without an available calendar', () => {
+    const result = offered({ 'calendar.down': { state: 'unavailable', attributes: {} } });
+    expect(result).toEqual([alone]);
+    // Picked by the user rather than by the card, a list is offered while it is offline too, unlike
+    // one the card would choose for Everything (`suggestionLists`).
+    for (const state of ['unavailable', 'unknown']) {
+      expect(offered({ [list]: { state } })).toEqual([alone]);
+    }
+    const config = readProfileConfig(result[0].config).config;
+    expect(resolveTodoSetup(config, buildConfig(config as Partial<Types.Config>))).toMatchObject({
+      kind: 'todo-only',
+      lists: [list],
+      reachable: true,
+    });
+  });
+
+  it('also offers the list beside the calendars the card picker would choose', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T11:00:00Z'));
+    onTestFinished(() => void vi.useRealTimers());
+    const event = (start: string) => ({
+      state: 'off',
+      attributes: { start_time: `2026-12-04 ${start}:00`, end_time: `2026-12-04 23:00:00` },
+    });
+    const result = offered({
+      'calendar.ben': event('15:00'),
+      'calendar.family': event('12:00'),
+      'calendar.quiet': { state: 'off', attributes: {} },
+      'calendar.anna': event('13:00'),
+      'calendar.leo': event('14:00'),
+    });
+    expect(result).toEqual([
+      alone,
+      {
+        label: 'To-dos & Calendars',
+        config: {
+          ...shell,
+          // Automatic colors, as the picker's calendars order them; the list after them and out of
+          // their lanes, as Everything writes its lists.
+          profiles: [
+            { calendars: ['calendar.family'] },
+            { calendars: ['calendar.anna'] },
+            { calendars: ['calendar.leo'] },
+            { lane: false, todo_lists: [list] },
+          ],
+          days_to_show: 3,
+          toolbar: { show: true },
+          grid_options: { columns: 'full', rows: 'auto' },
+        },
+      },
+    ]);
+    // Written in the profile shape whole: no top-level list, no picker marker, no `_description`.
+    for (const { config } of result) {
+      expect(shapeOf(config)).toBe('current');
+      expect(Object.keys(config).filter((key) => key.startsWith('_'))).toEqual([]);
+    }
+    const config = readProfileConfig(result[1].config).config;
+    expect(resolveTodoSetup(config, buildConfig(config as Partial<Types.Config>))).toMatchObject({
+      kind: 'mixed',
+      lists: [list],
+      reachable: true,
+    });
+    // An available calendar with nothing coming still makes the second, as the picker takes it.
+    expect(
+      offered({ 'calendar.quiet': { state: 'off', attributes: {} } })[1].config.profiles,
+    ).toEqual([{ calendars: ['calendar.quiet'] }, { lane: false, todo_lists: [list] }]);
+  });
+
+  it('names them in the user’s language', () => {
+    expect(
+      offered({ [calendar]: { state: 'off', attributes: {} } }, 'de').map(({ label }) => label),
+    ).toEqual(['Aufgaben', 'Aufgaben und Kalender']);
+  });
+
+  it('does not share editable data between the two or between calls', () => {
+    const states = { [calendar]: { state: 'off', attributes: {} } };
+    const all = [...offered(states), ...offered(states)];
+    for (const key of ['profiles', 'toolbar', 'grid_options']) {
+      const values = all.map(({ config }) => config[key]);
+      expect(new Set(values).size, key).toBe(values.length);
+    }
   });
 });

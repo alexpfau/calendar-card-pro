@@ -27,6 +27,7 @@
   "noEvents": "일정 없음",
   "loading": "캘린더 일정을 불러오는 중...",
   "error": "오류: 캘린더 엔티티를 찾을 수 없거나 잘못 설정되었습니다",
+  "setup": "카드 설정에서 캘린더 또는 할 일 목록을 선택하세요.",
   "loadFailed": "불러오지 못함:",
   "stillLoading": "불러오는 중:",
   "newEvent": "새 일정",
@@ -55,5 +56,7 @@
   "private": "비공개",
   "starterSimpleAgenda": "간단한 일정표",
   "starterTwoDays": "이틀을 시간별로",
-  "starterEverything": "전체"
+  "starterEverything": "전체",
+  "starterTodos": "할 일",
+  "starterTodosCalendars": "할 일과 캘린더"
 }

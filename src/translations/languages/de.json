@@ -35,6 +35,7 @@
   "noEvents": "Keine Termine",
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
+  "setup": "Wähle einen Kalender oder eine To-do-Liste in den Karteneinstellungen.",
   "loadFailed": "Laden fehlgeschlagen:",
   "stillLoading": "Wird noch geladen:",
   "newEvent": "Neuer Termin",
@@ -63,5 +64,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Einfache Terminliste",
   "starterTwoDays": "Zwei Tage nach Stunden",
-  "starterEverything": "Alles"
+  "starterEverything": "Alles",
+  "starterTodos": "Aufgaben",
+  "starterTodosCalendars": "Aufgaben und Kalender"
 }

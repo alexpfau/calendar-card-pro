@@ -40,6 +40,7 @@
   "noEvents": "لا توجد أحداث",
   "loading": "جارٍ تحميل أحداث التقويم...",
   "error": "خطأ: كيان التقويم غير موجود أو غير مهيأ بشكل صحيح",
+  "setup": "اختر تقويمًا أو قائمة مهام في إعدادات البطاقة.",
   "loadFailed": "تعذّر التحميل:",
   "stillLoading": "لا يزال قيد التحميل:",
   "newEvent": "حدث جديد",
@@ -68,5 +69,7 @@
   "private": "خاص",
   "starterSimpleAgenda": "جدول أعمال بسيط",
   "starterTwoDays": "يومان بالساعة",
-  "starterEverything": "كل شيء"
+  "starterEverything": "كل شيء",
+  "starterTodos": "مهام",
+  "starterTodosCalendars": "المهام والتقويمات"
 }

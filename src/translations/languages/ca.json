@@ -35,6 +35,7 @@
   "noEvents": "Cap esdeveniment",
   "loading": "Carregant esdeveniments...",
   "error": "Error: No s'ha trobat l'entitat del calendari o aquesta està mal configurada",
+  "setup": "Tria un calendari o una llista de tasques a la configuració de la targeta.",
   "loadFailed": "No s'ha pogut carregar:",
   "stillLoading": "Encara s'està carregant:",
   "newEvent": "Esdeveniment nou",
@@ -63,5 +64,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Agenda senzilla",
   "starterTwoDays": "Dos dies per hores",
-  "starterEverything": "Tot"
+  "starterEverything": "Tot",
+  "starterTodos": "Tasques",
+  "starterTodosCalendars": "Tasques i calendaris"
 }

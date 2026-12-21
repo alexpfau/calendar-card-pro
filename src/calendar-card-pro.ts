@@ -14664,6 +14664,9 @@ class CalendarCardPro extends LitElement {
       content = html``;
     } else if (this.isInitialLoad) {
       content = Render.renderCardContent('loading', this.effectiveLanguage, this.hass);
+    } else if (this.safeHass && !this.config.entities.length && this._todoSetup.kind === 'none') {
+      // A card with no calendar and no list yet says what to do, not that something failed.
+      content = Render.renderCardContent('setup', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
     } else if (

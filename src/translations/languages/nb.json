@@ -27,6 +27,7 @@
   "noEvents": "Ingen hendelser",
   "loading": "Laster kalenderhendelser...",
   "error": "Feil: Kalenderenheten ble ikke funnet eller er ikke konfigurert riktig",
+  "setup": "Velg en kalender eller en gjøremålsliste i kortinnstillingene.",
   "loadFailed": "Kunne ikke lastes:",
   "stillLoading": "Lastes fortsatt:",
   "newEvent": "Ny hendelse",
@@ -55,5 +56,7 @@
   "private": "Privat",
   "starterSimpleAgenda": "Enkel agenda",
   "starterTwoDays": "To dager time for time",
-  "starterEverything": "Alt"
+  "starterEverything": "Alt",
+  "starterTodos": "Gjøremål",
+  "starterTodosCalendars": "Gjøremål og kalendere"
 }

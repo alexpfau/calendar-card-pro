@@ -27,6 +27,7 @@
   "noEvents": "予定なし",
   "loading": "カレンダーの予定を読み込み中...",
   "error": "エラー: カレンダーエンティティが見つからないか、設定が正しくありません",
+  "setup": "カードの設定でカレンダーまたはToDoリストを選択してください。",
   "loadFailed": "読み込めませんでした:",
   "stillLoading": "読み込み中:",
   "newEvent": "新しい予定",
@@ -55,5 +56,7 @@
   "private": "非公開",
   "starterSimpleAgenda": "シンプルな予定表",
   "starterTwoDays": "2日間を時間ごとに",
-  "starterEverything": "すべて"
+  "starterEverything": "すべて",
+  "starterTodos": "ToDo",
+  "starterTodosCalendars": "ToDoとカレンダー"
 }

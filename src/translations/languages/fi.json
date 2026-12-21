@@ -48,6 +48,7 @@
   "noEvents": "Ei tapahtumia",
   "loading": "Ladataan kalenteritapahtumia...",
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
+  "setup": "Valitse kalenteri tai tehtävälista kortin asetuksista.",
   "loadFailed": "Lataus epäonnistui:",
   "stillLoading": "Ladataan vielä:",
   "newEvent": "Uusi tapahtuma",
@@ -76,5 +77,7 @@
   "private": "Yksityinen",
   "starterSimpleAgenda": "Yksinkertainen asialista",
   "starterTwoDays": "Kaksi päivää tunneittain",
-  "starterEverything": "Kaikki"
+  "starterEverything": "Kaikki",
+  "starterTodos": "Tehtävät",
+  "starterTodosCalendars": "Tehtävät ja kalenterit"
 }

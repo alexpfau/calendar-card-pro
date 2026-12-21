@@ -35,6 +35,7 @@
   "noEvents": "Brak wydarzeń",
   "loading": "Ładowanie wydarzeń z kalendarza...",
   "error": "Błąd: encja kalendarza nie została znaleziona lub jest niepoprawnie skonfigurowana",
+  "setup": "Wybierz kalendarz lub listę zadań w ustawieniach karty.",
   "loadFailed": "Nie udało się wczytać:",
   "stillLoading": "Nadal trwa wczytywanie:",
   "newEvent": "Nowe wydarzenie",
@@ -63,5 +64,7 @@
   "private": "Prywatne",
   "starterSimpleAgenda": "Prosty terminarz",
   "starterTwoDays": "Dwa dni godzina po godzinie",
-  "starterEverything": "Wszystko"
+  "starterEverything": "Wszystko",
+  "starterTodos": "Zadania",
+  "starterTodosCalendars": "Zadania i kalendarze"
 }
