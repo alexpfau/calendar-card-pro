@@ -492,7 +492,7 @@ export class Session {
   mark(list: ListModel): unknown {
     const { html, nothing } = this.kit.lit;
     // Its profile's avatar leads its own label, where one does (`list-avatar.ts`).
-    const avatar = listAvatar(this, list.id);
+    const avatar = listAvatar(this, list.id, { mark: true });
     const own = this.label(list);
     const label = avatar === undefined ? own : own === nothing ? avatar : html`${avatar}${own}`;
     return label === nothing
