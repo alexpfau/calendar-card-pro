@@ -99,6 +99,7 @@ const EXPECTED_EVENT_ACTIONS = [
  */
 const EXPECTED_DAY_ACTIONS = [
   'add-event',
+  'overlay',
   'more-info',
   'navigate',
   'url',

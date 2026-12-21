@@ -56,6 +56,16 @@ describe('the overlay card’s configuration', () => {
     ).toEqual({ action: 'none' });
   });
 
+  it('adds an event from a day where the card’s day tap opens the overlay, and opens nothing there', () => {
+    expect(
+      overlayConfig({ ...BASE, day_tap_action: { action: 'overlay' } }).day_tap_action,
+    ).toEqual({ action: 'add-event' });
+    // Written for the overlay's own card, it opens no second overlay: the day is left to its tap.
+    expect(
+      overlayConfig({ ...BASE, overlay: { day_tap_action: { action: 'overlay' } } }).day_tap_action,
+    ).toEqual({ action: 'none' });
+  });
+
   it('keeps a day tap that runs one of Home Assistant’s actions, whole', () => {
     const script = (name: string, data: Record<string, string>) => ({
       action: 'perform-action',

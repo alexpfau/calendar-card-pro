@@ -536,7 +536,8 @@ describe('day_tap_action: add-event', () => {
     expect(adds(dialogs)).toEqual([]);
   });
 
-  it.each(['details', 'expand', 'refresh', 'reset', 'overlay', 'back'])(
+  // `overlay` opens the card full size on the day instead (`overlay.test.ts`).
+  it.each(['details', 'expand', 'refresh', 'reset', 'back'])(
     'reads %s as none',
     async (action) => {
       const { card } = await mount({ day_tap_action: { action } });

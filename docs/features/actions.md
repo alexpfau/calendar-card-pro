@@ -94,9 +94,10 @@ day_tap_action:
 
 Left at `none`, the default, a tap on a day is a tap on the card and runs `tap_action`. A day can
 also [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
-own script, with the day you tapped filled in. The card's other own actions read as `none`. The
-visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
-and Home Assistant's actions. Like the add button, adding needs a calendar that
+own script, with the day you tapped filled in, or [open the card full size on that
+day](#opening-the-card-full-size) with `overlay`. The card's other own actions read as `none`. The
+visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Open
+Full Size, Nothing and Home Assistant's actions. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
 [to-do lists](/features/todos#adding-events-to-dos) a tap on a day outside grid view can add a to-do
 too.
@@ -676,7 +677,7 @@ The commonly used ones:
 | `refresh`                         | Load the events again now                                                    | None                                                                                 |
 | `add-event`                       | Add an event on the day you pressed                                          | None                                                                                 |
 | `reset`                           | Undo this device's choices, as the reset button does                         | None                                                                                 |
-| `overlay`                         | Open the card full size over the dashboard                                   | None; the card's `overlay` option sets how it opens                                  |
+| `overlay`                         | Open the card full size over the dashboard, on the day pressed               | None; the card's `overlay` option sets how it opens                                  |
 | `back`                            | Go back to the page before this one, as Home Assistant's own back arrow does | `navigation_path` (optional, YAML only): where to go when no page is behind this one |
 | `more-info`                       | Open the Home Assistant entity dialog                                        | `entity` (optional): which entity; see below                                         |
 | `navigate`                        | Go to another Lovelace view                                                  | `navigation_path: /lovelace/view`                                                    |
@@ -795,8 +796,9 @@ tap_action:
 | `overlay → view`         | string | `grid`  | The layout it opens in: `list`, `column`, `grid` or `month`; `view` for the overlay |
 | `overlay → days_to_show` | number | `7`     | The days it shows in List, Columns and Grid, whatever the card shows                |
 
-- **It opens where the card is.** Paged a month ahead, it opens a month ahead, as the layout
-  switcher keeps your place, and on the full month in Month. Calendars hidden with the
+- **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
+  is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
+  the full month in Month. Calendars hidden with the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it.
 - **It shows a week** in List, Columns and Grid: seven days, whatever the card shows. Where
   Columns or Grid has no room for seven, as on a phone, it draws as many as fit and the arrows
@@ -839,6 +841,23 @@ tap_action:
   wide, so a card that showed the To-dos sidebar keeps it, and no narrower than the card it opened from
   when that showed the sidebar docked. On a phone it keeps clear of the home indicator at
   the bottom of the screen, and a month's list scrolls under it.
+
+A tap on a day opens it on that day with `day_tap_action: overlay`, while the rest of the card
+keeps its own `tap_action`. With one day in Grid and [lanes](/features/lanes), a day of a month
+opens large, a lane for each calendar, and Close brings you back to the month:
+
+```yaml
+view: month
+day_tap_action:
+  action: overlay
+overlay:
+  view: grid
+  days_to_show: 1
+  lanes: true
+```
+
+It runs from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included.
+Inside, a tap on a day adds an event there, as above.
 
 The toolbar's own [Open Full Size button](/features/header-toolbar#opening-the-card-full-size)
 opens it too, as can a [button of your own](/features/header-toolbar#your-own-buttons). The

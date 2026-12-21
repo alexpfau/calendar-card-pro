@@ -1074,6 +1074,12 @@ class CalendarCardPro extends LitElement {
    * read at pointer-down only while `tap_action` or `hold_action` is `add-event`.
    */
   private _pointerAddContext: Activation.DayHit | null = null;
+  /**
+   * The day the active press landed on, events walked past, which the card's own `overlay` action
+   * opens the card full size on (`_overlayDayAt`): read at pointer-down only while `tap_action` or
+   * `hold_action` is `overlay`.
+   */
+  private _pointerOverlayDay: number | null = null;
   /** The day's add button the active press began on, if any; see `_derivedClick`. */
   private _pointerDayAdd: EventTarget | null = null;
   /**
@@ -1319,9 +1325,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a tap on a day, where it shows no event, runs something there: `day_tap_action` adds
-   * an event and the card can add one now, or it is one of Home Assistant's actions and the card
-   * is not being edited. Every other value reads as `none`, which leaves such a tap to
-   * `tap_action`, as `event_tap_action` does for events (`dayActionKind`).
+   * an event and the card can add one now, opens the card full size on it and the card is neither
+   * being edited nor full size already, or it is one of Home Assistant's actions and the card is
+   * not being edited. Every other value reads as `none`, which leaves such a tap to `tap_action`,
+   * as `event_tap_action` does for events (`dayActionKind`).
    */
   private get _dayTapsActive(): boolean {
     return this._dayTapsActiveOn();
@@ -1336,6 +1343,7 @@ class CalendarCardPro extends LitElement {
   private _dayTapsActiveOn(panel = false): boolean {
     const kind = DayActions.dayActionKind(this.config.day_tap_action);
     if (kind === 'add') return this._addsOnDay(panel);
+    if (kind === 'overlay') return !this._isBeingEdited && !this.overlayFrame;
     return kind === 'forward' && !this._isBeingEdited;
   }
 
@@ -1359,8 +1367,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * How this render draws each day as a button that runs `day_tap_action` on it, or undefined
-   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), and by the day
-   * itself where it runs another action.
+   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), as the toolbar's
+   * Open Full Size button is where it opens the card full size, the day its description in both,
+   * and by the day itself where it runs another action.
    */
   private get _dayAddButtons(): Activation.DayAddButtons | undefined {
     return this._dayAddButtonsFor();
@@ -1374,6 +1383,9 @@ class CalendarCardPro extends LitElement {
    */
   private _dayAddButtonsFor(panel = false): Activation.DayAddButtons | undefined {
     if (!this._dayTapsActiveOn(panel)) return undefined;
+    if (DayActions.dayActionKind(this.config.day_tap_action) === 'overlay') {
+      return { label: Localize.getTranslations(this.effectiveLanguage).openFullSize };
+    }
     if (!this._dayTapsAddOn(panel)) return {};
     const todos = (panel || this.effectiveView !== 'grid') && this._listsTakeTodos;
     return { label: this._addName(todos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME };
@@ -2974,11 +2986,14 @@ class CalendarCardPro extends LitElement {
    * @param context - Where the press landed, which `add-event` starts the new event on; none
    *   for a press with no day under it, such as the keyboard on the card
    * @param origin - Where the press was, for the cue while the dialog loads
+   * @param overlayDay - The day the press landed on, which `overlay` opens the card full size on
+   *   (`_overlayDayAt`); none where it landed on no day, which opens on the date in view
    * @returns The callbacks
    */
   private _cardActions(
     context?: Activation.DayHit | null,
     origin?: Feedback.PressOrigin,
+    overlayDay?: number | null,
   ): Actions.CardActionCallbacks {
     return {
       expand: () => this.toggleExpanded(),
@@ -2989,7 +3004,7 @@ class CalendarCardPro extends LitElement {
         }
       },
       reset: () => this._resetFromAction(),
-      overlay: () => this._openOverlay(origin),
+      overlay: () => this._openOverlay(origin, overlayDay ?? undefined),
       back: (action) => this._goBack(action),
     };
   }
@@ -10777,6 +10792,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = monthPick ?? null;
     this._pointerAmongRows = amongRows;
     this._pointerAddContext = addContext ?? null;
+    this._pointerOverlayDay = onLink ? null : (this._overlayDayAt(ev, path) ?? null);
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._pointerSwipeable = swipeable;
@@ -12061,6 +12077,28 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The day a press landed on, events walked past, for the card's own `overlay` action, which opens
+   * the card full size on that day: read only while `tap_action` or `hold_action` is `overlay`, so
+   * a tap on Thursday in a month opens Thursday. A press on no day opens on the date in view.
+   *
+   * @param ev - A pointer-down on `ha-card`
+   * @param path - The path the press is read from (`_pressPath`)
+   * @returns The day's local midnight, or undefined
+   */
+  private _overlayDayAt(
+    ev: PointerEvent,
+    path: ReadonlyArray<EventTarget> | undefined,
+  ): number | undefined {
+    const opens = (action: Types.ActionConfig | null | undefined) =>
+      action?.action === Constants.OVERLAY_ACTION;
+    if (!path || (!opens(this.config.tap_action) && !opens(this.config.hold_action))) {
+      return undefined;
+    }
+    return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY }, true)
+      ?.timestamp;
+  }
+
+  /**
    * Where a press landed, events walked past, for the card's own `add-event` action: read only
    * while `tap_action` or `hold_action` is `add-event`, so a hold on an event on Thursday adds
    * on Thursday. Where no calendar takes a new event, that action adds nothing anywhere but in a
@@ -12278,7 +12316,7 @@ class CalendarCardPro extends LitElement {
       rect: row?.rect,
       ...(row?.words && { words: row.words }),
     };
-    const actions = this._cardActions(this._pointerAddContext, origin);
+    const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
     const scrolled = this._dragScrollLeft;
@@ -12425,6 +12463,7 @@ class CalendarCardPro extends LitElement {
     this._pointerMonthPick = null;
     this._pointerAmongRows = false;
     this._pointerAddContext = null;
+    this._pointerOverlayDay = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
     this._pointerSwipeable = false;
@@ -12864,10 +12903,11 @@ class CalendarCardPro extends LitElement {
    * Runs `day_tap_action` on a day: a press on it where it shows no event, its button from the
    * keyboard, or the day panel's title.
    *
-   * `add-event` opens a new event there (`_addEventAt`). One of Home Assistant's actions goes to
-   * Home Assistant with the day's fields filled in (`fillDayAction`): the day, and in a grid's
-   * time area the quarter hour pressed, as `add-event` would start a new event there. Nothing runs
-   * while the card is being edited.
+   * `add-event` opens a new event there (`_addEventAt`), and `overlay` opens the card full size on
+   * the day (`_openOverlay`). One of Home Assistant's actions goes to Home Assistant with the day's
+   * fields filled in (`fillDayAction`): the day, and in a grid's time area the quarter hour
+   * pressed, as `add-event` would start a new event there. Nothing runs while the card is being
+   * edited.
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for a new event's popover to open beside
@@ -12888,7 +12928,7 @@ class CalendarCardPro extends LitElement {
       this._addEventAt(hit, origin, dayTimestamp, panel || this.effectiveView !== 'grid');
       return;
     }
-    if (kind !== 'forward' || !action || this._isBeingEdited) return;
+    if ((kind !== 'forward' && kind !== 'overlay') || !action || this._isBeingEdited) return;
 
     // A narrow month runs on the day it lists, wherever nothing names another, as it adds.
     const timestamp =
@@ -12896,6 +12936,10 @@ class CalendarCardPro extends LitElement {
       dayTimestamp ??
       (this._drawsNarrowMonth ? this._monthSelectedDay().getTime() : undefined);
     if (timestamp === undefined) return;
+    if (kind === 'overlay') {
+      this._openOverlay(origin, timestamp);
+      return;
+    }
 
     const filled = DayActions.fillDayAction(
       action,
@@ -13672,8 +13716,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Opens the card full size in the overlay (`rendering/overlay.ts`): its configuration with its
-   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the date in view, the calendars
-   * its legend hides hidden there too. It grows out of the press, as a popover does, or out of
+   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the day pressed where a press on a
+   * day opened it and otherwise on the date in view, the calendars its legend hides hidden there
+   * too. It grows out of the press, as a popover does, or out of
    * the card's middle without one, and starts focus where a press leaves no ring
    * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
    * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
@@ -13681,8 +13726,9 @@ class CalendarCardPro extends LitElement {
    * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
    *
    * @param origin - Where the press was, and by what; none for one that came from no press
+   * @param dayTimestamp - The day pressed, as any moment of it; none where no day was pressed
    */
-  private _openOverlay(origin?: Feedback.PressOrigin): void {
+  private _openOverlay(origin?: Feedback.PressOrigin, dayTimestamp?: number): void {
     if (this._isBeingEdited || this.overlayFrame) {
       Logger.debug('Not opening the overlay while the card is being edited, or from inside one');
       return;
@@ -13700,7 +13746,8 @@ class CalendarCardPro extends LitElement {
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
-      day: this._dateInView(),
+      day:
+        dayTimestamp === undefined ? this._dateInView() : Dates.startOfDay(new Date(dayTimestamp)),
       hidden: [...this._activeChipChoices],
       ...(this._onlyActive !== null && { only: this._onlyActive }),
       ...(todos && { todos }),

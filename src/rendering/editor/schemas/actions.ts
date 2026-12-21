@@ -7,6 +7,7 @@ import {
   ADD_EVENT_ACTION,
   CARD_ACTION_VALUES,
   EVENT_DETAILS_ACTION,
+  OVERLAY_ACTION,
 } from '../../../config/constants';
 import { MINUTE_STEPS } from '../../../config/minute-step';
 import { VIEWS } from '../../../config/views';
@@ -84,8 +85,9 @@ export const EVENT_ACTION_OPTIONS: ReadonlyArray<string> = [
 ];
 
 /**
- * Every action the day tap dropdown offers: adding an event on the day first, then Home
- * Assistant's, which run with the tapped day's date and times filled in.
+ * Every action the day tap dropdown offers: adding an event on the day and opening the card full
+ * size on it first, then Home Assistant's, which run with the tapped day's date and times filled
+ * in.
  *
  * Home Assistant's selector, as for an event, since it is what shows each action's own keys
  * (the URL, the path, the action and its data) to fill in. `toggle` is left out, as there: a
@@ -94,6 +96,7 @@ export const EVENT_ACTION_OPTIONS: ReadonlyArray<string> = [
  */
 export const DAY_ACTION_OPTIONS: ReadonlyArray<string> = [
   ADD_EVENT_ACTION,
+  OVERLAY_ACTION,
   ...HA_ACTIONS.filter((action) => action !== 'toggle'),
 ];
 
