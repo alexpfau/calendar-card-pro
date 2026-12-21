@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 import { FROZEN_NOW } from './fixtures';
+import { pushed } from './helpers/todo-fakes';
 import { spyOnPopovers } from './popover-spy';
 import {
   type StoryCard,
@@ -48,14 +49,14 @@ vi.mock('../src/utils/logger', async (importOriginal) => ({
 const { config: HUB, entities: BLOCKS } = readStoryCard('family-calendar');
 
 /**
- * The Hub's card with the variation laid over it: "Change these lines on the card above, replace
+ * The Hub's card with the variation laid over it: "Change or add these lines on the card above, replace
  * its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its
  * `list:`, `column:` and `month:` blocks".
  */
 function variation(): Record<string, unknown> {
   const page = readFileSync(storyGuide('family-calendar'), 'utf8');
   expect(page).toContain(
-    'Change these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks',
+    'Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks',
   );
   const section = page.split('### Today & Tomorrow by the Hour')[1];
   expect(section, 'the variation moved').toBeDefined();
@@ -415,5 +416,41 @@ describe("the Family Hub's two-day variation behaves as its page describes", () 
       canEdit: true,
       canDelete: true,
     });
+  });
+  it('draws a dated to-do in the all-day band and takes a checked one off its day', async () => {
+    // "Each person's dated to-dos stand at their time with their face … and
+    // `show_completed: false` takes a checked to-do off its day." Grid places a timed to-do by
+    // measuring the hours, which happy-dom cannot, so these are dated ones, drawn in the band;
+    // tests/todo-grid.test.ts covers placement at a time.
+    const lists = {
+      payload: {},
+      states: DAYS.states,
+      todoItems: {
+        'todo.anna': [
+          pushed('a1', 'Call the garage', { due: '2026-06-17' }),
+          pushed('a2', 'Book the vet', { due: '2026-06-17', status: 'completed' }),
+        ],
+        'todo.ben': [],
+        'todo.household': [],
+        'todo.shopping': [],
+      },
+    };
+    const pills = (card: StoryCard) =>
+      [...shadow(card).querySelectorAll('.todo-grid-pill:not(.todo-grid-entry)')].map((pill) =>
+        text(pill.querySelector('.todo-grid-title')),
+      );
+
+    const card = await mountStory(CARD, lists);
+    await vi.waitFor(() => expect(pills(card)).toEqual(['Call the garage']), { timeout: 5_000 });
+
+    // Control: with checked to-dos kept, the vet is back on its day.
+    const kept = await mountStory(
+      withOptions(CARD, { todos: { ...(CARD.todos as object), show_completed: true } }),
+      lists,
+    );
+    await vi.waitFor(
+      () => expect([...pills(kept)].sort()).toEqual(['Book the vet', 'Call the garage']),
+      { timeout: 5_000 },
+    );
   });
 });

@@ -4,7 +4,7 @@
  * `docs/guide/now-and-next.md` prints a no-title phone tile for "what is on now, and what comes
  * next", and its promises are behaviors rather than option names: four events until tapped and
  * the rest on a tap, a free today that still says so, a plan on two people's calendars drawn
- * once, a countdown and a progress bar, two short lines per event, and an event tap of Nothing,
+ * once, a countdown and the time left, the start time alone under each title, and an event tap of Nothing,
  * where a tap on an event opens it by default, so a tap anywhere expands, while a hold on one
  * opens it. `tests/example-stories.test.ts` checks the
  * card's option names; nothing ran the card until this file.
@@ -369,8 +369,8 @@ describe('the Now & Next card behaves as its page describes', () => {
     expect(rowTitled(counted, 'Daycare closed').countdown).toBe('Day 1 of 2');
   });
 
-  it('keeps every event to two short lines: no place, no end time', async () => {
-    // "Two short lines per event": the title, and a time line holding only the start.
+  it('keeps the start time alone under each title: no place, no end time', async () => {
+    // "Only the start time under each title": no place, and no end.
     const card = await mountStory(CARD, WEEK);
     await tap(card, haCard(card));
     const dentist = rowTitled(card, 'Dentist');

@@ -246,7 +246,7 @@ The wall is a 1280 × 800 tablet. A [panel view](https://www.home-assistant.io/d
 
 ## 🔒 Shared-Screen Safety
 
-A tap opens an event in the card's popover, with its description, its location and how it repeats. Where the calendar's [integration allows it](/features/actions#what-each-integration-allows), the event can also be changed right there, and **Delete** removes it: a Local Calendar allows both, a Google calendar only Delete. A shared plan names each calendar it is on, and a press on one opens that calendar's own copy, to change or delete there. To keep editing off a screen everyone walks past, add `allow_event_edit: false` and `allow_event_delete: false` to the card. To keep new events off it too, leave `day_tap_action` out and set `add_event: false` under `toolbar`. See [Tapping an Event](/features/actions#tapping-an-event).
+A tap opens an event in the card's popover, with its description, its location and how it repeats. Where the calendar's [integration allows it](/features/actions#what-each-integration-allows), the event can also be changed right there, and **Delete** removes it: a Local Calendar allows both, a Google calendar only Delete. A shared plan names each calendar it is on, and a press on one opens that calendar's own copy, to change or delete there. To keep editing off a screen everyone walks past, add `allow_event_edit: false` and `allow_event_delete: false` to the card. To keep new events off it too, leave `day_tap_action` out and set `add_event: false` under `toolbar`; on a card that opens full size, as the [two-day variation](#today-tomorrow-by-the-hour) does, also set `action: none` for the `day_tap_action` under `overlay:`, since full size adds an event on a tap on a free hour unless told otherwise. See [Tapping an Event](/features/actions#tapping-an-event).
 
 To-dos have a lock of their own: `allow_edit: false` and `allow_delete: false` under `todos` keep everyone from renaming or deleting them by accident, while checking off and adding still work. See [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
 
@@ -285,7 +285,7 @@ A phone or a portrait kitchen tablet can answer the breakfast question instead: 
 
 A phone, a dashboard section and an 800px portrait tablet, with a bar filling on the event under way.
 
-Change these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks:
+Change or add these lines on the card above, replace its `toolbar:` and `time_grid:` blocks with these, add the `todos:` block, and delete its `list:`, `column:` and `month:` blocks:
 
 ```yaml
 title: Today & Tomorrow
@@ -314,7 +314,7 @@ time_grid:
 
 - **Two days on the hours.** `hour_height: 56px` and `event_font_size: 13px` read across a kitchen, `slot_minutes: 30` rules every half hour, and `show_progress_bar` fills a bar on the event under way. `start_time` and `end_time` are hard bounds: an event wholly outside them is not drawn.
 - **The forecast twice.** `position: both` puts the day's forecast over each column and the hour's temperature in each timed event with room for it; `show_conditions: false` leaves the icon to the header.
-- **A lean toolbar.** No layout switch and no filter, and Open Full Size for the whole week, where the switcher and the chips are back.
+- **A lean toolbar.** No layout switch and no filter, and Open Full Size for the whole week, where the layout switcher is back.
 - **To-dos among the hours.** Each person's dated to-dos stand at their time with their face, while `sidebar: closed` and `view_in: full_size` give the two days the card's whole width, and `show_completed: false` takes a checked to-do off its day.
 - **A slice per person.** On the tablet, `lanes: true` in the `time_grid:` block gives each profile a slice of both days, so whose plan is whose reads straight down the hours. A slice is narrow, so keep it off a phone. See [A Slice per Lane in Grid View](/features/lanes#a-slice-per-lane-in-grid-view).
 
