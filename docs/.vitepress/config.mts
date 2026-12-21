@@ -109,7 +109,7 @@ const EXAMPLE_STORIES = [
   { text: 'Now & Next', link: '/guide/now-and-next' },
   { text: 'Hallway Agenda', link: '/guide/one-calendar-many-purposes' },
   { text: 'Chores & Shopping', link: '/guide/chores-and-shopping' },
-  { text: 'Café & Shop', link: '/guide/cafe-and-shop' },
+  { text: 'Coffee Shop', link: '/guide/coffee-shop' },
   { text: 'Birthdays & Holidays', link: '/guide/birthdays-and-holidays' },
   { text: 'Bin Day', link: '/guide/bin-day' },
   { text: 'House Log', link: '/guide/house-log' },
