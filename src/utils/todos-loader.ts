@@ -27,6 +27,7 @@ import { foldText } from './search';
 import { arriveFrom, switchSide } from './switch-motion';
 import { dashboardDirection, languageMark } from './text-direction';
 import { titleDirection } from './title-words';
+import * as Zone from './zone';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
@@ -155,6 +156,7 @@ const cardKit = (): TodoKit => ({
   keyFingerprint,
   linkText,
   intlLocales,
+  zone: Zone,
   formatTime,
   isolateClockReadings,
   supportsColorMix,

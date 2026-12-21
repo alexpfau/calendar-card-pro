@@ -109,6 +109,7 @@ import {
 } from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import { type ClearProgress, FEATURE, clearCompleted } from './writes';
+import { Zone } from './zone';
 import type { TodoSortOrder } from '../config/types';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { MenuParts } from '../rendering/menu';
@@ -247,7 +248,7 @@ function sortKeys(ev: KeyboardEvent): void {
 export function firstFutureHeading(surface: ParentNode, now: number): HTMLElement | null {
   const date = new Date(now);
   const pad = (n: number) => String(n).padStart(2, '0');
-  const today = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const today = `${Zone.year(date)}-${pad(Zone.month(date) + 1)}-${pad(Zone.date(date))}`;
   for (const rows of surface.querySelectorAll<HTMLElement>('.todo-pane-body [data-group]')) {
     const key = (rows.dataset.group ?? '').replace(/^scheduled:/, '');
     if (key.startsWith('day:') && key.slice(4) > today) {
@@ -834,9 +835,9 @@ export function createView(
     const now = new Date();
     const day = (offset: number) => ({
       kind: 'date' as const,
-      y: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getFullYear(),
-      m: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getMonth() + 1,
-      d: new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getDate(),
+      y: Zone.year(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)),
+      m: Zone.month(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)) + 1,
+      d: Zone.date(Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + offset)),
     });
     const due =
       destination === 'today'
@@ -845,7 +846,7 @@ export function createView(
           ? day(1)
           : ({ kind: 'none' } as const);
     if (host.inert()) return;
-    const start = due.kind === 'date' ? new Date(due.y, due.m - 1, due.d) : now;
+    const start = due.kind === 'date' ? Zone.at(due.y, due.m - 1, due.d) : now;
     const shared = host.addsEvents()
       ? sharedAdd(
           session,
@@ -1300,9 +1301,9 @@ export function createView(
     const today = new Date(now);
     const anyTimeAdd = addRow('today:anyTime', s.anyTime, false, {
       kind: 'date',
-      y: today.getFullYear(),
-      m: today.getMonth() + 1,
-      d: today.getDate(),
+      y: Zone.year(today),
+      m: Zone.month(today) + 1,
+      d: Zone.date(today),
     });
     const periods = PERIODS.map(({ id }) => {
       const name = periodName(id);

@@ -25,6 +25,7 @@ import { todoStrings } from '../src/todos/strings';
 import { intlLocales } from '../src/translations/intl-locales';
 import { arriveFrom, switchSide } from '../src/utils/switch-motion';
 import * as Loader from '../src/utils/todos-loader';
+import * as Zone from '../src/utils/zone';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
 // otherwise, so a test can count what the card asks for.
@@ -70,6 +71,7 @@ const kit = (): TodoKit => ({
   keyFingerprint: () => '',
   linkText: () => [],
   intlLocales,
+  zone: Zone,
   formatTime: () => '',
   isolateClockReadings: (text: string) => text,
   supportsColorMix: () => true,
@@ -204,6 +206,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The card's one holder of avatar pictures, which the to-dos hold theirs with; an avatar names
   // the person it draws, held as theirs until Home Assistant gives them another (backlog item 850).
   72: ['2e611f73de091c87'],
+  // The card's time-zone layer, so to-dos read days in the card's zone (backlog item 900).
+  73: ['858d72c6ee424583'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

@@ -64,6 +64,7 @@ import {
   timePassedText,
   timeText,
 } from './text';
+import { Zone } from './zone';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
@@ -450,7 +451,7 @@ export function createCalendar(
     return {
       session,
       key,
-      date: new Date(y, m - 1, d),
+      date: Zone.at(y, m - 1, d),
       todos,
       overdue: key === projection.today ? projection.overdue : 0,
       settled: key === projection.today ? projection.settled : 0,
@@ -1562,10 +1563,10 @@ export function createCalendar(
         );
       }
       const first = calendar.first;
-      const last = new Date(
-        first.getFullYear(),
-        first.getMonth(),
-        first.getDate() + calendar.days - 1,
+      const last = Zone.at(
+        Zone.year(first),
+        Zone.month(first),
+        Zone.date(first) + calendar.days - 1,
       );
       if (calendar.view === 'grid') {
         // Only the days Grid draws: a to-do leaving one it does not draw moves nothing it draws.
@@ -1581,7 +1582,7 @@ export function createCalendar(
       const stamps = days.map((day) => day.timestamp);
       const midnight = (stamp: number) => {
         const date = new Date(stamp);
-        return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        return Zone.at(Zone.year(date), Zone.month(date), Zone.date(date));
       };
       const bounds = !calendar.collapsed
         ? { first, last }
@@ -1624,7 +1625,7 @@ export function createCalendar(
       const calendar = host.calendar();
       const projection = project(session);
       const keys = Array.from({ length: count }, (_, at) =>
-        dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + at)),
+        dayKey(Zone.at(Zone.year(start), Zone.month(start), Zone.date(start) + at)),
       );
       // Where today is among these days and anything is overdue, every day carries today's
       // number, so a Day List of another day keeps today's entry one press away (R2-15).

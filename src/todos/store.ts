@@ -25,6 +25,7 @@ import { REPEATING_PLATFORMS } from './move';
 import { AddLedger, type OpsHost, TodoOps } from './ops';
 import { READS_FROM, atLeast, parseVersion } from './version';
 import { FEATURE } from './writes';
+import { Zone } from './zone';
 import type { Hass, HassEntity } from '../config/types';
 
 type Connection = NonNullable<Hass['connection']>;
@@ -233,7 +234,7 @@ export function normalizeItems(
   return raw.map((item: Record<string, unknown>, providerIndex): TodoItem => {
     const uid = typeof item.uid === 'string' && item.uid ? item.uid : null;
     const completedAt =
-      typeof item.completed === 'string' ? Date.parse(item.completed) : Number.NaN;
+      typeof item.completed === 'string' ? Zone.parse(item.completed).getTime() : Number.NaN;
     return {
       listId,
       uid,

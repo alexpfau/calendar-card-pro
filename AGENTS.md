@@ -7,8 +7,8 @@ agent-facing summary plus the things that are easy to get wrong.
 ## Project
 
 Calendar Card Pro is a custom Lovelace card for Home Assistant, written in TypeScript
-with Lit 3 and bundled with Rollup into three ES modules — the card, its editor, and the to-do
-lists' file. It is distributed via HACS.
+with Lit 3 and bundled with Rollup into four ES modules — the card, its editor, the to-do
+lists' file and the time-zone engine. It is distributed via HACS.
 
 There is **no runtime framework beyond Lit** — no React, no state library. Keep it that
 way; bundle size is a design constraint.
@@ -60,10 +60,12 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as three bundles and a file per language.** `rollup.config.mjs`
-exports an **array of three configs**, so each build emits the files named in the table above.
-The editor is fetched only when someone opens it — which keeps it off every dashboard load —
-and `todos.js` only by a card with to-do lists (see _The to-do file_ below). The editor build also writes each editor translation but British English into a file
+**The card ships as three bundles, a time-zone engine and a file per language.**
+`rollup.config.mjs` exports an **array of four configs**, so each build emits the files named in
+the table above and `zone.js` (`zone-dev.js` in a dev build). The editor is fetched only when
+someone opens it — which keeps it off every dashboard load — `todos.js` only by a card with to-do
+lists (see _The to-do file_ below), and `zone.js` only by a card drawing in a time zone other than
+the browser's (see _Time zones_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
 fetches only the language it is drawn in. The card build does the same for each card language
 but English and British English, `calendar-card-pro-de.js` and so on, holding the card's strings
@@ -94,7 +96,10 @@ Lit runtime and defines no element. The build fails if anything outside `src/tod
 the card's own code comes through the kit too, as the very function: its `Intl` calls take their
 locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
 `tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
-card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style.
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style, and reads
+every day and wall clock through the card's time-zone layer, which the kit hands
+`src/todos/zone.ts` (see _Time zones_); `tests/zone-todos.test.ts` fails on a binding that is not
+the card's.
 A card without lists never asks for it, and `tests/todo-zero-impact.test.ts` holds every such
 card's DOM and activity byte for byte.
 
@@ -404,14 +409,14 @@ for.
 `vitest.config.mjs` defines a `projects` array, so `npm test` runs the same files under
 more than one timezone:
 
-| Project        | `TZ`               | Files                                               |
-| -------------- | ------------------ | --------------------------------------------------- |
-| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts` |
-| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`                            |
-| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`                            |
-| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`                            |
-| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`                            |
-| `dst-santiago` | `America/Santiago` | `tests/list-repeated-evening.dst.test.ts` only      |
+| Project        | `TZ`               | Files                                                 |
+| -------------- | ------------------ | ----------------------------------------------------- |
+| `unit`         | `UTC`              | `tests/**/*.test.ts`, **excluding** `*.dst.test.ts`   |
+| `dst-berlin`   | `Europe/Berlin`    | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
+| `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
+| `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
+| `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`, `*.zone.test.ts`            |
+| `dst-santiago` | `America/Santiago` | `list-repeated-evening.dst.test.ts`, `*.zone.test.ts` |
 
 The UTC pin on `unit` is deliberate and must stay — without it a date renders one way
 locally and another in CI. But UTC is also the **only zone with no DST transitions**, so any
@@ -2000,6 +2005,43 @@ Verify a language change by actually resolving it, not by reading the diff:
 getEffectiveLanguage('lv', undefined); // -> 'lv'
 getRelativeTimeString(futureDate, 'lv'); // -> 'pēc 2 dienām', not 'in 2 days'
 ```
+
+## Time zones
+
+Home Assistant's profile can ask for the server's time zone instead of the browser's (#1496,
+backlog item 900). The card is gaining that in stages, and until the last stage
+`SERVER_ZONE.enabled` in `src/utils/zone-loader.ts` is false, so the card draws in the browser's
+zone whatever the profile says. What is already in place, and binds new code:
+
+- **Every wall-clock reading and calendar day goes through `src/utils/zone.ts`**: `Zone.hours(d)`
+  for `d.getHours()`, `Zone.at(y, m, d)` for `new Date(y, m, d)`, `Zone.setDate(d, n)` for
+  `d.setDate(n)`, `Zone.parse(text)` for `new Date(text)`, `Zone.sameDay(a, b)` for comparing
+  `toDateString()`s, and `Zone.intl(options)` for the options of an `Intl.DateTimeFormat` that reads
+  the wall clock. On the browser's zone each is the native call with the same arguments, so the
+  card's output is unchanged byte for byte, which `tests/zone-local-identity.dst.test.ts` holds to
+  records taken before the layer existed. Instants (`Date.now()`, `getTime()`, `toISOString()`,
+  `getUTC*`, `Date.UTC`) are zone-free and stay as they are.
+- **The `zone/local-time` lint rule enforces it by type**, in `eslint.config.mjs`: a local getter,
+  setter or `toLocale*String` on anything typed `Date`, the local constructor or a string parse
+  through anything typed `DateConstructor`, `Date.parse`, and an `Intl.DateTimeFormat` with no
+  `timeZone`. `ZONE_PENDING` lists the files not yet moved onto the layer; it only shrinks, and
+  `tests/zone-lint.test.ts` requires it empty once the switch is on. A deliberate exception takes
+  `// eslint-disable-next-line zone/local-time -- zone: <why>`, and that test fails on one without
+  the reason.
+- **`zone.js` is the engine**, `src/zone/`, imported by nothing in the card's graph: the card loads
+  it by URL beside its own (`zone-loader.ts` › `zoneModuleUrl`), only for a zone other than the
+  browser's. It imports nothing (`zoneGraph`), and `check:bundle` holds it to that, to its version
+  and to the card naming the right variant.
+- **`*.zone.test.ts` files run under `unit` and every DST project, Santiago included**, so each
+  is read from six browser zones. Inside, `tests/helpers/zone-pairs.ts` › `differential` runs a
+  function natively in each server zone (`process.env.TZ`, which Node reads at once) and through
+  the engine from the browser's zone, each in a fresh module graph, and compares. That suits pure
+  functions; a mounted card cannot be re-imported, since its element would be defined twice.
+  Before trusting a new zone file, plant a native read in a site it covers and watch it fail.
+- **Mirror, don't improve, Home Assistant's resolver.** `resolveTimeZone` is Home Assistant's,
+  line for line, so the card's days agree with every other card. `isKnownTimeZone` stands in for
+  `@vvo/tzdb`'s name list, and `tests/zone-resolver.test.ts` holds it to that list, vendored in
+  `tests/fixtures/`.
 
 ## Event classification and cache invalidation
 

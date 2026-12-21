@@ -12,6 +12,7 @@ import { slotPeople, whoseRow } from './people';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
 import { type Clock, dueText } from './text';
+import { Zone } from './zone';
 import type { FoldedText, SearchRow } from '../utils/search';
 
 /** Every session's last answer: what it was built from, and what the panel would draw of it. */
@@ -192,14 +193,14 @@ function rowOf(
   const due = row.item.due;
   const day =
     due.kind === 'date'
-      ? new Date(due.y, due.m - 1, due.d)
+      ? Zone.at(due.y, due.m - 1, due.d)
       : due.kind === 'datetime'
         ? new Date(due.at)
         : undefined;
   // A checked one by when it was completed, and where Home Assistant does not say, after
   // those it does, in its list's order: never by its due, which says nothing of that.
   const start = row.done ? (row.item.completedAt ?? 0) : (day?.getTime() ?? 0);
-  const month = day && `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  const month = day && `${Zone.year(day)}-${String(Zone.month(day) + 1).padStart(2, '0')}`;
   // Who it is for, as its row on a calendar day without lanes draws them (decision D11): whoever
   // it is assigned to, or its list's avatar, which `show_labels: false` takes away there.
   const unassigned = labelsShown(session) ? listAvatarData(session, list.id) : undefined;

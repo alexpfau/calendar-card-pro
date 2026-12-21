@@ -9,6 +9,7 @@
 import { CREATE_EVENT_FEATURE, calendarSupports } from './calendar-writes';
 import type { EventTimes } from './event-times';
 import * as Types from '../config/types';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -100,10 +101,10 @@ export function addEventLabel(hass: Types.Hass | null | undefined): string | und
 export function newEventDate(windowStart: Date, daysToShow: number, now: Date = new Date()): Date {
   // Built from the date, not by moving `windowStart` on: where the clocks change at midnight,
   // the first day can start at 01:00, and `setDate` would carry that hour to the end.
-  const windowEnd = new Date(
-    windowStart.getFullYear(),
-    windowStart.getMonth(),
-    windowStart.getDate() + daysToShow,
+  const windowEnd = Zone.at(
+    Zone.year(windowStart),
+    Zone.month(windowStart),
+    Zone.date(windowStart) + daysToShow,
   );
 
   return now >= windowStart && now < windowEnd ? new Date(now) : new Date(windowStart);
@@ -134,15 +135,15 @@ export function newEventTimesOn(
   now: Date = new Date(),
 ): EventTimes {
   const day = new Date(dayTimestamp);
-  day.setHours(0, 0, 0, 0);
+  Zone.setHours(day, 0, 0, 0, 0);
   if (at === 'all-day') {
     return { allDay: true, start: day, end: new Date(day) };
   }
   const start = new Date(day);
   if (at === undefined) {
-    start.setHours(now.getHours(), 0, 0, 0);
+    Zone.setHours(start, Zone.hours(now), 0, 0, 0);
   } else {
-    start.setHours(0, at, 0, 0);
+    Zone.setHours(start, 0, at, 0, 0);
   }
   return { allDay: false, start, end: new Date(start.getTime() + 60 * 60 * 1000) };
 }
@@ -184,6 +185,6 @@ export function preselectedCalendarId(
  * @returns The span
  */
 export function newEventTimes(date: Date): EventTimes {
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours());
+  const start = Zone.at(Zone.year(date), Zone.month(date), Zone.date(date), Zone.hours(date));
   return { allDay: false, start, end: new Date(start.getTime() + 60 * 60 * 1000) };
 }

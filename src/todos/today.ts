@@ -10,6 +10,7 @@
  */
 
 import { type Kept, type Model, type RowModel, todayRows } from './model';
+import { Zone } from './zone';
 
 /**
  * The overdue rows Today's Overdue starts folded to while today holds to-dos of its own (backlog
@@ -55,7 +56,7 @@ export interface TodaySections {
  */
 const hourOn = (now: number, hour: number) => {
   const day = new Date(now);
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour).getTime();
+  return Zone.at(Zone.year(day), Zone.month(day), Zone.date(day), hour).getTime();
 };
 
 /**
@@ -65,7 +66,7 @@ const hourOn = (now: number, hour: number) => {
  * @returns Its period
  */
 export function periodOf(at: number): Period {
-  const hour = new Date(at).getHours();
+  const hour = Zone.hours(new Date(at));
   return hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'tonight';
 }
 
@@ -92,7 +93,7 @@ export function periodEnd(period: Period, now: number): number {
 export function presetAt(period: Period, now: number): number | null {
   const at = hourOn(now, PERIODS.find((each) => each.id === period)!.anchor);
   if (now < at) return at;
-  const next = hourOn(now, new Date(now).getHours() + 1);
+  const next = hourOn(now, Zone.hours(new Date(now)) + 1);
   return next < periodEnd(period, now) ? next : null;
 }
 
@@ -104,7 +105,7 @@ export function presetAt(period: Period, now: number): number | null {
  * @returns Milliseconds until then
  */
 export function untilNextHour(now: number): number {
-  return hourOn(now, new Date(now).getHours() + 1) - now;
+  return hourOn(now, Zone.hours(new Date(now)) + 1) - now;
 }
 
 /**
