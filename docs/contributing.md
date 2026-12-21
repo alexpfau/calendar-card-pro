@@ -83,8 +83,8 @@ setting the card could not use and what it fell back to — for example an inval
 Requests and plans are tracked in the project's
 [GitHub issues](https://github.com/alexpfau/calendar-card-pro/issues). Feature requests carry the
 [`enhancement`](https://github.com/alexpfau/calendar-card-pro/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement)
-label, and larger themes are grouped under labels starting with `epic:`, one per theme. What
-has shipped is listed in [What's New](/guide/whats-new).
+label, and those planned for a release also carry its version label, such as `version:v8.0`.
+What has shipped is listed in [What's New](/guide/whats-new).
 
 Got a feature request? Search the open issues first, and if yours is already there, add your
 use case to it. Otherwise open one with the **Feature Request** form, which asks for the
