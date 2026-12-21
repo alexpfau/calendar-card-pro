@@ -2866,6 +2866,47 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
     expect(fallbacks).toEqual(['', TEXT]);
   });
 
+  it('gives a row whose profile name is cut after two lines the full name as its tooltip (backlog item 893)', async () => {
+    const LONG = 'Alexandra Konstantinopoulou-Whitfield';
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'alex', name: LONG, calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', calendars: [BEN] },
+      ],
+    } as Partial<Types.Config>);
+    // Layout, which happy-dom has none of: a long name runs past its two lines, a short one fits.
+    const cut = (element: HTMLElement) =>
+      element.matches('.legend-menu-name') && (element.textContent ?? '').length > 20;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return cut(this) ? 60 : 40;
+    });
+    const titles = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-row')].map((row) =>
+        row.getAttribute('title'),
+      );
+    const directions = () =>
+      [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-name')].map((name) =>
+        name.getAttribute('dir'),
+      );
+    // Closed, the menu has no layout, and nothing is marked.
+    expect(titles()).toEqual([null, null]);
+    expect(directions()).toEqual([null, null]);
+    legendButton(card)!.click();
+    await settle(card);
+    expect(titles()).toEqual([LONG, null]);
+    // The cut name reads in its own direction, so its ellipsis ends it; a name that fits is left
+    // as drawn.
+    expect(directions()).toEqual(['auto', null]);
+  });
+
   it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
     const card = await mount({
       title: 'Family',

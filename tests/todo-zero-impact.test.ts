@@ -228,7 +228,7 @@
  *
  * That chevron's ink fallback and its hairline in forced colors, and Only's corners by logical
  * side (backlog item 893), change the profiles' sheet's fingerprint again, in the same records and
- * in no other line.
+ * in no other line; so does cutting a profile's name in the menu after two lines.
  */
 
 import { readFileSync } from 'node:fs';

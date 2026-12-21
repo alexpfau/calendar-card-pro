@@ -104,6 +104,9 @@ const DISCLOSE_FALLBACK = '--calendar-card-menu-disclose-fallback';
 /** The chevrons opening a profile's calendars and lists in the filter's menu (A23). */
 const DISCLOSES = ':scope .legend-menu-disclose';
 
+/** The profiles' names in the filter's menu, cut after two lines (identity-styles.ts). */
+const PROFILE_NAMES = ':scope .legend-menu-name';
+
 //-----------------------------------------------------------------------------
 // PLACEMENT
 //-----------------------------------------------------------------------------
@@ -418,6 +421,23 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
         text: menu.color,
       }),
     );
+  }
+  // A profile's name cut short shows in full as its row's tooltip, as a chip's does
+  // (`markShortenedChips`): only layout says which are cut, and the menu has layout only while open.
+  // A cut name also takes its own text's direction, so its ellipsis ends the name: in a
+  // right-to-left menu a Latin name's ellipsis otherwise fell on its left and covered its first
+  // letter. A name that fits is left as it is drawn.
+  for (const name of dialog.querySelectorAll<HTMLElement>(PROFILE_NAMES)) {
+    const row = name.closest('.legend-menu-row');
+    if (!row) continue;
+    // Measured as the menu draws it, before a direction of its own changes nothing but the ellipsis.
+    if (name.scrollHeight > name.clientHeight + 0.5) {
+      row.setAttribute('title', name.textContent?.trim() ?? '');
+      name.setAttribute('dir', 'auto');
+    } else {
+      row.removeAttribute('title');
+      name.removeAttribute('dir');
+    }
   }
 }
 

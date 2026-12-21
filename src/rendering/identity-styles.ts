@@ -335,6 +335,29 @@ export const identityStyles: CSSResult = css`
     min-width: 0;
   }
 
+  /* A profile's name takes two lines at most, then an ellipsis (backlog item 893): at 320px a long
+     one wrapped to three or four beside its chevron and Only. Its row then shows the full name as
+     its tooltip, as a chip does (menu.ts › paintMenu), and a screen reader reads it whole. A shared
+     space's name keeps the second line saying what it holds, so it is left to wrap. */
+  .legend-menu-name:not(:has(.legend-menu-sources)) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* A cut name reads in its own text's direction, so its ellipsis ends it (menu.ts › paintMenu),
+     and keeps the menu's side, beside its avatar. Right-aligned, a left-to-right name's ellipsis
+     overhangs its box in Chromium, which clipped its last dot; the end padding takes it in. */
+  .legend-menu-name[dir='auto'] {
+    text-align: left;
+  }
+
+  .legend-menu-row:dir(rtl) > .legend-menu-name[dir='auto'] {
+    padding-inline-end: 0.3em;
+    text-align: right;
+  }
+
   .legend-menu-disclose {
     position: relative;
     display: flex;

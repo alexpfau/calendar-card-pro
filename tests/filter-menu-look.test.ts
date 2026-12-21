@@ -331,6 +331,24 @@ describe('a profile’s chevron and Only in the filter menu (backlog item 893)',
     ).toEqual(['none']);
   });
 
+  it('cuts a profile’s name after two lines, and leaves a shared space’s second line alone', () => {
+    const NAME = '.legend-menu-name:not(:has(.legend-menu-sources))';
+    expect(
+      ['display', '-webkit-box-orient', '-webkit-line-clamp', 'overflow'].map((property) =>
+        find(IDENTITY, NAME, property).map((d) => d.value),
+      ),
+    ).toEqual([['-webkit-box'], ['vertical'], ['2'], ['hidden']]);
+    // A cut name keeps the menu's side, and in a right-to-left menu room for its ellipsis.
+    const CUT = ".legend-menu-name[dir='auto']";
+    const RTL = ".legend-menu-row:dir(rtl) > .legend-menu-name[dir='auto']";
+    expect(find(IDENTITY, CUT, 'text-align').map((d) => d.value)).toEqual(['left']);
+    expect(
+      ['text-align', 'padding-inline-end'].map((property) =>
+        find(IDENTITY, RTL, property).map((d) => d.value),
+      ),
+    ).toEqual([['right'], ['0.3em']]);
+  });
+
   it('rounds Only at the row’s end by logical side, so a right-to-left menu mirrors it', () => {
     expect(find(IDENTITY, '.legend-menu-only', 'border-radius')).toEqual([]);
     expect(

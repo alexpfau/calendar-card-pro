@@ -395,7 +395,9 @@ included. Two calendars or two lists of one profile that share a name are told a
 several, and no list, keeps that calendar's `source:` key but draws as a profile of one calendar,
 with no chevron (`rendering/legend.ts` › `sole`). The chevron's ink, the secondary text color, is
 tested on the menu and under its press wash as a check is (`menu.ts` › `paintMenu`), and takes the
-menu's text color where it would not hold 3:1.
+menu's text color where it would not hold 3:1. A profile's name is cut after two lines, and
+`paintMenu` gives a row whose name is cut its full name as a tooltip, since only the open menu has
+layout to tell, and the name `dir="auto"`, so its ellipsis ends it in either reading direction.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the
 lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,

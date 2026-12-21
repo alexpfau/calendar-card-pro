@@ -437,6 +437,8 @@ again on every device, except one that [starts hidden](#starting-a-calendar-hidd
   row while they hide it, and the filter cannot bring it back. One whose conditions leave this
   viewer a single calendar, and no list, has no chevron: its row is that calendar's.
 - A long name is cut short on its chip with an ellipsis, and shows in full as the chip's tooltip.
+  In the menu a profile's name takes two lines at most, then an ellipsis, and shows in full as
+  its row's tooltip.
 - Two cards with the same configuration share their hidden calendars, and a press on either
   changes both at once, in other tabs and windows of the same browser too.
 
