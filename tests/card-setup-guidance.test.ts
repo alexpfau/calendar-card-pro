@@ -7,17 +7,17 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { memoryStorage } from './memory-storage';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
 import { getStubConfig } from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
 import { getTranslations } from '../src/translations/localize';
-import * as Loader from '../src/utils/todos-loader';
 import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
