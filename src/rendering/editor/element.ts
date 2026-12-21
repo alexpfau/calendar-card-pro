@@ -1816,11 +1816,14 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
-      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming, opened.upgraded));
       this._opened = { raw: structuredClone(incoming), working: structuredClone(rawConfig) };
       this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
+    // After the adoption, which would otherwise read the change from the last card as an edit.
+    if (!isEcho) {
+      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming, opened.upgraded));
+    }
     this._migration = this._migrationState(rawConfig);
     if (!isEcho) {
       this._pendingUpgrade =
@@ -3788,8 +3791,6 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
-    this._forgetEditedAvatars(this._rawConfig, stored);
-
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
 
@@ -3801,8 +3802,10 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Takes out of `_upgradeAvatars` each calendar whose `show_avatar` a write changes, so a line the
-   * user sets, even back to `false`, is never read as the upgrade's.
+   * Takes out of `_upgradeAvatars` each calendar whose `show_avatar` lines a change moves, so a
+   * line the user sets, even back to `false`, or copies from another calendar, is never read as
+   * the upgrade's. A change that only repeats the line, as Duplicate does, takes it out too, which
+   * keeps the line: the safe side.
    *
    * @param before - The working form before the write
    * @param after - The working form the write stores
@@ -3833,6 +3836,9 @@ export class CalendarCardProEditor extends LitElement {
    * @param merged - What the defaults are spread under; the copy of the YAML where omitted
    */
   private _adopt(raw: object, merged?: object): void {
+    // Every write, Undo and Redo included, comes through here: none may leave a line the user set
+    // read as the upgrade's.
+    this._forgetEditedAvatars(this._rawConfig, raw as Record<string, unknown>);
     this._rawConfig = structuredClone(raw) as Record<string, unknown>;
     // What `todo_lists` holds while the card has no list is what the last list's removal puts back.
     this._listsBefore = TodoList.listsBefore(this._rawConfig) ?? this._listsBefore;

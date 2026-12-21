@@ -557,6 +557,28 @@ describe('Quick Setup', () => {
         profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
       }),
     ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+    // Written by a change that is no field's, as Move & Copy writes, the line is the user's too.
+    expect(
+      await apply(
+        {
+          type: 'custom:calendar-card-pro',
+          entities: [{ entity: 'calendar.family', label: 'mdi:home' }],
+        },
+        async (editor) => {
+          const raw = editor as unknown as {
+            _writeYaml(make: (raw: Record<string, unknown>) => Record<string, unknown>): void;
+          };
+          raw._writeYaml((yaml) => ({
+            ...yaml,
+            entities: (yaml.entities as Array<Record<string, unknown>>).map((entry) => ({
+              ...entry,
+              show_avatar: false,
+            })),
+          }));
+          await editor.updateComplete;
+        },
+      ),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
     // Turned on and off again in the editor, the line is the user's.
     expect(
       await apply(
