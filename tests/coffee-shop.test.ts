@@ -94,7 +94,9 @@ const sharedFaces = (root: ShadowRoot) =>
         (title) => titleText(title) === 'Set up the birthday party',
       ),
     )
-    .map((row) => [...row.querySelectorAll('.ccp-avatar-initials')].map((face) => text(face)).join(''));
+    .map((row) =>
+      [...row.querySelectorAll('.ccp-avatar-initials')].map((face) => text(face)).join(''),
+    );
 
 describe('the Coffee Shop card behaves as its page describes', () => {
   it('puts the rota under each person, filtered to their name, and the jobs under the Café', () => {
