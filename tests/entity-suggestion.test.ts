@@ -4,9 +4,11 @@ import { buildConfig } from './fixtures';
 import {
   CURRENT_CONFIG_VERSION,
   getEntitySuggestion,
+  readProfileConfig,
   resolveToolbar,
   switcherOffers,
 } from '../src/config/config';
+import { shapeOf } from '../src/config/migrate';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
@@ -127,7 +129,12 @@ describe('getEntitySuggestion', () => {
           list: { ...everything.config.list, weather: dateForecast },
           column: { ...everything.config.column, weather: dateForecast },
           time_grid: { ...everything.config.time_grid, weather: dateForecast },
-          todo_lists: ['todo.chores', 'todo.books'],
+          // Each list a profile of its own, outside the calendar's lanes (backlog item 895).
+          profiles: [
+            ...(everything.config.profiles as unknown[]),
+            { lane: false, todo_lists: ['todo.chores'] },
+            { lane: false, todo_lists: ['todo.books'] },
+          ],
           todos: { sidebar: 'open' },
         },
       },
@@ -169,21 +176,46 @@ describe('getEntitySuggestion', () => {
       'todo.bad.extra': { state: '9' },
       todo: { state: '2' },
     });
-    expect(result.map(({ config }) => config.todo_lists)).toEqual([
-      undefined,
-      undefined,
+    const lists = (config: Record<string, unknown>) =>
+      (config.profiles as Array<{ todo_lists?: string[] }>).flatMap(
+        (each) => each.todo_lists ?? [],
+      );
+    expect(result.map(({ config }) => lists(config))).toEqual([
+      [],
+      [],
       ['todo.books', 'todo.chores', 'todo.yard'],
     ]);
-    const { config } = result[2];
+    // In the profile shape whole, never beside it at the top level, where the card would read a
+    // new card as an older one and upgrade it on every load (backlog item 895).
+    expect(result.every(({ config }) => !('todo_lists' in config))).toBe(true);
+    expect(result.map(({ config }) => shapeOf(config))).toEqual(['current', 'current', 'current']);
+    // As the card reads it: its profiles' lists flattened (`readProfileConfig`).
+    const config = readProfileConfig(result[2].config).config;
     expect(resolveTodoSetup(config, buildConfig(config as Partial<Types.Config>))).toMatchObject({
       reachable: true,
       sidebar: 'open',
     });
-    expect(starters({ 'todo.empty': { state: '0' } })[2].config.todo_lists).toEqual(['todo.empty']);
+    expect(lists(starters({ 'todo.empty': { state: '0' } })[2].config)).toEqual(['todo.empty']);
   });
 
   it('leaves out the forecast when there is more than one weather entity', () => {
     expect(starters({ 'weather.home': {}, 'weather.cabin': {} })).toEqual([
+      agenda,
+      tomorrow,
+      everything,
+    ]);
+  });
+
+  it('does not count a weather entity that gives no forecast as a second one', () => {
+    for (const state of ['unavailable', 'unknown']) {
+      const offered = starters({ 'weather.home': { state: 'sunny' }, 'weather.old': { state } });
+      expect(offered.map(({ config }) => config.weather_entity)).toEqual([
+        undefined,
+        'weather.home',
+        'weather.home',
+      ]);
+    }
+    expect(starters({ 'weather.old': { state: 'unavailable' } })).toEqual([
       agenda,
       tomorrow,
       everything,

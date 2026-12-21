@@ -1854,7 +1854,8 @@ export class CalendarCardProEditor extends LitElement {
       this._nav = Navigation.validate(this._nav, (route) => this._exists(route)).nav;
     }
     // Judged on the YAML as written: the working form always holds `todo_lists` and `profiles`.
-    // A card of profiles is fresh with one profile of at most one calendar and no list.
+    // A card of profiles is fresh with one profile of at most one calendar and no list, or as the
+    // card picker started it, a profile for each of up to three calendars (`startedWith`).
     const written = incoming.profiles;
     const freshProfiles =
       written === undefined ||
@@ -1865,7 +1866,9 @@ export class CalendarCardProEditor extends LitElement {
           const calendars = Array.isArray(head.calendars) ? head.calendars : [];
           return calendars.length <= 1 && head.todo_lists === undefined;
         }));
-    this._banner ??= freshProfiles && QuickSetup.isFreshCard(incoming);
+    this._banner ??=
+      (freshProfiles || QuickSetup.startedWith(incoming).length > 0) &&
+      QuickSetup.isFreshCard(incoming);
 
     // An echo leaves what was sent as it was sent: recomputed through the minimizing write, a
     // restored deprecated option would drop out of it, and the next echo of the same YAML would

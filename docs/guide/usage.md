@@ -12,7 +12,7 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
 3. **Add Calendar Card Pro**
    - Click the ➕ **Add Card** button
    - Switch to the **By card** tab, and search for `"Calendar"` or scroll to find `"Calendar Card Pro"`
-   - Select the card to open its [visual editor](/features/editor). The preview shows a three-day List with the toolbar and up to three calendars with current or upcoming events
+   - Select the card to open its [visual editor](/features/editor). The preview shows a three-day List with the toolbar and up to three calendars with current or upcoming events, each under a [profile](/features/people) of its own. In a home with no calendar yet, it shows up to three of its [to-do lists](/features/todos) instead
 4. **Configure with the Visual Editor**
    - Choose **Quick Setup** in the banner at the top of the editor to start from an [example card](/features/editor#quick-setup) on your own calendars. Where there is no banner, use **More → Start From an Example**
    - **Apply** sets the card up in the editor without saving it. Press Home Assistant's **Save** to put it on the dashboard, then **Done** to leave the dashboard's edit mode
@@ -25,7 +25,7 @@ Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears u
 - **Two Days by the Hour**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
 - **Everything**: starts in [Month](/features/month-view) and offers every calendar layout in the switcher. The toolbar includes date navigation, the calendar filter, search, Add where available, and Full Size, without Reset or Refresh. [Lanes](/features/lanes) are enabled for List, Columns, and Grid and can separate calendars as you add them.
 
-**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. To control which tasks appear on the dashboard, change or remove the suggested lists under **To-do Lists**. If Home Assistant has exactly one weather entity, **Two Days by the Hour** and **Everything** add a [forecast](/features/weather) in List, Columns, and Grid. Everything's starting Month view does not show that forecast.
+**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. Each list is a [profile](/features/people) of its own, outside the lanes; to control which tasks appear on the dashboard, change or remove them under **Profiles**. If Home Assistant has exactly one working weather entity (one that is not unavailable or unknown), **Two Days by the Hour** and **Everything** add a [forecast](/features/weather) in List, Columns, and Grid. Everything's starting Month view does not show that forecast.
 
 Selecting a starter puts it straight on the dashboard. Use the card's **Edit** to add calendars or choose **More → Start From an Example** for more [Example Stories](/reference/examples). The picker shows the same configuration the dashboard gets, but its narrow tile can crop the Grid and shows the Narrow Month. Toolbar actions and event editing are available on the dashboard; editing depends on what the calendar integration supports.
 :::

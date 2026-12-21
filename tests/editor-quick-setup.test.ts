@@ -723,13 +723,31 @@ describe('Quick Setup', () => {
     );
   });
 
+  it('offers its banner on the picker’s card of up to three calendars, and not on one of lists', async () => {
+    const banner = async (config: Record<string, unknown>) => {
+      const { editor } = await mount(config);
+      const shown = root(editor).querySelector('.quick-setup-banner') !== null;
+      document.body.replaceChildren();
+      return shown;
+    };
+    for (const calendars of [
+      ['calendar.anna'],
+      ['calendar.anna', 'calendar.ben', 'calendar.leo'],
+    ]) {
+      expect(await banner(Config.pickerStarter(calendars))).toBe(true);
+    }
+    // A home without calendars starts from its lists, which Quick Setup, needing one, cannot take.
+    const lists = Config.getStubConfig({ states: { 'todo.shopping': { state: '2' } } });
+    expect(await banner(lists)).toBe(false);
+  });
+
   it('drops the picker metadata when the editor writes an edit', async () => {
     const fresh = Config.pickerStarter(['calendar.anna']);
     const { editor } = await mount(fresh);
     await changeField(editor, 'card:title', 'Family');
     expect(lastConfig(editor)).toMatchObject({
       title: 'Family',
-      profiles: [{ id: 'anna', calendars: [{ entity: 'calendar.anna', color: '#1e88e5' }] }],
+      profiles: [{ id: 'anna', color: '#1e88e5', calendars: ['calendar.anna'] }],
     });
     expect(lastConfig(editor)).not.toHaveProperty(Config.PICKER_CALENDAR_KEY);
   });

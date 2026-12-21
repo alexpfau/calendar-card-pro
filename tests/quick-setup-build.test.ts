@@ -58,6 +58,37 @@ describe('buildQuickSetupConfig', () => {
     ).toEqual([{ id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] }]);
   });
 
+  it('writes the profiles in the order the calendars were picked, each in the story’s color', () => {
+    // A card from the picker as it writes it now, and as the v7.2 betas wrote it, the color on
+    // the calendar (backlog item 895).
+    const now = pickerStarter(['calendar.ben', 'calendar.family']);
+    const beta = {
+      ...now,
+      profiles: [
+        { calendars: [{ entity: 'calendar.ben', color: '#1e88e5' }] },
+        { calendars: [{ entity: 'calendar.family', color: '#f4511e' }] },
+      ],
+    };
+    for (const written of [now, beta]) {
+      const opening = opened(written);
+      expect(startedWith(opening)).toEqual(['calendar.ben', 'calendar.family']);
+      const calendars = ['calendar.anna', 'calendar.ben', 'calendar.family'];
+      const hub = initialAnswers(opening, 'family_hub', {});
+      expect(profilesOf(buildQuickSetupConfig(opening, { ...hub, calendars }))).toEqual([
+        { id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] },
+        { id: 'ben', color: '#03a9f4', calendars: ['calendar.ben'] },
+        { id: 'family', color: '#66bb6a', calendars: ['calendar.family'] },
+      ]);
+      // A story with no colors leaves Automatic to choose, not the picker's preview colors.
+      const agenda = initialAnswers(opening, 'simple_agenda', {});
+      expect(profilesOf(buildQuickSetupConfig(opening, { ...agenda, calendars }))).toEqual([
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'family', calendars: ['calendar.family'] },
+      ]);
+    }
+  });
+
   it.each([
     ['todo_lists', ['todo.chores']],
     ['todos', { sidebar: 'open' }],

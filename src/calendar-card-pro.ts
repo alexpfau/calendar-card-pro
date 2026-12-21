@@ -18519,7 +18519,8 @@ window.customCards.push({
   type: 'calendar-card-pro-dev',
   name: 'Calendar Card Pro',
   preview: true,
-  description: 'A calendar card that supports multiple calendars with individual styling.',
+  description:
+    'Events and to-dos in one card, grouped by person or purpose, as a list, columns, a time grid or a month.',
   // Home Assistant shows it as the help icon of its card editor dialog, so it opens on the docs.
   documentationURL: 'https://calendar-card-pro.alexpfau.com',
   getEntitySuggestion: Config.getEntitySuggestion,

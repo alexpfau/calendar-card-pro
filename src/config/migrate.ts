@@ -1133,20 +1133,23 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
     ? (migrateWith({ entities: loose }, ids, false).config.profiles as Block[])
     : [];
   // Read as an older card's entries, they lose a `show_avatar` they write (`NEW_KEYS`); written
-  // on a card of profiles, it is the author's, so it is put back on the calendar it was written on.
+  // on a card of profiles, it is the author's, so it is put back on the entry it was written on.
+  // A calendar's entries keep their order through the migration, so each takes the next one's.
+  const written = new Map<string, Array<boolean | undefined>>();
   for (const item of loose) {
-    const shown = isBlock(item) ? bool(item.show_avatar) : undefined;
-    const entity = isBlock(item) ? text(item.entity) : undefined;
-    if (shown === undefined || entity === undefined) continue;
-    for (const profile of extra) {
-      const calendars = Array.isArray(profile.calendars) ? (profile.calendars as unknown[]) : [];
-      profile.calendars = calendars.map((child) => {
-        const block = typeof child === 'string' ? { entity: child } : child;
-        return isBlock(block) && text(block.entity) === entity
-          ? { ...block, show_avatar: shown }
-          : child;
-      });
-    }
+    const block = typeof item === 'string' ? { entity: item } : isBlock(item) ? item : undefined;
+    const entity = block ? text(block.entity) : undefined;
+    if (block && entity)
+      written.set(entity, [...(written.get(entity) ?? []), bool(block.show_avatar)]);
+  }
+  for (const profile of extra) {
+    if (!Array.isArray(profile.calendars)) continue;
+    profile.calendars = (profile.calendars as unknown[]).map((child) => {
+      const block = typeof child === 'string' ? { entity: child } : child;
+      const entity = isBlock(block) ? text(block.entity) : undefined;
+      const shown = entity === undefined ? undefined : written.get(entity)?.shift();
+      return shown === undefined || !isBlock(block) ? child : { ...block, show_avatar: shown };
+    });
   }
   return [...tree, ...extra];
 }

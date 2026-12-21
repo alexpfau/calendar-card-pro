@@ -379,6 +379,28 @@ describe('Full Size', () => {
     expect(shown(['calendar.anna'])).toEqual({ 'calendar.anna': false });
   });
 
+  it('keeps each entry’s own show_avatar where Full Size adds one calendar twice', () => {
+    const card = { config_version: 7, profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] };
+    const overlay = [
+      { entity: 'calendar.zoe', allowlist: 'Dentist', show_avatar: true },
+      { entity: 'calendar.zoe', blocklist: 'Dentist' },
+      { entity: 'calendar.zoe', allowlist: 'Gym', show_avatar: false },
+    ];
+    const full = overlayConfig(
+      Config.readProfileConfig({ ...card, overlay: { entities: overlay } }).config,
+    );
+    const flat = Config.readProfileConfig(full).config.entities as Types.EntityConfig[];
+    expect(
+      flat
+        .filter((entry) => entry.entity === 'calendar.zoe')
+        .map((entry) => [entry.allowlist ?? entry.blocklist, entry.show_avatar]),
+    ).toEqual([
+      ['Dentist', true],
+      ['Dentist', false],
+      ['Gym', false],
+    ]);
+  });
+
   it('drops a show_avatar an older card wrote on a Full Size calendar, which it never read', () => {
     const read = Config.readProfileConfig({
       entities: ['calendar.anna'],

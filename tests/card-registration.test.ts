@@ -80,11 +80,12 @@ describe('the By card stub', () => {
       expect(getStubConfig(hass)).toEqual({
         type: 'custom:calendar-card-pro-dev',
         config_version: CURRENT_CONFIG_VERSION,
-        // Each calendar under a profile of its own, in the profile shape (backlog item 821).
+        // Each calendar under a profile of its own, in the profile shape (backlog item 821), the
+        // color on the profile, where a card of profiles writes it (backlog item 895).
         profiles: [
-          { calendars: [{ entity: 'calendar.soon', color: '#1e88e5' }] },
-          { calendars: [{ entity: 'calendar.later', color: '#f4511e' }] },
-          { calendars: [{ entity: 'calendar.latest', color: '#0b8f6a' }] },
+          { color: '#1e88e5', calendars: ['calendar.soon'] },
+          { color: '#f4511e', calendars: ['calendar.later'] },
+          { color: '#0b8f6a', calendars: ['calendar.latest'] },
         ],
         days_to_show: 3,
         toolbar: { show: true, refresh: false },
@@ -107,25 +108,44 @@ describe('the By card stub', () => {
     }
   });
 
-  it('falls back to an available calendar, or gives a setup hint if there is none', () => {
+  it('falls back to an available calendar, then to the home’s lists, else to a card of none', () => {
     const unavailable = { state: 'unavailable' };
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'calendar.anna': { state: 'off' } },
       }).profiles,
-    ).toEqual([{ calendars: [{ entity: 'calendar.anna', color: '#1e88e5' }] }]);
-    expect(
-      getStubConfig({
-        states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
-      }),
-    ).toEqual({
+    ).toEqual([{ color: '#1e88e5', calendars: ['calendar.anna'] }]);
+    const none = {
       type: 'custom:calendar-card-pro-dev',
       config_version: CURRENT_CONFIG_VERSION,
       days_to_show: 3,
       profiles: [],
-      _description:
-        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
+    };
+    // Nothing reads a description written into the card, so none is saved with it (backlog 895).
+    expect(
+      getStubConfig({
+        states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
+      }),
+    ).toEqual(none);
+    // A home of lists alone previews up to three of them, those with to-dos first, each a profile.
+    const lists = {
+      'calendar.offline': unavailable,
+      'todo.empty': { state: '0' },
+      'todo.chores': { state: '2' },
+      'todo.shopping': { state: '5' },
+      'todo.books': { state: '1' },
+      'todo.broken': { state: 'unavailable' },
+    };
+    expect(getStubConfig({ states: lists })).toEqual({
+      ...none,
+      profiles: [
+        { todo_lists: ['todo.books'] },
+        { todo_lists: ['todo.chores'] },
+        { todo_lists: ['todo.shopping'] },
+      ],
     });
+    // Nothing records a picker calendar on it, so Quick Setup, which needs one, never claims it.
+    expect(getStubConfig({ states: lists })).not.toHaveProperty(PICKER_CALENDAR_KEY);
   });
 
   it('does not fill unused slots with ended events or ones starting outside the window', () => {

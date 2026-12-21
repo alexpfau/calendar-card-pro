@@ -2110,18 +2110,24 @@ function pickerWallTime(timeZone?: string): string {
 }
 
 /**
- * The home's weather entity, when there is exactly one.
+ * The home's weather entity, when there is exactly one that works.
  *
  * Several mean a choice this code cannot make for the user, such as a second home or a provider
  * kept for comparison, and the first one listed is an accident of setup order. So with two or
- * more it answers nothing, and the caller leaves weather out.
+ * more it answers nothing, and the caller leaves weather out. One that is `unavailable` or
+ * `unknown` gives no forecast and is no choice, so it is not counted.
  *
  * @param states - Home Assistant's `hass.states`, treated as possibly malformed
- * @returns The only `weather.*` entity id, or `undefined`
+ * @returns The only working `weather.*` entity id, or `undefined`
  */
 export function findWeatherEntity(states: unknown): string | undefined {
-  if (!states || typeof states !== 'object') return undefined;
-  const weather = Object.keys(states).filter((entityId) => entityId.startsWith('weather.'));
+  if (!Helpers.isConfigBlock(states)) return undefined;
+  const weather = Object.keys(states).filter((entityId) => {
+    if (!entityId.startsWith('weather.')) return false;
+    const entity = states[entityId];
+    const state = Helpers.isConfigBlock(entity) ? entity.state : undefined;
+    return state !== 'unavailable' && state !== 'unknown';
+  });
   return weather.length === 1 ? weather[0] : undefined;
 }
 
@@ -2185,8 +2191,21 @@ function everythingOptions(
     time_grid: { lanes: true, ...dateWeather() },
     month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
     ...(weatherEntity ? { weather_entity: weatherEntity } : {}),
-    ...(lists.length ? { todo_lists: lists, todos: { sidebar: 'open' } } : {}),
+    ...(lists.length ? { todos: { sidebar: 'open' } } : {}),
   };
+}
+
+/**
+ * A profile for each to-do list, the list alone under it (backlog item 895), kept out of the lanes
+ * where a calendar's lanes should stay the calendars'. A profile that is one list under the list's own name
+ * draws no avatar before its to-dos (`todos/list-avatar.ts` › `standsForList`).
+ *
+ * @param lists - `todo.*` entity ids
+ * @param lane - Whether each profile takes a lane of its own, where a layout draws lanes
+ * @returns The profiles
+ */
+function listProfiles(lists: ReadonlyArray<string>, lane: boolean): Record<string, unknown>[] {
+  return lists.map((entity) => ({ ...(lane ? {} : { lane: false }), todo_lists: [entity] }));
 }
 
 /**
@@ -2214,20 +2233,22 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
 export const PICKER_DAYS = 3;
 const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
 
-/** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */
+/**
+ * Rebuild the picker starter from its recorded calendar IDs, without looking at live states. Each
+ * calendar is a profile of its own, in the picker's color for it, written on the profile as a card
+ * of profiles writes a color.
+ *
+ * @param calendars - The calendars the picker chose
+ * @returns The starter; without calendars, a card of none
+ */
 export function pickerStarter(calendars: readonly string[]): Record<string, unknown> {
   const plain = buildDefaultCardConfig(calendars);
-  if (!calendars.length) {
-    return {
-      ...plain,
-      _description:
-        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
-    };
-  }
+  if (!calendars.length) return plain;
   return {
     ...plain,
     profiles: calendars.map((entity, index) => ({
-      calendars: [{ entity, color: PICKER_ACCENTS[index] }],
+      color: PICKER_ACCENTS[index],
+      calendars: [entity],
     })),
     toolbar: { show: true, refresh: false },
     event_gap: '3px',
@@ -2240,13 +2261,26 @@ export function pickerStarter(calendars: readonly string[]): Record<string, unkn
   };
 }
 
-/** Generate the By card picker's preview and the configuration it opens in the editor. */
+/**
+ * Generate the By card picker's preview and the configuration it opens in the editor: up to three
+ * calendars, or, in a home without one, up to three of its to-do lists, each under a profile of
+ * its own, so the preview shows the lists rather than an empty card.
+ *
+ * @param hass - Home Assistant, or its states
+ * @returns The starter
+ */
 export function getStubConfig(hass: unknown): Record<string, unknown> {
   const input = Helpers.isConfigBlock(hass) ? hass : {};
   const timeZone = Helpers.isConfigBlock(input.config) ? input.config.time_zone : undefined;
-  return pickerStarter(
-    findPickerCalendars(input.states ?? input, typeof timeZone === 'string' ? timeZone : undefined),
+  const states = input.states ?? input;
+  const starter = pickerStarter(
+    findPickerCalendars(states, typeof timeZone === 'string' ? timeZone : undefined),
   );
+  if (Array.isArray(starter.profiles) && starter.profiles.length > 0) return starter;
+  const lists = Helpers.isConfigBlock(states)
+    ? suggestionLists(states as Types.Hass['states'])
+    : [];
+  return lists.length ? { ...starter, profiles: listProfiles(lists, true) } : starter;
 }
 
 /**
@@ -2277,6 +2311,15 @@ export function getEntitySuggestion(
     ...options,
     grid_options: { ...SUGGESTION_GRID_OPTIONS },
   });
+  // Its lists each under a profile of their own, after the calendar's, as a card of profiles
+  // writes them: at the top level they would read as an older card's.
+  const everything = (lists: string[]) => {
+    const built: Record<string, unknown> = config(everythingOptions(weatherEntity, lists));
+    return {
+      ...built,
+      profiles: [...(built.profiles as unknown[]), ...listProfiles(lists, false)],
+    };
+  };
 
   return [
     {
@@ -2289,7 +2332,7 @@ export function getEntitySuggestion(
     },
     {
       label: 'Everything',
-      config: config(everythingOptions(weatherEntity, suggestionLists(states))),
+      config: everything(suggestionLists(states)),
     },
   ];
 }

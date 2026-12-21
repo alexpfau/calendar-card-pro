@@ -201,17 +201,33 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
   ) {
     return [];
   }
-  const expected = nestedOf(Config.pickerStarter(ids));
-  if (
-    !Object.keys(expected).every(
+  const starter = Config.pickerStarter(ids);
+  const matches = (expected: Record<string, unknown>) =>
+    Object.keys(expected).every(
       (key) =>
         key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
-    ) ||
-    !Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key))
-  ) {
-    return [];
-  }
-  return ids;
+    ) && Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key));
+  return matches(nestedOf(starter)) || matches(nestedOf(colorOnCalendars(starter))) ? ids : [];
+}
+
+/**
+ * The picker starter as the v7.2 betas wrote it, each profile's color on its calendar instead.
+ *
+ * @param starter - The picker starter
+ * @returns The same starter, colored the betas' way
+ */
+function colorOnCalendars(starter: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const profiles = Array.isArray(starter.profiles) ? (starter.profiles as unknown[]) : [];
+  return {
+    ...starter,
+    profiles: profiles.map((profile) => {
+      if (!Helpers.isConfigBlock(profile) || !Array.isArray(profile.calendars)) return profile;
+      const { color, calendars } = profile;
+      return {
+        calendars: (calendars as unknown[]).map((entity) => ({ entity, color })),
+      };
+    }),
+  };
 }
 
 /**
@@ -515,7 +531,13 @@ export function nestCalendars(
     : [];
   const entries = Array.isArray(desired.entities) ? [...(desired.entities as unknown[])] : [];
   if (before.length === 0 && entries.length === 0) return;
-  const heads = before.map((head) => ({ ...head }));
+  // The picker's own colors were a preview's; the story's, or Automatic, replace them.
+  const picker = startedWith(opening).length > 0;
+  const heads = before.map((head) => {
+    const copy = { ...head };
+    if (picker) delete copy.color;
+    return copy;
+  });
   const known = new Set(heads.map((head) => head.id));
   const taken = heads.map((head) => String(head.id));
   const fresh = new Map<string, Record<string, unknown>>();
@@ -598,6 +620,14 @@ export function nestCalendars(
       : false;
     return !had || lists.length > 0 || ownSettings(head);
   });
+  // On the picker's card nobody chose an order yet: the profiles follow the calendars as picked.
+  if (picker) {
+    const first = (head: Record<string, unknown>) => {
+      const at = nested.findIndex((block) => block[Profiles.OWNER] === head.id);
+      return at < 0 ? nested.length : at;
+    };
+    kept.sort((a, b) => first(a) - first(b));
+  }
   const regrouped = Profiles.regroup({
     config: { profiles: kept, entities: nested, todo_lists: lists },
     keys: nested.map((_, at) => at),
