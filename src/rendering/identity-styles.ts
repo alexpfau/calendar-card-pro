@@ -305,6 +305,91 @@ export const identityStyles: CSSResult = css`
     fill: currentColor;
   }
 
+  /* A profile with two or more calendars or lists in the filter menu (A23): its row, a button
+     opening its split beside it, and the split under it, each of its calendars and lists, hanging
+     from a guide line under the profile's checkbox. The button rests on nothing, as the rows do,
+     and a short hairline before its chevron says it is a control of its own. Here rather than in
+     the to-do seams' sheet, which only a card with lists adopts: a card of calendars alone draws
+     these rows too, and without them its button fell under its row, an empty gray block (backlog
+     item 889). The card adopts this sheet wherever it draws such a button (_syncIdentitySheet). */
+  .legend-menu-person,
+  .legend-menu-split {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .legend-menu-split {
+    margin-inline-start: 18px;
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--divider-color);
+  }
+
+  .legend-menu-person-head {
+    display: flex;
+    gap: 2px;
+  }
+
+  .legend-menu-person-head > .legend-menu-row {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .legend-menu-disclose {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .legend-menu-disclose::before {
+    content: '';
+    position: absolute;
+    inset-block: 12px;
+    inset-inline-start: -1px;
+    width: 1px;
+    background: var(--divider-color);
+  }
+
+  .legend-menu-disclose svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+  .legend-menu-disclose[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) {
+    .legend-menu-disclose:hover {
+      background: var(--calendar-card-toolbar-step-hover);
+    }
+  }
+
+  .legend-menu-disclose:active {
+    background: var(--calendar-card-toolbar-step-pressed);
+  }
+
+  .legend-menu-disclose:focus {
+    outline: none;
+  }
+
+  .legend-menu-disclose:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
   /* ===== ONLY (backlog item 823) ===== */
 
   .legend-menu-only:focus,

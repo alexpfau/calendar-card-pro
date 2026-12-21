@@ -219,6 +219,12 @@
  * the card's stylesheet fingerprint in every record, `reconfigured-from-a-list` by hand, and the
  * 4 px between an editor page's title and its subtitle the editor's in every editor record. No
  * line but a fingerprint moved.
+ *
+ * A profile's row in the filter menu, its chevron button and its split moved from the to-do seams'
+ * sheet into the profiles' (backlog item 889), since a card without lists draws them too. That
+ * changes the profiles' sheet's fingerprint in every record that adopts it,
+ * `reconfigured-from-a-list` included; no card here holds a profile of two calendars, so nothing
+ * drawn moved.
  */
 
 import { readFileSync } from 'node:fs';

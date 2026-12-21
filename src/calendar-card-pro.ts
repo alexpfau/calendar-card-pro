@@ -16778,12 +16778,13 @@ class CalendarCardPro extends LitElement {
    */
   private _syncIdentitySheet(): void {
     if (!this.shadowRoot) return;
-    // The sheet also holds Only's rules (backlog item 823), drawn whether or not a chip has a face.
+    // The sheet also holds Only's rules (backlog item 823), drawn whether or not a chip has a face,
+    // and the filter menu's profile rows with their disclosure buttons (backlog item 889).
     const wanted =
       needsIdentityStyles(this.config) ||
       this._wantsOnly ||
       this.shadowRoot.querySelector(
-        '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind',
+        '.ccp-avatar, .label-tag, [data-gives-way], .legend-menu-kind, .legend-menu-disclose',
       ) !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
   }

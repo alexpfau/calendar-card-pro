@@ -463,13 +463,10 @@ export const todoSeamStyles: CSSResult = css`
 
   /* The filter's menu with lists (backlog item 571). Its two sections, Calendars and To-do lists,
      space their rows as the menu spaces a card's without lists, which draws no sections (unspaced,
-     they touched), and the second is set apart by a hairline. A person: their row, a button
-     opening their split beside it, and the split under it, their calendar and each of their
-     lists, hanging from a guide line under the person's checkbox. The button rests on nothing, as
-     the rows do, and a short hairline before its chevron says it is a control of its own. */
-  .legend-menu-section,
-  .legend-menu-person,
-  .legend-menu-split {
+     they touched), and the second is set apart by a hairline. A profile's row, its button and its
+     split are in the profiles' sheet (identity-styles.ts), since a card without lists draws them
+     too. */
+  .legend-menu-section {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -479,77 +476,6 @@ export const todoSeamStyles: CSSResult = css`
     margin-block-start: 4px;
     padding-block-start: 4px;
     border-block-start: 1px solid var(--divider-color);
-  }
-
-  .legend-menu-split {
-    margin-inline-start: 18px;
-    padding-inline-start: 8px;
-    border-inline-start: 1px solid var(--divider-color);
-  }
-
-  .legend-menu-person-head {
-    display: flex;
-    gap: 2px;
-  }
-
-  .legend-menu-person-head > .legend-menu-row {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .legend-menu-disclose {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--secondary-text-color);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .legend-menu-disclose::before {
-    content: '';
-    position: absolute;
-    inset-block: 12px;
-    inset-inline-start: -1px;
-    width: 1px;
-    background: var(--divider-color);
-  }
-
-  .legend-menu-disclose svg {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
-  }
-
-  .legend-menu-disclose[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
-
-  @media (hover: hover) {
-    .legend-menu-disclose:hover {
-      background: var(--calendar-card-toolbar-step-hover);
-    }
-  }
-
-  .legend-menu-disclose:active {
-    background: var(--calendar-card-toolbar-step-pressed);
-  }
-
-  .legend-menu-disclose:focus {
-    outline: none;
-  }
-
-  .legend-menu-disclose:focus-visible {
-    outline: 2px solid var(--calendar-card-focus-ring-color);
-    outline-offset: -2px;
   }
 
   /* Set in as far as the rows' checkboxes; its section's 2px gap and its own 2px under it keep it
