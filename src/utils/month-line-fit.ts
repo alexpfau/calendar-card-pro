@@ -8,9 +8,14 @@
  * Only lines that lead with an avatar, a tag or an icon or picture label are marked for it
  * (`data-gives-way`); every other line is never read or written. Reads every line, then writes
  * every line, twice at most, so a pass forces layout twice whatever the number of lines.
+ *
+ * Every width is compared in the line's own pixels (backlog item 892). A line's boxes are read in
+ * the page's, which a transform on an ancestor scales, while its text is measured in its own; the
+ * full-size overlay grows in from a tenth of its size, and a card drawn while it did gave way on
+ * every line, which nothing measured again, since a transform resizes nothing.
  */
 
-import { inlineContentBox } from './content-box';
+import { inlineContentBox, pageScale } from './content-box';
 
 /** Marks a line that leads with an avatar or a tag. */
 export const GIVES_WAY = 'data-gives-way';
@@ -74,7 +79,7 @@ let measure: CanvasRenderingContext2D | null | undefined;
  *
  * @param text - The text
  * @param element - The element whose font it is drawn in
- * @returns The width, or undefined where nothing can measure it
+ * @returns The width, in the element's own pixels, or undefined where nothing can measure it
  */
 function textWidth(text: string, element: Element | null): number | undefined {
   if (measure === undefined) {
@@ -100,7 +105,7 @@ function textWidth(text: string, element: Element | null): number | undefined {
  *
  * @param node - The text node
  * @param end - The offset its start ends at
- * @returns The width
+ * @returns The width, in the page's pixels
  */
 function rangeWidth(node: Node, end: number): number {
   const range = document.createRange();
@@ -114,9 +119,10 @@ function rangeWidth(node: Node, end: number): number {
  * more where the title is cut short, for its "…".
  *
  * @param title - The title's element
- * @returns The width, in pixels; 0 where it holds no text
+ * @param scale - The line's page pixels per pixel of its own (`pageScale`)
+ * @returns The width, in the line's own pixels; 0 where it holds no text
  */
-function keptWidth(title: Element): number {
+function keptWidth(title: Element, scale: number): number {
   // Lit's markers are comments beside the text, so the text is looked for among them, and in a
   // bar's own title span, past the labels a bar holds inside its title.
   const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
@@ -131,7 +137,7 @@ function keptWidth(title: Element): number {
   const text = node.textContent ?? '';
   if (text === '') return 0;
   const end = offsetAfter(text, TITLE_KEEPS);
-  const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end);
+  const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end) / scale;
   const cut = end < text.length && title.scrollWidth > title.clientWidth;
   return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
 }
@@ -145,11 +151,12 @@ function keptWidth(title: Element): number {
 function titleSqueezed(line: Element): boolean {
   const title = line.querySelector(TITLE);
   if (title === null) return false;
+  const scale = pageScale(line);
   const labels = Array.from(title.querySelectorAll(INNER_LABEL)).reduce(
     (sum, label) => sum + label.getBoundingClientRect().width,
     0,
   );
-  return inlineContentBox(title).width - labels + SLACK < keptWidth(title);
+  return (inlineContentBox(title).width - labels) / scale + SLACK < keptWidth(title, scale);
 }
 
 /**

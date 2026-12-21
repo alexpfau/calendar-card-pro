@@ -8,7 +8,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { type AvatarData, isSmallAvatarSize, isSmallRowAvatar, renderAvatar } from './avatar';
+import { type AvatarData, renderAvatar } from './avatar';
 import type { TodoProfile } from './kit';
 import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
@@ -72,26 +72,20 @@ export function listAvatarData(
  *
  * @param session - The surface's session
  * @param listId - The to-do's list
- * @param options - Whether it is drawn small, a Month line's; the lane the row is in; and whether
- *   it leads a row's title, where it is a label's 1em unless the profile writes a size
+ * @param options - The lane the row is in
  * @returns The avatar, or undefined where none leads the row
  */
 export function listAvatar(
   session: Session,
   listId: string,
-  options: { readonly small?: boolean; readonly lane?: string; readonly row?: boolean } = {},
+  options: { readonly lane?: string } = {},
 ): TemplateResult | undefined {
   const avatar = listAvatarData(session, listId, options.lane);
   if (avatar === undefined) return undefined;
   return renderAvatar(
     { html: session.kit.lit.html, picture: session.kit.picture, hold: session.kit.holdPicture },
     avatar.data,
-    {
-      small:
-        options.small === true ||
-        (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(avatar.size),
-      className: 'row-avatar',
-    },
+    { className: 'row-avatar' },
   );
 }
 
