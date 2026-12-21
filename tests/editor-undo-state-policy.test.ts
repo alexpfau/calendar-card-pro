@@ -61,6 +61,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Whether the card was read from an older format, which the landing says; nothing it writes.
     '_profilesUpgrade',
     '_profilesLeftOut',
+    // The calendars whose `show_avatar: false` the upgrade wrote, which Quick Setup leaves behind.
+    // An Undo only ever takes calendars out of it, never back in: the line then stays, as before.
+    '_upgradeAvatars',
     // The YAML as it opened, which an Undo back to it sends exactly.
     '_opened',
     // Reads which profile a calendar's or a list's page sits under, for Back; holds nothing.
