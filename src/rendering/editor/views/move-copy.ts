@@ -8,6 +8,7 @@
 import {
   mdiAlertCircleOutline,
   mdiCalendarBlankOutline,
+  mdiCheck,
   mdiChevronRight,
   mdiDragHorizontalVariant,
   mdiFormatListChecks,
@@ -222,6 +223,7 @@ export function finder(finder: Finder, name: string, after?: TemplateResult): Te
               .checked=${chip.value === finder.only}
               @change=${() => finder.onOnly(chip.value)}
             />
+            ${chip.value === finder.only ? icon(mdiCheck) : nothing}
             <span>${chip.label}</span>
           </label>`,
       )}
