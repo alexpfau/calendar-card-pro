@@ -22,10 +22,10 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
 Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears under **Community** with three starting points, each using the calendar you selected:
 
 - **Simple Agenda**: a three-day [List](/features/list-view) without a toolbar. Tap an event for its details or tap elsewhere on the card to open it full size.
-- **Today & Tomorrow**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
+- **Two Days by the Hour**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
 - **Everything**: starts in [Month](/features/month-view) and offers every calendar layout in the switcher. The toolbar includes date navigation, the calendar filter, search, Add where available, and Full Size, without Reset or Refresh. [Lanes](/features/lanes) are enabled for List, Columns, and Grid and can separate calendars as you add them.
 
-**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. To control which tasks appear on the dashboard, change or remove the suggested lists under **To-do Lists**. If Home Assistant has exactly one weather entity, **Today & Tomorrow** and **Everything** add a [forecast](/features/weather) in List, Columns, and Grid. Everything's starting Month view does not show that forecast.
+**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. To control which tasks appear on the dashboard, change or remove the suggested lists under **To-do Lists**. If Home Assistant has exactly one weather entity, **Two Days by the Hour** and **Everything** add a [forecast](/features/weather) in List, Columns, and Grid. Everything's starting Month view does not show that forecast.
 
 Selecting a starter puts it straight on the dashboard. Use the card's **Edit** to add calendars or choose **More → Start From an Example** for more [Example Stories](/reference/examples). The picker shows the same configuration the dashboard gets, but its narrow tile can crop the Grid and shows the Narrow Month. Toolbar actions and event editing are available on the dashboard; editing depends on what the calendar integration supports.
 :::
@@ -72,9 +72,8 @@ The feature pages explain what each feature does and show it at work. [Configura
 
 - **Start From an Example Story** - [Example Stories](/reference/examples) are complete cards, each built for one place in a home. Pick the closest and adapt it:
   - [Small Card, Big Picture](/guide/small-card-big-picture) - three days in a column of a dashboard you have, opening full size on the weeks ahead
-  - [Family Hub](/guide/family-calendar) - the whole family's week and to-dos on a wall tablet, a lane per person, with the same card on a phone
+  - [Family Hub](/guide/family-calendar) - the whole family's week and to-dos on a wall tablet, a lane per person, with the same card on a phone, and [today and tomorrow by the hour](/guide/family-calendar#today-tomorrow-by-the-hour) as a variation
   - [Now & Next](/guide/now-and-next) - a small phone tile that expands on tap
-  - [Today & Tomorrow](/guide/today-and-tomorrow) - two days by the hour, from a phone to a kitchen tablet
   - [Hallway Agenda](/guide/one-calendar-many-purposes) - a short hallway list, with mixed calendars split into blocks with their own rules
   - [Chores & Shopping](/guide/chores-and-shopping) - the household's to-do lists on a card of their own, for a kitchen tablet and a phone at the store
   - [Birthdays & Holidays](/guide/birthdays-and-holidays) and [Bin Day](/guide/bin-day) - what is coming up, and which bin goes out next

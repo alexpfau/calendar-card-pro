@@ -8,8 +8,8 @@ export function simpleAgenda() {
   };
 }
 
-/** The dashboard time range and scale of the Today & Tomorrow story. */
-export function todayTomorrowGrid() {
+/** The time range and scale of the Two Days by the Hour starter. */
+export function twoDayGrid() {
   return {
     start_time: '07:00',
     end_time: '21:00',

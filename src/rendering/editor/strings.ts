@@ -572,9 +572,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'quick_setup.story.now_and_next': 'Now & Next',
   'quick_setup.story.now_and_next.best_for': 'What is on now and what comes next',
   'quick_setup.story.now_and_next.space': 'A small tile on a phone',
-  'quick_setup.story.today_and_tomorrow': 'Today & Tomorrow',
-  'quick_setup.story.today_and_tomorrow.best_for': 'Where the day stands, hour by hour',
-  'quick_setup.story.today_and_tomorrow.space': 'A phone, a section or a portrait tablet',
   'quick_setup.story.birthdays_and_holidays': 'Birthdays & Holidays',
   'quick_setup.story.birthdays_and_holidays.best_for':
     'Birthdays with ages, anniversaries and the next holidays',

@@ -159,7 +159,8 @@ interface DrawnRow {
 function faceOf(block: Record<string, unknown> | undefined): string {
   if (block === undefined || block.show_avatar === false) return '';
   const profile = READ.profiles.profiles.find((each) => each.id === block._ownerId);
-  return profile?.avatar ?? '';
+  // A profile linked to a person takes that person's picture where it writes no avatar.
+  return profile?.avatar ?? profile?.person ?? '';
 }
 
 /** What the card draws, as `title` paired with the block that claimed it. */

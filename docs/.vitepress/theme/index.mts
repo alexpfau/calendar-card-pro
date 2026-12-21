@@ -1,5 +1,5 @@
 import DefaultTheme from 'vitepress/theme';
-import { inBrowser, useRoute, useRouter, type Theme } from 'vitepress';
+import { inBrowser, useRoute, type Theme } from 'vitepress';
 import { defineComponent, h, nextTick, onBeforeUnmount, onMounted, watch } from 'vue';
 import './custom.css';
 import MOVED from '../moved-anchors.json';
@@ -9,7 +9,9 @@ import MOVED from '../moved-anchors.json';
  * release notes on GitHub, issue comments, and the Documentation links in an editor already
  * installed. `moved-anchors.json` maps `/page#anchor` to the new `/page#anchor`, or to a bare
  * `/page` where the section became the page. It only fires for an anchor the page no longer has,
- * so a heading that comes back wins over its forward. `check:docs` holds the map to that rule
+ * so a heading that comes back wins over its forward. A key naming a page alone forwards a page
+ * that was retired, whatever anchor the link carries, where no entry names that anchor; the site
+ * serves its 404 page there, which this theme draws. `check:docs` holds the map to those rules
  * and resolves every target.
  *
  * @param path - The route, as the router reports it
@@ -17,11 +19,22 @@ import MOVED from '../moved-anchors.json';
  * @returns The address to go to instead, or `undefined`
  */
 function movedTo(path: string, hash: string): string | undefined {
-  if (hash.length < 2) return undefined;
-  const anchor = decodeURIComponent(hash.slice(1));
+  const moved = MOVED as Record<string, string>;
+  // The keys are written as check:docs reads a link: no `.html`, no `index`, no trailing slash.
+  const page =
+    path
+      .replace(/\.html$/, '')
+      .replace(/\/index$/, '/')
+      .replace(/(.)\/$/, '$1') || '/';
+  if (hash.length < 2) return moved[page];
+  let anchor: string;
+  try {
+    anchor = decodeURIComponent(hash.slice(1));
+  } catch {
+    return moved[page];
+  }
   if (document.getElementById(anchor) !== null) return undefined;
-  const page = path.replace(/\.html$/, '').replace(/\/index$/, '/');
-  return (MOVED as Record<string, string>)[`${page}#${anchor}`];
+  return moved[`${page}#${anchor}`] ?? moved[page];
 }
 
 /**
@@ -99,11 +112,11 @@ function wireClips(): () => void {
 const Layout = defineComponent({
   setup(_, { slots }) {
     const route = useRoute();
-    const router = useRouter();
     const forward = (): void => {
       if (!inBrowser) return;
       const target = movedTo(route.path, window.location.hash);
-      if (target !== undefined) void router.go(target);
+      // Replaced, not pushed, so Back never returns to the old address and forwards again.
+      if (target !== undefined) window.location.replace(target);
     };
     let unwire = (): void => undefined;
     const rewire = (): void => {

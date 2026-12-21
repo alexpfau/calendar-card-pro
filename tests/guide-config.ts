@@ -28,9 +28,7 @@ export const SMALL_CARD_GUIDE = join(__dirname, '..', 'docs', 'guide', 'small-ca
 export const STORY_GUIDES = [
   SMALL_CARD_GUIDE,
   HUB_GUIDE,
-  ...['now-and-next', 'today-and-tomorrow'].map((page) =>
-    join(__dirname, '..', 'docs', 'guide', `${page}.md`),
-  ),
+  join(__dirname, '..', 'docs', 'guide', 'now-and-next.md'),
   AGENDA_GUIDE,
   ...['chores-and-shopping', 'coffee-shop', 'birthdays-and-holidays', 'bin-day', 'house-log'].map(
     (page) => join(__dirname, '..', 'docs', 'guide', `${page}.md`),

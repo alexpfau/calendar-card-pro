@@ -37,7 +37,7 @@ const agenda = {
   },
 };
 const tomorrow = {
-  label: 'Today & Tomorrow',
+  label: 'Two Days by the Hour',
   config: {
     ...baseRecipe,
     view: 'grid',

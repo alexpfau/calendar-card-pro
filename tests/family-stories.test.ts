@@ -73,8 +73,8 @@ const PALETTE: Record<string, string> = {
 };
 
 /**
- * The faces, as `person.*` avatars on the profiles holding each calendar (backlog item 821). Ben's
- * is on his work calendar's profile too, where it appears.
+ * The faces, as the `person.*` each profile links, or its avatar (backlog item 821). Ben's is the
+ * avatar of his work calendar's profile too, where it appears.
  */
 const FACES: Record<string, string> = {
   'calendar.anna': 'person.anna',
@@ -100,18 +100,17 @@ function valuesBy(blocks: GuideBlock[], key: string): Record<string, string[]> {
 }
 
 /**
- * Each calendar's face as the card draws it: the avatar of the profile holding it, unless the
- * calendar sets `show_avatar: false`; every distinct one, so a calendar under two faces shows two.
+ * Each calendar's face as the card draws it: the avatar of the profile holding it, or the person it
+ * links, unless the calendar sets `show_avatar: false`; every distinct one, so a calendar under two faces shows two.
  */
 function facesOf(config: Record<string, unknown>): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const profile of (config.profiles ?? []) as Array<Record<string, unknown>>) {
     for (const child of (profile.calendars ?? []) as unknown[]) {
       const block = (typeof child === 'string' ? { entity: child } : child) as GuideBlock;
-      const face =
-        block.show_avatar === false || profile.avatar === undefined
-          ? '(none)'
-          : String(profile.avatar);
+      // A profile linked to a person takes that person's picture where it writes no avatar.
+      const avatar = profile.avatar ?? profile.person;
+      const face = block.show_avatar === false || avatar === undefined ? '(none)' : String(avatar);
       const faces = (out[String(block.entity)] ??= []);
       if (!faces.includes(face)) faces.push(face);
     }

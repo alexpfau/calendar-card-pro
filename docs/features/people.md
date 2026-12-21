@@ -116,7 +116,9 @@ profiles:
 | `profiles → avatar_size` | string | `1em`                                   | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
 
 - **Automatic**, with `avatar` left out, is the linked person's picture, else the profile name's
-  initials: one letter for one word and two for several, such as **AW** for Anna Work.
+  initials: one letter for one word and two for several, such as **AW** for Anna Work. On a card
+  with a single profile, the initials stay off its titles; see
+  [Avatars Before a Title](#avatars-before-a-title).
 - **Avatars are always round.** Letters are drawn in the profile's color on a disc of that color
   mixed lightly into the card, darkened or lightened only as far as they need to read. An icon or
   an emoji sits on a disc filled with the profile's color, the icon white or black, whichever
@@ -177,6 +179,11 @@ profiles:
 | -------------------------------- | ------- | ------- | ------------------------------------------------------------------- |
 | `show_avatar` (calendar or list) | boolean | `true`  | Whether the profile's avatar leads this calendar's or list's titles |
 
+- **A card with a single profile** draws no initials before its titles, since they would repeat
+  on every row and tell nothing apart. An avatar the profile writes, a linked person, or
+  `show_avatar: true` on a calendar or list still draws, and adding a second profile brings the
+  initials back. Every profile counts, one a visibility condition hides and one holding only lists
+  included.
 - **A lane's header carries the avatar** of the profile it belongs to, and the rows inside drop
   theirs and keep their own labels; see [One Lane per Profile](#one-lane-per-profile).
 - **On one line**, as Month's wide entries and Grid's banners and to-dos are, a title keeps at
