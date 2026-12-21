@@ -11,6 +11,7 @@ import * as EditorProfiles from './profiles';
 import { deepEqual } from './value';
 import { compiles, fromPattern } from './word-lists';
 import * as Config from '../../config/config';
+import { overlayConfig } from '../../config/overlay';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { getLabelType, isLabelType } from '../../utils/helpers';
@@ -147,13 +148,13 @@ export interface FoldCandidate {
 }
 
 /**
- * Whether the card keeps one copy of an event several entries hold in every layout it can show,
+ * Whether every layout a configuration can show keeps one copy of an event several entries hold,
  * as `filter_duplicates` is view-overridable.
  *
- * @param config - The editor's configuration
+ * @param config - A configuration as written
  * @returns True where every reachable view merges duplicates
  */
-export function duplicatesEverywhere(config: Readonly<Types.Config>): boolean {
+function mergesIn(config: Readonly<Record<string, unknown>>): boolean {
   const merged = Config.normalizeNumericOptions({
     ...Config.DEFAULT_CONFIG,
     ...config,
@@ -163,10 +164,29 @@ export function duplicatesEverywhere(config: Readonly<Types.Config>): boolean {
   );
 }
 
+/**
+ * Whether the card keeps one copy of an event several entries hold in every layout it can show,
+ * and so does the card opened full size, whose `overlay:` block can say otherwise.
+ *
+ * @param config - The editor's configuration
+ * @returns True where every reachable view of both merges duplicates
+ */
+export function duplicatesEverywhere(config: Readonly<Types.Config>): boolean {
+  const raw = config as unknown as Readonly<Record<string, unknown>>;
+  return mergesIn(raw) && mergesIn(overlayConfig(EditorProfiles.toNested(raw)));
+}
+
 /** A string that holds something, as written, or undefined. */
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
+
+/** Whether the card applies a word list: any value it reads as set, a space included. */
+const applies = (value: unknown): boolean => Boolean(value);
+
+/** Whether a color is read at render time: a template, or the color Home Assistant holds. */
+const dynamic = (value: unknown): boolean =>
+  typeof value === 'string' && (value.trim() === 'home-assistant' || /\{[{%]/.test(value));
 
 /**
  * An entry without the keys a keyword entry may change, to compare the rest; the base's
@@ -203,7 +223,9 @@ function lookFolds(keyword: Block, base: Block): boolean {
   if (textOf(keyword.accent_color) === undefined && textOf(base.accent_color) !== undefined) {
     return false;
   }
-  return true;
+  // Without a value, a rule's color falls back to the entry's, where the keyword entry's fell back
+  // to the card's: a color read at render time is not folded.
+  return !dynamic(keyword.accent_color);
 }
 
 /**
@@ -224,10 +246,11 @@ function partitions(
   baseLast: boolean,
   merges: boolean,
 ): boolean {
-  const block = textOf(base.blocklist);
+  const block = applies(base.blocklist) ? base.blocklist : undefined;
   const baseMatch = filterMatchOf(base.filter_match);
   if (merges && baseLast) {
     if (block === undefined) return true;
+    if (typeof block !== 'string') return false;
     const blocked = fromPattern(block);
     if (blocked === undefined) return false;
     const words = new Set(
@@ -238,18 +261,16 @@ function partitions(
       keywords.every((keyword) => filterMatchOf(keyword.filter_match) === baseMatch)
     );
   }
-  if (keywords.length !== 1 || block === undefined) return false;
+  if (keywords.length !== 1 || typeof block !== 'string') return false;
   const [keyword] = keywords;
   if (filterMatchOf(keyword.filter_match) !== baseMatch) return false;
   if (block === keyword.allowlist) return true;
   const blocked = fromPattern(block);
   const allowed = fromPattern(keyword.allowlist as string);
-  return (
-    blocked !== undefined &&
-    allowed !== undefined &&
-    blocked.length === allowed.length &&
-    blocked.every((term) => allowed.includes(term))
-  );
+  if (blocked === undefined || allowed === undefined) return false;
+  const left = new Set(blocked);
+  const right = new Set(allowed);
+  return left.size === right.size && [...left].every((term) => right.has(term));
 }
 
 /**
@@ -280,9 +301,10 @@ function asRule(keyword: Block): Block {
 export function foldEntries(entities: ReadonlyArray<unknown>, candidate: FoldCandidate): unknown[] {
   const base = entities[candidate.base] as Block;
   const keywords = candidate.keywords.map((index) => entities[index] as Block);
+  // As the card reads it: the first name that holds something (`configuredCalendarName`).
   const name = candidate.indexes
     .map((index) => (entities[index] as Block).name)
-    .find((each) => each !== undefined);
+    .find((each) => textOf(each) !== undefined);
   const kept = Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'blocklist'));
   const folded: Block = {
     ...kept,
@@ -340,7 +362,7 @@ export function foldCandidates(config: Readonly<Types.Config>): FoldCandidate[] 
     if (indexes.length < 2) continue;
     if (indexes.some((index, at) => at > 0 && index !== indexes[at - 1] + 1)) continue;
     const entries = indexes.map((index) => entities[index] as Block);
-    const bases = indexes.filter((_index, at) => textOf(entries[at].allowlist) === undefined);
+    const bases = indexes.filter((_index, at) => !applies(entries[at].allowlist));
     if (bases.length !== 1) continue;
     const base = entities[bases[0]] as Block;
     const keywordIndexes = indexes.filter((index) => index !== bases[0]);
@@ -356,8 +378,9 @@ export function foldCandidates(config: Readonly<Types.Config>): FoldCandidate[] 
     if (field !== undefined && field !== 'title') continue;
     const fits = keywords.every(
       (keyword) =>
-        textOf(keyword.blocklist) === undefined &&
-        compiles(keyword.allowlist as string, keyword.filter_match) &&
+        !applies(keyword.blocklist) &&
+        typeof keyword.allowlist === 'string' &&
+        compiles(keyword.allowlist, keyword.filter_match) &&
         deepEqual(rest(keyword), rest(base)) &&
         lookFolds(keyword, base),
     );

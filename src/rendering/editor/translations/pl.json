@@ -1626,5 +1626,6 @@
   "rules.color_hint": "Dowolny kolor CSS, np. #e91e63 lub teal. Pusty zachowuje kolor kalendarza.",
   "rules.fold.offer": "Te wpisy ({count}) nadają wydarzeniom {name} etykietę lub kolor według ich słów. Scal w reguły zamienia je w jeden wpis z regułą dla każdego: każde wydarzenie wygląda jak teraz, a nagłówek i kropka filtra {name} pokazują wtedy jego własny wygląd.",
   "rules.fold.button": "Scal w reguły",
-  "rules.fold.done": "Scalono {name} w reguły"
+  "rules.fold.done": "Scalono {name} w reguły",
+  "rules.kept": "Karta nie potrafi odczytać tej reguły, więc pozostaje taka, jak zapisano w YAML."
 }

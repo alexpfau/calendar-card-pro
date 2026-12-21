@@ -156,6 +156,28 @@ describe('the rules list', () => {
     expect(storedRules(editor)).toEqual([SWIM, MEETING]);
   });
 
+  it('keeps a form drawn before a removal from writing once Undo brings the rule back', async () => {
+    const editor = await opened();
+    const swim = await openRow(editor, 0);
+    await press(editor, action(editor, 0, 'remove'));
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([SWIM, MEETING]);
+    const reports = reportsOf(editor).length;
+    await send(editor, swim, { color: 'red' });
+    expect(reportsOf(editor)).toHaveLength(reports);
+    // Its row drawn again writes as before.
+    await send(editor, await openRow(editor, 0), { color: 'teal' });
+    expect(storedRules(editor)).toEqual([{ ...SWIM, color: 'teal' }, MEETING]);
+  });
+
+  it('keeps a rule the card cannot read as written, with no form to write over it', async () => {
+    const editor = await opened(card([['swim', 'mdi:swim'], SWIM]));
+    await press(editor, rows(editor)[0].querySelector<HTMLElement>('.cal-body'));
+    expect(rows(editor)[0].querySelector('ha-form')).toBeNull();
+    expect(rows(editor)[0].textContent).toContain('kept as written in YAML');
+  });
+
   it('closes its rows on a change from outside, and a form left open writes nothing', async () => {
     const editor = await opened();
     const swim = await openRow(editor, 0);

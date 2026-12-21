@@ -1427,6 +1427,13 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _ruleLabelModes = new Map<string, Rules.LabelMode>();
 
   /**
+   * How many times each rule row was removed, by `<entry key>:<rule key>`: a form drawn before a
+   * removal writes nothing, even once Undo brings its rule and its key back, since its row was
+   * drawn again. Outside Undo on purpose, so Undo cannot revive a form.
+   */
+  private _ruleRemovals = new Map<string, number>();
+
+  /**
    * A key per entry of `todo_lists`, as written, so each list keeps its own page and its forms'
    * writes reach it, wherever a move or a removal takes it (`todo-list.ts`). Never written to the
    * configuration.
@@ -16482,8 +16489,13 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
   ): TemplateResult {
     const id = `${entryKey}:${ruleKey}`;
+    // A rule that is not an object is not one the card reads; the row keeps it as written, to
+    // remove or fix in YAML, rather than write a new rule over it.
+    if (!Helpers.isConfigBlock(rule)) {
+      return html`<p class="hint" data-rule-fields=${id}>${this._string(ctx, 'rules.kept')}</p>`;
+    }
     const stored = Rules.ruleFormData(rule);
-    const label = Helpers.isConfigBlock(rule) ? rule.label : undefined;
+    const label = rule.label;
     const editable = Rules.editableLabelMode(label);
     const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
     const words: Readonly<Record<string, string>> = {
@@ -16538,7 +16550,10 @@ export class CalendarCardProEditor extends LitElement {
       ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
       color: stored.color,
     });
-    const frame = { data: data as Record<string, unknown> };
+    const frame = {
+      data: data as Record<string, unknown>,
+      removals: this._ruleRemovals.get(id) ?? 0,
+    };
     return html`<div class="field rule-fields" data-rule-fields=${id} tabindex="-1" role="group">
       <ha-form
         class="button-form"
@@ -16579,10 +16594,12 @@ export class CalendarCardProEditor extends LitElement {
   private _ruleChanged(
     entryKey: number,
     ruleKey: number,
-    frame: { data: Record<string, unknown> },
+    frame: { data: Record<string, unknown>; readonly removals: number },
     incoming: Record<string, unknown>,
   ): void {
     const id = `${entryKey}:${ruleKey}`;
+    // Drawn for a rule since removed: its rule may be back under Undo, but not this form.
+    if (frame.removals !== (this._ruleRemovals.get(id) ?? 0)) return;
     if (incoming.label_mode !== undefined && incoming.label_mode !== frame.data.label_mode) {
       this._ruleLabelModes = new Map(this._ruleLabelModes).set(
         id,
@@ -16682,6 +16699,8 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         const kept = (_each: unknown, at: number) => at !== index;
         if (!this._writeRules(entryKey, rules.filter(kept), keys.filter(kept))) return;
+        const id = `${entryKey}:${keys[index]}`;
+        this._ruleRemovals.set(id, (this._ruleRemovals.get(id) ?? 0) + 1);
         this._showStatus(
           { kind: 'rule', text: this._string(ctx, 'status.removed', { name }), at: index },
           this._string(ctx, 'announce.removed', { name }),

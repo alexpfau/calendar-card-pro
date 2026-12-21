@@ -39,6 +39,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // A calendar entry's rule rows open, and how each edits its label where it was switched.
     '_openRules',
     '_ruleLabelModes',
+    // How often each rule row was removed, so a form drawn before cannot write once Undo returns it.
+    '_ruleRemovals',
     '_quickSetup',
     '_filter',
     '_banner',

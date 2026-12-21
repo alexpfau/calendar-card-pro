@@ -275,6 +275,37 @@ describe('Fold Into Rules is offered only where it is exact', () => {
     expect(offered(card)).toBe(0);
   });
 
+  it('not where the card opened full size keeps duplicates', () => {
+    expect(offered({ ...KEYWORD_TABLE, overlay: { filter_duplicates: false } })).toBe(0);
+  });
+
+  it('not where the catch-all blocks a space, which the card applies', () => {
+    expect(offered(withEntry(4, { blocklist: ' ' }))).toBe(0);
+  });
+
+  it('not where a keyword color is read at render time', () => {
+    expect(offered(withEntry(0, { color: 'home-assistant' }))).toBe(0);
+    expect(offered(withEntry(1, { color: "{{ 'red' }}" }))).toBe(0);
+  });
+
+  it('not for a split whose two lists hold different words, repeated or not', () => {
+    const [work] = SPLIT.profiles as Raw[];
+    const calendars = [...(work.calendars as Raw[])];
+    calendars[0] = { ...calendars[0], allowlist: 'Teams|Zoom' };
+    calendars[1] = { ...calendars[1], blocklist: 'Teams|Teams' };
+    expect(offered({ profiles: [{ ...work, calendars }] })).toBe(0);
+  });
+
+  it("keeps the calendar's name the card reads, past a blank one", () => {
+    const [family, ...others] = KEYWORD_TABLE.profiles as Raw[];
+    const calendars = (family.calendars as Raw[]).map((each, at) =>
+      at === 0 ? { ...each, name: ' ' } : at === 4 ? { ...each, name: 'Family calendar' } : each,
+    );
+    const [after] = folded({ ...KEYWORD_TABLE, profiles: [{ ...family, calendars }, ...others] })
+      .profiles as Raw[];
+    expect((after.calendars as Raw[])[0].name).toBe('Family calendar');
+  });
+
   it('not where another calendar sits between the entries', () => {
     const [family, ...others] = KEYWORD_TABLE.profiles as Raw[];
     const calendars = [...(family.calendars as Raw[])];

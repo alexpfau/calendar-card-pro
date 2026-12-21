@@ -1212,6 +1212,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.no_words': 'No words yet',
   'rules.invalid': 'Not words the card can read, so it skips this rule',
   'rules.label_kept': "This rule's label is kept as written in YAML.",
+  'rules.kept': 'This rule is not one the card can read, so it is kept as written in YAML.',
   'rules.search_words':
     'keyword, keywords, icon by word, color by word, label by word, label by title, rules, mapping, pattern',
   'rules.match.anywhere': 'Anywhere',

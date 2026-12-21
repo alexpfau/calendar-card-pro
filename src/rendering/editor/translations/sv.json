@@ -1627,5 +1627,6 @@
   "rules.color_hint": "Valfri CSS-färg, som #e91e63 eller teal. Tom behåller kalenderns färg.",
   "rules.fold.offer": "De här {count} posterna ger händelserna i {name} en etikett eller en färg efter sina ord. Slå ihop till regler gör dem till en post med en regel var: varje händelse ritas som nu, och rubriken och filterpricken för {name} visar sedan dess eget utseende.",
   "rules.fold.button": "Slå ihop till regler",
-  "rules.fold.done": "{name} ihopslagen till regler"
+  "rules.fold.done": "{name} ihopslagen till regler",
+  "rules.kept": "Kortet kan inte läsa den här regeln, så den behålls som den står i YAML."
 }

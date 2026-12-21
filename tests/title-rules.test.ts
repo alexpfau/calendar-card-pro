@@ -390,6 +390,7 @@ describe("a rule's color among the card's colors", () => {
     expect(automatic(rules)).not.toBe(none);
     expect(automatic(rules, { private: true })).toBe(none);
     expect(automatic([{ words: ' ', color: none }])).toBe(none);
+    expect(automatic([{ words: '(swim', color: none }])).toBe(none);
   });
 });
 

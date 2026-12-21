@@ -28,6 +28,7 @@ import { isTodoListId } from '../todos/id';
 import { type WrittenLabel, readLabel } from '../todos/label-parts';
 import type { LabelType } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
+import { wordPattern } from '../utils/word-match';
 
 /** Starts the key of a profile's unit in the calendar filter and of its lane. */
 export const PROFILE_PREFIX = 'profile:';
@@ -417,6 +418,22 @@ export function profileNameOn(
 }
 
 /**
+ * Whether a rule's words compile as the card builds them, so it applies the rule at all.
+ *
+ * @param words - The rule's words
+ * @param match - Its `match`
+ * @returns False for a rule the card skips
+ */
+function compilesAs(words: string, match: unknown): boolean {
+  try {
+    wordPattern(words, match);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The colors a calendar's `rules` draw its events in: a rule with words, on a calendar that is not
  * private, whose rules do nothing (`events.ts` › `entryForTitle`).
  *
@@ -426,7 +443,10 @@ export function profileNameOn(
 function ruleColors(child: Record<string, unknown>): Array<string | undefined> {
   if (child.private === true || !Array.isArray(child.rules)) return [];
   return child.rules.map((rule) =>
-    isBlock(rule) && typeof rule.words === 'string' && rule.words.trim() !== ''
+    isBlock(rule) &&
+    typeof rule.words === 'string' &&
+    rule.words.trim() !== '' &&
+    compilesAs(rule.words, rule.match)
       ? text(rule.color)
       : undefined,
   );
