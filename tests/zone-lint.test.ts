@@ -21,8 +21,9 @@ function sources(dir: string): string[] {
 }
 
 describe('the server-zone switch', () => {
-  it('ships off until every file reads days through zone.ts', () => {
-    expect(SERVER_ZONE.enabled).toBe(false);
+  it('ships on, every file reading days through zone.ts', () => {
+    expect(SERVER_ZONE.enabled).toBe(true);
+    expect(ZONE_PENDING).toEqual([]);
   });
 
   it('is on only once no file is left reading the browser zone', () => {

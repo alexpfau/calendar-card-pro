@@ -40,6 +40,7 @@ import {
   editorEntityIds,
   editorHassKey,
   needsLiveHass,
+  serverZoneMoved,
   steadyHass,
 } from '../src/rendering/editor/hass-key';
 import { HA_ACTION_LABEL_PREFIX } from '../src/rendering/editor/hass-localize';
@@ -219,6 +220,43 @@ describe('hass-key.ts', () => {
     }
     expect(editorHassKey(undefined, base, ids)).toBe(true);
     expect(editorHassKey(base, undefined, ids)).toBe(true);
+  });
+
+  it("moves its key for Home Assistant's time zone where it draws in it, and for nothing else there", () => {
+    // The editor's zone (backlog item 900). This browser is UTC, which Home Assistant knows.
+    const ids = ['calendar.anna'];
+    const on = (time_zone: string, setting: string): Types.Hass =>
+      ({
+        ...haWith(),
+        locale: { language: 'en', time_zone: setting },
+        config: { time_zone, country: 'DE' },
+      }) as unknown as Types.Hass;
+    const server = on('Europe/Berlin', 'server');
+    const config = (hass: Types.Hass, value: Record<string, unknown>): Types.Hass =>
+      ({ ...hass, config: { ...hass.config, ...value } }) as Types.Hass;
+
+    expect(serverZoneMoved(server, config(server, { time_zone: 'Pacific/Honolulu' }))).toBe(true);
+    expect(editorHassKey(server, config(server, { time_zone: 'Pacific/Honolulu' }), ids)).toBe(
+      true,
+    );
+    expect(editorHassKey(server, config(server, {}), ids)).toBe(false);
+    expect(editorHassKey(server, config(server, { country: 'US' }), ids)).toBe(false);
+    // On the device's zone, Home Assistant's draws nothing the editor shows.
+    const local = on('Europe/Berlin', 'local');
+    expect(editorHassKey(local, config(local, { time_zone: 'Asia/Tokyo' }), ids)).toBe(false);
+    // Unless Home Assistant does not know the device's zone, and draws in its own.
+    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+    const legacy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockImplementation(function (this: Intl.DateTimeFormat) {
+        const options = resolved.call(this);
+        return options.timeZone === 'UTC' ? { ...options, timeZone: 'Asia/Calcutta' } : options;
+      });
+    try {
+      expect(editorHassKey(local, config(local, { time_zone: 'Asia/Tokyo' }), ids)).toBe(true);
+    } finally {
+      legacy.mockRestore();
+    }
   });
 
   it('moves its key for the registry, the core configuration and a list on a card with lists alone', () => {

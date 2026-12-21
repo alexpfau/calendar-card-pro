@@ -2286,7 +2286,8 @@ export interface Hass {
     first_weekday?: string;
     /**
      * The profile's time zone setting: `server` for Home Assistant's own zone, `local` for the
-     * browser's. Read by `time` visibility conditions alone (`conditionTimeZone`).
+     * browser's. It decides the zone the card draws in (`zone-loader.ts` › `cardZone`), and the
+     * zone `time` visibility conditions are read in (`conditionTimeZone`).
      */
     time_zone?: string;
   };

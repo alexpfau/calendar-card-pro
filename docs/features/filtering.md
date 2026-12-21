@@ -403,9 +403,9 @@ profiles:
 - Each event is judged once, by when it starts. A meeting from 15:00 to 17:00 is left out by
   `starts_after: '16:00'`, and an event over several days, an on-call week for one, is kept or
   left out on every day it covers.
-- The hours are read in the time zone of the device showing the card, the one it prints times
-  in, not in Home Assistant's. A tablet set to another time zone keeps the events that start
-  within those hours on its own clock.
+- The hours are read in the time zone the card prints times in: your device's, or Home
+  Assistant's where your profile asks for the server's (see
+  [Which Time Zone the Card Uses](/features/start-date-offset#which-time-zone-the-card-uses)).
 - All-day events always show, since they start at no particular time. Add
   [`event_type: timed`](#separating-all-day-from-timed-events) to leave them out too.
 - Like the calendar's other filters, the hours apply in every layout and to
