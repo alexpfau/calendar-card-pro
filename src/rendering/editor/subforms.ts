@@ -272,6 +272,8 @@ export const REFERENCED_STRINGS: ReadonlyArray<string> = [
   'notices',
   'value',
   'split',
+  // A calendar entry's rules, Label & Color by Words (`rules.ts`).
+  'rules',
   'word_list',
   'tap',
   'reorder',

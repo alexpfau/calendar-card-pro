@@ -1610,6 +1610,11 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // `Countdown` is the glossary's German term, and the event-part chip is the term alone.
   'de:chip.countdown',
 
+  // A rule's Label and Color: `Label` is the glossary's German word for a calendar's label, and
+  // `Color` is the Spanish word, both spelled as in English.
+  'de:rules.field.label',
+  'es:rules.field.color',
+
   // `Name` is the ordinary German word for it, spelled as in English.
   'de:entity.name',
   'de:toolbar.buttons.name',

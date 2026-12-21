@@ -302,7 +302,7 @@ function rows(language: string, query: string, todos = false): Record<Family['sc
     else if (target.kind === 'ha-tab') found['ha-tab'].push(target.tab);
     else if (target.kind === 'overview') found.overview.push(target.block);
     else if (target.kind === 'todo-list') found['todo-list'].push(entry.label);
-    else if (target.kind === 'split') continue;
+    else if (target.kind === 'split' || target.kind === 'rules') continue;
     else if (target.kind === 'profile') {
       // A profile's own setting, by the key its row writes; its page's row, by its name.
       if (target.focus !== undefined) found.profile.push(entry.yamlPath.split('.').pop()!);

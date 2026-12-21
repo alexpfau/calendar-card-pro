@@ -1168,6 +1168,7 @@ describe('the page registry is consistent with itself', () => {
       'full-size-lines',
       'full-size-link',
       'own-buttons',
+      'rules',
       'split',
       'todo-facts',
       'todos-full-size-link',
@@ -1184,6 +1185,10 @@ describe('the page registry is consistent with itself', () => {
     expect([lines?.key, lines?.fields]).toEqual(['heading.full_size_more', []]);
     expect(HEADINGS.find((heading) => heading.extras?.includes('full-size-link'))?.key).toBe(
       'heading.taps',
+    );
+    // A calendar entry's rules, after its own look, which a rule changes for some of its events.
+    expect(ENTRY_GROUPS.find((heading) => heading.extras?.includes('rules'))?.key).toBe(
+      'heading.name_and_look',
     );
     // And from To-dos View, while Offered On keeps the To-dos view for full size (item 608).
     expect(HEADINGS.find((heading) => heading.extras?.includes('todos-full-size-link'))?.key).toBe(

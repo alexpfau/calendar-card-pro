@@ -1356,9 +1356,10 @@ function deduplicateEvents(
  * @returns The entry's index
  */
 function entryPosition(part: Types.MergedLocation, config: Types.Config): number {
-  const byReference = part.config ? config.entities.indexOf(part.config) : -1;
+  const entry = part.config && entryOf(part.config);
+  const byReference = entry ? config.entities.indexOf(entry) : -1;
   if (byReference !== -1) return byReference;
-  const written = part.config && JSON.stringify(part.config);
+  const written = entry && JSON.stringify(entry);
   const byValue = written
     ? config.entities.findIndex(
         (entry) => typeof entry === 'object' && JSON.stringify(entry) === written,
@@ -2289,10 +2290,13 @@ export function groupEventsByDay(
           filteredEvents.push(event);
           continue;
         }
-        const currentCount = countsByEntry.get(entry) ?? 0;
+        // A rule's copy counts with the entry it was made from: one cap per entry, whatever look
+        // its events took.
+        const counted = entryOf(entry);
+        const currentCount = countsByEntry.get(counted) ?? 0;
         if (currentCount < entryMaxEvents) {
           filteredEvents.push(event);
-          countsByEntry.set(entry, currentCount + 1);
+          countsByEntry.set(counted, currentCount + 1);
         }
       }
       day.events = filteredEvents;
@@ -2648,7 +2652,9 @@ export function processEvents(
         ...event,
         // A repaired event already carries the stamp, taken before its end was rewritten.
         _source: event._source ?? sourceEvent(event),
-        _matchedConfig: typeof entityConfig === 'object' ? entityConfig : undefined,
+        // The entry as the first rule its title matches leaves it, the entry itself for none.
+        _matchedConfig:
+          typeof entityConfig === 'object' ? entryForTitle(entityConfig, event.summary) : undefined,
         _arrival: arrival.get(event),
       };
       decorated._entityLabel = getEntityLabel(entityId, config, decorated);
@@ -2667,6 +2673,117 @@ export function processEvents(
   // which also avoids materializing segments that fall outside the window.
   Logger.debug(`Processed ${processedEvents.length} events after filtering`);
   return processedEvents;
+}
+
+//-----------------------------------------------------------------------------
+// TITLE RULES
+//-----------------------------------------------------------------------------
+
+/**
+ * Each rule's expression by its `match` and `words`, compiled once for the page whatever the number
+ * of entries, events or repaints; `null` for one that does not compile, reported once.
+ */
+const ruleExpressions = new Map<string, RegExp | null>();
+
+/** Each entry's copies, one per rule that gives its events a look of their own. */
+const ruleCopies = new WeakMap<Types.EntityConfig, Map<Types.TitleRule, Types.EntityConfig>>();
+
+/**
+ * The expression a rule's `words` are tested with, built as `allowlist` is (`wordPattern`), or
+ * `null` where it does not compile: such a rule is skipped, the rules after it still run, and one
+ * console line says so.
+ *
+ * @param rule - The rule
+ * @param entityId - Its calendar, which the console line names
+ * @returns The expression, or `null`
+ */
+function ruleExpression(rule: Types.TitleRule, entityId: string): RegExp | null {
+  const key = `${rule.match ?? 'anywhere'}\n${rule.words}`;
+  const known = ruleExpressions.get(key);
+  if (known !== undefined) return known;
+  let compiled: RegExp | null;
+  try {
+    compiled = wordPattern(rule.words, rule.match);
+  } catch (error) {
+    compiled = null;
+    Logger.warn(
+      `${entityId}: the rule for "${rule.words}" is not a pattern the card can read, so it is ` +
+        'skipped.',
+      error,
+    );
+  }
+  ruleExpressions.set(key, compiled);
+  return compiled;
+}
+
+/**
+ * The entry an event of this title is drawn with: the entry itself, or, where one of its `rules`
+ * matches the title, a copy carrying that rule's label and the rule (`_matchedRule`), whose color
+ * `resolveAccentColor` reads over the entry's. The first rule that matches decides, whole; what it
+ * leaves unset stays the entry's, so a rule that sets nothing keeps the entry's look and stops the
+ * rules after it. A private entry's rules do nothing, since a look chosen by the title would say
+ * what a private event is about.
+ *
+ * The same copy for the same entry and rule on every call, so an event keeps one stamp across
+ * processing runs and repaints. Every reader of `_matchedConfig` sees the rule's look this way,
+ * the merged rows' calendars included; {@link entryOf} leads back to the entry.
+ *
+ * @param entry - The entry that admitted the event
+ * @param title - The event's title as Home Assistant sent it, which `allowlist` reads too
+ * @returns The entry to stamp the event with
+ */
+export function entryForTitle(
+  entry: Types.EntityConfig,
+  title: string | null | undefined,
+): Types.EntityConfig {
+  const rules = entry.rules;
+  if (!rules || rules.length === 0 || entry.private === true || !title) return entry;
+  const rule = rules.find((each) => ruleExpression(each, entry.entity)?.test(title));
+  if (!rule || (rule.label === undefined && rule.color === undefined)) return entry;
+  let copies = ruleCopies.get(entry);
+  if (!copies) {
+    copies = new Map();
+    ruleCopies.set(entry, copies);
+  }
+  let copy = copies.get(rule);
+  if (!copy) {
+    copy = {
+      ...entry,
+      // The rule's label is read by its shape: the entry's `label_type` would read `mdi:swim` as
+      // text on a calendar labeled by text, so it goes with the label it was written for.
+      ...(rule.label !== undefined && { label: rule.label, label_type: undefined }),
+      _matchedRule: rule,
+      _baseEntry: entry,
+    };
+    copies.set(rule, copy);
+  }
+  return copy;
+}
+
+/**
+ * The entry a rule's copy was made from, or the entry itself: what counts an entry's events and
+ * places its merged locations.
+ *
+ * @param entry - An event's matched entry
+ * @returns The entry as configured
+ */
+export function entryOf(entry: Types.EntityConfig): Types.EntityConfig {
+  return entry._baseEntry ?? entry;
+}
+
+/**
+ * Every part an entry's labels can draw: its own label's and each rule's. For the scans that
+ * watch the people a label names, since a rule can name one the entry does not.
+ *
+ * @param entry - An entry under `entities`
+ * @returns The parts' values
+ */
+export function labelsOf(entry: string | Types.EntityConfig): string[] {
+  if (typeof entry === 'string') return [];
+  return [
+    ...Helpers.labelParts(entry.label),
+    ...(entry.rules ?? []).flatMap((rule) => Helpers.labelParts(rule.label)),
+  ];
 }
 
 function processMultiDayEvents(
@@ -3170,6 +3287,18 @@ function resolveAccentColor(
   const fromHomeAssistant = registryColors?.get(
     (typeof entityConfig === 'object' ? entityConfig._lookFrom : undefined) ?? entityId,
   );
+
+  // A rule's color, over the calendar's: read as the calendar's own is, and where it draws nothing
+  // yet (a template still waiting, Home Assistant holding no color) the calendar's applies.
+  const byRule = TemplateValues.colorOf(
+    typeof entityConfig === 'object' ? entityConfig._matchedRule?.color : undefined,
+    hass,
+  );
+  if (EntityColors.isEntityColorSentinel(byRule)) {
+    if (fromHomeAssistant) return fromHomeAssistant;
+  } else if (byRule) {
+    return byRule;
+  }
 
   const perCalendar = TemplateValues.colorOf(
     typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color,

@@ -12,7 +12,7 @@ have not added a card yet, start with [Usage](/guide/usage).
 
 ## 🗺️ The Overview
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, the four calendars with their colors, three with faces, and the Add Calendar and Add To-do List buttons, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, Profiles with Anna, Ben, Leo and Family, three with faces and Family with its initial, each naming its calendar, an Add button and All Calendars & Lists, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
 
 The overview is the first thing the editor shows. It holds the card's profiles, with their
 calendars and lists, the settings the whole card shares, and its layouts, each leading to pages of their own. Top to bottom:
@@ -169,7 +169,7 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 ## 🪄 Quick Setup
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and five Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar and each person's initial on their events" width="600"><br>
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only
@@ -859,14 +859,15 @@ entry at another calendar, keeping its settings. Then **From Anna** names the pr
 **Takes Anna’s avatar, color, chip, lane and who sees it.**, with **Edit Anna**, which opens her
 page. **Back** goes to her page, on the row that opened this one.
 
-| Heading                  | What it holds                                                                                                                                                                                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Name & Look**          | The calendar's **Name** on the card first, then **Own Color**, **Show Avatar**, [its label](#per-calendar-labels) with Label Icon Color and Image Size, **Event Title Color**, **Text Scale** and [Private](/features/core-settings#keeping-a-calendar-private) |
-| **Which Events**         | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show                                          |
-| **Text Replacement**     | Find and Replace With, rewriting the event's title, location or description                                                                                                                                                                                     |
-| **Ages & Anniversaries** | Year Pattern and Read Year From, where an event's year is read for [ages and anniversary counts](/features/event-content#birthday-ages-anniversary-counts)                                                                                                      |
-| **Multi-Day Events**     | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                                                                  |
-| **Visible Event Parts**  | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                                                             |
+| Heading                    | What it holds                                                                                                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**            | The calendar's **Name** on the card first, then **Own Color**, **Show Avatar**, [its label](#per-calendar-labels) with Label Icon Color and Image Size, **Event Title Color**, **Text Scale** and [Private](/features/core-settings#keeping-a-calendar-private) |
+| **Label & Color by Words** | [Rules](#label-color-by-words) that give events a label and a color by the words in their titles                                                                                                                                                                |
+| **Which Events**           | [Split This Calendar](#split-this-calendar), Days of the Week, Event Type, Starts At or After, Starts Before, All-Day Events Expire At, Hide Events Containing, Only Show Events Containing and Compact Events to Show                                          |
+| **Text Replacement**       | Find and Replace With, rewriting the event's title, location or description                                                                                                                                                                                     |
+| **Ages & Anniversaries**   | Year Pattern and Read Year From, where an event's year is read for [ages and anniversary counts](/features/event-content#birthday-ages-anniversary-counts)                                                                                                      |
+| **Multi-Day Events**       | Whether this calendar's long events split across days, and how Grid draws them                                                                                                                                                                                  |
+| **Visible Event Parts**    | Whether this calendar's events show their time, location, description, countdowns, time left and weather on the card, its Location Icon, and what its countdowns do                                                                                             |
 
 Who sees the calendar at all, its chip in the calendar filter and its lane are its profile's, on
 [the profile's page](#a-profiles-page), so its own page offers none of them. To show a calendar only
@@ -908,6 +909,30 @@ filtering events.
 :::
 
 **→ [Entity configuration options](/features/core-settings#available-options-for-entity-configuration-objects)** — everything an entry page can set.
+
+### Label & Color by Words
+
+Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
+each row shows the rule's label as the card draws it, its words, and how they match and its color
+where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
+**Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
+one, open and ready for its words. The first rule whose words an event's title holds gives the event
+its look, so the order of the rows is the order the rules are tried in. Each change is one step
+**Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
+
+**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
+Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
+kept as written in YAML. **Color** takes any CSS color, and left empty keeps the calendar's color.
+A rule whose words the card cannot read says so on its row. On a private calendar the list says
+its rules do nothing, since a private event keeps the calendar's look.
+
+**Fold Into Rules.** A calendar listed once per keyword, each entry with **Only Show Events
+Containing** and its own label or color, and a last entry for everything else, is the way cards
+gave events a look by their words before rules existed. Where such a calendar's events would draw
+exactly the same as rules, its group on the profile's page offers **Fold Into Rules**, which turns
+the entries into one entry with a rule each, in their order, as one step **Undo** takes back. The
+heading of its lane and its dot in the calendar filter then show the calendar's own label and
+color, rather than the first keyword's. Nothing is folded until you press it.
 
 ### Calendar Actions
 
