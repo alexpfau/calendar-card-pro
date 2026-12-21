@@ -3881,6 +3881,14 @@ function checkAbsoluteSiteLinks(docs) {
             error(`${where} links to ${SITE}${target}, but no page publishes at ${path}.`);
             continue;
           }
+          // A section renamed on its own page forwards as one that moved page does.
+          if (
+            anchor &&
+            !anchors.get(path).has(anchor) &&
+            moved[`${path}#${anchor}`] !== undefined
+          ) {
+            continue;
+          }
           if (anchor && !anchors.get(path).has(anchor)) {
             error(
               `${where} links to ${SITE}${target}, but #${anchor} is not a heading on ` +
