@@ -176,6 +176,9 @@ Teams meetings need no allowlist to get their icon; that happens on its own. Thi
 is for when you want the two halves styled differently, or want a specific icon on the
 half that is _not_ a Teams call.
 
+A word in the title needs no second block: a [rule](#labels-colors-by-words) gives it its own
+label and color.
+
 ### Hiding a Location That Is Really a Meeting URL
 
 Online meetings tend to put a long join URL where a room name should be, and one of those
@@ -621,89 +624,112 @@ avatars stack on a shared row.
   banners, on month view's lines and bars in its weeks and in a day's list in month view.
 - The [event details](/features/actions#event-details) a tap opens on a merged row name every
   calendar it came from, each with its own color dot.
-- Labels and color both need two or more **distinct** calendars. A calendar listed twice to
-  [map icons by keyword](#mapping-icons-onto-events-by-keyword) keeps the single icon of the
-  first block that matches and its own calendar's color.
+- Labels and color both need two or more **distinct** calendars. A calendar whose
+  [rules](#labels-colors-by-words) style an event shows the label of its first matching rule, and a
+  calendar listed twice shows its first matching entry's.
 
 :::
 
 ### Advanced Filtering Techniques
 
-Listing one calendar once per category, each block with its own filter, label and accent
-color, styles different kinds of event from the same calendar differently. A last block
-blocks every pattern above it and catches the rest:
+Listing one calendar once per category, each block with its own filter, gives each kind of event
+every per-calendar option of its own: a countdown on birthdays only, a text replacement, a lane, a
+cap on how many show. Where the kinds differ only in their label and color,
+[rules](#labels-colors-by-words) do it in one entry. A last block blocks every pattern above it and
+catches the rest:
 
 ```yaml
 profiles:
   - calendars:
       - entity: calendar.family
-        allowlist: 'shopping|grocery' # Only show shopping-related events
-        label: '🛒' # Add shopping cart label to these events
-        color: '#1e88e5' # Blue accent for shopping events
+        allowlist: birthday # Only birthdays
+        label: '🎂'
+        show_countdown: true # Count down to birthdays alone
+        replace_pattern: "'s birthday" # "Ben's birthday" reads "Ben"
       - entity: calendar.family
-        allowlist: 'birthday|anniversary' # Only show celebration events
-        label: '🎉' # Add celebration label to these events
-        color: '#e91e63' # Pink accent for celebration events
-      - entity: calendar.family
-        blocklist: 'shopping|grocery|birthday|anniversary' # Show all other events
-        color: '#607d8b' # Neutral accent for all other events
-        # No label for remaining events
+        blocklist: birthday # Everything else, without a countdown
 ```
 
 In the visual editor, build this with **Duplicate** in the calendar's ⋮ menu, once for each
-extra block, and then give each entry its own filter, label and color on its page. See
+extra block, and then give each entry its own filter and options on its page. See
 [Calendar Actions](/features/editor#calendar-actions).
 
-Any event whose title matches two of these blocks is drawn once per block. If your patterns
-can overlap, add `filter_duplicates: true` — see
-[Mapping Icons Onto Events by Keyword](#mapping-icons-onto-events-by-keyword) below for what
-it does and which copy survives.
+Any event whose title matches two of these blocks is drawn once per block. If your patterns can
+overlap, add [`filter_duplicates: true`](#filtering-duplicate-events), which keeps the copy of the
+block listed **first**. The option is card-level, so it also merges events your other calendars
+share.
 
-### Mapping Icons Onto Events by Keyword
+### Labels & Colors by Words
 
-The same shape gives every event an icon chosen by what its title says, without adding
-emoji to the events themselves. A `label` holding an `mdi:` value renders as an icon, with
-no `label_type` to set:
+`rules` give a calendar's events a label and a color by the words in their titles, without
+editing the events: a swimmer before every swim practice, a bin and green on collection day. Each
+rule names its `words`, and the first rule whose words are in a title gives that event its
+`label`, its `color`, or both. Events no rule matches keep the calendar's own look.
 
 ```yaml
-filter_duplicates: true
 profiles:
-  - calendars:
+  - name: Family
+    calendars:
       - entity: calendar.family
-        allowlist: swim
-        label: mdi:swim
-      - entity: calendar.family
-        allowlist: meeting
-        label: mdi:briefcase
-      - entity: calendar.family
-        allowlist: birthday
-        label: mdi:cake
-      - entity: calendar.family
-        blocklist: 'swim|meeting|birthday'
+        label: 👪
+        rules:
+          - words: swim
+            label: mdi:swim
+          - words: meeting
+            label: mdi:briefcase
+          - words: birthday
+            label: 🎂
+            color: '#e91e63'
+          - words: garbage|recycling
+            label: mdi:trash-can
+            color: '#43a047'
 ```
 
-The last block is the catch-all: it blocks every keyword the blocks above it match, so
-anything unmapped still appears, with no icon. Give it a `label` of its own —
-`mdi:calendar-blank`, say — if you would rather unmapped events carried a fallback icon
-than none.
+| Option  | Type           | Default        | Description                                                                                                                                                          |
+| ------- | -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `words` | string         | -              | Required. What the title has to contain, read as `allowlist` reads it: any capitalization, `\|` between alternatives, and a regular expression where you need one    |
+| `match` | string         | `anywhere`     | `anywhere`, `whole_words`, or `start` for words at the start of the title, as [`filter_match`](#matching-whole-words) reads them                                     |
+| `label` | string or list | the calendar's | The label the event takes in place of the calendar's: anything a calendar's [`label`](/features/core-settings#choosing-how-a-label-is-read) takes, read by its shape |
+| `color` | string         | the calendar's | The event's accent: its bar, its tint and its all-day badge. Any CSS color, a template, or `home-assistant`                                                          |
 
-::: warning `filter_duplicates: true` Is Doing Real Work Here
-**A title can match more than
-one block** — "Swim meeting" matches both `swim` and `meeting` — and each matching block
-contributes its own copy, so that event is drawn **twice**, once per icon. Turning
-`filter_duplicates` on collapses the copies and keeps the one from the block listed
-**first**, which turns the block order into the priority order of a mapping table. With the
-blocks above, "Swim meeting" takes `mdi:swim`; list `meeting` before `swim` and the same
-event takes `mdi:briefcase`.
+- **The first match wins.** Rules are tried in order, and the first whose words the title holds
+  decides the event's look, whole. "Swim meeting" above takes the swimmer; list `meeting` first
+  and it takes the briefcase. Put the most specific words first.
+- **What a rule leaves unset stays the calendar's.** A rule with only a `color` keeps the
+  calendar's label, and one with only a `label` keeps its color. A rule with neither keeps the
+  calendar's look and stops the rules after it, an exception you can put before a broader rule:
+  `words: swim meeting` before `words: swim`.
+- **A rule's label replaces the calendar's** for that event, and its color is drawn over the
+  calendar's own color and its profile's. The profile's chip, lane and avatar keep the profile's
+  color.
+- **Whole words and starts.** `match: whole_words` keeps `swim` from matching "Swimming", and
+  `match: start` with `words: 'B:'` finds the events whose titles begin with `B:`.
+- **Rules only style.** They never show or hide an event, so `allowlist` and `blocklist` still
+  decide which events appear, and rules style what is left.
 
-The option is card-level, not per calendar, so switching it on for this also deduplicates
-across your other calendars — see [Filtering Duplicate Events](#filtering-duplicate-events)
-for what that means, and reorder `profiles` if a shared event starts appearing under
-styling you did not expect.
+In the visual editor, a calendar's page lists its rules under **Label & Color by Words**, each with
+its words, label and color, and **Add Rule** after the last. A card built the older way, one entry
+per keyword with an `allowlist` and its own label, shows **Fold Into Rules** on the calendar in
+the editor's overview, which turns those entries into one with rules.
+See [the editor](/features/editor#label-color-by-words).
+
+::: details Edge Cases
+
+- A rule reads the title as Home Assistant sends it, before
+  [`replace_pattern`](#text-replacement) changes it, as `allowlist` does.
+- A private calendar's rules do nothing: its events keep the calendar's own label and color, since
+  a look chosen by the title would say what a private event is about.
+- On a row merged by [`filter_duplicates`](#filtering-duplicate-events), each calendar's label
+  is its first matching rule's, and `duplicate_accent_color`, where set, still colors the row.
+- A rule's `color` written as a template that has no value yet, or as `home-assistant` where Home
+  Assistant holds no color, leaves the calendar's color in place.
+- A rule whose `words` are not a pattern the card can read is skipped, with one line in the
+  browser console, and the rules after it still apply.
+- Rules match the title only. To style events by their location or description, list the
+  calendar twice with [`filter_field`](#matching-the-location-or-description-instead), as
+  [Giving Teams Meetings Their Own Icon](#giving-teams-meetings-their-own-icon) does.
+
 :::
-
-Put the most specific keywords first, since the first match wins. Each rule can also carry
-a `color` for its accent and an `event_color` for its title, so a mapping can be more than an icon.
 
 ## ✏️ Text Replacement
 

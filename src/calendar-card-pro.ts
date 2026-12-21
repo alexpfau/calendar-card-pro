@@ -9162,7 +9162,8 @@ class CalendarCardPro extends LitElement {
     }
     return this.config.entities.some((entry) => {
       const entity = typeof entry === 'string' ? entry : entry.entity;
-      const labels = typeof entry === 'string' ? [] : Helpers.labelParts(entry.label);
+      // Its rules' labels too, which can name a person the entry does not.
+      const labels = EventUtils.labelsOf(entry);
       return (
         previous.states[entity] !== this.hass?.states[entity] ||
         labels.some(
@@ -9295,12 +9296,16 @@ class CalendarCardPro extends LitElement {
       const person = avatarPerson(profile);
       if (person !== undefined) named.push(person);
     }
-    // A calendar's or a list's label written as a person draws that person's picture.
-    for (const entry of [...(this.config?.entities ?? []), ...(this.config?.todo_lists ?? [])]) {
-      if (typeof entry === 'string') continue;
-      for (const part of Helpers.labelParts(entry.label)) {
-        if (PersonPictures.isPersonEntityId(part)) named.push(part);
-      }
+    // A calendar's or a list's label written as a person draws that person's picture, and so
+    // does a calendar rule's.
+    const labels = [
+      ...(this.config?.entities ?? []).flatMap((entry) => EventUtils.labelsOf(entry)),
+      ...(this.config?.todo_lists ?? []).flatMap((entry) =>
+        typeof entry === 'string' ? [] : Helpers.labelParts(entry.label),
+      ),
+    ];
+    for (const part of labels) {
+      if (PersonPictures.isPersonEntityId(part)) named.push(part);
     }
     // A card whose profiles name nobody reads nothing of Home Assistant here.
     if (named.length === 0) return;
@@ -11528,11 +11533,14 @@ class CalendarCardPro extends LitElement {
     }
     if (!dayStarts.length) return byDay;
     // The entry it matched where one admits it, a private one included, which the first may not be.
+    const calendarEntry = config.entities.find(
+      (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
+    );
     const entry =
       matched?._matchedConfig ??
-      config.entities.find(
-        (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
-      );
+      (typeof calendarEntry === 'object'
+        ? EventUtils.entryForTitle(calendarEntry, (source._source ?? source).summary)
+        : calendarEntry);
     const asItStands: Types.CalendarEventData = {
       ...source,
       ...(typeof entry === 'object' && { _matchedConfig: entry }),

@@ -14,6 +14,7 @@ import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
 import { normalizeVisibility } from '../utils/visibility';
+import { filterMatchOf } from '../utils/word-match';
 
 //-----------------------------------------------------------------------------
 // CORE CONFIGURATION
@@ -1694,6 +1695,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * A calendar's `rules` as the card reads them: each an object whose `words` hold something other
+ * than whitespace, with a `match` the card knows (`anywhere` stored as nothing), a label written as
+ * a value or a list, and a color as a string. Anything else in a rule is left out, and a rule
+ * without words is dropped, since it could match every title. No rules is `undefined`, so an entry
+ * that writes none reads as it did before rules existed.
+ *
+ * @param value - `rules` as written
+ * @returns The rules, or `undefined`
+ */
+export function normalizeRules(value: unknown): ReadonlyArray<Types.TitleRule> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const rules: Types.TitleRule[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item)) continue;
+    const { words, match, label, color } = item;
+    if (typeof words !== 'string' || words.trim() === '') continue;
+    const mode = filterMatchOf(match);
+    rules.push({
+      words,
+      ...(mode !== 'anywhere' && { match: mode }),
+      ...(((typeof label === 'string' && label.trim() !== '') ||
+        (Array.isArray(label) && label.length > 0)) && {
+        label: label as Types.TitleRule['label'],
+      }),
+      ...(typeof color === 'string' && color.trim() !== '' && { color: color.trim() }),
+    });
+  }
+  return rules.length > 0 ? rules : undefined;
+}
+
+/**
  * Normalizes entity configuration to ensure consistent format.
  *
  * The entries come from YAML, so their types are what the card expects rather than what it is
@@ -1804,6 +1836,10 @@ export function normalizeEntities(
           visibility: normalizeVisibility(item.visibility),
           // Only `true` makes an entry private; anything else shows its events as usual.
           private: item.private === true ? true : undefined,
+          rules: normalizeRules(item.rules),
+          // Stamps `events.ts` › `entryForTitle` puts on its copies; never read from YAML.
+          _matchedRule: undefined,
+          _baseEntry: undefined,
         } satisfies Types.EveryMember<Types.EntityConfig>;
       }
       return null;
