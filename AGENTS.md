@@ -96,7 +96,10 @@ Lit runtime and defines no element. The build fails if anything outside `src/tod
 the card's own code comes through the kit too, as the very function: its `Intl` calls take their
 locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
 `tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
-card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style.
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style, and reads
+every day and wall clock through the card's time-zone layer, which the kit hands
+`src/todos/zone.ts` (see _Time zones_); `tests/zone-todos.test.ts` fails on a binding that is not
+the card's.
 A card without lists never asks for it, and `tests/todo-zero-impact.test.ts` holds every such
 card's DOM and activity byte for byte.
 

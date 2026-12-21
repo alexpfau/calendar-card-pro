@@ -15,6 +15,7 @@ import * as Constants from '../config/constants';
 import type { Translations } from '../config/types';
 import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { formatTime } from '../utils/format';
+import * as Zone from '../utils/zone';
 
 /** Where a pointer is in a grid's time area: a day, and how far into it, unrounded. */
 export interface MovePoint {
@@ -84,7 +85,7 @@ export function movedTimes(
   const step = Constants.UI.ADD_SLOT_MINUTES;
   const start = times.start;
   const length = times.end.getTime() - start.getTime();
-  const startMin = start.getHours() * 60 + start.getMinutes();
+  const startMin = Zone.hours(start) * 60 + Zone.minutes(start);
   const lengthMin = Math.ceil(length / 60_000);
   const lowest = Math.ceil(-startMin / step);
   // It starts on the day, and it ends there too, at the next midnight at the latest: a move
@@ -103,11 +104,11 @@ export function movedTimes(
   if (length > nextDay - day.getTime()) return undefined;
   const place = (count: number) => {
     const wall = atMinute(day.getTime(), startMin + count * step);
-    wall.setSeconds(start.getSeconds(), start.getMilliseconds());
+    Zone.setSeconds(wall, Zone.seconds(start), Zone.milliseconds(start));
     // A wall-clock time the clocks pass twice, as they go back, is read as its first passing.
     // Where the event was in the second, at the offset it keeps there, it stays in the second,
     // so a move down never lands earlier than where it began.
-    const shift = (start.getTimezoneOffset() - wall.getTimezoneOffset()) * 60_000;
+    const shift = (Zone.offset(start) - Zone.offset(wall)) * 60_000;
     const again = new Date(wall.getTime() + shift);
     return shift !== 0 && sameWallClock(again, wall) ? again : wall;
   };
@@ -132,9 +133,9 @@ export function movedTimes(
 function sameWallClock(a: Date, b: Date): boolean {
   return (
     getLocalDateKey(a) === getLocalDateKey(b) &&
-    a.getHours() === b.getHours() &&
-    a.getMinutes() === b.getMinutes() &&
-    a.getSeconds() === b.getSeconds()
+    Zone.hours(a) === Zone.hours(b) &&
+    Zone.minutes(a) === Zone.minutes(b) &&
+    Zone.seconds(a) === Zone.seconds(b)
   );
 }
 
@@ -178,7 +179,7 @@ export function movedMessage(
 ): string {
   const time = formatTime(to.start, use24h, twoDigitHours, language);
   const otherDay = getLocalDateKey(to.start) !== getLocalDateKey(from.start);
-  const when = otherDay ? `${translations.daysOfWeek[to.start.getDay()]} ${time}` : time;
+  const when = otherDay ? `${translations.daysOfWeek[Zone.day(to.start)]} ${time}` : time;
   return translations.movedTo.replace('{time}', when);
 }
 

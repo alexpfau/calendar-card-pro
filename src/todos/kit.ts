@@ -20,6 +20,7 @@ import type { CompactBudget } from './project';
 import type { SidebarResize } from './resize';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
+import type { ZoneLayer } from './zone';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
 import type {
   Config,
@@ -40,7 +41,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 72;
+export const KIT_VERSION = 73;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -112,6 +113,11 @@ export interface TodoKit {
    * `intlLocales`), so `todos.js` falls back as the card does.
    */
   intlLocales(language: string): string[];
+  /**
+   * The card's time-zone layer (`utils/zone.ts`), so a to-do's day and time are read in the zone
+   * the card draws in (`todos/zone.ts`).
+   */
+  zone: ZoneLayer;
   /**
    * A clock reading as the card writes an event's (`utils/format.ts` › `formatTime`), so a to-do's
    * time follows `time_24h` and `time_two_digit_hours` on every surface, as an event's does.

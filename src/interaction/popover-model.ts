@@ -17,6 +17,7 @@ import type { AvatarData } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -298,7 +299,7 @@ export function draftFromParams(params: PopoverParams, now: Date = new Date()): 
   if (params.mode === 'new') {
     const start =
       params.times?.start ??
-      new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours());
+      Zone.at(Zone.year(now), Zone.month(now), Zone.date(now), Zone.hours(now));
     const times = params.times ?? {
       allDay: false,
       start,
@@ -373,8 +374,8 @@ export function rebaseRepeat(repeat: RepeatState, from: Date, to: Date): RepeatS
   if (repeat.kind !== 'rule') return repeat;
   const rule = repeat.rule;
   if (rule.freq === 'weekly') {
-    const before = WEEKDAY_OF[from.getDay()];
-    const after = WEEKDAY_OF[to.getDay()];
+    const before = WEEKDAY_OF[Zone.day(from)];
+    const after = WEEKDAY_OF[Zone.day(to)];
     return rule.weekdays.length === 1 && rule.weekdays[0] === before && before !== after
       ? { kind: 'rule', rule: { ...rule, weekdays: [after] } }
       : repeat;
@@ -550,16 +551,14 @@ export function eventWrite(
  * @returns The line
  */
 export function spanText(times: Times.EventTimes, language: string, hour24: boolean): string {
-  const day = new Intl.DateTimeFormat(intlLocales(language), {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const time = new Intl.DateTimeFormat(intlLocales(language), {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: !hour24,
-  });
+  const day = new Intl.DateTimeFormat(
+    intlLocales(language),
+    Zone.intl({ month: 'short', day: 'numeric', year: 'numeric' }),
+  );
+  const time = new Intl.DateTimeFormat(
+    intlLocales(language),
+    Zone.intl({ hour: 'numeric', minute: '2-digit', hour12: !hour24 }),
+  );
   const sameDay = getLocalDateKey(times.start) === getLocalDateKey(times.end);
 
   if (times.allDay) {

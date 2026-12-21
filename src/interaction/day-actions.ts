@@ -17,6 +17,7 @@ import { eventActionKind } from './event-action-kind';
 import { ADD_EVENT_ACTION, OVERLAY_ACTION } from '../config/constants';
 import * as Types from '../config/types';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -78,11 +79,11 @@ export function dayActionKind(action: Types.ActionConfig | null | undefined): Da
  */
 function localIso(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  const offset = -date.getTimezoneOffset();
+  const offset = -Zone.offset(date);
   const sign = offset < 0 ? '-' : '+';
   const abs = Math.abs(offset);
   return (
-    `${getLocalDateKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${getLocalDateKey(date)}T${pad(Zone.hours(date))}:${pad(Zone.minutes(date))}:${pad(Zone.seconds(date))}` +
     `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
   );
 }

@@ -49,6 +49,7 @@ import { formatNameList } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { connectionLost } from '../utils/websocket-errors';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -1287,7 +1288,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._setTimes(
       !allDay && draft.times.allDay && before
         ? Times.restoreTimes(draft.times, before)
-        : Times.setAllDay(draft.times, allDay, new Date().getHours()),
+        : Times.setAllDay(draft.times, allDay, Zone.hours(new Date())),
     );
   }
 
