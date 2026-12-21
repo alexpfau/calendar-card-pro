@@ -227,17 +227,35 @@ describe.each(ZONES)('in %s, against the browser in that zone', (zone) => {
       '2026-01-01T10:00Z',
       '2026-01-01T10:00:00+05:45',
       '2026-01-01T10:00:00-0300',
-      'Jan 5 2026 10:00',
-      'Jan 5 2026 10:00 GMT+0100',
+      '2026-01-01 10:00:00+01:00',
       'not a date',
     ];
     const run = () => texts.map((text) => Zone.parse(text).getTime());
     expect(zoned(zone, run)).toEqual(natively(zone, run));
   });
 
-  it('agrees on the same calendar day as the browser does', () => {
+  it('agrees on the same calendar day as the browser does, invalid dates included', () => {
     const moments = momentsOf(2026).filter((_, i) => i % 5 === 0);
-    const run = () => moments.map((t) => Zone.sameDay(new Date(t), new Date(t + 6 * HOUR)));
+    const run = () => [
+      ...moments.map((t) => Zone.sameDay(new Date(t), new Date(t + 6 * HOUR))),
+      Zone.sameDay(new Date(NaN), new Date(NaN)),
+      Zone.sameDay(new Date(NaN), new Date(moments[0])),
+    ];
+    expect(zoned(zone, run)).toEqual(natively(zone, run));
+  });
+
+  it('sets a year as written, a fraction and an overflow into another century included', () => {
+    const run = () =>
+      [
+        (d: Date) => Zone.setFullYear(d, -0.5),
+        (d: Date) => Zone.setFullYear(d, 50, -2400),
+        (d: Date) => Zone.setFullYear(d, 1905, 0, 1),
+        (d: Date) => Zone.setMonth(d, -12 * 120),
+      ].map((set) => {
+        const d = new Date(Date.UTC(2026, 5, 15, 12, 34, 56, 789));
+        set(d);
+        return d.getTime();
+      });
     expect(zoned(zone, run)).toEqual(natively(zone, run));
   });
 });
@@ -250,7 +268,7 @@ describe("visibility.ts's own engine", () => {
       for (let day = 1; day <= 31; day++) {
         for (let minute = 0; minute < 24 * 60; minute += 15) {
           const ms = minute * MINUTE;
-          const own = engine.instant(2026, month, day, 0, 0, 0, ms);
+          const own = engine.instant(Date.UTC(2026, month, day, 0, 0, 0, ms));
           if (own !== zonedInstant(zone, 2026, month, day, ms)) {
             differ.push(`${month + 1}/${day} ${minute}`);
           }
@@ -277,6 +295,16 @@ describe('local mean time, against the browser in that zone', () => {
       ...moments.map((d) => Zone.at(Zone.year(d), Zone.month(d), Zone.date(d), 12, 0).getTime()),
     ];
     expect(zoned(zone, run)).toEqual(natively(zone, run));
+  });
+});
+
+describe('a string in a form other than ISO 8601', () => {
+  it('is read as the browser reads it, which is the one place the browser zone remains', () => {
+    const texts = ['Jan 5 2026 10:00', 'March 8, 2026 02:30', '2026-01-05 10:00 EST', '2026-1-05'];
+    const browser = texts.map((text) => new Date(text).getTime());
+    expect(zoned('Europe/Berlin', () => texts.map((text) => Zone.parse(text).getTime()))).toEqual(
+      browser,
+    );
   });
 });
 

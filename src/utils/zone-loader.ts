@@ -136,8 +136,8 @@ export function resolveTimeZone(option: string, serverTimeZone: string): string 
   return option === 'local' && browser ? browser : serverTimeZone;
 }
 
-/** The last answer of {@link cardZone}, by what it was asked. */
-let last: { option: string; server: string; browser: string; zone: string | undefined } | undefined;
+/** The last answer of {@link cardZone}, by everything it read. */
+let last: { key: string; zone: string | undefined } | undefined;
 
 /** Zones already reported as unknown to `Intl`, so each is reported once. */
 const refused = new Set<string>();
@@ -151,13 +151,16 @@ const refused = new Set<string>();
  * resolved zone: Home Assistant would fail to draw it too, and the browser's zone is the card's
  * draw of last resort.
  *
+ * Null where it cannot tell yet, with no `hass` or no zone of Home Assistant's in it: a card that
+ * has not been handed Home Assistant must not move the zone every card on the page shares.
+ *
  * @param hass - Home Assistant
- * @returns A zone name, or undefined for the browser's own
+ * @returns A zone name, undefined for the browser's own, or null for no answer yet
  */
-export function cardZone(hass: Types.Hass | null | undefined): string | undefined {
+export function cardZone(hass: Types.Hass | null | undefined): string | undefined | null {
   if (!SERVER_ZONE.enabled) return undefined;
   const server = hass?.config?.time_zone;
-  if (!server) return undefined;
+  if (!server) return null;
   const option = hass?.locale?.time_zone ?? 'local';
   let browser: string;
   try {
@@ -165,9 +168,9 @@ export function cardZone(hass: Types.Hass | null | undefined): string | undefine
   } catch {
     browser = '';
   }
-  if (last && last.option === option && last.server === server && last.browser === browser) {
-    return last.zone;
-  }
+  const native = (globalThis as { __haNativeTimeZone?: string }).__haNativeTimeZone ?? '';
+  const key = [option, server, browser, native].join('\n');
+  if (last?.key === key) return last.zone;
   const resolved = resolveTimeZone(option, server);
   const zone = canonical(resolved);
   let answer: string | undefined;
@@ -183,7 +186,7 @@ export function cardZone(hass: Types.Hass | null | undefined): string | undefine
   } else {
     answer = zone === canonical(browser) ? undefined : resolved;
   }
-  last = { option, server, browser, zone: answer };
+  last = { key, zone: answer };
   return answer;
 }
 
@@ -221,6 +224,7 @@ export function setZoneImporter(next: Importer | undefined): void {
   engines.clear();
   wanted = undefined;
   pending = Promise.resolve();
+  loading = false;
   last = undefined;
   refused.clear();
   generation += 1;
@@ -248,6 +252,9 @@ function loadModule(cardUrl: string): Promise<ZoneModule> {
       if (loaded.VERSION !== Constants.VERSION.CURRENT) {
         throw new Error(`zone.js ${loaded.VERSION} refused`);
       }
+      if (typeof loaded.createZoneEngine !== 'function') {
+        throw new Error('zone.js has no engine');
+      }
       return loaded;
     });
     module.catch(() => {
@@ -265,11 +272,15 @@ let wanted: string | undefined;
 let generation = 0;
 /** Settles once the last ask has been dealt with. */
 let pending: Promise<void> = Promise.resolve();
+/** Whether `zone.js` is loading for the last ask. */
+let loading = false;
 
 /**
  * Asks for the card to draw in a zone: the browser's own at once, another once `zone.js` has
  * loaded. Only the last ask counts, so `local → server (loading) → local` ends on local. A load
- * that fails leaves the card in the browser's zone, with one console line naming the file.
+ * that fails leaves the card in the browser's zone, with one console line naming the file, and is
+ * tried again when another zone is asked for, or the page is loaded again: asking for the same
+ * one on every `hass` must not fetch the file on every `hass`.
  *
  * @param zone - From {@link cardZone}
  * @param cardUrl - The card module's own URL
@@ -282,6 +293,7 @@ export function wantZone(
   if (zone === wanted) return pending;
   wanted = zone;
   const ask = ++generation;
+  loading = false;
   if (zone === undefined) {
     Zone.use(undefined);
     pending = Promise.resolve();
@@ -293,15 +305,16 @@ export function wantZone(
     pending = Promise.resolve();
     return pending;
   }
-  pending = loadModule(cardUrl).then(
-    (module) => {
+  loading = true;
+  pending = loadModule(cardUrl)
+    .then((module) => {
       if (ask !== generation) return;
       const engine = module.createZoneEngine(zone);
       if (!engine) throw new Error(`zone.js does not know '${zone}'`);
       engines.set(zone, engine);
       Zone.use(engine);
-    },
-    (error: unknown) => {
+    })
+    .catch((error: unknown) => {
       if (ask !== generation) return;
       Zone.use(undefined);
       const detail = error instanceof Error ? error.message : String(error);
@@ -309,16 +322,27 @@ export function wantZone(
         `The card could not load its time zone file (${detail}), so it shows the device's ` +
           `time zone. Reinstalling the card in HACS restores ${zoneModuleUrl(cardUrl).split('?')[0]}`,
       );
-    },
-  );
+    })
+    .finally(() => {
+      if (ask === generation) loading = false;
+    });
   return pending;
 }
 
 /**
- * Whether the card can draw in the zone last asked for now.
+ * Whether the zone last asked for is dealt with: in use, or refused and the browser's used instead.
  *
  * @returns False only while `zone.js` is still loading for it
  */
 export function zoneReady(): boolean {
-  return wanted === undefined || engines.has(wanted) || Zone.key() !== '' || !SERVER_ZONE.enabled;
+  return !loading;
+}
+
+/**
+ * The zone last asked for, which a first draw's wait compares with the one it waits for.
+ *
+ * @returns A zone name, or undefined for the browser's own
+ */
+export function zoneWanted(): string | undefined {
+  return wanted;
 }

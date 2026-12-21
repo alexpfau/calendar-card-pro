@@ -59,25 +59,16 @@ const LOCAL_MEMBERS = new Set([
   'toLocaleTimeString',
 ]);
 
-/** Whether a type is, or in a union includes, the named lib type. */
-function isNamed(type, name) {
-  if (type.isUnion?.()) return type.types.some((each) => isNamed(each, name));
-  return (type.getSymbol?.() ?? type.aliasSymbol)?.getName() === name;
+/** Whether a declaration is TypeScript's own, in its `lib` files. */
+function inLib(declaration) {
+  const file = declaration.getSourceFile();
+  return file.hasNoDefaultLib || /[\\/]typescript[\\/]lib[\\/]/.test(file.fileName);
 }
 
 /** Whether a type is a string, or a union of strings. */
 function isStringy(type) {
   if (type.isUnion?.()) return type.types.some(isStringy);
   return (type.flags & ts.TypeFlags.StringLike) !== 0;
-}
-
-/** A property's name, whether written `.name` or `['name']`. */
-function memberName(node) {
-  if (!node.computed && node.property.type === 'Identifier') return node.property.name;
-  if (node.property.type === 'Literal' && typeof node.property.value === 'string') {
-    return node.property.value;
-  }
-  return undefined;
 }
 
 const zoneRule = {
@@ -94,8 +85,38 @@ const zoneRule = {
     const typeOf = (node) => checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
     const report = (node, message) => context.report({ node, message });
 
+    /**
+     * Whether `name` on a value of `type` is the lib's own member of `owner` (`Date`,
+     * `DateConstructor`, `DateTimeFormatConstructor`): declared there, whatever the value's type
+     * is called, so a subclass counts and a class of our own named `Date` does not.
+     */
+    const native = (type, name, owner) => {
+      const types = type.isUnion?.() ? type.types : [checker.getNonNullableType(type)];
+      return types.some((each) => {
+        const property = checker.getPropertyOfType(checker.getApparentType(each), name);
+        return !!property?.declarations?.some(
+          (declaration) => inLib(declaration) && declaration.parent?.name?.text === owner,
+        );
+      });
+    };
+
+    /** Whether a value is the lib's constructor of `owner`, however it is reached. */
+    const isConstructor = (node, owner) => {
+      const symbol = typeOf(node).getSymbol?.();
+      return !!symbol?.declarations?.some(
+        (declaration) => inLib(declaration) && declaration.name?.text === owner,
+      );
+    };
+
+    /** A member's name: written, or a constant key the checker knows the value of. */
+    const memberName = (node) => {
+      if (!node.computed && node.property.type === 'Identifier') return node.property.name;
+      const key = typeOf(node.property);
+      return key.isStringLiteral?.() ? key.value : undefined;
+    };
+
     const checkConstruction = (node) => {
-      if (!isNamed(typeOf(node.callee), 'DateConstructor')) return;
+      if (!isConstructor(node.callee, 'DateConstructor')) return;
       if (node.type === 'CallExpression') {
         report(node, "Date() reads the browser's zone. Use a Date instant and src/utils/zone.ts.");
       } else if (node.arguments.length > 1) {
@@ -108,25 +129,35 @@ const zoneRule = {
       }
     };
 
+    /** Whether a formatter's options name a zone: a defined `timeZone`, or `Zone.intl(…)`. */
+    const zoned = (options) => {
+      if (!options) return false;
+      if (
+        options.type === 'CallExpression' &&
+        ((options.callee.type === 'MemberExpression' && memberName(options.callee) === 'intl') ||
+          (options.callee.type === 'Identifier' && options.callee.name === 'intl'))
+      ) {
+        return true;
+      }
+      const type = typeOf(options);
+      const property = checker.getPropertyOfType(type, 'timeZone');
+      if (!property) return false;
+      const value = checker.getTypeOfSymbolAtLocation(
+        property,
+        services.esTreeNodeToTSNodeMap.get(options),
+      );
+      const parts = value.isUnion?.() ? value.types : [value];
+      return parts.every(
+        (part) => (part.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)) === 0,
+      );
+    };
+
     const checkFormat = (node) => {
-      if (!isNamed(typeOf(node.callee), 'DateTimeFormatConstructor')) return;
+      if (!isConstructor(node.callee, 'DateTimeFormatConstructor')) return;
       // Asking which zone the browser runs in reads no wall clock.
       const parent = node.parent;
       if (parent?.type === 'MemberExpression' && memberName(parent) === 'resolvedOptions') return;
-      const options = node.arguments[1];
-      const zoned =
-        options?.type === 'ObjectExpression'
-          ? options.properties.some(
-              (property) =>
-                property.type === 'Property' &&
-                ((property.key.type === 'Identifier' && property.key.name === 'timeZone') ||
-                  property.key.value === 'timeZone'),
-            )
-          : options?.type === 'CallExpression' &&
-            ((options.callee.type === 'MemberExpression' &&
-              memberName(options.callee) === 'intl') ||
-              (options.callee.type === 'Identifier' && options.callee.name === 'intl'));
-      if (!zoned) {
+      if (!zoned(node.arguments[1])) {
         report(
           node,
           "Intl.DateTimeFormat without a timeZone reads the browser's zone. Build its options with Zone.intl(options), or name a timeZone.",
@@ -134,26 +165,30 @@ const zoneRule = {
       }
     };
 
+    /** A member read off a value: a local field of a `Date`, or `Date.parse`. */
+    const checkMember = (node, objectType, name) => {
+      if (LOCAL_MEMBERS.has(name) && native(objectType, name, 'Date')) {
+        report(node, `Date.${name} reads or sets the browser's zone. Use src/utils/zone.ts.`);
+      } else if (name === 'parse' && native(objectType, name, 'DateConstructor')) {
+        report(node, "Date.parse reads a wall time in the browser's zone. Use Zone.parse(string).");
+      }
+    };
+
     return {
       MemberExpression(node) {
         const name = memberName(node);
-        if (name === undefined) return;
-        if (LOCAL_MEMBERS.has(name) && isNamed(typeOf(node.object), 'Date')) {
-          report(node, `Date.${name} reads or sets the browser's zone. Use src/utils/zone.ts.`);
-        } else if (name === 'parse' && isNamed(typeOf(node.object), 'DateConstructor')) {
-          report(
-            node,
-            "Date.parse reads a wall time in the browser's zone. Use Zone.parse(string).",
-          );
-        }
+        if (name !== undefined) checkMember(node, typeOf(node.object), name);
       },
       VariableDeclarator(node) {
         if (node.id.type !== 'ObjectPattern' || !node.init) return;
-        if (!isNamed(typeOf(node.init), 'Date')) return;
+        const type = typeOf(node.init);
         for (const property of node.id.properties) {
-          if (property.type === 'Property' && LOCAL_MEMBERS.has(property.key.name)) {
-            report(property, `Date.${property.key.name} reads or sets the browser's zone.`);
-          }
+          if (property.type !== 'Property') continue;
+          const name =
+            property.key.type === 'Identifier' && !property.computed
+              ? property.key.name
+              : property.key.value;
+          if (typeof name === 'string') checkMember(property, type, name);
         }
       },
       NewExpression(node) {

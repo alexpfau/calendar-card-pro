@@ -32,20 +32,11 @@ export interface ZoneEngine {
   /** The wall clock at a moment; NaN fields for an invalid moment. */
   fields(instant: number): WallFields;
   /**
-   * The moment the wall clock reads a time, from fields as `Date.UTC` takes them (overflow
-   * normalized, years 0 to 99 read as 1900 to 1999). A time the clock skips is pushed forward by
-   * the gap and a time it reads twice is the first, as the local `Date` constructor resolves both.
-   * NaN where a field is not a number or the moment is out of `Date`'s range.
+   * The moment the wall clock reads a time, given as that reading taken as UTC: what `Date.UTC`
+   * returns for its fields. A time the clock skips is pushed forward by the gap and a time it reads
+   * twice is the first, as the local `Date` constructor resolves both. NaN for NaN.
    */
-  instant(
-    year: number,
-    month: number,
-    date: number,
-    hours: number,
-    minutes: number,
-    seconds: number,
-    milliseconds: number,
-  ): number;
+  instant(wall: number): number;
 }
 
 /** What `zone.js` exports. */

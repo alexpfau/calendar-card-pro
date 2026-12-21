@@ -137,16 +137,7 @@ export function createZoneEngine(name: string): ZoneEngine | null {
     };
   };
 
-  const instant = (
-    year: number,
-    month: number,
-    date: number,
-    hoursOfDay: number,
-    minutes: number,
-    seconds: number,
-    milliseconds: number,
-  ): number => {
-    const wall = Date.UTC(year, month, date, hoursOfDay, minutes, seconds, milliseconds);
+  const instant = (wall: number): number => {
     if (Number.isNaN(wall)) return NaN;
     // The offsets a day either side are the two a change near this wall time can be between.
     const early = wall - offset(wall - DAY);

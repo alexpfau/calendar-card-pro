@@ -152,6 +152,7 @@ import * as ViewChoice from './utils/view-choice';
 import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
+import * as Zone from './utils/zone';
 import * as ZoneLoader from './utils/zone-loader';
 
 /** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
@@ -6242,9 +6243,17 @@ class CalendarCardPro extends LitElement {
    */
   private _askZone(): void {
     const zone = ZoneLoader.cardZone(this.hass);
+    if (zone === null) return;
     const load = ZoneLoader.wantZone(zone);
-    if (zone !== undefined && !ZoneLoader.zoneReady()) this._holdFirstPaint('zone', load);
+    if (ZoneLoader.zoneReady()) {
+      this._endFirstPaintWait('zone');
+      return;
+    }
+    this._holdFirstPaint('zone', load, () => ZoneLoader.zoneWanted() === zone);
   }
+
+  /** Stops drawing again whenever the card's zone changes (`Zone.onChange`). */
+  private _stopZoneWatch?: () => void;
 
   /**
    * Holds the card from drawing for the first time until what it waits for is in, or
@@ -6309,6 +6318,9 @@ class CalendarCardPro extends LitElement {
 
   private _startCard(): void {
     Logger.debug('Component connected');
+    // Every card on the page shares one zone, so one that has not seen the new `hass` yet still
+    // draws again when another card's moves it.
+    this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
@@ -6398,6 +6410,8 @@ class CalendarCardPro extends LitElement {
   }
 
   private _stopCard(): void {
+    this._stopZoneWatch?.();
+    this._stopZoneWatch = undefined;
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));

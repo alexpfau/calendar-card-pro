@@ -20,6 +20,7 @@ import {
   setZoneImporter,
   wantZone,
   zoneModuleUrl,
+  zoneReady,
 } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
 
@@ -164,7 +165,22 @@ describe('cardZone', () => {
     expect(cardZone(hass('server', 'Etc/UTC'))).toBeUndefined();
     expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
     expect(cardZone(hass(undefined, 'Europe/Berlin'))).toBeUndefined();
-    expect(cardZone(hass('server', undefined))).toBeUndefined();
+  });
+
+  it('has no answer without a zone of Home Assistant’s, so it moves nothing', () => {
+    expect(cardZone(hass('server', undefined))).toBeNull();
+    expect(cardZone(undefined)).toBeNull();
+  });
+
+  it('answers afresh when the name Home Assistant read before its polyfill changes', () => {
+    const native = globalThis as { __haNativeTimeZone?: string };
+    try {
+      expect(cardZone(hass('local', 'Europe/Berlin'))).toBeUndefined();
+      native.__haNativeTimeZone = 'America/New_York';
+      expect(cardZone(hass('local', 'Europe/Berlin'))).toBe('America/New_York');
+    } finally {
+      delete native.__haNativeTimeZone;
+    }
   });
 
   it('compares canonical names, so an alias of the browser zone takes the browser path', () => {
@@ -213,6 +229,41 @@ describe('wantZone', () => {
     release(ZoneModule);
     await first;
     expect(Zone.key()).toBe('');
+  });
+
+  it('settles a failed load, without fetching again for the same zone, and retries for another', async () => {
+    const asked: string[] = [];
+    setZoneImporter((href) => {
+      asked.push(href);
+      return Promise.reject(new Error('offline'));
+    });
+    await wantZone('Asia/Kathmandu', cardUrl);
+    expect(zoneReady()).toBe(true);
+    expect(Zone.key()).toBe('');
+    await wantZone('Asia/Kathmandu', cardUrl);
+    expect(asked).toHaveLength(1);
+    await wantZone('Europe/Berlin', cardUrl);
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain('zone_retry=1');
+  });
+
+  it('is not ready while the load for the last ask is under way', async () => {
+    let release: (module: typeof ZoneModule) => void = () => {};
+    setZoneImporter(() => new Promise((resolve) => (release = resolve)));
+    const load = wantZone('Asia/Kathmandu', cardUrl);
+    expect(zoneReady()).toBe(false);
+    release(ZoneModule);
+    await load;
+    expect(zoneReady()).toBe(true);
+  });
+
+  it("refuses a zone.js without its engine and stays on the browser's zone, never rejecting", async () => {
+    setZoneImporter(() =>
+      Promise.resolve({ VERSION: ZoneModule.VERSION } as unknown as typeof ZoneModule),
+    );
+    await expect(wantZone('Asia/Kathmandu', cardUrl)).resolves.toBeUndefined();
+    expect(Zone.key()).toBe('');
+    expect(zoneReady()).toBe(true);
   });
 
   it("refuses a zone.js of another version, stays on the browser's zone, and retries afresh", async () => {

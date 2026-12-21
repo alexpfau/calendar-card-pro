@@ -1693,6 +1693,28 @@ function checkZoneFile(file, code, ast) {
         'did not reach src/zone/index.ts',
     );
   }
+  // The engine itself, which the card calls once the file is in.
+  const functions = new Set();
+  walk(ast.body, (node) => {
+    if (node.type === 'FunctionDeclaration' && node.id) functions.add(node.id.name);
+  });
+  let factory = false;
+  walk(ast.body, (node) => {
+    if (node.type !== 'ExportNamedDeclaration') return;
+    for (const specifier of node.specifiers ?? []) {
+      const name = specifier.exported.name ?? specifier.exported.value;
+      if (name === 'createZoneEngine' && functions.has(specifier.local.name)) factory = true;
+    }
+    if (node.declaration?.type === 'FunctionDeclaration') {
+      factory ||= node.declaration.id?.name === 'createZoneEngine';
+    }
+  });
+  if (!factory) {
+    error(
+      `dist/${file}`,
+      'does not export the function createZoneEngine, which the card calls once the file is in',
+    );
+  }
 }
 
 /**

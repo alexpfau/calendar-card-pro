@@ -132,6 +132,9 @@ export function offset(date: Date): number {
 /** `a.toDateString() === b.toDateString()`, in the card's zone: the same calendar day. */
 export function sameDay(a: Date, b: Date): boolean {
   if (!engine) return a.toDateString() === b.toDateString();
+  // Two invalid dates both read "Invalid Date", so natively they are the same day.
+  const invalid = Number.isNaN(a.getTime());
+  if (invalid || Number.isNaN(b.getTime())) return invalid && Number.isNaN(b.getTime());
   const x = wall(a);
   const y = wall(b);
   return x.year === y.year && x.month === y.month && x.date === y.date;
@@ -158,24 +161,21 @@ export function at(
   const fields: number[] = [...FIELD_DEFAULTS];
   [year, month, ...rest].forEach((value, i) => (fields[i] = Number(value)));
   return new Date(
-    engine.instant(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6]),
+    engine.instant(
+      Date.UTC(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6]),
+    ),
   );
 }
 
-/** 400 Gregorian years, in days: the calendar repeats after them, weekdays and leap days alike. */
-const CYCLE_DAYS = 146_097;
-
 /**
- * The moment of a wall time with its year taken as written, as the native setters and ISO parsing
- * take it, where the constructor and `Date.UTC` read 0 to 99 as 1900 to 1999. Such a year is built
- * one cycle later and moved back, which keeps every field: clocks then ran on local mean time, the
- * same offset in both.
+ * A wall reading taken as UTC, from fields with the year as written, as the native setters and
+ * ISO parsing take it (the constructor and `Date.UTC` read 0 to 99 as 1900 to 1999): every field
+ * truncated and its overflow carried over, as the local fields would be.
  */
-function exactInstant(fields: ReadonlyArray<number>): number {
-  const [y, m, d, h, mi, s, ms] = fields;
-  const whole = Math.trunc(y);
-  if (whole < 0 || whole > 99) return engine!.instant(y, m, d, h, mi, s, ms);
-  return engine!.instant(y + 400, m, d, h, mi, s, ms) - CYCLE_DAYS * 86_400_000;
+function exactWall(fields: ReadonlyArray<number>): number {
+  const wall = new Date(0);
+  wall.setUTCFullYear(fields[0], fields[1], fields[2]);
+  return wall.setUTCHours(fields[3], fields[4], fields[5], fields[6]);
 }
 
 /**
@@ -196,7 +196,7 @@ function rebuild(target: Date, from: number, values: ReadonlyArray<number | unde
     fields = [f.year, f.month, f.date, f.hours, f.minutes, f.seconds, f.milliseconds];
   }
   values.forEach((value, i) => (fields[from + i] = Number(value)));
-  return target.setTime(exactInstant(fields));
+  return target.setTime(engine!.instant(exactWall(fields)));
 }
 
 /** `date.setFullYear(…)`, in the card's zone. Mutates `date`; returns its new time value. */
@@ -247,24 +247,20 @@ export function setMilliseconds(date: Date, value: number): number {
 // PARSING AND FORMATTING
 //-----------------------------------------------------------------------------
 
-/** A zone written into a date string: `Z`, `+01:00`, `-0500`, or a name such as `GMT`. */
-const WRITTEN_ZONE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?|\b(?:GMT|UTC|UT)\b.*)$/;
-
-/** An ISO date with no time, which every browser reads as UTC midnight. */
-const ISO_DATE = /^(?:[+-]\d{6}|\d{4})(?:-\d{2}(?:-\d{2})?)?$/;
-
-/** An ISO date-time with no zone, which a browser reads as wall time. */
-const ISO_WALL =
-  /^([+-]\d{6}|\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)?$/;
+/** An ISO 8601 date-time, and the zone it names if it names one. */
+const ISO_DATE_TIME =
+  /^([+-]\d{6}|\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?\s*([zZ]|[+-]\d{2}(?::?\d{2})?)?$/;
 
 /**
- * `new Date(text)`, with a wall time that names no zone read in the card's zone.
+ * `new Date(text)`, with an ISO 8601 date-time that names no zone read as wall time in the card's
+ * zone.
  *
- * A string that carries its zone (`Z`, an offset), and an ISO date with no time (UTC midnight in
- * every browser), name a moment and are read as the browser reads them. An ISO date-time with no
- * zone is that wall time in the card's zone, with the browser's rules for rollover, `24:00` and
- * fractions. Any other string a browser reads is taken at the wall time it names: read by the
- * browser, then rebuilt from its fields in the card's zone, never at the browser's moment.
+ * What it reads in the card's zone is exactly ISO 8601's wall time, `YYYY-MM-DDTHH:MM[:SS[.sss]]`
+ * with no zone, by the browser's own rules for rollover, `24:00` and fractions, and only where the
+ * browser reads the string at all. Everything else is read as the browser reads it: a date-time
+ * with `Z` or an offset names its moment, an ISO date with no time is UTC midnight in every
+ * browser, and any other form is left to the browser, which is the one thing that reads it in the
+ * browser's zone. Home Assistant writes ISO 8601 throughout, and so does the card.
  *
  * @param text - What to read
  * @returns The date, invalid where the browser reads none
@@ -272,13 +268,12 @@ const ISO_WALL =
 export function parse(text: string): Date {
   const native = new Date(text);
   if (!engine || Number.isNaN(native.getTime())) return native;
-  const trimmed = text.trim();
-  if (ISO_DATE.test(trimmed) || WRITTEN_ZONE.test(trimmed)) return native;
-  const iso = ISO_WALL.exec(trimmed);
-  if (iso) {
-    const fraction = (iso[7] ?? '').slice(0, 3).padEnd(3, '0');
-    return new Date(
-      exactInstant([
+  const iso = ISO_DATE_TIME.exec(text.trim());
+  if (!iso || iso[8]) return native;
+  const fraction = (iso[7] ?? '').slice(0, 3).padEnd(3, '0');
+  return new Date(
+    engine.instant(
+      exactWall([
         Number(iso[1]),
         Number(iso[2]) - 1,
         Number(iso[3]),
@@ -287,19 +282,7 @@ export function parse(text: string): Date {
         Number(iso[6] ?? 0),
         Number(fraction),
       ]),
-    );
-  }
-  // The browser's reading of the fields, rebuilt in the card's zone.
-  return new Date(
-    exactInstant([
-      native.getFullYear(),
-      native.getMonth(),
-      native.getDate(),
-      native.getHours(),
-      native.getMinutes(),
-      native.getSeconds(),
-      native.getMilliseconds(),
-    ]),
+    ),
   );
 }
 
