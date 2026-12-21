@@ -104,6 +104,16 @@ overlay:
 - **On a narrow month,** a tap selects the day, and a tap on its name over the list opens it.
 - **For the month itself, larger,** set `view: month` under `overlay` instead.
 
+::: details If the Day Opens on Another Day or Without Lanes
+
+- On a card whose `start_date` is relative to the week, such as `start_of_week`, the full-size
+  card takes that start too, and one day a week is all it pages through. Set `start_date: today`
+  under `overlay` as well, and it opens on the day tapped and pages a day at a time.
+- A card that sets `lanes` under `time_grid:` keeps that value in the full-size Grid. Set it under
+  `overlay → time_grid` instead.
+
+:::
+
 ## ⏩ The Coming Weeks
 
 `month → start: week` shows the coming weeks instead of a calendar month: the first row is the

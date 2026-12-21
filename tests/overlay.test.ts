@@ -477,6 +477,11 @@ function tap(target: Element, clientX = 0): void {
   }
 }
 
+/** Lets go of the overlay the dialog manager's stand-in made, so the next one is made afresh. */
+const resetOverlay = (): void => {
+  overlay = null;
+};
+
 /** The month's cell for a day of November 2026. */
 const monthCell = (card: CardUnderTest, day: number): HTMLElement =>
   [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')].find(
@@ -514,6 +519,28 @@ describe('opening on the day pressed', () => {
     tap(line, 350);
     await settle();
     expect(lastParams().day).toEqual(new Date(2026, 10, 19));
+  });
+
+  it('opens the Month recipe’s one day on the tapped day, a week-relative start set again for it', async () => {
+    const recipe = { view: 'grid', days_to_show: 1, lanes: true, size: 'screen' };
+    const page = async (overlay: Record<string, unknown>) => {
+      document.body.replaceChildren();
+      resetOverlay();
+      const card = await mount({
+        view: 'month',
+        start_date: 'start_of_week',
+        tap_action: { action: 'none' },
+        day_tap_action: { action: 'overlay' },
+        overlay,
+      });
+      tap(monthCell(card, 26));
+      await settle();
+      expect(lastParams().day).toEqual(new Date(2026, 10, 26));
+      return (inner() as unknown as { _pageRequested: string | null })._pageRequested;
+    };
+    // The card's week-relative start pages one day a week: Thursday the 26th opens its Monday.
+    expect(await page(recipe)).toBe('2026-11-23');
+    expect(await page({ ...recipe, start_date: 'today' })).toBe('2026-11-26');
   });
 
   it('opens on the day a list’s day tap lands on', async () => {

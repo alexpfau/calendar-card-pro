@@ -822,7 +822,7 @@ tap_action:
   ```
 
 - **Close it** with the red Close button at the end of its toolbar, Back, Escape, or a tap
-  outside it. It keeps Close however its toolbar is set.
+  outside it where the dashboard shows around it. It keeps Close however its toolbar is set.
 - **Inside, it works as the card does.** Events open, the Day Panel, search and adding an event
   all work, each closing before the overlay does on Back. `back` closes the overlay, and
   `overlay` does nothing there.
