@@ -1202,6 +1202,37 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     '{name} now reads {calendar}, so it uses the name that calendar already has under this profile.',
   'entry.remove': 'Remove {name}',
 
+  // A calendar entry's rules, Label & Color by Words, under its Name & Look (`rules.ts`), and the
+  // offer to fold a calendar listed once per keyword into them.
+  'rules.title': 'Label & Color by Words',
+  'rules.intro':
+    "An event takes the first rule whose words are in its title. Events no rule matches keep this calendar's look.",
+  'rules.private': "A private calendar's events keep its own look, so its rules do nothing.",
+  'rules.add': 'Add Rule',
+  'rules.no_words': 'No words yet',
+  'rules.invalid': 'Not words the card can read, so it skips this rule',
+  'rules.label_kept': "This rule's label is kept as written in YAML.",
+  'rules.search_words':
+    'keyword, keywords, icon by word, color by word, label by word, label by title, rules, mapping, pattern',
+  'rules.match.anywhere': 'Anywhere',
+  'rules.match.whole_words': 'As Whole Words',
+  'rules.match.start': 'At the Start',
+  'rules.field.words': 'Words',
+  'rules.words_hint':
+    "Words in the event's title, in any capitalization. Separate alternatives with |, as in garbage|recycling.",
+  'rules.field.match': 'Match Words',
+  'rules.field.label_mode': 'Label Type',
+  'rules.label_mode.icon': 'Icon',
+  'rules.label_mode.text': 'Text or Emoji',
+  'rules.field.label': 'Label',
+  'rules.label_hint': "Shown in place of the calendar's label. Empty keeps the calendar's.",
+  'rules.field.color': 'Color',
+  'rules.color_hint': "Any CSS color, such as #e91e63 or teal. Empty keeps the calendar's color.",
+  'rules.fold.offer':
+    "These {count} entries give {name}'s events a label or a color by their words. Fold Into Rules makes them one entry with a rule each: every event draws as now, and {name}'s lane heading and filter dot then show its own look.",
+  'rules.fold.button': 'Fold Into Rules',
+  'rules.fold.done': 'Folded {name} into rules',
+
   // --- Split This Calendar --------------------------------------------------
   //
   // The task on an entry's page that turns it into two. Every refusal is a

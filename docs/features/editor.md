@@ -909,17 +909,18 @@ filtering events.
 ### Label & Color by Words
 
 Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
-each row shows the rule's label as the card draws it, its words, and its color where it sets one.
-A row opens in place to **Move Up**, **Move Down** and **Remove**, then **Words**, **Match Words**,
-**Label** and **Color**; **Add Rule** after the last adds one, open and ready for its words. The
-first rule whose words an event's title holds gives the event its look, so the order of the rows
-is the order the rules are tried in. Each change is one step **Undo** takes back.
+each row shows the rule's label as the card draws it, its words, and how they match and its color
+where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
+**Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
+one, open and ready for its words. The first rule whose words an event's title holds gives the event
+its look, so the order of the rows is the order the rules are tried in. Each change is one step
+**Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-**Words** takes one word or phrase at a time, as **Only Show Events Containing** does. **Label**
-takes an icon or text; a picture, a person or a label of several parts is kept as written in YAML.
-**Color** left on **Same as the calendar** keeps the calendar's color for those events. On a
-private calendar the list says its rules do nothing, since a private event keeps the calendar's
-look.
+**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
+Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
+kept as written in YAML. **Color** takes any CSS color, and left empty keeps the calendar's color.
+A rule whose words the card cannot read says so on its row. On a private calendar the list says
+its rules do nothing, since a private event keeps the calendar's look.
 
 **Fold Into Rules.** A calendar listed once per keyword, each entry with **Only Show Events
 Containing** and its own label or color, and a last entry for everything else, is the way cards

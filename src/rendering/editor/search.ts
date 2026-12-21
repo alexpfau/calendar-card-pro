@@ -96,6 +96,8 @@ export type SearchTarget =
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
+  /** An entry's rules, Label & Color by Words, under its Name & Look. */
+  | { readonly kind: 'rules'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
   | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
   /** A to-do list's page, by its key (spec §18.8). */
@@ -1071,6 +1073,46 @@ function splitRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
 }
 
 /**
+ * An entry's rules, Label & Color by Words: found by their title, the line under it, the words
+ * people look for them by, and the entry's identity, under Name & Look. The fields inside a rule
+ * are not found, since a rule's row is the editor's own rather than a field of the registry.
+ *
+ * @param owner - The entry
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function rulesRow(owner: SearchOwner, ctx: SearchCtx): SearchEntry {
+  const config = Entities.asEntityConfig(owner.entry as Types.EntityConfig);
+  const label = ctx.t('rules.title');
+  const group = ENTRY_GROUPS.find((each) => each.extras?.includes('rules'))?.key;
+  return {
+    target: { kind: 'rules', key: owner.key },
+    label,
+    yamlPath: 'rules',
+    crumbs: [
+      ...ownerCrumbs(
+        Profiles.ownerOf(owner.entry),
+        ctx,
+        Entities.entityDisplayName(config.entity, ctx.hass),
+      ),
+      Entities.entityDisplayName(config.entity, ctx.hass),
+      ...(group ? [ctx.t(group)] : []),
+    ],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [label, 'label'],
+      [EditorLocalize.lookup('en', 'rules.title'), 'label'],
+      [ctx.t('rules.search_words'), 'alias'],
+      [EditorLocalize.lookup('en', 'rules.search_words'), 'alias'],
+      [ctx.t('rules.intro'), 'helper'],
+      ...calendarTexts(owner.entry, ctx),
+    ]),
+  };
+}
+
+/**
  * The overview's calendar list: found by its title and by the words of reordering it, with the
  * number of entries as its value.
  *
@@ -1233,7 +1275,9 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
       }
     }
   }
-  for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
+  for (const owner of ctx.entries) {
+    rows.push(...entryRows(owner, ctx), splitRow(owner, ctx), rulesRow(owner, ctx));
+  }
   // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
   if (lists) {
     for (const owner of ctx.lists ?? [])
@@ -1964,9 +2008,15 @@ export type ResultItem =
  * @returns The items, in the same order
  */
 export function collapse(hits: ReadonlyArray<SearchHit>): ResultItem[] {
-  // Split This Calendar folds as a field of every entry does.
+  // Split This Calendar and the rules fold as a field of every entry does.
   const groupOf = (target: SearchTarget): FieldId | undefined =>
-    target.kind === 'entry-field' ? target.id : target.kind === 'split' ? SPLIT_GROUP : undefined;
+    target.kind === 'entry-field'
+      ? target.id
+      : target.kind === 'split'
+        ? SPLIT_GROUP
+        : target.kind === 'rules'
+          ? RULES_GROUP
+          : undefined;
   const byField = new Map<FieldId, SearchHit[]>();
   for (const hit of hits) {
     const id = groupOf(hit.entry.target);
@@ -1988,6 +2038,9 @@ export function collapse(hits: ReadonlyArray<SearchHit>): ResultItem[] {
 
 /** The id Split This Calendar's rows fold under. */
 export const SPLIT_GROUP: FieldId = 'calendar:split';
+
+/** The id the rules' rows fold under. */
+export const RULES_GROUP: FieldId = 'calendar:rules';
 
 /**
  * Where a label shows the query's words, to mark them: the first place each word occurs, in the

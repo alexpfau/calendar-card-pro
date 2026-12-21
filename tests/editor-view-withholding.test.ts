@@ -605,7 +605,7 @@ describe('withholding is not a search filter or a config edit', () => {
         .filter(
           ({ id, tag }) =>
             tag === undefined &&
-            !/^(page|ha|overview|profile(-[a-z_]+)?):|^calendar:split$/.test(id),
+            !/^(page|ha|overview|profile(-[a-z_]+)?):|^calendar:(split|rules)$/.test(id),
         )
         .map(({ id }) => ({
           key: id.slice(id.indexOf(':') + 1),
