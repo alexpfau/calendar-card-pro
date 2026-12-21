@@ -4219,10 +4219,10 @@ export default css`
 
   /* Forced colors would drop every swatch's fill, and with it the one thing that tells one color
      from the next. Where the color is what a dot shows, a choice or a value (the color control,
-     Quick Setup's colors, Move & Copy's comparison), it keeps its color, ringed in the system's
-     text color so it stands apart from any system background, the chosen one ringed in the
-     selection's color; None is crossed in the text color. Where a dot only marks a calendar beside
-     its name, it is a disc in the text color, as a list's dot is on the card. */
+     Quick Setup's colors, Split's parts, Move & Copy's comparison), it keeps its color, ringed in
+     the system's text color so it stands apart from any system background, the chosen one ringed
+     in the selection's color; None is crossed in the text color. Where a dot only marks a calendar
+     beside its name, it is a disc in the text color, as a list's dot is on the card. */
   @media (forced-colors: active) {
     .color-dot,
     .move-swatch {
@@ -4248,7 +4248,9 @@ export default css`
       background: CanvasText;
     }
 
-    .quick-setup-swatches .cal-dot {
+    .quick-setup-swatches .cal-dot,
+    .split-part-head .cal-dot,
+    .split-done-row .cal-dot {
       background: var(--cal-dot, var(--primary-color));
       box-shadow: 0 0 0 1px CanvasText;
     }

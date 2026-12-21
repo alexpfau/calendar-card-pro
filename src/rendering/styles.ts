@@ -2049,10 +2049,17 @@ export const cardStyles = css`
   }
 
   /* Forced colors drop the tint that tells a shown calendar's chip from a hidden one's, and set
-     both names in the same color: a hidden one's name is grayed in the system's color for it, as
-     a person's chip is when off. */
+     both names in the same color. Each keeps a shape of its own in system colors, as a person's
+     chip does: shown, a solid edge; hidden, a dashed one, with the name grayed in the system's
+     color for it. An edge rather than an outline, which the pointer and the keyboard draw. */
   @media (forced-colors: active) {
+    .legend-chip {
+      border: 1px solid ButtonText;
+    }
+
     .legend-chip.hidden-calendar {
+      border-style: dashed;
+      border-color: GrayText;
       color: GrayText;
     }
   }

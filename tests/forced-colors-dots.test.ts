@@ -68,8 +68,13 @@ describe('forced colors keep color dots and chip states (backlog item 874)', () 
     ]);
   });
 
-  it('grays a hidden chip’s name, as a person’s chip is grayed when off', () => {
-    expect(forced(card, '.legend-chip.hidden-calendar')).toEqual(['color: GrayText']);
+  it('edges a shown chip solid and a hidden one dashed and gray, as a person’s chip is', () => {
+    expect(forced(card, '.legend-chip')).toContain('border: 1px solid ButtonText');
+    expect(forced(card, '.legend-chip.hidden-calendar')).toEqual([
+      'border-style: dashed',
+      'border-color: GrayText',
+      'color: GrayText',
+    ]);
   });
 
   it('keeps a swatch’s color where the color is the choice or the value shown', () => {
@@ -81,6 +86,9 @@ describe('forced colors keep color dots and chip states (backlog item 874)', () 
     expect(forced(editor, '.color-swatch:has(input:checked) .color-dot')).toEqual([
       'outline-color: Highlight',
     ]);
+    expect(forced(editor, '.split-part-head .cal-dot')).toEqual(
+      forced(editor, '.quick-setup-swatches .cal-dot'),
+    );
     expect(forced(editor, '.quick-setup-swatches .cal-dot')).toEqual([
       'background: var(--cal-dot, var(--primary-color))',
       'box-shadow: 0 0 0 1px CanvasText',

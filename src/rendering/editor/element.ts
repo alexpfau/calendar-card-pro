@@ -3847,7 +3847,10 @@ export class CalendarCardProEditor extends LitElement {
   private _dispatchConfig(config: Record<string, unknown>): void {
     const host = this.isConnected ? undefined : this._hostHolding();
     this._sentLast = config;
-    (host ?? this).dispatchEvent(new CustomEvent('config-changed', { detail: { config } }));
+    // Sent from the host, it carries what the host adds as it passes one on: whether its visual
+    // editor can show the card, which a stack's editor reads to let its toggle back to it.
+    const detail = host === undefined ? { config } : { config, guiModeAvailable: true };
+    (host ?? this).dispatchEvent(new CustomEvent('config-changed', { detail }));
     if (host !== undefined) void this._showInHostYaml(host, config);
   }
 

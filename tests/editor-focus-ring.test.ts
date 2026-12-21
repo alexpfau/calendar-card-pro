@@ -427,7 +427,7 @@ describe('the editor’s focus rings', () => {
       // Forced colors: a kept swatch's ring and the chosen one's, and the chosen chip's outline.
       '@media (forced-colors: active) .move-swatch:not(.neutral) | box-shadow: 0 0 0 1px CanvasText',
       '@media (forced-colors: active) .color-swatch:has(input:checked) .color-dot, .custom-swatch:not(.add) .color-dot | outline-color: Highlight',
-      '@media (forced-colors: active) .quick-setup-swatches .cal-dot | box-shadow: 0 0 0 1px CanvasText',
+      '@media (forced-colors: active) .quick-setup-swatches .cal-dot, .split-part-head .cal-dot, .split-done-row .cal-dot | box-shadow: 0 0 0 1px CanvasText',
       '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline: 2px solid Highlight',
       '@media (forced-colors: active) .chip-choice:has(input:checked):not(:has(input:focus-visible)) | outline-offset: -2px',
     ]);

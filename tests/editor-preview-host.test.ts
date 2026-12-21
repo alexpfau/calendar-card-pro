@@ -93,6 +93,9 @@ class Dialog {
    */
   shownYaml?: Raw;
 
+  /** What the stack's editor last read of whether it may toggle back to the visual editor. */
+  guiModeAvailable?: boolean;
+
   constructor(config: Raw, options: { preview?: boolean; late?: boolean; stack?: boolean } = {}) {
     const preview = options.preview ?? true;
     this._late = options.late ?? false;
@@ -118,7 +121,9 @@ class Dialog {
       Object.defineProperty(element, 'GUImode', { get: () => this.GUImode });
       element.addEventListener('config-changed', (event) => {
         if (event.target !== element) return;
-        const config = (event as CustomEvent<{ config: Raw }>).detail.config;
+        const detail = (event as CustomEvent<{ config: Raw; guiModeAvailable?: boolean }>).detail;
+        this.guiModeAvailable = detail.guiModeAvailable;
+        const config = detail.config;
         this.value = structuredClone(config);
         this.taken.push(structuredClone(config));
         this._rebuild();
@@ -482,6 +487,8 @@ describe('a preview through Home Assistant, in a stack’s editor (backlog item 
 
     expect(dialog.yaml).toEqual(OPENING);
     expect(dialog.shownYaml).toEqual(OPENING);
+    // The stack's editor still offers its way back to the visual editor.
+    expect(dialog.guiModeAvailable).toBe(true);
     await dialog.toggleMode();
     expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).toBeNull();
   });
