@@ -9,11 +9,13 @@ with other events are easy to spot. Set it for the whole card or per calendar:
 split_multiday_events: true
 
 # Entity-specific settings
-entities:
-  - entity: calendar.family
-    split_multiday_events: true # Show family events on each day
-  - entity: calendar.work
-    split_multiday_events: false # Show work events only on first day (default)
+profiles:
+  - calendars:
+      - entity: calendar.family
+        split_multiday_events: true # Show family events on each day
+  - calendars:
+      - entity: calendar.work
+        split_multiday_events: false # Show work events only on first day (default)
 ```
 
 It is off by default, except in column view. Grid and Month ignore it and place multi-day events
@@ -131,9 +133,10 @@ The per-calendar form works in the column layout too, so a single calendar can k
 whole while the rest of the card splits:
 
 ```yaml
-entities:
-  - entity: calendar.anna
-    split_multiday_events: false
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        split_multiday_events: false
 ```
 
 [Grid view](/features/grid-view) ignores the option and places multi-day events itself: an

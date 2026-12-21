@@ -370,8 +370,8 @@ while the editor is open, else as a menu.
   in its color, as in the editor, and every name is in the text color. While part of a profile is hidden its avatar
   fades, on its chip and in the menu, and its check becomes a dash; a press on the profile's own
   row or its chip shows all of it again.
-- **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown
-  alone in two presses: Hide all, then that calendar's row. They come with every menu, the
+- **Show all and Hide all** sit above the profiles in the menu, so one profile can be shown
+  alone in two presses: Hide all, then that profile's row. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
   nothing to change.
 - **Chips that don't all fit scroll sideways** between the month and the arrows, as long as at
@@ -542,8 +542,9 @@ toolbar:
 ## 🙈 Leaving a Calendar Out of the Filter
 
 `show_in_legend: false` leaves a profile out of the calendar filter, for a calendar that is on the
-card to be seen rather than filtered. It takes no chip and no row in the menu, and its events and
-to-dos always show, Hide all included, since nothing is left that could hide them.
+card to be seen rather than filtered. It takes no chip and no row in the menu, and no chip hides
+its events and to-dos, Hide all included; they show unless [Only](#showing-one-profile-with-only)
+shows another profile, which keeps of them only the to-dos handed to that profile.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -568,9 +569,9 @@ toolbar:
   legend: chips
 ```
 
-| Option                      | Type    | Default | Description                                                                                                                               |
-| --------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles → show_in_legend` | boolean | `true`  | `false` leaves the profile out of the calendar filter, as a chip and in the menu; its calendars' events and its lists' to-dos always show |
+| Option                      | Type    | Default | Description                                                                                                                                                                           |
+| --------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → show_in_legend` | boolean | `true`  | `false` leaves the profile out of the calendar filter, as a chip and in the menu; no chip hides its calendars' events and its lists' to-dos, though Only showing another profile does |
 
 Here the filter has a chip for Anna and one for Ben, and the school holidays are drawn in Ben's
 blue without a chip of their own.

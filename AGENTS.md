@@ -1350,15 +1350,29 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    already pushed. So step 1 and step 2 are now a single commit whether you like it or
    not; bumping the version alone fails the PR.
 
-3. **Review every Example Story against the release's new features.** The stories show what
-   the card can do for one audience each, so a new feature belongs in a story only where it
-   means something there, and leaving it out is as valid an answer as adding it. Go through the
-   stories one at a time and decide, for each feature the release adds, to add it or leave it
-   out, with a reason. Record the result in the release PR body, one short list per story. A
-   story that gains a feature changes its YAML, prose and stills in a PR into `dev` before the
-   release PR opens. Then go through every published clip and journey video the same way: one
-   whose frames or steps the release changes is recaptured in a PR into `dev` before the release
-   PR opens, and the PR body says which were recaptured and which are still current.
+3. **Review every Example Story against the release's new features.** First ask whether a
+   headline feature needs a story built around it, new or reshaped, whose stills show it at
+   work; a new story has to serve an audience no other one serves. Then go through the stories
+   one at a time. A story shows a realistic setup for its audience, never an overstuffed card:
+   breadth comes from the set of stories, so a new feature belongs in a story only where it
+   means something there, an addition should replace something, and leaving it out is as valid
+   an answer as adding it. Decide for each feature the release adds, with a reason, and record
+   the result in the release PR body, one short list per story.
+
+   Get every story a blind realism-and-relevance check on another model family, with the story
+   pages, their YAML and stills and that principle, never your verdicts, and turn what it finds
+   into trim proposals: fewer profiles, calendars, demo items or options. A Quick Setup story is
+   code too (`stories.ts` and `tests/quick-setup-stories.test.ts`), and a dropped section breaks
+   the links other pages make to it. When the release changes how a card is written, as profiles
+   replaced `entities:`, also audit the docs: parse every YAML block for the old shape, search the
+   prose for the old model's words, and look hardest at keys that change meaning or are silently
+   ignored in the new shape.
+
+   Story and docs changes land in PRs into `dev` first, and recaptures after them, since a story
+   change can change what a still or a journey must show. Then go through every published clip
+   and journey video the same way: one whose frames or steps the release changes is recaptured in
+   a PR into `dev` before the release PR opens, and the PR body says which were recaptured and
+   which are still current.
 
    Then the landing surfaces, every release, whatever the diff touched: the README hero and its
    docs `og` crop, the _Every Layout, One Card_ gallery with its switcher WebP and tour poster,

@@ -10,8 +10,9 @@ where the forecast goes, and `date` and `event` set what each place shows:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 days_to_show: 5
 weather_entity: weather.forecast_home
 list:
@@ -76,8 +77,9 @@ even though the card names a weather entity:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 toolbar:
   show: true # the layout switcher offers every layout
@@ -224,19 +226,21 @@ bearing on, such as work held indoors.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
-  - entity: calendar.work
-    show_weather: false
+profiles:
+  - calendars:
+      - calendar.family
+  - calendars:
+      - entity: calendar.work
+        show_weather: false
 weather_entity: weather.forecast_home
 list:
   weather:
     position: event
 ```
 
-| Option         | Type    | Default | Description                                                                          |
-| -------------- | ------- | ------- | ------------------------------------------------------------------------------------ |
-| `show_weather` | boolean | `true`  | Set on a calendar under `entities`. `false` leaves the weather out beside its events |
+| Option         | Type    | Default | Description                                                                         |
+| -------------- | ------- | ------- | ----------------------------------------------------------------------------------- |
+| `show_weather` | boolean | `true`  | Set on a calendar under a profile. `false` leaves the weather out beside its events |
 
 It leaves out the forecast beside the title or under the time in list view, the weather row in
 column and grid view
@@ -273,8 +277,9 @@ a larger forecast does not crowd a long title.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 weather_entity: weather.forecast_home
 list:
   weather:
@@ -316,8 +321,9 @@ condition is also stated in words:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: column
 weather_entity: weather.forecast_home
 column:
@@ -374,8 +380,9 @@ side by side:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 days_to_show: 4
 weather_entity: weather.forecast_home
@@ -420,6 +427,6 @@ Choose the position by the decision the forecast helps with:
 - `both` when both matter.
 
 Every option on this page lives under a layout's `weather` option, except `weather_entity`, at the
-top level, and `show_weather`, which is set on a calendar under `entities` — see
+top level, and `show_weather`, which is set on a calendar under a [profile](/features/people) — see
 [Weather in the configuration reference](/reference/configuration#weather)
 and [Per-Entity Options](/reference/configuration#per-entity-options).

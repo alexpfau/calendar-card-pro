@@ -51,6 +51,7 @@ async function mount(
       end: { dateTime: '2026-06-17T10:00:00Z' },
     },
   ]),
+  onProfile = false,
 ): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
@@ -64,11 +65,12 @@ async function mount(
     profiles: [
       {
         id: 'bins',
+        ...(onProfile && { color: ACCENT }),
         calendars: [
           {
             entity: 'calendar.bins',
             label: 'mdi:delete',
-            color: ACCENT,
+            ...(!onProfile && { color: ACCENT }),
             label_icon_color: ICON,
             show_avatar: false,
           },
@@ -184,6 +186,28 @@ describe('shared color template values', () => {
     expect(valueOf(ACCENT, first)?.value).toBeUndefined();
     expect(valueOf(ACCENT, second)?.value).toBe('purple');
     for (const owner of owners) owner.stop();
+  });
+
+  it('repaints a profile’s templated color on its calendar without fetching', async () => {
+    const net = templateConnection();
+    const callApi = vi.fn(async () => [
+      {
+        summary: 'Bin pickup',
+        start: { dateTime: '2026-06-17T09:00:00Z' },
+        end: { dateTime: '2026-06-17T10:00:00Z' },
+      },
+    ]);
+    const card = await mount('list', net, callApi, true);
+    expect(drawn(card).accent).toBe(FALLBACK);
+    expect(net.requests.map((request) => request.template)).toContain(ACCENT);
+    callApi.mockClear();
+
+    for (const request of net.requests.filter((each) => each.template === ACCENT)) {
+      request.push({ result: 'red' });
+    }
+    await settle(card);
+    expect(drawn(card).accent).toBe('red');
+    expect(callApi).not.toHaveBeenCalled();
   });
 
   it.each(['list', 'column', 'grid', 'month'] as const)(
