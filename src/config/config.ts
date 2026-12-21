@@ -1715,8 +1715,8 @@ export function normalizeRules(value: unknown): ReadonlyArray<Types.TitleRule> |
     rules.push({
       words,
       ...(mode !== 'anywhere' && { match: mode }),
-      ...(((typeof label === 'string' && label.trim() !== '') ||
-        (Array.isArray(label) && label.length > 0)) && {
+      // An empty list is a label too: it draws none, so a rule can take the calendar's away.
+      ...(((typeof label === 'string' && label.trim() !== '') || Array.isArray(label)) && {
         label: label as Types.TitleRule['label'],
       }),
       ...(typeof color === 'string' && color.trim() !== '' && { color: color.trim() }),

@@ -417,15 +417,19 @@ export function profileNameOn(
 }
 
 /**
- * The colors a calendar's `rules` write, as written.
+ * The colors a calendar's `rules` draw its events in: a rule with words, on a calendar that is not
+ * private, whose rules do nothing (`events.ts` › `entryForTitle`).
  *
  * @param child - A calendar under a profile
- * @returns Each rule's color that is a string
+ * @returns Each such rule's color that is a string
  */
 function ruleColors(child: Record<string, unknown>): Array<string | undefined> {
-  return Array.isArray(child.rules)
-    ? child.rules.map((rule) => (isBlock(rule) ? text(rule.color) : undefined))
-    : [];
+  if (child.private === true || !Array.isArray(child.rules)) return [];
+  return child.rules.map((rule) =>
+    isBlock(rule) && typeof rule.words === 'string' && rule.words.trim() !== ''
+      ? text(rule.color)
+      : undefined,
+  );
 }
 
 /**

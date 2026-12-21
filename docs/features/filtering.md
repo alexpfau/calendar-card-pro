@@ -696,7 +696,8 @@ profiles:
   decides the event's look, whole. "Swim meeting" above takes the swimmer; list `meeting` first
   and it takes the briefcase. Put the most specific words first.
 - **What a rule leaves unset stays the calendar's.** A rule with only a `color` keeps the
-  calendar's label, and one with only a `label` keeps its color. A rule with neither keeps the
+  calendar's label, and one with only a `label` keeps its color. `label: []` takes the calendar's
+  label away for those events. A rule with neither keeps the
   calendar's look and stops the rules after it, an exception you can put before a broader rule:
   `words: swim meeting` before `words: swim`.
 - **A rule's label replaces the calendar's** for that event, and its color is drawn over the
@@ -723,8 +724,8 @@ See [the editor](/features/editor#label-color-by-words).
   is its first matching rule's, and `duplicate_accent_color`, where set, still colors the row.
 - A rule's `color` written as a template that has no value yet, or as `home-assistant` where Home
   Assistant holds no color, leaves the calendar's color in place.
-- A rule whose `words` are not a pattern the card can read is skipped, with one line in the
-  browser console, and the rules after it still apply.
+- A rule whose `words` are not a pattern the card can read is skipped, and the rules after it
+  still apply. The visual editor marks such a rule.
 - Rules match the title only. To style events by their location or description, list the
   calendar twice with [`filter_field`](#matching-the-location-or-description-instead), as
   [Giving Teams Meetings Their Own Icon](#giving-teams-meetings-their-own-icon) does.

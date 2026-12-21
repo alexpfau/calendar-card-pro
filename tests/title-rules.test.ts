@@ -76,6 +76,7 @@ describe('normalizing rules', () => {
         { words: 'U:', match: 'start' },
         { words: 'gym', match: 'anywhere', label: ['person.anna', { tag: 'Gym' }] },
         { words: 'x', match: 'sideways', label: '', color: 3 },
+        { words: 'y', label: [] },
         { words: '   ', label: 'mdi:x' },
         { label: 'mdi:x' },
         'swim',
@@ -86,6 +87,7 @@ describe('normalizing rules', () => {
       { words: 'U:', match: 'start' },
       { words: 'gym', label: ['person.anna', { tag: 'Gym' }] },
       { words: 'x' },
+      { words: 'y', label: [] },
     ]);
   });
 
@@ -243,6 +245,12 @@ describe("a rule's label", () => {
     expect(entry?.label_type).toBeUndefined();
   });
 
+  it("takes the calendar's label away with an empty list", () => {
+    const rules = [{ words: 'swim', label: [], color: 'teal' }];
+    const [entry] = matched([{ entity: 'calendar.family', label: 'Fam', rules }], ['Swim']);
+    expect(entry?.label).toEqual([]);
+  });
+
   it("leaves the calendar's label and its type to a rule that sets only a color", () => {
     const rules = [{ words: 'swim', color: 'teal' }];
     const [entry] = matched(
@@ -361,6 +369,27 @@ describe("a rule's color", () => {
     const entities = [{ entity: 'calendar.family', accent_color: 'navy', rules }];
     expect(accent(entities, 'Swim', null, new Map([['calendar.family', 'orange']]))).toBe('orange');
     expect(accent(entities, 'Swim', null, new Map())).toBe('navy');
+  });
+});
+
+describe("a rule's color among the card's colors", () => {
+  const automatic = (rules: unknown, extra: Record<string, unknown> = {}): string | undefined => {
+    const flat = flattenProfiles(
+      [
+        { name: 'Family', calendars: [{ entity: 'calendar.family', rules, ...extra }] },
+        { name: 'Ben', calendars: ['calendar.ben'] },
+      ],
+      undefined,
+    );
+    return flat.projection.profiles[1].color;
+  };
+
+  it('is kept clear of by Automatic colors, where the card applies the rule', () => {
+    const none = automatic(undefined);
+    const rules = [{ words: 'swim', color: none }];
+    expect(automatic(rules)).not.toBe(none);
+    expect(automatic(rules, { private: true })).toBe(none);
+    expect(automatic([{ words: ' ', color: none }])).toBe(none);
   });
 });
 
