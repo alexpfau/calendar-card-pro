@@ -74,8 +74,69 @@ const WORD_BREAK = /[\s·&\-/_]+/u;
 /** A letter, in any script. */
 const LETTER = /\p{L}/u;
 
-/** Scripts whose two letters fit a circle at the narrow pair's size. */
-const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}]*$/u;
+/**
+ * Scripts whose two letters fit a circle at the narrow pair's size, with the marks that accent
+ * them, so a decomposed "É" reads as the composed one does.
+ */
+const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}\p{M}]*$/u;
+
+/**
+ * Scripts whose letters the built shares were judged on (backlog item 890), which keep their
+ * share as it is; the letters of any other script are measured to fit the circle.
+ */
+const SETTLED_SCRIPT =
+  /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Nd}\p{M}]*$/u;
+
+/**
+ * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character,
+ * with the signs before it that attach to the next letter (Unicode's prepend) and, after it, its
+ * marks (Thai's and Lao's am and half-width kana's voicing marks among them), variation
+ * selectors, skin tones and tag characters and a joined emoji's next part. Hangul jamo are joined
+ * after it ({@link joinJamo}).
+ */
+const CLUSTER =
+  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{113D1}\u{1193F}\u{11941}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\uFF9E\uFF9F\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
+
+/**
+ * A Hangul character's part in a syllable: a leading consonant, a vowel, a trailing consonant, or
+ * a whole syllable with or without its trailing consonant.
+ *
+ * @param character - One character
+ * @returns Its part, or undefined for anything else
+ */
+function jamoKind(character: string): 'L' | 'V' | 'T' | 'LV' | 'LVT' | undefined {
+  const code = character.codePointAt(0) ?? 0;
+  if ((code >= 0x1100 && code <= 0x115f) || (code >= 0xa960 && code <= 0xa97c)) return 'L';
+  if ((code >= 0x1160 && code <= 0x11a7) || (code >= 0xd7b0 && code <= 0xd7c6)) return 'V';
+  if ((code >= 0x11a8 && code <= 0x11ff) || (code >= 0xd7cb && code <= 0xd7fb)) return 'T';
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 0 ? 'LV' : 'LVT';
+  return undefined;
+}
+
+/**
+ * Joins Hangul jamo into their syllables as a segmenter does: a leading consonant takes anything
+ * but a trailing one, a vowel or an open syllable takes a vowel or a trailing consonant, and a closed one
+ * takes a trailing consonant.
+ *
+ * @param split - The text's characters, as the fallback cuts them
+ * @returns Them, a syllable's jamo joined
+ */
+function joinJamo(split: string[]): string[] {
+  const joined: string[] = [];
+  for (const each of split) {
+    const last = joined[joined.length - 1];
+    const before = last === undefined ? undefined : jamoKind(Array.from(last).pop() ?? '');
+    const after = jamoKind(each);
+    const joins =
+      after !== undefined &&
+      ((before === 'L' && after !== 'T') ||
+        ((before === 'V' || before === 'LV') && (after === 'V' || after === 'T')) ||
+        ((before === 'T' || before === 'LVT') && after === 'T'));
+    if (joins) joined[joined.length - 1] = last + each;
+    else joined.push(each);
+  }
+  return joined;
+}
 
 type GraphemeSegmenter = {
   segment(text: string): Iterable<{ segment: string }>;
@@ -88,29 +149,94 @@ const Segmenter = (
 ).Segmenter;
 const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
+/** A grapheme that starts with a mark, which Unicode leaves apart from the letter it follows. */
+const MARK_FIRST = /^\p{M}/u;
+
 /**
- * A text's graphemes, as a reader counts characters: an accented letter or a joined emoji is one.
+ * A grapheme ending in the sign that joins its consonant to the next: a virama Unicode 15.1 joins
+ * conjuncts by (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam), the stacking signs
+ * Unicode 16 added (Myanmar, Khmer, Tai Tham, Balinese, Sundanese, Javanese, Kharoshthi, Chakma,
+ * Tulu-Tigalari, Dives Akuru, Kawi), with any joiner or mark after it, or Sinhala's virama
+ * before a joiner.
+ */
+const JOINS_NEXT =
+  /(?:[\u094D\u09CD\u0ACD\u0B4D\u0C4D\u0D4D\u1039\u17D2\u1A60\u1B44\u1BAB\uA9C0\u{10A3F}\u{11133}\u{113D0}\u{1193E}\u{11F42}][\p{M}\u200D]*|\u0DCA\u200D)$/u;
+
+/** A grapheme that starts with a letter. */
+const LETTER_FIRST = /^\p{L}/u;
+
+/**
+ * A text's graphemes, as a reader counts characters: an accented letter, a conjunct, a joined
+ * emoji, a flag or a skin tone is one. Two things a browser may still split stay together: a mark
+ * Unicode leaves on its own, as Myanmar's tall aa, with the letter before it, so "ဏော" is one; and
+ * a conjunct, joined by its virama or stacking sign, where the browser's Unicode predates 15.1 or
+ * leaves the script out, so "क्ष" and Khmer's "ក្រុ" are one.
  *
  * @param text - The text
  * @returns Its graphemes, in order
  */
 export function graphemes(text: string): string[] {
-  return GRAPHEMES ? Array.from(GRAPHEMES.segment(text), (each) => each.segment) : Array.from(text);
+  const split = GRAPHEMES
+    ? Array.from(GRAPHEMES.segment(text), (each) => each.segment)
+    : joinJamo(text.match(CLUSTER) ?? []);
+  const joined: string[] = [];
+  for (const each of split) {
+    const last = joined[joined.length - 1];
+    if (
+      last !== undefined &&
+      (MARK_FIRST.test(each) || (JOINS_NEXT.test(last) && LETTER_FIRST.test(each)))
+    ) {
+      joined[joined.length - 1] = last + each;
+    } else joined.push(each);
+  }
+  return joined;
 }
 
 /**
- * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ * A letter upper case, kept to one grapheme, so "ß" stays one letter rather than becoming "SS".
+ *
+ * @param letter - One grapheme
+ * @param locale - The card's language
+ * @returns It, upper case
+ */
+function upperLetter(letter: string, locale?: string): string {
+  return graphemes(upper(letter, locale))[0] ?? letter;
+}
+
+/** Georgian as it is written, Mkhedruli, whose capitals Georgian does not use for initials. */
+const MKHEDRULI = /[\u10D0-\u10FA\u10FD-\u10FF]/u;
+
+/**
+ * Upper case in a locale, falling back to the browser's where it cannot read the locale. Georgian
+ * stays as written: its capitals, Mtavruli, are a display style rather than initials.
  *
  * @param text - The text
  * @param locale - The card's language
  * @returns The text, upper case
  */
-function upper(text: string, locale?: string): string {
+export function upper(text: string, locale?: string): string {
+  if (MKHEDRULI.test(text)) return text;
   try {
     return text.toLocaleUpperCase(locale);
   } catch {
     return text.toLocaleUpperCase();
   }
+}
+
+/** A Thai or Lao vowel written before the consonant it is said after. */
+const LEADING_VOWEL = /^[\u0E40-\u0E44\u0EC0-\u0EC4]/u;
+
+/**
+ * A word's first letter: in Thai and Lao, the consonant after a vowel written ahead of it, as
+ * "เพชร" begins with พ.
+ *
+ * @param word - The word
+ * @returns Its first letter, or undefined for a word with none
+ */
+function firstLetter(word: string): string | undefined {
+  const letters = graphemes(word).filter((each) => LETTER.test(each));
+  const [first, next] = letters;
+  return first !== undefined && LEADING_VOWEL.test(first) && next !== undefined ? next : first;
 }
 
 /**
@@ -122,14 +248,12 @@ function upper(text: string, locale?: string): string {
  * @returns One or two letters; '' for a name with no letter at all
  */
 export function initialsOf(name: string, locale?: string): string {
-  // Each letter is upper-cased on its own and kept to one character, so "ß" stays one letter
-  // rather than becoming "SS".
   return name
     .split(WORD_BREAK)
-    .map((word) => graphemes(word).find((each) => LETTER.test(each)))
+    .map(firstLetter)
     .filter((first): first is string => first !== undefined)
     .slice(0, 2)
-    .map((letter) => graphemes(upper(letter, locale))[0] ?? letter)
+    .map((letter) => upperLetter(letter, locale))
     .join('');
 }
 
@@ -141,6 +265,64 @@ export function initialsOf(name: string, locale?: string): string {
  */
 export function lettersAreWide(letters: string): boolean {
   return !NARROW_SCRIPT.test(letters);
+}
+
+/** How far each measured text's ink reaches from its center, per unit of font size, by font. */
+const REACH = new Map<string, number>();
+
+/**
+ * How far letters' ink reaches from the point an avatar centers them on, in units of their font
+ * size: the corner of their ink's box, measured in bold in the page's font, the one Home
+ * Assistant and its theme give the card, with the browser's sans-serif after it as the card's own
+ * stack ends. Kept per letters and font once the page's fonts have loaded. Undefined where nothing
+ * can measure it.
+ *
+ * @param letters - The letters
+ * @returns The reach, or undefined
+ */
+function inkReach(letters: string): number | undefined {
+  if (typeof document === 'undefined' || !document.body) return undefined;
+  const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  const key = `${family}\n${letters}`;
+  const known = REACH.get(key);
+  if (known !== undefined) return known;
+  let context: CanvasRenderingContext2D | null = null;
+  try {
+    context = document.createElement('canvas').getContext('2d');
+  } catch {
+    context = null;
+  }
+  if (!context) return undefined;
+  context.font = `700 100px ${family}, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const box = context.measureText(letters);
+  const across = Math.max(box.actualBoundingBoxLeft, box.actualBoundingBoxRight);
+  const down = Math.max(box.actualBoundingBoxAscent, box.actualBoundingBoxDescent);
+  const reach = Math.hypot(across, down) / 100;
+  if (!Number.isFinite(reach) || reach <= 0) return undefined;
+  // A font still loading measures in its fallback, so it is measured again on the next draw.
+  if (document.fonts?.status !== 'loading') REACH.set(key, reach);
+  return reach;
+}
+
+/**
+ * The size letters take in a circle, in hundredths of its diameter: the share asked for, or less
+ * where the letters' ink would reach past nine tenths of the circle's radius at it. Only a script
+ * the shares were not judged on is measured (Devanagari, Tamil, Thai, Arabic, …), so Latin, Greek, Cyrillic, Han,
+ * Hangul and kana, with or without marks of their own, keep their share as it is.
+ *
+ * @param letters - The letters
+ * @param share - Their size, in hundredths of the diameter
+ * @returns The size that keeps them inside the circle, to a tenth
+ */
+export function lettersShare(letters: string, share: number): number {
+  if (SETTLED_SCRIPT.test(letters)) return share;
+  const reach = inkReach(letters);
+  // The ink keeps to 45 hundredths, nine tenths of the circle's radius of 50: a margin like the
+  // widest Latin pair's at its share.
+  if (reach === undefined || reach * share <= 45) return share;
+  return Math.floor(450 / reach) / 10;
 }
 
 /**
@@ -187,7 +369,7 @@ export function renderAvatar(
     html,
     'ccp-avatar-letters',
     letters,
-    count > 1 ? (lettersAreWide(letters) ? 38 : 44) : 56,
+    lettersShare(letters, count > 1 ? (lettersAreWide(letters) ? 38 : 44) : 56),
   );
   if (shape.kind === 'picture') hold(shape.src, data.person);
   const inner =
