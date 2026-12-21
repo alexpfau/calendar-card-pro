@@ -86,22 +86,25 @@ export function movedTimes(
   const start = times.start;
   const length = times.end.getTime() - start.getTime();
   const startMin = Zone.hours(start) * 60 + Zone.minutes(start);
-  const lengthMin = Math.ceil(length / 60_000);
   const lowest = Math.ceil(-startMin / step);
-  // It starts on the day, and it ends there too, at the next midnight at the latest: a move
-  // never makes a single-day event run into a day the grid may not even show.
-  const highest = Math.max(
-    lowest,
-    Math.min(
-      Math.floor((24 * 60 - 1 - startMin) / step),
-      Math.floor((24 * 60 - startMin - lengthMin) / step),
-    ),
-  );
-  const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
   const days = getCalendarDayDiff(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
   const day = addDays(start, days);
   const nextDay = addDays(day, 1).getTime();
   if (length > nextDay - day.getTime()) return undefined;
+  // It starts on the day, and it ends there too, at the next midnight at the latest: a move
+  // never makes a single-day event run into a day the grid may not even show. The quarter it may
+  // reach is reckoned on a 24-hour day, or on the day's own length where the clocks go back: a
+  // 25-hour day can end an event that starts up to an hour later, where its repeated hour is its
+  // last (backlog item 903). The search below settles the exact quarter.
+  const dayMs = Math.max(24 * 3_600_000, nextDay - day.getTime());
+  const highest = Math.max(
+    lowest,
+    Math.min(
+      Math.floor((24 * 60 - 1 - startMin) / step),
+      Math.floor((dayMs - startMin * 60_000 - length) / (step * 60_000)),
+    ),
+  );
+  const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
   const place = (count: number) => {
     const wall = atMinute(day.getTime(), startMin + count * step);
     Zone.setSeconds(wall, Zone.seconds(start), Zone.milliseconds(start));
@@ -112,7 +115,7 @@ export function movedTimes(
     const again = new Date(wall.getTime() + shift);
     return shift !== 0 && sameWallClock(again, wall) ? again : wall;
   };
-  // On a clock-change day, the nominal last fitting quarter can still end after midnight.
+  // On a clock-change day, a quarter the reckoning allows can still end after midnight.
   for (let count = steps; count >= lowest; count--) {
     const newStart = place(count);
     const end = newStart.getTime() + length;
