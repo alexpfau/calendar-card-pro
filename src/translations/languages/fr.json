@@ -27,6 +27,7 @@
   "noEvents": "Aucun événement",
   "loading": "Chargement des événements...",
   "error": "Erreur: Entité de calendrier introuvable ou mal configurée",
+  "setup": "Choisissez un calendrier ou une liste de tâches dans les paramètres de la carte.",
   "loadFailed": "Échec du chargement:",
   "stillLoading": "Chargement en cours:",
   "newEvent": "Nouvel événement",

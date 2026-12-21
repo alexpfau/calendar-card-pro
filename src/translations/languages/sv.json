@@ -27,6 +27,7 @@
   "noEvents": "Inga händelser",
   "loading": "Laddar kalenderhändelser...",
   "error": "Fel: Kalenderentiteten hittades inte eller är felaktigt konfigurerad.",
+  "setup": "Välj en kalender eller en att-göra-lista i kortets inställningar.",
   "loadFailed": "Kunde inte läsas in:",
   "stillLoading": "Läses fortfarande in:",
   "newEvent": "Ny händelse",

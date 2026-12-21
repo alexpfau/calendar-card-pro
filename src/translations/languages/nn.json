@@ -27,6 +27,7 @@
   "noEvents": "Ingen hendingar",
   "loading": "Lastar kalenderhendingar...",
   "error": "Feil: Kalendereininga vart ikkje funnen eller er ikkje konfigurert riktig",
+  "setup": "Vel ein kalender eller ei gjeremålsliste i kortinnstillingane.",
   "loadFailed": "Kunne ikkje lastast:",
   "stillLoading": "Lastar framleis:",
   "newEvent": "Ny hending",
