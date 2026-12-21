@@ -16,6 +16,7 @@ import * as Constants from '../src/config/constants';
 import * as OverlayConfig from '../src/config/overlay';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as TodoLists from '../src/todos/config';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 
@@ -609,6 +610,36 @@ describe('a profile of several calendars on a card without lists (A23)', () => {
     );
     expect(hidden(card)).toEqual(['source:anna/calendar.ben']);
     expect(head(card, P_ANNA).indeterminate).toBe(true);
+  });
+
+  // The row and its button were laid out only by the to-do seams' sheet, which a card without lists
+  // never adopts: the button fell under the row, an empty gray block with no chevron (backlog item
+  // 889). Read from the sheets the card adopted, so a rule left in a sheet it does not is missed.
+  it('lays out the profile’s row and its chevron button from the sheets it adopts', async () => {
+    const card = await mount(CALENDARS);
+    const sheets = card.shadowRoot!.adoptedStyleSheets;
+    expect(sheets).not.toContain(todoSeamStyles.styleSheet);
+    const rules = (list: CSSRuleList): CSSStyleRule[] =>
+      [...list].flatMap((rule) =>
+        'cssRules' in rule && !('selectorText' in rule)
+          ? rules((rule as CSSGroupingRule).cssRules)
+          : 'selectorText' in rule
+            ? [rule as CSSStyleRule]
+            : [],
+      );
+    const adopted = sheets.flatMap((sheet) => rules(sheet.cssRules));
+    const value = (selector: string, property: string) =>
+      adopted
+        .filter((rule) => rule.selectorText === selector)
+        .map((rule) => rule.style.getPropertyValue(property))
+        .filter((each) => each !== '');
+    expect(value('.legend-menu-person-head', 'display')).toEqual(['flex']);
+    expect(value('.legend-menu-person-head > .legend-menu-row', 'flex')).toEqual(['1 1 auto']);
+    expect(value('.legend-menu-disclose', 'width')).toEqual(['44px']);
+    expect(value('.legend-menu-disclose', 'background')).toEqual(['transparent']);
+    expect(value('.legend-menu-disclose svg', 'width')).toEqual(['20px']);
+    expect(value('.legend-menu-disclose svg', 'height')).toEqual(['20px']);
+    expect(value('.legend-menu-split', 'border-inline-start')).toHaveLength(1);
   });
 
   it('keeps a calendar its opener hid on its own hidden in Full Size, where it is its profile’s only one', async () => {
