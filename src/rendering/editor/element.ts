@@ -191,6 +191,7 @@ import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
+import * as ZoneLoader from '../../utils/zone-loader';
 
 /** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
 const PROFILE_AVATAR_STYLES = avatarStyles(css);
@@ -420,6 +421,16 @@ interface QuickSetupSession extends Preview.PreviewSession {
  * keeps the configuration it opened on until Split writes, so any other change, Undo, or leaving
  * the page cancels the run first.
  */
+/**
+ * A review window's identity: its two ends, as instants.
+ *
+ * @param window - The window (`split-review.ts` › `reviewWindow`)
+ * @returns Its key
+ */
+function splitWindowKey(window: Pick<SplitReview.ReviewWindow, 'start' | 'end'>): string {
+  return `${window.start.getTime()}|${window.end.getTime()}`;
+}
+
 interface SplitSession extends Preview.PreviewSession {
   /** The entry's key, which part 1 keeps. */
   readonly key: number;
@@ -441,6 +452,11 @@ interface SplitSession extends Preview.PreviewSession {
   readonly events?: Types.CalendarEventData[] | null;
   /** Which read the review waits for. */
   readonly reading?: number;
+  /**
+   * The window that read asked for (`splitWindowKey`). The window's ends are instants of the
+   * card's zone, so a zone that moves under Review moves the key, and the read is made again.
+   */
+  readonly readFor?: string;
 }
 
 /** What a color control writes for one of its rows or swatches (`colors.ts` › `ColorSpec`). */
@@ -1756,13 +1772,27 @@ export class CalendarCardProEditor extends LitElement {
    * has (`intl-locale-data.ts`). Without the polyfill it does nothing at all.
    */
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has('hass')) this._syncAvatarDark();
+    if (changed.has('hass')) {
+      this._syncAvatarDark();
+      // The editor's previews read days in the zone the card draws in (`zone-loader.ts`).
+      // Asked only when it moves, so an editor whose zone stays the browser's does nothing more.
+      const zone = ZoneLoader.cardZone(this.hass);
+      if (zone !== null && zone !== ZoneLoader.zoneWanted()) {
+        void ZoneLoader.wantZone(zone).then(() => this.requestUpdate());
+      }
+    }
     if (!this._config) return;
     // Leaving the entry's page, by Back, Previous or Next Calendar or a result, cancels a split.
     const route = this._nav.route;
     const here = (key: number): boolean => route.kind === 'entry' && route.key === key;
     if (this._split !== undefined && !here(this._split.key)) this._cancelSplit(false);
     if (this._splitDone !== undefined && !here(this._splitDone.key)) this._splitDone = undefined;
+    // Review's events were read for a window; once it moves (the card's zone, or the day), they
+    // describe days the card no longer shows, so they are read again.
+    const split = this._split;
+    if (split?.step === 2 && split.readFor !== undefined) {
+      if (splitWindowKey(this._splitWindow()) !== split.readFor) this._splitRead();
+    }
     const language = this._ctx.language;
     if (language === this._intlLanguage) return;
     this._intlLanguage = language;
@@ -14874,16 +14904,31 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._split;
     if (session === undefined) return;
     const read = step === 2 && session.events === undefined && session.reading === undefined;
-    const reading = read ? ++this._reads : session.reading;
-    this._splitChange({ step, reading });
+    this._splitChange({ step });
     this._focusSplit();
-    if (!read) return;
-    const hass = this.hass;
-    const window = SplitReview.reviewWindow(
+    if (read) this._splitRead();
+  }
+
+  /** The review's window for the configuration and zone the editor holds now. */
+  private _splitWindow(): SplitReview.ReviewWindow {
+    return SplitReview.reviewWindow(
       this._config!,
       this._viewForConfig(this._config!),
-      hass ?? undefined,
+      this.hass ?? undefined,
     );
+  }
+
+  /**
+   * Reads the calendar's events for Review's window, superseding any read before it: a reply is
+   * kept only while it is the read the review waits for.
+   */
+  private _splitRead(): void {
+    const session = this._split;
+    if (session === undefined) return;
+    const reading = ++this._reads;
+    const window = this._splitWindow();
+    this._split = { ...session, events: undefined, reading, readFor: splitWindowKey(window) };
+    const hass = this.hass;
     const entityId = Synthetic.entityIdOf(session.original);
     const done = (events: Types.CalendarEventData[] | null): void => {
       const current = this._split;
@@ -15252,11 +15297,7 @@ export class CalendarCardProEditor extends LitElement {
       } else {
         intro = t('split.review.intro', { name });
         const pair = this._splitPair(session)!;
-        const window = SplitReview.reviewWindow(
-          this._config!,
-          this._viewForConfig(this._config!),
-          this.hass ?? undefined,
-        );
+        const window = this._splitWindow();
         const reviewed =
           session.events === undefined || session.events === null
             ? undefined
