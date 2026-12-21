@@ -91,11 +91,51 @@ const SETTLED_SCRIPT =
  * A grapheme where the browser has no segmenter: a flag's two regional indicators, or a character,
  * with the signs before it that attach to the next letter (Unicode's prepend) and, after it, its
  * marks (Thai's and Lao's am among them), variation selectors, skin tones and tag characters and a
- * joined emoji's next part. A Hangul syllable written in jamo, or a syllable and the jamo after it,
- * is one character.
+ * joined emoji's next part. Hangul jamo are joined after it ({@link joinJamo}).
  */
 const CLUSTER =
-  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{1193F}\u{11941}\u{11A3A}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*(?:(?:[\u1100-\u115F\uA960-\uA97F]+(?:[\uAC00-\uD7A3]|[\u1160-\u11A7\uD7B0-\uD7C6])?|[\uAC00-\uD7A3]|[\u1160-\u11A7\uD7B0-\uD7C6]|[\u11A8-\u11FF\uD7CB-\uD7FB])[\u1160-\u11A7\uD7B0-\uD7C6]*[\u11A8-\u11FF\uD7CB-\uD7FB]*|[\s\S])(?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
+  /\p{Regional_Indicator}{2}|\r\n|[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u0D4E\u{110BD}\u{110CD}\u{111C2}\u{111C3}\u{113D1}\u{1193F}\u{11941}\u{11A84}-\u{11A89}\u{11D46}\u{11F02}]*[\s\S](?:\u200D\p{Extended_Pictographic}|[\p{M}\u0E33\u0EB3\u200C\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}])*/gu;
+
+/**
+ * A Hangul character's part in a syllable: a leading consonant, a vowel, a trailing consonant, or
+ * a whole syllable with or without its trailing consonant.
+ *
+ * @param character - One character
+ * @returns Its part, or undefined for anything else
+ */
+function jamoKind(character: string): 'L' | 'V' | 'T' | 'LV' | 'LVT' | undefined {
+  const code = character.codePointAt(0) ?? 0;
+  if ((code >= 0x1100 && code <= 0x115f) || (code >= 0xa960 && code <= 0xa97c)) return 'L';
+  if ((code >= 0x1160 && code <= 0x11a7) || (code >= 0xd7b0 && code <= 0xd7c6)) return 'V';
+  if ((code >= 0x11a8 && code <= 0x11ff) || (code >= 0xd7cb && code <= 0xd7fb)) return 'T';
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 0 ? 'LV' : 'LVT';
+  return undefined;
+}
+
+/**
+ * Joins Hangul jamo into their syllables as a segmenter does: a leading consonant takes anything
+ * but a trailing one, a vowel or an open syllable takes a vowel or a trailing consonant, and a closed one
+ * takes a trailing consonant.
+ *
+ * @param split - The text's characters, as the fallback cuts them
+ * @returns Them, a syllable's jamo joined
+ */
+function joinJamo(split: string[]): string[] {
+  const joined: string[] = [];
+  for (const each of split) {
+    const last = joined[joined.length - 1];
+    const before = last === undefined ? undefined : jamoKind(Array.from(last).pop() ?? '');
+    const after = jamoKind(each);
+    const joins =
+      after !== undefined &&
+      ((before === 'L' && after !== 'T') ||
+        ((before === 'V' || before === 'LV') && (after === 'V' || after === 'T')) ||
+        ((before === 'T' || before === 'LVT') && after === 'T'));
+    if (joins) joined[joined.length - 1] = last + each;
+    else joined.push(each);
+  }
+  return joined;
+}
 
 type GraphemeSegmenter = {
   segment(text: string): Iterable<{ segment: string }>;
@@ -136,7 +176,7 @@ const LETTER_FIRST = /^\p{L}/u;
 export function graphemes(text: string): string[] {
   const split = GRAPHEMES
     ? Array.from(GRAPHEMES.segment(text), (each) => each.segment)
-    : (text.match(CLUSTER) ?? []);
+    : joinJamo(text.match(CLUSTER) ?? []);
   const joined: string[] = [];
   for (const each of split) {
     const last = joined[joined.length - 1];
