@@ -508,7 +508,7 @@ describe('the sidebar with several lists under one profile', () => {
     ]);
   });
 
-  it("draws no avatar for a profile that writes none, and one letter at a source's size", async () => {
+  it("draws no avatar for a profile that writes none, and both letters at a source's size", async () => {
     const none = await mount({
       ...FAMILY,
       profiles: [{ ...FAMILY.profiles[0], avatar: 'none' }, FAMILY.profiles[1]],
@@ -522,7 +522,7 @@ describe('the sidebar with several lists under one profile', () => {
     });
     const avatars = $$(two, '.todo-sb-scroll .todo-source .ccp-avatar');
     expect(avatars.length).toBeGreaterThan(0);
-    for (const each of avatars) expect(text(each)).toBe('A');
+    for (const each of avatars) expect(text(each)).toBe('AL');
   });
 
   it("opens Anna's overview from her header", async () => {

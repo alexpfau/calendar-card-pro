@@ -31,18 +31,10 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
-import {
-  type AvatarData,
-  avatarLetters,
-  graphemes,
-  initialsOf,
-  isSmallRowAvatar,
-  lettersAreWide,
-  renderAvatar,
-} from './avatar';
+import { type AvatarData, graphemes, initialsOf, lettersAreWide, renderAvatar } from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
-import { isListOwner, listAvatarSize } from './list-avatar';
+import { isListOwner } from './list-avatar';
 import type { ListModel, Model, RowModel } from './model';
 import type { Priority } from './notes-line';
 import type { Session } from './session';
@@ -179,27 +171,21 @@ function initialOf(name: string): string {
 
 /**
  * The letters a face with no avatar draws: its name's initials, by the rule every avatar draws a
- * name's by, so a face says "SB" where the chip says "SB"; one letter where its avatar would draw
- * one, after a lane's title and under a sidebar row's; "?" for someone the card does not know. Two letters take a pair's
- * size, as an avatar's do.
+ * name's by, so a face says "SB" where the chip says "SB", at every size; "?" for someone the card
+ * does not know. Two letters take a pair's size, as an avatar's do.
  *
  * @param session - The surface's session
  * @param face - Who
- * @param at - Where they stand
  * @returns The letters
  */
 function faceLetters(
   session: Session,
   face: { readonly name: string; readonly unknown?: boolean },
-  at: Exclude<FacesAt, 'mark'> | 'tile',
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
   const letters = face.unknown
     ? '?'
-    : avatarLetters(
-        initialsOf(face.name, session.host.language()) || initialOf(face.name),
-        at === 'after' || at === 'below',
-      );
+    : initialsOf(face.name, session.host.language()) || initialOf(face.name);
   const pair = graphemes(letters).length > 1;
   return html`<span
     class=${pair ? (lettersAreWide(letters) ? 'todo-face-pair todo-face-wide' : 'todo-face-pair') : nothing}
@@ -320,14 +306,9 @@ export function faces(
         ? renderAvatar(
             { html, picture: session.kit.picture, hold: session.kit.holdPicture },
             face.avatar,
-            {
-              className: 'todo-face',
-              // After a lane's title, a row avatar's 1em, and on the line under a sidebar title, its
-              // size: one letter, as the row's own draws.
-              small: at === 'after' || at === 'below',
-            },
+            { className: 'todo-face' },
           )
-        : html`<span class="todo-face todo-face-initial">${faceLetters(session, face, at)}</span>`;
+        : html`<span class="todo-face todo-face-initial">${faceLetters(session, face)}</span>`;
     })}${more ? html`<span class="todo-face todo-face-more"><bdi dir="ltr">+${more}</bdi></span>` : nothing}</span
   >`;
 }
@@ -417,8 +398,7 @@ export function slotPeople(
  *
  * @param session - The surface's session
  * @param tokens - Their tokens, never empty
- * @param listId - The to-do's list, whose profile's `avatar_size` the place is drawn at
- * @param small - Whether the place is a one-line entry's, under about 16px
+ * @param listId - The to-do's list
  * @param unassigned - What the place draws for the to-do given to nobody; undefined for nothing
  * @returns The avatar, or the stack and "+N"; undefined where nobody it names draws anything there
  */
@@ -426,7 +406,6 @@ export function slotAvatar(
   session: Session,
   tokens: readonly string[],
   listId: string,
-  small: boolean,
   unassigned: unknown,
 ): TemplateResult | undefined {
   const { html, nothing } = session.kit.lit;
@@ -435,7 +414,6 @@ export function slotAvatar(
     each === OWNER
       ? unassigned
       : renderAvatar({ html, picture: session.kit.picture, hold: session.kit.holdPicture }, each, {
-          small: small || isSmallRowAvatar(listAvatarSize(session, listId)),
           className: 'row-avatar',
         }),
   );

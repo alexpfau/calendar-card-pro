@@ -56,8 +56,6 @@ export interface AvatarTags {
 export interface AvatarOptions {
   /** The circle's diameter, a CSS length; unset, the surface's stylesheet sizes it. */
   readonly size?: string;
-  /** A circle under about 16px, a Month line's or a Grid block's: initials draw one letter. */
-  readonly small?: boolean;
   /** Classes added to the avatar's own. */
   readonly className?: string;
   /**
@@ -136,18 +134,6 @@ export function initialsOf(name: string, locale?: string): string {
 }
 
 /**
- * The letters a circle draws: both, or the first alone in a small circle, where two smear.
- *
- * @param letters - The initials
- * @param small - Whether the circle is under about 16px
- * @returns The letters drawn
- */
-export function avatarLetters(letters: string, small: boolean): string {
-  if (!small) return letters;
-  return graphemes(letters)[0] ?? '';
-}
-
-/**
  * Whether two letters need the smaller size a wide script takes (Cyrillic, Han, Hangul, …).
  *
  * @param letters - The letters drawn
@@ -172,16 +158,16 @@ export function renderAvatar(
 ): TemplateResult {
   const { html, picture, hold } = tags;
   const { shape, color } = data;
-  const small = options.small === true;
+  // Two letters are drawn as two in every circle, a Month line's 12px included (backlog item 890):
+  // they tell "AB" from "A". The pair takes a smaller share of the circle so it fits.
   const letters = shape.kind === 'picture' || shape.kind === 'initials' ? shape.letters : '';
-  const drawn = avatarLetters(letters, small);
-  const count = graphemes(drawn).length;
+  const count = graphemes(letters).length;
   const classes = [
     'ccp-avatar',
     `ccp-avatar-${shape.kind}`,
     color === undefined ? 'ccp-avatar-neutral' : '',
     count > 1
-      ? lettersAreWide(drawn)
+      ? lettersAreWide(letters)
         ? 'ccp-avatar-pair ccp-avatar-wide'
         : 'ccp-avatar-pair'
       : '',
@@ -200,8 +186,8 @@ export function renderAvatar(
   const lettersPart = svgText(
     html,
     'ccp-avatar-letters',
-    drawn,
-    count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
+    letters,
+    count > 1 ? (lettersAreWide(letters) ? 38 : 44) : 56,
   );
   if (shape.kind === 'picture') hold(shape.src, data.person);
   const inner =
@@ -248,30 +234,6 @@ function svgText(
   // One line, so the text holds the letters alone, as the tests and the fit read them.
   // prettier-ignore
   return html`<svg class=${className} viewBox="0 0 100 100" focusable="false"><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size=${share}>${text}</text></svg>`;
-}
-
-/**
- * Whether a written `avatar_size` is below the size two letters need, so the avatar draws one, as a
- * Month line's does. Only a pixel size can be judged before layout; any other unit is taken as
- * large enough.
- *
- * @param size - The size as written
- * @returns True for a pixel size under 16
- */
-export function isSmallAvatarSize(size: string | undefined): boolean {
-  const px = size === undefined ? undefined : /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(size)?.[1];
-  return px !== undefined && Number(px) < 16;
-}
-
-/**
- * Whether the avatar ahead of a row's title draws one letter: unset, it is a label's 1em, 14px at
- * the card's text size, under the 16px two letters need; written, as {@link isSmallAvatarSize}.
- *
- * @param size - The profile's `avatar_size` as written; undefined where it writes none
- * @returns True unset, and for a pixel size under 16
- */
-export function isSmallRowAvatar(size: string | undefined): boolean {
-  return size === undefined || isSmallAvatarSize(size);
 }
 
 /** Set on an avatar whose picture failed to load, which then shows its letters. */

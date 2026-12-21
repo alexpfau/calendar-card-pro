@@ -172,8 +172,7 @@ export function sourceOf(
   const { html, nothing } = session.kit.lit;
   // The profile's avatar leads where profiles meet, by the shared rule (`listAvatar`): not where
   // the profile is that list alone, nor where the list turns it off.
-  // Drawn at the source's size, under 16px: one initial, as a Month line's (design §5).
-  const avatar = (profile && listAvatar(session, list.id, { small: true })) ?? nothing;
+  const avatar = (profile && listAvatar(session, list.id)) ?? nothing;
   const lead = avatar !== nothing;
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
