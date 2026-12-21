@@ -16,7 +16,7 @@ Each all-day event is a filled pill: Leo's daycare closure in his green, collect
 
 ## 📋 Copy the Card
 
-Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` avatar with a person from your Home Assistant. The lines above `profiles:` speak for the whole card, `todos` among them for the errands; under it, each profile holds a person's or a purpose's calendars, its blocks each picking their own events, and the last holds the errands list.
+Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` with a person from your Home Assistant. The lines above `profiles:` speak for the whole card, `todos` among them for the errands; under it, each profile holds a person's or a purpose's calendars, its blocks each picking their own events, and the last holds the errands list.
 
 The blocks rely on how the events are written in the calendars:
 
@@ -61,21 +61,21 @@ profiles:
   # Anna's own calendar, under her face
   - id: anna
     color: '#ff6c92'
-    avatar: person.anna
+    person: person.anna
     calendars:
       - calendar.anna
 
   # Ben's own calendar, under his face
   - id: ben
     color: '#03a9f4'
-    avatar: person.ben
+    person: person.ben
     calendars:
       - calendar.ben
 
   # Leo's own calendar, under his face
   - id: leo
     color: '#66bb6a'
-    avatar: person.leo
+    person: person.leo
     calendars:
       - calendar.leo
 
@@ -116,7 +116,7 @@ profiles:
 
   # 🗑️ Collection day — gone once the truck has been
   - id: trash_pickup
-    show_in_legend: false # for everyone, so the filter never hides it
+    show_in_legend: false # for everyone, so no chip hides it
     color: '#b388ff'
     avatar: 🗑️
     calendars:
@@ -145,7 +145,7 @@ Where a calendar holds several kinds of event, this card lists it more than once
 | ----------------------- | ----------------------------------------------------------- | ------ |
 | `calendar.anna`         | Anna's own plans                                            | 1      |
 | `calendar.ben`          | Ben's own plans                                             | 1      |
-| `calendar.leo`          | Leo's daycare, naps and classes                             | 1      |
+| `calendar.leo`          | Leo's daycare and classes                                   | 1      |
 | `calendar.work`         | Ben's working hours, a few of them marked `#family`         | 2      |
 | `calendar.family`       | what belongs to nobody in particular, a visit or a birthday | 2      |
 | `calendar.trash_pickup` | the recycling and trash collection days                     | 1      |
@@ -184,7 +184,7 @@ A hallway is where the house is left, so the card carries one to-do list, **Erra
 
 ### Three People, One Card
 
-[`avatar: person.anna`](/features/people#name-color-avatar) on each person's profile shows that person's picture from Home Assistant before every title of the profile's calendars, the same faces as on [the Family Hub](/guide/family-calendar#a-face-for-every-profile), so whose evening is booked shows before anyone can read the title. The work profile carries `avatar: person.ben`, so Ben's face is on both work blocks too, and _Busy_ says who without saying what with. The Family, Trash pickup and Errands rows carry `show_avatar: false`, so their own 🎂, 👨‍👩‍👦, 🗑️ and 👜 labels lead them alone.
+[`person: person.anna`](/features/people#name-color-avatar) on each person's profile links it to that person in Home Assistant, so her picture leads every title of the profile's calendars, the same faces as on [the Family Hub](/guide/family-calendar#a-face-for-every-profile), so whose evening is booked shows before anyone can read the title. The work profile carries `avatar: person.ben`, so Ben's face is on both work blocks too, and _Busy_ says who without saying what with. The Family, Trash pickup and Errands rows carry `show_avatar: false`, so their own 🎂, 👨‍👩‍👦, 🗑️ and 👜 labels lead them alone.
 
 The three personal blocks filter nothing. A calendar that already means one thing needs no help.
 
@@ -230,7 +230,7 @@ The lines above `profiles:` apply to every block at once, so a box, a color or a
 ::: details The Filter, Paging & Search
 
 - A swipe pages too.
-- The filter lists a row for each profile, five rather than eight blocks, each led by its avatar, then the Errands list under **To-do lists**: hiding Work hides both halves of Ben's work, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) on its profile gives it no row and keeps it on screen whatever is hidden. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them.
+- The filter lists a row for each profile, five rather than eight blocks, each led by its avatar, then the Errands list under **To-do lists**: hiding Work hides both halves of Ben's work, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) on its profile gives it no row, so no chip hides it. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them; only **Only**, showing one profile alone, takes it off.
 - **Only**, beside each row of the filter, shows that profile alone, with the errands handed to it in their details' **Assigned to**. See [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 - The magnifier finds an event a year back or ahead, such as the next birthday, and searches titles as the card draws them, so a _Busy_ event is found as Busy, never by its meeting's name.
 
@@ -260,38 +260,39 @@ Home Assistant holds a color for each calendar. To follow it, set `accent_color:
 accent_color: home-assistant # each calendar's color, as set in Home Assistant
 profiles:
   - id: anna
-    avatar: person.anna # and no color in any profile
+    person: person.anna # and no color in any profile
     calendars:
       - calendar.anna
 ```
 
 Both blocks of a split calendar then share its color. A Local Calendar has none until you give it one, and takes your theme's primary color meanwhile; see [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant). Keep `duplicate_accent_color` matching the Family calendar, so shared plans still read as the family's.
 
-### Larger Faces & a Briefcase for Work
+### Larger Faces & a Work Tag
 
-A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `avatar_size` to each person's profile, and give both work blocks a label of two parts, which stands in for the work profile's avatar:
+A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `avatar_size` to each person's profile and to the work profile, and give both work blocks a gray **Work** tag:
 
 ```yaml
 profiles:
   - id: anna
     color: '#ff6c92'
-    avatar: person.anna
+    person: person.anna
     avatar_size: 1.5em # one and a half times the text's size
     calendars:
       - calendar.anna
   # ben and leo the same way
   - id: work
     color: '#90a4ae'
+    avatar: person.ben
+    avatar_size: 1.5em
     calendars:
       - entity: calendar.work
         # filter_field, allowlist and the rest as above
-        label: [person.ben, mdi:briefcase] # Ben, at work
-        label_image_size: 1.5em
-        show_avatar: false
+        label: Work
+        label_type: tag # Ben's face, then a gray Work tag
       # and the Busy block the same way
 ```
 
-`avatar_size` and [`label_image_size`](/features/core-settings#sizing-a-picture-label) draw each face larger, and a title that wraps keeps its later lines clear of it. A [`label` written as a list](/features/core-settings#combining-a-picture-an-icon-text) draws its parts in order, so both work blocks show Ben's face and a briefcase, while his own plans keep his face alone. The 🎂, 👨‍👩‍👦 and 🗑️ labels keep the size of the text, and a face inside an all-day pill keeps the pill's height.
+[`avatar_size`](/features/people#name-color-avatar) draws each face larger, and a title that wraps keeps its later lines clear of it. [`label_type: tag`](/features/core-settings#choosing-how-a-label-is-read) draws the label as a small gray tag after the work profile's avatar, so both work blocks show Ben's face and **Work**, while his own plans keep his face alone. The 🎂, 👨‍👩‍👦 and 🗑️ labels keep the size of the text, and a face inside an all-day pill keeps the pill's height.
 
 ### Read-Only Events on a Shared Screen
 

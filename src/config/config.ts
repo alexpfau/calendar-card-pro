@@ -6,7 +6,7 @@ import * as Constants from './constants';
 import * as Migrate from './migrate';
 import { toMinuteStep } from './minute-step';
 import * as Profiles from './profiles';
-import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
+import { simpleAgenda, twoDayGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
@@ -2148,7 +2148,7 @@ function suggestionLists(states: Types.Hass['states']): string[] {
   return [...withItems, ...empty].slice(0, 3);
 }
 
-function todayTomorrowOptions(weatherEntity: string | undefined): Record<string, unknown> {
+function twoDayOptions(weatherEntity: string | undefined): Record<string, unknown> {
   const forecast = () => ({ position: 'both', event: { show_conditions: false } });
   return {
     view: 'grid',
@@ -2156,7 +2156,7 @@ function todayTomorrowOptions(weatherEntity: string | undefined): Record<string,
     toolbar: { show: true, overlay: true },
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
     show_progress_bar: true,
-    time_grid: { ...todayTomorrowGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
+    time_grid: { ...twoDayGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
     ...(weatherEntity
       ? {
           weather_entity: weatherEntity,
@@ -2284,8 +2284,8 @@ export function getEntitySuggestion(
       config: config(simpleAgenda()),
     },
     {
-      label: 'Today & Tomorrow',
-      config: config(todayTomorrowOptions(weatherEntity)),
+      label: 'Two Days by the Hour',
+      config: config(twoDayOptions(weatherEntity)),
     },
     {
       label: 'Everything',

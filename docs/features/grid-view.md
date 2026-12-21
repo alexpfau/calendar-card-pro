@@ -31,7 +31,7 @@ column, and a single day makes a compact "what's left of today" card.
 
 Three days on a dashboard column, from one calendar. Every event keeps a single accent
 color, and the lanes stay wide enough for each block to show its title and its time.
-[Today & Tomorrow](/guide/today-and-tomorrow) shows two days by the hour on anything from a
+[Today & Tomorrow by the Hour](/guide/family-calendar#today-tomorrow-by-the-hour) shows two days by the hour on anything from a
 phone to a kitchen tablet.
 
 Grid view reads its colors from the active theme, so an unstyled card follows light and dark
