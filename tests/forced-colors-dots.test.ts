@@ -75,6 +75,22 @@ describe('forced colors keep color dots and chip states (backlog item 874)', () 
       'border-color: GrayText',
       'color: GrayText',
     ]);
+    // The edge's pixel goes back to the target, and the pointer's and the press's outlines stay
+    // inside the edge.
+    expect(forced(card, '.legend-chip::before')).toEqual([
+      'inset-block: -11px',
+      'inset-inline: -3px',
+    ]);
+    expect(forced(card, '.large-controls .legend-chip::before')).toEqual([
+      'inset-block: -7px',
+      'inset-inline: -5px',
+    ]);
+    expect(forced(card, '.legend-chip:hover:not(:focus-visible)')).toContain(
+      'outline-offset: -2px',
+    );
+    expect(forced(card, '.legend-chip:active:not(:focus-visible)')).toContain(
+      'outline-offset: -4px',
+    );
   });
 
   it('keeps a swatch’s color where the color is the choice or the value shown', () => {
