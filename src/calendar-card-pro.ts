@@ -1741,7 +1741,7 @@ class CalendarCardPro extends LitElement {
     if (!drawn) return undefined;
     const stored = (event: Types.CalendarEventData) => event._source ?? event;
     const at = (edge: Types.CalendarEventData['start'] | undefined) =>
-      edge?.dateTime ? String(new Date(edge.dateTime).getTime()) : (edge?.date ?? '');
+      edge?.dateTime ? String(Zone.parse(edge.dateTime).getTime()) : (edge?.date ?? '');
     const was = stored(drawn);
     const candidates =
       was.uid && !this._failedEntities.includes(calendarId)
@@ -5841,6 +5841,8 @@ class CalendarCardPro extends LitElement {
       this.config.start_date ?? '',
       this.config.days_to_show,
       firstDayOfWeek,
+      // The same date is another moment in another zone.
+      Zone.key(),
     ].join('|');
     if (this._homeWindowCache?.key !== key) {
       const { start } = EventUtils.getTimeWindow(
@@ -6255,6 +6257,43 @@ class CalendarCardPro extends LitElement {
 
   /** Stops drawing again whenever the card's zone changes (`Zone.onChange`). */
   private _stopZoneWatch?: () => void;
+
+  /** The zone revision (`Zone.currentRevision`) the card's days were last worked out under. */
+  private _zoneRevision = Zone.currentRevision();
+
+  /**
+   * Lets go of everything worked out in the zone the card drew in before (backlog item 900), as a
+   * change of Home Assistant's first weekday does for its weeks: a move or a new event being
+   * drawn ends without writing, since their wall times were read in the old zone (an open
+   * popover closes itself the same way); an open search closes; the timers forget the day and
+   * the boundary they were set for; the forecast is asked for again, since its keys are days and
+   * hours; the to-do lists read their dues again from the snapshots they hold, in the store, without
+   * subscribing afresh, which would end a write under way (`todos/store.ts` › `inZone`); and the
+   * events are worked out again, from the cache under the new zone's key or
+   * the network, around the day on screen.
+   */
+  private _zoneMoved(): void {
+    this._endMove();
+    if (this._draft) this._endDraft();
+    this._search?.close();
+    // Its day is a midnight of the old zone, and its title, rows and Add all read it.
+    this._dayPanel?.close();
+    this._midnightArmedDay = null;
+    this._nowBoundaryEvents = null;
+    this.weatherForecasts = { daily: {}, hourly: {} };
+    this._weatherCurrentAt = {};
+    this._weatherSetupVersion++;
+    this._cleanupWeatherSubscriptions();
+    if (this.hass) this._scheduleWeatherSetup();
+    if (this._pageRequested !== null) {
+      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
+      // Loaded again whether or not the page's key moved: a request for the old zone's window
+      // still in flight must not be drawn, and every load supersedes the one before.
+      this.updateEvents('page');
+    } else if (!this._appearLoadPending) {
+      this.updateEvents('cache');
+    }
+  }
 
   /**
    * Holds the card from drawing for the first time until what it waits for is in, or
@@ -6778,7 +6817,7 @@ class CalendarCardPro extends LitElement {
 
     // One second past, so the render it causes reads the new day even if the timer fires a
     // little early. Built from local fields, so a DST night is as long as it really is.
-    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    const nextMidnight = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 1, 0, 0, 1);
     this._midnightTimerId = window.setTimeout(() => {
       this._midnightTimerId = null;
       this._midnightArmedDay = null;
@@ -6972,10 +7011,10 @@ class CalendarCardPro extends LitElement {
     const today = new Date(now);
     // One second past, so the render reads the new day even if the timer fires a little early.
     // Built from local fields, so a DST night is as long as it really is.
-    const midnight = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + 1,
+    const midnight = Zone.at(
+      Zone.year(today),
+      Zone.month(today),
+      Zone.date(today) + 1,
       0,
       0,
       1,
@@ -8189,7 +8228,7 @@ class CalendarCardPro extends LitElement {
         this._goToPage(
           this._monthStartsAtWeek
             ? Paging.pageContaining(day, from, from.days)
-            : new Date(day.getFullYear(), day.getMonth(), 1),
+            : Zone.at(Zone.year(day), Zone.month(day), 1),
         );
       } else if (!drawn) {
         return;
@@ -8254,10 +8293,10 @@ class CalendarCardPro extends LitElement {
     const monthAway = (months: number): Date => {
       if (this._monthStartsAtWeek) return Dates.addDays(day, months * this._monthPageDays);
       const named = Paging.majorityMonth(this._pageRange(this._pageRequested));
-      const year = named.getFullYear();
-      const month = named.getMonth() + months;
-      const last = new Date(year, month + 1, 0).getDate();
-      return new Date(year, month, Math.min(day.getDate(), last));
+      const year = Zone.year(named);
+      const month = Zone.month(named) + months;
+      const last = Zone.date(Zone.at(year, month + 1, 0));
+      return Zone.at(year, month, Math.min(Zone.date(day), last));
     };
     const moves: Readonly<Record<string, () => Date>> = {
       ArrowLeft: () => Dates.addDays(day, -across),
@@ -9194,7 +9233,8 @@ class CalendarCardPro extends LitElement {
     }
     return this.config.entities.some((entry) => {
       const entity = typeof entry === 'string' ? entry : entry.entity;
-      const labels = typeof entry === 'string' ? [] : Helpers.labelParts(entry.label);
+      // Its rules' labels too, which can name a person the entry does not.
+      const labels = EventUtils.labelsOf(entry);
       return (
         previous.states[entity] !== this.hass?.states[entity] ||
         labels.some(
@@ -9327,12 +9367,16 @@ class CalendarCardPro extends LitElement {
       const person = avatarPerson(profile);
       if (person !== undefined) named.push(person);
     }
-    // A calendar's or a list's label written as a person draws that person's picture.
-    for (const entry of [...(this.config?.entities ?? []), ...(this.config?.todo_lists ?? [])]) {
-      if (typeof entry === 'string') continue;
-      for (const part of Helpers.labelParts(entry.label)) {
-        if (PersonPictures.isPersonEntityId(part)) named.push(part);
-      }
+    // A calendar's or a list's label written as a person draws that person's picture, and so
+    // does a calendar rule's.
+    const labels = [
+      ...(this.config?.entities ?? []).flatMap((entry) => EventUtils.labelsOf(entry)),
+      ...(this.config?.todo_lists ?? []).flatMap((entry) =>
+        typeof entry === 'string' ? [] : Helpers.labelParts(entry.label),
+      ),
+    ];
+    for (const part of labels) {
+      if (PersonPictures.isPersonEntityId(part)) named.push(part);
     }
     // A card whose profiles name nobody reads nothing of Home Assistant here.
     if (named.length === 0) return;
@@ -9621,6 +9665,12 @@ class CalendarCardPro extends LitElement {
         this._reconcileDock();
         this.requestUpdate();
       }
+    }
+
+    // The zone every card on the page shares moved: everything worked out in the old one goes.
+    if (this._zoneRevision !== Zone.currentRevision()) {
+      this._zoneRevision = Zone.currentRevision();
+      this._zoneMoved();
     }
 
     // Reconciled after every update rather than acquired once: the view can change after
@@ -11151,7 +11201,7 @@ class CalendarCardPro extends LitElement {
       );
       const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
       const now = new Date();
-      now.setSeconds(0, 0);
+      Zone.setSeconds(now, 0, 0);
       // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
       const lane = this._newLane(shown);
       for (const { element, slot, day } of bodies) {
@@ -11502,7 +11552,7 @@ class CalendarCardPro extends LitElement {
   ): Types.CalendarEventData {
     const { times } = shown;
     const dayAfter = (date: Date) =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + 1);
     const span = {
       start: times.allDay
         ? { date: FormatUtils.getLocalDateKey(times.start) }
@@ -11560,11 +11610,14 @@ class CalendarCardPro extends LitElement {
     }
     if (!dayStarts.length) return byDay;
     // The entry it matched where one admits it, a private one included, which the first may not be.
+    const calendarEntry = config.entities.find(
+      (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
+    );
     const entry =
       matched?._matchedConfig ??
-      config.entities.find(
-        (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
-      );
+      (typeof calendarEntry === 'object'
+        ? EventUtils.entryForTitle(calendarEntry, (source._source ?? source).summary)
+        : calendarEntry);
     const asItStands: Types.CalendarEventData = {
       ...source,
       ...(typeof entry === 'object' && { _matchedConfig: entry }),
@@ -11584,11 +11637,11 @@ class CalendarCardPro extends LitElement {
     asItStands._entityLabel = EventUtils.getEntityLabel(source._entityId, config, asItStands);
     const first = new Date(Math.min(...dayStarts));
     const last = new Date(Math.max(...dayStarts));
-    const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    const end = Zone.at(Zone.year(last), Zone.month(last), Zone.date(last) + 1);
     const asBanner = EventUtils.drawsAsGridBanner(asItStands, config);
     for (const piece of GridUtils.splitGridEventByDay(asItStands, first, end)) {
       const day = piece.start.dateTime
-        ? new Date(piece.start.dateTime)
+        ? Zone.parse(piece.start.dateTime)
         : FormatUtils.parseAllDayDate(piece.start.date ?? '');
       byDay.set(GridDraft.dayOf(day.getTime()), asBanner ? { ...piece, _gridBanner: true } : piece);
     }
@@ -15837,7 +15890,7 @@ class CalendarCardPro extends LitElement {
     const from = this._pageRange(this._pageRequested);
     if (this.effectiveView === 'month' && !this._monthStartsAtWeek) {
       const month = Paging.majorityMonth(from);
-      this._goToPage(new Date(month.getFullYear(), month.getMonth() + direction, 1));
+      this._goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
       return;
     }
     if (this._pagesByWeek) {
@@ -15870,7 +15923,7 @@ class CalendarCardPro extends LitElement {
     if (isNaN(date.getTime())) return;
 
     if (this.effectiveView === 'month' && !this._monthStartsAtWeek) {
-      this._goToPage(new Date(date.getFullYear(), date.getMonth(), 1));
+      this._goToPage(Zone.at(Zone.year(date), Zone.month(date), 1));
       return;
     }
 
@@ -16266,7 +16319,7 @@ class CalendarCardPro extends LitElement {
   private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
     if (this._isBeingEdited || this.isLoading) return false;
     const [year, month, date] = key.split('-').map(Number);
-    const day = new Date(year, month - 1, date);
+    const day = Zone.at(year, month - 1, date);
     if (this.effectiveView === 'grid') {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it

@@ -40,6 +40,7 @@ import * as Paging from '../utils/paging';
 import { isPrivate } from '../utils/private-events';
 import * as Search from '../utils/search';
 import * as Visibility from '../utils/visibility';
+import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -432,6 +433,8 @@ export class SearchSession implements SearchSource {
       // The months and days the rows are dated with come from `Intl`, which can learn the card's
       // language while the page is open (`intl-locale-data.ts`).
       intlGeneration(),
+      // And from the zone the card draws in.
+      Zone.key(),
     ];
     const memo = this._rows;
     if (memo && memo.key.every((part, index) => part === key[index])) return memo.rows;

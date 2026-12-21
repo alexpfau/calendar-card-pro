@@ -187,6 +187,8 @@ export interface ChildGroupModel {
   /** Its place in the keyboard grab's preview order, drawn by CSS `order`. */
   readonly place?: number;
   readonly rows: ReadonlyArray<ChildRowModel>;
+  /** Drawn under its rows: the offer to fold a calendar's keyword entries into rules. */
+  readonly after?: unknown;
 }
 
 /**
@@ -239,7 +241,7 @@ export function childList(groups: ReadonlyArray<ChildGroupModel>): TemplateResul
                   ${moreButton(row.more)}
                 </div>
                 ${row.strip ?? nothing}`,
-          )}
+          )}${group.after ?? nothing}
         </div>`,
     )}
   </div>`;

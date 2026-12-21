@@ -38,6 +38,8 @@ export interface Snapshot {
   readonly buttonKeys: ReadonlyArray<number>;
   /** A key per entry of `todo_lists`, on a card that has written one. */
   readonly todoListKeys?: ReadonlyArray<number>;
+  /** A key per rule of each entry whose rules the editor has drawn, by the entry's key. */
+  readonly ruleKeys?: ReadonlyArray<readonly [number, ReadonlyArray<number>]>;
 }
 
 /** Where a change was made, which Undo and Redo return to. */

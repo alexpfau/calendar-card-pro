@@ -199,7 +199,14 @@ export function searchWindow(now: Date): SearchWindow {
   const today = startOfDay(now);
   const start = sameDayIn(today, -1);
   const end = addDays(sameDayIn(today, 1), 1);
-  return { start, end, days: getCalendarDayDiff(start, end), key: getLocalDateKey(start) };
+  // The zone is part of the key: the same date names other moments in another zone.
+  const zone = Zone.key();
+  return {
+    start,
+    end,
+    days: getCalendarDayDiff(start, end),
+    key: zone ? `${getLocalDateKey(start)} ${zone}` : getLocalDateKey(start),
+  };
 }
 
 /**

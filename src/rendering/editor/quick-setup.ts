@@ -34,6 +34,7 @@ import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
 import { weatherEntityOf } from '../../utils/weather-position';
+import * as Zone from '../../utils/zone';
 
 /** What Quick Setup has been told. */
 export interface QuickSetupAnswers {
@@ -857,7 +858,7 @@ export function gridHours(
   home?: Days.Home | null,
 ): readonly [string, string] {
   const at = (minutes: number): string =>
-    Days.formatTime(new Date(2000, 0, 1, 0, minutes), config, home);
+    Days.formatTime(Zone.at(2000, 0, 1, 0, minutes), config, home);
   const [from, until] = gridBand(config);
   return [at(from), at(until)];
 }

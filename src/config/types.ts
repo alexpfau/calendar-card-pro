@@ -1356,6 +1356,42 @@ export interface EntityConfig {
    * belongs to rather than what it shows.
    */
   private?: boolean;
+  /**
+   * A label and a color for this entry's events by the words in their titles: the first rule
+   * whose `words` the title holds gives the event its `label` and `color`, and what it leaves
+   * unset stays the entry's. Style only: rules never show or hide an event, which stays the
+   * filters' job. Applied while events are processed (`events.ts` › `entryForTitle`), as a copy
+   * of this entry the event carries in `_matchedConfig`. A private entry's rules do nothing.
+   */
+  rules?: ReadonlyArray<TitleRule>;
+  /**
+   * The rule that gave an event its look, on the copy of the entry `entryForTitle` makes, never
+   * written: its color is read at render time, over the entry's (`resolveAccentColor`).
+   */
+  _matchedRule?: TitleRule;
+  /**
+   * The entry a rule's copy was made from, never written (`events.ts` › `entryOf`). A property
+   * rather than a side table, so the copies that spread an entry keep it.
+   */
+  _baseEntry?: EntityConfig;
+}
+
+/**
+ * One of a calendar's `rules`: the words an event's title has to hold, and the look it gives the
+ * event.
+ */
+export interface TitleRule {
+  /**
+   * What the title has to hold, as `allowlist` reads it: a regular expression, so `|` separates
+   * alternatives, always case-insensitive.
+   */
+  readonly words: string;
+  /** How `words` matches, as `filter_match` reads for `allowlist`. Unset is anywhere. */
+  readonly match?: FilterMatch;
+  /** The label the event takes in place of the calendar's, read by its shape. */
+  readonly label?: WrittenLabel;
+  /** The event's accent, over the calendar's and its profile's. */
+  readonly color?: string;
 }
 
 /** Weather position-specific styling configuration. */

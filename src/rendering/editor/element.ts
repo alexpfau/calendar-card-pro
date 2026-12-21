@@ -110,6 +110,7 @@ import * as QuickSetup from './quick-setup';
 import * as Reorder from './reorder';
 import * as Reset from './reset';
 import * as Routing from './routing';
+import * as Rules from './rules';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import { TOOLBAR_BUTTON_PATH, buildToolbarButtonSchema } from './schemas/card';
 import { ENTITY_TRISTATE_STORED, buildEntitySchema } from './schemas/entity';
@@ -156,6 +157,7 @@ import * as PickView from './views/pick';
 import * as ProfilesView from './views/profiles';
 import * as QuickSetupView from './views/quick-setup';
 import * as ReorderView from './views/reorder';
+import * as RulesView from './views/rules';
 import { ScopePreview, type ScopePreviewWant } from './views/scope-preview';
 import { scrollContainer } from './views/scroll';
 import * as SearchView from './views/search';
@@ -189,6 +191,7 @@ import * as PersonPictures from '../../utils/person-pictures';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
+import * as ZoneLoader from '../../utils/zone-loader';
 
 /** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
 const PROFILE_AVATAR_STYLES = avatarStyles(css);
@@ -418,6 +421,16 @@ interface QuickSetupSession extends Preview.PreviewSession {
  * keeps the configuration it opened on until Split writes, so any other change, Undo, or leaving
  * the page cancels the run first.
  */
+/**
+ * A review window's identity: its two ends, as instants.
+ *
+ * @param window - The window (`split-review.ts` › `reviewWindow`)
+ * @returns Its key
+ */
+function splitWindowKey(window: Pick<SplitReview.ReviewWindow, 'start' | 'end'>): string {
+  return `${window.start.getTime()}|${window.end.getTime()}`;
+}
+
 interface SplitSession extends Preview.PreviewSession {
   /** The entry's key, which part 1 keeps. */
   readonly key: number;
@@ -439,6 +452,11 @@ interface SplitSession extends Preview.PreviewSession {
   readonly events?: Types.CalendarEventData[] | null;
   /** Which read the review waits for. */
   readonly reading?: number;
+  /**
+   * The window that read asked for (`splitWindowKey`). The window's ends are instants of the
+   * card's zone, so a zone that moves under Review moves the key, and the read is made again.
+   */
+  readonly readFor?: string;
 }
 
 /** What a color control writes for one of its rows or swatches (`colors.ts` › `ColorSpec`). */
@@ -543,8 +561,24 @@ const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selecto
  * The line a removal or an applied story leaves under its list ("Removed Ben · Undo"), or the
  * receipt the upgrade on opening leaves at the top of the overview.
  */
+/**
+ * A rule's label as its row draws it, as the card would: an icon, text or a picture. A person, the
+ * `home-assistant` icon or a list draws nothing there.
+ *
+ * @param label - The rule's label
+ * @returns The label, or undefined
+ */
+function ruleRowLabel(label: unknown): CalendarView.RowLabel | undefined {
+  if (typeof label !== 'string' || label === '' || label.startsWith('person.')) return undefined;
+  const type = Helpers.getLabelType(label);
+  if (type === 'icon' && label.startsWith('mdi:')) return { type: 'icon', value: label };
+  if (type === 'text') return { type: 'text', value: label };
+  if (type === 'image') return { type: 'image', value: label };
+  return undefined;
+}
+
 interface StatusLine {
-  readonly kind: 'entry' | 'button' | 'story' | 'upgrade' | 'audit' | 'todo_list';
+  readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'upgrade' | 'audit' | 'todo_list';
   readonly text: string;
   /**
    * The removed calendar's place among the calendars, or the removed list's among the lists, where
@@ -1394,6 +1428,28 @@ export class CalendarCardProEditor extends LitElement {
   private _nextButtonKey = 0;
 
   /**
+   * A key per rule of each entry whose rules a page has drawn, by the entry's key, so a rule's row
+   * and its form keep to their rule through a move and through the removal of another
+   * (`rules.ts`). Never written to the configuration.
+   */
+  private _ruleKeys = new Map<number, ReadonlyArray<number>>();
+
+  private _nextRuleKey = 0;
+
+  /** The rule rows open, each as `<entry key>:<rule key>`. */
+  @state() private _openRules = new Set<string>();
+
+  /** How a rule row edits its label, where it was switched, by `<entry key>:<rule key>`. */
+  @state() private _ruleLabelModes = new Map<string, Rules.LabelMode>();
+
+  /**
+   * How many times each rule row was removed, by `<entry key>:<rule key>`: a form drawn before a
+   * removal writes nothing, even once Undo brings its rule and its key back, since its row was
+   * drawn again. Outside Undo on purpose, so Undo cannot revive a form.
+   */
+  private _ruleRemovals = new Map<string, number>();
+
+  /**
    * A key per entry of `todo_lists`, as written, so each list keeps its own page and its forms'
    * writes reach it, wherever a move or a removal takes it (`todo-list.ts`). Never written to the
    * configuration.
@@ -1716,13 +1772,27 @@ export class CalendarCardProEditor extends LitElement {
    * has (`intl-locale-data.ts`). Without the polyfill it does nothing at all.
    */
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has('hass')) this._syncAvatarDark();
+    if (changed.has('hass')) {
+      this._syncAvatarDark();
+      // The editor's previews read days in the zone the card draws in (`zone-loader.ts`).
+      // Asked only when it moves, so an editor whose zone stays the browser's does nothing more.
+      const zone = ZoneLoader.cardZone(this.hass);
+      if (zone !== null && zone !== ZoneLoader.zoneWanted()) {
+        void ZoneLoader.wantZone(zone).then(() => this.requestUpdate());
+      }
+    }
     if (!this._config) return;
     // Leaving the entry's page, by Back, Previous or Next Calendar or a result, cancels a split.
     const route = this._nav.route;
     const here = (key: number): boolean => route.kind === 'entry' && route.key === key;
     if (this._split !== undefined && !here(this._split.key)) this._cancelSplit(false);
     if (this._splitDone !== undefined && !here(this._splitDone.key)) this._splitDone = undefined;
+    // Review's events were read for a window; once it moves (the card's zone, or the day), they
+    // describe days the card no longer shows, so they are read again.
+    const split = this._split;
+    if (split?.step === 2 && split.readFor !== undefined) {
+      if (splitWindowKey(this._splitWindow()) !== split.readFor) this._splitRead();
+    }
     const language = this._ctx.language;
     if (language === this._intlLanguage) return;
     this._intlLanguage = language;
@@ -1802,6 +1872,13 @@ export class CalendarCardProEditor extends LitElement {
       const buttons = new Set(this._buttonKeys);
       const open = [...this._openButtons].filter((key) => buttons.has(key));
       if (open.length !== this._openButtons.size) this._openButtons = new Set(open);
+
+      // An entry keeps its key only where the entries, their rules included, are as they were, so
+      // its rules keep theirs; an entry that took a new key leaves its rules' keys and rows.
+      const entries = new Set(this._entryKeys);
+      this._ruleKeys = new Map([...this._ruleKeys].filter(([entry]) => entries.has(entry)));
+      const rows = [...this._openRules].filter((id) => entries.has(Number(id.split(':')[0])));
+      if (rows.length !== this._openRules.size) this._openRules = new Set(rows);
     }
 
     // A to-do list names itself, as a calendar entry need not: each list keeps its key wherever
@@ -2286,6 +2363,7 @@ export class CalendarCardProEditor extends LitElement {
       entryKeys: config ? [...this._entryKeysFor((config.entities ?? []).length)] : [],
       buttonKeys: config ? [...this._buttonKeysFor(Buttons.writtenButtons(config).length)] : [],
       todoListKeys: config ? [...this._todoListState().keys] : [],
+      ruleKeys: [...this._ruleKeys].map(([entry, keys]) => [entry, [...keys]] as const),
     };
   }
 
@@ -2356,6 +2434,7 @@ export class CalendarCardProEditor extends LitElement {
     this._entryKeys = [...snapshot.entryKeys];
     this._buttonKeys = [...snapshot.buttonKeys];
     this._todoListKeys = [...(snapshot.todoListKeys ?? [])];
+    this._ruleKeys = new Map((snapshot.ruleKeys ?? []).map(([entry, keys]) => [entry, [...keys]]));
     this._status = undefined;
     this._entryNotice = undefined;
     this._splitDone = undefined;
@@ -7672,6 +7751,8 @@ export class CalendarCardProEditor extends LitElement {
         return `result:ha:${target.tab}`;
       case 'split':
         return `result:${Search.SPLIT_GROUP}:${target.key}`;
+      case 'rules':
+        return `result:${Search.RULES_GROUP}:${target.key}`;
       case 'overview':
         return `result:overview:${target.block}`;
       case 'todo-list':
@@ -7769,7 +7850,7 @@ export class CalendarCardProEditor extends LitElement {
         // row for them all leaves to the rows it opens to.
         crumbs: [this._string(ctx, CALENDARS_BLOCK.titleKey), ...first.entry.crumbs.slice(2)],
         meta:
-          first.entry.target.kind === 'split'
+          first.entry.target.kind === 'split' || first.entry.target.kind === 'rules'
             ? t('calendars.entries', { count: item.hits.length })
             : set === 0
               ? t('search.calendars_none')
@@ -7895,9 +7976,10 @@ export class CalendarCardProEditor extends LitElement {
       void this._afterMove();
       return;
     }
-    if (target.kind === 'split' || target.kind === 'overview') {
-      if (target.kind === 'split') this._leaveResults({ kind: 'entry', key: target.key }, focusKey);
-      else {
+    if (target.kind === 'split' || target.kind === 'rules' || target.kind === 'overview') {
+      if (target.kind !== 'overview') {
+        this._leaveResults({ kind: 'entry', key: target.key }, focusKey);
+      } else {
         // The overview draws its list in place of the results, which Return to Results restores.
         this._resultsLeft = {
           route: this._nav.route,
@@ -7912,10 +7994,12 @@ export class CalendarCardProEditor extends LitElement {
         const place =
           target.kind === 'split'
             ? root.querySelector<HTMLElement>(Focus.byFocusKey('split-row'))
-            : root.querySelector<HTMLElement>(
-                // Calendars & Lists holds its heading in a row with Add and Move & Copy.
-                `[data-heading="${target.block}"] > .heading, [data-heading="${target.block}"] > .profiles-head > .heading`,
-              );
+            : target.kind === 'rules'
+              ? root.querySelector<HTMLElement>('[data-rules] > .rules-title')
+              : root.querySelector<HTMLElement>(
+                  // Calendars & Lists holds its heading in a row with Add and Move & Copy.
+                  `[data-heading="${target.block}"] > .heading, [data-heading="${target.block}"] > .profiles-head > .heading`,
+                );
         if (place) {
           Focus.scrollToTopSettled(this, place);
           place.focus({ preventScroll: true });
@@ -13042,14 +13126,19 @@ export class CalendarCardProEditor extends LitElement {
       calendarGrab === undefined
         ? undefined
         : Reorder.order(this._calendarKeys(calendars), calendarGrab);
+    const folds = Rules.foldCandidates(this._config!);
     const calendarGroups = calendars.map((calendar): ProfilesView.ChildGroupModel => {
       const first = calendar.rows[0].key;
+      const fold = folds.find(
+        (each) => each.owner === profile.id && state.keys[each.indexes[0]] === first,
+      );
       const calendarName = this._calendarName(calendar.entityId);
       return {
         id: calendar.entityId,
         kind: 'calendar',
         grabbed: calendarGrab?.key === first,
         place: calendarPreview?.indexOf(first),
+        after: this._renderFoldOffer(fold, ctx),
         rows: calendar.rows.map((row, at): ProfilesView.ChildRowModel => {
           const key = row.key;
           const index = state.keys.indexOf(key);
@@ -13124,7 +13213,7 @@ export class CalendarCardProEditor extends LitElement {
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.children')}</h3>
       ${empty ? html`<p class="hint">${this._string(ctx, 'profiles.children.none')}</p>` : nothing}
       ${calendarGroups.length === 0 ? nothing : ProfilesView.childList(calendarGroups)}
-      ${this._renderGrabStatus(ctx, 'calendar')}
+      ${this._renderStatus(ctx, ['rule'])}${this._renderGrabStatus(ctx, 'calendar')}
       ${listGroups.length === 0 ? nothing : ProfilesView.childList(listGroups)}
       ${this._renderGrabStatus(ctx, 'todo_list')}
       <div
@@ -14815,16 +14904,31 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._split;
     if (session === undefined) return;
     const read = step === 2 && session.events === undefined && session.reading === undefined;
-    const reading = read ? ++this._reads : session.reading;
-    this._splitChange({ step, reading });
+    this._splitChange({ step });
     this._focusSplit();
-    if (!read) return;
-    const hass = this.hass;
-    const window = SplitReview.reviewWindow(
+    if (read) this._splitRead();
+  }
+
+  /** The review's window for the configuration and zone the editor holds now. */
+  private _splitWindow(): SplitReview.ReviewWindow {
+    return SplitReview.reviewWindow(
       this._config!,
       this._viewForConfig(this._config!),
-      hass ?? undefined,
+      this.hass ?? undefined,
     );
+  }
+
+  /**
+   * Reads the calendar's events for Review's window, superseding any read before it: a reply is
+   * kept only while it is the read the review waits for.
+   */
+  private _splitRead(): void {
+    const session = this._split;
+    if (session === undefined) return;
+    const reading = ++this._reads;
+    const window = this._splitWindow();
+    this._split = { ...session, events: undefined, reading, readFor: splitWindowKey(window) };
+    const hass = this.hass;
     const entityId = Synthetic.entityIdOf(session.original);
     const done = (events: Types.CalendarEventData[] | null): void => {
       const current = this._split;
@@ -15193,11 +15297,7 @@ export class CalendarCardProEditor extends LitElement {
       } else {
         intro = t('split.review.intro', { name });
         const pair = this._splitPair(session)!;
-        const window = SplitReview.reviewWindow(
-          this._config!,
-          this._viewForConfig(this._config!),
-          this.hass ?? undefined,
-        );
+        const window = this._splitWindow();
         const reviewed =
           session.events === undefined || session.events === null
             ? undefined
@@ -15523,8 +15623,14 @@ export class CalendarCardProEditor extends LitElement {
       present,
       { card: this._formData(), entry: data },
       (field, show) => this._renderEntryField(field, key, data, ctx, show),
-      // Split This Calendar, at Which Events (D12): its row, or the task while it is open.
-      (heading) => (heading.extras?.includes('split') ? this._renderSplit(key, ctx) : nothing),
+      // Split This Calendar, at Which Events (D12): its row, or the task while it is open; the
+      // entry's rules after Name & Look.
+      (heading) =>
+        heading.extras?.includes('split')
+          ? this._renderSplit(key, ctx)
+          : heading.extras?.includes('rules')
+            ? this._renderRules(key, ctx)
+            : nothing,
     );
     return html`<div class="page entry-page" data-page=${`entry:${key}`} data-entry-key=${key}>
       ${PageView.pageHead(
@@ -16261,6 +16367,477 @@ export class CalendarCardProEditor extends LitElement {
     if (!added) return;
     this._focusSoon([`.button-row[data-button-key="${key}"] [data-field="button:icon"]`]);
   };
+
+  /**
+   * An entry's rules' keys, made afresh, closing their rows, for a list whose length moved without
+   * the editor moving them, as Undo of another step or a change from outside does: every write the
+   * rules list makes moves the keys with it.
+   *
+   * @param entryKey - The entry's key
+   * @param length - How many rules it holds
+   * @returns A key per rule, in order
+   */
+  private _ruleKeysFor(entryKey: number, length: number): ReadonlyArray<number> {
+    const keys = this._ruleKeys.get(entryKey);
+    if (keys !== undefined && keys.length === length) return keys;
+    const made = Array.from({ length }, () => this._nextRuleKey++);
+    this._ruleKeys.set(entryKey, made);
+    if (keys !== undefined) {
+      const open = [...this._openRules].filter((id) => !id.startsWith(`${entryKey}:`));
+      if (open.length !== this._openRules.size) this._openRules = new Set(open);
+    }
+    return made;
+  }
+
+  /**
+   * Stores an entry's rules, and nothing else, with their keys.
+   *
+   * @param entryKey - The entry's key
+   * @param rules - The rules as they should be written; none removes the key
+   * @param keys - A key per rule
+   * @returns Whether it was written, which a blocked migration or a gone entry prevents
+   */
+  private _writeRules(
+    entryKey: number,
+    rules: ReadonlyArray<unknown>,
+    keys: ReadonlyArray<number>,
+  ): boolean {
+    if (!this._config || !this._prepareForWrite()) return false;
+    const entities = this._config.entities ?? [];
+    const index = this._entryKeysFor(entities.length).indexOf(entryKey);
+    if (index < 0) return false;
+    const entry = entities[index];
+    const next: Record<string, unknown> =
+      typeof entry === 'string' ? { entity: entry } : { ...entry };
+    if (rules.length > 0) next.rules = [...rules];
+    else delete next.rules;
+    const list = [...entities];
+    list[index] = next as unknown as Types.EntityConfig;
+    this._ruleKeys.set(entryKey, [...keys]);
+    this._config = { ...this._config, entities: list };
+    this._report(this._config);
+    return true;
+  }
+
+  /**
+   * What a rule is called in its controls and its undo steps: its words, else that it has none.
+   *
+   * @param rule - The rule as written
+   * @param ctx - Schema context
+   * @returns The name
+   */
+  private _ruleName(rule: unknown, ctx: SchemaCtx): string {
+    const words = (Rules.ruleFormData(rule).words as string).trim();
+    return words === '' ? this._string(ctx, 'rules.no_words') : words;
+  }
+
+  /**
+   * An entry's rules under its Name & Look (`rules.ts`): a row per rule, opening in place to Move
+   * Up, Move Down, Remove and its fields as the toolbar's own buttons do, the line a removal left,
+   * and Add Rule. Each row and form is keyed by the entry's key and the rule's, so a change sent
+   * late reaches the rule it was drawn for wherever a move has taken it.
+   *
+   * @param entryKey - The entry's key
+   * @param ctx - Schema context
+   * @returns The section, or nothing for an entry that has left
+   */
+  private _renderRules(entryKey: number, ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return nothing;
+    const rules = Rules.rulesOf(entry);
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const matchWords: Readonly<Record<string, string>> = {
+      whole_words: this._string(ctx, 'rules.match.whole_words'),
+      start: this._string(ctx, 'rules.match.start'),
+    };
+    const rows = rules.map((rule, index): RulesView.RuleRowModel => {
+      const key = keys[index];
+      const id = `${entryKey}:${key}`;
+      const data = Rules.ruleFormData(rule);
+      const words = (data.words as string).trim();
+      const label = Helpers.isConfigBlock(rule) ? rule.label : undefined;
+      const summary = [
+        ...(words !== '' && !Rules.ruleApplies(rule) ? [this._string(ctx, 'rules.invalid')] : []),
+        ...(matchWords[data.match as string] === undefined
+          ? []
+          : [matchWords[data.match as string]]),
+        ...(data.color === '' ? [] : [data.color as string]),
+      ].join(Summary.SUMMARY_SEPARATOR);
+      const open = this._openRules.has(id);
+      return {
+        key,
+        title: this._ruleName(rule, ctx),
+        summary,
+        label: ruleRowLabel(label),
+        open,
+        focusKey: `rule:${id}`,
+        onToggle: () => {
+          const next = new Set(this._openRules);
+          if (!next.delete(id)) next.add(id);
+          this._openRules = next;
+        },
+        actions: [
+          {
+            label: this._string(ctx, 'toolbar.buttons.move_up'),
+            move: 'up',
+            enabled: index > 0,
+            onPress: () => this._moveRule(entryKey, index, index - 1),
+          },
+          {
+            label: this._string(ctx, 'toolbar.buttons.move_down'),
+            move: 'down',
+            enabled: index < rules.length - 1,
+            onPress: () => this._moveRule(entryKey, index, index + 1),
+          },
+          {
+            label: this._string(ctx, 'toolbar.buttons.remove'),
+            enabled: true,
+            onPress: () => this._removeRule(entryKey, index),
+          },
+        ],
+        body: () => this._renderRuleFields(entryKey, key, rule, ctx),
+      };
+    });
+    return RulesView.rulesSection({
+      title: this._string(ctx, 'rules.title'),
+      helper: this._string(ctx, 'rules.intro'),
+      note:
+        Entities.asEntityConfig(entry).private === true
+          ? this._string(ctx, 'rules.private')
+          : undefined,
+      rows,
+      status: this._renderStatus(ctx, ['rule']),
+      add: { label: this._string(ctx, 'rules.add'), onAdd: () => this._addRule(entryKey) },
+    });
+  }
+
+  /**
+   * An open rule's fields, in one form: its words, how they match, its label where the row edits
+   * it, and its color. The form's frame names the rule by its entry's key and its own, and holds
+   * what the form last showed, so a change writes only the fields it moved, onto the rule as it
+   * stands when the change arrives.
+   *
+   * @param entryKey - The entry's key
+   * @param ruleKey - The rule's key
+   * @param rule - The rule as written
+   * @param ctx - Schema context
+   * @returns The fields
+   */
+  private _renderRuleFields(
+    entryKey: number,
+    ruleKey: number,
+    rule: unknown,
+    ctx: SchemaCtx,
+  ): TemplateResult {
+    const id = `${entryKey}:${ruleKey}`;
+    // A rule that is not an object is not one the card reads; the row keeps it as written, to
+    // remove or fix in YAML, rather than write a new rule over it.
+    if (!Helpers.isConfigBlock(rule)) {
+      return html`<p class="hint" data-rule-fields=${id}>${this._string(ctx, 'rules.kept')}</p>`;
+    }
+    const stored = Rules.ruleFormData(rule);
+    const label = rule.label;
+    const editable = Rules.editableLabelMode(label);
+    const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
+    const words: Readonly<Record<string, string>> = {
+      words: this._string(ctx, 'rules.field.words'),
+      match: this._string(ctx, 'rules.field.match'),
+      label_mode: this._string(ctx, 'rules.field.label_mode'),
+      label: this._string(ctx, 'rules.field.label'),
+      color: this._string(ctx, 'rules.field.color'),
+    };
+    const helpers: Readonly<Record<string, string>> = {
+      words: this._string(ctx, 'rules.words_hint'),
+      label: this._string(ctx, 'rules.label_hint'),
+      color: this._string(ctx, 'rules.color_hint'),
+    };
+    const schema = this._intern(`rule.schema.${ctx.language}.${mode ?? 'kept'}`, [
+      { name: 'words', selector: { text: {} } },
+      {
+        name: 'match',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'anywhere', label: this._string(ctx, 'rules.match.anywhere') },
+              { value: 'whole_words', label: this._string(ctx, 'rules.match.whole_words') },
+              { value: 'start', label: this._string(ctx, 'rules.match.start') },
+            ],
+          },
+        },
+      },
+      ...(mode === undefined
+        ? []
+        : [
+            {
+              name: 'label_mode',
+              selector: {
+                select: {
+                  mode: 'dropdown',
+                  options: [
+                    { value: 'icon', label: this._string(ctx, 'rules.label_mode.icon') },
+                    { value: 'text', label: this._string(ctx, 'rules.label_mode.text') },
+                  ],
+                },
+              },
+            },
+            { name: 'label', selector: mode === 'icon' ? { icon: {} } : { text: {} } },
+          ]),
+      { name: 'color', selector: { text: {} } },
+    ] as unknown as ReadonlyArray<HaFormSchema>);
+    const data = this._intern(`rule.data.${id}`, {
+      words: stored.words,
+      match: stored.match,
+      ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
+      color: stored.color,
+    });
+    const frame = {
+      data: data as Record<string, unknown>,
+      removals: this._ruleRemovals.get(id) ?? 0,
+    };
+    return html`<div class="field rule-fields" data-rule-fields=${id} tabindex="-1" role="group">
+      <ha-form
+        class="button-form"
+        .hass=${this.hass}
+        .data=${data}
+        .schema=${schema}
+        .computeLabel=${(field: { name: string }) => words[field.name] ?? field.name}
+        .computeHelper=${(field: { name: string }) => helpers[field.name] ?? ''}
+        @value-changed=${(event: CustomEvent) => {
+          event.stopPropagation();
+          this._ruleChanged(
+            entryKey,
+            ruleKey,
+            frame,
+            event.detail.value as Record<string, unknown>,
+          );
+        }}
+      ></ha-form>
+      ${
+        mode === undefined
+          ? html`<p class="hint">${this._string(ctx, 'rules.label_kept')}</p>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /**
+   * A change from a rule's form: the fields that moved against what the form last showed, laid
+   * over the rule its keys name as it stands now, as one undo step that typing in one field joins.
+   * A form whose rule or entry has left writes nothing. Changing how the label is edited writes
+   * nothing either; it only changes the control.
+   *
+   * @param entryKey - The entry's key
+   * @param ruleKey - The rule's key
+   * @param frame - What the form last showed
+   * @param incoming - The form's whole data
+   */
+  private _ruleChanged(
+    entryKey: number,
+    ruleKey: number,
+    frame: { data: Record<string, unknown>; readonly removals: number },
+    incoming: Record<string, unknown>,
+  ): void {
+    const id = `${entryKey}:${ruleKey}`;
+    // Drawn for a rule since removed: its rule may be back under Undo, but not this form.
+    if (frame.removals !== (this._ruleRemovals.get(id) ?? 0)) return;
+    if (incoming.label_mode !== undefined && incoming.label_mode !== frame.data.label_mode) {
+      this._ruleLabelModes = new Map(this._ruleLabelModes).set(
+        id,
+        incoming.label_mode as Rules.LabelMode,
+      );
+    }
+    const changed: Record<string, unknown> = {};
+    for (const name of ['words', 'match', 'label', 'color']) {
+      if (!(name in frame.data)) continue;
+      if (!Value.deepEqual(frame.data[name], incoming[name])) changed[name] = incoming[name];
+    }
+    frame.data = incoming;
+    const fields = Object.keys(changed);
+    if (fields.length === 0) return;
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return;
+    const rules = Rules.rulesOf(entry);
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const index = keys.indexOf(ruleKey);
+    if (index < 0) return;
+    const next = [...rules];
+    next[index] = Rules.withChanges(rules[index], changed);
+    const ctx = this._ctx;
+    const setting = this._string(ctx, `rules.field.${fields[0]}` as 'rules.field.words');
+    this._commit(
+      this._string(ctx, 'history.change_for', { setting, name: this._ruleName(rules[index], ctx) }),
+      `rule:${id}:${fields[0]}`,
+      () => {
+        this._writeRules(entryKey, next, keys);
+      },
+      `rule:${id}`,
+    );
+  }
+
+  /**
+   * Moves one rule to another place, its row with it, as one undo step, and says where it went;
+   * focus stays on the control that moved it, or passes to its other move control at an end.
+   *
+   * @param entryKey - The entry's key
+   * @param from - Where the rule is
+   * @param to - Where it goes
+   */
+  private _moveRule(entryKey: number, from: number, to: number): void {
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return;
+    const rules = Rules.rulesOf(entry);
+    if (to < 0 || to >= rules.length || to === from) return;
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const moved = keys[from];
+    const ctx = this._ctx;
+    const name = this._ruleName(rules[from], ctx);
+    let done = false;
+    this._commit(
+      this._string(ctx, 'history.move', { name }),
+      undefined,
+      () => {
+        if (
+          !this._writeRules(entryKey, Rules.moved(rules, from, to), Rules.moved(keys, from, to))
+        ) {
+          return;
+        }
+        done = true;
+      },
+      `rule:${entryKey}:${moved}`,
+    );
+    if (!done) return;
+    this._say(this._string(ctx, 'announce.moved', { name, position: to + 1, total: rules.length }));
+    void this.updateComplete.then(() => {
+      const active = (this.renderRoot as ShadowRoot).activeElement as HTMLButtonElement | null;
+      if (active !== null && !active.disabled) return;
+      const row = this.renderRoot.querySelector(`.rule-row[data-rule-key="${moved}"]`);
+      const by = to < from ? 'up' : 'down';
+      const same = row?.querySelector<HTMLButtonElement>(`[data-move="${by}"]`);
+      const other = row?.querySelector<HTMLButtonElement>(
+        `[data-move="${by === 'up' ? 'down' : 'up'}"]`,
+      );
+      (same && !same.disabled ? same : other)?.focus();
+    });
+  }
+
+  /**
+   * Drops one rule, as one undo step, and leaves the line "Removed swim · Undo".
+   *
+   * @param entryKey - The entry's key
+   * @param index - The rule's place
+   */
+  private _removeRule(entryKey: number, index: number): void {
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return;
+    const rules = Rules.rulesOf(entry);
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const ctx = this._ctx;
+    const name = this._ruleName(rules[index], ctx);
+    this._commit(
+      this._string(ctx, 'history.remove', { name }),
+      undefined,
+      () => {
+        const kept = (_each: unknown, at: number) => at !== index;
+        if (!this._writeRules(entryKey, rules.filter(kept), keys.filter(kept))) return;
+        const id = `${entryKey}:${keys[index]}`;
+        this._ruleRemovals.set(id, (this._ruleRemovals.get(id) ?? 0) + 1);
+        this._showStatus(
+          { kind: 'rule', text: this._string(ctx, 'status.removed', { name }), at: index },
+          this._string(ctx, 'announce.removed', { name }),
+        );
+      },
+      `rule:${entryKey}:${keys[index]}`,
+    );
+  }
+
+  /**
+   * Adds a rule after the last, its row open to be filled in, with focus on its fields.
+   *
+   * @param entryKey - The entry's key
+   */
+  private _addRule(entryKey: number): void {
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return;
+    const rules = Rules.rulesOf(entry);
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const key = this._nextRuleKey++;
+    const added = this._commit(
+      this._string(this._ctx, 'rules.add'),
+      undefined,
+      () => {
+        if (!this._writeRules(entryKey, [...rules, { words: '' }], [...keys, key])) return;
+        this._openRules = new Set([...this._openRules, `${entryKey}:${key}`]);
+      },
+      `rule:${entryKey}:${key}`,
+    );
+    if (!added) return;
+    this._focusSoon([`.rule-row[data-rule-key="${key}"] [data-rule-fields]`]);
+  }
+
+  /**
+   * Folds a calendar's keyword entries into one entry with rules (`rules.ts` › `foldCandidates`),
+   * as one undo step: read again from the configuration as it stands, so an offer drawn before
+   * another change folds nothing. The entry that kept everything else keeps its key and its page.
+   *
+   * @param candidate - The group as the offer was drawn for it
+   * @param ctx - Schema context
+   */
+  private _foldRules(candidate: Rules.FoldCandidate, ctx: SchemaCtx): void {
+    if (!this._config || !this._prepareForWrite()) return;
+    const current = Rules.foldCandidates(this._config).find(
+      (each) =>
+        each.entity === candidate.entity &&
+        each.owner === candidate.owner &&
+        Value.deepEqual(each.indexes, candidate.indexes),
+    );
+    if (current === undefined) return;
+    const state = this._listState();
+    const kept = state.keys[current.base];
+    const first = current.indexes[0];
+    const entities = Rules.foldEntries(state.entities, current);
+    const keys = state.keys.flatMap((key, index) =>
+      index === first ? [kept] : current.indexes.includes(index) ? [] : [key],
+    );
+    const name = this._calendarName(current.entity);
+    const text = this._string(ctx, 'rules.fold.done', { name });
+    const done = this._commit(
+      this._string(ctx, 'rules.fold.button'),
+      undefined,
+      () => {
+        this._ruleKeys.delete(kept);
+        this._writeList({
+          entities: entities as ReadonlyArray<string | Types.EntityConfig>,
+          keys,
+        });
+        this._showStatus({ kind: 'rule', text, at: 0 }, text);
+      },
+      `child:entry:${kept}`,
+    );
+    if (done) this._focusSoon([Focus.byFocusKey(`child:entry:${kept}`)]);
+  }
+
+  /**
+   * The offer under a calendar's entries on its profile's page, where they are a keyword table the
+   * fold draws exactly as before.
+   *
+   * @param candidate - The group, if the calendar's entries are one
+   * @param ctx - Schema context
+   * @returns The offer, or nothing
+   */
+  private _renderFoldOffer(
+    candidate: Rules.FoldCandidate | undefined,
+    ctx: SchemaCtx,
+  ): TemplateResult | undefined {
+    if (candidate === undefined) return undefined;
+    const name = this._calendarName(candidate.entity);
+    return RulesView.foldOffer(
+      this._string(ctx, 'rules.fold.offer', { count: candidate.indexes.length, name }),
+      this._string(ctx, 'rules.fold.button'),
+      `fold:${candidate.entity}`,
+      () => this._foldRules(candidate, ctx),
+    );
+  }
 
   /**
    * Resolves a string the chassis renders itself, rather than through a schema.

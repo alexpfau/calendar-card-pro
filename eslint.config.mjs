@@ -209,18 +209,7 @@ const zoneRule = {
  * Assistant's server zone (`SERVER_ZONE` in `src/utils/zone-loader.ts`): `tests/zone-lint.test.ts`
  * fails otherwise.
  */
-export const ZONE_PENDING = [
-  'src/calendar-card-pro.ts',
-  'src/rendering/editor/calendar-days.ts',
-  'src/rendering/editor/quick-setup.ts',
-  'src/rendering/editor/split-review.ts',
-  'src/rendering/grid-accessibility.ts',
-  'src/rendering/grid.ts',
-  'src/rendering/leaves.ts',
-  'src/rendering/month.ts',
-  'src/rendering/presentation.ts',
-  'src/rendering/render.ts',
-];
+export const ZONE_PENDING = [];
 
 export default [
   {

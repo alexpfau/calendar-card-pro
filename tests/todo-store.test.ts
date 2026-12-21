@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
 import { CACHE, VERSION } from '../src/config/constants';
 import { CACHE as TODO_CACHE, todoCacheKey } from '../src/todos/cache';
-import { NO_DUE } from '../src/todos/due';
+import { NO_DUE, placeholderInstant } from '../src/todos/due';
 import {
   FALLBACK_READ,
   LINGER,
@@ -22,6 +22,9 @@ import {
   normalizeItems,
 } from '../src/todos/store';
 import { editWrite } from '../src/todos/writes';
+import { useZone } from '../src/todos/zone';
+import * as Zone from '../src/utils/zone';
+import { createZoneEngine } from '../src/zone/engine';
 
 const Logger = { warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 const CHORES = 'todo.chores';
@@ -834,5 +837,39 @@ describe('readFresh', () => {
     gone.card.release();
     gone.fake.reads[0].resolve(answer);
     await expect(fourth).rejects.toThrow(/stale/);
+  });
+});
+
+describe('a change of the time zone (backlog item 900)', () => {
+  afterEach(() => {
+    Zone.use(undefined);
+    useZone(Zone);
+  });
+
+  it('reads a due again in the new zone, without subscribing again', async () => {
+    // A list that stores dates sends a date-only due as 23:59:59 on that day: here 09:59:59 UTC,
+    // which is 23:59:59 the day before in Honolulu, and a timed due in UTC.
+    useZone(Zone);
+    const { fake, card } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants', { due: '2026-11-26T09:59:59Z' })]);
+    const [subscription] = fake.live(CHORES);
+    const before = card.list(CHORES)!;
+    expect(before.items[0].due).toEqual({
+      kind: 'datetime',
+      at: Date.UTC(2026, 10, 26, 9, 59, 59),
+    });
+
+    Zone.use(createZoneEngine('Pacific/Honolulu')!);
+    const after = card.list(CHORES)!;
+    expect(after.items[0].due).toEqual({ kind: 'date', y: 2026, m: 11, d: 25 });
+    expect(placeholderInstant(after.items[0].due)).toBe(Date.UTC(2026, 10, 26, 9, 59, 59));
+    expect(after.seq).toBe(before.seq);
+    expect(fake.of(CHORES)).toEqual([subscription]);
+    expect(subscription.unsubscribed).toBe(false);
+    expect(fake.reads).toEqual([]);
+
+    Zone.use(undefined);
+    expect(card.list(CHORES)!.items[0].due).toEqual(before.items[0].due);
   });
 });

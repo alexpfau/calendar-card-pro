@@ -104,6 +104,7 @@ const PER_CALENDAR_OPTIONS: ReadonlyArray<[string, unknown, unknown, Shape?]> = 
   ['starts_before', '12:00', '20:00'],
   ['visibility', [{ condition: 'user', users: ['anna'] }], [{ condition: 'user', users: ['ben'] }]],
   ['private', false, true],
+  ['rules', [{ words: 'swim', label: 'mdi:swim' }], [{ words: 'swim', label: 'mdi:pool' }]],
 ];
 
 /**

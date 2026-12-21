@@ -26,6 +26,7 @@ import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
 
 /**
  * Re-exported so the card can dispatch between views through a single import namespace. Keeping every renderer reachable as `Render.*` means the call sites in the card's view dispatch read as a set rather than pulling from different modules.
@@ -1616,7 +1617,7 @@ function renderLaneWeekNumber(weekNumber: number): TemplateResult {
 function namesMonthOf(heading: Date | undefined, timestamp: number): boolean {
   if (!heading) return false;
   const day = new Date(timestamp);
-  return day.getFullYear() === heading.getFullYear() && day.getMonth() === heading.getMonth();
+  return Zone.year(day) === Zone.year(heading) && Zone.month(day) === Zone.month(heading);
 }
 
 /**

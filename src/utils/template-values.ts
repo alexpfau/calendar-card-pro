@@ -35,6 +35,8 @@ export function collect(
       const value = entity[key];
       if (isTemplate(value)) wanted.add(value);
     }
+    // A rule's color is read as the calendar's own (`events.ts` › `resolveAccentColor`).
+    for (const rule of entity.rules ?? []) if (isTemplate(rule.color)) wanted.add(rule.color);
   }
   // A profile's, which a chip, a lane or a list draws even with no calendar under it.
   for (const profile of config._profiles?.profiles ?? []) {

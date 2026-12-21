@@ -2450,6 +2450,42 @@ export default css`
     padding: 0 12px 12px;
   }
 
+  /* A calendar entry's rules under its Name & Look: a title and what rules do, the rows, which
+     share the toolbar buttons' look, and Add Rule. */
+  .rules {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .rules-title {
+    margin: 0;
+    font-size: var(--ha-font-size-l, 16px);
+    font-weight: var(--ha-font-weight-medium, 500);
+  }
+
+  .rules .hint {
+    margin: 0;
+  }
+
+  .rules .add-rule {
+    align-self: flex-start;
+  }
+
+  /* The offer under a calendar's entries on its profile's page, indented to the rows' text. */
+  .fold-offer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 4px 12px 8px 48px;
+  }
+
+  .fold-offer .hint {
+    margin: 0;
+  }
+
   .cal-list > :not([data-reorder]) {
     order: var(--bar, 0);
   }
