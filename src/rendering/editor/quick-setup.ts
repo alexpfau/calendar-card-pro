@@ -207,7 +207,40 @@ function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly s
       (key) =>
         key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
     ) && Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key));
-  return matches(nestedOf(starter)) || matches(nestedOf(colorOnCalendars(starter))) ? ids : [];
+  // The released starter only while the card still carries the version those releases wrote,
+  // which the editor's working form keeps as written: upgraded and saved back, it reads exactly
+  // as a current starter whose every calendar was told to hide its initials.
+  const shapes =
+    written.config_version === RELEASED_PICKER_VERSION
+      ? [releasedStarter(starter)]
+      : [starter, colorOnCalendars(starter)];
+  return shapes.some((shape) => matches(nestedOf(shape))) ? ids : [];
+}
+
+/** The configuration version v7.0 and v7.1 wrote, before profiles. */
+const RELEASED_PICKER_VERSION = 6;
+
+/**
+ * The picker starter as v7.0 and v7.1 wrote it, before profiles: each color an `accent_color` on
+ * its calendar's entry. Read through the card's own upgrade (`nestedOf`), as the card is, so it
+ * compares equal as written and as the editor opens it: its colors moved to the profiles and its
+ * calendars given `show_avatar: false` to keep the look they had.
+ *
+ * @param starter - The picker starter
+ * @returns The same starter, as the released versions before profiles wrote it
+ */
+function releasedStarter(starter: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { profiles, ...rest } = starter;
+  const heads = Array.isArray(profiles) ? (profiles as unknown[]) : [];
+  return {
+    ...rest,
+    config_version: RELEASED_PICKER_VERSION,
+    entities: heads.flatMap((head) =>
+      Helpers.isConfigBlock(head) && Array.isArray(head.calendars)
+        ? (head.calendars as unknown[]).map((entity) => ({ entity, accent_color: head.color }))
+        : [],
+    ),
+  };
 }
 
 /**
