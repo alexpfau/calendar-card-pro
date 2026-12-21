@@ -7,51 +7,28 @@ job on it can be handed to one person or to two.
 
 ## 🖼️ See It
 
-<!-- Still needed: .github/img/story_coffee_shop.png, the back-room tablet (about 1280 px) in
-Columns from Wednesday to Sunday, with a lane each for Sami, Kofi, Elif and the Café, each headed
-by its avatar: S, K and E on discs tinted in their colors and the Café's coffee cup. Each person's
-shifts stand in their lane; the Café lane holds Wednesday's "Birthday party, 14 guests" at 15:00
-and the week's deliveries and toddler group. The toolbar's chips Sami, Kofi, Elif and Café, each
-led by its avatar, with the filter button beside them. The to-do sidebar docked on
-Today: "!!! Set up the birthday party" with K and E overlapping at the row's end, "Order oat milk"
-with S, "Write the specials board" with no face, and "Backflush the espresso machine" coming up. -->
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop.png" alt="A coffee shop's back-room tablet in Columns from Wednesday to Sunday: a lane each for Sami, Kofi and Elif headed by their initials on discs in their colors, with their shifts, and a lane for the café headed by a coffee cup, with Wednesday's jobs, the birthday party for 14 guests, and the week's deliveries and toddler group; chips for Sami, Kofi, Elif and Café beside the month, and the to-do sidebar on Today, where the oat milk order shows S, the party's set-up K and E, and the espresso machine's backflush, coming up, K"><br>
 
 The back-room tablet on the week: a lane each for Sami, Kofi and Elif with their shifts, a lane
 for the shop with its bookings and deliveries, and the sidebar with today's jobs. A job handed to
 someone shows their face; the party's set-up shows two.
 
-<!-- Clip needed: .github/img/clip_assign_only.mp4, 6 to 9 seconds on the same tablet, opening
-on the week with "Set up the birthday party" given to nobody yet: a tap opens its details, Kofi
-and Elif are checked under Assigned to, Save closes the details, and the shot holds about a second
-from the moment K and E appear on the job in the sidebar and the Café lane; then Only on Elif's row
-of the filter's menu, the menu closed again, leaves her shifts and the one job she shares, with
-Reset now beside the chips. -->
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside the chips"></video><br>
 
 A job's details hand it out: **Assigned to** checks Kofi and Elif, **Save** puts both faces on
 it, and **Only** on Elif's row shows what is hers.
 
-<!-- Still needed: .github/img/story_coffee_shop_only.png, the same tablet after Only on Elif's row
-of the filter's menu, closed again: every chip but Elif's is gray, Reset shows beside them, her lane holds her shifts on Wednesday,
-Friday and Saturday, the Café lane only "Set up the birthday party" on Wednesday with K and E on
-it, and the sidebar's Today that one job. -->
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop_only.png" alt="The same tablet under Only Elif: every chip but hers gray and Reset beside the toolbar's buttons, her lane with her late shift on Wednesday, her early shift on Friday and her late shift on Saturday, the café's lane with only Set up the birthday party, marked K and E, and the sidebar's Today with that one job"><br>
 
 **Only Elif**, chosen on Elif's row of the filter's menu: her shifts and her one job, which she
 shares with Kofi, and nothing else, until **Only** is pressed again.
 
-<!-- Still needed: .github/img/story_coffee_shop_phone.png, two phones (about 390 px) side by
-side in List, Wednesday to Friday: the chips folded into the filter button with its menu open,
-rows Sami, Kofi, Elif and Café each ending in Only, and Not assigned at its end; and the same card
-after Only on Kofi, its menu closed, with the "Only Kofi ×" line under the heading, his Wednesday and Thursday
-shifts and Friday's late shift each led by K, "!!! Set up the birthday party" led by K and E, and
-"!! Backflush the espresso machine" led by K. -->
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop_phone.png" alt="Two phones in List: on the first the filter's menu is open over the days, Sami, Kofi, Elif and Café each checked with Only at its end and Not assigned below them; on the second, after Only on Kofi, the line Only Kofi with a cross under the heading, his shifts on Wednesday, Thursday and Friday each led by K, the birthday party's set-up led by K and E, and the espresso machine's backflush led by K" width="600"><br>
 
 A phone on shift: the chips fold into the filter menu, whose rows each end in **Only**, and
 **Only Kofi ×** under the heading says what is shown.
 
-<!-- Still needed: .github/img/story_coffee_shop_details.png, the details of "Set up the birthday
-party" open on the tablet with the Assigned to menu closed: Priority High, then Assigned to showing
-K and E, due Wednesday at 14:30, and the notes "Push two tables together, 14 chairs, a jug of water
-per table." -->
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop_details.png" alt="The details of Set up the birthday party: the notes Push two tables together, 14 chairs, a jug of water per table, due today at 14:30, on the Café list, Priority High, and Assigned to showing K and E" width="340"><br>
 
 A job's details: **Priority** flags what cannot wait, and **Assigned to** shows who has it.
 

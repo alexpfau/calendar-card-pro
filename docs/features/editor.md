@@ -12,7 +12,7 @@ have not added a card yet, start with [Usage](/guide/usage).
 
 ## 🗺️ The Overview
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, the four calendars with their colors, three with faces, and the Add Calendar and Add To-do List buttons, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, Profiles with Anna, Ben, Leo and Family, three with faces and Family with its initial, each naming its calendar, an Add button and All Calendars & Lists, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
 
 The overview is the first thing the editor shows. It holds the card's profiles, with their
 calendars and lists, the settings the whole card shares, and its layouts, each leading to pages of their own. Top to bottom:
@@ -169,7 +169,7 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 ## 🪄 Quick Setup
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and five Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar and each person's initial on their events" width="600"><br>
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only

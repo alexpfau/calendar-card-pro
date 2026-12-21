@@ -454,10 +454,7 @@ chips and the filter button do nothing.
 **Only** shows one profile's calendars and to-dos and hides everything else, so on a shared wall
 tablet each worker sees what is theirs in one press, and the next one switches in one more.
 
-<!-- Clip needed: .github/img/clip_assign_only.mp4, the Coffee Shop story's back-room tablet, 6 to
-9 seconds: "Set up the birthday party" is given to Kofi and Elif in its details, Save puts both
-their faces on it, and Only on Elif's row of the filter's menu leaves her shifts and the one job
-she shares. The same clip as on /guide/coffee-shop. -->
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside the chips"></video><br>
 
 It is chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
 [to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
