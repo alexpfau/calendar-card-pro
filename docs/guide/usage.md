@@ -36,8 +36,10 @@ If you prefer YAML — or want to see what the editor is producing — this is a
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+config_version: 7
+profiles:
+  - calendars:
+      - calendar.family
 days_to_show: 3
 show_location: false
 show_month: false
@@ -49,8 +51,10 @@ tap_action:
 
 A tap on an event opens it, and a tap anywhere else on the card opens it [full size](/features/actions#opening-the-card-full-size), on the week ahead.
 
+The calendar sits under a [profile](/features/people), the card's way of saying whose it is, and each event's title starts with that profile's avatar: its initials, from the calendar's name in Home Assistant, such as **F** for Family. Give the profile a `person` or an `avatar` to show a picture or an icon instead, or write `show_avatar: false` on the calendar to leave the avatar out; a [label](/features/core-settings#choosing-how-a-label-is-read) on the calendar stays either way.
+
 ::: info Reading Examples in These Docs
-Configuration snippets on the feature pages usually show **only the options being discussed**, so the relevant option is easy to spot. To use one, add it to a card that already has `type:` and `entities:` — like the one above.
+Configuration snippets on the feature pages usually show **only the options being discussed**, so the relevant option is easy to spot. To use one, add it to a card that already has `type:` and `profiles:` — like the one above.
 :::
 
 ## ⚙️ Customizing the Card

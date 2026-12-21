@@ -10,9 +10,11 @@ Set it with `view`:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.ben
 view: month
 toolbar:
   show: true # the month's heading, and paging by month
@@ -230,8 +232,9 @@ last of a busy day being "+N more".
 ```yaml
 # On a Sections dashboard: the month fills its rows
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
+profiles:
+  - calendars:
+      - calendar.anna
 view: month
 grid_options:
   rows: 10
@@ -587,7 +590,7 @@ the days take [their own sizes](#text-sizes).
 
 Anything the block does not mention keeps its top-level value, except the seven options below and
 the bars' [tint and text colors](#bars-lines).
-Options that decide which events the card loads, such as `start_date` and `entities`, and others
+Options that decide which events the card loads, such as `start_date` and `profiles`, and others
 that act on the card as a whole, such as the actions and the `toolbar`, are card-wide and ignored
 inside `month:`; see
 [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden).

@@ -245,18 +245,19 @@ carries. Any of the four shapes can be had in any of these:
 | `text`      | The color the row already uses — the time color on the time row, the **title** color on the title |
 | A CSS color | One color for every event, whatever the calendar. `#ff6c92`, `tomato`, `var(--my-token)`          |
 
-- With `accent`, a calendar that sets its own `accent_color` is followed, even when that is a
-  theme variable. A custom color can be a theme variable too.
+- With `accent`, a calendar's own accent, its `color` or its profile's, is followed, even when
+  that is a theme variable. A custom color can be a theme variable too.
 - `text` takes the color of whatever the pill wraps: [`time_color`](/reference/configuration#event-column)
   on the time row, the event title's color on the title. That makes it the quietest choice at
   either position: the pill reads as the text that was already there, in a capsule.
 
-::: warning `color` And `accent_color` Are Separate
-`color` sets an event's **title**. `accent_color` sets its **pill**, its accent bar and
-its row tint. A calendar that sets only `color` therefore keeps the default accent, your
-theme's primary color, and its pill can end up in a color that relates to nothing else on the row. Set both to the
-same value when you are coloring calendars apart, or use `allday_badge_color: text`, which
-takes no accent at all.
+::: warning `color` And `event_color` Are Separate
+On a calendar under a [profile](/features/people), `color` sets its events' **accent**: the
+pill, the accent bar and the row tint. `event_color` sets their **title**. A calendar that sets
+only `event_color` keeps its profile's color as its accent, so its pill can end up in a color that
+relates to nothing else on the row. Set both to the same value when you are coloring calendars
+apart, or use `allday_badge_color: text`, which takes no accent at all. On a card written before
+profiles, the same pair in `entities` is `accent_color` for the accent and `color` for the title.
 :::
 
 ::: tip Which Pair To Pick
@@ -292,13 +293,16 @@ _are_ whole days, and those rows get a pill while its first and last days keep t
 ### A Calendar's Label Inside The Pill
 
 At `title`, a calendar's [`label`](/features/core-settings#choosing-how-a-label-is-read) moves
-inside the pill, ahead of the title, so the pill carries the whole event:
+inside the pill, ahead of the title, so the pill carries the whole event. Here the calendar's
+own icon stands in for its profile's avatar:
 
 ```yaml
 allday_badge: title
-entities:
-  - entity: calendar.trash_pickup
-    label: mdi:trash-can
+profiles:
+  - calendars:
+      - entity: calendar.trash_pickup
+        label: mdi:trash-can
+        show_avatar: false
 ```
 
 - An icon sits in a circle at the start of the pill, drawn in the pill's own two colors, so it
@@ -326,33 +330,44 @@ row it sits on.
 
 ### Hiding Calendar Labels
 
-`show_labels` turns the label each calendar draws beside its events on or off. It is on in every
-layout, Month included, so a card shows the same labels it always has until you switch it off.
-Set it to `false` on the card to hide every label, or inside one layout's block to hide them in
-that layout alone:
+`show_labels` turns on or off what leads each event's title: its
+[profile's avatar](/features/people#avatars-before-a-title) and its calendar's own label. It is on
+in every layout, Month included, so a card shows the same avatars and labels it always has until
+you switch it off. Set it to `false` on the card to hide them everywhere, or inside one layout's
+block to hide them in that layout alone:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.anna
-    label: mdi:account
-  - entity: calendar.family
-    label: 'Family'
+config_version: 7
+profiles:
+  - name: Anna
+    person: person.anna # her picture leads her events
+    calendars:
+      - calendar.anna
+  - name: Family
+    avatar: mdi:home
+    calendars:
+      - entity: calendar.family
+        label: School # a text label after the avatar, on school events only
+        allowlist: school
+      - entity: calendar.family
+        blocklist: school
 month:
   show_labels: false
 ```
 
-That card keeps its labels in List, Columns and Grid and drops them from Month. Grid's block is
-`time_grid:`, so `time_grid: { show_labels: false }` hides them there.
+That card keeps Anna's picture, the house and the School label in List, Columns and Grid and
+drops all three from Month. Grid's block is `time_grid:`, so `time_grid: { show_labels: false }` hides them there.
 
-The switch also hides the list labels beside to-dos on calendar days, whether the label comes
-from a linked calendar or is set on the list itself. Screen readers still identify the list for
-individual to-dos, and the switch does not change labels in the sidebar or the To-dos view. The
+The switch also hides the list labels beside to-dos on calendar days, and their profiles'
+avatars; a to-do's [assignees](/features/people#assigning-to-dos) keep their faces. Screen readers
+still identify the list for individual to-dos, and the switch does not change labels in the
+sidebar or the To-dos view. The
 Day Panel follows Month's setting even when it opens from another layout.
 
-| Option        | Type    | Default | Description                                                                    |
-| ------------- | ------- | ------- | ------------------------------------------------------------------------------ |
-| `show_labels` | boolean | `true`  | Show calendar and to-do list labels on calendar days, in text, icon or picture |
+| Option        | Type    | Default | Description                                                                                          |
+| ------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `show_labels` | boolean | `true`  | Show profiles' avatars and calendar and to-do list labels on calendar days, in text, icon or picture |
 
 - It hides the label wherever it is drawn: before a title, inside a
   [title pill](#a-calendars-label-inside-the-pill), on an all-day banner in Grid, and on a
@@ -612,10 +627,12 @@ The per-calendar `location_icon` sets the icon for one calendar's events, and ta
 over the detection:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    location_icon: mdi:office-building # every location on this calendar
-  - calendar.family # keeps the marker, and the Teams icon where it applies
+profiles:
+  - calendars:
+      - entity: calendar.work
+        location_icon: mdi:office-building # every location on this calendar
+  - calendars:
+      - calendar.family # keeps the marker, and the Teams icon where it applies
 ```
 
 - There is no card-wide version. To give part of one calendar its own icon, pair it with
@@ -658,11 +675,13 @@ Descriptions are automatically processed:
 You can also control description visibility per calendar entity:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    show_description: true # Show descriptions for work events
-  - entity: calendar.personal
-    show_description: false # No description in this calendar's rows
+profiles:
+  - calendars:
+      - entity: calendar.work
+        show_description: true # Show descriptions for work events
+  - calendars:
+      - entity: calendar.personal
+        show_description: false # No description in this calendar's rows
 ```
 
 ::: warning Changed in v6
@@ -733,19 +752,21 @@ For a read-only contact calendar where you cannot add `YEAR=` — such as a CalD
 **Birth date in the description** (for example mailbox.org / Open-Xchange, which delivers `DESCRIPTION: * 21 Dec 1944`):
 
 ```yaml
-entities:
-  - entity: calendar.birthdays
-    year_pattern: '^\*\s*\d{1,2}[\s.-]+\S+?[\s.-]+(\d{4})\b'
+profiles:
+  - calendars:
+      - entity: calendar.birthdays
+        year_pattern: '^\*\s*\d{1,2}[\s.-]+\S+?[\s.-]+(\d{4})\b'
 ```
 
 **Birth year in the title** (for example Nextcloud, which has no description and delivers `SUMMARY: 🎂 Anna (1996)` or `Anna (*1996)`):
 
 ```yaml
-entities:
-  - entity: calendar.contact_birthdays
-    year_field: title
-    year_pattern: '\(\*?(\d{4})\)\s*$'
-    replace_pattern: '\s*\(\*?\d{4}\)\s*$' # Optional: remove the raw year once the age is appended
+profiles:
+  - calendars:
+      - entity: calendar.contact_birthdays
+        year_field: title
+        year_pattern: '\(\*?(\d{4})\)\s*$'
+        replace_pattern: '\s*\(\*?\d{4}\)\s*$' # Optional: remove the raw year once the age is appended
 ```
 
 | Option         | Type   | Default       | Description                                                                                             |
@@ -1147,11 +1168,13 @@ calendar's events:
 
 ```yaml
 show_countdown: false # No countdowns on the card...
-entities:
-  - entity: calendar.bins
-    show_countdown: once_per_day # ...except to bin days, once a day
-    countdown_max_days: 7
-  - calendar.anna
+profiles:
+  - calendars:
+      - entity: calendar.bins
+        show_countdown: once_per_day # ...except to bin days, once a day
+        countdown_max_days: 7
+  - calendars:
+      - calendar.anna
 ```
 
 | Option                  | Type              | Default    | Description                                                                            |
@@ -1313,11 +1336,13 @@ drawn in a contrasting one. Here only the time follows the calendar; the title k
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.work
-    accent_color: '#E8A33D'
-  - entity: calendar.personal
-    accent_color: '#7B1FA2'
+profiles:
+  - calendars:
+      - entity: calendar.work
+        color: '#E8A33D'
+  - calendars:
+      - entity: calendar.personal
+        color: '#7B1FA2'
 time_color: accent
 ```
 
@@ -1368,9 +1393,11 @@ Saturday in others.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.personal
-  - calendar.work
+profiles:
+  - calendars:
+      - calendar.personal
+  - calendars:
+      - calendar.work
 weekend_weekday_color: '#E67C73'
 weekend_day_color: '#E67C73'
 weekend_month_color: '#E67C73'
@@ -1401,8 +1428,9 @@ that either.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 language: de
 ```
 

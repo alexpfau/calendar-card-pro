@@ -95,8 +95,9 @@ two event sizes on its own events the same way, so a size set on `.event` needs 
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 weather_entity: weather.home
 list:
   weather:
@@ -116,10 +117,11 @@ dashboard without a line of styling. Four custom properties let a theme or card-
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
-todo_lists:
-  - todo.chores
+profiles:
+  - calendars:
+      - calendar.family
+  - todo_lists:
+      - todo.chores
 card_mod:
   style: |
     ha-card {
@@ -137,7 +139,7 @@ card_mod:
 
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
-  in `todo_lists`.
+  under its profile's `todo_lists`.
 - A list's circles hold 3:1 against what they are drawn on in Home Assistant's default light and
   dark themes: the card, the dashboard under a transparent card, the sidebar's tint, the weekend
   shading of Grid and Month and Grid's marker wash, a popover's glass, and any wash in another
@@ -480,7 +482,7 @@ its element and classes. Select it as `.header-container h1.card-header`;
 | `.toolbar-button-icon`     | a button's icon                                                                                                                                                                                                                                                                                                                                              |
 | `.toolbar-button-label`    | a view's name on its view switcher segment, while the switcher shows words                                                                                                                                                                                                                                                                                   |
 | `.toolbar-legend`          | the calendar chips, in the middle of the month's row                                                                                                                                                                                                                                                                                                         |
-| `.legend-chip`             | one calendar's chip; `.hidden-calendar` while its events are hidden                                                                                                                                                                                                                                                                                          |
+| `.legend-chip`             | one [profile's](/features/people) chip; `.hidden-calendar` while its events are hidden                                                                                                                                                                                                                                                                       |
 | `.legend-menu`             | the menu the filter button opens; each profile in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden, with its check, `.legend-menu-check`, and its name, `.legend-menu-name`; each calendar and list in a profile's split is a `.legend-menu-member`                                                                                          |
 | `.view-switcher`           | the view switcher's track                                                                                                                                                                                                                                                                                                                                    |
 | `.view-switcher-segment`   | one view in it; `.selected` for the one picked, which a card too narrow for it draws as a list, `.icon-only` while it shows its pictogram rather than its word                                                                                                                                                                                               |
@@ -495,9 +497,9 @@ The controls are painted from six custom properties:
 
 | Custom Property                        | Paints                                                                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip                                                      |
-| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer                                                              |
-| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed                                                            |
+| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden profile's chip                                                       |
+| `--calendar-card-toolbar-fill-hover`   | a button or a hidden profile's chip under the pointer                                                               |
+| `--calendar-card-toolbar-fill-pressed` | a button or a hidden profile's chip while it is pressed                                                             |
 | `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track, and the button beside a profile in the filter's menu   |
 | `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track, and the button beside a profile in the filter's menu |
 | `--calendar-card-toolbar-selected`     | the switcher's selected segment                                                                                     |
@@ -514,8 +516,9 @@ they sit in, and each chip tints itself, and each menu row washes under the poin
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 title: Family Schedule
 toolbar:
   show: true
@@ -569,8 +572,9 @@ color:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 title: Family Schedule
 card_mod:
   style: |
@@ -603,8 +607,9 @@ The recipe reaches none of Month's events; to mark today there, use Month's
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 card_mod:
   style: |
     /* Make today's events stand out */
@@ -644,8 +649,9 @@ selector reaches tomorrow's events by class. For example:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 card_mod:
   style: |
     /* Make tomorrow's events stand out */
@@ -666,8 +672,9 @@ without being rewritten:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 card_mod:
   style: |
     .day-table.weekend,
@@ -693,8 +700,9 @@ then sits on whatever is behind the card, so check that it stays readable there.
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 card_mod:
   style: |
     ha-card {
@@ -717,8 +725,9 @@ follows the time after a dot, and list view's progress bar takes a row of its ow
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 time_position: title
 ```
 

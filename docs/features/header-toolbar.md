@@ -530,8 +530,9 @@ toolbar:
 ## 🙈 Leaving a Calendar Out of the Filter
 
 `show_in_legend: false` leaves a profile out of the calendar filter, for a calendar that is on the
-card to be seen rather than filtered. It takes no chip and no row in the menu, and its events and
-to-dos always show, Hide all included, since nothing is left that could hide them.
+card to be seen rather than filtered. It takes no chip and no row in the menu, and no chip hides
+its events and to-dos, Hide all included; they show unless [Only](#showing-one-profile-with-only)
+shows another profile.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -556,9 +557,9 @@ toolbar:
   legend: chips
 ```
 
-| Option                      | Type    | Default | Description                                                                                                                               |
-| --------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles → show_in_legend` | boolean | `true`  | `false` leaves the profile out of the calendar filter, as a chip and in the menu; its calendars' events and its lists' to-dos always show |
+| Option                      | Type    | Default | Description                                                                                                                                                                           |
+| --------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → show_in_legend` | boolean | `true`  | `false` leaves the profile out of the calendar filter, as a chip and in the menu; no chip hides its calendars' events and its lists' to-dos, though Only showing another profile does |
 
 Here the filter has a chip for Anna and one for Ben, and the school holidays are drawn in Ben's
 blue without a chip of their own.

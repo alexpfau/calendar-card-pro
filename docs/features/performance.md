@@ -184,7 +184,7 @@ through the `.fetch-error` class.
 1. **Does Home Assistant know the calendar?** An entity id in parentheses after the calendar's
    name, as in "Ben (calendar.bne)", means it does not. A bare entity id says less: Home
    Assistant may not know the calendar, or know it without a name. Compare the id with the
-   calendar's entity in Home Assistant and correct it in the card's `entities`.
+   calendar's entity in Home Assistant and correct it under the card's `profiles`.
 2. **Is the calendar working in Home Assistant?** The card knows only that the calendar failed to
    load, not why. Check the calendar's entity, and its integration under
    **Settings → Devices & services**. If the cause is not shown there, look in

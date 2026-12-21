@@ -122,8 +122,9 @@ If an expression is malformed — `start_of_week+xyz`, say — the card logs a w
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 start_date: 'start_of_week'
 days_to_show: 7
 show_past_events: true # otherwise the days already gone look empty
@@ -137,8 +138,9 @@ In column or grid view, a card too narrow for all seven days starts at today rat
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 start_date: 'today+sat'
 days_to_show: 2
 ```
@@ -165,8 +167,9 @@ On the view the tap opens, here a subview whose path is `day`:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 start_date: url
 days_to_show: 1
 show_past_events: true # a past day otherwise hides what has finished
@@ -176,8 +179,9 @@ On the card whose days you tap, on any view of the same dashboard:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: month
 day_tap_action:
   action: navigate

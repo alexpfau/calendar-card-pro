@@ -1425,9 +1425,11 @@ keep no dates or notes. The card offers only what the list takes, so nothing is 
 the list would throw away.
 
 ```yaml
-todo_lists:
-  - todo.chores # Local To-do: dates, times and notes
-  - todo.shopping_list # titles alone
+profiles:
+  - todo_lists:
+      - todo.chores # Local To-do: dates, times and notes
+  - todo_lists:
+      - todo.shopping_list # titles alone
 ```
 
 | The list takes                | What the card offers                                                                                   |

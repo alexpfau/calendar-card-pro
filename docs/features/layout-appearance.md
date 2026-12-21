@@ -166,13 +166,13 @@ Colors can be written as:
 - Named colors (`red`, `blue`)
 
 `accent_color` follows your theme's primary color by default, `var(--primary-color, #03a9f4)`,
-so a calendar you have not colored takes a custom theme's accent. Set it card-wide, or for one
-calendar in its `entities` entry, to choose a color yourself.
+so a card's first [profile](/features/people) takes a custom theme's accent unless you color it.
+Set it card-wide, or give a profile or one of its calendars a `color`, to choose a color yourself.
 
 ::: warning Changed In v5
 Before v5, `accent_color` and `today_indicator_color` were a fixed `#03a9f4`, and the
 week-number pill and week separator a fixed `#03a9f450`. To keep the old blue, add
-`accent_color: '#03a9f4'` to your card or to a calendar's entry, `today_indicator_color: '#03a9f4'`,
+`accent_color: '#03a9f4'` to your card (`color: '#03a9f4'` on a profile or one of its calendars), `today_indicator_color: '#03a9f4'`,
 and `'#03a9f450'` for `week_number_background_color` and `week_separator_color`. Since v6 a pill
 background colors its own number, so add `week_number_color: 'var(--primary-text-color)'` as well.
 :::

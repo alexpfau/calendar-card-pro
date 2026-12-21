@@ -1409,9 +1409,9 @@ The editor lists five kinds:
   in `list:`.
 - **A layout's own option at the top level**, such as `hour_height`, which works only inside
   `time_grid:`.
-- **A calendar's own option outside a calendar**, such as `show_in_legend` at the top level
-  or `name` in a layout's block. It has no Move button; set it on the profile or the calendar it
-  is for.
+- **A profile's or a calendar's own option outside it**, such as `show_in_legend`, a
+  profile's, at the top level, or `name` in a layout's block. It has no Move button; set it on
+  the profile or the calendar it is for.
 - **A name the card does not know inside a layout's block**, often a typo. It has no Move
   button; fix it in YAML.
 

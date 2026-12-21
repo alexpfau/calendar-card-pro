@@ -50,8 +50,9 @@ midnight at the end of the day rather than the start of it:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 days_to_show: 3
 time_grid:
@@ -517,12 +518,13 @@ time_grid:
   calendar twice with opposite filters:
 
 ```yaml
-entities:
-  - entity: calendar.work
-    allowlist: Shift
-    multiday_banners: false # long shifts stay in the hours
-  - entity: calendar.work
-    blocklist: Shift # everything else follows the card
+profiles:
+  - calendars:
+      - entity: calendar.work
+        allowlist: Shift
+        multiday_banners: false # long shifts stay in the hours
+      - entity: calendar.work
+        blocklist: Shift # everything else follows the card
 ```
 
 - A banner cannot be [dragged](#moving-events-by-drag); change its times in the popover.
@@ -541,19 +543,19 @@ entities:
 
 :::
 
-## 🏊 A Lane per Calendar
+## 🏊 A Lane per Profile
 
-`lanes: true` gives each calendar a fixed slice of every day, so a calendar's events stay in one
-place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
+`lanes: true` gives each [profile](/features/people#one-lane-per-profile) a fixed slice of every
+day, so a profile's events stay in one place whatever the others hold. Set in `time_grid:`, it draws lanes in grid view alone:
 
 ```yaml
 view: grid
 lanes: true
 ```
 
-Events that overlap within one calendar share its slice, as the next section describes. See
-[Calendar Lanes](/features/lanes) for grouping calendars into one person's lane, telling lanes
-apart and how narrow a lane may be.
+Events that overlap within one profile share its slice, as the next section describes. See
+[Calendar Lanes](/features/lanes) for sharing a lane between profiles, telling lanes apart and
+how narrow a lane may be.
 
 ## 🔀 Overlapping Events
 
@@ -743,11 +745,15 @@ shows:
 
 ```yaml
 view: grid
-entities:
-  - entity: calendar.anna
-    label: Anna
-  - entity: calendar.ben
-    label: 'mdi:calendar'
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        label: Anna
+        show_avatar: false
+  - calendars:
+      - entity: calendar.ben
+        label: 'mdi:calendar'
+        show_avatar: false
 time_grid:
   event_font_size: 20px
   hour_height: 48px
@@ -823,8 +829,9 @@ Hold the event until it lifts, drag it to another day and time, and let go: it i
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 ```
 
@@ -964,7 +971,7 @@ Anything the block does not mention keeps its top-level value, except for the fo
 options listed below. In the visual editor, open Grid under **Layouts** to edit these values
 directly without changing the card.
 
-Options that decide which events the card loads, such as `start_date` and `entities`, are
+Options that decide which events the card loads, such as `start_date` and `profiles`, are
 card-wide and ignored inside `time_grid:`, and so are others that act on the card as a whole,
 such as the actions and the `toolbar`; see
 [Options That Cannot Be Overridden](/features/column-view#options-that-cannot-be-overridden).
@@ -986,8 +993,9 @@ contents throughout the week without changing the other views:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
+profiles:
+  - calendars:
+      - calendar.family
 view: grid
 start_date: start_of_week
 first_day_of_week: monday

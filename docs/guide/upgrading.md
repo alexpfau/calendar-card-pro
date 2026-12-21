@@ -210,9 +210,10 @@ Since v6 a tap on an event opens its details, and the details show the whole eve
 location and description included, even where the calendar hides them in its rows.
 
 ```yaml
-entities:
-  - entity: calendar.anna
-    private: true
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        private: true
 ```
 
 - **`show_location: false` and `show_description: false`** on a calendar, **Never Show** in the

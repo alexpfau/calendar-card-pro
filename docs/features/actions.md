@@ -15,9 +15,11 @@ The card can carry a button for adding events, so a new appointment goes in from
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.holidays
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.holidays
 toolbar:
   show: true
 ```
@@ -30,7 +32,7 @@ The button is `toolbar → add_event`, on by default once the toolbar is shown; 
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
-- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `entities`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. Check more calendars in it to [add the event to each of them](#adding-to-several-calendars). On a card with only one, the popover names it.
+- **The calendar** is a picker offering this card's calendars that accept new events, and only those; a calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide is left out while they hide it. It starts on the first of them in `profiles`, `calendar.anna` above, passing over any the [calendar filter](/features/header-toolbar#showing-hiding-calendars) is hiding, so hiding a calendar never opens a new event in it, though it stays in the picker. If the filter hides all of them, the first is chosen anyway. Check more calendars in it to [add the event to each of them](#adding-to-several-calendars). On a card with only one, the popover names it.
 - **The time** is on the hour, for an hour: today at the current hour when the days on screen include today, and otherwise the start of the first of them, so a card looking at next week, or paged to it, does not suggest today. A month starts it on the day it opens with, its `start_date`, or today for Tomorrow, Start of Week or no `start_date`, and paged to another month on today where the month its heading names holds it, and otherwise on its 1st, never a day of the month before that its first week shows.
 
 ::: tip Pressing the Button Is Not a Tap on the Card
@@ -54,9 +56,11 @@ Check more than one calendar in the new event's **Calendar** picker to add the s
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.ben
 filter_duplicates: true # The copies show as one event
 toolbar:
   show: true
@@ -85,9 +89,11 @@ A tap on Thursday's date opens a new event that day at the hour it is now, and A
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.holidays
+profiles:
+  - calendars:
+      - calendar.anna
+  - calendars:
+      - calendar.holidays
 day_tap_action:
   action: add-event
 ```
@@ -139,7 +145,7 @@ all-day event on that day. A timed one lasts an hour. That is only a starting po
 lets you change the start, the end and All day before you add it.
 
 The calendar is the one [the add button](#add-event-button) would preselect: the first in
-`entities` that accepts new events and that the calendar filter shows through an entry its visibility conditions leave visible. With
+`profiles` that accepts new events and that the calendar filter shows through an entry its visibility conditions leave visible. With
 [calendar lanes](/features/lanes#adding-moving-events) on, a tap in a lane preselects that
 lane's calendar instead.
 
@@ -465,7 +471,7 @@ Whether a calendar's events can be added, changed or deleted at all is decided b
 **Changing** an event needs a calendar that allows changing, and so do [dragging it](#dragging-in-grid-view) and [moving it to another calendar](#moving-to-another-calendar). **Delete** needs one that allows deleting, and so does moving.
 
 ::: tip Changing & Deleting CalDAV Events
-The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) connects CalDAV calendars with adding, changing and deleting events, repeating ones included, so the card offers all three as it does for a Local Calendar. Its calendars are entities of their own, beside any from the built-in CalDAV integration, so the card needs those in `entities`. It is not part of Home Assistant or of this card; how to install and set it up is described in its repository.
+The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) connects CalDAV calendars with adding, changing and deleting events, repeating ones included, so the card offers all three as it does for a Local Calendar. Its calendars are entities of their own, beside any from the built-in CalDAV integration, so the card needs those under its `profiles`. It is not part of Home Assistant or of this card; how to install and set it up is described in its repository.
 :::
 
 ::: details When No Calendar Accepts New Events
@@ -492,9 +498,10 @@ On a card with to-do lists, `allow_edit` and `allow_delete` under `todos` narrow
 One calendar's events can be hidden in the popover too: [`private: true`](/features/core-settings#keeping-a-calendar-private) on the calendar shows each of its events as Private, in the popover as on the card. The popover still opens, read-only, with no map, no editing and no Delete. `show_location` and `show_description` only tidy the rows, wherever they are set, and the popover still shows what they leave out, since it is where you go to read it.
 
 ```yaml
-entities:
-  - entity: calendar.work
-    private: true # Private on the card and in the popover, and read-only
+profiles:
+  - calendars:
+      - entity: calendar.work
+        private: true # Private on the card and in the popover, and read-only
 ```
 
 ### When the Card Leaves Them Out
@@ -616,8 +623,9 @@ becomes one, opening in a new tab:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
+profiles:
+  - calendars:
+      - calendar.anna
 show_description: true
 event_tap_action:
   action: none
@@ -693,7 +701,7 @@ Home Assistant renamed `call-service` to `perform-action` in 2024.8. Both names 
 :::
 
 ::: info Tap & Hold Act on the Whole Card
-`tap_action` and `hold_action` belong to the card, not to the event under your finger. So `more-info` opens the dialog of the **first** calendar in `entities` that its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) show, whichever event you tapped. Name the entity on the action to open a different one:
+`tap_action` and `hold_action` belong to the card, not to the event under your finger. So `more-info` opens the dialog of the **first** calendar in `profiles` that its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) show, whichever event you tapped. Name the entity on the action to open a different one:
 
 ```yaml
 tap_action:
@@ -985,15 +993,17 @@ With both card-wide and per-calendar limits:
 - The expand/collapse state persists until manually toggled, the page is reloaded, or the toolbar's [reset button](/features/header-toolbar#resetting-the-card) is pressed.
 
 ```yaml
-entities:
-  - entity: calendar.family
-    # No limit for family calendar
-  - entity: calendar.work
-    compact_events_to_show: 2
-    # At most 2 work events while compact
-  - entity: calendar.holidays
-    compact_events_to_show: 1
-    # At most 1 holiday event while compact
+profiles:
+  - calendars:
+      - calendar.family # No limit for family calendar
+  - calendars:
+      - entity: calendar.work
+        compact_events_to_show: 2
+        # At most 2 work events while compact
+  - calendars:
+      - entity: calendar.holidays
+        compact_events_to_show: 1
+        # At most 1 holiday event while compact
 list:
   compact_events_to_show: 4
   # Show at most 4 events total in compact mode
