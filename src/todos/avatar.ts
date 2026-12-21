@@ -65,6 +65,31 @@ export interface AvatarOptions {
   readonly label?: string;
 }
 
+/**
+ * Whether a profile's Automatic avatar stays off the titles because the card has no other profile
+ * to tell it from (backlog item 895): one profile's initials before every row say nothing. Its
+ * avatar still leads where it writes one, links a person, or the calendar or list writes
+ * `show_avatar: true`. The count is the configuration's, so a profile a visibility condition hides
+ * still counts, and so does one holding only lists.
+ *
+ * @param profiles - Every profile the card reads, as written
+ * @param profile - The profile, as written
+ * @param shown - The calendar's or list's own `show_avatar`
+ * @returns True where its titles draw no avatar
+ */
+export function soleAutomaticAvatar(
+  profiles: ReadonlyArray<{ readonly id: string }> | undefined,
+  profile: { readonly avatar?: string; readonly person?: string },
+  shown: boolean | undefined,
+): boolean {
+  return (
+    shown !== true &&
+    profiles?.length === 1 &&
+    profile.avatar === undefined &&
+    profile.person === undefined
+  );
+}
+
 /** The icon a name with no letter in it draws. */
 export const NO_LETTERS_ICON = 'mdi:account';
 
