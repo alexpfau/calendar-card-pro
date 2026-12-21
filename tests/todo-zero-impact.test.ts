@@ -225,6 +225,10 @@
  * changes the profiles' sheet's fingerprint in every record that adopts it,
  * `reconfigured-from-a-list` included; no card here holds a profile of two calendars, so nothing
  * drawn moved.
+ *
+ * That chevron's ink fallback and its hairline in forced colors, and Only's corners by logical
+ * side (backlog item 893), change the profiles' sheet's fingerprint again, in the same records and
+ * in no other line.
  */
 
 import { readFileSync } from 'node:fs';

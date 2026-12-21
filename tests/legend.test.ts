@@ -2822,6 +2822,50 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
     ).toEqual(['', '']);
   });
 
+  it("gives a profile's chevron the menu's text color where its ink would not hold 3:1 (backlog item 893)", async () => {
+    const card = await mount({
+      title: 'Family',
+      toolbar: MENU,
+      config_version: 7,
+      entities: undefined,
+      todo_lists: undefined,
+      profiles: [
+        { id: 'anna', name: 'Anna', color: '#e53935', calendars: [ANNA, FAMILY] },
+        { id: 'ben', name: 'Ben', color: '#1e88e5', calendars: [BEN, 'calendar.leo'] },
+      ],
+    } as Partial<Types.Config>);
+    stubCanvas();
+    themeTheMenu(card);
+    // Each chevron's ink, carried as the stylesheet carries it: Anna's the default theme's
+    // secondary text color, 4.8:1 on white; Ben's a theme's pale one, 1.6:1.
+    const INK: Record<string, string> = {
+      'profile:anna': 'rgb(114, 114, 114)',
+      'profile:ben': 'rgb(208, 208, 208)',
+    };
+    // Laid over the themed menu's colors, which the spy already returns.
+    const spy = vi.mocked(window.getComputedStyle);
+    const themed = spy.getMockImplementation()!;
+    spy.mockImplementation((element, pseudo) => {
+      const style = themed(element, pseudo);
+      if (!element.matches('.legend-menu-disclose')) return style;
+      const person = element
+        .closest('.legend-menu-person-head')
+        ?.querySelector<HTMLElement>('[data-person]')?.dataset.person;
+      return {
+        ...style,
+        textDecorationColor: INK[person ?? ''],
+        columnRuleColor: 'rgba(11, 131, 185, 0.18)',
+      } as CSSStyleDeclaration;
+    });
+    legendButton(card)!.click();
+    await settle(card);
+
+    const fallbacks = [...dialog(card).querySelectorAll<HTMLElement>('.legend-menu-disclose')].map(
+      (button) => button.style.getPropertyValue('--calendar-card-menu-disclose-fallback'),
+    );
+    expect(fallbacks).toEqual(['', TEXT]);
+  });
+
   it("marks a profile's own name, and the calendars and lists in its split as its members", async () => {
     const card = await mount({
       title: 'Family',

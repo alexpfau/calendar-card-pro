@@ -390,7 +390,12 @@ profile holding several is hidden on its own by a key of its own, `source:<profi
 only (`collapseSources`): a profile whose every calendar is hidden holds its `profile:` key, so Only,
 lanes and the to-dos' people read it as before. Every reader of an entry's hidden state goes
 through `entryFiltered`. Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
-included.
+included. Two calendars or two lists of one profile that share a name are told apart by
+`utils/calendar-names.ts` › `distinctNames`. A profile its viewer's conditions leave one calendar of
+several, and no list, keeps that calendar's `source:` key but draws as a profile of one calendar,
+with no chevron (`rendering/legend.ts` › `sole`). The chevron's ink, the secondary text color, is
+tested on the menu and under its press wash as a check is (`menu.ts` › `paintMenu`), and takes the
+menu's text color where it would not hold 3:1.
 
 The hidden set holds calendars and lists alike, but each half is stored under its own key, the
 lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,

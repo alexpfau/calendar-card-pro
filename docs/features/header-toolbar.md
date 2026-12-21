@@ -434,7 +434,8 @@ again on every device, except one that [starts hidden](#starting-a-calendar-hidd
   [Leaving a Calendar Out of the Filter](#leaving-a-calendar-out-of-the-filter). One can also
   start hidden; see [Starting a Calendar Hidden](#starting-a-calendar-hidden).
 - A profile its [visibility conditions](/features/people#who-sees-a-profile) hide has no chip or
-  row while they hide it, and the filter cannot bring it back.
+  row while they hide it, and the filter cannot bring it back. One whose conditions leave this
+  viewer a single calendar, and no list, has no chevron: its row is that calendar's.
 - A long name is cut short on its chip with an ellipsis, and shows in full as the chip's tooltip.
 - Two cards with the same configuration share their hidden calendars, and a press on either
   changes both at once, in other tabs and windows of the same browser too.

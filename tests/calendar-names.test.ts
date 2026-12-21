@@ -15,6 +15,7 @@ import type * as Types from '../src/config/types';
 import {
   calendarName,
   configuredCalendarName,
+  distinctNames,
   failedCalendarName,
   homeAssistantName,
 } from '../src/utils/calendar-names';
@@ -147,6 +148,66 @@ describe('a calendar named in the "Couldn\'t load" notice', () => {
       // No name of its own and only a blank one in Home Assistant: its id, as before.
       BEN,
       'calendar.unknown',
+    ]);
+  });
+});
+
+describe('names that tell apart calendars listed together (backlog item 893)', () => {
+  const named = (friendly: Record<string, string>) =>
+    ({
+      states: Object.fromEntries(
+        Object.entries(friendly).map(([id, name]) => [
+          id,
+          { entity_id: id, state: 'off', attributes: { friendly_name: name } },
+        ]),
+      ),
+    }) as unknown as Types.Hass;
+
+  it('keeps every name no other row shares', () => {
+    const rows = [
+      { entity: ANNA, name: 'Anna' },
+      { entity: BEN, name: 'Work' },
+    ];
+    expect(distinctNames(rows, named({ [ANNA]: 'Anna Local', [BEN]: 'Ben' }))).toEqual([
+      'Anna',
+      'Work',
+    ]);
+  });
+
+  it("gives a shared name Home Assistant's where that tells it apart, else the entity id", () => {
+    const rows = [
+      { entity: ANNA, name: 'Anna' },
+      { entity: 'calendar.anna_icloud', name: 'Anna' },
+      { entity: 'calendar.anna_feed', name: 'Anna' },
+      { entity: BEN, name: 'Anna ICS' },
+    ];
+    const hassNames = named({
+      // Its own name again: once the others move off it, no row shares it.
+      [ANNA]: 'Anna',
+      'calendar.anna_icloud': 'Anna iCloud',
+      // A name a row that keeps its own already has.
+      'calendar.anna_feed': 'Anna ICS',
+    });
+    expect(distinctNames(rows, hassNames)).toEqual([
+      'Anna',
+      'Anna iCloud',
+      'calendar.anna_feed',
+      'Anna ICS',
+    ]);
+  });
+
+  it('gives each its entity id where Home Assistant names them alike, or not at all', () => {
+    const rows = [
+      { entity: ANNA, name: 'Anna' },
+      { entity: 'calendar.anna_icloud', name: 'Anna' },
+      { entity: 'calendar.ben_home', name: 'Ben' },
+      { entity: 'calendar.ben_work', name: 'Ben' },
+    ];
+    expect(distinctNames(rows, named({ [ANNA]: 'Anna', 'calendar.anna_icloud': 'Anna' }))).toEqual([
+      ANNA,
+      'calendar.anna_icloud',
+      'calendar.ben_home',
+      'calendar.ben_work',
     ]);
   });
 });

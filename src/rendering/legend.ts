@@ -57,7 +57,8 @@ export interface LegendCalendar {
   /**
    * A profile's calendars, each once, where it holds two or more calendars and lists: rows of their
    * own in its menu split, each hidden on its own (A23). One alone carries the profile's key; two or
-   * more each carry their own (`Profiles.sourceKey`).
+   * more each carry their own (`Profiles.sourceKey`), and keep it where the viewer's conditions
+   * leave one of them, which is then the profile's one row (`sole`).
    */
   calendars?: ReadonlyArray<LegendCalendar>;
   /** True for a chip drawn as a list's: a profile of lists alone, or a list whose profile has no chip. */
@@ -320,7 +321,7 @@ function membersOf(calendar: LegendCalendar): LegendCalendar[] {
  * @returns True for a chip with a split
  */
 function grouped(calendar: LegendCalendar): boolean {
-  return (calendar.parts !== undefined || calendar.calendars !== undefined) && !soleList(calendar);
+  return (calendar.parts !== undefined || calendar.calendars !== undefined) && !sole(calendar);
 }
 
 /**
@@ -350,6 +351,25 @@ function soleList(calendar: LegendCalendar): LegendCalendar | undefined {
 }
 
 /**
+ * The one thing a profile's chip and menu row stand for where its split would hold a single row:
+ * its one list ({@link soleList}), or the one calendar of several its viewer's conditions leave
+ * it, with no list beside it. Such a profile draws as one of a single calendar does, with no
+ * split to open, while its row hides and shows that calendar's own key, so the calendars the
+ * conditions hide keep what they were set to. Undefined for any other chip.
+ *
+ * @param calendar - The chip
+ * @returns The one row, or undefined
+ */
+function sole(calendar: LegendCalendar): LegendCalendar | undefined {
+  return (
+    soleList(calendar) ??
+    (!calendar.bare && !calendar.parts?.length && calendar.calendars?.length === 1
+      ? calendar.calendars[0]
+      : undefined)
+  );
+}
+
+/**
  * A chip's classes: gray while hidden, ringed for a list; a person's is ringed too, the ring gray
  * while none of their lists show.
  *
@@ -362,7 +382,7 @@ function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
   // can stay shown while every list of a profile of lists is hidden, or hide while its lists show.
   const shown = grouped(calendar)
     ? checkedOf(membersOf(calendar)) !== 'false'
-    : (soleList(calendar) ?? calendar).shown;
+    : (sole(calendar) ?? calendar).shown;
   return (
     (shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
     (listLike(legend, calendar) ? ' todo-list' : '') +
@@ -423,7 +443,7 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             data-calendar=${calendar.id}
             data-sources=${calendar.sources ?? nothing}
             title=${calendar.sources ?? nothing}
-            aria-pressed=${grouped(calendar) ? nothing : (soleList(calendar) ?? calendar).shown ? 'true' : 'false'}
+            aria-pressed=${grouped(calendar) ? nothing : (sole(calendar) ?? calendar).shown ? 'true' : 'false'}
             aria-checked=${grouped(calendar) ? checkedOf(membersOf(calendar)) : nothing}
             aria-description=${listLike(legend, calendar) ? legend.listsName : (calendar.sources ?? nothing)}
             @click=${() => pressChip(legend, calendar)}
@@ -439,7 +459,7 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             data-calendar=${calendar.id}
             data-sources=${calendar.sources ?? nothing}
             title=${calendar.sources ?? nothing}
-            aria-pressed=${grouped(calendar) ? nothing : (soleList(calendar) ?? calendar).shown ? 'true' : 'false'}
+            aria-pressed=${grouped(calendar) ? nothing : (sole(calendar) ?? calendar).shown ? 'true' : 'false'}
             aria-checked=${grouped(calendar) ? checkedOf(membersOf(calendar)) : nothing}
             aria-description=${listLike(legend, calendar) ? legend.listsName : (calendar.sources ?? nothing)}
             @click=${() => pressChip(legend, calendar)}
@@ -633,6 +653,30 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     if (list) {
       // Its row is the list's, its wash the list's color; its name is the profile's.
       const own = row(list, undefined, true, rowLead(calendar, true), calendar.name, named);
+      return only
+        ? html`<div class="legend-menu-only-row">
+            ${own}${onlyButton(calendar.id, calendar.name)}
+          </div>`
+        : own;
+    }
+    // A profile its viewer's conditions leave one calendar of several, and no list, is drawn as a
+    // profile of one calendar: its name, color and avatar, with no split to open. Its row hides
+    // and shows that calendar alone.
+    const one = sole(calendar);
+    if (one) {
+      const own = row(
+        {
+          ...one,
+          name: calendar.name,
+          color: calendar.color,
+          ...(calendar.sources !== undefined && { sources: calendar.sources }),
+        },
+        undefined,
+        undefined,
+        rowLead(calendar, false),
+        undefined,
+        named,
+      );
       return only
         ? html`<div class="legend-menu-only-row">
             ${own}${onlyButton(calendar.id, calendar.name)}

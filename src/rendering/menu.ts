@@ -95,6 +95,15 @@ const ROW_CHECK_FALLBACK = '--calendar-card-menu-row-check-fallback';
 /** The filter's checks, where FILTER_MENU_CHECK draws checks rather than boxes (A41). */
 const ROW_CHECKS = ':scope.checks .legend-menu-check';
 
+/**
+ * The property a filter profile's chevron reads its ink from first, set to the menu's text color
+ * where the secondary text color would not hold 3:1 on the menu or under its press wash.
+ */
+const DISCLOSE_FALLBACK = '--calendar-card-menu-disclose-fallback';
+
+/** The chevrons opening a profile's calendars and lists in the filter's menu (A23). */
+const DISCLOSES = ':scope .legend-menu-disclose';
+
 //-----------------------------------------------------------------------------
 // PLACEMENT
 //-----------------------------------------------------------------------------
@@ -390,6 +399,21 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
       checkFallback(dialog.ownerDocument, {
         check: row.textDecorationColor,
         pressed: row.columnRuleColor,
+        surface: menu.backgroundColor,
+        text: menu.color,
+      }),
+    );
+  }
+  // A profile's chevron, tested as a check is: its ink and its press wash carried the same way
+  // (identity-styles.ts).
+  for (const disclose of dialog.querySelectorAll<HTMLElement>(DISCLOSES)) {
+    const button = getComputedStyle(disclose);
+    setSurfaceColor(
+      disclose,
+      DISCLOSE_FALLBACK,
+      checkFallback(dialog.ownerDocument, {
+        check: button.textDecorationColor,
+        pressed: button.columnRuleColor,
         surface: menu.backgroundColor,
         text: menu.color,
       }),

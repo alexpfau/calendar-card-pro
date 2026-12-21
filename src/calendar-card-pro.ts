@@ -16814,12 +16814,25 @@ class CalendarCardPro extends LitElement {
             };
           })
         : undefined;
+    // Its split names each calendar, and each list, so no two of them read alike (backlog item 893).
+    const named = <T extends Legend.LegendCalendar>(
+      rows: T[],
+      entity: (row: T, at: number) => string,
+    ) =>
+      CalendarNames.distinctNames(
+        rows.map((row, at) => ({ entity: entity(row, at), name: row.name })),
+        this.hass,
+      ).map((distinct, at) =>
+        distinct === rows[at].name ? rows[at] : { ...rows[at], name: distinct },
+      );
+    const ownCalendars = calendars && named(calendars, (_, at) => entityIds[at]);
+    const ownParts = named([...parts], (part) => part.id);
     return {
       id,
       name,
       shown: !hidden.has(id),
-      ...(calendars && { calendars }),
-      ...(parts.length > 0 && { parts }),
+      ...(ownCalendars && { calendars: ownCalendars }),
+      ...(parts.length > 0 && { parts: ownParts }),
       // A profile of lists alone is its lists: its key hides nothing of its own.
       ...(parts.length > 0 && profile.calendars.length === 0 && { bare: true }),
       color,
