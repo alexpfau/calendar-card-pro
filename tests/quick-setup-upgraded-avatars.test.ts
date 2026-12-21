@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW } from './fixtures';
 import { type StoryEvent, mountStory, shadow } from './story-card';
 import * as Profiles from '../src/rendering/editor/profiles';
-import { buildQuickSetupConfig, initialAnswers } from '../src/rendering/editor/quick-setup';
+import {
+  buildQuickSetupConfig,
+  initialAnswers,
+  upgradeAvatarCalendars,
+} from '../src/rendering/editor/quick-setup';
 
 /** An older one-calendar card, as a card added before profiles stores it. */
 const OLDER = { type: 'custom:calendar-card-pro-dev', entities: ['calendar.family'] };
@@ -27,7 +31,8 @@ function hub(card: Record<string, unknown>, upgraded: boolean): Record<string, u
   const opened = Profiles.open(card);
   expect(opened.upgraded).toBe(upgraded);
   const answers = { ...initialAnswers(opened.working, 'family_hub', {}), calendars: CALENDARS };
-  return Profiles.toNested(buildQuickSetupConfig(opened.working, answers, { upgraded }));
+  const upgradeAvatars = upgradeAvatarCalendars(card, opened.upgraded);
+  return Profiles.toNested(buildQuickSetupConfig(opened.working, answers, { upgradeAvatars }));
 }
 
 /** One timed event per calendar, this morning. */
@@ -72,6 +77,23 @@ describe('Quick Setup on a card the profile upgrade read', () => {
     for (const event of events) {
       expect(event.querySelector('.summary > .ccp-avatar'), event.textContent!).not.toBeNull();
     }
+  });
+
+  it('keeps a line written under profiles beside older calendars', () => {
+    // Upgraded as a whole, for its older `entities`; Family's line under `profiles:` is the user's.
+    const mixed = {
+      type: 'custom:calendar-card-pro-dev',
+      config_version: 7,
+      profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
+      entities: ['calendar.anna'],
+    };
+    expect(upgradeAvatarCalendars(mixed, true)).toEqual(new Set(['calendar.anna']));
+    const profiles = hub(mixed, true).profiles as Array<{ calendars: unknown[] }>;
+    expect(profiles.flatMap((profile) => profile.calendars)).toEqual([
+      { entity: 'calendar.family', show_avatar: false },
+      'calendar.anna',
+      'calendar.ben',
+    ]);
   });
 
   it('keeps the line on a card already written at version 7', () => {

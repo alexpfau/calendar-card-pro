@@ -531,8 +531,13 @@ describe('Quick Setup', () => {
 
   it('leaves the upgrade’s show_avatar: false behind on a card the upgrade read, and only there', async () => {
     // Backlog item 895: the editor tells Quick Setup the profile upgrade read the card.
-    const apply = async (config: Record<string, unknown>) => {
+    const apply = async (
+      config: Record<string, unknown>,
+      before?: (editor: EditorHost) => Promise<void>,
+    ) => {
       const { editor, reports } = await mount(config);
+      await before?.(editor);
+      await goOverview(editor);
       await click(editor, '[data-quick-setup-open]');
       await click(editor, '[data-story="family_hub"]');
       for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
@@ -551,6 +556,17 @@ describe('Quick Setup', () => {
         config_version: 7,
         profiles: [{ calendars: [{ entity: 'calendar.family', show_avatar: false }] }],
       }),
+    ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
+    // Turned on and off again in the editor, the line is the user's.
+    expect(
+      await apply(
+        { type: 'custom:calendar-card-pro', entities: ['calendar.family'] },
+        async (editor) => {
+          const entry = { kind: 'entry', index: 0 } as const;
+          await changeField(editor, 'calendar:show_avatar', true, entry);
+          await changeField(editor, 'calendar:show_avatar', false, entry);
+        },
+      ),
     ).toEqual([[{ entity: 'calendar.family', show_avatar: false }]]);
   });
 

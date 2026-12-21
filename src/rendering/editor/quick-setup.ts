@@ -380,12 +380,39 @@ export function storyColors(
 /** What Quick Setup knows of the card it opened on, beyond the configuration itself. */
 export interface QuickSetupOpening {
   /**
-   * Whether the YAML was written before profiles and the profile upgrade read it
-   * (`migrate.ts` › `migrate`, receipt `upgraded`). Every `show_avatar: false` on its calendars is
-   * then the upgrade's, keeping the look the card had, since the upgrade drops one written on an
-   * older source.
+   * The calendars whose `show_avatar: false` is the profile upgrade's (`upgradeAvatarCalendars`),
+   * keeping the look an older card had, and which nobody changed since.
    */
-  readonly upgraded?: boolean;
+  readonly upgradeAvatars?: ReadonlySet<string>;
+}
+
+/**
+ * The calendars of a card written before profiles whose `show_avatar: false` the profile upgrade
+ * wrote: those listed under its older `entities`. The upgrade drops a `show_avatar` written on an
+ * older source (`migrate.ts` › `NEW_KEYS`), so the line on them is always its own. A calendar the
+ * card also lists under `profiles:`, where the line may be the user's, is none of them.
+ *
+ * @param written - The configuration as Home Assistant sent it
+ * @param upgraded - Whether the profile upgrade read it (receipt `upgraded`)
+ * @returns Their entity ids
+ */
+export function upgradeAvatarCalendars(
+  written: Readonly<Record<string, unknown>>,
+  upgraded: boolean,
+): ReadonlySet<string> {
+  if (!upgraded || !Array.isArray(written.entities)) return new Set();
+  const nested = new Set<string>();
+  for (const profile of Array.isArray(written.profiles) ? (written.profiles as unknown[]) : []) {
+    if (!Helpers.isConfigBlock(profile) || !Array.isArray(profile.calendars)) continue;
+    for (const child of profile.calendars as unknown[]) {
+      const entity = Profiles.entityOf(child);
+      if (entity !== undefined) nested.add(entity);
+    }
+  }
+  const ids = (written.entities as unknown[])
+    .map((entry) => Profiles.entityOf(entry))
+    .filter((entity): entity is string => entity !== undefined && !nested.has(entity));
+  return new Set(ids);
 }
 
 /**
@@ -443,7 +470,7 @@ export function buildQuickSetupConfig(
     };
   }
 
-  desired.entities = entitiesFor(opening, answers, found.upgraded === true);
+  desired.entities = entitiesFor(opening, answers, found.upgradeAvatars ?? new Set());
 
   for (const key of Value.VIEW_BLOCK_KEYS) {
     const block = shell[key];
@@ -705,19 +732,18 @@ function keptOptions(block: Readonly<Record<string, unknown>>): Record<string, u
 /**
  * The card's calendars, each with every block it had, and the story's colors.
  *
- * On a card the profile upgrade read, each `show_avatar: false` is the upgrade's, and stays
- * behind: kept, a story of several profiles would draw initials before every profile's events but
- * that one's.
+ * The profile upgrade's `show_avatar: false` stays behind: kept, a story of several profiles would
+ * draw initials before every profile's events but that calendar's.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param answers - What Quick Setup has been told
- * @param upgraded - Whether the profile upgrade read the card (`QuickSetupOpening`)
+ * @param upgradeAvatars - The calendars whose line is the upgrade's (`QuickSetupOpening`)
  * @returns The `entities` to write
  */
 function entitiesFor(
   opening: Readonly<Record<string, unknown>>,
   answers: QuickSetupAnswers,
-  upgraded: boolean,
+  upgradeAvatars: ReadonlySet<string>,
 ): Array<string | Types.EntityConfig> {
   const colors = new Map(
     storyColors(opening, answers).map(({ calendar, color }) => [calendar, color]),
@@ -726,7 +752,7 @@ function entitiesFor(
 
   for (const calendar of answers.calendars) {
     const blocks = blocksOf(opening, calendar).map((block) =>
-      upgraded ? withoutUpgradeAvatar(block) : block,
+      upgradeAvatars.has(calendar) ? withoutUpgradeAvatar(block) : block,
     );
     const color = colors.get(calendar);
     for (const block of blocks.length > 0 ? blocks : [calendar]) {
@@ -763,7 +789,8 @@ function asObject(entry: string | Types.EntityConfig): Types.EntityConfig {
 /** An entry without the upgrade's `show_avatar: false`; any other entry as it is. */
 function withoutUpgradeAvatar(entry: string | Types.EntityConfig): string | Types.EntityConfig {
   if (typeof entry === 'string' || entry.show_avatar !== false) return entry;
-  const { show_avatar: _avatar, ...rest } = entry;
+  const rest = { ...entry };
+  delete rest.show_avatar;
   return rest;
 }
 

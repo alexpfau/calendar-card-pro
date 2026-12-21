@@ -408,7 +408,7 @@ interface QuickSetupSession extends Preview.PreviewSession {
   readonly step: QuickSetupStep;
   /** Unset until a story is picked; nothing is previewed before that. */
   readonly answers?: QuickSetup.QuickSetupAnswers;
-  /** What Quick Setup knows of the card it opened on: whether the profile upgrade read it. */
+  /** What Quick Setup knows of the card it opened on: the upgrade's `show_avatar: false` lines. */
   readonly found: QuickSetup.QuickSetupOpening;
 }
 
@@ -1311,6 +1311,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
 
+  /**
+   * The calendars whose `show_avatar: false` the profile upgrade wrote as the card opened
+   * (`QuickSetup.upgradeAvatarCalendars`), less any whose `show_avatar` an edit has changed since.
+   */
+  private _upgradeAvatars: Set<string> = new Set();
+
   /** The configuration as Home Assistant last sent it from outside, and its working form. */
   private _opened?: {
     readonly raw: Readonly<Record<string, unknown>>;
@@ -1810,6 +1816,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
+      this._upgradeAvatars = new Set(QuickSetup.upgradeAvatarCalendars(incoming, opened.upgraded));
       this._opened = { raw: structuredClone(incoming), working: structuredClone(rawConfig) };
       this._profilesLeftOut = opened.leftOut;
     }
@@ -3781,6 +3788,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _report(config: Types.Config): void {
     const stored = Value.toStoredConfig(config, this._authoredRootKeys, this._rawConfig);
+    this._forgetEditedAvatars(this._rawConfig, stored);
 
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
@@ -3790,6 +3798,31 @@ export class CalendarCardProEditor extends LitElement {
     }
 
     this._send(stored);
+  }
+
+  /**
+   * Takes out of `_upgradeAvatars` each calendar whose `show_avatar` a write changes, so a line the
+   * user sets, even back to `false`, is never read as the upgrade's.
+   *
+   * @param before - The working form before the write
+   * @param after - The working form the write stores
+   */
+  private _forgetEditedAvatars(
+    before: Readonly<Record<string, unknown>> | undefined,
+    after: Readonly<Record<string, unknown>>,
+  ): void {
+    if (this._upgradeAvatars.size === 0) return;
+    const avatars = (config: Readonly<Record<string, unknown>> | undefined) =>
+      (Array.isArray(config?.entities) ? (config.entities as unknown[]) : []).map((entry) => [
+        Profiles.entityOf(entry),
+        Helpers.isConfigBlock(entry) ? entry.show_avatar : undefined,
+      ]);
+    const was = avatars(before);
+    const now = avatars(after);
+    for (const id of [...this._upgradeAvatars]) {
+      const of = (list: unknown[][]) => JSON.stringify(list.filter(([entity]) => entity === id));
+      if (of(was) !== of(now)) this._upgradeAvatars.delete(id);
+    }
   }
 
   /**
@@ -16870,7 +16903,7 @@ export class CalendarCardProEditor extends LitElement {
       step: 'story',
       onCard: this._previewsOnCard(),
       previews: [],
-      found: { upgraded: this._profilesUpgrade },
+      found: { upgradeAvatars: new Set(this._upgradeAvatars) },
     };
     this._keepFocusInQuickSetup();
   };
