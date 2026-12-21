@@ -1131,7 +1131,7 @@ export class SearchPanel extends Shell.PopoverShell {
     .result-title {
       font-weight: 500;
       /* Who a result is for, ahead of its title (A43), at the size a to-do's faces take in a
-         list (A24), which keeps two letters. */
+         list (A24). */
       --ccp-avatar-size: 17px;
     }
     .private-lock {

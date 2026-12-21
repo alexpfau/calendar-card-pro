@@ -167,8 +167,7 @@ export function rowTemplate(
   // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
   // The avatar sits in a box of its own, centered on the title's line as a picture label is (570).
   // The assignee's avatar is drawn as the list's, in the same box (A17).
-  const slot =
-    at === 'mark' ? slotAvatar(session, who, list.id, false, options.avatar) : options.avatar;
+  const slot = at === 'mark' ? slotAvatar(session, who, list.id, options.avatar) : options.avatar;
   const avatarLed = slot !== undefined && slot !== nothing;
   const lead = avatarLed ? html`<span class="todo-avatar-lead">${slot}</span>` : nothing;
   const own = options.label ?? nothing;

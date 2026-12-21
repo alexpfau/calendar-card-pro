@@ -244,9 +244,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const who =
       single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
     // The faces take the avatar's place, and the list's own label follows either.
-    const unassigned = labeled ? listAvatar(session, todo.list.id, { small: true }) : undefined;
+    const unassigned = labeled ? listAvatar(session, todo.list.id) : undefined;
     const head = who.length
-      ? (slotAvatar(session, who, todo.list.id, true, unassigned) ?? nothing)
+      ? (slotAvatar(session, who, todo.list.id, unassigned) ?? nothing)
       : (unassigned ?? nothing);
     const own = labeled ? session.label(todo.list) : nothing;
     const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;

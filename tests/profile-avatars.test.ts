@@ -19,15 +19,7 @@ import {
 import { type EventContentParts, givesWay, renderLabel } from '../src/rendering/leaves';
 import { heldPictures, holdPicture, renderPicture, settlePictures } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
-import {
-  type AvatarData,
-  avatarLetters,
-  initialsOf,
-  isSmallAvatarSize,
-  isSmallRowAvatar,
-  lettersAreWide,
-  renderAvatar,
-} from '../src/todos/avatar';
+import { type AvatarData, initialsOf, lettersAreWide, renderAvatar } from '../src/todos/avatar';
 import { normalizeTodoLists } from '../src/todos/config';
 import * as EventUtils from '../src/utils/events';
 import { labelParts, labelPartsOf, readLabel } from '../src/utils/helpers';
@@ -56,9 +48,7 @@ describe('initials', () => {
     expect(initialsOf('ßarah Ben')).toBe('SB');
   });
 
-  it('draw one letter in a small circle, and mark a wide script', () => {
-    expect(avatarLetters('AW', true)).toBe('A');
-    expect(avatarLetters('AW', false)).toBe('AW');
+  it('mark a wide script', () => {
     expect(lettersAreWide('AW')).toBe(false);
     expect(lettersAreWide('ЖЩ')).toBe(true);
     expect(lettersAreWide('王芳')).toBe(true);
@@ -124,15 +114,9 @@ describe('resolveAvatar', () => {
 });
 
 describe('renderAvatar', () => {
-  const draw = (data: AvatarData, small = false) => {
+  const draw = (data: AvatarData, size = '18px') => {
     const host = document.createElement('div');
-    render(
-      renderAvatar({ html, picture: renderPicture, hold: holdPicture }, data, {
-        small,
-        size: '18px',
-      }),
-      host,
-    );
+    render(renderAvatar({ html, picture: renderPicture, hold: holdPicture }, data, { size }), host);
     return host.firstElementChild as HTMLElement;
   };
 
@@ -151,7 +135,7 @@ describe('renderAvatar', () => {
     try {
       const anna = { kind: 'picture' as const, src: '/held/anna.png', letters: 'A' };
       draw({ shape: anna, color: 'red', name: 'Anna' });
-      draw({ shape: anna, color: 'red', name: 'Anna' }, true);
+      draw({ shape: anna, color: 'red', name: 'Anna' }, '12px');
       draw({ shape: { ...anna, src: '/held/ben.png' }, color: 'blue', name: 'Ben' });
       draw({ shape: { kind: 'initials', letters: 'L' }, color: 'red', name: 'Leo' });
       expect(made).toEqual(['/held/anna.png', '/held/ben.png']);
@@ -176,7 +160,7 @@ describe('renderAvatar', () => {
       const now: Record<string, string | undefined> = {};
       const settle = (...people: string[]) => settlePictures(people, (person) => now[person]);
       draw(anna('/moved/anna-1.png'));
-      draw(anna('/moved/anna-1.png'), true);
+      draw(anna('/moved/anna-1.png'), '12px');
       holdPicture('/moved/shared.png', 'person.ben');
       holdPicture('/moved/shared.png', 'person.leo');
       holdPicture('/moved/written.png');
@@ -244,11 +228,16 @@ describe('renderAvatar', () => {
     expect(avatar.textContent).toBe('AW');
   });
 
-  it('draws one letter when small, and the neutral disc with no color', () => {
-    const avatar = draw({ shape: { kind: 'initials', letters: 'AW' }, name: 'A' }, true);
+  it('draws both letters in a 12 px circle, at the pair’s share, and the neutral disc', () => {
+    // Backlog item 890: "AB" and "A" stay apart on a Month line and a Grid block.
+    const avatar = draw({ shape: { kind: 'initials', letters: 'AW' }, name: 'A' }, '12px');
     expect(avatar.classList.contains('ccp-avatar-neutral')).toBe(true);
-    expect(avatar.classList.contains('ccp-avatar-pair')).toBe(false);
-    expect(avatar.textContent).toBe('A');
+    expect(avatar.classList.contains('ccp-avatar-pair')).toBe(true);
+    expect(avatar.textContent).toBe('AW');
+    expect(avatar.querySelector('text')?.getAttribute('font-size')).toBe('44');
+    const wide = draw({ shape: { kind: 'initials', letters: '王芳' }, name: '王芳' }, '12px');
+    expect(wide.className).toContain('ccp-avatar-pair ccp-avatar-wide');
+    expect(wide.querySelector('text')?.getAttribute('font-size')).toBe('38');
   });
 
   it('draws a picture over its letters, which show once it fails', () => {
@@ -269,17 +258,6 @@ describe('renderAvatar', () => {
     const emoji = draw({ shape: { kind: 'emoji', text: '🛒' }, name: 'A' });
     expect(emoji.querySelector('svg.ccp-avatar-glyph > text')?.textContent).toBe('🛒');
     expect(avatar.querySelector('span')).toBeNull();
-  });
-
-  it('draws one letter at a written size under 16 px, and on a row unset, a label’s 1em', () => {
-    expect(isSmallAvatarSize('12px')).toBe(true);
-    expect(isSmallAvatarSize(' 15.5PX ')).toBe(true);
-    expect(isSmallAvatarSize('16px')).toBe(false);
-    expect(isSmallAvatarSize('0.8em')).toBe(false);
-    expect(isSmallAvatarSize(undefined)).toBe(false);
-    expect(isSmallRowAvatar(undefined)).toBe(true);
-    expect(isSmallRowAvatar('1.5em')).toBe(false);
-    expect(isSmallRowAvatar('12px')).toBe(true);
   });
 
   it('draws an icon and an emoji on a filled disc', () => {
@@ -536,6 +514,42 @@ describe('a Month line giving way', () => {
     fitMonthLineLabels(host);
     expect(element.hasAttribute(GIVEN)).toBe(false);
   });
+
+  /*
+   * Backlog item 892: the full-size overlay grows in from a tenth of its size, and its card drew
+   * every Month line with its avatars given way. A line's boxes are read in the page's pixels,
+   * which the scale shrinks, and its six characters on a canvas, which it does not.
+   */
+  it('decides a line an ancestor scales as it decides it unscaled', async () => {
+    vi.resetModules();
+    const fit = await import('../src/utils/month-line-fit');
+    // Ten pixels a character, in the title's own pixels, as a canvas measures whatever scales it.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: (text: string) => ({ width: 10 * Array.from(text).length }),
+    } as unknown as CanvasRenderingContext2D);
+    const at = (room: number, scale: number) => {
+      const host = document.createElement('div');
+      host.innerHTML = `<div class="month-line" ${fit.GIVES_WAY} style="width: 200px"><span class="month-line-label">${AVATAR}</span><span class="month-line-title" style="font: 12px sans-serif"><!--?lit$1$-->Team meeting</span></div>`;
+      document.body.append(host);
+      const element = host.firstElementChild!;
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 200 * scale, 20 * scale),
+      );
+      vi.spyOn(
+        element.querySelector('.month-line-title')!,
+        'getBoundingClientRect',
+      ).mockReturnValue(new DOMRect(0, 0, room * scale, 14 * scale));
+      fit.fitMonthLineLabels(host);
+      return element.getAttribute(fit.GIVEN);
+    };
+    // Room for the six characters' 60 pixels keeps the avatar at every scale, and 59 of them,
+    // within the half pixel a measurement may carry, gives it way at every scale too.
+    for (const scale of [1, 0.5, 0.1]) {
+      expect(at(80, scale), `room 80 at ${scale}`).toBeNull();
+      expect(at(59, scale), `room 59 at ${scale}`).toBe('all');
+    }
+  });
 });
 
 describe('what leads a one-line entry and gives way', () => {
@@ -574,7 +588,7 @@ describe('a merged duplicate’s avatars', () => {
   });
   const draw = (names: string[]) => {
     const host = document.createElement('div');
-    render(drawAvatarRun(names.map(face), { small: true, className: 'row-avatar' }), host);
+    render(drawAvatarRun(names.map(face), { className: 'row-avatar' }), host);
     return host;
   };
 
@@ -595,7 +609,6 @@ describe('a merged duplicate’s avatars', () => {
     const more = drawn[3];
     expect(more.classList.contains('ccp-avatar-more')).toBe(true);
     expect(more.classList.contains('ccp-avatar-neutral')).toBe(true);
-    // Two characters, which a small circle would cut to its "+".
     expect(more.textContent).toBe('+2');
   });
 
