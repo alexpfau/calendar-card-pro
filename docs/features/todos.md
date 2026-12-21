@@ -1646,7 +1646,8 @@ toolbar:
   instead: open while they show in full, half filled ◐ while partly shown, and gray while hidden.
 - **One without the other** is in the filter's menu: the chevron beside a profile opens each of its
   calendars and lists by name, **Calendar** for a calendar and **To-dos** for a list named as the
-  profile is, and each hides on its own. It opens by itself while the profile is partly shown,
+  profile is, and each hides on its own. Two calendars, or two lists, of one name read Home
+  Assistant's names for them instead, else their entity ids, so no two rows read alike. It opens by itself while the profile is partly shown,
   unless it was folded there, and its check becomes a dash. On a card with such a chip, the filter's
   button stays beside the chips, so the menu is one press away at every width.
 - Hiding a list takes it out of the calendar's days, the sidebar and the

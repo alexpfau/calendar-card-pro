@@ -226,6 +226,10 @@
  * `reconfigured-from-a-list` included; no card here holds a profile of two calendars, so nothing
  * drawn moved.
  *
+ * That chevron's ink fallback and its hairline in forced colors, and Only's corners by logical
+ * side (backlog item 893), change the profiles' sheet's fingerprint again, in the same records and
+ * in no other line; so does cutting a profile's name in the menu after two lines.
+ *
  * Forced colors' dots and chip states (backlog item 874) change four fingerprints and nothing
  * drawn: the card's, for the chips' edges, and the profiles', for Only's dot, in every
  * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
