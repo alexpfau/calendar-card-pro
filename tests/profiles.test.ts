@@ -358,6 +358,68 @@ describe('Full Size', () => {
     expect(entry.visibility).toEqual(users);
   });
 
+  it('keeps a show_avatar a card of profiles writes on a Full Size calendar', () => {
+    const card = { config_version: 7, profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] };
+    const shown = (overlay: unknown[]) => {
+      const full = overlayConfig(
+        Config.readProfileConfig({ ...card, overlay: { entities: overlay } }).config,
+      );
+      const flat = Config.readProfileConfig(full).config.entities as Types.EntityConfig[];
+      return Object.fromEntries(flat.map((entry) => [entry.entity, entry.show_avatar]));
+    };
+    // On a calendar the card holds, and on one Full Size adds as a profile of its own.
+    expect(
+      shown([
+        { entity: 'calendar.anna', show_avatar: true },
+        { entity: 'calendar.zoe', show_avatar: true },
+        'calendar.yan',
+      ]),
+    ).toEqual({ 'calendar.anna': true, 'calendar.zoe': true, 'calendar.yan': false });
+    // Unwritten, it replaces the entry whole as it always did, drawing none.
+    expect(shown(['calendar.anna'])).toEqual({ 'calendar.anna': false });
+  });
+
+  it('keeps each entry’s own show_avatar where Full Size adds one calendar twice', () => {
+    const card = { config_version: 7, profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] };
+    const overlay = [
+      { entity: 'calendar.zoe', allowlist: 'Dentist', show_avatar: true },
+      { entity: 'calendar.zoe', blocklist: 'Dentist' },
+      { entity: 'calendar.zoe', allowlist: 'Gym', show_avatar: false },
+    ];
+    const full = overlayConfig(
+      Config.readProfileConfig({ ...card, overlay: { entities: overlay } }).config,
+    );
+    const flat = Config.readProfileConfig(full).config.entities as Types.EntityConfig[];
+    expect(
+      flat
+        .filter((entry) => entry.entity === 'calendar.zoe')
+        .map((entry) => [entry.allowlist ?? entry.blocklist, entry.show_avatar]),
+    ).toEqual([
+      ['Dentist', true],
+      ['Dentist', false],
+      ['Gym', false],
+    ]);
+  });
+
+  it('drops a show_avatar an older card wrote on a Full Size calendar, which it never read', () => {
+    const read = Config.readProfileConfig({
+      entities: ['calendar.anna'],
+      overlay: { entities: [{ entity: 'calendar.anna', show_avatar: true }, 'calendar.zoe'] },
+    });
+    expect(read.migration.receipt.dropped).toContainEqual({
+      source: 'calendar.anna',
+      key: 'show_avatar',
+      why: 'a key the profile shape would read',
+    });
+    const full = Config.readProfileConfig(overlayConfig(read.config)).config;
+    expect(
+      (full.entities as Types.EntityConfig[]).map((entry) => [entry.entity, entry.show_avatar]),
+    ).toEqual([
+      ['calendar.anna', false],
+      ['calendar.zoe', false],
+    ]);
+  });
+
   it('keeps the ids it minted from one reading of a card to the next', () => {
     const card = migrate({ entities: ['calendar.anna'] }).config.profiles as Raw[];
     const once = overlayProfiles(card, ['calendar.zoe']);

@@ -101,7 +101,7 @@ export function printVersionBanner(version: string): void {
     LOG_STYLES.version,
   );
   console.log(
-    '%c Description: %c A calendar card that supports multiple calendars with individual styling. ',
+    '%c Description: %c Events and to-dos in one card, grouped by person or purpose, as a list, columns, a time grid or a month. ',
     'font-weight: bold',
     'font-weight: normal',
   );
