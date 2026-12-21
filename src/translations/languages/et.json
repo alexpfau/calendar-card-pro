@@ -73,5 +73,8 @@
   "onlyEveryone": "Ainult, kõik on näha",
   "onlyStatus": "Näidatakse ainult: {name}.",
   "everyoneShown": "Kõik on näha.",
-  "private": "Privaatne"
+  "private": "Privaatne",
+  "starterSimpleAgenda": "Lihtne päevakava",
+  "starterTwoDays": "Kaks päeva tunni kaupa",
+  "starterEverything": "Kõik"
 }

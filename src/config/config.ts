@@ -2283,14 +2283,24 @@ export function getStubConfig(hass: unknown): Record<string, unknown> {
   return lists.length ? { ...starter, profiles: listProfiles(lists, true) } : starter;
 }
 
+/** A By entity starter's name, as the key of its words among the card's strings. */
+export type StarterName = 'starterSimpleAgenda' | 'starterTwoDays' | 'starterEverything';
+
 /**
  * Offer three dashboard starters on the selected calendar. Home Assistant mounts and saves the
  * same recipes, so each keeps its own date span rather than sharing a preview-only one.
- * Home Assistant prefixes these labels with the registered card name and displays them verbatim.
+ * Home Assistant prefixes these labels with the registered card name and displays them verbatim,
+ * so each is named through `name`, in the user's language (`translations/starter-names.ts`).
+ *
+ * @param hass - Home Assistant, treated as possibly malformed
+ * @param entityId - The entity picked
+ * @param name - Each starter's name, by the key of its words
+ * @returns The starters, or `null` for an entity they do not start from
  */
 export function getEntitySuggestion(
   hass: Types.Hass | null | undefined,
   entityId: string,
+  name: (key: StarterName) => string,
 ): Types.EntitySuggestion[] | null {
   if (typeof entityId !== 'string' || entityId.split('.')[0] !== 'calendar') {
     return null;
@@ -2323,15 +2333,15 @@ export function getEntitySuggestion(
 
   return [
     {
-      label: 'Simple Agenda',
+      label: name('starterSimpleAgenda'),
       config: config(simpleAgenda()),
     },
     {
-      label: 'Two Days by the Hour',
+      label: name('starterTwoDays'),
       config: config(twoDayOptions(weatherEntity)),
     },
     {
-      label: 'Everything',
+      label: name('starterEverything'),
       config: everything(suggestionLists(states)),
     },
   ];

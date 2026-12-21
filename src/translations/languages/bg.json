@@ -65,5 +65,8 @@
   "onlyEveryone": "Само, показани са всички",
   "onlyStatus": "Показва се само {name}.",
   "everyoneShown": "Показани са всички.",
-  "private": "Частно"
+  "private": "Частно",
+  "starterSimpleAgenda": "Прост дневен ред",
+  "starterTwoDays": "Два дни по часове",
+  "starterEverything": "Всичко"
 }

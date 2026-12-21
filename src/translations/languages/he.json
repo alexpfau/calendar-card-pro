@@ -52,5 +52,8 @@
   "onlyEveryone": "רק, כולם מוצגים",
   "onlyStatus": "בתצוגה: {name} בלבד.",
   "everyoneShown": "כולם מוצגים.",
-  "private": "פרטי"
+  "private": "פרטי",
+  "starterSimpleAgenda": "יומן פשוט",
+  "starterTwoDays": "יומיים לפי שעות",
+  "starterEverything": "הכול"
 }

@@ -33,6 +33,7 @@ import * as Profiles from '../src/rendering/editor/profiles';
 import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
+import { entitySuggestion } from '../src/translations/starter-names';
 
 interface EditorHost extends HTMLElement {
   hass: unknown;
@@ -710,7 +711,7 @@ describe('Quick Setup', () => {
 
   it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
     const hass = fakeHass({ states: PICKER_STATES });
-    const [plain] = Config.getEntitySuggestion(hass, 'calendar.anna')!;
+    const [plain] = entitySuggestion(hass, 'calendar.anna')!;
     expect(plain.config.profiles).toEqual([{ calendars: ['calendar.anna'] }]);
     const { editor } = await mount(plain.config);
     expect(root(editor).querySelector('[data-started-with]')).toBeNull();
