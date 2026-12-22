@@ -35,3 +35,14 @@ It incorporates code and design elements from the following projects:
    daylight-saving transition days, and drawing a multi-day all-day event as
    one continuous banner with continuation marks rather than as a separate
    chip in each day it covers.
+
+5. List Switcher Design
+   Showing one to-do list at a time in the sidebar, from a row of round buttons
+   above its lists, is the idea of GitHub user @jaburges, who first built it in
+   a fork of the card and proposed it in issue #1516.
+   https://github.com/alexpfau/calendar-card-pro/issues/1516
+
+   No code was carried across. The card's own List Switcher was written on its
+   profiles and avatars, with the fork read for its behavior: a list shown at
+   the sidebar's full height, its open count on its button, and a swipe that
+   steps from list to list.

@@ -355,6 +355,11 @@ the card's whole body.
   to a press. A block cut short by one item shows it instead where the available space allows
   (`showLoneRows`).
   Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+- **List Switcher.** `list-switcher.ts` draws a choice per Lists-mode block, by the block's key
+  (`list:` or `profile:`), and scrolls through the kit's `strip`, the filter chips'
+  `chip-strip.ts`. A block shown alone draws every row, so the fill counts nothing for it. Its
+  header is read but not seen, and what the header held at its end stands beside the tabs. The key is
+  a device choice (`TodoChoice.sidebarList`), held by the card as the mode is, and absent for All.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
   `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares
   what is left out to the rows, headers and gaps it drew, in whole pixels
