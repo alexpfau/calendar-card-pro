@@ -151,6 +151,15 @@ describe('which rule an event takes', () => {
     ).toEqual(['U', undefined, 'mdi:swim', undefined]);
   });
 
+  it('matches a code ending in punctuation with no space after it', () => {
+    const rules: Types.TitleRule[] = [{ words: 'UB:', match: 'start', label: 'U' }];
+    expect(
+      matched([{ entity: 'calendar.family', rules }], ['UB:Dentist', 'UB: Lunch', 'UBahn']).map(
+        (entry) => entry?.label,
+      ),
+    ).toEqual(['U', 'U', undefined]);
+  });
+
   it('reads its words as a pattern, as allowlist does', () => {
     const rules = [{ words: '^(pe|gym)\\b', label: 'mdi:run' }];
     expect(
