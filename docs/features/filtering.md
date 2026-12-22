@@ -88,6 +88,8 @@ editor it is **Match Words**, beside **Match Against**, and
 - A word is letters, in any script and with their accents, and digits: `Café` does not match
   inside "Cafés", and `2` does not match "Room 20". Spaces and punctuation end a word, so `T`
   matches "(T) Swim", "T: Dentist" and "Anna, T and Ben".
+- A tag that begins or ends in punctuation needs no space on that side: `UB:` matches
+  "UB:Lunch" as well as "UB: Lunch".
 - `start` skips any spaces in front of the field.
 - Languages written without spaces between words, such as Chinese or Japanese, give the card no
   word ends to find; keep `anywhere` for them.

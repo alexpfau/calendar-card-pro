@@ -59,6 +59,41 @@ describe('wordPattern', () => {
     expect(matches(pattern, 'start', text)).toBe(expected);
   });
 
+  it.each([
+    ['UB:', 'start', 'UB:Lunch', true],
+    ['UB:', 'start', 'UB: Lunch', true],
+    ['UB:', 'start', 'Call UB:Ben', false],
+    ['UB:', 'whole_words', 'Call UB:Ben', true],
+    ['UB:', 'whole_words', 'SUB:Lunch', false],
+    ['#gym', 'whole_words', 'Ben#gym', true],
+    ['#gym', 'whole_words', 'Ben#gymnastics', false],
+    ['❤\uFE0F', 'start', '❤\uFE0FDate', true],
+    ['\\(T\\)', 'whole_words', 'Swim(T)now', true],
+    // Each alternative by its own edges: the code takes a letter after it, `T` does not.
+    ['UB:|T', 'start', 'UB:Lunch', true],
+    ['UB:|T', 'start', 'Tennis', false],
+    ['UB|UB:', 'start', 'UB:Lunch', true],
+    // Lists written as any expression: a lazy or optional end still ends where a word may.
+    ['UB:?', 'start', 'UB:Lunch', true],
+    ['UB.*?:', 'start', 'UB 2:Lunch', true],
+    ['(U)B\\1?:', 'whole_words', 'UB:Lunch', true],
+    ['Lunch$', 'whole_words', 'UB:Lunch', true],
+    // An alternative that matches nothing keeps to where it matched before.
+    ['Anna|', 'whole_words', 'Lunch with Ben', false],
+    ['Anna|', 'start', 'Lunch with Ben', false],
+    ['x*', 'whole_words', 'ab cd', false],
+    // A hand-written list with unbalanced groups still finishes.
+    ['-T)|(q', 'whole_words', 'x-Tennis', false],
+  ] as const)('a code ending in punctuation: %s, %s in “%s” is %s', (pattern, mode, text, is) => {
+    expect(matches(pattern, mode, text)).toBe(is);
+  });
+
+  it('lets `$` and lookaheads see the whole of a long text', () => {
+    const long = `ab${' '.repeat(300)}z`;
+    expect(matches('a|a[^z]*$', 'whole_words', long)).toBe(false);
+    expect(matches('a|a[^z]*(?=z)', 'whole_words', long)).toBe(true);
+  });
+
   it('treats letters with accents as letters, in either Unicode form', () => {
     // `\b` without `u` sees é as a boundary: `Caf\b` matches inside “Café”.
     expect(/Caf\b/i.test('Café')).toBe(true);
@@ -171,11 +206,12 @@ let instance = 0;
  * Titles the card would draw, through `fetchEventData` and `groupEventsByDay`.
  *
  * @param entities - The card's calendars
+ * @param events - What the calendar returns
  * @returns Each drawn event's title
  */
-async function shown(entities: Types.EntityConfig[]): Promise<string[]> {
+async function shown(entities: Types.EntityConfig[], events = EVENTS): Promise<string[]> {
   const config = buildConfig({ entities }) as Types.Config;
-  const result = await fetchEventData(hassReturning(EVENTS), config, `filter-match-${instance++}`);
+  const result = await fetchEventData(hassReturning(events), config, `filter-match-${instance++}`);
   return groupEventsByDay(result.events, config, false, 'en')
     .flatMap((day) => day.events)
     .filter((each) => !each._isEmptyDay)
@@ -230,6 +266,22 @@ describe('filter_match on the card', () => {
         { entity: work, allowlist: 'Café', filter_field: 'location', filter_match: 'whole_words' },
       ]),
     ).toEqual(['T: Dentist']);
+  });
+
+  it('finds a code that ends in punctuation, with or without a space after it', async () => {
+    const events = [
+      event('UB: Lunch', 11),
+      event('UB:Dentist', 12),
+      event('Call UB:Ben', 13),
+      event('T Swim', 14),
+      event('Tennis', 15),
+    ];
+    expect(
+      await shown([{ entity: work, allowlist: 'UB:|T', filter_match: 'start' }], events),
+    ).toEqual(['UB: Lunch', 'UB:Dentist', 'T Swim']);
+    expect(
+      await shown([{ entity: work, blocklist: 'UB:|T', filter_match: 'whole_words' }], events),
+    ).toEqual(['Tennis']);
   });
 
   it('splits a calendar into two entries that keep every event once', async () => {
