@@ -303,7 +303,7 @@ export class DatePicker extends Shell.PopoverShell {
         title=${label}
         @click=${() => this._movePeriod(direction)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path}></path></svg>
       </button>`;
     return html` <dialog
       class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}"
@@ -406,8 +406,8 @@ export class DatePicker extends Shell.PopoverShell {
         place-items: center;
       }
       .step svg {
-        width: 38px;
-        height: 38px;
+        width: 21px;
+        height: 21px;
         fill: currentColor;
       }
       [dir='rtl'] .step svg {
@@ -557,11 +557,13 @@ export class DatePicker extends Shell.PopoverShell {
           gap: 5px;
         }
         .cell.period {
-          padding-inline: 5px;
+          gap: 2px;
+          padding-inline: 3px;
           font-size: 14px;
         }
-        .period.months svg {
-          display: none;
+        .period svg {
+          width: 12px;
+          height: 12px;
         }
         .picker-grid {
           margin-inline: -8px;
@@ -580,6 +582,9 @@ export class DatePicker extends Shell.PopoverShell {
         }
       }
       @media (max-width: 319px) {
+        .period svg {
+          display: none;
+        }
         .picker-grid {
           overflow-x: auto;
         }

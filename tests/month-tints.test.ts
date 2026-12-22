@@ -365,6 +365,26 @@ describe('the stylesheet', () => {
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
   });
 
+  it('uses the same box and corners for the picked day and Today in Wide Month', () => {
+    const all = declarations(cardStyles.cssText);
+    const shape = (selector: string) =>
+      all
+        .filter(
+          (d) =>
+            d.selectors.includes(selector) &&
+            ['width', 'height', 'border-radius', 'corner-shape', 'text-box'].includes(d.property),
+        )
+        .map(({ at, property, value }) => [at, property, value]);
+    const today = [
+      ...shape('.day.today-tile'),
+      ...shape('.month-container:not(.month-narrow) .month-date > .day.today-tile'),
+    ];
+    expect(today.map(([, property]) => property)).toContain('corner-shape');
+    expect([...shape('.day.month-picked'), ...shape('.month-date > .day.month-picked')]).toEqual(
+      today,
+    );
+  });
+
   it('washes a pressed day over its tint, as a layer of its own', () => {
     // The ground wash, which holds a to-do's ring on the day to 3:1 (backlog item 732).
     const wash = 'var(--calendar-card-wash-ground)';

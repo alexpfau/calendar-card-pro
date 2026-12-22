@@ -836,7 +836,7 @@ function renderDay(
   const ink = (color: string | undefined) =>
     Leaves.datePartStyle({ color, 'font-weight': weight, opacity });
   const number = html`<span
-    class=${todayTile ? 'day today-tile' : 'day'}
+    class=${todayTile ? 'day today-tile' : cell.selected ? 'day month-picked' : 'day'}
     style=${cell.selected && !todayTile ? nothing : ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
     >${Zone.date(date)}</span
   >`;

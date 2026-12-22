@@ -3126,6 +3126,7 @@ export const cardStyles = css`
      size. Proportional figures halve that. Measuring each number's ink on a canvas would
      close the last pixel, and was weighed against its cost and declined. The vertical half
      is the text-box rule below. */
+  .day.month-picked,
   .day.today-tile {
     display: flex;
     align-items: center;
@@ -3136,6 +3137,9 @@ export const cardStyles = css`
     margin: 0.15em auto;
     border-radius: 0.27em;
     font-variant-numeric: proportional-nums;
+  }
+
+  .day.today-tile {
     background: var(
       --calendar-card-today-indicator-wash,
       var(--calendar-card-today-indicator-color)
@@ -3145,6 +3149,7 @@ export const cardStyles = css`
   }
 
   @supports (corner-shape: squircle) {
+    .day.month-picked,
     .day.today-tile {
       border-radius: 0.456em;
       corner-shape: squircle;
@@ -3159,6 +3164,7 @@ export const cardStyles = css`
      anonymous, so here the tile is a block that centers its one line with align-content. A
      browser without text-box keeps the flex centering above. */
   @supports (text-box: trim-both cap alphabetic) {
+    .day.month-picked,
     .day.today-tile {
       display: block;
       text-align: center;
@@ -12080,8 +12086,12 @@ export const cardStyles = css`
      middle of the line, so it sits at the end like any date. Month marks today with the tile or
      not at all: under any other today_indicator, today's number is drawn as any other day's in
      both forms, as the other layouts draw it beside a dot. */
-  .month-date > .day.today-tile {
+  .month-date > .day.today-tile,
+  .month-date > .day.month-picked {
     margin: 0;
+  }
+
+  .month-date > .day.today-tile {
     font-weight: 500;
   }
 
@@ -12103,12 +12113,17 @@ export const cardStyles = css`
   .month-container:not(.month-narrow) .month-date > .day.today-tile {
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
-    border-radius: 0.41em;
     --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
+  .month-container:not(.month-narrow) .month-date > .day.today-tile,
+  .month-date > .day.month-picked {
+    border-radius: 0.41em;
+  }
+
   @supports (corner-shape: squircle) {
-    .month-container:not(.month-narrow) .month-date > .day.today-tile {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile,
+    .month-date > .day.month-picked {
       border-radius: 0.6em;
     }
   }
@@ -12577,11 +12592,6 @@ export const cardStyles = css`
     .month-day[aria-selected='true'] + .month-date > .day.today-tile {
       outline: 2px solid Highlight;
     }
-  }
-
-  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
-    padding-inline: 0.25em;
-    border-radius: 0.41em;
   }
 
   /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
