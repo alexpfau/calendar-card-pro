@@ -27,6 +27,8 @@
  * the counts are unchanged.
  * Full-Size Settings then gained Size, Panel or Whole Screen (backlog item 891), adding one row per
  * workspace and updating each workspace's count and hash; every prior row is unchanged.
+ * The editor's Grid clock controls (backlog item 905) reworded the First Hour and Last Hour helpers.
+ * Only those rows' text hashes and the workspace hashes changed.
  *
  * Every name is invented.
  */
