@@ -4141,6 +4141,16 @@ export const cardStyles = css`
     margin-inline-start: calc(12px - var(--calendar-card-summary-inline-room));
   }
 
+  /* Keep the fallback separate so browsers without :has still hide the title. */
+  .unknown-empty-days .empty-day-title {
+    visibility: hidden;
+  }
+
+  /* In List, .event is the event cell, not the row holding the date and its controls. */
+  .unknown-empty-days .event:has(.empty-day-title) {
+    visibility: hidden;
+  }
+
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
      it inside, and font-size-nesting.test.ts fails if one does not. Declaring it here as
      well applied a relative size twice, so 1.5em drew the title at 2.25x while the labels
@@ -4150,11 +4160,6 @@ export const cardStyles = css`
      in one layout never drift apart (backlog item 680). A layout drawing its titles at another
      weight sets the property once on what holds them, as the wide Month does on its weeks. List's
      all-day title pill is the one title that keeps a weight of its own (.allday-title-pill). */
-  /* Keep the line's space (and the date cell in List) without showing or announcing a claim. */
-  .unknown-empty-days .empty-day-title {
-    visibility: hidden;
-  }
-
   .event-title {
     font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;

@@ -296,7 +296,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * focus, which gives it a tab stop as scrolling sideways does
  * @param areaName What the events area is called where it takes a tab stop: the card's title, or
  * else the layout's name
- * @param unknownEmptyDays Whether to hide empty-day titles without removing their rows
+ * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(

@@ -329,6 +329,7 @@ describe('dated to-dos beside a calendar failure', () => {
       const placeholders = $$(card, '.empty-day-title');
       expect(placeholders.length).toBeGreaterThan(0);
       for (const placeholder of placeholders) {
+        expect(getComputedStyle(placeholder.closest('.event')!).visibility).toBe('hidden');
         expect(getComputedStyle(placeholder).visibility).toBe('hidden');
       }
     } else {
@@ -353,6 +354,7 @@ describe('dated to-dos beside a calendar failure', () => {
     expect(add?.getAttribute('aria-label')).toBe('Add to-do');
     expect(add?.getAttribute('aria-describedby')).toBe(date.id);
     expect(add?.tabIndex).toBe(0);
+    expect(getComputedStyle(add!).visibility).not.toBe('hidden');
     expect(getComputedStyle($(card, '.empty-day-title')!).visibility).toBe('hidden');
   });
 
@@ -397,8 +399,10 @@ describe('dated to-dos beside a calendar failure', () => {
     lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
     const card = await mount({ view: 'list', show_empty_today: true });
     expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Ben");
-    expect(text($(card, '.content-container'))).toContain('No events');
-    expect(getComputedStyle($(card, '.empty-day-title')!).visibility).not.toBe('hidden');
+    const placeholder = $(card, '.empty-day-title')!;
+    expect(text(placeholder)).toContain('No events');
+    expect(getComputedStyle(placeholder).visibility).not.toBe('hidden');
+    expect(getComputedStyle(placeholder.closest('.event')!).visibility).not.toBe('hidden');
     expect(text($(card, '.content-container'))).toContain('Pack the swim bag');
   });
 });
