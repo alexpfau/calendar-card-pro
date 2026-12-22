@@ -360,6 +360,24 @@ describe('the rules list', () => {
     },
   );
 
+  it('handles Enter and multiline paste on the single-line Words input', async () => {
+    const editor = await opened(card([SWIM]));
+    const form = await openRow(editor, 0);
+    await press(editor, wordsToggle(editor, 0));
+    const input = document.createElement('input');
+    input.value = 'swim';
+    form.append(input);
+    input.select();
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    expect(input.dispatchEvent(enter)).toBe(false);
+    expect(reportsOf(editor)).toHaveLength(0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Pool\r\nSkating');
+    const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    expect(input.dispatchEvent(paste)).toBe(false);
+    expect(input.value).toBe('Pool|Skating');
+  });
+
   it('keeps multiline regexes out of the word list and round-trips the exact line breaks', async () => {
     const words = '^cycling\r\nrunning$';
     expect(editableWordTerms('cycling\nrunning')).toBeUndefined();

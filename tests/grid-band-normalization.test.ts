@@ -239,3 +239,27 @@ it('holds a focused empty clock, ignores 24:00 in the first clock, and removes o
   await editor.updateComplete;
   expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '08:45', end_time: '23:30' });
 });
+
+it('shows the stored clock again after leaving an empty input without focusout', async () => {
+  const editor = await mountEditor({
+    config_version: 5,
+    view: 'grid',
+    entities: ['calendar.anna'],
+    time_grid: { start_time: '08:00' },
+  });
+  await goPage(editor, 'which_events');
+  const id = 'layout:time_grid.start_time';
+  const form = formOf(editor, id)!;
+  const focusout = vi.fn();
+  form.addEventListener('focusout', focusout);
+  form.tabIndex = 0;
+  form.focus();
+  await changeField(editor, id, '');
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '');
+  await goPage(editor, 'card_header');
+  expect(form.isConnected).toBe(false);
+  expect(focusout).not.toHaveBeenCalled();
+  await goPage(editor, 'which_events');
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '08:00');
+  expect(reportsOf(editor)).toHaveLength(0);
+});

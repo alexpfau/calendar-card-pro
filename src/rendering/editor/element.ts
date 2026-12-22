@@ -1155,7 +1155,7 @@ export class CalendarCardProEditor extends LitElement {
    * stored pattern: a term just added is empty, and writes nothing until it is typed.
    */
   @state() private _wordDrafts: ReadonlyMap<string, ReadonlyArray<string>> = new Map();
-  @state() private _emptyGridHour?: { slot: string; hour: unknown };
+  @state() private _emptyGridHour?: { slot: string; hour: unknown; route: string };
   private _previousGridHour: string | undefined = undefined;
 
   @state() private _filter: Filter.FilterCriteria = { ...Filter.NO_FILTER };
@@ -1797,6 +1797,10 @@ export class CalendarCardProEditor extends LitElement {
     if (!this._config) return;
     // Leaving the entry's page, by Back, Previous or Next Calendar or a result, cancels a split.
     const route = this._nav.route;
+    if (this._emptyGridHour && this._emptyGridHour.route !== Navigation.routeKey(route)) {
+      // An input removed with its page does not always dispatch focusout.
+      this._emptyGridHour = undefined;
+    }
     const here = (key: number): boolean => route.kind === 'entry' && route.key === key;
     if (this._split !== undefined && !here(this._split.key)) this._cancelSplit(false);
     if (this._splitDone !== undefined && !here(this._splitDone.key)) this._splitDone = undefined;
@@ -4126,6 +4130,7 @@ export class CalendarCardProEditor extends LitElement {
     const lastHour = field.id === 'layout:time_grid.end_time';
     const endOfDay = lastHour && hour === '24:00';
     const clock = endOfDay || (hour !== '24:00' && SplitReview.gridMinuteOf(hour) !== null);
+    const clockRoute = clock ? Navigation.routeKey(this._nav.route) : undefined;
     const heldEmpty = this._emptyGridHour?.slot === slot && this._emptyGridHour.hour === hour;
     const schema = this._intern(
       slot,
@@ -4242,10 +4247,12 @@ export class CalendarCardProEditor extends LitElement {
             );
           } : nothing}
           @value-changed=${(event: CustomEvent) => {
-            if (clock) {
+            if (clockRoute !== undefined) {
               const next = Routing.atPath(event.detail?.value, field.dataPath, name);
               // Keep a partial clock edit off the card until a complete time or a blur.
-              if (next === '' || next === undefined) this._emptyGridHour = { slot, hour };
+              if (next === '' || next === undefined) {
+                this._emptyGridHour = { slot, hour, route: clockRoute };
+              }
               if (next === '24:00' || SplitReview.gridMinuteOf(next) === null) {
                 event.stopPropagation();
                 return;
