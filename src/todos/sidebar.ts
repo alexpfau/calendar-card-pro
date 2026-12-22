@@ -1655,9 +1655,10 @@ export function createSidebar(
     const adds = lists.filter((list) => list.can.add);
     // Named in its color, as a list's header names it in the list's (DESIGN A22).
     const color = profileInk(profile);
+    const ring = color ? `--calendar-card-todo-ring:${color}` : nothing;
     const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
         class="todo-list-name todo-list-heading"
-        style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
+        style=${ring}
         dir="auto"
         >${profile.name}</span
       >`;
@@ -1668,6 +1669,7 @@ export function createSidebar(
             ? html`<button
                 type="button"
                 class="todo-route"
+                style=${ring}
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(`profile:${profile.id}`)}
               >
@@ -1681,6 +1683,7 @@ export function createSidebar(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${ring}
               aria-label=${session.inDirection(fill(s.addToList, { list: profile.name }))}
               @click=${(ev: Event) =>
                 openAdd(
