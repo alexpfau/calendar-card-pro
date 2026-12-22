@@ -854,6 +854,36 @@ describe('the full-size card of a card with lists', () => {
     expect(stored().some((choice) => 'sidebarMode' in choice)).toBe(false);
   });
 
+  it('shows the list its opener shows alone, and keeps another chosen here to itself', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        todo_lists: [CHORES, SHOPPING],
+        view: 'month',
+        toolbar: { show: true },
+        todos: { sidebar_list_switcher: true },
+        overlay: { view: 'month' },
+      },
+      at,
+    );
+    const choice = (root: Card, name: string) =>
+      all(root.shadowRoot, '.todo-sb-choice').find((each) => text(each)?.includes(name))!;
+    const pressed = (root: Card) =>
+      root.shadowRoot!.querySelector<HTMLElement>('.todo-sb-choice[aria-pressed="true"]')?.dataset
+        .choice;
+    choice(card, 'Shopping').click();
+    await quiet(card);
+    const kept = stored().map((each) => each.sidebarList);
+    expect(kept).toContain(`list:${SHOPPING}`);
+    const inner = await overlay(card, at, 1200);
+    expect(pressed(inner)).toBe(`list:${SHOPPING}`);
+    choice(inner, 'Chores').click();
+    await quiet(inner, card);
+    expect(pressed(inner)).toBe(`list:${CHORES}`);
+    expect(pressed(card)).toBe(`list:${SHOPPING}`);
+    expect(stored().map((each) => each.sidebarList)).toEqual(kept);
+  });
+
   it('starts its sidebar over on Reset, not on the opener’s mode', async () => {
     const at = home();
     const card = await mount(

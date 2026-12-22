@@ -91,6 +91,7 @@
   "comingUp": "Найближчі",
   "listsHidden": "Усі списки справ приховано фільтром.",
   "showLists": "Показати списки",
+  "openInTodos": "Відкрити в «Завданнях»",
   "shownCount": {
     "one": "показано {count}",
     "few": "показано {count}",

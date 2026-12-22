@@ -33,6 +33,8 @@ export interface TodoChoice {
   /** Whether the sidebar is open, read only while the sidebar button is drawn. */
   sidebarOpen?: boolean;
   sidebarMode?: 'lists' | 'today';
+  /** The block the List Switcher shows alone, by its key (`list:` or `profile:` and an id); All, absent. */
+  sidebarList?: string;
   /** The lists the filter hides. */
   hiddenLists?: string[];
   /** The To-dos view's destination: `today`, `scheduled`, `all`, `completed` or `list:` and an id. */

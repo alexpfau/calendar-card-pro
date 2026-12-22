@@ -85,6 +85,7 @@
   "comingUp": "Á næstunni",
   "listsHidden": "Sían felur alla verkefnalista.",
   "showLists": "Sýna lista",
+  "openInTodos": "Opna í Verkefnum",
   "shownCount": {
     "one": "{count} sýnt",
     "other": "{count} sýnd"

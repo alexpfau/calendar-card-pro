@@ -85,6 +85,7 @@
   "comingUp": "Tulekul",
   "listsHidden": "Filter peidab kõik ülesannete loendid.",
   "showLists": "Näita loendeid",
+  "openInTodos": "Ava vaates „Ülesanded“",
   "shownCount": {
     "one": "{count} kuvatud",
     "other": "{count} kuvatud"

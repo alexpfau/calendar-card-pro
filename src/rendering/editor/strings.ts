@@ -2017,6 +2017,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_mode.option.lists.label': 'Lists',
   'todos.sidebar_mode.option.today.label': 'Today',
   'todos.sidebar_mode.aliases': 'mode, starting mode',
+  'todos.sidebar_list_switcher': 'List Switcher',
+  'todos.sidebar_list_switcher.helper':
+    'A row of avatars above the sidebar’s lists: All, then one for each list. Press one to see that list alone, with every to-do in it. On a touchscreen, a swipe moves from Today to All and on through the lists.',
+  'todos.sidebar_list_switcher.aliases':
+    'list bar, tabs, one list, single list, avatars, discs, swipe',
   'todos.sidebar_min_rows': 'Minimum Rows',
   'todos.sidebar_min_rows.helper':
     'Each list in Lists mode, and each section in Today mode, keeps at least this many rows before the sidebar scrolls.',

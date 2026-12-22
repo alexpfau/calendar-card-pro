@@ -558,11 +558,15 @@ export class Session {
 
   /**
    * What this device chose for the card's to-dos, every member `todos.js` reads. The overlay's
-   * card takes its opener's choices, and reads nothing (spec §8.6). The sidebar's mode is the one
-   * the card holds (`sidebarMode`).
+   * card takes its opener's choices, and reads nothing (spec §8.6). The sidebar's mode and list
+   * are those the card holds (`sidebarMode`, `sidebarList`).
    */
   stored(): TodoChoice {
-    return { ...this.chosen(), sidebarMode: this.sidebarMode() };
+    return {
+      ...this.chosen(),
+      sidebarMode: this.sidebarMode(),
+      sidebarList: this.sidebarList(),
+    };
   }
 
   /**
@@ -579,6 +583,16 @@ export class Session {
     return held ?? undefined;
   }
 
+  /** The block the List Switcher shows alone, by its key, or none for All; held as the mode is. */
+  sidebarList(): TodoChoice['sidebarList'] {
+    let held = this.host.heldSidebarList();
+    if (held === undefined) {
+      held = this.chosen().sidebarList ?? null;
+      this.host.holdSidebarList(held);
+    }
+    return held ?? undefined;
+  }
+
   /** What the device or the opener chose, as it is stored there. */
   private chosen(): TodoChoice {
     const frame = this.host.frame();
@@ -586,6 +600,7 @@ export class Session {
       ? {
           destination: frame.destination,
           sidebarMode: frame.sidebarMode,
+          sidebarList: frame.sidebarList,
           add: frame.addMode,
           listSorts: frame.listSorts,
           hiddenLists: [...frame.hiddenLists],

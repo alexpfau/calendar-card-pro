@@ -85,6 +85,7 @@
   "comingUp": "À venir",
   "listsHidden": "Toutes les listes de tâches sont masquées par le filtre.",
   "showLists": "Afficher les listes",
+  "openInTodos": "Ouvrir dans Tâches",
   "shownCount": {
     "one": "{count} affichée",
     "other": "{count} affichées"

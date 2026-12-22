@@ -85,6 +85,7 @@
   "comingUp": "Kommande",
   "listsHidden": "Alle gjeremålslister er skjulte av filteret.",
   "showLists": "Vis lister",
+  "openInTodos": "Opne i Gjeremål",
   "shownCount": {
     "one": "{count} vist",
     "other": "{count} vist"

@@ -69,11 +69,12 @@ export interface OverlayTodos {
   /** The opener's preferred width, not the width its layout clamped it to. */
   readonly sidebarWidth?: number;
   /**
-   * The opener's To-dos destination, sidebar mode and add mode, which `todos.js` hands
+   * The opener's To-dos destination, sidebar mode and list, and add mode, which `todos.js` hands
    * over once it is here (`TodoRuntime.overlayState`); its defaults before.
    */
   readonly destination?: string;
   readonly sidebarMode?: Types.TodoSidebarMode;
+  readonly sidebarList?: string;
   readonly addMode?: 'event' | 'todo';
   readonly listSorts?: TodoListSorts;
   /** The opener's lists, normalized, and its `todos:` block resolved, its lock included. */

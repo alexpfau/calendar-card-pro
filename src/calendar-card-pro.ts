@@ -2261,6 +2261,7 @@ class CalendarCardPro extends LitElement {
       hass: () => this.hass,
       setup: () => this._todoSetup,
       config: () => this.config,
+      configKey: () => this._configFingerprint ?? this._overlayFingerprint,
       frame: () => this.overlayFrame?.todos,
       templateColor: (value) => TemplateValues.colorOf(value, this.hass),
       templateVersion: () => this._templateVersion,
@@ -2278,11 +2279,18 @@ class CalendarCardPro extends LitElement {
           : TodoChoice.readTodoChoice(this._configFingerprint, undefined, members),
       store: (patch) => {
         if (patch.sidebarMode && !this._isBeingEdited) this._heldSidebarMode = patch.sidebarMode;
+        if ('sidebarList' in patch && !this._isBeingEdited) {
+          this._heldSidebarList = patch.sidebarList ?? null;
+        }
         this._storeTodoChoice(patch);
       },
       heldSidebarMode: () => this._heldSidebarMode,
       holdSidebarMode: (mode) => {
         this._heldSidebarMode = mode;
+      },
+      heldSidebarList: () => this._heldSidebarList,
+      holdSidebarList: (key) => {
+        this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
       addsEvents: () => this._canAddEvents,
@@ -2489,6 +2497,9 @@ class CalendarCardPro extends LitElement {
    * configuration, null where none was chosen.
    */
   private _heldSidebarMode?: Types.TodoSidebarMode | null;
+
+  /** The block its List Switcher shows alone, by its key, held as its mode is; null for All. */
+  private _heldSidebarList?: string | null;
 
   /** The to-do surfaces this card draws, made once `todos.js` is here, disposed on disconnect. */
   private readonly _todoSurfaces = new Map<'sidebar' | 'view', TodoSurfaceHandle>();
@@ -5391,7 +5402,7 @@ class CalendarCardPro extends LitElement {
     this._sidebarWidthKey = this._storedSidebarWidth = this._sidebarWidthDraft = undefined;
     this._todosShown = false;
     this._storedSidebar = undefined;
-    this._heldSidebarMode = undefined;
+    this._heldSidebarMode = this._heldSidebarList = undefined;
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
     for (const surface of this._todoSurfaces.values()) surface.dispose();
@@ -13653,7 +13664,7 @@ class CalendarCardPro extends LitElement {
     this._todoHold = null;
     this._todoCold = this._todosShown && setup.kind === 'mixed';
     this._storedSidebar = todo.sidebarOpen;
-    this._heldSidebarMode = undefined;
+    this._heldSidebarMode = this._heldSidebarList = undefined;
     this._sidebarDecided = false;
     this._listsMatchStorage = true;
 
@@ -13723,7 +13734,7 @@ class CalendarCardPro extends LitElement {
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
     this._storedSidebar = frame.todos?.sidebarOpen;
     this._storedSidebarWidth = frame.todos?.sidebarWidth;
-    this._heldSidebarMode = undefined;
+    this._heldSidebarMode = this._heldSidebarList = undefined;
     const hidden = this._keptHidden(frame.hidden);
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     // The opener's Only, shown and never stored (backlog item 823).
@@ -18518,6 +18529,7 @@ class CalendarCardPro extends LitElement {
       // The author's mode, held, so neither the opener's nor a write storage refused brings back
       // the one Reset took away.
       this._heldSidebarMode = this._todoSetup.sidebarMode;
+      this._heldSidebarList = null;
       this._sidebarDecided = false;
       // The sidebar's mode starts over with it, the author's again (spec §6.3).
       this._todoSurfaces.get('sidebar')?.dispose();

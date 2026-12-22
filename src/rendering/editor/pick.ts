@@ -325,6 +325,11 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
     '.todo-entry, .todo-entry-line, .month-more.todo-cal, .todo-month-mark, .todo-grid-entry, .todo-grid-mark, .todo-grid-group',
     { page: 'todos', heading: 'heading.todos_in_calendar' },
   ],
+  // The row that shows one list at a time.
+  [
+    '.todo-sb-switcher',
+    { page: 'todos', heading: 'heading.todos_sidebar', field: 'card:todos.sidebar_list_switcher' },
+  ],
   // The sidebar's mode, and the headings of Today's sections: how it starts.
   [
     '.todo-sb-mode, .todo-sb-block:not([data-block-key^="list:"]) .todo-sb-head',

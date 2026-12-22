@@ -85,6 +85,7 @@
   "comingUp": "Kommende",
   "listsHidden": "Alle opgavelister er skjult af filteret.",
   "showLists": "Vis lister",
+  "openInTodos": "Åbn i Opgaver",
   "shownCount": {
     "one": "{count} vist",
     "other": "{count} vist"

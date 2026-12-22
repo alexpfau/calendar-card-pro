@@ -830,13 +830,15 @@ export const PAGES: ReadonlyArray<PageDef> = [
     descriptionKey: 'page.todos.description',
     headings: [
       {
-        // How the sidebar starts, the one decision every wide card with a calendar needs, then two
+        // How the sidebar starts, the one decision every wide card with a calendar needs, then what
+        // it starts on, whether its lists can be shown one at a time, and how many rows each keeps,
         // refinements most cards leave, then the toolbar's button that lets each viewer change it,
         // which is the toolbar's.
         key: 'heading.todos_sidebar',
         fields: [
           ['card:todos.sidebar', E],
           ['card:todos.sidebar_mode', A],
+          ['card:todos.sidebar_list_switcher', A],
           ['card:todos.sidebar_min_rows', A],
           ['card:toolbar.todos', 'reference'],
         ],

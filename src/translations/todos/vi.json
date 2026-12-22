@@ -82,6 +82,7 @@
   "comingUp": "Sắp tới",
   "listsHidden": "Bộ lọc đang ẩn mọi danh sách việc cần làm.",
   "showLists": "Hiện danh sách",
+  "openInTodos": "Mở trong mục Việc cần làm",
   "shownCount": {
     "other": "đang hiện {count}"
   },

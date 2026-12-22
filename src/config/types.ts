@@ -1858,6 +1858,11 @@ export interface TodosConfig {
    * scrolls, 1 to 10.
    */
   sidebar_min_rows?: number;
+  /**
+   * Whether Lists mode draws the List Switcher over its lists: All, then an avatar per block, a
+   * press on one showing that block alone, every to-do in it.
+   */
+  sidebar_list_switcher?: boolean;
   /** The sidebar and rail's default width in CSS pixels, or automatic if unset. */
   sidebar_width?: number;
   /** How dense the sidebar and the To-dos view's list rail are. */

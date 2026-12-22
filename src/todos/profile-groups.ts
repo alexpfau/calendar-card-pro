@@ -113,6 +113,24 @@ export function groupOf(groups: ProfileGroups, listId: string): GroupProfile | u
 }
 
 /**
+ * A profile's color as CSS: as its avatar draws it, resolved by the card, else as written where
+ * that is a color the browser reads (not `home-assistant` or a template), which a profile drawing
+ * no avatar needs.
+ *
+ * @param profile - The profile
+ * @returns The color, or undefined
+ */
+export function profileInk(profile: GroupProfile): string | undefined {
+  const written = profile.color;
+  return (
+    profile.avatar?.color ??
+    (written === undefined || written === 'home-assistant' || written.includes('{{')
+      ? undefined
+      : written)
+  );
+}
+
+/**
  * A profile's avatar, drawn by the shared renderer (`avatar.ts`) as the card resolved it; nothing
  * for a profile that writes `avatar: none`, which the card hands over without one.
  *

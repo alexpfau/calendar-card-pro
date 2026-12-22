@@ -131,6 +131,7 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                     TODO_SIDEBAR_MODE_VALUES,
                     'todos.sidebar_mode',
                   ),
+                  bool('sidebar_list_switcher'),
                   {
                     name: 'sidebar_min_rows',
                     selector: { number: { min: 1, max: 10, step: 1, mode: 'box' as const } },

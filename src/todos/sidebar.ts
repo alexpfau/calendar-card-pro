@@ -40,6 +40,15 @@ import {
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import { intlLocales } from './intl-locales';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
+import {
+  SWITCHER_ITEM,
+  type SwitcherItem,
+  createRowHold,
+  pressedInView,
+  renderSwitcher,
+  revealPressed,
+  switcherItems,
+} from './list-switcher';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
@@ -50,6 +59,7 @@ import {
   avatarOf,
   groupOf,
   groupsOf,
+  profileInk,
   sourceOf,
   whichList,
 } from './profile-groups';
@@ -93,12 +103,17 @@ export const COMPACT_BELOW = 280;
 /** How recently a row must have moved for a press on it to be ignored (R3-02). */
 const MOVED_GUARD_MS = 500;
 
+/** The patch that shows Lists mode, stored with a choice made from Today. */
+const LISTS = { sidebarMode: 'lists' } as const;
+
 /** What the sidebar measures, from its probes and its scroller. */
 interface Readings {
   /** The scroller's content height. */
   readonly height: number;
   /** A block's header, with the block's own padding and border. */
   readonly header: number;
+  /** The same block with no header, as the List Switcher shows one alone; 0 without a switcher. */
+  readonly bare: number;
   /** A one-line row, a two-line row and a status row. */
   readonly row: number;
   readonly row2: number;
@@ -228,25 +243,6 @@ export interface SidebarSurface extends TodoSurfaceHandle {
  *   or to the part of it named by the section the handoff started from
  * @returns The sidebar
  */
-
-/**
- * A profile's color as CSS: as its avatar draws it, resolved by the card, else as written where
- * that is a color the browser reads (not `home-assistant` or a template), which a profile drawing
- * no avatar needs.
- *
- * @param profile - The profile
- * @returns The color, or undefined
- */
-function profileInk(profile: GroupProfile): string | undefined {
-  const written = profile.color;
-  return (
-    profile.avatar?.color ??
-    (written === undefined || written === 'home-assistant' || written.includes('{{')
-      ? undefined
-      : written)
-  );
-}
-
 export function createSidebar(
   session: Session,
   handoff: (destination: string, anchor?: string) => void,
@@ -258,6 +254,29 @@ export function createSidebar(
   let revealKey: string | undefined;
   let modeArrival: ReturnType<typeof kit.switchSide>;
   let modeMotion: Animation | undefined;
+  /** The List Switcher's strip (backlog item 904), which scrolls as the filter's chips do. */
+  const strip = kit.strip.make(SWITCHER_ITEM);
+  /**
+   * The block a search result shows in place of the viewer's choice, until the next choice, and
+   * the configuration it ends with.
+   */
+  let revealed: { readonly key: string; readonly config: string | null } | undefined;
+  /** Whether a viewer is moving the row, by hand or by wheel. */
+  const rowHold = createRowHold();
+  /** Whether an avatar joining or leaving in this draw may bring the pressed one back into view. */
+  let follows = false;
+  /** The block drawn alone, every to-do in it, or none under All. */
+  let alone: SwitcherItem | undefined;
+  /** What the row last brought into view, and the scroller last started at the top for. */
+  let settledRow: { row: Element; key?: string; width: number; count: number } | undefined;
+  /**
+   * With the switcher, the place drawn, Today, All or a block, the one the scroller stands at with
+   * how far down, and the one before it: a place starts at its top, but a step straight back undoes
+   * a step made by accident, where the to-dos were left.
+   */
+  let place: string | undefined;
+  let stands: { place: string; top: number } | undefined;
+  let left: typeof stands;
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -292,7 +311,14 @@ export function createSidebar(
     }
   >();
   let pointerDown: { id: number; type: string } | undefined;
-  let swipe: { x: number; y: number; side: -1 | 1; from: HTMLElement; to: HTMLElement } | undefined;
+  let swipe:
+    | {
+        x: number;
+        y: number;
+        /** Where the swipe leads between the two tabs; absent where it steps along the switcher. */
+        tabs?: { side: -1 | 1; from: HTMLElement; to: HTMLElement };
+      }
+    | undefined;
   /**
    * Popovers of the sidebar's open now, each holding it: a to-do's details, an add, a block's peek,
    * and a to-do's details opened from that peek, above it.
@@ -328,6 +354,8 @@ export function createSidebar(
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
   let moreFocus: string | undefined;
+  /** The choice in the List Switcher that has focus, or whose + has, which All takes if it goes. */
+  let choiceFocus: string | undefined;
   /**
    * The block whose "+N more" a peek opened from, and the count it last showed: the line stays that
    * button while the peek is open and the sidebar held after it, though nothing is left hidden, so
@@ -348,11 +376,48 @@ export function createSidebar(
   const syncScrollCue = () => {
     const scroll = scroller();
     if (!scroll) return;
+    if (stands && stands.place === place) stands.top = scroll.scrollTop;
     // scrollTop can be fractional even though both heights are rounded to whole pixels.
     scroll.parentElement?.toggleAttribute(
       'data-more-below',
       scroll.scrollHeight - scroll.clientHeight - Math.max(0, scroll.scrollTop) > 1,
     );
+  };
+  /**
+   * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
+   * width does, and as another joins or leaves, where it was in view and nobody moves the row; its
+   * fades with it, and the to-dos where the place shown was left.
+   *
+   * @param surface - The sidebar
+   */
+  const settle = (surface: HTMLElement) => {
+    const row = surface.querySelector<HTMLElement>('.todo-sb-switcher');
+    if (row) {
+      const now = {
+        row,
+        key: alone?.key,
+        width: row.clientWidth,
+        count: row.childElementCount,
+      };
+      const was = settledRow;
+      // Never from under the keyboard: a second press on an avatar shows All, and focus stays there.
+      const kept = modality.keyboard && row.contains(deepActive());
+      const reveals =
+        was?.row !== row ||
+        (was.count === now.count ? was.key !== now.key || was.width !== now.width : follows);
+      if (reveals && !kept) {
+        revealPressed(row);
+        rowHold.placed(row);
+      }
+      settledRow = now;
+      kit.strip.edges(row);
+    }
+    if (place === undefined || stands?.place === place) return;
+    const top = left?.place === place ? left.top : 0;
+    left = stands;
+    stands = { place, top };
+    const scroll = scroller();
+    if (scroll && left && revealKey === undefined) scroll.scrollTop = top;
   };
   const motion = createRowMotion(() => host.inert());
 
@@ -393,6 +458,32 @@ export function createSidebar(
       host.inert() ? host.setup().sidebarMode : (chosen() ?? host.setup().sidebarMode),
       model,
     );
+
+  /**
+   * The List Switcher's choices, and the block shown alone: the viewer's, while the row offers it,
+   * or a search result's; none under All, while the card is edited, or without a row.
+   *
+   * @param mode - The mode
+   * @param lists - The shown lists
+   * @returns The choices, none where no row is drawn, and the one shown
+   */
+  const switcherOf = (mode: SidebarMode, lists: readonly ListModel[]) => {
+    if (mode !== 'lists' || !session.todos().sidebar_list_switcher) return { items: [] };
+    const groups = groupsOf(session);
+    const items = switcherItems(
+      session,
+      listBlocks(lists, (listId) => groupOf(groups, listId)),
+    );
+    if (items.length < 2) return { items: [] };
+    if (revealed && revealed.config !== host.configKey()) revealed = undefined;
+    const wanted = host.inert() ? undefined : (revealed?.key ?? session.sidebarList());
+    return { items, shown: items.find((item) => item.key === wanted) };
+  };
+
+  /** Whether Lists mode draws the switcher's row, whichever mode is drawn: a swipe then steps along it. */
+  const switched = () =>
+    switcherOf('lists', shownLists(session.filtered(), new Set(session.screened()))).items.length >
+    0;
 
   //---------------------------------------------------------------------------
   // THE HOLD (spec §6.6)
@@ -510,7 +601,10 @@ export function createSidebar(
     if (pending(model) || pointerDown !== undefined || popovers > 0 || rowDrag.busy()) return true;
     // The Add form returns focus to its button, which keeps its place in the block. Do not let
     // that focus or the quiet window keep a newly saved item out of both the block and its peek.
-    if (keyboardInside() && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
+    // Nor does an avatar in the List Switcher hold them: it is no row, and the list it has just
+    // shown may still be loading.
+    const working = keyboardInside() && !deepActive()!.classList.contains(SWITCHER_ITEM);
+    if (working && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
     const now = Date.now();
     if (!countChanged) return now < idleUntil;
     if (now >= keepSlotsUntil) return false;
@@ -795,6 +889,8 @@ export function createSidebar(
             minimum,
           )
         : blocks.map((block) => floorOf(block, minimum));
+    // Shown alone by the List Switcher, a block draws every row, and the sidebar scrolls.
+    if (alone && mode === 'lists') return counts;
     if (!readings) return floors;
     const measured = readings;
     const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
@@ -840,13 +936,15 @@ export function createSidebar(
     const rowPx = one ? readings.row : readings.row2;
     const rows = counts.reduce((sum, count) => sum + count, 0);
     const used =
-      blocks.length * readings.header +
+      blocks.length * (alone ? readings.bare : readings.header) +
       rows * rowPx +
       statusCount(blocks) * readings.status +
-      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
+      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more +
+      // The line that ends a block shown alone.
+      (alone && host.setup().reachable ? readings.more : 0);
     return fitRoom(readings.height, used, blocks.length, rows, {
       row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
-      head: growth.head,
+      head: alone ? 0 : growth.head,
       gap: growth.gap,
       foot: growth.foot,
     });
@@ -1188,6 +1286,73 @@ export function createSidebar(
     host.requestUpdate();
   };
 
+  /**
+   * Shows a block alone, or every block, remembered on the device, its rows arriving from the side
+   * it lies on.
+   *
+   * @param next - The block's key, or undefined for All
+   * @param side - The side it lies on
+   */
+  const showList = (next: string | undefined, side: ReturnType<typeof kit.switchSide>) => {
+    if (host.inert()) return;
+    modeMotion?.cancel();
+    modeArrival = side;
+    revealed = undefined;
+    revealKey = undefined;
+    // Lists too, unless it is the mode already: it may be drawn only while Today has nothing to
+    // show, and a list chosen then stays once Today is back.
+    const wanted = chosen() ?? host.setup().sidebarMode;
+    host.store({ sidebarList: next, ...(wanted !== 'lists' && LISTS) });
+    motion.skip();
+    release();
+    host.requestUpdate();
+  };
+
+  /** What a press in the List Switcher shows: a block, or All for the one already shown. */
+  const chooseList = (next: string | undefined, button: HTMLElement) => {
+    if (next === alone?.key) return;
+    const row = button.parentElement!;
+    showList(
+      next,
+      kit.switchSide(
+        row.querySelector('[aria-pressed="true"]'),
+        next === undefined ? row.firstElementChild! : button,
+      ),
+    );
+  };
+
+  /**
+   * With the List Switcher, a swipe moves one step along a single line: Today, where it is offered,
+   * All, then each block, in the order they read, stopping at either end. From Today it reaches
+   * All, the next step, whatever was last shown alone, so the way back is always the way it came.
+   *
+   * @param dx - How far the finger moved, to the right
+   */
+  const stepAlong = (dx: number) => {
+    const surface = root();
+    const model = session.model();
+    const { items, shown } = switcherOf(
+      'lists',
+      shownLists(session.filtered(), new Set(session.screened())),
+    );
+    if (!surface || !items.length) return;
+    const keys = [undefined, ...items.map((item) => item.key)];
+    const today = modeOf(model) === 'today';
+    const rtl = getComputedStyle(surface).direction === 'rtl';
+    const toward = dx < 0 !== rtl ? 1 : -1;
+    const at = (today ? -1 : keys.indexOf(shown?.key)) + toward;
+    if (at === -1) {
+      const tab = surface.querySelector<HTMLElement>('.todo-sb-segment[data-mode="today"]');
+      if (tab) chooseMode('today', tab);
+    } else if (at >= 0 && at < keys.length) {
+      showList(keys[at], rtl === toward > 0 ? -1 : 1);
+      // A press says what it pressed; a swipe has no button to say it.
+      const item = at > 0 ? items[at - 1] : undefined;
+      const count = item && countText(strings().todoCount, host.language(), item.count);
+      session.announce(item ? `${item.name}, ${count}` : strings().all);
+    }
+  };
+
   function clearSwipe(): void {
     if (!swipe) return;
     swipe = undefined;
@@ -1204,7 +1369,8 @@ export function createSidebar(
     const x = ev.clientX - swipe.x;
     const y = ev.clientY - swipe.y;
     // A scroll or a move toward the already selected tab cannot turn into a swipe mid-gesture.
-    if (Math.hypot(x, y) > TOUCH_SLOP && -swipe.side * x < ratio * Math.abs(y)) {
+    const across = swipe.tabs ? -swipe.tabs.side * x : Math.abs(x);
+    if (Math.hypot(x, y) > TOUCH_SLOP && across < ratio * Math.abs(y)) {
       clearSwipe();
     }
   }
@@ -1221,18 +1387,24 @@ export function createSidebar(
     // Native scrolling cancels pointer tracking before the gesture has finished.
     if (!canceled) retryCount();
     if (ev?.type === 'pointerup' && gesture && !host.inert() && !rowDrag.busy()) {
-      const { x, y, side, from, to } = gesture;
-      const across = -side * (ev.clientX - x);
-      if (
-        from.getAttribute('aria-pressed') === 'true' &&
-        root()?.contains(to) &&
-        across >= distance &&
-        across >= ratio * Math.abs(ev.clientY - y)
-      ) {
+      const { x, y, tabs } = gesture;
+      const dx = ev.clientX - x;
+      const across = tabs ? -tabs.side * dx : Math.abs(dx);
+      if (across < distance || across < ratio * Math.abs(ev.clientY - y)) return;
+      if (!tabs) {
         rowDrag.swallowClick();
-        chooseMode(to.dataset.mode === 'today' ? 'today' : 'lists', to);
+        stepAlong(dx);
+      } else if (tabs.from.getAttribute('aria-pressed') === 'true' && root()?.contains(tabs.to)) {
+        rowDrag.swallowClick();
+        chooseMode(tabs.to.dataset.mode === 'today' ? 'today' : 'lists', tabs.to);
       }
     }
+  }
+
+  function follow(ev: PointerEvent, tabs?: NonNullable<typeof swipe>['tabs']): void {
+    swipe = { x: ev.clientX, y: ev.clientY, ...(tabs && { tabs }) };
+    document.addEventListener('pointerdown', secondContact, true);
+    document.addEventListener('pointermove', trackSwipe, true);
   }
 
   function startPointer(ev: PointerEvent): void {
@@ -1258,15 +1430,16 @@ export function createSidebar(
     ) {
       return;
     }
+    if (switched()) {
+      follow(ev);
+      return;
+    }
     const surface = root();
     const from = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]');
     const to = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="false"]');
     if (!from || !to) return;
     const side = kit.switchSide(from, to);
-    if (!side) return;
-    swipe = { x: ev.clientX, y: ev.clientY, side, from, to };
-    document.addEventListener('pointerdown', secondContact, true);
-    document.addEventListener('pointermove', trackSwipe, true);
+    if (side) follow(ev, { side, from, to });
   }
 
   /**
@@ -1338,6 +1511,26 @@ export function createSidebar(
       @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement, count)}
     >
       ${text}
+    </button>`;
+  };
+
+  /**
+   * What ends a block the List Switcher shows alone: a quiet line into its own page in the To-dos
+   * view, where its unseen header would lead.
+   *
+   * @param item - The block
+   * @returns The line
+   */
+  const openLine = (item: SwitcherItem) => {
+    const text = strings().openInTodos;
+    return html`<button
+      type="button"
+      class="todo-sb-more todo-sb-open"
+      style=${item.color ? `--calendar-card-todo-ring:${item.color}` : nothing}
+      aria-label=${session.inDirection(`${item.name}: ${text}`)}
+      @click=${() => route(item.key)}
+    >
+      <span class="todo-sb-open-words">${session.inDirection(text)}</span>${chevron()}
     </button>`;
   };
 
@@ -1516,9 +1709,10 @@ export function createSidebar(
     const adds = lists.filter((list) => list.can.add);
     // Named in its color, as a list's header names it in the list's (DESIGN A22).
     const color = profileInk(profile);
+    const ring = color ? `--calendar-card-todo-ring:${color}` : nothing;
     const inside = html`${avatarOf(session, profile, 'todo-head-avatar')}<span
         class="todo-list-name todo-list-heading"
-        style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
+        style=${ring}
         dir="auto"
         >${profile.name}</span
       >`;
@@ -1529,6 +1723,7 @@ export function createSidebar(
             ? html`<button
                 type="button"
                 class="todo-route"
+                style=${ring}
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(`profile:${profile.id}`)}
               >
@@ -1542,7 +1737,64 @@ export function createSidebar(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${ring}
               aria-label=${session.inDirection(fill(s.addToList, { list: profile.name }))}
+              @click=${(ev: Event) =>
+                openAdd(
+                  adds.map((list) => list.id),
+                  ev.currentTarget as Element,
+                )}
+            >
+              ${svg(ICON_PLUS)}
+            </button>`
+          : nothing
+      }
+    </div>`;
+  };
+
+  /**
+   * What heads a block the List Switcher shows alone: its name and counts, read and never seen,
+   * since its avatar in the row says them.
+   *
+   * @param item - The block
+   * @returns The heading
+   */
+  const aloneHeader = (item: SwitcherItem): TemplateResult => {
+    const s = strings();
+    const language = host.language();
+    return html`<h3 class="todo-visually-hidden">
+      ${session.inDirection(
+        [
+          item.name,
+          `${countText(s.todoCount, language, item.count)}${item.partial ? '+' : ''}`,
+          item.overdue ? countText(s.overdueCount, language, item.overdue) : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      )}
+    </h3>`;
+  };
+
+  /**
+   * What a block's header holds at its end, in the tab row while the List Switcher shows the block
+   * alone: what the list withholds, and its +, which asks which of a profile's lists.
+   *
+   * @param item - The block
+   * @returns The end of the row
+   */
+  const aloneEnd = (item: SwitcherItem): TemplateResult => {
+    const adds = item.lists.filter((list) => list.can.add);
+    const tag = item.lists.length === 1 ? listTag(item.lists[0]) : '';
+    return html`<div
+      class="todo-sb-head todo-sb-top-end"
+      style=${item.color ? `--calendar-card-todo-ring:${item.color}` : nothing}
+    >
+      ${tag ? html`<span class="todo-tag">${tag}</span>` : nothing}${
+        adds.length
+          ? html`<button
+              type="button"
+              class="todo-add-to"
+              aria-label=${session.inDirection(fill(strings().addToList, { list: item.name }))}
               @click=${(ev: Event) =>
                 openAdd(
                   adds.map((list) => list.id),
@@ -1879,6 +2131,13 @@ export function createSidebar(
           </div>
         </section>
       </div>
+      ${
+        session.todos().sidebar_list_switcher
+          ? html`<div class="todo-sb-measure" data-measure="bare">
+              <section class="todo-sb-block"></section>
+            </div>`
+          : nothing
+      }
       <div class="todo-sb-block">
         <div class="todo-row todo-sb-one" data-measure="row">
           <span class="todo-check"></span
@@ -1989,6 +2248,7 @@ export function createSidebar(
     const next: Readings = {
       height,
       header,
+      bare: size('[data-measure="bare"]', 'block') ?? 0,
       row,
       row2,
       status,
@@ -2049,6 +2309,14 @@ export function createSidebar(
     reveal(row) {
       revealKey = row.key;
       chooseMode('lists');
+      // A block shown alone gives way to the result's own, without changing what is remembered.
+      const model = session.model();
+      const { items, shown } = switcherOf('lists', shownLists(model, new Set(session.screened())));
+      const holds = (item: SwitcherItem) => item.lists.some((list) => list.id === row.listId);
+      const own = items.find(holds);
+      if (shown && own && own !== shown) {
+        revealed = { key: own.key, config: host.configKey() };
+      }
       // A pick arrives at its row, which is ringed and focused: nothing under it fades in.
       release();
       host.requestUpdate();
@@ -2062,7 +2330,11 @@ export function createSidebar(
 
     differs: () => {
       const model = session.model();
-      return modeOf(model) !== drawnAs(host.setup().sidebarMode, model);
+      return (
+        modeOf(model) !== drawnAs(host.setup().sidebarMode, model) ||
+        // Under Today too, where Lists would bring the list back.
+        switcherOf('lists', shownLists(model, new Set(session.screened()))).shown !== undefined
+      );
     },
 
     render(): TemplateResult {
@@ -2080,7 +2352,19 @@ export function createSidebar(
       const today = offersToday(filtered === whole ? model : whole);
       const mode = modeOf(filtered === whole ? model : whole);
       const reachable = host.setup().reachable;
-      const blocks = lists.length ? blocksToDraw(model, mode, lists) : [];
+      const { items, shown } = switcherOf(mode, lists);
+      alone = shown;
+      // Read while the row still stands as it was drawn before.
+      const row = root()?.querySelector<HTMLElement>('.todo-sb-switcher');
+      if (row && row.childElementCount !== items.length + 1) {
+        follows = !rowHold.held(row) && pressedInView(row);
+      }
+      place = session.todos().sidebar_list_switcher
+        ? mode === 'today'
+          ? 'today'
+          : (shown?.key ?? 'all')
+        : undefined;
+      const blocks = lists.length ? blocksToDraw(model, mode, shown?.lists ?? lists) : [];
       if (!lists.length) plan = undefined;
       // The line mode and row height the plan was made with, held with it (spec §6.6).
       const one = plan ? plan.one : mode === 'lists' && !twoLine;
@@ -2157,8 +2441,30 @@ export function createSidebar(
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
+      const tabs = today
+        ? html`<div class="todo-sb-mode" role="group" aria-label=${s.sidebarShows}>
+            <button
+              type="button"
+              class="todo-sb-segment"
+              data-mode="today"
+              aria-pressed=${mode === 'today' ? 'true' : 'false'}
+              @click=${(ev: MouseEvent) => chooseMode('today', ev.currentTarget as HTMLElement)}
+            >
+              ${relativeDay(language, 0)}${n ? html` <span class="todo-count">${n}</span>` : nothing}
+            </button>
+            <button
+              type="button"
+              class="todo-sb-segment"
+              data-mode="lists"
+              aria-pressed=${mode === 'lists' ? 'true' : 'false'}
+              @click=${(ev: MouseEvent) => chooseMode('lists', ev.currentTarget as HTMLElement)}
+            >
+              ${s.lists}
+            </button>
+          </div>`
+        : html`<h2 class="todo-sb-title">${s.lists}</h2>`;
       return html`<div
-        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}${today && !host.inert() ? ' swipe-modes' : ''}`}
+        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}${(today || items.length) && !host.inert() ? ' swipe-modes' : ''}`}
         style=${styleMap({
           '--todo-sb-row': px(rowPx ?? 0),
           '--todo-sb-give-row': px(give.row),
@@ -2187,6 +2493,7 @@ export function createSidebar(
           moreFocus = target.classList.contains('todo-sb-more')
             ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
             : undefined;
+          choiceFocus = target.closest('.todo-sb-top-end') ? alone?.key : target.dataset.choice;
           const row = target.closest<HTMLElement>('[data-key]');
           const block = target.closest<HTMLElement>('[data-block-key]');
           focusMemo =
@@ -2206,28 +2513,10 @@ export function createSidebar(
           >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
         >
         ${
-          today
-            ? html`<div class="todo-sb-mode" role="group" aria-label=${s.sidebarShows}>
-                <button
-                  type="button"
-                  class="todo-sb-segment"
-                  data-mode="today"
-                  aria-pressed=${mode === 'today' ? 'true' : 'false'}
-                  @click=${(ev: MouseEvent) => chooseMode('today', ev.currentTarget as HTMLElement)}
-                >
-                  ${relativeDay(language, 0)}${n ? html` <span class="todo-count">${n}</span>` : nothing}
-                </button>
-                <button
-                  type="button"
-                  class="todo-sb-segment"
-                  data-mode="lists"
-                  aria-pressed=${mode === 'lists' ? 'true' : 'false'}
-                  @click=${(ev: MouseEvent) => chooseMode('lists', ev.currentTarget as HTMLElement)}
-                >
-                  ${s.lists}
-                </button>
-              </div>`
-            : html`<h2 class="todo-sb-title">${s.lists}</h2>`
+          todos.sidebar_list_switcher
+            ? html`<div class="todo-sb-top">${tabs}${shown ? aloneEnd(shown) : nothing}</div>
+                ${items.length ? renderSwitcher(session, items, shown, strip, rowHold, chooseList) : nothing}`
+            : tabs
         }
         <div class="todo-sb-scroll-frame">
           <div class="todo-sb-scroll" @scroll=${syncScrollCue}>
@@ -2241,24 +2530,26 @@ export function createSidebar(
                       const rows = block.slots;
                       return html`<section class="todo-sb-block" data-block-key=${block.key}>
                         ${
-                          mode === 'lists'
-                            ? block.profile
-                              ? profileHeader(
-                                  block.profile,
-                                  block.lists ?? [],
+                          shown
+                            ? aloneHeader(shown)
+                            : mode === 'lists'
+                              ? block.profile
+                                ? profileHeader(
+                                    block.profile,
+                                    block.lists ?? [],
+                                    rows.length,
+                                    block.total,
+                                    block.partial,
+                                    reachable,
+                                  )
+                                : listHeader(block.list!, rows.length, block.total, reachable)
+                              : sectionHeader(
+                                  block.key,
+                                  block.count,
                                   rows.length,
-                                  block.total,
-                                  block.partial,
+                                  !!block.tomorrow,
                                   reachable,
                                 )
-                              : listHeader(block.list!, rows.length, block.total, reachable)
-                            : sectionHeader(
-                                block.key,
-                                block.count,
-                                rows.length,
-                                !!block.tomorrow,
-                                reachable,
-                              )
                         }
                         ${
                           block.failures?.map((list) => {
@@ -2310,6 +2601,7 @@ export function createSidebar(
                               )
                             : nothing
                         }
+                        ${shown && reachable ? openLine(shown) : nothing}
                       </section>`;
                     },
                   )
@@ -2335,6 +2627,7 @@ export function createSidebar(
       motion.after(scroller());
       if (!surface) return;
       syncScrollCue();
+      settle(surface);
       if (modeArrival !== undefined) {
         const side = modeArrival;
         modeArrival = undefined;
@@ -2352,6 +2645,7 @@ export function createSidebar(
       if (!observer && typeof ResizeObserver === 'function') {
         observer = new ResizeObserver((entries) => {
           syncScrollCue();
+          settle(surface);
           if (entries.every(({ target }) => target.matches('.todo-sb-block, .todo-sb-hidden'))) {
             return;
           }
@@ -2430,6 +2724,18 @@ export function createSidebar(
             target.focus({ preventScroll: true });
           }
           moreFocus = undefined;
+        }
+      }
+      // A choice that left with focus, its last to-do checked off elsewhere, hands it to All.
+      if (choiceFocus && !surface.querySelector(`[data-choice="${CSS.escape(choiceFocus)}"]`)) {
+        choiceFocus = undefined;
+        const active = deepActive();
+        if (!active || active === document.body || active === session.focusTarget()) {
+          (
+            surface.querySelector<HTMLElement>(`.${SWITCHER_ITEM}`) ??
+            surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+            session.focusTarget()
+          ).focus({ preventScroll: true });
         }
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the

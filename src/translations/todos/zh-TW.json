@@ -82,6 +82,7 @@
   "comingUp": "即將到期",
   "listsHidden": "所有待辦事項列表都已被篩選器隱藏。",
   "showLists": "顯示列表",
+  "openInTodos": "在「待辦」中檢視",
   "shownCount": {
     "other": "已顯示 {count} 項"
   },

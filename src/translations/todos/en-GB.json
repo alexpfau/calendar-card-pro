@@ -85,6 +85,7 @@
   "comingUp": "Coming Up",
   "listsHidden": "Every to-do list is hidden by the filter.",
   "showLists": "Show Lists",
+  "openInTodos": "Open in To-dos",
   "shownCount": {
     "one": "{count} shown",
     "other": "{count} shown"

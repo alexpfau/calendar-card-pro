@@ -88,6 +88,7 @@
   "comingUp": "Nadolazeće",
   "listsHidden": "Filtar skriva sve popise obaveza.",
   "showLists": "Pokaži popise",
+  "openInTodos": "Otvori u Zadacima",
   "shownCount": {
     "one": "{count} prikazan",
     "few": "{count} prikazana",

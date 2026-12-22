@@ -37,6 +37,7 @@ export const TODO_DEFAULTS = {
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 1,
+    sidebar_list_switcher: false,
     sidebar_width: undefined,
     sidebar_density: 'default',
     sidebar_list_name_font_size: undefined,

@@ -91,6 +91,7 @@
   "comingUp": "Nadchodzące",
   "listsHidden": "Filtr ukrywa wszystkie listy zadań.",
   "showLists": "Pokaż listy",
+  "openInTodos": "Otwórz w Zadaniach",
   "shownCount": {
     "one": "{count} widoczne",
     "few": "{count} widoczne",

@@ -85,6 +85,7 @@
   "comingUp": "Kommende",
   "listsHidden": "Alle gjøremålslister er skjult av filteret.",
   "showLists": "Vis lister",
+  "openInTodos": "Åpne i Gjøremål",
   "shownCount": {
     "one": "{count} vist",
     "other": "{count} vist"

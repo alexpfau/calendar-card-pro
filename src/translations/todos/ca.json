@@ -85,6 +85,7 @@
   "comingUp": "Properes",
   "listsHidden": "El filtre amaga totes les llistes de tasques.",
   "showLists": "Mostra les llistes",
+  "openInTodos": "Obre a «Tasques»",
   "shownCount": {
     "one": "{count} mostrada",
     "other": "{count} mostrades"

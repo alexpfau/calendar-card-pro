@@ -569,12 +569,13 @@ todos:
   sidebar: open
 ```
 
-| Option                     | Type    | Default | Description                                                                                         |
-| -------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `todos → sidebar`          | string  | `auto`  | How it starts where it fits: `auto`, `open` or `closed`                                             |
-| `todos → sidebar_mode`     | string  | `lists` | The mode it starts in: `lists` or `today`                                                           |
-| `todos → sidebar_min_rows` | number  | `1`     | The fewest rows each list, or Overdue and Coming Up, keeps before the sidebar scrolls, from 1 to 10 |
-| `toolbar → todos`          | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer          |
+| Option                          | Type    | Default | Description                                                                                         |
+| ------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `todos → sidebar`               | string  | `auto`  | How it starts where it fits: `auto`, `open` or `closed`                                             |
+| `todos → sidebar_mode`          | string  | `lists` | The mode it starts in: `lists` or `today`                                                           |
+| `todos → sidebar_min_rows`      | number  | `1`     | The fewest rows each list, or Overdue and Coming Up, keeps before the sidebar scrolls, from 1 to 10 |
+| `todos → sidebar_list_switcher` | boolean | `false` | Whether Lists has a row to show one list at a time; see [The List Switcher](#the-list-switcher)     |
+| `toolbar → todos`               | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer          |
 
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
 opens it, except on a Month card under about 1,000 px, and beside Columns or Grid where they would
@@ -600,7 +601,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - Switching between Today and Lists slides the new sidebar content, headings included, in from the
   side of the tab you chose. The tabs stay put. Nothing moves when the system
   asks for less motion or when you open a to-do from a search result.
-- On a touchscreen, swipe sideways across the sidebar to switch modes. Swipe up or down to scroll
+- On a touchscreen, swipe sideways across the sidebar to switch modes, or, with the
+  [List Switcher](#the-list-switcher), to move on through the lists. Swipe up or down to scroll
   the list, or hold a to-do in Lists mode before dragging it.
 - Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
   its first list, or Today's first section, just under them. Its shaded panel always runs on to
@@ -639,6 +641,53 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
   the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
+
+### The List Switcher
+
+With several lists, each gets only a row or two of the sidebar. `sidebar_list_switcher` adds a row of
+avatars above them, so one press shows the whole shopping list while the calendar stays beside it.
+
+```yaml
+type: custom:calendar-card-pro
+config_version: 7
+profiles:
+  - name: Family
+    calendars:
+      - calendar.family
+  - name: Groceries
+    avatar: mdi:cart
+    todo_lists:
+      - todo.groceries
+  - name: Anna
+    person: person.anna
+    todo_lists:
+      - todo.anna_errands
+      - todo.anna_school
+view: month
+todos:
+  sidebar: open
+  sidebar_list_switcher: true
+```
+
+- **All** comes first and shows every list, as the sidebar does without the row. Each list follows
+  with its profile's avatar, its name and its number of open to-dos, with an orange dot ahead of the
+  number where any is overdue.
+- **Press an avatar** to see that list alone, with every to-do in it; a long list scrolls. The
+  other avatars gray out, and the list's title makes way for to-dos: its **+** moves up beside
+  **Today** and **Lists**. Press the avatar again, or **All**, to bring every list back.
+- **Open in To-dos**, after the last to-do, opens the same list in the
+  [To-dos view](#the-to-dos-view), on a card that has one.
+- **On a touchscreen, a swipe moves one step** along **Today**, **All** and then each list, and back,
+  stopping at either end. A swipe on the avatars scrolls them, where there are more than fit.
+- **A [profile with several lists](#a-profile-with-several-lists)** has one avatar, which shows them
+  together. Where one profile holds every list, each list has its own label or initials
+  instead, since the same face would not tell them apart.
+- **Each device remembers the list shown**, as it remembers Today or Lists, and the toolbar's
+  [reset button](/features/header-toolbar#resetting-the-card) brings back **All**.
+- **Today**, its count and the calendar keep showing every list. A list the
+  [filter](#hiding-lists-with-the-filter) hides leaves the row; if it was the one shown, the
+  sidebar shows **All** until the list is back.
+- The row needs two lists or more to choose from.
 
 ### A Profile With Several Lists
 
@@ -722,7 +771,8 @@ while the edge is focused. On a touchscreen, hold the edge and follow the arrow 
 snaps back to **Automatic** or **Card default**. The toolbar's
 [Reset](/features/header-toolbar#resetting-the-card) also restores the width. Resizing
 never changes YAML or another device, and swipes keep their meaning: on the calendar they turn the
-page, and on the sidebar they switch between Today and Lists.
+page, and on the sidebar they switch between Today and Lists, or step through the
+[List Switcher](#the-list-switcher).
 
 ::: details Narrow Cards, Full Size & Saving Edits
 The edge can only be dragged where two panes fit and the width can change. A saved width is

@@ -85,6 +85,7 @@
   "comingUp": "Kommande",
   "listsHidden": "Alla att-göra-listor döljs av filtret.",
   "showLists": "Visa listor",
+  "openInTodos": "Öppna i vyn Att göra",
   "shownCount": {
     "one": "{count} visas",
     "other": "{count} visas"

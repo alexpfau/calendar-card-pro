@@ -85,6 +85,7 @@
   "comingUp": "Binnenkort",
   "listsHidden": "Alle takenlijsten zijn verborgen door het filter.",
   "showLists": "Lijsten weergeven",
+  "openInTodos": "Openen in Taken",
   "shownCount": {
     "one": "{count} weergegeven",
     "other": "{count} weergegeven"

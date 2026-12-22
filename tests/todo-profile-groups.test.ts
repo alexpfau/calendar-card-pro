@@ -383,7 +383,7 @@ describe('the sidebar with several lists under one profile', () => {
     expect($(card, `[data-block-key="list:${BEN}"] .todo-source`)).toBeNull();
   });
 
-  it('colors a profile’s "+N more" and header name in its color (A22)', async () => {
+  it('colors a profile’s "+N more" and its whole header in its color (A22)', async () => {
     const card = await mount(FAMILY);
     await measure(card);
     for (const element of $$(card, '.todo-sb-scroll')) deliverWidth(element, 304, 150);
@@ -393,8 +393,11 @@ describe('the sidebar with several lists under one profile', () => {
     expect(text(more)).toMatch(/^\+\d+ more$/);
     const ring = more.style.getPropertyValue('--calendar-card-todo-ring');
     expect(ring).not.toBe('');
-    const name = $(card, '[data-block-key="profile:anna"] .todo-sb-head .todo-list-name')!;
-    expect(name.style.getPropertyValue('--calendar-card-todo-ring')).toBe(ring);
+    // The route's chevron and washes, and the +'s, read it from their own buttons, as a list's do.
+    for (const part of ['.todo-list-name', 'button.todo-route', '.todo-add-to']) {
+      const element = $(card, `[data-block-key="profile:anna"] .todo-sb-head ${part}`)!;
+      expect(element.style.getPropertyValue('--calendar-card-todo-ring'), part).toBe(ring);
+    }
   });
 
   it("takes two lines where a title would lose its room beside its list's name, naming it in full under it", async () => {
