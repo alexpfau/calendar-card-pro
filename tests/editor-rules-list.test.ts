@@ -20,6 +20,8 @@ import {
   storedEntries,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import { editableWordTerms } from '../src/rendering/editor/rules';
+import { wordPattern } from '../src/utils/word-match';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -49,6 +51,8 @@ function card(rules: unknown[] = [SWIM, MEETING], extra: Record<string, unknown>
 
 const root = (editor: Editor) => editor.shadowRoot!;
 const rows = (editor: Editor) => [...root(editor).querySelectorAll<HTMLElement>('.rule-row')];
+const wordsToggle = (editor: Editor, at: number) =>
+  rows(editor)[at].querySelector<HTMLButtonElement>('.word-mode');
 const titles = (editor: Editor) =>
   rows(editor).map((row) => row.querySelector('.cal-title')?.textContent?.trim());
 
@@ -71,13 +75,25 @@ async function press(editor: Editor, control: HTMLElement | null | undefined): P
 }
 
 /** Opens a rule's row and returns its form. */
-async function openRow(editor: Editor, at: number): Promise<HTMLElement & { data: object }> {
+async function openRow(
+  editor: Editor,
+  at: number,
+  form = 'words',
+): Promise<
+  HTMLElement & {
+    data: Record<string, unknown>;
+    error?: Record<string, string>;
+    schema: Array<{ name: string; selector: unknown }>;
+  }
+> {
   const row = rows(editor)[at];
   if (row.querySelector('[data-rule-fields]') === null) {
     await press(editor, row.querySelector<HTMLElement>('.cal-body'));
   }
-  return rows(editor)[at].querySelector('[data-rule-fields] ha-form') as HTMLElement & {
-    data: object;
+  return rows(editor)[at].querySelector(`ha-form[data-rule-${form}]`) as HTMLElement & {
+    data: Record<string, unknown>;
+    error?: Record<string, string>;
+    schema: Array<{ name: string; selector: unknown }>;
   };
 }
 
@@ -113,6 +129,7 @@ describe('the rules list', () => {
     expect(storedRules(editor)).toEqual([SWIM, MEETING, { words: '' }]);
     expect(titles(editor)).toEqual(['swim', 'meeting', 'No words yet']);
     expect(rows(editor)[2].querySelector('[data-rule-fields]')).not.toBeNull();
+    expect((await openRow(editor, 2)).data.words).toEqual(['']);
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([SWIM, MEETING]);
@@ -122,9 +139,9 @@ describe('the rules list', () => {
     const color = '{{ states("sensor.accent") }}';
     const editor = await opened(card([{ ...SWIM, color }, MEETING]));
     const form = await openRow(editor, 0);
-    await send(editor, form, { words: 'pool' });
+    await send(editor, form, { words: ['pool'] });
     expect(storedRules(editor)).toEqual([{ words: 'pool', label: 'mdi:swim', color }, MEETING]);
-    await send(editor, await openRow(editor, 0), { label: '', match: 'whole_words' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label: '', match: 'whole_words' });
     expect(storedRules(editor)).toEqual([{ words: 'pool', color, match: 'whole_words' }, MEETING]);
   });
 
@@ -134,7 +151,7 @@ describe('the rules list', () => {
     await press(editor, action(editor, 1, 'up'));
     expect(storedRules(editor)).toEqual([MEETING, SWIM]);
     expect(titles(editor)).toEqual(['meeting', 'swim']);
-    await send(editor, meeting, { words: 'team meeting' });
+    await send(editor, meeting, { words: ['team meeting'] });
     expect(storedRules(editor)).toEqual([{ ...MEETING, words: 'team meeting' }, SWIM]);
   });
 
@@ -145,7 +162,7 @@ describe('the rules list', () => {
     expect(storedRules(editor)).toEqual([MEETING]);
     expect(root(editor).querySelector('[data-rules]')?.textContent).toContain('Removed swim');
     const reports = reportsOf(editor).length;
-    await send(editor, swim, { words: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(reportsOf(editor)).toHaveLength(reports);
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
@@ -160,10 +177,10 @@ describe('the rules list', () => {
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([SWIM, MEETING]);
     const reports = reportsOf(editor).length;
-    await send(editor, swim, { words: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(reportsOf(editor)).toHaveLength(reports);
     // Its row drawn again writes as before.
-    await send(editor, await openRow(editor, 0), { words: 'pool' });
+    await send(editor, await openRow(editor, 0), { words: ['pool'] });
     expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool' }, MEETING]);
   });
 
@@ -243,7 +260,7 @@ describe('the rules list', () => {
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     expect(root(editor).querySelectorAll('[data-rule-fields]')).toHaveLength(0);
     const before = JSON.stringify(lastConfig(editor));
-    await send(editor, swim, { color: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(JSON.stringify(lastConfig(editor))).toBe(before);
   });
 
@@ -257,6 +274,149 @@ describe('the rules list', () => {
     expect(rows(editor)[0].querySelector('.cal-summary')?.textContent).toContain(
       'Not words the card can read',
     );
+  });
+
+  it('writes literal alternatives at the top level and undoes the word edit in one step', async () => {
+    const original = { words: 'bike', match: 'whole_words', label: 'mdi:bike' };
+    const editor = await opened(card([original]));
+    const form = await openRow(editor, 0);
+    expect(form.data.words).toEqual(['bike']);
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, form, { words: ['bike', ''] });
+    expect(form.data.words).toEqual(['bike', '']);
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, form, { words: ['bike', '#pick up', 'A|B (1)+'] });
+    const saved = (storedRules(editor) as Array<{ words: string }>)[0];
+    const matches = wordPattern(saved.words, 'whole_words');
+    expect(matches.test('plan#pick up today')).toBe(true);
+    expect(matches.test('A|B (1)+level')).toBe(true);
+    expect(matches.test('bikeshed')).toBe(false);
+    const pattern = String.raw`bike|#pick up|A\|B \(1\)\+`;
+    expect(storedRules(editor)).toEqual([{ ...original, words: pattern }]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([original]);
+  });
+
+  it.each([String.raw`^A\|B|(?:Tennis|Swimming)$`, '(swim', String.raw`cycling\/running`])(
+    'round-trips the exact pattern %s through format changes and unrelated edits',
+    async (words) => {
+      const original = { words, label: 'mdi:swim' };
+      const editor = await opened(card([original]));
+      let form = await openRow(editor, 0);
+      if (Array.isArray(form.data.words)) {
+        await press(editor, wordsToggle(editor, 0));
+        form = await openRow(editor, 0);
+      }
+      expect(form.data.words).toBe(words);
+      expect(form.schema.find(({ name }) => name === 'words')?.selector).toEqual({
+        text: { type: 'text' },
+      });
+      expect(form.error?.words !== undefined).toBe(words === '(swim');
+      expect(reportsOf(editor)).toHaveLength(0);
+      await send(editor, await openRow(editor, 0, 'settings'), { match: 'start' });
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+      await send(editor, form, { words: 'pool' });
+      expect(storedRules(editor)).toEqual([{ ...original, words: 'pool', match: 'start' }]);
+      expect((await openRow(editor, 0)).data.words).toBe('pool');
+      (editor as unknown as Internals)._undo();
+      await editor.updateComplete;
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+    },
+  );
+
+  it('switches with the shared buttons and keeps escaped spelling when an empty row is added', async () => {
+    const words = String.raw`cycling\/running`;
+    const editor = await opened(card([{ words }]));
+    const form = await openRow(editor, 0);
+    const settings = await openRow(editor, 0, 'settings');
+    expect(wordsToggle(editor, 0)?.textContent).toContain('Use a Pattern');
+    expect(form.nextElementSibling).toBe(wordsToggle(editor, 0));
+    expect(wordsToggle(editor, 0)?.nextElementSibling).toBe(settings);
+    await send(editor, form, { words: ['cycling/running', ''] });
+    expect(form.data.words).toEqual(['cycling/running', '']);
+    expect(reportsOf(editor)).toHaveLength(0);
+    await press(editor, wordsToggle(editor, 0));
+    expect(form.data.words).toBe(words);
+    expect(wordsToggle(editor, 0)?.textContent).toContain('Use Words');
+    expect(root(editor).activeElement).toBe(wordsToggle(editor, 0));
+    expect(form.nextElementSibling).toBe(wordsToggle(editor, 0));
+    expect(wordsToggle(editor, 0)?.nextElementSibling).toBe(settings);
+    // A settings edit leaves the word form's authored spelling and draft alone.
+    await send(editor, settings, { match: 'start' });
+    expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
+    await press(editor, wordsToggle(editor, 0));
+    expect(form.data.words).toEqual(['cycling/running', '']);
+    expect(reportsOf(editor)).toHaveLength(1);
+  });
+
+  it.each(['Swimming\r\n\r\nTennis\n', 'Swimming|\nTennis'])(
+    'joins lines pasted into an ordinary pattern without creating an empty alternative (%j)',
+    async (pasted) => {
+      const editor = await opened(card([SWIM]));
+      const form = await openRow(editor, 0);
+      await press(editor, wordsToggle(editor, 0));
+      await send(editor, form, { words: pasted });
+      expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'Swimming|Tennis' }]);
+    },
+  );
+
+  it('handles Enter and multiline paste on the single-line Words input', async () => {
+    const editor = await opened(card([SWIM]));
+    const form = await openRow(editor, 0);
+    await press(editor, wordsToggle(editor, 0));
+    const input = document.createElement('input');
+    input.value = 'swim';
+    form.append(input);
+    input.select();
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    expect(input.dispatchEvent(enter)).toBe(false);
+    expect(reportsOf(editor)).toHaveLength(0);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Pool\r\nSkating');
+    const paste = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    expect(input.dispatchEvent(paste)).toBe(false);
+    expect(input.value).toBe('Pool|Skating');
+  });
+
+  it('keeps multiline regexes out of the word list and round-trips the exact line breaks', async () => {
+    const words = '^cycling\r\nrunning$';
+    expect(editableWordTerms('cycling\nrunning')).toBeUndefined();
+    expect(editableWordTerms('cycling\rrunning')).toBeUndefined();
+    expect(editableWordTerms(String.raw`cycling\|running`)).toEqual(['cycling|running']);
+    const editor = await opened(card([{ words }]));
+    const form = await openRow(editor, 0);
+    expect(form.data.words).toBe(words);
+    expect(form.schema.find(({ name }) => name === 'words')?.selector).toEqual({
+      text: { multiline: true },
+    });
+    expect(wordsToggle(editor, 0)).toBeNull();
+    await send(editor, form, { words: words.replace('\r\n', '\n') });
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, await openRow(editor, 0, 'settings'), { match: 'start' });
+    expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
+    await send(editor, form, { words: '^skating\nrunning$' });
+    expect(storedRules(editor)).toEqual([{ words: '^skating\nrunning$', match: 'start' }]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
+  });
+
+  it('keeps late word and settings events scoped to their fields, with separate Undo steps', async () => {
+    const editor = await opened();
+    const words = await openRow(editor, 0);
+    const settings = await openRow(editor, 0, 'settings');
+    await send(editor, settings, { match: 'start' });
+    await send(editor, words, { words: ['pool'], match: 'whole_words' });
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool', match: 'start' }, MEETING]);
+    await send(editor, settings, { label: '', words: 'swim' });
+    expect(storedRules(editor)).toEqual([{ words: 'pool', match: 'start' }, MEETING]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool', match: 'start' }, MEETING]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, match: 'start' }, MEETING]);
   });
 
   it('keeps a label the row cannot edit as written', async () => {
@@ -275,29 +435,38 @@ describe('the rules list', () => {
     'holds Text while its label becomes %j, and stores it as typed',
     async (typed) => {
       const editor = await opened(card([{ words: 'gym', label: '👪' }]));
-      await send(editor, await openRow(editor, 0), { label: typed });
+      await send(editor, await openRow(editor, 0, 'settings'), { label: typed });
       expect(storedRules(editor)).toEqual([
         typed === '' ? { words: 'gym' } : { words: 'gym', label: typed },
       ]);
-      expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: typed });
+      expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+        label_mode: 'text',
+        label: typed,
+      });
       (editor as unknown as Internals)._undo();
       await editor.updateComplete;
       expect(storedRules(editor)).toEqual([{ words: 'gym', label: '👪' }]);
-      expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: '👪' });
+      expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+        label_mode: 'text',
+        label: '👪',
+      });
     },
   );
 
   it('brings back the type a label was edited under on Undo and Redo', async () => {
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
-    await send(editor, await openRow(editor, 0), { label: '/local/pictures/seed.png' });
-    await send(editor, await openRow(editor, 0), { label_mode: 'icon' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label: '/local/pictures/seed.png' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([{ words: 'gym', label: '👪' }]);
-    expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: '👪' });
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+      label_mode: 'text',
+      label: '👪',
+    });
     (editor as unknown as Internals)._redo();
     await editor.updateComplete;
-    expect((await openRow(editor, 0)).data).toMatchObject({
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
       label_mode: 'text',
       label: '/local/pictures/seed.png',
     });
@@ -307,11 +476,11 @@ describe('the rules list', () => {
     const path = '/local/pictures/seed.png';
     const teal = 'var(--teal-color)';
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
-    await send(editor, await openRow(editor, 0), { label: path });
+    await send(editor, await openRow(editor, 0, 'settings'), { label: path });
     await press(editor, rows(editor)[0].querySelector('.color-toggle'));
     await press(editor, rows(editor)[0].querySelector('[data-swatch="teal"] input'));
     expect(storedRules(editor)).toEqual([{ words: 'gym', label: path, color: teal }]);
-    await send(editor, await openRow(editor, 0), { label_mode: 'icon' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
     // The color is its own step, and every step brings back the type held when it was made.
     for (const [step, label, color] of [
       ['_undo', path, undefined],
@@ -322,18 +491,23 @@ describe('the rules list', () => {
       (editor as unknown as Internals)[step]();
       await editor.updateComplete;
       expect(storedRules(editor)).toEqual([{ words: 'gym', label, ...(color && { color }) }]);
-      expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label });
+      expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+        label_mode: 'text',
+        label,
+      });
     }
   });
 
   it('keeps a newly chosen type when a closed form sends a change late', async () => {
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
-    const closed = await openRow(editor, 0);
+    const closedWords = await openRow(editor, 0);
+    const closedSettings = await openRow(editor, 0, 'settings');
     await press(editor, rows(editor)[0].querySelector<HTMLElement>('.cal-body'));
-    await send(editor, await openRow(editor, 0), { label_mode: 'icon' });
-    await send(editor, closed, { words: 'pool' });
-    expect(storedRules(editor)).toEqual([{ words: 'pool', label: '👪' }]);
-    expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'icon' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
+    await send(editor, closedWords, { words: ['pool'], label_mode: 'text' });
+    await send(editor, closedSettings, { label: 'mdi:pool' });
+    expect(storedRules(editor)).toEqual([{ words: 'pool', label: 'mdi:pool' }]);
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({ label_mode: 'icon' });
   });
 
   it('gives a pasted rule the control its own label reads as', async () => {
@@ -352,7 +526,7 @@ describe('the rules list', () => {
     });
     const [from, to] = keysOf(editor, 'entry');
     await goEntry(editor, to);
-    await send(editor, await openRow(editor, 0), { words: 'swim' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label: 'Club' });
     const internals = editor as unknown as {
       _copyEntry(key: number): void;
       _pasteEntry(key: number): void;
@@ -360,7 +534,7 @@ describe('the rules list', () => {
     internals._copyEntry(from);
     internals._pasteEntry(to);
     await editor.updateComplete;
-    expect((await openRow(editor, 0)).data).toMatchObject({
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
       label_mode: 'icon',
       label: 'mdi:run',
     });

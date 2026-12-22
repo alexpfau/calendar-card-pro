@@ -189,6 +189,7 @@ interface StrippedBlock {
     key: string,
     value: unknown,
     held: boolean,
+    authored: unknown,
   ): boolean | undefined;
 }
 
@@ -237,7 +238,7 @@ function stripBlockDefaults(
       continue;
     }
 
-    const special = layout.special?.(config, key, value, held);
+    const special = layout.special?.(config, key, value, held, authored);
     if (special !== undefined) {
       if (special) result[key] = value;
       continue;
@@ -296,6 +297,15 @@ const TIME_GRID_BLOCK: StrippedBlock = {
   normalize: (key, value) =>
     ViewConfig.normalizeTimeGridValue(key as keyof typeof ViewConfig.TIME_GRID_DEFAULTS, value),
   keepsDivergentOverrides: true,
+  // The card validates the bounds as a pair. Keep a rejected authored value exactly as written
+  // until its own field is edited, so the raw editor can show what made both bounds fall back.
+  special: (_config, key, value, _held, authored) =>
+    (key === 'start_time' || key === 'end_time') &&
+    Helpers.isConfigBlock(authored) &&
+    Helpers.hasOwn(authored, key) &&
+    deepEqual(value, authored[key])
+      ? true
+      : undefined,
 };
 
 const MONTH_BLOCK: StrippedBlock = {

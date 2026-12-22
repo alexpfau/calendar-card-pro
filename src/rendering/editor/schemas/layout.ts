@@ -139,8 +139,8 @@ function densityFields(
 function timeAxisFields(blockKey: string, language: string): HaFormSchema[] {
   return [
     blockScope(blockKey, [
-      text('start_time'),
-      text('end_time'),
+      { name: 'start_time', selector: { text: { type: 'time' } } },
+      { name: 'end_time', selector: { text: { type: 'time' } } },
       select(language, 'slot_minutes', [15, 20, 30, 60], `${blockKey}.slot_minutes`),
       text('hour_height'),
       text('axis_width'),

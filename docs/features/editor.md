@@ -922,8 +922,13 @@ one, open and ready for its words. The first rule whose words an event's title h
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
-Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
+Add one word or phrase per line. Punctuation matches literally, and letter case doesn't matter.
+Choose **Use a Pattern** to edit the regular expression directly, or **Use Words** to go back if the
+pattern can be represented as literal words. Paste one alternative per line into a single-line
+pattern to join them with `|`. A pattern already stored with line breaks opens as written, and an
+invalid pattern is flagged at **Words** without being removed.
+
+**Label Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
 kept as written in YAML. Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
 CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
