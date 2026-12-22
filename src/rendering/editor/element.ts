@@ -762,6 +762,7 @@ export class CalendarCardProEditor extends LitElement {
     super.connectedCallback();
     const root = this.getRootNode();
     this._host = root instanceof ShadowRoot ? root.host : undefined;
+    this._watchStackCodeToggle();
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
     // putting it back without a new configuration: Lit draws a reattached element only when
     // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
@@ -801,6 +802,8 @@ export class CalendarCardProEditor extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stackDialog?.removeEventListener('click', this._beforeStackCodeToggle, true);
+    this._stackDialog = undefined;
     this._widthObserver?.disconnect();
     this._titleCheck.destroy();
     this._titleError = undefined;
@@ -1742,6 +1745,47 @@ export class CalendarCardProEditor extends LitElement {
    * preview sent through Home Assistant is taken back once the editor is gone (`_send`).
    */
   private _host?: Element;
+
+  private _stackDialog?: ShadowRoot;
+
+  /** Listen for the outer YAML toggle only when the editor belongs to a stack. */
+  private _watchStackCodeToggle(): void {
+    if (this._host?.localName !== 'hui-card-element-editor') return;
+    const stack = this._host.getRootNode();
+    if (!(stack instanceof ShadowRoot) || stack.host.localName !== 'hui-stack-card-editor') return;
+    let root = stack.host.getRootNode();
+    while (root instanceof ShadowRoot) {
+      if (root.host.localName === 'hui-dialog-edit-card') {
+        this._stackDialog = root;
+        root.addEventListener('click', this._beforeStackCodeToggle, true);
+        return;
+      }
+      root = root.host.getRootNode();
+    }
+  }
+
+  // The dialog detaches the entire stack. Restore through the still-connected child editor
+  // before Home Assistant takes the stack into YAML, leaving the other slots to the stack.
+  private readonly _beforeStackCodeToggle = (event: Event): void => {
+    const split = (this._split?.previews.length ?? 0) > 0;
+    const quickSetup = (this._quickSetup?.previews.length ?? 0) > 0;
+    if (
+      (!split && !quickSetup) ||
+      !event
+        .composedPath()
+        .some(
+          (node) =>
+            node instanceof Element &&
+            node.id === 'toggle-editor-mode' &&
+            node.getRootNode() === this._stackDialog,
+        ) ||
+      this._hostHolding() === undefined
+    ) {
+      return;
+    }
+    if (split) this._cancelSplit(false);
+    if (quickSetup) this._cancelQuickSetup();
+  };
 
   /** The configuration the editor last handed Home Assistant, a preview's included. */
   private _sentLast?: Record<string, unknown>;
