@@ -69,7 +69,8 @@ export function fromPattern(pattern: string): ReadonlyArray<string> | undefined 
 
 /**
  * A pattern matching whatever either matches. Two plain lists of terms join as one list, so a
- * merged blocklist still reads as words; anything else is grouped, `(?:a)|(?:b)`.
+ * merged blocklist still reads as words; anything else is joined as written, `a|b`, never grouped,
+ * so each alternative keeps the edges `wordPattern` reads for its word boundaries.
  *
  * @param a - A pattern
  * @param b - Another
@@ -83,7 +84,7 @@ export function orPatterns(a: string, b: string): string {
   if (first !== undefined && second !== undefined) {
     return toPattern([...first, ...second.filter((term) => !first.includes(term))]);
   }
-  return `(?:${a})|(?:${b})`;
+  return `${a}|${b}`;
 }
 
 /**

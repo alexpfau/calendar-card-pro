@@ -221,7 +221,7 @@ describe('what Split writes', () => {
         { kind: 'words', terms: ['Training'], field: 'title' },
         [{}, {}],
       )[1].blocklist,
-    ).toBe('(?:^Bin)|(?:Training)');
+    ).toBe('^Bin|Training');
   });
 
   it('takes a part’s label off where it is cleared, and its color where it follows the card', () => {

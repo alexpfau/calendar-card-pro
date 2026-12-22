@@ -81,12 +81,30 @@ function alternativesOf(pattern: string): string[][] {
 export function wordPattern(pattern: string, match: unknown): RegExp {
   const mode = filterMatchOf(match);
   if (mode === 'anywhere') return new RegExp(pattern, 'i');
-  const source = alternativesOf(pattern).map((tokens) => {
+  const lead = mode === 'start' ? '^\\s*' : BEFORE_WORD;
+  const tail = `(?!${WORD_CHAR})`;
+  const parts = alternativesOf(pattern).map((tokens) => {
     const [first = '', next = ''] = tokens;
-    const open = LITERAL_MARK.test(first) && !/^[?*+{]/.test(next);
-    const before = mode === 'start' ? '^\\s*' : open ? '' : BEFORE_WORD;
-    const closed = LITERAL_MARK.test(tokens[tokens.length - 1] ?? '');
-    return `${before}(?:${tokens.join('')})${closed ? '' : `(?!${WORD_CHAR})`}`;
+    return {
+      text: `(?:${tokens.join('')})`,
+      lead: mode === 'start' || !LITERAL_MARK.test(first) || /^[?*+{]/.test(next),
+      tail: !LITERAL_MARK.test(tokens[tokens.length - 1] ?? ''),
+    };
   });
-  return new RegExp(source.join('|'), 'iu');
+  // No alternative begins or ends in punctuation: the whole list takes both boundaries
+  if (parts.every((part) => part.lead && part.tail)) {
+    return new RegExp(`${lead}(?:${pattern})${tail}`, 'iu');
+  }
+  // A boundary is written once for every alternative that shares it: repeated before each, the
+  // leading one makes a long list many times slower on text that does not match. The order of
+  // the alternatives stays, so a backreference's group keeps its number.
+  const sharedTail = parts.every((part) => part.tail);
+  const runs: { before: string; texts: string[] }[] = [];
+  for (const part of parts) {
+    const before = part.lead ? lead : '';
+    if (runs[runs.length - 1]?.before !== before) runs.push({ before, texts: [] });
+    runs[runs.length - 1].texts.push(part.tail && !sharedTail ? part.text + tail : part.text);
+  }
+  const source = runs.map((run) => `${run.before}(?:${run.texts.join('|')})`).join('|');
+  return new RegExp(`(?:${source})${sharedTail ? tail : ''}`, 'iu');
 }

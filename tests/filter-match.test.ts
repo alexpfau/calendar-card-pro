@@ -81,8 +81,20 @@ describe('wordPattern', () => {
     ['UB:?', 'start', 'UBahn', false],
     ['#?gym', 'whole_words', 'Bengym', false],
     ['Anna|', 'start', 'Lunch with Ben', false],
+    // Neighbors share a boundary only where they need the same one.
+    ['Anna|#gym|Ben', 'whole_words', 'Swim#gym', true],
+    ['Anna|#gym|Ben', 'whole_words', 'Lunch with Ben', true],
+    ['Anna|#gym|Ben', 'whole_words', 'Reuben', false],
+    ['Anna|#gym|Ben', 'whole_words', 'Annabel', false],
   ] as const)('a code ending in punctuation: %s, %s in “%s” is %s', (pattern, mode, text, is) => {
     expect(matches(pattern, mode, text)).toBe(is);
+  });
+
+  it('leaves a list whole where every alternative needs both boundaries', () => {
+    // Rebuilt per alternative, a long list is many times slower on text it does not match.
+    for (const mode of ['whole_words', 'start']) {
+      expect(wordPattern('Anna|Ben|(T|A)', mode).source).toContain('(?:Anna|Ben|(T|A))');
+    }
   });
 
   it('keeps the numbers of capturing groups across alternatives', () => {

@@ -251,6 +251,41 @@ describe('Split This Calendar keeps every row the entry draws, in exactly one pa
     );
   });
 
+  it.each<Types.FilterMatch>(['start', 'whole_words'])(
+    'keeps an event the blocklist hid out of both parts, matched %s',
+    (match) => {
+      const given = ['UB:Lunch', 'Cancelled Yoga', 'T Review', 'Lunch'].map((summary) => ({
+        summary,
+        start: { dateTime: at15(9) },
+        end: { dateTime: at15(10) },
+        _entityId: CALENDAR,
+      }));
+      const shown = (entities: ReadonlyArray<Types.EntityConfig>): string[] => {
+        const config = buildConfig({ days_to_show: 7, entities: [...entities] });
+        return EventUtils.groupEventsByDay(
+          EventUtils.processEvents(given, config),
+          config,
+          false,
+          'en',
+          'list',
+        )
+          .flatMap((day) => day.events.filter((row) => !row._isEmptyDay))
+          .map((row) => row.summary ?? '')
+          .sort();
+      };
+      const entry: Types.EntityConfig = {
+        entity: CALENDAR,
+        blocklist: '^Cancelled|UB:',
+        filter_match: match,
+      };
+
+      const parts = splitEntry(entry, words(['T'], 'title', match), [{}, {}]);
+
+      expect(shown([entry])).toEqual(['Lunch', 'T Review']);
+      expect(shown(parts)).toEqual(['Lunch', 'T Review']);
+    },
+  );
+
   describe.each(LAYOUTS)('in %s', (_, view, layout) => {
     it.each(SPLITS.map(([name, entry, how, card]) => ({ name, entry, how, card: card ?? {} })))(
       '$name',
