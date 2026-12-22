@@ -20,6 +20,7 @@ import {
   storedEntries,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import { wordPattern } from '../src/utils/word-match';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -70,13 +71,17 @@ async function press(editor: Editor, control: HTMLElement | null | undefined): P
 }
 
 /** Opens a rule's row and returns its form. */
-async function openRow(editor: Editor, at: number): Promise<HTMLElement & { data: object }> {
+async function openRow(
+  editor: Editor,
+  at: number,
+): Promise<HTMLElement & { data: Record<string, unknown>; error?: Record<string, string> }> {
   const row = rows(editor)[at];
   if (row.querySelector('[data-rule-fields]') === null) {
     await press(editor, row.querySelector<HTMLElement>('.cal-body'));
   }
   return rows(editor)[at].querySelector('[data-rule-fields] ha-form') as HTMLElement & {
-    data: object;
+    data: Record<string, unknown>;
+    error?: Record<string, string>;
   };
 }
 
@@ -120,7 +125,7 @@ describe('the rules list', () => {
   it('writes only what a form changed, and empties a field by leaving it out', async () => {
     const editor = await opened();
     const form = await openRow(editor, 0);
-    await send(editor, form, { words: 'pool', color: ' teal ' });
+    await send(editor, form, { words: ['pool'], color: ' teal ' });
     expect(storedRules(editor)).toEqual([
       { words: 'pool', label: 'mdi:swim', color: 'teal' },
       MEETING,
@@ -201,6 +206,52 @@ describe('the rules list', () => {
       'Not words the card can read',
     );
   });
+
+  it('writes literal alternatives at the top level and undoes the word edit in one step', async () => {
+    const original = { words: 'bike', match: 'whole_words', label: 'mdi:bike' };
+    const editor = await opened(card([original]));
+    const form = await openRow(editor, 0);
+    expect(form.data).toMatchObject({ words_mode: 'literal', words: ['bike'] });
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, form, { words: ['bike', ''] });
+    expect(form.data.words).toEqual(['bike', '']);
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, form, { words: ['bike', '#pick up', 'A|B (1)+'] });
+    const saved = (storedRules(editor) as Array<{ words: string }>)[0];
+    const matches = wordPattern(saved.words, 'whole_words');
+    expect(matches.test('plan#pick up today')).toBe(true);
+    expect(matches.test('A|B (1)+level')).toBe(true);
+    expect(matches.test('bikeshed')).toBe(false);
+    const pattern = String.raw`bike|#pick up|A\|B \(1\)\+`;
+    expect(storedRules(editor)).toEqual([{ ...original, words: pattern }]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([original]);
+  });
+
+  it.each([String.raw`^A\|B|(?:Tennis|Swimming)$`, '(swim', String.raw`cycling\/running`])(
+    'round-trips the exact pattern %s through format changes and unrelated edits',
+    async (words) => {
+      const original = { words, label: 'mdi:swim' };
+      const editor = await opened(card([original]));
+      let form = await openRow(editor, 0);
+      if (form.data.words_mode === 'literal') {
+        await send(editor, form, { words_mode: 'regex' });
+        form = await openRow(editor, 0);
+      }
+      expect(form.data).toMatchObject({ words_mode: 'regex', words });
+      expect(form.error?.words !== undefined).toBe(words === '(swim');
+      expect(reportsOf(editor)).toHaveLength(0);
+      await send(editor, form, { match: 'start' });
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+      await send(editor, form, { words: 'pool' });
+      expect(storedRules(editor)).toEqual([{ ...original, words: 'pool', match: 'start' }]);
+      expect((await openRow(editor, 0)).data.words_mode).toBe('regex');
+      (editor as unknown as Internals)._undo();
+      await editor.updateComplete;
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+    },
+  );
 
   it('keeps a label the row cannot edit as written', async () => {
     const editor = await opened(card([{ words: 'gym', label: ['person.anna', 'mdi:run'] }]));

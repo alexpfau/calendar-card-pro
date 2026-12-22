@@ -3,7 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { FROZEN_NOW } from './fixtures';
-import { changeField, formOf, mountEditor, openPanels, valueOf } from './helpers/editor-host';
+import {
+  changeField,
+  formOf,
+  goPage,
+  lastConfig,
+  mountEditor,
+  openPanels,
+  reportsOf,
+  valueOf,
+} from './helpers/editor-host';
 import type * as Types from '../src/config/types';
 import * as Logger from '../src/utils/logger';
 
@@ -58,6 +67,7 @@ describe('joint band validation after card normalization', () => {
     { start_time: null, end_time: '19:00' },
     { start_time: true, end_time: '19:00' },
     { start_time: ['08:00'], end_time: '19:00' },
+    { start_time: null, end_time: '19:00' },
     { start_time: {}, end_time: '19:00' },
     { start_time: 'bad', end_time: '19:00' },
     { start_time: '08:00', end_time: 'bad' },
@@ -85,6 +95,8 @@ describe('joint band validation after card normalization', () => {
 it.each([
   { start_time: 8, end_time: '19:00' },
   { start_time: '08:00', end_time: 19 },
+  { start_time: ['08:00'], end_time: '19:00' },
+  { start_time: '08:00', end_time: '19:00 ' },
 ])(
   'retains an invalid band through editor projection and an unrelated save: %j',
   async (time_grid) => {
@@ -103,11 +115,16 @@ it.each([
     );
     expect(formOf(editor, 'layout:time_grid.start_time')).toBeDefined();
     const axis = valueOf(editor, 'layout:time_grid');
-    const invalidKey = typeof time_grid.start_time === 'number' ? 'start_time' : 'end_time';
-    expect(axis).toHaveProperty(invalidKey, String(time_grid[invalidKey]));
+    const invalidKey = time_grid.start_time === '08:00' ? 'end_time' : 'start_time';
+    const authored = time_grid[invalidKey];
+    expect(axis).toHaveProperty(
+      invalidKey,
+      Array.isArray(authored) ? JSON.stringify(authored) : String(authored),
+    );
     expect(draw({ time_grid: axis })).toEqual({ first: '7', last: '22' });
     await changeField(editor, 'card:title', 'Keep invalid bounds visible');
     expect(reports).toHaveLength(1);
+    expect(reports[0].time_grid).toEqual(time_grid);
     expect(draw(reports[0])).toEqual({ first: '7', last: '22' });
     await changeField(
       editor,
@@ -120,3 +137,38 @@ it.each([
   // Mounts the editor and opens every panel: about a second alone, past 5 s under CI load.
   30_000,
 );
+
+it('writes and undoes End of Day, without converting a reversed pair or confusing it with 00:00', async () => {
+  vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+  const editor = await mountEditor({
+    config_version: 5,
+    view: 'grid',
+    entities: ['calendar.anna'],
+    time_grid: { start_time: '19:00', end_time: '08:30' },
+  });
+  await goPage(editor, 'which_events');
+  const lastHour = 'layout:time_grid.end_time';
+  const field = editor.shadowRoot!.querySelector(`[data-field="${lastHour}"]`)!;
+  const midnight = field.querySelector<HTMLButtonElement>('[aria-pressed]')!;
+  expect(field.textContent).toContain('End of Day (24:00)');
+  expect(formOf(editor, lastHour)?.schema).toMatchObject([
+    { name: 'time_grid', schema: [{ name: 'end_time', selector: { text: { type: 'time' } } }] },
+  ]);
+  expect(reportsOf(editor)).toHaveLength(0);
+  midnight.click();
+  await editor.updateComplete;
+  expect(reportsOf(editor)).toHaveLength(1);
+  expect(midnight.getAttribute('aria-pressed')).toBe('true');
+  const endOfDay = lastConfig(editor)!;
+  expect(endOfDay.time_grid).toEqual({ start_time: '19:00', end_time: '24:00' });
+  expect(draw(endOfDay)).toEqual({ first: '19', last: '0' });
+  await changeField(editor, lastHour, '00:00');
+  const startOfDay = lastConfig(editor)!;
+  expect(startOfDay.time_grid).toEqual({ start_time: '19:00', end_time: '00:00' });
+  expect(draw(startOfDay)).toEqual({ first: '7', last: '22' });
+  const undo = editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="undo"]');
+  expect(undo).not.toBeNull();
+  undo!.click();
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '19:00', end_time: '24:00' });
+});

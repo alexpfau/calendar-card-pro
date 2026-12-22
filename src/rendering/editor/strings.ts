@@ -1219,6 +1219,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.match.whole_words': 'As Whole Words',
   'rules.match.start': 'At the Start',
   'rules.field.words': 'Words',
+  'rules.field.input_format': 'Input Format',
+  'rules.words_mode.literal': 'Words & Phrases',
+  'rules.words_mode.regex': 'Regular Expression',
+  'rules.literal_words_hint': 'Add one word or phrase per line. Punctuation matches literally.',
   'rules.words_hint':
     "Words in the event's title, in any capitalization. Separate alternatives with |, as in garbage|recycling.",
   'rules.field.match': 'Match Words',
@@ -1652,6 +1656,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.start_time': 'First Hour',
   'time_grid.start_time.helper': 'As HH:mm. Events entirely before it are not drawn at all.',
   'time_grid.end_time': 'Last Hour',
+  'time_grid.end_time.end_of_day': 'End of Day (24:00)',
   'time_grid.end_time.helper':
     'As HH:mm, or 24:00. If either time cannot be read, both fall back to 07:00 and 22:00.',
   'time_grid.slot_minutes': 'Grid Lines Every',

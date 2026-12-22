@@ -308,6 +308,15 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
   return rows;
 }
 
+/** Grid's `parseTimeOfDay`, mirrored here so the editor does not bundle Day.js and its locales. */
+export function gridMinuteOf(value: unknown): number | null {
+  const shape = typeof value === 'string' ? /^(\d{2}):(\d{2})$/.exec(value) : null;
+  if (!shape || Number(shape[2]) > 59) return null;
+  const hours = Number(shape[1]);
+  if (hours === 24) return shape[2] === '00' ? 1440 : null;
+  return hours < 24 ? hours * 60 + Number(shape[2]) : null;
+}
+
 /**
  * The hours Grid draws (`grid.ts` › `resolveBand`), in minutes from midnight: its `start_time`
  * and `end_time`, both falling back to 07:00 and 22:00 where either cannot be read.
@@ -316,15 +325,8 @@ function listRows(event: Types.CalendarEventData, split: boolean): Row[] {
  * @returns The first minute and the minute after the last
  */
 export function gridBand(config: Types.Config): readonly [number, number] {
-  const minutes = (value: unknown): number | null => {
-    const shape = typeof value === 'string' ? /^(\d{2}):(\d{2})$/.exec(value) : null;
-    if (!shape || Number(shape[2]) > 59) return null;
-    const hours = Number(shape[1]);
-    if (hours === 24) return shape[2] === '00' ? 1440 : null;
-    return hours < 24 ? hours * 60 + Number(shape[2]) : null;
-  };
-  const from = minutes(resolveTimeGridOption(config, 'start_time'));
-  const to = minutes(resolveTimeGridOption(config, 'end_time'));
+  const from = gridMinuteOf(resolveTimeGridOption(config, 'start_time'));
+  const to = gridMinuteOf(resolveTimeGridOption(config, 'end_time'));
   return from === null || to === null || from >= to ? [420, 1320] : [from, to];
 }
 

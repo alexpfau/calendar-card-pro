@@ -920,8 +920,12 @@ one, open and ready for its words. The first rule whose words an event's title h
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
-Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
+With **Words & Phrases**, add one alternative per line. Punctuation matches literally, and letter
+case doesn't matter. Choose **Regular Expression** under **Input Format** to write or edit the
+pattern directly. A pattern that cannot be represented as literal words opens as written, and an
+invalid pattern is flagged at **Words** without being removed.
+
+**Label Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
 kept as written in YAML. **Color** takes any CSS color, and left empty keeps the calendar's color.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
 its rules do nothing, since a private event keeps the calendar's look.

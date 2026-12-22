@@ -4094,8 +4094,33 @@ export class CalendarCardProEditor extends LitElement {
     const slot = `field.${workspace}.${field.id}`;
     // The scope's data, which Stored Settings draws a line's field in whatever the scope.
     const all = this._formDataFor(this._config!, workspace, this._pending);
-    const schema = this._intern(slot, this._yamlSchema(field, all, ctx));
-    const data = this._intern(`${slot}.data`, Routing.formDataFor(all, schema));
+    const gridHour =
+      field.id === 'layout:time_grid.start_time' || field.id === 'layout:time_grid.end_time';
+    const name = field.node.name;
+    const authoredHour = gridHour
+      ? Routing.atPath(this._rawConfig, field.dataPath, name)
+      : undefined;
+    const hour = gridHour
+      ? authoredHour === undefined
+        ? Routing.atPath(all, field.dataPath, name)
+        : authoredHour
+      : undefined;
+    const lastHour = field.id === 'layout:time_grid.end_time';
+    const endOfDay = lastHour && hour === '24:00';
+    const clock = endOfDay || (hour !== '24:00' && SplitReview.gridMinuteOf(hour) !== null);
+    const schema = this._intern(
+      slot,
+      gridHour && !clock
+        ? Routing.nestedSchema({ ...field.node, selector: { text: {} } }, field.dataPath)
+        : this._yamlSchema(field, all, ctx),
+    );
+    const projected = Routing.formDataFor(all, schema);
+    const shownHour =
+      typeof hour === 'string' || typeof hour === 'number' ? String(hour) : JSON.stringify(hour);
+    const data = this._intern(
+      `${slot}.data`,
+      gridHour ? WriteFrames.withValue(projected, field, endOfDay ? '' : shownHour) : projected,
+    );
     const words = this._renderWords(WriteFrames.CARD_OWNER, field, all, ctx, slot, show);
     if (words !== undefined) return this._jumpedCardField(field, ctx, words);
     const [hass, feed] = this._feed(schema, ctx.language);
@@ -4113,6 +4138,38 @@ export class CalendarCardProEditor extends LitElement {
       show?.describedBy === undefined,
       show?.head !== undefined,
     );
+    const afterForm = gridHour
+      ? html`${
+          clock
+            ? nothing
+            : html`<p class="hint">
+                ${this._string(ctx, 'value.from_yaml', { value: JSON.stringify(hour) ?? '' })}
+              </p>`
+        }
+        ${
+          lastHour
+            ? html`<button
+                type="button"
+                class="text-button"
+                aria-pressed=${String(endOfDay)}
+                aria-disabled=${String(endOfDay)}
+                @click=${() =>
+                  !endOfDay &&
+                  this._commit(
+                    this._string(ctx, 'history.change', {
+                      setting: fieldLabel(field, ctx.language),
+                    }),
+                    undefined,
+                    () => this._writeOwned(frame, WriteFrames.withValue(data, field, '24:00')),
+                    `field:${field.id}`,
+                  )}
+              >
+                ${endOfDay ? icon(mdiCheck) : nothing}
+                ${this._string(ctx, 'time_grid.end_time.end_of_day')}
+              </button>`
+            : nothing
+        }`
+      : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
     // Focus goes to a field's wrapper, never into its form.
     const wrapper = html`<div
       class="field"
@@ -4140,12 +4197,21 @@ export class CalendarCardProEditor extends LitElement {
           .computeLabel=${text.label}
           .computeHelper=${text.helper}
           .localizeValue=${this._localizeValue}
-          @value-changed=${(event: CustomEvent) =>
-            this._valueChanged(frame, event, field.labelPath, `field:${field.id}`)}
+          @value-changed=${(event: CustomEvent) => {
+            if (clock) {
+              const next = Routing.atPath(event.detail?.value, field.dataPath, name);
+              // A native clock can emit an empty value while its time is incomplete. Reset
+              // remains the explicit way to return to the default.
+              if (next === '24:00' || SplitReview.gridMinuteOf(next) === null) {
+                event.stopPropagation();
+                return;
+              }
+            }
+            this._valueChanged(frame, event, field.labelPath, `field:${field.id}`);
+          }}
         ></ha-form>`,
       )}
-      ${actionHelper(field, text.helper(field.node))}
-      ${this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx)} ${show?.line ?? nothing}
+      ${actionHelper(field, text.helper(field.node))} ${afterForm} ${show?.line ?? nothing}
     </div>`;
     return this._jumpedCardField(field, ctx, wrapper);
   }
@@ -16536,10 +16602,16 @@ export class CalendarCardProEditor extends LitElement {
       return html`<p class="hint" data-rule-fields=${id}>${this._string(ctx, 'rules.kept')}</p>`;
     }
     const stored = Rules.ruleFormData(rule);
+    const pattern = stored.words as string;
+    const terms = Rules.editableWordTerms(pattern);
+    const wordsKey = `rule:${id}`;
+    const literal = terms !== undefined && !this._wordModes.has(wordsKey);
+    const draft = this._wordDrafts.get(wordsKey);
     const label = rule.label;
     const editable = Rules.editableLabelMode(label);
     const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
     const words: Readonly<Record<string, string>> = {
+      words_mode: this._string(ctx, 'rules.field.input_format'),
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
       label_mode: this._string(ctx, 'rules.field.label_mode'),
@@ -16547,46 +16619,69 @@ export class CalendarCardProEditor extends LitElement {
       color: this._string(ctx, 'rules.field.color'),
     };
     const helpers: Readonly<Record<string, string>> = {
-      words: this._string(ctx, 'rules.words_hint'),
+      words: literal
+        ? this._string(ctx, 'rules.literal_words_hint')
+        : this._string(ctx, 'rules.words_hint'),
       label: this._string(ctx, 'rules.label_hint'),
       color: this._string(ctx, 'rules.color_hint'),
     };
-    const schema = this._intern(`rule.schema.${ctx.language}.${mode ?? 'kept'}`, [
-      { name: 'words', selector: { text: {} } },
-      {
-        name: 'match',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: [
-              { value: 'anywhere', label: this._string(ctx, 'rules.match.anywhere') },
-              { value: 'whole_words', label: this._string(ctx, 'rules.match.whole_words') },
-              { value: 'start', label: this._string(ctx, 'rules.match.start') },
-            ],
+    const schema = this._intern(
+      `rule.schema.${ctx.language}.${mode ?? 'kept'}.${literal}.${terms !== undefined}`,
+      [
+        {
+          name: 'words_mode',
+          required: true,
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                ...(terms === undefined
+                  ? []
+                  : [{ value: 'literal', label: this._string(ctx, 'rules.words_mode.literal') }]),
+                { value: 'regex', label: this._string(ctx, 'rules.words_mode.regex') },
+              ],
+            },
           },
         },
-      },
-      ...(mode === undefined
-        ? []
-        : [
-            {
-              name: 'label_mode',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: [
-                    { value: 'icon', label: this._string(ctx, 'rules.label_mode.icon') },
-                    { value: 'text', label: this._string(ctx, 'rules.label_mode.text') },
-                  ],
+        { name: 'words', selector: { text: literal ? { multiple: true } : { multiline: true } } },
+        {
+          name: 'match',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                { value: 'anywhere', label: this._string(ctx, 'rules.match.anywhere') },
+                { value: 'whole_words', label: this._string(ctx, 'rules.match.whole_words') },
+                { value: 'start', label: this._string(ctx, 'rules.match.start') },
+              ],
+            },
+          },
+        },
+        ...(mode === undefined
+          ? []
+          : [
+              {
+                name: 'label_mode',
+                selector: {
+                  select: {
+                    mode: 'dropdown',
+                    options: [
+                      { value: 'icon', label: this._string(ctx, 'rules.label_mode.icon') },
+                      { value: 'text', label: this._string(ctx, 'rules.label_mode.text') },
+                    ],
+                  },
                 },
               },
-            },
-            { name: 'label', selector: mode === 'icon' ? { icon: {} } : { text: {} } },
-          ]),
-      { name: 'color', selector: { text: {} } },
-    ] as unknown as ReadonlyArray<HaFormSchema>);
+              { name: 'label', selector: mode === 'icon' ? { icon: {} } : { text: {} } },
+            ]),
+        { name: 'color', selector: { text: {} } },
+      ] as unknown as ReadonlyArray<HaFormSchema>,
+    );
     const data = this._intern(`rule.data.${id}`, {
-      words: stored.words,
+      words_mode: literal ? 'literal' : 'regex',
+      words: literal
+        ? [...(draft !== undefined && WordLists.toPattern(draft) === pattern ? draft : terms)]
+        : pattern,
       match: stored.match,
       ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
       color: stored.color,
@@ -16595,10 +16690,15 @@ export class CalendarCardProEditor extends LitElement {
       data: data as Record<string, unknown>,
       removals: this._ruleRemovals.get(id) ?? 0,
     };
+    const error =
+      !literal && pattern !== '' && !WordLists.compiles(pattern, stored.match)
+        ? this._intern(`rule.error.${id}`, { words: this._string(ctx, 'word_list.invalid') })
+        : undefined;
     return html`<div class="field rule-fields" data-rule-fields=${id} tabindex="-1" role="group">
       <ha-form
         class="button-form"
         .hass=${this.hass}
+        .error=${error}
         .data=${data}
         .schema=${schema}
         .computeLabel=${(field: { name: string }) => words[field.name] ?? field.name}
@@ -16641,6 +16741,25 @@ export class CalendarCardProEditor extends LitElement {
     const id = `${entryKey}:${ruleKey}`;
     // Drawn for a rule since removed: its rule may be back under Undo, but not this form.
     if (frame.removals !== (this._ruleRemovals.get(id) ?? 0)) return;
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return;
+    const rules = Rules.rulesOf(entry);
+    const keys = this._ruleKeysFor(entryKey, rules.length);
+    const index = keys.indexOf(ruleKey);
+    if (index < 0) return;
+    const wordsKey = `rule:${id}`;
+    if (incoming.words_mode !== frame.data.words_mode) {
+      const leaving = Rules.ruleFormData(rules[index]).words as string;
+      const modes = new Map(this._wordModes);
+      if (incoming.words_mode === 'regex') modes.set(wordsKey, 'pattern');
+      else if (
+        incoming.words_mode === 'literal' &&
+        Rules.editableWordTerms(leaving) !== undefined
+      ) {
+        modes.delete(wordsKey);
+      }
+      this._wordModes = modes;
+    }
     if (incoming.label_mode !== undefined && incoming.label_mode !== frame.data.label_mode) {
       this._ruleLabelModes = new Map(this._ruleLabelModes).set(
         id,
@@ -16653,14 +16772,24 @@ export class CalendarCardProEditor extends LitElement {
       if (!Value.deepEqual(frame.data[name], incoming[name])) changed[name] = incoming[name];
     }
     frame.data = incoming;
+    if ('words' in changed) {
+      const value = changed.words;
+      const drafts = new Map(this._wordDrafts);
+      if (Array.isArray(value)) {
+        const terms = value.map((term) => (typeof term === 'string' ? term : ''));
+        drafts.set(wordsKey, terms);
+        changed.words = WordLists.toPattern(terms);
+      } else {
+        drafts.delete(wordsKey);
+        const modes = new Map(this._wordModes);
+        modes.set(wordsKey, 'pattern');
+        this._wordModes = modes;
+      }
+      this._wordDrafts = drafts;
+      if (changed.words === Rules.ruleFormData(rules[index]).words) delete changed.words;
+    }
     const fields = Object.keys(changed);
     if (fields.length === 0) return;
-    const entry = this._entryOf(entryKey);
-    if (entry === undefined) return;
-    const rules = Rules.rulesOf(entry);
-    const keys = this._ruleKeysFor(entryKey, rules.length);
-    const index = keys.indexOf(ruleKey);
-    if (index < 0) return;
     const next = [...rules];
     next[index] = Rules.withChanges(rules[index], changed);
     const ctx = this._ctx;
