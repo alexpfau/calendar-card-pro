@@ -156,6 +156,26 @@ describe('Move & Copy’s review', () => {
     await click(editor, '[data-focus="move-next"]');
   }
 
+  it('lets a word badge use the comparison cell’s remaining space with or without an avatar', async () => {
+    const [anna, ben] = CARD.profiles;
+    const editor = await mountEditor({
+      ...CARD,
+      profiles: [
+        { ...anna, calendars: [{ entity: 'calendar.anna', label: 'Health' }] },
+        { ...ben, avatar: 'none' },
+      ],
+    });
+    await reviewAnnaToBen(editor);
+    const prefixes = [...editor.shadowRoot!.querySelectorAll('.move-prefix')];
+    expect(prefixes.map((prefix) => !!prefix.querySelector('.ccp-avatar'))).toEqual([true, false]);
+    for (const prefix of prefixes) {
+      const badge = prefix.querySelector('.cal-badge-text')!;
+      expect(badge.textContent?.trim()).toBe('Health');
+      expect(getComputedStyle(prefix).maxInlineSize).toBe('100%');
+      expect(getComputedStyle(badge).maxInlineSize).toBe('100%');
+    }
+  });
+
   it('says who sees it first, then compares each calendar now and after, in consequence order', async () => {
     const editor = await mountEditor(CARD);
     await reviewAnnaToBen(editor);

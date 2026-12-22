@@ -5806,18 +5806,26 @@ export class CalendarCardProEditor extends LitElement {
         ? (fieldHelper(valueField, ctx) ?? fieldHelper(colors.fields.get(anchor)!, ctx))
         : undefined,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
-      // Its own color left unset, a calendar draws in its profile's (DESIGN §1).
-      ...(() => {
-        const profile = Profiles.ownerOfEntry(
-          this._config as unknown as Record<string, unknown>,
-          this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
-        );
-        return {
-          inherited: this._profileColorOf(profile, entityId),
-          ...(profile !== undefined && { follows: this._profileName(profile) }),
-        };
-      })(),
+      ...this._entryColorContext(key, entityId),
     });
+  }
+
+  /** The color and name an entry without its own color takes from its profile. */
+  private _entryColorContext(
+    key: number,
+    entityId: string,
+    colorConfig?: Readonly<Record<string, unknown>>,
+  ): Pick<ColorArgs, 'inherited' | 'follows'> {
+    const profile = Profiles.ownerOfEntry(
+      this._config as unknown as Record<string, unknown>,
+      this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
+    );
+    return profile === undefined
+      ? {}
+      : {
+          inherited: this._profileColor(profile, entityId, colorConfig),
+          follows: this._profileName(profile),
+        };
   }
 
   /**
@@ -9516,17 +9524,20 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The dot's color: the entry's own accent, else the card's, or Home Assistant's color for the
-   * calendar where the one that applies follows it.
+   * The dot's color: the entry's own accent, else its inherited color or the card's, or Home
+   * Assistant's color for the calendar where the one that applies follows it.
    *
    * @param entry - The entry
+   * @param inherited - The entry's profile color where the dot previews the entry's color
    * @returns A CSS color, or `undefined` to draw the theme's
    */
-  private _rowColor(entry: string | Types.EntityConfig): string | undefined {
-    const own = this._calendarColor(Entities.asEntityConfig(entry).accent_color);
-    const card = this._config?.accent_color;
+  private _rowColor(entry: string | Types.EntityConfig, inherited?: string): string | undefined {
+    const stored = Entities.asEntityConfig(entry).accent_color;
     const given = (value: unknown): value is string =>
       typeof value === 'string' && value.trim() !== '';
+    if (!given(stored) && inherited !== undefined) return inherited;
+    const own = this._calendarColor(stored);
+    const card = this._config?.accent_color;
     // Following Home Assistant, the entry's own or the card's for it, is the registry's color for
     // the calendar, as its color control and the card draw it; without one, the card's.
     const follows = EntityColors.isEntityColorSentinel(own)
@@ -15324,9 +15335,15 @@ export class CalendarCardProEditor extends LitElement {
    * @param session - The run
    * @param part - Which part, 0 or 1
    * @param ctx - Schema context
+   * @param inheritance - The profile color and name in the draft both parts preview
    * @returns The control
    */
-  private _renderSplitColor(session: SplitSession, part: 0 | 1, ctx: SchemaCtx): TemplateResult {
+  private _renderSplitColor(
+    session: SplitSession,
+    part: 0 | 1,
+    ctx: SchemaCtx,
+    inheritance: Pick<ColorArgs, 'inherited' | 'follows'>,
+  ): TemplateResult {
     const colors = this._entryColors(ctx);
     const spec = colors.specs.get('calendar:accent_color')!;
     const color = session.parts[part].accent_color;
@@ -15351,6 +15368,7 @@ export class CalendarCardProEditor extends LitElement {
       focusKey: `split-color:${part}`,
       helper,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
+      ...inheritance,
       write: (write) => {
         const next =
           write === 'reset'
@@ -15585,6 +15603,8 @@ export class CalendarCardProEditor extends LitElement {
       };
     } else {
       const spec = this._entryColors(ctx).specs.get('calendar:accent_color')!;
+      // Automatic colors can move when the draft uses or frees a swatch.
+      const inheritance = this._entryColorContext(session.key, entityId, Preview.shownBy(session));
       const colorWords = (color: string | undefined): string => {
         const choice = Colors.choiceOf(color, spec);
         return choice.kind === 'source'
@@ -15596,7 +15616,7 @@ export class CalendarCardProEditor extends LitElement {
         return {
           title: `${name}${Summary.SUMMARY_SEPARATOR}${this._splitPartTitle(session, part, ctx)}`,
           sub,
-          color: this._rowColor(given),
+          color: this._rowColor(given, inheritance.inherited),
           badge: CalendarView.rowLabel(
             Entities.resolvedLabel(given, this.hass),
             false,
@@ -15609,7 +15629,7 @@ export class CalendarCardProEditor extends LitElement {
         body = ([0, 1] as const).map((part) =>
           SplitView.partCard(
             head(part, t('split.part_of', { part: part + 1, total: '2' })),
-            html`${this._renderSplitColor(session, part, ctx)}
+            html`${this._renderSplitColor(session, part, ctx, inheritance)}
             ${this._renderSplitLabel(session, part, ctx)}`,
           ),
         );
@@ -15869,7 +15889,10 @@ export class CalendarCardProEditor extends LitElement {
         title: `${name}${Summary.SUMMARY_SEPARATOR}${parts[0]}`,
         summary: parts.slice(1).join(Summary.SUMMARY_SEPARATOR),
         tag: t('split.new'),
-        color: this._rowColor(entry),
+        color: this._rowColor(
+          entry,
+          this._entryColorContext(entryKey, Synthetic.entityIdOf(entry)).inherited,
+        ),
         badge:
           Entities.labelTypeOf(entry) === 'text' && typeof label === 'string' && label !== ''
             ? label

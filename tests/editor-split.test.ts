@@ -15,6 +15,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import '../src/calendar-card-pro';
 import {
   entryAction,
   fakeHass,
@@ -32,6 +33,7 @@ import type * as Types from '../src/config/types';
 import { freeSwatch } from '../src/rendering/editor/colors';
 import { toNested } from '../src/rendering/editor/profiles';
 import { refusals, splitEntry, splitInList } from '../src/rendering/editor/split';
+import { getEntityAccentColorWithOpacity } from '../src/utils/events';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 
@@ -531,6 +533,113 @@ describe('Split This Calendar on an entry’s page', () => {
       expect(written(editor)[1]).toMatchObject(original);
     },
   );
+
+  it.each([
+    {
+      name: 'Anna',
+      from: [
+        { id: 'ben', calendars: ['calendar.ben'] },
+        { id: 'anna', calendars: ['calendar.anna'] },
+      ],
+      switchSource: false,
+    },
+    {
+      name: 'Ben',
+      from: [{ id: 'ben', calendars: [{ entity: 'calendar.ben', color: 'var(--blue-color)' }] }],
+      switchSource: true,
+    },
+  ])(
+    'uses the color the split draft gives Automatic for $name',
+    async ({ name, from, switchSource }) => {
+      const { editor } = await onBensPage(undefined, { card: { profiles: from } });
+      const entity = `calendar.${name.toLowerCase()}`;
+      if (!switchSource) await goEntry(editor, keysOf(editor, 'entry')[1]);
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+      const first = root(editor).querySelector<HTMLElement>('.split-part')!;
+      if (switchSource) {
+        first.querySelector<HTMLButtonElement>('.color-toggle')!.click();
+        await editor.updateComplete;
+        first.querySelector<HTMLInputElement>('[data-color-row="follow-card"] input')!.click();
+        await editor.updateComplete;
+      }
+
+      const asDrawn = () => {
+        const card = document.createElement('calendar-card-pro-dev');
+        card.setConfig(lastConfig(editor)! as unknown as Types.Config);
+        return getEntityAccentColorWithOpacity(entity, card.config);
+      };
+      const expected = asDrawn();
+      expect(expected).toBe(
+        switchSource ? Config.DEFAULT_CONFIG.accent_color : 'var(--deep-purple-color)',
+      );
+      expect(
+        first
+          .querySelector<HTMLElement>('.color-toggle .color-dot')
+          ?.style.getPropertyValue('--dot')
+          .trim(),
+      ).toBe(expected);
+      const headDot = () =>
+        root(editor)
+          .querySelector<HTMLElement>('.split-part-head .cal-dot')
+          ?.style.getPropertyValue('--cal-dot');
+      expect(headDot()).toBe(expected);
+      await press(editor, 'split-next');
+      expect(headDot()).toBe(expected);
+      await settle(editor);
+      await press(editor, 'split-apply');
+      expect(asDrawn()).toBe(expected);
+      const saved = written(editor) as Array<string | Types.EntityConfig>;
+      expect(
+        saved.find((entry) => typeof entry !== 'string' && entry.entity === entity),
+      ).not.toHaveProperty('accent_color');
+    },
+  );
+
+  it.each([
+    { profileColor: '#5b6abf', inherited: '#5b6abf' },
+    { profileColor: undefined, inherited: '#17354d' },
+  ])(
+    'preview and review follow Ben’s profile with color $profileColor',
+    async ({ profileColor, inherited }) => {
+      const { editor } = await onBensPage(undefined, {
+        card: {
+          accent_color: '#17354d',
+          profiles: [{ id: 'ben', name: 'Ben', color: profileColor, calendars: ['calendar.ben'] }],
+        },
+      });
+      const headDots = () =>
+        [...root(editor).querySelectorAll<HTMLElement>('.split-part-head .cal-dot')].map((dot) =>
+          dot.style.getPropertyValue('--cal-dot'),
+        );
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+
+      const first = root(editor).querySelector<HTMLElement>('.split-part .color-toggle')!;
+      expect(text(first.querySelector('.color-value'))).toBe('Same as Ben');
+      expect(
+        first.querySelector<HTMLElement>('.color-dot')?.style.getPropertyValue('--dot').trim(),
+      ).toBe(inherited);
+      const [, free] = written(editor) as Types.EntityConfig[];
+      expect(free.accent_color).toMatch(/^var\(--.+-color\)$/);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+
+      first.click();
+      await editor.updateComplete;
+      const row = root(editor).querySelector('[data-color-row="follow-card"]')!;
+      expect(text(row.querySelector('.color-row-label'))).toBe('Same as Ben');
+      expect(row.querySelector('input')).toHaveProperty('checked', true);
+      await press(editor, 'split-next');
+      await settle(editor);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+      await press(editor, 'split-apply');
+      expect(written(editor)).toEqual([
+        { entity: 'calendar.ben', event_type: 'all_day' },
+        { entity: 'calendar.ben', event_type: 'timed', accent_color: free.accent_color },
+      ]);
+    },
+  );
+
   it('opens from the row under Which Events and as the first item of its row’s ⋮', async () => {
     const { editor } = await onBensPage();
 
