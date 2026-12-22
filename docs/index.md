@@ -90,9 +90,9 @@ one, from two columns to a wall tablet.
 <figcaption><b>Grid</b> · a family's week and to-dos, hour by hour</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="A coffee shop's tablet under Only on one staff member, showing just their share of the day and the to-dos handed to them">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png" alt="A coffee shop's tablet under Only on one staff member, showing just their share of the day and the to-dos handed to them">
-<figcaption><b>Profiles</b> · who does what, and Only shows one person's share</figcaption>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="1100">
+<figcaption><b>Profiles</b> · who does what, and <b>Only</b> in the calendar filter shows one person's part</figcaption>
 </figure>
 <figure>
 <img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, a count of 2 overdue to-dos on today, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
@@ -175,7 +175,7 @@ This motivated me to create a **dedicated calendar card**.
 - ☑️ **To-do Lists Beside Your Events** – Put Home Assistant's [to-do lists](/features/todos) on the card, each dated to-do [on its day](/features/todos#on-calendar-days) and in [a sidebar](/features/todos#the-sidebar), to add, check off, edit and move as each list allows, with [a list under a person's profile](/features/todos#putting-a-list-with-a-calendar) taking their face and color.
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts, show or hide each calendar and list, and refresh](/features/header-toolbar), each device remembering its layout and which calendars it shows.
 - ✏️ **Add & Edit Events** – Open, add, edit and delete events from the card in [its own popover](/features/actions#the-event-popover), as far as each calendar allows.
-- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](/features/people), with one chip, lane, color and face, [hand to-dos to one or several people](/features/todos#assignees-priority), and show one person's share with [Only](/features/header-toolbar#showing-one-profile-with-only).
+- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](/features/people), for one color, one face and one button that shows or hides them all, [assign to-dos to one or several people](/features/todos#assignees-priority), and press [Only](/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter to see that person's part alone.
 - ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](/features/filtering#labeling-coloring-shared-events) with its profiles' faces on it.
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](/features/editor#search) that finds any setting by name or YAML key.
 - 🌦️ **Weather** – [Forecasts](/features/weather) in the date column or beside each event.

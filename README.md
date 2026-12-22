@@ -87,6 +87,11 @@ Two columns, a full-width section or a wall tablet.
 <a href="https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view"><b>To-dos</b></a> · the lists, with a rail beside them
 </p>
 
+<p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_profiles_wide.png" alt="The coffee shop's tablet after a press on Only beside Elif in the calendar filter: Wednesday to Sunday with just her shifts and the party set-up she shares with Kofi, both their initials on it, every name button but hers gray, and that one to-do in the sidebar" width="100%"></picture><br>
+<a href="https://calendar-card-pro.alexpfau.com/features/people"><b>Profiles</b></a> · who does what, and <b>Only</b> in the calendar filter shows one person's part
+</p>
+
 <a href="https://calendar-card-pro.alexpfau.com/#see-it-move"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" alt="Watch the tour: the same card on a phone and on a wall tablet, with to-dos on the day line, in the To-dos view and in the sidebar beside the week, paging, switching layouts, opening an event and a day's +N more" width="100%"></a>
 
 **▶️ [Watch the 30-second tour](https://calendar-card-pro.alexpfau.com/#see-it-move)** on the documentation site.
@@ -130,7 +135,7 @@ This motivated me to build a **dedicated calendar card**, fast by design. It has
 - ☑️ **To-do Lists Beside Your Events** – Home Assistant's [to-do lists](https://calendar-card-pro.alexpfau.com/features/todos), the dated ones on their days, and in [a sidebar](https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar), to add, check off, edit and move as each list allows.
 - 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts and show or hide calendars and lists](https://calendar-card-pro.alexpfau.com/features/header-toolbar).
 - ✏️ **Add & Edit Events** – Right on the card, in [its own event popover](https://calendar-card-pro.alexpfau.com/features/actions#the-event-popover), as far as each calendar allows.
-- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](https://calendar-card-pro.alexpfau.com/features/people), with one chip, lane, color and face, [hand to-dos to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), and show one person's share with [Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only).
+- 🪪 **Profiles & Who Does What** – Put each person's or place's [calendars and lists under a profile](https://calendar-card-pro.alexpfau.com/features/people), for one color, one face and one button that shows or hides them all, [assign to-dos to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), and press [Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter to see that person's part alone.
 - ✅ **Many Calendars, One Card** – Each with its own filters, and an event on several calendars [merged into one](https://calendar-card-pro.alexpfau.com/features/filtering#labeling-coloring-shared-events) with its profiles' faces on it.
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](https://calendar-card-pro.alexpfau.com/features/editor#search) for any setting.
 - 🌦️ **Weather** – [Forecasts](https://calendar-card-pro.alexpfau.com/features/weather) beside the date or each event.
@@ -269,12 +274,12 @@ profiles for more people, and each one's avatar leads its events.
 
 ### Latest Release: v7.2
 
-- 🪪 **Profiles**: put each person's or place's calendars and lists [under a profile](https://calendar-card-pro.alexpfau.com/features/people) for one chip, one lane, one color and [a face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
-- ☑️ **Who Does What**: [hand a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority, and [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) shows one person's share in a single press
-- 🏷️ **Labels & Colors by Words**: [`rules`](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words) give swim practice a swimmer and collection day a bin, by the words in an event's title
-- 🕰️ **Your Home's Time Zone**: the card follows [the time zone your Home Assistant profile sets](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses)
-- 📆 **A Month With the Day Behind It**: a tap on a day can [open that day full size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size), a Monday-to-Friday card [pages by the week](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), and a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars)
-- ⚠️ **Before You Save a Card**: cards keep working without an edit, but saving one in the visual editor writes a format v7.1 can't read, so [copy its YAML first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
+- 🪪 **Profiles**: put Anna's calendars and her to-do list [under her name](https://calendar-card-pro.alexpfau.com/features/people), and they share one color, one button in the calendar filter and [her face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
+- ☑️ **Who Does What**: [assign a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority. Press [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter's menu to see that person's events and to-dos alone
+- 🏷️ **Labels & Colors by Words**: give swim practice a swimmer and collection day a bin, [by the words in an event's title](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words)
+- 🔍 **Tap a Day in Month to See It Large**: the day can [open hour by hour](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size), with a lane for each person
+- 📆 **Week by Week, & Everyone's Calendar**: a Monday-to-Friday card [moves on to the next Monday](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars), and the card can show [your home's time](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) while you travel
+- ⚠️ **Before You Edit a Card**: your cards keep working, but the first change you save in the visual editor stores the card in a format v7.1 can't read, so [copy your dashboard first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
 
 ### v7.1
 
