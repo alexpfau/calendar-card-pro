@@ -114,6 +114,8 @@ interface Readings {
   readonly header: number;
   /** The same block with no header, as the List Switcher shows one alone; 0 without a switcher. */
   readonly bare: number;
+  /** The same block under a tile's title, as a profile shown alone draws each of its lists. */
+  readonly tile: number;
   /** A one-line row, a two-line row and a status row. */
   readonly row: number;
   readonly row2: number;
@@ -194,6 +196,16 @@ const statusCount = (blocks: readonly SidebarBlock[]) =>
   blocks.reduce((sum, block) => sum + Number(!!block.status) + (block.failures?.length ?? 0), 0);
 
 /**
+ * Whether a tile's title says its status, which then takes no row of its own (backlog item 912): All
+ * done, or Unavailable. A list still loading, or that failed, says so under its title.
+ *
+ * @param block - The tile's block
+ * @returns Whether it does
+ */
+const titleSays = (block: { readonly status?: BlockStatus }): boolean =>
+  block.status === 'allDone' || block.status === 'unavailable';
+
+/**
  * Whether a Lists-mode block draws a list's rows: its own block, or its profile's.
  *
  * @param block - The block
@@ -267,6 +279,11 @@ export function createSidebar(
   let follows = false;
   /** The block drawn alone, every to-do in it, or none under All. */
   let alone: SwitcherItem | undefined;
+  /**
+   * Whether the block shown alone is a profile's: each of its lists then draws a tile of its own,
+   * under a title of its own, rather than one queue (backlog item 912).
+   */
+  const tiled = () => !!alone?.key.startsWith('profile:');
   /** What the row last brought into view, and the scroller last started at the top for. */
   let settledRow: { row: Element; key?: string; width: number; count: number } | undefined;
   /**
@@ -373,9 +390,22 @@ export function createSidebar(
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
   /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
   const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  /**
+   * Marks the tile scrolled under the scroller's top, whose title stays there: only that title takes
+   * a ground, so none is drawn where nothing passes under it.
+   *
+   * @param scroll - The scroller
+   */
+  const syncTiles = (scroll: HTMLElement) => {
+    for (const tile of scroll.querySelectorAll<HTMLElement>(':scope > [data-tile]')) {
+      const top = tile.offsetTop - scroll.scrollTop;
+      tile.toggleAttribute('data-pinned', top < 0 && top + tile.offsetHeight > 0);
+    }
+  };
   const syncScrollCue = () => {
     const scroll = scroller();
     if (!scroll) return;
+    syncTiles(scroll);
     if (stands && stands.place === place) stands.top = scroll.scrollTop;
     // scrollTop can be fractional even though both heights are rounded to whole pixels.
     scroll.parentElement?.toggleAttribute(
@@ -937,9 +967,10 @@ export function createSidebar(
     const rowPx = one ? readings.row : readings.row2;
     const rows = counts.reduce((sum, count) => sum + count, 0);
     const used =
-      blocks.length * (alone ? readings.bare : readings.header) +
+      blocks.length *
+        (tiled() ? readings.tile || readings.bare : alone ? readings.bare : readings.header) +
       rows * rowPx +
-      statusCount(blocks) * readings.status +
+      (statusCount(blocks) - (tiled() ? blocks.filter(titleSays).length : 0)) * readings.status +
       counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more +
       // The line that ends a block shown alone.
       (alone && host.setup().reachable ? readings.more : 0);
@@ -956,10 +987,12 @@ export function createSidebar(
     if (mode === 'today') return todayBlocks(lists, model.now);
     const groups = groupsOf(session);
     // A reorder made here and still on its way draws as it will be (`row-drag.ts`); a profile's
-    // lists group into one block (backlog item 821).
+    // lists group into one block (backlog item 821), but for the profile shown alone, each of whose
+    // lists has one of its own (backlog item 912).
+    const apart = new Set(tiled() ? alone!.lists.map((list) => list.id) : []);
     return listBlocks(
       lists,
-      (listId) => groupOf(groups, listId),
+      (listId) => (apart.has(listId) ? undefined : groupOf(groups, listId)),
       (list, rows) => rowDrag.drawnOrder(list, rows),
     ).map((block) => {
       const members = block.lists ?? (block.list ? [block.list] : []);
@@ -998,7 +1031,8 @@ export function createSidebar(
     }
     // The profiles whose lists group, which a change in what the viewer may see moves (821).
     const grouped = [...groupsOf(session).grouped.keys()].join('\n');
-    const shown = `${lists.map((list) => list.id).join('\n')}\u0000${grouped}`;
+    // And whether they are drawn apart: the same lists may be all there is under All.
+    const shown = `${lists.map((list) => list.id).join('\n')}\u0000${grouped}\u0000${tiled()}`;
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
     const previous = plan;
     const countChanged =
@@ -1535,6 +1569,38 @@ export function createSidebar(
     </button>`;
   };
 
+  /**
+   * A tile's title (backlog item 912): the list's own label where it has one, its name, what the
+   * list withholds or that nothing is left to do, and its open to-dos. Drawn as the To-dos view's
+   * gray headings are, with no avatar, color or way in, so it never reads as a block's header under
+   * All; what is overdue it only says, since those rows come first.
+   *
+   * @param list - The list
+   * @param status - The tile's status
+   * @returns The title
+   */
+  const tileTitle = (list: ListModel, status: BlockStatus | undefined): TemplateResult => {
+    const s = strings();
+    const language = host.language();
+    const count = list.available ? list.openCount : 0;
+    const says = listTag(list) || (status === 'allDone' && !count ? s.allDone : '');
+    const said = [
+      ...(count ? [countText(s.todoCount, language, count)] : []),
+      ...(count && list.overdueCount
+        ? [countText(s.overdueCount, language, list.overdueCount)]
+        : []),
+    ];
+    return html`<h4 class="todo-sb-tile" style=${`--calendar-card-todo-ring:${list.color}`}>
+      ${session.label(list)}<span class="todo-sb-tile-name" dir="auto">${list.name}</span>${
+        says ? html`<span class="todo-tag">· ${says}</span>` : nothing
+      }${
+        count
+          ? html`<span class="todo-count" aria-hidden="true">${count}</span>${spoken(said)}`
+          : nothing
+      }
+    </h4>`;
+  };
+
   /** A list's tag after its name: Unavailable, Read only, or Add only (R1-10). */
   const listTag = (list: ListModel) => {
     const s = strings();
@@ -1776,6 +1842,10 @@ export function createSidebar(
     </h3>`;
   };
 
+  /** What focus falls back on in a block: its route, else its title. */
+  const headingOf = (block: Element | null) =>
+    block?.querySelector<HTMLElement>('h3 button') ?? block?.querySelector<HTMLElement>('h3, h4');
+
   /**
    * What a block's header holds at its end, in the tab row while the List Switcher shows the block
    * alone: what the list withholds, and its +, which asks which of a profile's lists.
@@ -1785,7 +1855,7 @@ export function createSidebar(
    */
   const aloneEnd = (item: SwitcherItem): TemplateResult => {
     const adds = item.lists.filter((list) => list.can.add);
-    const tag = item.lists.length === 1 ? listTag(item.lists[0]) : '';
+    const tag = item.lists.length === 1 && !tiled() ? listTag(item.lists[0]) : '';
     return html`<div
       class="todo-sb-head todo-sb-top-end"
       style=${item.color ? `--calendar-card-todo-ring:${item.color}` : nothing}
@@ -2135,8 +2205,13 @@ export function createSidebar(
       ${
         session.todos().sidebar_list_switcher
           ? html`<div class="todo-sb-measure" data-measure="bare">
-              <section class="todo-sb-block"></section>
-            </div>`
+                <section class="todo-sb-block"></section>
+              </div>
+              <div class="todo-sb-measure" data-measure="tile">
+                <section class="todo-sb-block">
+                  <h4 class="todo-sb-tile"><span class="todo-sb-tile-name">M</span></h4>
+                </section>
+              </div>`
           : nothing
       }
       <div class="todo-sb-block">
@@ -2250,6 +2325,7 @@ export function createSidebar(
       height,
       header,
       bare: size('[data-measure="bare"]', 'block') ?? 0,
+      tile: size('[data-measure="tile"]', 'block') ?? 0,
       row,
       row2,
       status,
@@ -2520,37 +2596,44 @@ export function createSidebar(
             : tabs
         }
         <div class="todo-sb-scroll-frame">
-          <div class="todo-sb-scroll" @scroll=${syncScrollCue}>
-            ${probes(model, mode)}
+          <div class="todo-sb-scroll" ?data-tiles=${tiled()} @scroll=${syncScrollCue}>
+            ${probes(model, mode)}${shown && tiled() ? aloneHeader(shown) : nothing}
             ${
               lists.length
-                ? repeat(
+                ? html`${repeat(
                     blocks,
                     (block) => block.key,
                     (block) => {
                       const rows = block.slots;
-                      return html`<section class="todo-sb-block" data-block-key=${block.key}>
+                      const tile = shown && tiled() ? block.list : undefined;
+                      return html`<section
+                        class="todo-sb-block"
+                        data-block-key=${block.key}
+                        data-tile=${tile ? (rows.length || !titleSays(block) ? '' : 'bare') : nothing}
+                      >
                         ${
-                          shown
-                            ? aloneHeader(shown)
-                            : mode === 'lists'
-                              ? block.profile
-                                ? profileHeader(
-                                    block.profile,
-                                    block.lists ?? [],
+                          tile
+                            ? tileTitle(tile, block.status)
+                            : shown
+                              ? aloneHeader(shown)
+                              : mode === 'lists'
+                                ? block.profile
+                                  ? profileHeader(
+                                      block.profile,
+                                      block.lists ?? [],
+                                      rows.length,
+                                      block.total,
+                                      block.partial,
+                                      reachable,
+                                    )
+                                  : listHeader(block.list!, rows.length, block.total, reachable)
+                                : sectionHeader(
+                                    block.key,
+                                    block.count,
                                     rows.length,
-                                    block.total,
-                                    block.partial,
+                                    !!block.tomorrow,
                                     reachable,
                                   )
-                                : listHeader(block.list!, rows.length, block.total, reachable)
-                              : sectionHeader(
-                                  block.key,
-                                  block.count,
-                                  rows.length,
-                                  !!block.tomorrow,
-                                  reachable,
-                                )
                         }
                         ${
                           block.failures?.map((list) => {
@@ -2560,7 +2643,7 @@ export function createSidebar(
                               : statusRow(why, list, false, true);
                           }) ?? nothing
                         }
-                        ${block.status ? statusRow(block.status, block.list) : nothing}
+                        ${block.status && !(tile && titleSays(block)) ? statusRow(block.status, block.list) : nothing}
                         ${
                           rows.length
                             ? renderRows(
@@ -2602,10 +2685,15 @@ export function createSidebar(
                               )
                             : nothing
                         }
-                        ${shown && reachable ? openLine(shown) : nothing}
+                        ${shown && reachable && !tile ? openLine(shown) : nothing}
                       </section>`;
                     },
-                  )
+                  )}${
+                    // One way in for all of them, under the last: it opens the profile's own page.
+                    shown && tiled() && reachable
+                      ? html`<div class="todo-sb-end">${openLine(shown)}</div>`
+                      : nothing
+                  }`
                 : session.allVeiled(lists.length)
                   ? html`<div class="todo-sb-hidden"><p>${s.allDone}</p></div>`
                   : html`<div class="todo-sb-hidden">
@@ -2717,11 +2805,10 @@ export function createSidebar(
           const active = deepActive();
           if (!active || active === document.body || active === session.focusTarget()) {
             const target =
-              block?.querySelector<HTMLElement>('h3 button') ??
-              block?.querySelector<HTMLElement>('h3') ??
+              headingOf(block) ??
               surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
               session.focusTarget();
-            if (target.tagName === 'H3') target.tabIndex = -1;
+            if (/^H[34]$/.test(target.tagName)) target.tabIndex = -1;
             target.focus({ preventScroll: true });
           }
           moreFocus = undefined;
@@ -2762,12 +2849,11 @@ export function createSidebar(
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
-            block?.querySelector<HTMLElement>('h3 button') ??
-            block?.querySelector<HTMLElement>('h3') ??
+            headingOf(block) ??
             surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
             host.root()?.querySelector<HTMLElement>('.todos-button') ??
             session.focusTarget();
-          if (target.tagName === 'H3') target.tabIndex = -1;
+          if (/^H[34]$/.test(target.tagName)) target.tabIndex = -1;
           target.focus({ preventScroll: true });
         }
         focusMemo = undefined;

@@ -533,6 +533,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due-long',
         '.todo-sidebar ⊃ span.todo-sb-open-words',
+        // The probe a tile's title is measured by; the preview always draws All, so no tile is there.
+        '.todo-sidebar ⊃ span.todo-sb-tile-name',
         '.todo-sidebar ⊃ span.todo-title',
         '.todo-sidebar ⊃ svg.todo-icon',
         '.todo-sidebar ⊃ svg.todo-icon.todo-chevron',

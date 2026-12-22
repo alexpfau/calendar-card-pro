@@ -272,6 +272,9 @@ describe('the rewrite', () => {
       'data-sheet-drag',
       'data-stacked',
       'data-stale',
+      // A list of a profile shown alone in the sidebar, and its scroller (backlog item 912).
+      'data-tile',
+      'data-tiles',
       'data-title-cut',
       'data-title-fit',
       'data-title-motion',

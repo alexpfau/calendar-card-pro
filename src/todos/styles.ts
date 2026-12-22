@@ -3576,6 +3576,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-sb-foot: 6px;
       --todo-sb-radius: 10px;
       --todo-sb-head: 32px;
+      --todo-sb-tile: 26px;
       --todo-sb-name-size: 15px;
       --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
@@ -3604,6 +3605,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-sb-pad-inline: 0px;
       --todo-sb-pad-top: 0px;
       --todo-sb-foot: 2px;
+      --todo-sb-tile: 24px;
       --todo-sb-name-size: 13.5px;
       --todo-sb-title-size: max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
@@ -4285,6 +4287,104 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-sb-plain {
       cursor: default;
+    }
+
+    /* A tile's title, where a profile shown alone draws each of its lists as one (backlog item
+       912): the To-dos view's gray heading at the sidebar's size, so it never reads as a block's
+       title under All. It stays at the top while its tile scrolls, on a ground only then
+       (data-pinned, sidebar.ts › syncTiles): the panel's and the tile's tints over the card's own
+       background, over the dashboard's page color where the card's lets it through, over the
+       system's where a theme makes that see-through too, so nothing under it ever shows. */
+    .todo-sb-tile {
+      position: sticky;
+      z-index: 3;
+      inset-block-start: 0;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-block-size: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top));
+      margin: calc(-1 * var(--todo-sb-pad-top)) 0 0;
+      padding-block-start: var(--todo-sb-pad-top);
+      padding-inline: var(--todo-edge);
+      color: var(--secondary-text-color);
+      font-size: var(--todo-sb-tab-size);
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .todo-sb-tile > .todo-label {
+      flex: none;
+      margin-inline-end: 5px;
+    }
+
+    .todo-sb-tile-name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-sb-tile > .todo-tag {
+      flex: none;
+      margin-inline-start: 0.35em;
+    }
+
+    .todo-sb-tile > .todo-count {
+      flex: none;
+      margin-inline-start: 0.5em;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .todo-sb-tile:focus {
+      outline: none;
+    }
+
+    .todo-sb-tile:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: -2px;
+      border-radius: 6px;
+    }
+
+    [data-pinned] > .todo-sb-tile,
+    [data-pinned] > .todo-sb-tile::after {
+      background:
+        linear-gradient(var(--todo-tile-fill, var(--todo-tint)) 0 0),
+        linear-gradient(var(--todo-tint) 0 0),
+        linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
+        linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
+    }
+
+    /* A row passes under the title softly. */
+    [data-pinned] > .todo-sb-tile::after {
+      content: '';
+      position: absolute;
+      inset-block: 100% auto;
+      inset-inline: 0;
+      block-size: 6px;
+      -webkit-mask-image: linear-gradient(#000, transparent);
+      mask-image: linear-gradient(#000, transparent);
+      pointer-events: none;
+    }
+
+    .todo-sb-block[data-drop-over] {
+      --todo-tile-fill: var(--todo-selected);
+    }
+
+    /* A tile that is only a title keeps no more than a hair under it. */
+    .todo-sb-scroll > [data-tile='bare'] {
+      padding-block-end: 2px;
+    }
+
+    /* What takes focus, or a search shows, comes to stand clear of the title. */
+    .todo-sb-scroll[data-tiles] {
+      scroll-padding-block-start: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top) + 6px);
+    }
+
+    /* The way into the profile's page, under its tiles, in line with their rows. */
+    .todo-sb-end {
+      display: flow-root;
+      margin-inline: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
     }
 
     /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
@@ -7182,6 +7282,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         border: 1px solid ButtonText;
         background: ButtonFace;
         color: ButtonText;
+      }
+
+      [data-pinned] > .todo-sb-tile,
+      [data-pinned] > .todo-sb-tile::after {
+        background: Canvas;
       }
 
       .todo-sb-choice-overdue,

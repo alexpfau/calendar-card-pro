@@ -191,6 +191,15 @@ const pressed = (card: Card) =>
   $$(card, '.todo-sb-choice[aria-pressed="true"]').map((each) => each.dataset.choice);
 const blocks = (card: Card) =>
   $$(card, '.todo-sb-block[data-block-key]').map((each) => each.dataset.blockKey);
+/** Each tile of a profile shown alone: its key, its title as seen and its to-dos. */
+const tiles = (card: Card) =>
+  $$(card, '.todo-sb-scroll > [data-tile]').map((tile) => [
+    tile.dataset.blockKey,
+    [...tile.querySelectorAll('.todo-sb-tile-name, .todo-sb-tile > .todo-count')]
+      .map((each) => text(each))
+      .join(''),
+    [...tile.querySelectorAll('.todo-title')].map((each) => text(each)),
+  ]);
 const rows = (card: Card) =>
   $$(card, '.todo-sb-scroll > .todo-sb-block .todo-row[data-key]').length;
 /** Where the sidebar stands: `today`, `all` or a block's key. */
@@ -330,7 +339,7 @@ describe('the List Switcher', () => {
 
   it('ends a list shown alone with a way into its own page, and All with none', async () => {
     const card = await mount();
-    const link = () => $(card, '.todo-sb-scroll > .todo-sb-block > button.todo-sb-open');
+    const link = () => $(card, '.todo-sb-scroll button.todo-sb-open');
     expect(link()).toBeNull();
     for (const [key, name] of [
       [LIST.groceries, 'Groceries'],
@@ -339,8 +348,10 @@ describe('the List Switcher', () => {
       await choose(card, key);
       expect(text(link())).toBe('Open in To-dos');
       expect(link()!.getAttribute('aria-label')).toBe(`${name}: Open in To-dos`);
-      // The last of what scrolls, after every to-do.
+      // One, and the last of what scrolls, after every to-do and every tile.
+      expect($$(card, '.todo-sb-scroll button.todo-sb-open')).toHaveLength(1);
       expect(link()!.nextElementSibling).toBeNull();
+      expect(link()!.parentElement!.nextElementSibling).toBeNull();
     }
     link()!.click();
     await settle([card]);
@@ -368,13 +379,116 @@ describe('the List Switcher', () => {
     expect(blocks(card)).toHaveLength(3);
   });
 
-  it('is one choice for a profile of several lists, whose rows still name theirs', async () => {
+  it('is one choice for a profile of several lists, which draws each as a tile', async () => {
     const card = await mount();
-    await choose(card, LIST.anna);
-    expect(blocks(card)).toEqual([LIST.anna]);
+    // Under All they stay one block, each to-do naming its list.
     expect(
-      $$(card, '.todo-sb-scroll > .todo-sb-block .todo-source-name').map((each) => text(each)),
+      $$(card, `[data-block-key="${LIST.anna}"] .todo-source-name`).map((each) => text(each)),
     ).toEqual(['Errands', 'School', 'Errands']);
+    expect($(card, '[data-tile], [data-tiles], .todo-sb-end')).toBeNull();
+
+    await choose(card, LIST.anna);
+    expect(pressed(card)).toEqual([LIST.anna]);
+    expect(tiles(card)).toEqual([
+      [`list:${ERRANDS}`, 'Errands2', ['Pick up the parcel', 'Post the letters']],
+      [`list:${SCHOOL}`, 'School1', ['Sign the form']],
+    ]);
+    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-source')).toBeNull();
+    // Named and counted for assistive technology: whose they are, then each list.
+    expect(text($(card, '.todo-sb-scroll > h3'))).toBe('Anna, 3 to-dos, 1 overdue');
+    expect(
+      $$(card, '[data-tile] > .todo-sb-tile').map((each) =>
+        text(each.querySelector('.todo-visually-hidden')),
+      ),
+    ).toEqual([', 2 to-dos, 1 overdue', ', 1 to-do']);
+    // One + for both, which asks, and none of their own.
+    expect($$(card, '.todo-sb-top .todo-add-to')).toHaveLength(1);
+    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-add-to')).toBeNull();
+
+    await choose(card, 'all');
+    expect(blocks(card)).toEqual([LIST.groceries, LIST.anna, LIST.garden]);
+    expect($(card, '[data-tile], [data-tiles], .todo-sb-end')).toBeNull();
+  });
+
+  it('leaves a profile with one list, and a list without one, without a title', async () => {
+    const card = await mount();
+    await choose(card, LIST.garden);
+    expect($(card, '[data-tile], [data-tiles], .todo-sb-end, .todo-sb-scroll > h3')).toBeNull();
+    expect(text($(card, '.todo-sb-scroll > .todo-sb-block > h3'))).toBe('Garden, 1 to-do');
+  });
+
+  it('says beside a tile’s name what its list withholds, or that nothing is left', async () => {
+    const card = await mount(
+      {
+        profiles: [
+          ...PROFILES.slice(0, 1),
+          { id: 'anna', name: 'Anna', todo_lists: [ERRANDS, SCHOOL, GARDEN] },
+          PROFILES[1],
+        ],
+      },
+      undefined,
+      { [SCHOOL]: { supported_features: 0 } },
+    );
+    push(ERRANDS, []);
+    card.hass = {
+      ...card.hass!,
+      states: {
+        ...card.hass!.states,
+        [GARDEN]: { ...card.hass!.states[GARDEN], state: 'unavailable' },
+      },
+    } as Types.Hass;
+    await settle([card]);
+    await choose(card, LIST.anna);
+    expect(
+      $$(card, '[data-tile] > .todo-sb-tile').map((each) => text(each.querySelector('.todo-tag'))),
+    ).toEqual(['· All done', '· Read only', '· Unavailable']);
+    // Said once: no row under the title repeats it, and an unavailable list counts nothing.
+    expect($(card, '[data-tile] .todo-sb-status')).toBeNull();
+    expect($$(card, '[data-tile]:last-of-type .todo-count')).toEqual([]);
+    expect($$(card, '[data-tile] .todo-row')).toHaveLength(2);
+  });
+
+  it('keeps a list still loading, and one that failed, under its title', async () => {
+    const card = await mount({}, undefined, {}, [SCHOOL]);
+    await choose(card, LIST.anna);
+    expect(tiles(card).map(([key]) => key)).toEqual([`list:${ERRANDS}`, `list:${SCHOOL}`]);
+    expect($(card, `[data-block-key="list:${SCHOOL}"] .todo-spinner`)).not.toBeNull();
+    push(SCHOOL, ITEMS[SCHOOL]);
+    await settle([card]);
+    expect(tiles(card)[1]).toEqual([`list:${SCHOOL}`, 'School1', ['Sign the form']]);
+  });
+
+  it('takes away and brings back the tile of a list hidden when empty', async () => {
+    const card = await mount({
+      profiles: PROFILES.map((profile) =>
+        profile.id === 'anna'
+          ? {
+              ...profile,
+              todo_lists: [ERRANDS, SCHOOL].map((entity) => ({ entity, hide_when_empty: true })),
+            }
+          : profile,
+      ),
+    });
+    await choose(card, LIST.anna);
+    push(ERRANDS, []);
+    await settle([card]);
+    // The one left keeps its title, which says whose to-dos these are; nothing else moves.
+    expect(tiles(card)).toEqual([[`list:${SCHOOL}`, 'School1', ['Sign the form']]]);
+    expect(text($(card, '.todo-sb-scroll > .todo-sb-end'))).toBe('Open in To-dos');
+    push(ERRANDS, ITEMS[ERRANDS]);
+    await settle([card]);
+    expect(tiles(card).map(([key]) => key)).toEqual([`list:${ERRANDS}`, `list:${SCHOOL}`]);
+    // Both empty, Anna leaves the row and every other list shows, until one fills.
+    push(ERRANDS, []);
+    push(SCHOOL, []);
+    await settle([card]);
+    expect(offered(card)).toEqual(['all', LIST.groceries, LIST.garden]);
+    expect(pressed(card)).toEqual(['all']);
+    expect($(card, '[data-tile], [data-tiles]')).toBeNull();
+    push(SCHOOL, ITEMS[SCHOOL]);
+    await settle([card]);
+    expect(pressed(card)).toEqual([LIST.anna]);
+    expect(tiles(card)).toEqual([[`list:${SCHOOL}`, 'School1', ['Sign the form']]]);
   });
 
   it('tells the lists of a lone profile apart by their own labels and initials', async () => {

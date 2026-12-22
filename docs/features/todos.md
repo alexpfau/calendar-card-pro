@@ -679,9 +679,10 @@ todos:
   [To-dos view](#the-to-dos-view), on a card that has one.
 - **On a touchscreen, a swipe moves one step** along **Today**, **All** and then each list, and back,
   stopping at either end. A swipe on the avatars scrolls them, where there are more than fit.
-- **A [profile with several lists](#a-profile-with-several-lists)** has one avatar, which shows them
-  together. Where one profile holds every list, each list has its own label or initials
-  instead, since the same face would not tell them apart.
+- **A [profile with several lists](#a-profile-with-several-lists)** has one avatar, which shows each
+  of its lists as a tile of its own: see
+  [Each List on Its Own](#each-list-on-its-own). Where one profile holds every list, each list has
+  its own label or initials instead, since the same face would not tell them apart.
 - **Each device remembers the list shown**, as it remembers Today or Lists, and the toolbar's
   [reset button](/features/header-toolbar#resetting-the-card) brings back **All**.
 - **Today**, its count and the calendar keep showing every list. A list the
@@ -732,6 +733,8 @@ profiles:
 - **Drag** reorders a list's undated rows among themselves, as in a list's own block, and moves a
   to-do dropped on another list's block. One dropped on the profile's block goes to the one list
   of it that can take the to-do, or opens its details to pick which.
+- **Shown alone by the List Switcher**, the profile draws
+  [a tile per list](#each-list-on-its-own) instead.
 - Whether lists group is decided by who may see them, never by the
   [filter](#hiding-lists-with-the-filter) or [`hide_when_empty`](#hiding-an-empty-list), so the
   blocks keep their shape while someone filters.
@@ -749,6 +752,22 @@ due and a dot, such as **Fri 4 · Chores**, or on that line alone where the row 
 title that runs long keeps the row's whole width, and the list's name is cut only where that line
 runs out. Where the lists of several profiles meet, the profile's avatar leads the list's name,
 Anna's before **Errands**.
+
+### Each List on Its Own
+
+Press a profile with several lists in the [List Switcher](#the-list-switcher), and each of its lists gets a tile,
+in the order you set: Anna's errands, then her chores, as her page in the To-dos view shows them.
+
+- **A small gray title** says the list's name, after its own label where it has one, and how many
+  to-dos are open. It stays in view while its list scrolls. A list with nothing left says **All
+  done** there, and one that is unavailable, read-only or add-only says so too.
+- **Overdue to-dos come first in each list**, then the others by due. The lists no longer share one
+  order, which **Today** still gives you, and no row needs to name its list.
+- **The + beside Today and Lists** still asks which list, and **Open in To-dos**, under the last
+  tile, opens the profile's page.
+- **Drag a to-do onto another tile** to move it to that list.
+- A list hidden by the filter, or by [`hide_when_empty`](#hiding-an-empty-list), has no tile. A
+  profile with one list has no title: its avatar says it.
 
 ### Sidebar Width
 
