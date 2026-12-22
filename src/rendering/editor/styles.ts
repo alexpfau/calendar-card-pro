@@ -2583,6 +2583,7 @@ export default css`
 
   .cal-badge-word {
     min-inline-size: 0;
+    line-height: 24px;
     overflow: hidden;
     text-align: start;
     text-overflow: ellipsis;
@@ -3230,6 +3231,11 @@ export default css`
     gap: 8px;
   }
 
+  .move-prefix {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   .move-prefix .ccp-avatar {
     --ccp-avatar-size: 24px;
     font-size: 11px;
@@ -3244,6 +3250,10 @@ export default css`
 
   .move-prefix .cal-badge {
     font-size: 15px;
+  }
+
+  .move-prefix .cal-badge-text {
+    max-inline-size: 100%;
   }
 
   .move-swatch {

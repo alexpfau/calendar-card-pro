@@ -128,6 +128,7 @@ describe('the rules list', () => {
       const textStyle = getComputedStyle(badge.querySelector('.cal-badge-word')!);
       expect(textStyle.textAlign).toBe('start');
       expect(textStyle.textOverflow).toBe('ellipsis');
+      expect(textStyle.lineHeight).toBe('24px');
     }
     for (const badge of badges.slice(2)) {
       expect(badge.hasAttribute('dir')).toBe(false);
