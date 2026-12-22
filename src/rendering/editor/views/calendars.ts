@@ -154,7 +154,10 @@ export function rowLabel(
     ></ha-icon>`;
   }
   const word = label?.type === 'text' && !isGlyphLabel(label.value);
-  return html`<span class="cal-badge${word ? ' cal-badge-text' : ''}" aria-hidden="true"
+  return html`<span
+    class="cal-badge${word ? ' cal-badge-text' : ''}"
+    dir=${word ? 'auto' : nothing}
+    aria-hidden="true"
     >${drawn}</span
   >`;
 }

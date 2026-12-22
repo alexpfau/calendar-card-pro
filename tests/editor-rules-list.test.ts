@@ -124,10 +124,12 @@ describe('the rules list', () => {
       '🏊',
     ]);
     for (const badge of badges.slice(0, 2)) {
+      expect(badge.getAttribute('dir')).toBe('auto');
       expect(getComputedStyle(badge).textAlign).toBe('start');
       expect(getComputedStyle(badge).textOverflow).toBe('ellipsis');
     }
     for (const badge of badges.slice(2)) {
+      expect(badge.hasAttribute('dir')).toBe(false);
       expect(getComputedStyle(badge).width).toBe('24px');
       expect(getComputedStyle(badge).justifyContent).toBe('center');
     }
