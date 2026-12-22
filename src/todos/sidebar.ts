@@ -345,6 +345,8 @@ export function createSidebar(
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
   let moreFocus: string | undefined;
+  /** The choice in the List Switcher that has focus, or whose + has, which All takes if it goes. */
+  let choiceFocus: string | undefined;
   /**
    * The block whose "+N more" a peek opened from, and the count it last showed: the line stays that
    * button while the peek is open and the sidebar held after it, though nothing is left hidden, so
@@ -383,7 +385,11 @@ export function createSidebar(
     if (row) {
       const width = row.clientWidth;
       const was = settledRow;
-      if (was?.row !== row || was.key !== alone?.key || was.width !== width) revealPressed(row);
+      // Never from under the keyboard: a second press on an avatar shows All, and focus stays there.
+      const kept = modality.keyboard && row.contains(deepActive());
+      if (!kept && (was?.row !== row || was.key !== alone?.key || was.width !== width)) {
+        revealPressed(row);
+      }
       settledRow = { row, key: alone?.key, width };
       kit.strip.edges(row);
     }
@@ -575,7 +581,10 @@ export function createSidebar(
     if (pending(model) || pointerDown !== undefined || popovers > 0 || rowDrag.busy()) return true;
     // The Add form returns focus to its button, which keeps its place in the block. Do not let
     // that focus or the quiet window keep a newly saved item out of both the block and its peek.
-    if (keyboardInside() && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
+    // Nor does an avatar in the List Switcher hold them: it is no row, and the list it has just
+    // shown may still be loading.
+    const working = keyboardInside() && !deepActive()!.classList.contains(SWITCHER_ITEM);
+    if (working && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
     const now = Date.now();
     if (!countChanged) return now < idleUntil;
     if (now >= keepSlotsUntil) return false;
@@ -2273,10 +2282,10 @@ export function createSidebar(
 
     differs: () => {
       const model = session.model();
-      const mode = modeOf(model);
       return (
-        mode !== drawnAs(host.setup().sidebarMode, model) ||
-        switcherOf(mode, shownLists(model, new Set(session.screened()))).shown !== undefined
+        modeOf(model) !== drawnAs(host.setup().sidebarMode, model) ||
+        // Under Today too, where Lists would bring the list back.
+        switcherOf('lists', shownLists(model, new Set(session.screened()))).shown !== undefined
       );
     },
 
@@ -2431,6 +2440,7 @@ export function createSidebar(
           moreFocus = target.classList.contains('todo-sb-more')
             ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
             : undefined;
+          choiceFocus = target.closest('.todo-sb-top-end') ? alone?.key : target.dataset.choice;
           const row = target.closest<HTMLElement>('[data-key]');
           const block = target.closest<HTMLElement>('[data-block-key]');
           focusMemo =
@@ -2660,6 +2670,18 @@ export function createSidebar(
             target.focus({ preventScroll: true });
           }
           moreFocus = undefined;
+        }
+      }
+      // A choice that left with focus, its last to-do checked off elsewhere, hands it to All.
+      if (choiceFocus && !surface.querySelector(`[data-choice="${CSS.escape(choiceFocus)}"]`)) {
+        choiceFocus = undefined;
+        const active = deepActive();
+        if (!active || active === document.body || active === session.focusTarget()) {
+          (
+            surface.querySelector<HTMLElement>(`.${SWITCHER_ITEM}`) ??
+            surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+            session.focusTarget()
+          ).focus({ preventScroll: true });
         }
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the

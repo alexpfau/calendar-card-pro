@@ -64,6 +64,8 @@ type Card = HTMLElement & {
 };
 
 let recorder: Recorder;
+/** Pushes a list's items to the card last mounted. */
+let push: ReturnType<typeof fakeTodoHass>['push'];
 const frames = { request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
 
 beforeEach(() => {
@@ -91,6 +93,7 @@ async function mount(
   config: Record<string, unknown> = {},
   todos: Record<string, unknown> = { sidebar_list_switcher: true },
   extra: Record<string, unknown> = {},
+  loading: readonly string[] = [],
 ): Promise<Card> {
   const lists = Object.fromEntries(
     Object.entries(NAMES).map(([id, name]) => [
@@ -102,6 +105,7 @@ async function mount(
     ]),
   );
   const fake = fakeTodoHass({ lists });
+  push = fake.push;
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro',
@@ -132,7 +136,9 @@ async function mount(
   await settle([card]);
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map(({ value }) => value));
   await settle([card]);
-  for (const id of Object.keys(NAMES)) if (fake.live(id).length) fake.push(id, ITEMS[id]);
+  for (const id of Object.keys(NAMES)) {
+    if (fake.live(id).length && !loading.includes(id)) fake.push(id, ITEMS[id]);
+  }
   await settle([card]);
   const tell = (selector: string, inline: number, block: number) => {
     for (const element of $$(card, selector)) deliverWidth(element, inline, block);
@@ -171,6 +177,12 @@ async function press(card: Card, selector: string): Promise<void> {
 }
 
 const choose = (card: Card, key: string) => press(card, `[data-choice="${key}"]`);
+/** The same from the keyboard, which leaves focus on it. */
+async function byKey(card: Card, key: string): Promise<void> {
+  modality.keyboard = true;
+  $(card, `[data-choice="${key}"]`)!.focus();
+  await choose(card, key);
+}
 const offered = (card: Card) => $$(card, '.todo-sb-choice').map((each) => each.dataset.choice);
 const pressed = (card: Card) =>
   $$(card, '.todo-sb-choice[aria-pressed="true"]').map((each) => each.dataset.choice);
@@ -314,6 +326,50 @@ describe('the List Switcher', () => {
     expect(text($(card, '.todo-sb-top-end'))).toBe('Read only');
   });
 
+  it('fills a list chosen from the keyboard while it loads, once it arrives', async () => {
+    const card = await mount({}, undefined, {}, [GARDEN]);
+    await byKey(card, LIST.garden);
+    expect(rows(card)).toBe(0);
+    push(GARDEN, ITEMS[GARDEN]);
+    await settle([card]);
+    expect(rows(card)).toBe(1);
+  });
+
+  it('hands the focus of an avatar that leaves to All', async () => {
+    const card = await mount({
+      profiles: PROFILES.map((profile) =>
+        profile.id === 'garden'
+          ? { ...profile, todo_lists: [{ entity: GARDEN, hide_when_empty: true }] }
+          : profile,
+      ),
+    });
+    await byKey(card, LIST.garden);
+    push(GARDEN, []);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(6000);
+    await settle([card]);
+    expect(offered(card)).not.toContain(LIST.garden);
+    expect((card.shadowRoot!.activeElement as HTMLElement | null)?.dataset.choice).toBe('all');
+  });
+
+  it('never scrolls an avatar out from under the keyboard, and shows the pressed one else', async () => {
+    const card = await mount();
+    await choose(card, LIST.garden);
+    const row = $(card, '.todo-sb-switcher')!;
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 100, 60);
+    $$(card, '.todo-sb-choice').forEach((each, at) => {
+      each.getBoundingClientRect = () => new DOMRect(at * 60 - row.scrollLeft, 0, 60, 60);
+    });
+    row.scrollLeft = 140;
+    await byKey(card, LIST.garden);
+    expect(pressed(card)).toEqual(['all']);
+    expect(row.scrollLeft).toBe(140);
+    await byKey(card, LIST.garden);
+    modality.keyboard = false;
+    await choose(card, 'all');
+    expect(row.scrollLeft).toBeLessThanOrEqual(0);
+  });
+
   it('draws no row for a single list', async () => {
     const card = await mount({
       profiles: [{ id: 'a', name: 'A', calendars: [CALENDAR], todo_lists: [GROCERIES] }],
@@ -338,6 +394,20 @@ describe('what the device keeps of it', () => {
     await press(card, '.reset-button');
     expect(pressed(card)).toEqual(['all']);
     expect(stored()).toBeUndefined();
+  });
+
+  it('can be reset from a sidebar that starts on Today', async () => {
+    const card = await mount({}, { sidebar_list_switcher: true, sidebar_mode: 'today' });
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
+    await choose(card, LIST.anna);
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(false);
+    await press(card, '.reset-button');
+    expect(stored()?.sidebarList).toBeUndefined();
+    // Once its check mark has gone.
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle([card]);
+    expect($(card, '.reset-button')!.classList.contains('unavailable')).toBe(true);
   });
 
   it('forgets it with All, rather than storing All', async () => {
