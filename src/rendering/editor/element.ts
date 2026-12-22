@@ -472,6 +472,10 @@ const START_DATE_EXPRESSION: FieldId = 'content:start_date_offset';
 
 const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 
+const LOOSE_COLOR_FIELD = entityFieldIndex([{ name: 'color', selector: { text: {} } }]).fields.get(
+  'calendar:color',
+)!;
+
 /** What a color control is drawn for (`element.ts` › `_renderColor`). */
 interface ColorArgs {
   /** What following the card paints and says instead of the card's accent: a profile's color. */
@@ -506,8 +510,8 @@ interface ColorArgs {
   readonly words?: string;
   /** The calendar, for an entry's control. */
   readonly entity?: { readonly id: string; readonly name: string };
-  /** Where its choice goes instead of the owner, for a control editing nothing stored yet. */
-  readonly write?: (write: ColorWrite) => void;
+  /** Where its choice goes for a control outside the owner's field index. */
+  readonly write?: (write: ColorWrite, coalesceKey?: string) => void;
 }
 
 /** A list whose rows reorder: the calendars, or the toolbar's own buttons. */
@@ -1303,6 +1307,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /** The color control open, by owner and field (`_colorKey`). */
   @state() private _openColor?: string;
+
+  private _profilePaletteRun = 0;
 
   /**
    * Whether a control has described Home Assistant's color for a calendar: an entry's color
@@ -5700,18 +5706,31 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The control
    */
   private _renderColor(c: ColorArgs): TemplateResult {
+    return ColorView.colorControl(this._colorView(c));
+  }
+
+  /** The shared color presentation and interaction, including Custom for inline palettes. */
+  private _colorView(c: ColorArgs, inline = false): ColorView.ColorControlView {
     const { spec, ctx } = c;
     const language = ctx.language;
     const haName = this._haColorName;
     const t: Translate = (key, values) => this._string(ctx, key, values);
     const value = Routing.atPath(c.data, c.valueField.dataPath, c.valueField.node.name);
     const text = typeof value === 'string' ? value : '';
-    const ink = Colors.acceptsTemplate(spec, text) ? this._calendarColor(text) : text;
+    const key = this._colorKey(c);
+    const open = this._openColor === key;
+    const ink = inline
+      ? open
+        ? this._profilePaint(text)
+        : undefined
+      : Colors.acceptsTemplate(spec, text)
+        ? this._calendarColor(text)
+        : text;
     const draftKey = Colors.draftKey(c.owner, spec.value, c.destination);
     const draft = this._colorDrafts.get(draftKey);
     const typing = draft?.text !== undefined;
     const choice = Colors.choiceOf(value, spec, c.fallback);
-    const customChosen = draft !== undefined || choice.kind === 'custom';
+    const customChosen = inline ? open : draft !== undefined || choice.kind === 'custom';
     const storedInvalid = choice.kind === 'custom' && !Colors.validColor(text, spec);
     const cardAccent = EntityColors.isEntityColorSentinel(this._config!.accent_color)
       ? 'var(--primary-color)'
@@ -5739,7 +5758,8 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source === 'follow-card') {
         // Following its profile, it names the profile's color; else the card's accent.
-        return c.follows !== undefined && c.inherited !== undefined
+        return (c.follows !== undefined || spec === Colors.RULE_COLOR_SPEC) &&
+          c.inherited !== undefined
           ? Colors.describeColor(c.inherited, spec, language, { haName })
           : t('color.follow_card.description', {
               value: Colors.describeColor(c.inherited ?? cardAccent, spec, language, { haName }),
@@ -5747,6 +5767,8 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source !== 'follow-ha') return undefined;
       if (c.entity === undefined) return t('color.follow_ha.card');
+      if (registry === undefined && spec === Colors.RULE_COLOR_SPEC)
+        return t('color.calendar_color');
       return registry === undefined
         ? t('color.follow_ha.none', { name: c.entity.name })
         : t('color.follow_ha.found', {
@@ -5761,8 +5783,9 @@ export class CalendarCardProEditor extends LitElement {
         : Colors.sourceLabel(source, spec, language);
     // A to-do list's Automatic names the color the card picks for it: "Automatic · Purple".
     const automatic = choice.kind === 'source' && choice.source === 'automatic';
-    const valueWords =
-      automatic && c.follows === undefined && describe('automatic') !== undefined
+    const valueWords = inline
+      ? ''
+      : automatic && c.follows === undefined && describe('automatic') !== undefined
         ? t('color.automatic_named', { color: describe('automatic')! })
         : choice.kind === 'source'
           ? label(choice.source)
@@ -5773,17 +5796,19 @@ export class CalendarCardProEditor extends LitElement {
       this._colorDrafts = drafts;
       this._writeColor(c, write);
     };
-    const key = this._colorKey(c);
-    const open = this._openColor === key;
     const customLabel = t('color.custom_field', { setting: c.name });
     const remove =
-      c.entity !== undefined && c.stored !== undefined && c.stored !== null && c.stored !== ''
+      c.entity !== undefined &&
+      spec !== Colors.RULE_COLOR_SPEC &&
+      c.stored !== undefined &&
+      c.stored !== null &&
+      c.stored !== ''
         ? {
             label: t('color.remove', { name: c.entity.name, setting: c.name }),
             onRemove: () => pick(spec.sources[0].write),
           }
         : undefined;
-    return ColorView.colorControl({
+    return {
       id: `color:${key}`,
       focusKey: `color:${key}`,
       name: c.name,
@@ -5813,39 +5838,43 @@ export class CalendarCardProEditor extends LitElement {
         onPick: () => pick(write),
       })),
       swatchesLabel: t('color.swatches'),
-      swatches: Colors.SWATCH_TOKENS.map((token) => ({
-        token,
-        name: Colors.swatchName(token, language, haName),
-        color: Colors.swatchValue(token),
-        checked: !customChosen && choice.kind === 'swatch' && choice.token === token,
-        onPick: () => pick({ ...spec.custom, [spec.value]: Colors.swatchValue(token) }),
-      })),
+      swatches: inline
+        ? []
+        : Colors.SWATCH_TOKENS.map((token) => ({
+            token,
+            name: Colors.swatchName(token, language, haName),
+            color: Colors.swatchValue(token),
+            checked: !customChosen && choice.kind === 'swatch' && choice.token === token,
+            onPick: () => pick({ ...spec.custom, [spec.value]: Colors.swatchValue(token) }),
+          })),
       // A color of the user's own stored here draws as a swatch of its own (DESIGN A28), which,
       // like the plus standing for one, opens the browser's color picker.
-      customSwatch: !open
-        ? undefined
-        : (() => {
-            const own = choice.kind === 'custom' && !storedInvalid && text.trim() !== '';
-            const shown = own ? ink : undefined;
-            return {
-              name: own
-                ? t('color.custom_swatch_named', {
-                    color: Colors.describeColor(value, spec, language, { haName }),
-                  })
-                : t('color.custom_swatch'),
-              ...(shown !== undefined && shown !== '' && { color: shown }),
-              checked: own,
-              hex: this._pickerHex(
-                shown ?? (choice.kind === 'source' ? paint(choice.source) : ink),
-              ),
-              onPick: (hex: string) => pick({ ...spec.custom, [spec.value]: hex }),
-            };
-          })(),
+      customSwatch:
+        !open || inline
+          ? undefined
+          : (() => {
+              const own = choice.kind === 'custom' && !storedInvalid && text.trim() !== '';
+              const shown = own ? ink : undefined;
+              return {
+                name: own
+                  ? t('color.custom_swatch_named', {
+                      color: Colors.describeColor(value, spec, language, { haName }),
+                    })
+                  : t('color.custom_swatch'),
+                ...(shown !== undefined && shown !== '' && { color: shown }),
+                checked: own,
+                hex: this._pickerHex(
+                  shown ?? (choice.kind === 'source' ? paint(choice.source) : ink),
+                ),
+                onPick: (hex: string) => pick({ ...spec.custom, [spec.value]: hex }),
+              };
+            })(),
       custom: {
         label: t('color.custom'),
         description: t('color.custom.description'),
         checked: customChosen,
         onPick: () => {
+          if (inline) this._openColor = key;
           if (!this._colorDrafts.has(draftKey)) {
             this._colorDrafts = new Map(this._colorDrafts).set(draftKey, {});
           }
@@ -5867,7 +5896,7 @@ export class CalendarCardProEditor extends LitElement {
         none: t('color.yaml_none'),
         kept: typing ? t('color.kept') : undefined,
       },
-    });
+    };
   }
 
   /**
@@ -5960,7 +5989,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _writeColor(c: ColorArgs, write: ColorWrite, coalesceKey?: string): void {
     if (c.write !== undefined) {
-      c.write(write);
+      c.write(write, coalesceKey);
       return;
     }
     const { spec, ctx } = c;
@@ -6796,9 +6825,7 @@ export class CalendarCardProEditor extends LitElement {
       // The grab is innermost: the row goes back, focus stays on its handle.
       this._putBack(grab, true);
     } else if (action === 'close' && this._colorOpenHere()) {
-      const open = this._openColor;
-      this._openColor = undefined;
-      this._focusSoon([Focus.byFocusKey(`color:${open}`)]);
+      this._closeColor();
     } else if (
       action === 'close' &&
       this._split !== undefined &&
@@ -6858,6 +6885,35 @@ export class CalendarCardProEditor extends LitElement {
       this.renderRoot.querySelector(Focus.byFocusKey(`color:${open}`)) !== null
     );
   }
+
+  /** Closes the current color disclosure and puts focus back on the choice that opened it. */
+  private _closeColor(): void {
+    const open = this._openColor;
+    this._openColor = undefined;
+    this._focusSoon([Focus.byFocusKey(`color:${open}`)]);
+  }
+
+  private readonly _escapeDialogColor = (event: KeyboardEvent): boolean => {
+    const open = this._openColor;
+    const dialog = event.currentTarget;
+    if (
+      open === undefined ||
+      !(dialog instanceof HTMLElement) ||
+      dialog.querySelector(Focus.byFocusKey(`color:${open}`)) === null
+    ) {
+      return false;
+    }
+    const action = escapeAction(event.composedPath(), this, {
+      disclosure: true,
+      onPage: false,
+      query: false,
+    });
+    if (action !== 'close') return true;
+    event.preventDefault();
+    event.stopPropagation();
+    this._closeColor();
+    return true;
+  };
 
   /**
    * Alt+ArrowUp and Alt+ArrowDown move the profile of a focused row on the overview, the calendar
@@ -10062,6 +10118,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param sources - What it starts with
    */
   private _openAdd(opener: string, sources: ReadonlyArray<string> = []): void {
+    this._profilePaletteRun++;
     this._adding = AddProfile.fresh(opener, sources);
     // Into the name's own input once the dialog is shown, a microtask after it is drawn.
     void this.updateComplete.then(() =>
@@ -10094,6 +10151,7 @@ export class CalendarCardProEditor extends LitElement {
   private _renderAddDialog(ctx: SchemaCtx): TemplateResult | typeof nothing {
     const draft = this._adding;
     if (draft === undefined) return nothing;
+    const paletteRun = this._profilePaletteRun;
     const config = this._config as unknown as Record<string, unknown>;
     const hass = this.hass ?? undefined;
     const chassis = Subforms.chassisSchemas(ctx.language, this._config);
@@ -10174,7 +10232,8 @@ export class CalendarCardProEditor extends LitElement {
       }}
       @keydown=${(event: KeyboardEvent) => {
         // Escape closes this dialog alone: past it, Home Assistant closes its whole editor.
-        if (event.key !== 'Escape') return;
+        if (event.key !== 'Escape' || event.defaultPrevented || this._escapeDialogColor(event))
+          return;
         event.preventDefault();
         event.stopPropagation();
         this._cancelAdd();
@@ -10278,9 +10337,14 @@ export class CalendarCardProEditor extends LitElement {
         ${this._renderSwatches(
           ctx,
           'add-color',
+          `add-color:${paletteRun}`,
           draft.color,
           this._automaticProfileColor(this._config!, draft.sources),
-          (color) => update({ ...draft, color: color || undefined }),
+          (color) => {
+            if (this._profilePaletteRun === paletteRun && this._adding !== undefined) {
+              update({ ...this._adding, color: color || undefined });
+            }
+          },
         )}
         <h3 class="heading">${this._string(ctx, 'profiles.heading.children')}</h3>
         ${
@@ -10863,6 +10927,7 @@ export class CalendarCardProEditor extends LitElement {
     readonly stay?: boolean;
   }): void {
     const tree = this._moveTree();
+    this._profilePaletteRun++;
     const picked =
       options.picked ?? (options.from === undefined ? [] : MoveCopy.sourcesOf(tree, options.from));
     this._openStrip = undefined;
@@ -11139,6 +11204,7 @@ export class CalendarCardProEditor extends LitElement {
     const next = MoveCopy.nextStep(flow.step);
     const back = MoveCopy.previousStep(flow.step);
     return MoveCopyView.moveCopyDialog({
+      onEscape: this._escapeDialogColor,
       title: this._string(ctx, 'profiles.move_copy'),
       stepLine: this._string(ctx, 'profiles.flow.step', {
         step: at + 1,
@@ -11267,6 +11333,7 @@ export class CalendarCardProEditor extends LitElement {
       },
     });
     const name = flow.fresh.name.trim();
+    const paletteRun = this._profilePaletteRun;
     const holder =
       name === '' ? undefined : Profiles.holderOfName(tree.config, name, this.hass ?? undefined);
     const fresh = html`<div class="move-new">
@@ -11293,9 +11360,19 @@ export class CalendarCardProEditor extends LitElement {
       ${this._renderSwatches(
         ctx,
         'move-new-color',
+        `move-new-color:${paletteRun}`,
         flow.fresh.color,
         this._flowAutomatic({ ...flow, target: MoveCopy.NEW_TARGET }, tree),
-        (color) => update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
+        (color) => {
+          const current = this._moveCopy;
+          if (
+            this._profilePaletteRun === paletteRun &&
+            current?.step === 'target' &&
+            current.target === MoveCopy.NEW_TARGET
+          ) {
+            update({ ...current, fresh: { ...current.fresh, color: color || undefined } });
+          }
+        },
       )}
     </div>`;
     return MoveCopyView.choiceRows(
@@ -12933,12 +13010,16 @@ export class CalendarCardProEditor extends LitElement {
       ${this._renderSwatches(
         ctx,
         'profile-color',
+        `profile-color:${id}`,
         typeof head.color === 'string' ? head.color : undefined,
         this._automaticOf(id),
-        (color) =>
-          this._writeProfile(id, this._string(ctx, 'profiles.color'), {
-            color: color || undefined,
-          }),
+        (color, coalesceKey) =>
+          this._writeProfile(
+            id,
+            this._string(ctx, 'profiles.color'),
+            { color: color || undefined },
+            coalesceKey,
+          ),
       )}
       <p class="hint">${this._string(ctx, 'profiles.color_note')}</p>
     </section>`;
@@ -13625,6 +13706,7 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param ctx - Schema context
    * @param name - The radios' name
+   * @param destination - The profile or wizard run holding a Custom draft
    * @param color - The color as written, else undefined for Automatic
    * @param automatic - The color Automatic stands for
    * @param onPick - A choice was made: its value, empty for Automatic
@@ -13633,10 +13715,38 @@ export class CalendarCardProEditor extends LitElement {
   private _renderSwatches(
     ctx: SchemaCtx,
     name: string,
+    destination: string,
     color: string | undefined,
     automatic: string | undefined,
-    onPick: (value: string) => void,
+    onPick: (value: string, coalesceKey?: string) => void,
   ): TemplateResult {
+    const spec = Colors.PROFILE_COLOR_SPEC;
+    const owner = WriteFrames.CARD_OWNER;
+    const args: ColorArgs = {
+      ctx,
+      name: this._string(ctx, 'profiles.color'),
+      owner,
+      spec,
+      valueField: LOOSE_COLOR_FIELD,
+      data: { color },
+      stored: color,
+      destination,
+      anchor: destination,
+      focusKey: name,
+      write: (write, coalesceKey) => {
+        const value = write === 'reset' ? undefined : write[spec.value];
+        onPick(typeof value === 'string' ? value : '', coalesceKey);
+      },
+    };
+    const custom = this._colorView(args, true);
+    const key = this._colorKey(args);
+    const pick = (value: string) => {
+      const drafts = new Map(this._colorDrafts);
+      if (drafts.delete(Colors.draftKey(owner, spec.value, destination)))
+        this._colorDrafts = drafts;
+      if (this._openColor === key) this._openColor = undefined;
+      onPick(value);
+    };
     const haName: Colors.ColorNamer = (token) =>
       this.hass?.localize?.(`${Colors.HA_COLOR_NAME_PREFIX}${token.replace(/-/g, '_')}`) ||
       undefined;
@@ -13647,7 +13757,7 @@ export class CalendarCardProEditor extends LitElement {
       value: Colors.swatchValue(token),
       name: Colors.swatchName(token, ctx.language, haName),
       color: Colors.swatchValue(token),
-      checked: chosen === token,
+      checked: !custom.open && chosen === token,
     }));
     const own = !isAutomatic && chosen === undefined ? color : undefined;
     const painted = own === undefined ? undefined : this._calendarColor(own);
@@ -13666,7 +13776,7 @@ export class CalendarCardProEditor extends LitElement {
             ? this._string(ctx, 'color.automatic')
             : this._string(ctx, 'color.automatic_named', { color: automaticName }),
         color: automatic === undefined ? undefined : this._profilePaint(automatic),
-        checked: isAutomatic,
+        checked: !custom.open && isAutomatic,
       },
       swatches,
       {
@@ -13679,11 +13789,12 @@ export class CalendarCardProEditor extends LitElement {
                 }),
               }),
         ...(painted !== undefined && Colors.cssSupportsColor(painted) && { color: painted }),
-        checked: own !== undefined,
+        checked: !custom.open && own !== undefined,
         hex: this._pickerHex(painted ?? (automatic && this._profilePaint(automatic))),
-        onPick,
+        onPick: pick,
       },
-      onPick,
+      pick,
+      ColorView.customColor({ ...custom, id: name }, `color:${key}`),
     );
   }
 
@@ -16461,7 +16572,13 @@ export class CalendarCardProEditor extends LitElement {
         ...(matchWords[data.match as string] === undefined
           ? []
           : [matchWords[data.match as string]]),
-        ...(data.color === '' ? [] : [data.color as string]),
+        ...(data.color === ''
+          ? []
+          : [
+              Colors.describeColor(data.color, Colors.RULE_COLOR_SPEC, ctx.language, {
+                haName: this._haColorName,
+              }),
+            ]),
       ].join(Summary.SUMMARY_SEPARATOR);
       const open = this._openRules.has(id);
       return {
@@ -16512,8 +16629,8 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * An open rule's fields, in one form: its words, how they match, its label where the row edits
-   * it, and its color. The form's frame names the rule by its entry's key and its own, and holds
+   * An open rule's form for its words, match and label, then its color control. The form's frame
+   * names the rule by its entry's key and its own, and holds
    * what the form last showed, so a change writes only the fields it moved, onto the rule as it
    * stands when the change arrives.
    *
@@ -16549,7 +16666,6 @@ export class CalendarCardProEditor extends LitElement {
     const helpers: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.words_hint'),
       label: this._string(ctx, 'rules.label_hint'),
-      color: this._string(ctx, 'rules.color_hint'),
     };
     const schema = this._intern(`rule.schema.${ctx.language}.${mode ?? 'kept'}`, [
       { name: 'words', selector: { text: {} } },
@@ -16583,13 +16699,11 @@ export class CalendarCardProEditor extends LitElement {
             },
             { name: 'label', selector: mode === 'icon' ? { icon: {} } : { text: {} } },
           ]),
-      { name: 'color', selector: { text: {} } },
     ] as unknown as ReadonlyArray<HaFormSchema>);
     const data = this._intern(`rule.data.${id}`, {
       words: stored.words,
       match: stored.match,
       ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
-      color: stored.color,
     });
     const frame = {
       data: data as Record<string, unknown>,
@@ -16618,7 +16732,61 @@ export class CalendarCardProEditor extends LitElement {
           ? html`<p class="hint">${this._string(ctx, 'rules.label_kept')}</p>`
           : nothing
       }
+      ${this._renderRuleColor(entryKey, ruleKey, frame.removals, rule.color, ctx)}
     </div>`;
+  }
+
+  /** A rule's accent, writing back to that rule by its keys rather than to the calendar. */
+  private _renderRuleColor(
+    entryKey: number,
+    ruleKey: number,
+    removals: number,
+    color: unknown,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const entry = this._entryOf(entryKey);
+    if (entry === undefined) return nothing;
+    const config = this._config!;
+    const entityId = Synthetic.entityIdOf(entry);
+    const calendar = Entities.asEntityConfig(entry);
+    const registryFrom = calendar._lookFrom ?? entityId;
+    const profile = Profiles.ownerOfEntry(
+      config as unknown as Record<string, unknown>,
+      this._entryKeysFor((config.entities ?? []).length).indexOf(entryKey),
+    );
+    const own = this._calendarColor(calendar.accent_color);
+    const inherited =
+      (EntityColors.isEntityColorSentinel(own)
+        ? EntityColors.entityColors().get(registryFrom)
+        : own) ?? this._profileColorOf(profile, entityId);
+    const spec = Colors.RULE_COLOR_SPEC;
+    const id = `${entryKey}:${ruleKey}`;
+    return this._renderColor({
+      owner: { kind: 'entry', key: entryKey },
+      ctx,
+      spec,
+      name: this._string(ctx, 'rules.field.color'),
+      valueField: LOOSE_COLOR_FIELD,
+      data: { color },
+      stored: color,
+      inherited,
+      entity: {
+        id: registryFrom,
+        name: Entities.entityDisplayName(registryFrom, this.hass),
+      },
+      destination: `rule:${id}:${removals}`,
+      anchor: `rule:${id}:${removals}`,
+      focusKey: `rule:${id}`,
+      write: (write, coalesceKey) => {
+        this._writeRuleFields(
+          entryKey,
+          ruleKey,
+          removals,
+          { color: write === 'reset' ? undefined : write[spec.value] },
+          coalesceKey,
+        );
+      },
+    });
   }
 
   /**
@@ -16648,11 +16816,26 @@ export class CalendarCardProEditor extends LitElement {
       );
     }
     const changed: Record<string, unknown> = {};
-    for (const name of ['words', 'match', 'label', 'color']) {
+    for (const name of ['words', 'match', 'label']) {
       if (!(name in frame.data)) continue;
       if (!Value.deepEqual(frame.data[name], incoming[name])) changed[name] = incoming[name];
     }
     frame.data = incoming;
+    const field = Object.keys(changed)[0];
+    if (field === undefined) return;
+    this._writeRuleFields(entryKey, ruleKey, frame.removals, changed, `rule:${id}:${field}`);
+  }
+
+  /** Writes only the edited keys on the rule still owned by this editor frame. */
+  private _writeRuleFields(
+    entryKey: number,
+    ruleKey: number,
+    removals: number,
+    changed: Readonly<Record<string, unknown>>,
+    coalesceKey: string | undefined,
+  ): void {
+    const id = `${entryKey}:${ruleKey}`;
+    if (removals !== (this._ruleRemovals.get(id) ?? 0)) return;
     const fields = Object.keys(changed);
     if (fields.length === 0) return;
     const entry = this._entryOf(entryKey);
@@ -16667,7 +16850,7 @@ export class CalendarCardProEditor extends LitElement {
     const setting = this._string(ctx, `rules.field.${fields[0]}` as 'rules.field.words');
     this._commit(
       this._string(ctx, 'history.change_for', { setting, name: this._ruleName(rules[index], ctx) }),
-      `rule:${id}:${fields[0]}`,
+      coalesceKey,
       () => {
         this._writeRules(entryKey, next, keys);
       },

@@ -347,27 +347,7 @@ export function colorControl(view: ColorControlView): TemplateResult {
               )}
               ${view.customSwatch ? customSwatch(view.customSwatch) : nothing}
             </fieldset>
-            <label class="color-row" data-color-row="custom">
-              ${radio(view.custom.checked, view.custom.onPick)}
-              <span class="color-mark">${icon(mdiPalette)}</span>
-              <span class="display-text">
-                <span class="color-row-label">${view.custom.label}</span>
-                <span class="display-description">${view.custom.description}</span>
-              </span>
-              ${view.custom.checked ? icon(mdiCheck, 'color-check') : nothing}
-            </label>
-            ${
-              view.field
-                ? html`<div class="color-custom">
-                    ${dot(view.field.color, 'live')} ${view.field.form}
-                    ${
-                      view.field.invalid
-                        ? html`<p class="color-invalid" role="status">${view.field.invalid}</p>`
-                        : nothing
-                    }
-                  </div>`
-                : nothing
-            }
+            ${customColor(view)}
             <p class="color-yaml">
               <span class="color-yaml-label">YAML</span>
               ${
@@ -383,4 +363,38 @@ export function colorControl(view: ColorControlView): TemplateResult {
     ${view.helper ? html`<p class="hint">${view.helper}</p>` : nothing}
     ${view.words ? html`<p class="hint color-words">${view.words}</p>` : nothing}
   </div>`;
+}
+
+/** The Custom row and its open editor, shared with the always-visible profile palettes. */
+export function customColor(
+  view: Pick<ColorControlView, 'id' | 'custom' | 'field'>,
+  focusKey?: string,
+): TemplateResult {
+  return html`<label class="color-row" data-color-row="custom">
+      <input
+        type="radio"
+        name=${view.id}
+        data-focus=${focusKey ?? nothing}
+        .checked=${view.custom.checked}
+        @change=${view.custom.onPick}
+      />
+      <span class="color-mark">${icon(mdiPalette)}</span>
+      <span class="display-text">
+        <span class="color-row-label">${view.custom.label}</span>
+        <span class="display-description">${view.custom.description}</span>
+      </span>
+      ${view.custom.checked ? icon(mdiCheck, 'color-check') : nothing}
+    </label>
+    ${
+      view.field
+        ? html`<div class="color-custom">
+            ${dot(view.field.color, 'live')} ${view.field.form}
+            ${
+              view.field.invalid
+                ? html`<p class="color-invalid" role="status">${view.field.invalid}</p>`
+                : nothing
+            }
+          </div>`
+        : nothing
+    }`;
 }

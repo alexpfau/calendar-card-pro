@@ -1228,7 +1228,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.field.label': 'Label',
   'rules.label_hint': "Shown in place of the calendar's label. Empty keeps the calendar's.",
   'rules.field.color': 'Color',
-  'rules.color_hint': "Any CSS color, such as #e91e63 or teal. Empty keeps the calendar's color.",
   'rules.fold.offer':
     "These {count} entries give {name}'s events a label or a color by their words. Fold Into Rules makes them one entry with a rule each: every event draws as now, and {name}'s lane heading and filter dot then show its own look.",
   'rules.fold.button': 'Fold Into Rules',

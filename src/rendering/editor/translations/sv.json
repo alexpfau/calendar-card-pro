@@ -1624,7 +1624,6 @@
   "rules.field.label": "Etikett",
   "rules.label_hint": "Visas i stället för kalenderns etikett. Tom behåller kalenderns.",
   "rules.field.color": "Färg",
-  "rules.color_hint": "Valfri CSS-färg, som #e91e63 eller teal. Tom behåller kalenderns färg.",
   "rules.fold.offer": "De här {count} posterna ger händelserna i {name} en etikett eller en färg efter sina ord. Slå ihop till regler gör dem till en post med en regel var: varje händelse ritas som nu, och rubriken och filterpricken för {name} visar sedan dess eget utseende.",
   "rules.fold.button": "Slå ihop till regler",
   "rules.fold.done": "{name} ihopslagen till regler",

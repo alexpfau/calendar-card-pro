@@ -1613,7 +1613,6 @@
   "rules.field.label": "Etiketa",
   "rules.label_hint": "Egutegiaren etiketaren ordez erakusten da. Hutsik, egutegiarena gordetzen da.",
   "rules.field.color": "Kolorea",
-  "rules.color_hint": "Edozein CSS kolore, adibidez #e91e63 edo teal. Hutsik, egutegiaren kolorea gordetzen da.",
   "rules.fold.offer": "Sarrera hauek ({count}) etiketa edo kolore bat ematen diete {name} egutegiko gertaerei beren hitzen arabera. Bildu arauetan aukerak sarrera bakar bihurtzen ditu, bakoitzeko arau batekin: gertaera guztiak orain bezala marrazten dira, eta {name} egutegiaren goiburuak eta iragazkiaren puntuak bere itxura erakusten dute orduan.",
   "rules.fold.button": "Bildu arauetan",
   "rules.fold.done": "{name} arauetan bildu da"

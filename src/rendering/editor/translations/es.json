@@ -1609,7 +1609,6 @@
   "rules.field.label": "Etiqueta",
   "rules.label_hint": "Se muestra en lugar de la etiqueta del calendario. Vacía conserva la del calendario.",
   "rules.field.color": "Color",
-  "rules.color_hint": "Cualquier color CSS, como #e91e63 o teal. Vacío conserva el color del calendario.",
   "rules.fold.offer": "Estas {count} entradas dan a los eventos de {name} una etiqueta o un color según sus palabras. Agrupar en reglas las convierte en una entrada con una regla cada una: cada evento se dibuja como ahora, y el encabezado y el punto del filtro de {name} muestran entonces su propio aspecto.",
   "rules.fold.button": "Agrupar en reglas",
   "rules.fold.done": "{name} agrupado en reglas",

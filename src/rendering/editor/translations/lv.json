@@ -1625,7 +1625,6 @@
   "rules.field.label": "Etiķete",
   "rules.label_hint": "Tiek rādīta kalendāra etiķetes vietā. Tukša saglabā kalendāra etiķeti.",
   "rules.field.color": "Krāsa",
-  "rules.color_hint": "Jebkura CSS krāsa, piemēram, #e91e63 vai teal. Tukša saglabā kalendāra krāsu.",
   "rules.fold.offer": "Šie ieraksti ({count}) piešķir kalendāra {name} notikumiem etiķeti vai krāsu pēc to vārdiem. Apvienot noteikumos pārvērš tos vienā ierakstā ar noteikumu katram: visi notikumi tiek zīmēti kā tagad, un kalendāra {name} virsraksts un filtra punkts pēc tam rāda tā paša izskatu.",
   "rules.fold.button": "Apvienot noteikumos",
   "rules.fold.done": "{name} apvienots noteikumos"

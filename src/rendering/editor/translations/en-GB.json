@@ -32,7 +32,6 @@
   "rules.title": "Label & Colour by Words",
   "rules.search_words": "keyword, keywords, icon by word, colour by word, label by word, label by title, rules, mapping, pattern",
   "rules.field.color": "Colour",
-  "rules.color_hint": "Any CSS colour, such as #e91e63 or teal. Empty keeps the calendar's colour.",
   "rules.fold.offer": "These {count} entries give {name}'s events a label or a colour by their words. Fold Into Rules makes them one entry with a rule each: every event draws as now, and {name}'s lane heading and filter dot then show its own look.",
   "split.row_helper": "Turn this entry into two, such as all-day events and events with a time, each with its own colour.",
   "split.step.colors": "Colours",

@@ -467,6 +467,68 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     updateComplete: Promise<unknown>;
   };
 
+  async function pickCustom(editor: EditorElement, palette: string) {
+    const section = root(editor).querySelector(`[data-focus="${palette}"]`)!;
+    expect(section.querySelector('.color-custom ha-form')).toBeNull();
+    section.querySelector<HTMLInputElement>('[data-color-row="custom"] input')!.click();
+    await editor.updateComplete;
+    return {
+      section,
+      type: async (color: string) => {
+        const form = section.querySelector('.color-custom ha-form')!;
+        form.dispatchEvent(
+          new CustomEvent('value-changed', {
+            bubbles: true,
+            composed: true,
+            detail: { value: { color } },
+          }),
+        );
+        await editor.updateComplete;
+      },
+    };
+  }
+
+  it('uses the same Custom draft and Undo on a profile without rewriting its prior color', async () => {
+    const editor = await mount(CARD);
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    const { section, type } = await pickCustom(editor, 'profile-color');
+    await type('accent');
+    expect(section.querySelector('.color-invalid')?.textContent).toContain('Not a color');
+    expect(lastConfig(editor)).toBeUndefined();
+    const template = '{{ states("sensor.accent") }}';
+    await type(template);
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      template,
+    );
+    await type('home-assistant');
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      'home-assistant',
+    );
+    (editor as unknown as { _undo(): void })._undo();
+    await editor.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      'var(--teal-color)',
+    );
+  });
+
+  it('keeps Add’s Custom color in its draft until the profile is added', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    await editor.updateComplete;
+    const { type } = await pickCustom(editor, 'add-color');
+    await type('var(--training-color)');
+    expect(lastConfig(editor)).toBeUndefined();
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await editor.updateComplete;
+    element._confirmAdd();
+    await editor.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[2].color).toBe(
+      'var(--training-color)',
+    );
+  });
+
   it('names the swatch it picks in Add, and writes it with what it adds bare', async () => {
     const editor = await mount(CARD);
     const element = editor as unknown as Adding;
@@ -582,7 +644,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     };
     element._moveCopy = {
       opener: 'x',
-      step: 'review',
+      step: 'target',
       action: 'move',
       picked: [{ kind: 'entry', key: 0 }],
       target: ':new',
@@ -592,12 +654,17 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
       only: 'all',
       acknowledged: false,
     };
+    await element.updateComplete;
+    const { type } = await pickCustom(editor, 'move-new-color');
+    await type('#123987');
+    expect(lastConfig(editor)).toBeUndefined();
+    element._moveCopy = { ...(element._moveCopy as object), step: 'review' };
     element._applyMoveCopy();
     await element.updateComplete;
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--primary-color, #03a9f4)',
+      color: '#123987',
       calendars: ['calendar.anna'],
     });
   });

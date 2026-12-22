@@ -239,6 +239,9 @@
  * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
  * calendar's dot, in `event-popover-open`; and the editor's, for its swatches, dots and chosen
  * chip, in every editor record.
+ *
+ * Profile Custom colors (backlog item 905) add a closed Custom row after the swatches in the
+ * two profile editor records. The card records, other editor places and activity stay unchanged.
  */
 
 import { readFileSync } from 'node:fs';
