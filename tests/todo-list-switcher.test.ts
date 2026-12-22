@@ -676,6 +676,20 @@ describe('a search result', () => {
     }
   }
 
+  it('ends with its configuration for good, though one without the row comes between', async () => {
+    const card = await mount(SEARCH);
+    await choose(card, LIST.groceries);
+    await pickSeeds(card);
+    expect(pressed(card)).toEqual([LIST.garden]);
+    card.setConfig({ ...written, todos: { sidebar: 'open' } });
+    await settle([card]);
+    expect($(card, '.todo-sb-switcher')).toBeNull();
+    card.setConfig(structuredClone(written));
+    await settle([card]);
+    // The choice this device keeps for that configuration, not what the search showed over it.
+    expect(pressed(card)).toEqual([LIST.groceries]);
+  });
+
   it('keeps its list as an equal configuration is set again, read afresh or not', async () => {
     // A profile that holds nothing has the card read the device's choices once more.
     const card = await mount({
