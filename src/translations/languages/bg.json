@@ -71,5 +71,13 @@
   "starterTwoDays": "Два дни по часове",
   "starterEverything": "Всичко",
   "starterTodos": "Задачи",
-  "starterTodosCalendars": "Задачи и календари"
+  "starterTodosCalendars": "Задачи и календари",
+  "datePickerTitle": "Избор на дата",
+  "datePickerMonth": "Месец",
+  "datePickerYear": "Година",
+  "datePickerWeek": "Седмица",
+  "datePickerPrevious": "Назад",
+  "datePickerNext": "Напред",
+  "datePickerToday": "Днес",
+  "datePickerCancel": "Отказ"
 }

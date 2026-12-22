@@ -932,12 +932,12 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
           homeName: 'Today',
           previousName: 'Previous',
           nextName: 'Next',
-          pickerValue: '2026-06-17',
+
           inert: false,
           onPrevious: () => undefined,
           onHome: () => undefined,
           onNext: () => undefined,
-          onPick: () => undefined,
+          onOpenPicker: () => undefined,
         }
       : undefined,
     viewSwitcher: {

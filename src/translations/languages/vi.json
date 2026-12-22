@@ -58,5 +58,13 @@
   "starterTwoDays": "Hai ngày theo giờ",
   "starterEverything": "Tất cả",
   "starterTodos": "Việc cần làm",
-  "starterTodosCalendars": "Việc cần làm và lịch"
+  "starterTodosCalendars": "Việc cần làm và lịch",
+  "datePickerTitle": "Chọn ngày",
+  "datePickerMonth": "Tháng",
+  "datePickerYear": "Năm",
+  "datePickerWeek": "Tuần",
+  "datePickerPrevious": "Trước",
+  "datePickerNext": "Sau",
+  "datePickerToday": "Hôm nay",
+  "datePickerCancel": "Hủy"
 }

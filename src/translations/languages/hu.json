@@ -58,5 +58,13 @@
   "starterTwoDays": "Két nap óránként",
   "starterEverything": "Minden",
   "starterTodos": "Teendők",
-  "starterTodosCalendars": "Teendők és naptárak"
+  "starterTodosCalendars": "Teendők és naptárak",
+  "datePickerTitle": "Dátum kiválasztása",
+  "datePickerMonth": "Hónap",
+  "datePickerYear": "Év",
+  "datePickerWeek": "Hét",
+  "datePickerPrevious": "Előző",
+  "datePickerNext": "Következő",
+  "datePickerToday": "Ma",
+  "datePickerCancel": "Mégse"
 }

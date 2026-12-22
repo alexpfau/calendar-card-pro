@@ -5,6 +5,7 @@ import { css } from 'lit';
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
 import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
+import { selectedDayFill, selectedDayInk, todayTileFill } from './month-marks';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -1455,21 +1456,6 @@ export const cardStyles = css`
      arrow pointing right. */
   .date-navigation-direction:dir(rtl) {
     transform: scaleX(-1);
-  }
-
-  /* Only lends the month button the browser's picker: laid over it, so the picker opens
-     there, and never seen, pressed or focused. */
-  .toolbar-date-input {
-    position: absolute;
-    inset: 0;
-    box-sizing: border-box;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    opacity: 0;
-    pointer-events: none;
   }
 
   /* Days about to give way to another page's. The delay keeps a page that loads quickly from
@@ -12574,10 +12560,16 @@ export const cardStyles = css`
      with the card's background as its ink, as distinct from today's tile as a phone's. Today
      takes the same mark where today_indicator draws no tile, since Month then draws no mark of
      today's own. */
-  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
-    background: var(--primary-text-color);
-    color: var(--calendar-card-background-color, var(--card-background-color));
+  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile),
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
+    background: ${selectedDayFill};
+    color: ${selectedDayInk};
     font-weight: 600;
+  }
+
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
+    padding-inline: 0.25em;
+    border-radius: 0.41em;
   }
 
   /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
@@ -12659,10 +12651,7 @@ export const cardStyles = css`
     (width: round(1px, 1px)) {
     .month-container:not(.month-narrow) .month-date > .day.today-tile,
     .month-narrow .month-day.month-selected .month-date > .day.today-tile {
-      background: oklab(
-        from var(--calendar-card-today-indicator-color) calc(l * 0.54 / max(l, 0.54))
-          calc(a * 0.54 / max(l, 0.54)) calc(b * 0.54 / max(l, 0.54)) / alpha
-      );
+      background: ${todayTileFill};
       --calendar-card-today-indicator-ink: #fff;
     }
   }

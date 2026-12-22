@@ -66,5 +66,13 @@
   "starterTwoDays": "Dvi dienos valandomis",
   "starterEverything": "Viskas",
   "starterTodos": "Užduotys",
-  "starterTodosCalendars": "Užduotys ir kalendoriai"
+  "starterTodosCalendars": "Užduotys ir kalendoriai",
+  "datePickerTitle": "Pasirinkite datą",
+  "datePickerMonth": "Mėnuo",
+  "datePickerYear": "Metai",
+  "datePickerWeek": "Savaitė",
+  "datePickerPrevious": "Ankstesnis",
+  "datePickerNext": "Kitas",
+  "datePickerToday": "Šiandien",
+  "datePickerCancel": "Atšaukti"
 }

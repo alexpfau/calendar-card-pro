@@ -244,6 +244,10 @@
  * editor records. Ben's authored custom color opens its field; Anna's Automatic leaves it closed.
  * The open form reads the steady feed's locale, localize and themes; only those reads change
  * in editor activity. The card records and other editor places stay unchanged.
+ *
+ * The toolbar's date panel (backlog item 887) replaces the hidden date input. The changed records
+ * remove that input and its activity, add the heading's dialog affordance, and update the
+ * card stylesheet fingerprint for the shared Month day marks.
  */
 
 import { readFileSync } from 'node:fs';

@@ -58,5 +58,13 @@
   "starterTwoDays": "Dos días por horas",
   "starterEverything": "Todo",
   "starterTodos": "Tareas",
-  "starterTodosCalendars": "Tareas y calendarios"
+  "starterTodosCalendars": "Tareas y calendarios",
+  "datePickerTitle": "Elegir una fecha",
+  "datePickerMonth": "Mes",
+  "datePickerYear": "Año",
+  "datePickerWeek": "Semana",
+  "datePickerPrevious": "Anterior",
+  "datePickerNext": "Siguiente",
+  "datePickerToday": "Hoy",
+  "datePickerCancel": "Cancelar"
 }

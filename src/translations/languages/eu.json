@@ -66,5 +66,13 @@
   "starterTwoDays": "Bi egun orduz ordu",
   "starterEverything": "Dena",
   "starterTodos": "Egitekoak",
-  "starterTodosCalendars": "Egitekoak eta egutegiak"
+  "starterTodosCalendars": "Egitekoak eta egutegiak",
+  "datePickerTitle": "Aukeratu data",
+  "datePickerMonth": "Hilabetea",
+  "datePickerYear": "Urtea",
+  "datePickerWeek": "Astea",
+  "datePickerPrevious": "Aurrekoa",
+  "datePickerNext": "Hurrengoa",
+  "datePickerToday": "Gaur",
+  "datePickerCancel": "Utzi"
 }

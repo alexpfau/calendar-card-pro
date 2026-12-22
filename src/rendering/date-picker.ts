@@ -1,0 +1,621 @@
+import { mdiChevronLeft, mdiChevronRight, mdiMenuDown } from '@mdi/js';
+import { css, html, nothing } from 'lit';
+import { state } from 'lit/decorators.js';
+import { styleMap } from 'lit/directives/style-map.js';
+
+import { selectedDayFill, selectedDayInk, todayTileFill } from './month-marks';
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
+import * as Shell from './popover-shell';
+import { monthHomeRowsStart } from '../config/view';
+import type { PopoverAnchor } from '../interaction/popover-model';
+import { intlLocales } from '../translations/intl-locales';
+import { languageDirection } from '../translations/language-codes';
+import { type CardTranslations, getTranslations } from '../translations/localize';
+import { getLocalDateKey, startOfDay } from '../utils/dates';
+import { dayInMonth, monthGridDay, monthRows } from '../utils/month-day';
+import * as Zone from '../utils/zone';
+
+/** The heading's picker is built into the card, in both build variants. */
+export const DATE_PICKER_TAG = 'calendar-card-pro-dev-date-picker';
+
+type Level = 'days' | 'months' | 'years';
+const MONTHS = 12;
+const MIN_YEAR = 1000;
+const MAX_YEAR = 9999;
+const WIDTH = 420;
+
+/** The date in view and the card's date conventions, captured when the heading is pressed. */
+export interface DatePickerParams {
+  anchor?: PopoverAnchor;
+  dark: boolean;
+  feedback?: PointerFeedback;
+  language: string;
+  date: Date;
+  firstDay: number;
+  todayColor: string;
+  tints: Record<string, string>;
+  isWeekend: (day: Date) => boolean;
+  weekNumber?: (start: Date, row: number) => number | null;
+  pick: (day: Date) => void;
+  attach: (close: () => void) => () => undefined;
+}
+
+/** The toolbar's calendar, with one day tab stop and a direct choice of month or year. */
+export class DatePicker extends Shell.PopoverShell {
+  @state() private _params?: DatePickerParams;
+  @state() private _day = new Date();
+  @state() private _level: Level = 'days';
+  @state() private _firstYear = 0;
+  protected readonly _logName = 'Date picker';
+  protected readonly _panelWidth = WIDTH;
+  protected override readonly _pagingKeysFirst = false;
+
+  protected get _anchor(): PopoverAnchor | undefined {
+    return this._params?.anchor;
+  }
+
+  protected override get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
+  }
+
+  protected _clear(): void {
+    this._params = undefined;
+  }
+
+  /** Opens afresh on the heading's date, even if the manager is reusing the element. */
+  public showDialog(params: DatePickerParams): void {
+    if (this._closing) this._closeNow();
+    this._params = params;
+    this._day = params.date;
+    this._level = 'days';
+    this._onClosed = params.attach(() => this.closeDialog());
+    this._wantOpen = true;
+    this.requestUpdate();
+  }
+
+  /** The dialog manager's Back action cancels without picking a day. */
+  public closeDialog(): boolean {
+    return this._closing || this._finish();
+  }
+
+  private _format(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    return new Intl.DateTimeFormat(
+      intlLocales(this._params?.language ?? 'en'),
+      Zone.intl({ calendar: 'gregory', ...options }),
+    );
+  }
+
+  private _setLevel(level: Level): void {
+    this._level = this._level === level ? 'days' : level;
+    if (this._level === 'years') {
+      this._firstYear = Math.min(
+        MAX_YEAR - MONTHS + 1,
+        Math.max(MIN_YEAR, Zone.year(this._day) - 3),
+      );
+    }
+    this._focusGrid();
+  }
+
+  private _focusGrid(): void {
+    // Let a keyboard's focus scroll the target into view when the sheet has short headroom.
+    void this.updateComplete.then(() => {
+      if (!this._closing && this._dialog?.open) {
+        this._panel
+          ?.querySelector<HTMLElement>('.day[tabindex="0"], .choice[data-current]')
+          ?.focus();
+      }
+    });
+  }
+
+  private _movePeriod(direction: -1 | 1): void {
+    if (this._level === 'years') {
+      this._firstYear = Math.min(
+        MAX_YEAR - MONTHS + 1,
+        Math.max(MIN_YEAR, this._firstYear + direction * MONTHS),
+      );
+      return;
+    }
+    const date = this._day;
+    const next =
+      this._level === 'months'
+        ? dayInMonth(date, Zone.year(date) + direction, Zone.month(date))
+        : dayInMonth(date, Zone.year(date), Zone.month(date) + direction);
+    if (this._inRange(next)) this._day = next;
+  }
+
+  private _inRange(day: Date): boolean {
+    const year = Zone.year(day);
+    return year >= MIN_YEAR && year <= MAX_YEAR;
+  }
+
+  private _pick(day: Date): void {
+    if (!this._params || this._closing) return;
+    this._params.pick(day);
+    this._finish();
+  }
+
+  private _key(event: KeyboardEvent): void {
+    this._keepKeys(event);
+    const params = this._params;
+    if (
+      !params ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      Shell.isComposing(event) ||
+      !(event.target instanceof HTMLElement) ||
+      !event.target.matches('.day')
+    )
+      return;
+
+    const date = this._day;
+    const { key } = event;
+    const page = key === 'PageUp' || key === 'PageDown';
+    const step = key === 'PageUp' ? -1 : 1;
+    const next = page
+      ? dayInMonth(
+          date,
+          Zone.year(date) + (event.shiftKey ? step : 0),
+          Zone.month(date) + (event.shiftKey ? 0 : step),
+        )
+      : monthGridDay(date, key, params.firstDay, languageDirection(params.language) === 'rtl');
+    if (!next) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this._inRange(next)) return;
+    this._day = next;
+    this._focusGrid();
+  }
+
+  private _renderDays(params: DatePickerParams, words: CardTranslations) {
+    const year = Zone.year(this._day);
+    const month = Zone.month(this._day);
+    const monthStart = Zone.at(year, month, 1);
+    const first = monthHomeRowsStart(monthStart, params.firstDay);
+    const offset = (Zone.day(monthStart) - params.firstDay + 7) % 7;
+    const weeks = monthRows(
+      first,
+      Math.ceil((offset + Zone.date(Zone.at(year, month + 1, 0))) / 7),
+    );
+    const today = getLocalDateKey(new Date());
+    const selected = getLocalDateKey(params.date);
+    const focus = getLocalDateKey(this._day);
+    const short = this._format({ weekday: 'short' });
+    const long = this._format({ weekday: 'long' });
+    const full = this._format({ dateStyle: 'full' });
+    const number = new Intl.NumberFormat(intlLocales(params.language), { useGrouping: false });
+    return html` <div
+      id="choices"
+      class="picker-grid"
+      ?data-weeks=${!!params.weekNumber}
+      role="grid"
+      aria-labelledby="period-status"
+    >
+      <div class="week weekdays" role="row">
+        ${params.weekNumber ? html`<span class="week-tag" role="columnheader" aria-label=${words.datePickerWeek}>#</span>` : nothing}
+        ${weeks[0].map((date) => {
+          return html`<span role="columnheader" aria-label=${long.format(date)}
+            >${short.format(date)}</span
+          >`;
+        })}
+      </div>
+      ${weeks.map((dates, row) => {
+        const week = params.weekNumber?.(dates[0], row);
+        return html` <div class="week" role="row">
+          ${
+            params.weekNumber
+              ? html`<span
+                  class="week-tag"
+                  role="rowheader"
+                  aria-label=${week == null ? nothing : `${words.datePickerWeek} ${number.format(week)}`}
+                  >${week == null ? nothing : number.format(week)}</span
+                >`
+              : nothing
+          }
+          ${dates.map((date) => {
+            const key = getLocalDateKey(date);
+            return html` <div
+              role="gridcell"
+              ?data-weekend=${params.isWeekend(date)}
+              aria-selected=${key === selected ? 'true' : 'false'}
+            >
+              <button
+                type="button"
+                class="day"
+                data-key=${key}
+                ?data-outside=${Zone.month(date) !== month}
+                ?disabled=${!this._inRange(date)}
+                aria-label=${full.format(date)}
+                aria-current=${key === today ? 'date' : nothing}
+                tabindex=${key === focus ? '0' : '-1'}
+                ?autofocus=${key === focus}
+                @click=${() => this._pick(date)}
+              >
+                <span>${number.format(Zone.date(date))}</span>
+              </button>
+            </div>`;
+          })}
+        </div>`;
+      })}
+    </div>`;
+  }
+
+  private _renderChoices(years: boolean, words: CardTranslations) {
+    const date = this._day;
+    const year = Zone.year(date);
+    const month = Zone.month(date);
+    const label = this._format(years ? { year: 'numeric' } : { month: 'short' });
+    const full = years ? label : this._format({ month: 'long' });
+    return html` <div
+      id="choices"
+      class="choice-grid"
+      role="group"
+      aria-label=${years ? words.datePickerYear : words.datePickerMonth}
+    >
+      ${Array.from({ length: MONTHS }, (_, index) => {
+        const current = years ? this._firstYear + index === year : index === month;
+        const target = years
+          ? dayInMonth(date, this._firstYear + index, month)
+          : dayInMonth(date, year, index);
+        return html` <button
+          type="button"
+          class="cell choice"
+          ?data-current=${current}
+          aria-current=${current ? 'true' : nothing}
+          aria-label=${full.format(target)}
+          @click=${() => {
+            this._day = target;
+            this._level = 'days';
+            this._focusGrid();
+          }}
+        >
+          ${label.format(target)}
+        </button>`;
+      })}
+    </div>`;
+  }
+
+  protected render() {
+    const params = this._params;
+    if (!params) return html`<dialog></dialog>`;
+    const words = getTranslations(params.language);
+    const month = this._format({ month: 'long' }).format(this._day);
+    const yearFormat = this._format({ year: 'numeric' });
+    const year = yearFormat.format(this._day);
+    const monthAndYear = this._format({ month: 'long', year: 'numeric' });
+    const years = this._level === 'years';
+    const days = this._level === 'days';
+    const period = years
+      ? `${yearFormat.format(Zone.at(this._firstYear, 0, 1))}–${yearFormat.format(Zone.at(this._firstYear + MONTHS - 1, 0, 1))}`
+      : days
+        ? monthAndYear.format(this._day)
+        : year;
+    const jump = (level: 'months' | 'years', text: string, label: string) =>
+      html` <button
+        type="button"
+        class="cell period ${level}"
+        data-level=${level}
+        aria-controls="choices"
+        aria-expanded=${String(this._level === level)}
+        aria-label=${`${label}: ${text}`}
+        @click=${() => this._setLevel(level)}
+      >
+        <span>${text}</span
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiMenuDown}></path></svg>
+      </button>`;
+    const arrow = (direction: -1 | 1, label: string, path: string) =>
+      html` <button
+        type="button"
+        class="step"
+        aria-label=${label}
+        title=${label}
+        @click=${() => this._movePeriod(direction)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>
+      </button>`;
+    return html` <dialog
+      class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}"
+      ?data-placed=${this._sheet || !!this._place}
+      style=${Shell.placedStyle(this._sheet, this._place, this._lift)}
+      aria-labelledby="picker-title"
+      @cancel=${(event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeDialog();
+      }}
+      @pointerdown=${(event: PointerEvent) => {
+        this._backdropDown = event.target === this._dialog;
+      }}
+      @click=${(event: MouseEvent) => {
+        if (this._isBackdropPress(event)) this.closeDialog();
+      }}
+      @keydown=${this._key}
+    >
+      <div
+        class="panel ${this._scrolls ? 'scrolls' : ''}"
+        lang=${params.language}
+        dir=${languageDirection(params.language)}
+        style="${this._roomStyle}${this._place?.arrow ? `transform-origin:${Shell.arrowPoint(this._place.arrow)}` : ''}"
+      >
+        ${Shell.renderGrabber(this._sheet)}
+        <h2 id="picker-title" data-sheet-drag>${words.datePickerTitle}</h2>
+        <div class="controls">
+          ${arrow(-1, words.datePickerPrevious, mdiChevronLeft)}
+          <div class="periods">
+            ${jump('months', month, words.datePickerMonth)}${jump('years', year, words.datePickerYear)}
+          </div>
+          ${arrow(1, words.datePickerNext, mdiChevronRight)}
+        </div>
+        <div id="period-status" class=${years ? 'year-range' : 'visually-hidden'} role="status">
+          ${period}
+        </div>
+        <div
+          class="picker-choices"
+          style=${styleMap({
+            ...params.tints,
+            '--calendar-card-today-indicator-color': params.todayColor,
+          })}
+        >
+          ${days ? this._renderDays(params, words) : this._renderChoices(years, words)}
+        </div>
+        <div class="foot">
+          <button type="button" class="today" @click=${() => this._pick(startOfDay(new Date()))}>
+            ${words.datePickerToday}
+          </button>
+          <button type="button" @click=${this.closeDialog}>${words.datePickerCancel}</button>
+        </div>
+      </div>
+      ${Shell.renderBeak(this._place?.arrow)}
+    </dialog>`;
+  }
+
+  static styles = [
+    Shell.shellStyles,
+    Shell.cellStyles,
+    css`
+      .panel {
+        width: ${WIDTH}px;
+        gap: 8px;
+        scroll-padding-block-end: 60px;
+      }
+      h2 {
+        margin: 0;
+        padding: 1px 3px;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .controls {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        gap: 8px;
+        align-items: center;
+      }
+      .periods {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+      }
+      button {
+        min-width: 44px;
+        min-height: 44px;
+        font: inherit;
+        color: var(--text);
+        touch-action: manipulation;
+      }
+      .step,
+      .foot button {
+        border: 0;
+        border-radius: 999px;
+        background: var(--button);
+        padding: 0;
+      }
+      .step {
+        display: grid;
+        place-items: center;
+      }
+      .step svg {
+        width: 38px;
+        height: 38px;
+        fill: currentColor;
+      }
+      [dir='rtl'] .step svg {
+        transform: scaleX(-1);
+      }
+      .period {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 4px 8px;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+      }
+      .period.months {
+        min-width: 44px;
+        flex: 1 1 auto;
+      }
+      .period svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        fill: var(--dim-text);
+      }
+      .period[aria-expanded='true'],
+      .choice[data-current] {
+        box-shadow: inset 0 0 0 1px var(--accent-ink);
+      }
+      .week {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(44px, 1fr));
+        align-items: center;
+        text-align: center;
+      }
+      [data-weeks] .week {
+        grid-template-columns: 24px repeat(7, minmax(44px, 1fr));
+      }
+      .week + .week {
+        border-top: 1px solid var(--pop-outline);
+      }
+      .weekdays {
+        min-height: 26px;
+        color: var(--dim-text);
+        font-size: 12px;
+      }
+      .weekdays > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .week-tag {
+        color: var(--dim-text);
+        font-size: 11px;
+      }
+      [data-weekend] {
+        background: var(--calendar-card-month-weekend, transparent);
+      }
+      .day {
+        display: grid;
+        width: 100%;
+        place-items: center;
+        border: 0;
+        padding: 0;
+        background: transparent;
+      }
+      .day span {
+        display: grid;
+        place-items: center;
+        min-width: 30px;
+        min-height: 30px;
+        border-radius: 9px;
+      }
+      .day[data-outside] {
+        color: var(--dim-text);
+      }
+      .picker-choices {
+        --primary-text-color: var(--text);
+        --calendar-card-background-color: Canvas;
+      }
+      [aria-selected='true'] > .day span {
+        color: ${selectedDayInk};
+        background: ${selectedDayFill};
+        font-weight: 650;
+      }
+      .day[aria-current='date'] span {
+        background: var(--calendar-card-today-indicator-color);
+        color: #fff;
+        font-weight: 700;
+      }
+      @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+        (width: round(1px, 1px)) {
+        .day[aria-current='date'] span {
+          background: ${todayTileFill};
+        }
+      }
+      @media (hover: hover) {
+        :is(.step, .day, .foot button):hover {
+          background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+        }
+      }
+      :is(.step, .day, .foot button):active {
+        background-image: linear-gradient(var(--press-wash), var(--press-wash));
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent-ink);
+        outline-offset: -2px;
+      }
+      .choice-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(44px, 1fr));
+        gap: 6px;
+      }
+      .choice {
+        text-align: center;
+        padding: 6px;
+        overflow-wrap: anywhere;
+      }
+      .year-range {
+        color: var(--dim-text);
+        text-align: center;
+        font-size: 13px;
+      }
+      .foot {
+        position: sticky;
+        bottom: calc(-1 * var(--panel-end));
+        display: flex;
+        gap: 8px;
+        justify-content: space-between;
+        margin: -3px -14px calc(-1 * var(--panel-end));
+        padding: 6px 14px var(--panel-end);
+      }
+      .scrolls .foot {
+        background: var(--pop-bg);
+        -webkit-backdrop-filter: blur(28px) saturate(170%);
+        backdrop-filter: blur(28px) saturate(170%);
+      }
+      .foot button {
+        padding: 0 16px;
+        font-weight: 600;
+      }
+      .foot .today {
+        color: var(--accent-ink);
+      }
+      @media (max-width: 374px) {
+        .controls {
+          gap: 5px;
+        }
+        .period {
+          padding-inline: 5px;
+          font-size: 14px;
+        }
+        .picker-grid {
+          margin-inline: -8px;
+        }
+        [data-weeks] .week {
+          grid-template-columns: repeat(7, minmax(44px, 1fr));
+        }
+        [data-weeks] .week-tag {
+          grid-column: 1 / -1;
+          text-align: start;
+          padding-inline: 6px;
+        }
+        .weekdays .week-tag {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+      }
+      @media (max-width: 319px) {
+        .picker-grid {
+          overflow-x: auto;
+        }
+        .week {
+          min-width: 308px;
+        }
+      }
+      @media (forced-colors: active) {
+        [data-weekend] {
+          border-block: 1px dotted GrayText;
+          margin-block: -1px;
+        }
+        [aria-selected='true'] > .day span {
+          forced-color-adjust: none;
+          background: Highlight;
+          color: HighlightText;
+        }
+        .day[aria-current='date'] span {
+          border: 2px solid LinkText;
+        }
+        .period[aria-expanded='true'],
+        .choice[data-current] {
+          border: 1px solid Highlight;
+        }
+        button:focus-visible {
+          outline-color: CanvasText;
+        }
+      }
+    `,
+  ];
+}
+
+if (!customElements.get(DATE_PICKER_TAG)) {
+  customElements.define(DATE_PICKER_TAG, DatePicker);
+}

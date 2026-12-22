@@ -58,5 +58,13 @@
   "starterTwoDays": "To dager time for time",
   "starterEverything": "Alt",
   "starterTodos": "Gjøremål",
-  "starterTodosCalendars": "Gjøremål og kalendere"
+  "starterTodosCalendars": "Gjøremål og kalendere",
+  "datePickerTitle": "Velg en dato",
+  "datePickerMonth": "Måned",
+  "datePickerYear": "År",
+  "datePickerWeek": "Uke",
+  "datePickerPrevious": "Forrige",
+  "datePickerNext": "Neste",
+  "datePickerToday": "I dag",
+  "datePickerCancel": "Avbryt"
 }

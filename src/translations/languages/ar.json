@@ -71,5 +71,13 @@
   "starterTwoDays": "يومان بالساعة",
   "starterEverything": "كل شيء",
   "starterTodos": "مهام",
-  "starterTodosCalendars": "المهام والتقويمات"
+  "starterTodosCalendars": "المهام والتقويمات",
+  "datePickerTitle": "اختيار تاريخ",
+  "datePickerMonth": "شهر",
+  "datePickerYear": "سنة",
+  "datePickerWeek": "أسبوع",
+  "datePickerPrevious": "السابق",
+  "datePickerNext": "التالي",
+  "datePickerToday": "اليوم",
+  "datePickerCancel": "إلغاء"
 }

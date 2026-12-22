@@ -307,7 +307,6 @@ describe('Pick From Preview part map', () => {
     // lands its pieces on what holds it, and a new piece inside a part arrives unannounced, and
     // either changes this table.
     expect([...absorbed].sort()).toEqual([
-      '.card-toolbar ⊃ input.toolbar-date-input',
       '.card-toolbar ⊃ span.toolbar-month-cap',
       '.card-toolbar ⊃ span.toolbar-month-name',
       '.card-toolbar ⊃ span.toolbar-range-text',

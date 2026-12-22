@@ -66,5 +66,13 @@
   "starterTwoDays": "Dos dies per hores",
   "starterEverything": "Tot",
   "starterTodos": "Tasques",
-  "starterTodosCalendars": "Tasques i calendaris"
+  "starterTodosCalendars": "Tasques i calendaris",
+  "datePickerTitle": "Tria una data",
+  "datePickerMonth": "Mes",
+  "datePickerYear": "Any",
+  "datePickerWeek": "Setmana",
+  "datePickerPrevious": "Anterior",
+  "datePickerNext": "Següent",
+  "datePickerToday": "Avui",
+  "datePickerCancel": "Cancel·la"
 }

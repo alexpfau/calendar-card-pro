@@ -66,5 +66,13 @@
   "starterTwoDays": "Tveir dagar eftir klukkustundum",
   "starterEverything": "Allt",
   "starterTodos": "Verkefni",
-  "starterTodosCalendars": "Verkefni og dagatöl"
+  "starterTodosCalendars": "Verkefni og dagatöl",
+  "datePickerTitle": "Veldu dagsetningu",
+  "datePickerMonth": "Mánuður",
+  "datePickerYear": "Ár",
+  "datePickerWeek": "Vika",
+  "datePickerPrevious": "Fyrra",
+  "datePickerNext": "Næsta",
+  "datePickerToday": "Í dag",
+  "datePickerCancel": "Hætta við"
 }

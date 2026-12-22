@@ -26,6 +26,50 @@ import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 
+/** Moves a day to another month, keeping its number where that month has it. */
+export function dayInMonth(day: Date, year: number, month: number): Date {
+  const last = Zone.date(Zone.at(year, month + 1, 0));
+  return Zone.at(year, month, Math.min(Zone.date(day), last));
+}
+
+/** Calendar weeks from a row's first day, without any event layout. */
+export function monthRows(start: Date, rows: number): Date[][] {
+  return Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: 7 }, (_, column) => Dates.addDays(start, row * 7 + column)),
+  );
+}
+
+/** The week number shown on a Month row, including its first-row exception. */
+export function monthWeekNumber(
+  weekStart: Date,
+  index: number,
+  config: Types.Config,
+): number | null {
+  return config.show_week_numbers !== null && (index > 0 || config.show_current_week_number)
+    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, Zone.day(weekStart))
+    : null;
+}
+
+/** The next day a calendar grid's arrows or Home and End take focus to. */
+export function monthGridDay(day: Date, key: string, first: number, rtl: boolean): Date | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return Dates.addDays(day, rtl ? 1 : -1);
+    case 'ArrowRight':
+      return Dates.addDays(day, rtl ? -1 : 1);
+    case 'ArrowUp':
+      return Dates.addDays(day, -7);
+    case 'ArrowDown':
+      return Dates.addDays(day, 7);
+    case 'Home':
+      return ViewConfig.monthRowsStart(day, first);
+    case 'End':
+      return Dates.addDays(ViewConfig.monthRowsStart(day, first), 6);
+    default:
+      return null;
+  }
+}
+
 //-----------------------------------------------------------------------------
 // THE ROWS
 //-----------------------------------------------------------------------------

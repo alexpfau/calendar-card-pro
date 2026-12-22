@@ -70,13 +70,13 @@ today, and `start_date: 2027-01-15` opens January 2027.
 ### Paging Through Months
 
 With the toolbar's [date navigation](/features/header-toolbar#paging-through-dates), the
-arrows and a sideways swipe move a whole month, the date picker jumps to the month of the date
-you pick, and the home button returns to the month the card opens with. It is called "Today"
+arrows and a sideways swipe move a whole month, the date picker opens the month and marks the
+day you pick, and the home button returns to the month the card opens with. It is called "Today"
 while that month is today's, and otherwise by the month it goes to, such as "January 2027".
 
 - **Switching layouts keeps your place.** The date in view goes along. Into Month, the month
   holding the other layout's first day opens with that day selected. Out of Month, List, Columns
-  and Grid start on the day selected on a [narrow month](#the-narrow-month), else on today
+  and Grid carry the day selected in either form, else open on today
   where the month shows it, else on the month's 1st. From home, with no day selected, each layout
   opens on its own home, and the home button returns each one there. Paging back to the month the
   card opens with is home again.
@@ -147,14 +147,16 @@ Which Events.
   events than each of six. On a [narrow month](#the-narrow-month) they leave the Day List more room.
 - **Paging moves a whole page**, every week shown at once, as the other layouts page by their
   days, and so does a swipe, or Page Up and Page Down. The date picker and search open the page,
-  lined up with home, that holds the day; a layout switch opens the weeks from the day it carries.
+  lined up with home, that holds the day. The picker also marks that day. A layout switch opens
+  the weeks from the day it carries.
 - **No day is dimmed:** the weeks are not one month, so each 1st keeps its month's name, such as
   "1 Dec", to show where a month begins. On a [narrow month](#the-narrow-month) the short month sits
   over the 1st's number, inside its box, so the week keeps its height; both are set smaller to fit
   (see [Text Sizes](#text-sizes)). `show_month: false` leaves both out.
 - **The heading names the month of the first day shown**, the one at the top left, so four
   weeks from November 23 read "November 2026", and its tooltip gives the exact dates. The date
-  picker opens on that day. The home button is called "Today" while home holds today, and
+  picker opens on that day unless you already chose a date. The home button is called
+  "Today" while home holds today, and
   otherwise by its first day, such as "Mon, Jan 11".
 
 ::: details Which Day a Narrow Month Lists

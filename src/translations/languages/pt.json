@@ -66,5 +66,13 @@
   "starterTwoDays": "Dois dias hora a hora",
   "starterEverything": "Tudo",
   "starterTodos": "Tarefas",
-  "starterTodosCalendars": "Tarefas e calendários"
+  "starterTodosCalendars": "Tarefas e calendários",
+  "datePickerTitle": "Escolher uma data",
+  "datePickerMonth": "Mês",
+  "datePickerYear": "Ano",
+  "datePickerWeek": "Semana",
+  "datePickerPrevious": "Anterior",
+  "datePickerNext": "Seguinte",
+  "datePickerToday": "Hoje",
+  "datePickerCancel": "Cancelar"
 }

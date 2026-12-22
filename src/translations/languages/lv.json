@@ -66,5 +66,13 @@
   "starterTwoDays": "Divas dienas pa stundām",
   "starterEverything": "Viss",
   "starterTodos": "Uzdevumi",
-  "starterTodosCalendars": "Uzdevumi un kalendāri"
+  "starterTodosCalendars": "Uzdevumi un kalendāri",
+  "datePickerTitle": "Izvēlieties datumu",
+  "datePickerMonth": "Mēnesis",
+  "datePickerYear": "Gads",
+  "datePickerWeek": "Nedēļa",
+  "datePickerPrevious": "Iepriekšējais",
+  "datePickerNext": "Nākamais",
+  "datePickerToday": "Šodien",
+  "datePickerCancel": "Atcelt"
 }

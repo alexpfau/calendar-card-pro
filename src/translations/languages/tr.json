@@ -58,5 +58,13 @@
   "starterTwoDays": "Saat saat iki gün",
   "starterEverything": "Her şey",
   "starterTodos": "Yapılacaklar",
-  "starterTodosCalendars": "Yapılacaklar ve takvimler"
+  "starterTodosCalendars": "Yapılacaklar ve takvimler",
+  "datePickerTitle": "Tarih seçin",
+  "datePickerMonth": "Ay",
+  "datePickerYear": "Yıl",
+  "datePickerWeek": "Hafta",
+  "datePickerPrevious": "Önceki",
+  "datePickerNext": "Sonraki",
+  "datePickerToday": "Bugün",
+  "datePickerCancel": "İptal"
 }

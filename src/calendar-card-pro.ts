@@ -63,6 +63,7 @@ import { drawAvatar, profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
+import * as DatePicker from './rendering/date-picker';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
@@ -3224,6 +3225,7 @@ class CalendarCardPro extends LitElement {
    * longer draws it, as home's weeks move on at midnight under a relative start date.
    */
   private _monthSelection: MonthDay.MonthSelection | null = null;
+  private _datePicker?: { close: () => void; current: () => boolean };
 
   /**
    * How many of the selected day's events a narrow month's list draws, as last fitted to its room
@@ -6491,6 +6493,7 @@ class CalendarCardPro extends LitElement {
     this._stopMonthProbes();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
+    this._datePicker?.close();
     this._dayPanel?.close();
     this._settleSearchRing();
     this._toolbarFontsCleanup?.();
@@ -8299,27 +8302,14 @@ class CalendarCardPro extends LitElement {
     if (pages && !this._wantsNavigation) return false;
 
     const day = new Date(timestamp);
-    const rowStart = ViewConfig.monthRowsStart(day, this._firstDayOfWeek);
-    const across = this._cardRightToLeft ? -1 : 1;
     const monthAway = (months: number): Date => {
       if (this._monthStartsAtWeek) return Dates.addDays(day, months * this._monthPageDays);
       const named = Paging.majorityMonth(this._pageRange(this._pageRequested));
-      const year = Zone.year(named);
-      const month = Zone.month(named) + months;
-      const last = Zone.date(Zone.at(year, month + 1, 0));
-      return Zone.at(year, month, Math.min(Zone.date(day), last));
+      return MonthDay.dayInMonth(day, Zone.year(named), Zone.month(named) + months);
     };
-    const moves: Readonly<Record<string, () => Date>> = {
-      ArrowLeft: () => Dates.addDays(day, -across),
-      ArrowRight: () => Dates.addDays(day, across),
-      ArrowUp: () => Dates.addDays(day, -7),
-      ArrowDown: () => Dates.addDays(day, 7),
-      Home: () => rowStart,
-      End: () => Dates.addDays(rowStart, 6),
-      PageUp: () => monthAway(-1),
-      PageDown: () => monthAway(1),
-    };
-    const target = Object.prototype.hasOwnProperty.call(moves, ev.key) ? moves[ev.key]() : null;
+    const target = pages
+      ? monthAway(ev.key === 'PageUp' ? -1 : 1)
+      : MonthDay.monthGridDay(day, ev.key, this._firstDayOfWeek, this._cardRightToLeft);
 
     if (target === null && ev.key !== 'Enter' && ev.key !== ' ') return false;
     ev.preventDefault();
@@ -9731,6 +9721,7 @@ class CalendarCardPro extends LitElement {
     // configuration and the time; on a card with lists it goes with the anchor this update took
     // away, such as a "+N more" its day no longer needs (spec §4.7).
     if (this._dayPanelOrigin?.anchor.isConnected === false) this._dayPanel?.close();
+    if (this._datePicker && !this._datePicker.current()) this._datePicker.close();
     this._dayPanel?.changed();
     // Focus a to-do route moved, or a to-do that left had (spec §8.7, §13.3).
     if (this._todoDays) this._todos?.calendarUpdated?.(this._todoHost);
@@ -9927,6 +9918,7 @@ class CalendarCardPro extends LitElement {
     if (shouldHide) {
       Menu.closeMenus(this.renderRoot);
       this._search?.close();
+      this._datePicker?.close();
     }
 
     this.hidden = shouldHide;
@@ -14724,6 +14716,13 @@ class CalendarCardPro extends LitElement {
             more: (day, button) => this._openDayPanel(day, button),
             narrow: monthNarrow,
             focusDay: this._monthTabStop(rowsStart),
+            selectedDay: MonthDay.selectionOnPage(
+              this._monthSelection,
+              this._pageShown,
+              rowsStart,
+              new Date(),
+              this._monthPageDays,
+            ),
             scaleLines: this._monthScaleLines,
           },
         );
@@ -15809,8 +15808,6 @@ class CalendarCardPro extends LitElement {
 
     const now = new Date();
     const language = this.effectiveLanguage;
-    const page = this._pageRange(this._pageRequested, now);
-
     const latestFirst = this._listsLatestFirst;
 
     return {
@@ -15822,16 +15819,83 @@ class CalendarCardPro extends LitElement {
       previousName: this._haString('ui.common.previous'),
       nextName: this._haString('ui.common.next'),
       inert: this._isBeingEdited,
-      // The day the heading names its month by: a month's 1st, or under `month → start: week`
-      // the page's first day, where the picker then opens.
-      pickerValue: Paging.pageKey(this._headerMonth(page)),
       // Only while the card is still home: paging away ends it at once.
       homeConfirming: this._homeConfirming && this._pageRequested === null,
       onPrevious: () => this._slidePage(() => this._stepPage(-1)),
       onHome: () => this._slidePage(() => this._pressHome()),
       onNext: () => this._slidePage(() => this._stepPage(1)),
-      onPick: (date) => this._slidePage(() => this._pickDate(date)),
+      onOpenPicker: (button, pressed) => this._openDatePicker(button, pressed),
     };
+  }
+
+  /** Opens the card's date panel without changing the page until a day is chosen. */
+  private _openDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void {
+    if (this._isBeingEdited || this._datePicker) return;
+    const now = new Date();
+    const requested = this._pageRequested;
+    const view = this.effectiveView;
+    const config = this.config;
+    const language = this.effectiveLanguage;
+    const firstDay = this._firstDayOfWeek;
+    const zone = Zone.currentRevision();
+    const page = this._pageRange(requested, now);
+    const heading = this._headerMonth(page);
+    const inView = this._dateInView(now);
+    const date =
+      this._monthSelection || this._carriedDay || this._pageRequested === null
+        ? (inView ?? heading)
+        : heading;
+    const month = view === 'month' ? this.effectiveConfig : this._drawnConfig(requested, 'month');
+    const current = () =>
+      button.isConnected &&
+      this.isConnected &&
+      !this.hidden &&
+      this._wantsNavigation &&
+      !this._isBeingEdited &&
+      this.config === config &&
+      this.effectiveView === view &&
+      this._pageRequested === requested &&
+      this.effectiveLanguage === language &&
+      this._firstDayOfWeek === firstDay &&
+      Zone.currentRevision() === zone;
+    button.focus({ preventScroll: true });
+    const anchor = originOf(button);
+    const params: DatePicker.DatePickerParams = {
+      date,
+      firstDay,
+      language,
+      anchor: anchor && {
+        ...anchor,
+        ...(pressed && { pointerType: pressed.pointerType }),
+        below: true,
+      },
+      dark: this._panelsDark(),
+      ...this._panelFeedback,
+      todayColor: this._resolvedColor(month.today_indicator_color),
+      tints: MonthRender.monthTintProperties(month),
+      isWeekend: (day) => FormatUtils.isWeekendDate(day, this.hass),
+      weekNumber:
+        month.show_week_numbers === null
+          ? undefined
+          : (start, row) => MonthDay.monthWeekNumber(start, row, month),
+      pick: (day) => {
+        if (!current()) return;
+        const key = Paging.pageKey(day);
+        this._slidePage(() => this._pickDate(key));
+        this._rememberDay(key);
+        this.requestUpdate();
+      },
+      attach: (close) => {
+        const opened = { close, current };
+        this._datePicker = opened;
+        if (!current()) queueMicrotask(close);
+        return () => {
+          if (this._datePicker === opened) this._datePicker = undefined;
+          return undefined;
+        };
+      },
+    };
+    this._showDialog(DatePicker.DATE_PICKER_TAG, params);
   }
 
   /**
@@ -18293,15 +18357,18 @@ class CalendarCardPro extends LitElement {
         ? Paging.weekPageStart(day, this._weekWindow(), this._weekColumns, this._firstDayOfWeek)
         : day,
     );
-    if (day === null) return;
-    const key = FormatUtils.getLocalDateKey(day);
+    if (day !== null) this._rememberDay(FormatUtils.getLocalDateKey(day));
+  }
+
+  /** Remembers the day within the page just requested, for Month and layout switches. */
+  private _rememberDay(key: string): void {
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._monthSelection = { page: this._pageRequested, day: key };
       this._monthFocusDay = key;
-    } else if (this._pageRequested !== key) {
+    } else {
       // Home, or a page of the weekly windows that holds the day without starting on it.
-      this._carriedDay = key;
+      this._carriedDay = this._pageRequested === key ? null : key;
     }
   }
 

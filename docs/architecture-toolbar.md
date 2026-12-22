@@ -71,8 +71,10 @@ the configuration.
 - **Measured, never oscillating.** `_syncHeadingMiddle` centers the arrows and chips on the month's
   capitals, and `_syncMonthFit` switches to the short month form below a measured width. Neither
   reads anything it sets, and neither changes the card's height.
-- **The date picker.** The month button focuses a hidden date input, because Safari closes a picker
-  only on blur, and the card tracks an open picker so the press that closes Chrome's opens nothing.
+- **The date picker.** The heading opens `rendering/date-picker.ts` in the same anchored panel
+  shell as Search, including inside Full Size. It shares Month's week rows, keyboard movement,
+  week numbers and day marks. Browsing stays in the panel; choosing a date uses the usual paging
+  path and remembers the chosen day for Month and layout switches. Event forms are unchanged.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen

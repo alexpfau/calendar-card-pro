@@ -118,9 +118,9 @@ toolbar:
   date). In Month it says "Today" while the month shown is today's, and otherwise names that
   month.
 - **The month** names the page by its first day: the week of November 30 to December 6 reads
-  "November 2026". Press it to pick a day in the browser's date picker, and the card shows the
-  page that holds that day, lined up with its usual pages, so a week card still starts its week
-  on the usual day. On a narrow card the month is shortened to "Nov 2026".
+  "November 2026". Press it to open the date picker, then choose a day to go to its page. The
+  card still lines up its pages as usual, so a week card starts its week on the usual day. On a
+  narrow card the month is shortened to "Nov 2026".
 - **A swipe** across the days on a touch screen pages as the arrows do, the other way round in
   right-to-left languages. A tap on an event still opens it, a swipe that starts on one never
   does, and scrolling up and down works as before. A mouse uses the arrows.
@@ -141,8 +141,14 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
 ::: details More About Paging
 
 - The month's tooltip gives the exact dates on screen, and a screen reader announces them after
-  each press. The date picker is the browser's, so it speaks the browser's language rather than
-  the card's; pressing the month again closes it.
+  each press.
+- In the picker, use the arrows to browse, or press the month or year to jump directly to
+  another one. It follows the card's language, time zone and first weekday. **Today** goes to
+  today's date; the toolbar's house takes you back to the days the card opens with, which may
+  be different. Cancel, Escape or a press outside leaves the card where it was.
+- From a focused day, the arrow keys move by day or week, Home and End go to the ends of the
+  week, and Page Up and Page Down move by month. Hold Shift with Page Up or Page Down to move
+  by year. Enter or Space chooses the focused day.
 - On a card narrower still, the month is cut short. Which form is drawn follows the card's width
   and language, never the month on screen, so it does not change as you page.
 - A new page slides in from the side it comes from, a little less far after the arrows than after

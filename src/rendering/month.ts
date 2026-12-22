@@ -95,6 +95,8 @@ export interface MonthOptions {
    * decides (`_monthTabStop`). The header month's 1st where none is handed.
    */
   readonly focusDay?: Date;
+  /** An explicit selection to mark in the wide form. */
+  readonly selectedDay?: Date | null;
   /**
    * The lines an event set at each `text_scale` takes, as the card measured them
    * (`measureMonthScaleLines`); a scale not measured yet is estimated (`monthLinesOf`).
@@ -387,10 +389,7 @@ export function monthWeeks(
   const byDate = new Map(
     days.map((day) => [FormatUtils.getLocalDateKey(new Date(day.timestamp)), day]),
   );
-  return Array.from({ length: rows }, (_, row) => {
-    const starts = Array.from({ length: 7 }, (_, column) =>
-      Dates.addDays(rowsStart, row * 7 + column),
-    );
+  return MonthDay.monthRows(rowsStart, rows).map((starts) => {
     const grouped = starts.map((start) => byDate.get(FormatUtils.getLocalDateKey(start)));
     const events = grouped.map((day) => day?.events ?? []);
     const layout = MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf);
@@ -804,6 +803,7 @@ function renderDay(
   cell: {
     count: number;
     focused: boolean;
+    selected: boolean;
     owns: readonly string[];
     todos?: string;
     /** Whether it is the page's first day, which names its second calendar's month. */
@@ -837,7 +837,7 @@ function renderDay(
     Leaves.datePartStyle({ color, 'font-weight': weight, opacity });
   const number = html`<span
     class=${todayTile ? 'day today-tile' : 'day'}
-    style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
+    style=${cell.selected && !todayTile ? nothing : ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
     >${Zone.date(date)}</span
   >`;
   const parts = showsMonth
@@ -870,6 +870,7 @@ function renderDay(
       aria-haspopup="dialog"
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
+      aria-selected=${cell.selected ? 'true' : nothing}
       .calendarCardDaySlot=${Activation.daySlot(date.getTime())}
       .calendarCardMonthCell=${date.getTime()}
     ></div>
@@ -1274,6 +1275,7 @@ function renderWeek(
   focusKey = '',
   more?: MonthOptions['more'],
   linesAt: (scale: number) => number = monthLinesAt(),
+  selectedKey?: string,
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const dayLabelIds = week.starts.map((start) =>
@@ -1283,7 +1285,7 @@ function renderWeek(
   // Each day's weekend asked once, for its cell and for the tint its past lines' times sit on.
   const weekend = week.starts.map((start) => FormatUtils.isWeekendDate(start, hass));
   const tinted = tintedDays(week.starts, weekend, config);
-  const weekNumber = monthWeekNumber(week.starts[0], index, config);
+  const weekNumber = MonthDay.monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
   // A day's to-dos, on the tracks its events leave free or yield to its first open timed to-do.
   const todos = week.starts.map((date, column) => {
@@ -1343,6 +1345,7 @@ function renderWeek(
           {
             count: (week.days[column]?.events ?? []).filter((event) => !event._isEmptyDay).length,
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
+            selected: FormatUtils.getLocalDateKey(start) === selectedKey,
             owns: owns[column],
             todos: todos[column]?.name,
             first: index === 0 && column === 0,
@@ -1419,21 +1422,6 @@ function renderWeek(
       ]}
     </div>
   `;
-}
-
-/**
- * The number a week row is marked with, or null where none is drawn: the first row's only while
- * `show_current_week_number` asks for it, as List marks the week it starts in.
- *
- * @param weekStart - The row's first day
- * @param index - Its place among the six, from 0
- * @param config - Card configuration, resolved for month
- * @returns The number, or null
- */
-function monthWeekNumber(weekStart: Date, index: number, config: Types.Config): number | null {
-  return config.show_week_numbers !== null && (index > 0 || config.show_current_week_number)
-    ? EventUtils.calculateWeekNumberWithMajorityRule(weekStart, config, Zone.day(weekStart))
-    : null;
 }
 
 /**
@@ -1587,7 +1575,7 @@ export function ownTimeColor(config: Types.Config): boolean {
  * @param config - Card configuration, resolved for month
  * @returns The properties to write on the month
  */
-function tintProperties(config: Types.Config): Record<string, string> {
+export function monthTintProperties(config: Types.Config): Record<string, string> {
   const weekend = ViewConfig.resolveMonthOption(config, 'weekend_background_color');
   const today = ViewConfig.resolveMonthOption(config, 'today_background_color');
   return {
@@ -1697,6 +1685,7 @@ export function renderMonthGroupedEvents(
     monthLinesAt(options.scaleLines),
   );
   const cells = cellConfig(config);
+  const selectedKey = options.selectedDay ? Dates.getLocalDateKey(options.selectedDay) : undefined;
 
   // The weeks share the card's height, which the stylesheet hands them: the card writes no
   // height here, and the floors it measures go onto this element's style beside the tints and the
@@ -1707,7 +1696,7 @@ export function renderMonthGroupedEvents(
       role="grid"
       lang=${language}
       aria-label=${page.name}
-      style=${styleMap({ ...tintProperties(config), ...cellStyle(config), ...page.style })}
+      style=${styleMap({ ...monthTintProperties(config), ...cellStyle(config), ...page.style })}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
       ${weeks.map((week, index) =>
@@ -1723,6 +1712,7 @@ export function renderMonthGroupedEvents(
           focusKey,
           options.more,
           monthLinesAt(options.scaleLines),
+          selectedKey,
         ),
       )}
       <div
@@ -1979,9 +1969,7 @@ function renderNarrowMonth(
   const weekNumbers = config.show_week_numbers !== null;
   const selectedKey = FormatUtils.getLocalDateKey(narrow.selected);
   const today = Dates.startOfDay(new Date());
-  const weeks = Array.from({ length: page.rows }, (_, row) =>
-    Array.from({ length: 7 }, (_, column) => Dates.addDays(rowsStart, row * 7 + column)),
-  );
+  const weeks = MonthDay.monthRows(rowsStart, page.rows);
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
   const selectedTodos = narrow.dayTodos?.[selectedIndex];
@@ -1996,11 +1984,11 @@ function renderNarrowMonth(
       role="grid"
       lang=${language}
       aria-label=${page.name}
-      style=${styleMap({ ...tintProperties(config), ...page.style })}
+      style=${styleMap({ ...monthTintProperties(config), ...page.style })}
     >
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${weeks.map((starts, row) => {
-        const number = weekNumbers ? monthWeekNumber(starts[0], row, config) : null;
+        const number = weekNumbers ? MonthDay.monthWeekNumber(starts[0], row, config) : null;
         const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
         return html`<div class="month-week" role="row">
           ${

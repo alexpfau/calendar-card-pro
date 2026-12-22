@@ -10,12 +10,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { layOutMonthList } from './helpers/month-geometry';
 import { memoryStorage } from './memory-storage';
 import { DEFAULT_CONFIG } from '../src/config/config';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import { MONTH_ROWS_PROPERTY } from '../src/rendering/month';
+import { getLocalDateKey } from '../src/utils/dates';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -201,11 +203,9 @@ async function press(card: CardUnderTest, which: 'previous' | 'home' | 'next'): 
   await settle(card);
 }
 
-/** Picks a day in the heading's date picker, as the browser reports it. */
+/** Picks a day in the heading's date picker, through the heading dialog. */
 async function pick(card: CardUnderTest, day: string): Promise<void> {
-  const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-  input.value = day;
-  input.dispatchEvent(new Event('change'));
+  pickHeadingDay(card, day);
   await settle(card);
 }
 
@@ -341,7 +341,7 @@ describe('the weeks Month opens on', () => {
         heading: 'November 2026',
         rows: [first, expect.any(String)],
       });
-      expect(root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!.value).toBe(first);
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe(first);
       await press(card, 'next');
       expect(month(card).heading).toBe('December 2026');
     },
@@ -400,17 +400,13 @@ describe('paging the weeks', () => {
   it('opens the page holding a picked day, lined up with home', async () => {
     const card = await mount({});
     // The picker opens on the page's first day.
-    expect(root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!.value).toBe(
-      '2026-11-16',
-    );
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-11-16');
     await pick(card, '2026-12-25');
     expect(month(card).rows).toEqual(['2026-12-14', '2027-01-10']);
     // 107 days past home's first: three whole pages on, from Monday 8 February.
     await pick(card, '2027-03-03');
     expect(month(card).rows).toEqual(['2027-02-08', '2027-03-07']);
-    expect(root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!.value).toBe(
-      '2027-02-08',
-    );
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2027-03-03');
     // A day home holds is home.
     await pick(card, '2026-12-01');
     expect(month(card).rows).toEqual(['2026-11-16', '2026-12-13']);

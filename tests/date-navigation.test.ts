@@ -15,10 +15,13 @@ import { mdiHome, mdiHomeOutline } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
+import { DatePicker } from '../src/rendering/date-picker';
+import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -236,11 +239,32 @@ function monthButton(card: CardUnderTest): HTMLButtonElement {
   return root(card).querySelector<HTMLButtonElement>('button.toolbar-month-button')!;
 }
 
-/** Pick a day in the date picker, as the browser reports it. */
+async function openDatePicker(card: CardUnderTest): Promise<DatePicker> {
+  const activeElement = Object.getOwnPropertyDescriptor(
+    ShadowRoot.prototype,
+    'activeElement',
+  )!.get!;
+  // happy-dom throws instead of returning null for focus in a sibling shadow tree.
+  vi.spyOn(ShadowRoot.prototype, 'activeElement', 'get').mockImplementation(function (
+    this: ShadowRoot,
+  ) {
+    try {
+      return activeElement.call(this);
+    } catch (error) {
+      if (error instanceof TypeError) return null;
+      throw error;
+    }
+  });
+  const picker = new DatePicker();
+  picker.showDialog(headingDatePicker(card));
+  document.body.append(picker);
+  await picker.updateComplete;
+  return picker;
+}
+
+/** Pick a day in the date picker, through the heading dialog. */
 async function pick(card: CardUnderTest, day: string): Promise<void> {
-  const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-  input.value = day;
-  input.dispatchEvent(new Event('change'));
+  pickHeadingDay(card, day);
   await settle(card);
 }
 
@@ -737,7 +761,7 @@ describe('the date navigation', () => {
   it('names a latest-first list by its top day, and still pages forward in time', async () => {
     const latest = { list: { event_order: 'latest_first' as const } };
     const card = await mount(latest);
-    const picker = () => root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!.value;
+    const picker = () => getLocalDateKey(headingDatePicker(card).date);
     // Home is June 15 to 21, drawn from the 21st down.
     expect(picker()).toBe('2026-06-21');
 
@@ -820,12 +844,9 @@ describe('the date navigation', () => {
   });
 
   it('is drawn and does nothing while the card is being edited, the date picker included', async () => {
-    const showPicker = vi.fn();
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: showPicker,
-      configurable: true,
-    });
     const card = await mount({}, { flag: 'preview' });
+    const showPicker = vi.fn();
+    card.addEventListener('show-dialog', showPicker);
     const fetches = callApi.mock.calls.length;
 
     await press(card, 'next');
@@ -835,8 +856,6 @@ describe('the date navigation', () => {
 
     monthButton(card).click();
     expect(showPicker).not.toHaveBeenCalled();
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
   });
 
   it('starts every page it asks for at the first step of the backoff', async () => {
@@ -965,229 +984,68 @@ describe('the date navigation', () => {
     expect(seen.length).toBeGreaterThan(0);
   });
 
-  it('opens the date picker, and pages to the week of the day picked', async () => {
-    const showPicker = vi.fn();
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: showPicker,
-      configurable: true,
-    });
+  it('opens the date panel and pages to the week of the selected day', async () => {
     const card = await mount();
+    expect(monthButton(card).getAttribute('aria-haspopup')).toBe('dialog');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-15');
 
-    monthButton(card).click();
-    expect(showPicker).toHaveBeenCalledOnce();
-
-    const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-    expect(input.value).toBe('2026-06-15');
-    expect(input.getAttribute('tabindex')).toBe('-1');
-
-    input.value = '2026-07-09';
-    input.dispatchEvent(new Event('change'));
-    await settle(card);
+    await pick(card, '2026-07-09');
     expect(range(card)).toBe(`Jul 6${TO}12`);
     expect(month(card)).toBe('July 2026');
     expect(lastFetchedStart()).toBe('2026-07-06');
-    // Hidden from assistive technology again once the picker has closed.
-    expect(input.getAttribute('aria-hidden')).toBe('true');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-07-09');
 
-    // A day of home's own is home.
-    input.value = '2026-06-20';
-    input.dispatchEvent(new Event('change'));
-    await settle(card);
+    await pick(card, '2026-06-20');
     expect(range(card)).toBe(`Jun 15${TO}21`);
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
   });
 
-  it('focuses the date input where the browser cannot show its picker', async () => {
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: () => {
-        throw new Error('NotSupportedError');
-      },
-      configurable: true,
-    });
-    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
-    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
-    const card = await mount();
+  it('browses without turning the card and marks a choice on the same wide Month page', async () => {
+    const card = await mount({ view: 'month' });
+    await measure(card, 760);
+    const picker = await openDatePicker(card);
+    const panel = picker.shadowRoot!;
+    const before = range(card);
+    panel.querySelector<HTMLButtonElement>('.period.years')!.click();
+    await picker.updateComplete;
+    expect(panel.querySelectorAll('.choice')).toHaveLength(12);
+    expect(range(card)).toBe(before);
+    const dialog = panel.querySelector('dialog')!;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await picker.updateComplete;
+    expect(dialog.open).toBe(false);
+    expect(range(card)).toBe(before);
 
-    monthButton(card).click();
-    expect(focus).toHaveBeenCalledOnce();
-    expect(click).toHaveBeenCalledOnce();
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
+    picker.showDialog(headingDatePicker(card));
+    await picker.updateComplete;
+    const grid = picker.shadowRoot!;
+    const beforeDay = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
+    const startKey = beforeDay.dataset.key;
+    beforeDay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await picker.updateComplete;
+    const chosen = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
+    expect(chosen.dataset.key).not.toBe(startKey);
+    expect(chosen.parentElement?.getAttribute('aria-selected')).toBe('false');
+    const key = chosen.dataset.key;
+    chosen.click();
+    await settle(card);
+    const mark = root(card).querySelector('.month-day[aria-selected="true"]') as
+      (HTMLElement & { calendarCardMonthCell: number }) | null;
+    expect(mark).not.toBeNull();
+    expect(getLocalDateKey(new Date(mark!.calendarCardMonthCell))).toBe(key);
+    expect(range(card)).toBe(before);
   });
 
-  describe('a second press on the month closes the picker', () => {
-    // Two browsers, two ways to close a picker. Chrome, measured: a press outside an open
-    // picker closes it before the page sees the press, then hands the press to the page
-    // anyway, and tells the page nothing else, so `:open` is already false when the button
-    // hears about it. Safari, reported: the picker stays until the input loses focus, so no
-    // press closes it unless the input had focus to lose. `open: 'unknown'` stands for a
-    // browser that cannot report `:open`, which is the case the Safari tests take.
-    let open: boolean | 'unknown';
-    let frames: FrameRequestCallback[];
-    let showPicker: ReturnType<typeof vi.fn>;
-
-    beforeEach(() => {
-      open = false;
-      frames = [];
-      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-        frames.push(callback);
-        return frames.length;
-      });
-      showPicker = vi.fn(() => {
-        if (open !== 'unknown') open = true;
-      });
-      Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-        value: showPicker,
-        configurable: true,
-      });
-      const matches = Element.prototype.matches;
-      Object.defineProperty(HTMLInputElement.prototype, 'matches', {
-        value(this: HTMLInputElement, selector: string) {
-          if (selector !== ':open') return matches.call(this, selector);
-          if (open === 'unknown') throw new SyntaxError(`'${selector}' is not a valid selector`);
-          return open;
-        },
-        configurable: true,
-      });
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
-      delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).matches;
-    });
-
-    /** A pointer's press on the month: the browser closes an open picker, then the page hears it. */
-    function pressMonth(card: CardUnderTest): void {
-      const button = monthButton(card);
-      if (open === true) open = false;
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
-    }
-
-    function runFrames(): void {
-      const due = frames;
-      frames = [];
-      for (const frame of due) frame(0);
-    }
-
-    it('and the press after that opens it again', async () => {
-      const card = await mount();
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      runFrames();
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(open).toBe(false);
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    it('but not once the picker closed some other way', async () => {
-      const card = await mount();
-
-      pressMonth(card);
-      runFrames();
-      // Escape, or the day already shown picked: no change event, the picker simply goes.
-      open = false;
-      runFrames();
-      expect(frames).toEqual([]);
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    it('nor from a key after a press that was dragged off the month', async () => {
-      const card = await mount();
-      const button = monthButton(card);
-
-      pressMonth(card);
-      runFrames();
-      // The press closes the picker, then leaves the button: no click follows it.
-      open = false;
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-      // A key's click comes without a pointer press, and opens the picker.
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    /** The input that lends the picker, and whether it holds focus, Safari's sign of an open picker. */
-    const input = (card: CardUnderTest): HTMLInputElement =>
-      root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-    const focused = (card: CardUnderTest): Element | null => root(card).activeElement;
-
-    it('in a browser that ties the picker to focus, and that cannot report it', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(focused(card)).toBe(input(card));
-      // Exposed while it holds focus, and named by the dates it opens on.
-      expect(input(card).hasAttribute('aria-hidden')).toBe(false);
-      expect(input(card).getAttribute('aria-labelledby')).toBe('toolbar-range-text');
-
-      // The press that closes it leaves focus on the month, without a ring (backlog item 531):
-      // Safari focuses no button a press lands on, so focus was left on the card or nowhere.
-      const focus = vi.spyOn(monthButton(card), 'focus');
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(focused(card)).toBe(monthButton(card));
-      expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-      expect(frames).toEqual([]);
-    });
-
-    it('and a press anywhere else, which takes focus from the input, closes it too', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      // What Safari does with a press outside: focus leaves the input, and the picker goes.
-      input(card).blur();
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    it('picking a day closes it, and a keyboard gets its focus back on the month', async () => {
-      open = 'unknown';
-      const card = await mount();
-      const button = monthButton(card);
-
-      button.focus();
-      // Enter or Space on the button: a click with no pointer press before it.
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
-      expect(focused(card)).toBe(input(card));
-
-      input(card).value = '2026-07-09';
-      input(card).dispatchEvent(new Event('change'));
-      await settle(card);
-      expect(range(card)).toBe(`Jul 6${TO}12`);
-      expect(focused(card)).toBe(button);
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-    });
-
-    it('as does Escape, and a pointer leaves focus nowhere', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      input(card).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      expect(focused(card)).toBeNull();
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
+  it('picks Today instead of returning to a configured start date', async () => {
+    const card = await mount({ start_date: 'today+7' });
+    const before = range(card);
+    const picker = await openDatePicker(card);
+    picker.shadowRoot!.querySelector<HTMLButtonElement>('button.today')!.click();
+    await settle(card);
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-17');
+    expect(range(card)).not.toBe(before);
+    await press(card, 'home');
+    expect(range(card)).toBe(before);
   });
 
   it('preselects a day of the page on screen for a new event', async () => {

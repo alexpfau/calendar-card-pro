@@ -71,5 +71,13 @@
   "starterTwoDays": "สองวันรายชั่วโมง",
   "starterEverything": "ทั้งหมด",
   "starterTodos": "สิ่งที่ต้องทำ",
-  "starterTodosCalendars": "สิ่งที่ต้องทำและปฏิทิน"
+  "starterTodosCalendars": "สิ่งที่ต้องทำและปฏิทิน",
+  "datePickerTitle": "เลือกวันที่",
+  "datePickerMonth": "เดือน",
+  "datePickerYear": "ปี",
+  "datePickerWeek": "สัปดาห์",
+  "datePickerPrevious": "ก่อนหน้า",
+  "datePickerNext": "ถัดไป",
+  "datePickerToday": "วันนี้",
+  "datePickerCancel": "ยกเลิก"
 }

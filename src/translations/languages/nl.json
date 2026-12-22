@@ -66,5 +66,13 @@
   "starterTwoDays": "Twee dagen per uur",
   "starterEverything": "Alles",
   "starterTodos": "Taken",
-  "starterTodosCalendars": "Taken en kalenders"
+  "starterTodosCalendars": "Taken en kalenders",
+  "datePickerTitle": "Kies een datum",
+  "datePickerMonth": "Maand",
+  "datePickerYear": "Jaar",
+  "datePickerWeek": "Week",
+  "datePickerPrevious": "Vorige",
+  "datePickerNext": "Volgende",
+  "datePickerToday": "Vandaag",
+  "datePickerCancel": "Annuleren"
 }

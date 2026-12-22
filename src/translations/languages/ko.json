@@ -58,5 +58,13 @@
   "starterTwoDays": "이틀을 시간별로",
   "starterEverything": "전체",
   "starterTodos": "할 일",
-  "starterTodosCalendars": "할 일과 캘린더"
+  "starterTodosCalendars": "할 일과 캘린더",
+  "datePickerTitle": "날짜 선택",
+  "datePickerMonth": "월",
+  "datePickerYear": "연도",
+  "datePickerWeek": "주",
+  "datePickerPrevious": "이전",
+  "datePickerNext": "다음",
+  "datePickerToday": "오늘",
+  "datePickerCancel": "취소"
 }
