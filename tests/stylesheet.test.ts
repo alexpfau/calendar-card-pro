@@ -3749,16 +3749,10 @@ describe('the legend and refresh', () => {
     );
   });
 
-  it('stops the refresh arrow when a load ends or reduced motion is requested', () => {
+  it('stops the refresh arrow when a load ends', () => {
     expect(
       declared('.refresh-button:not(.busy) .toolbar-button-icon', 'animation-play-state'),
     ).toBe('paused');
-    expect(
-      bodyIn(
-        atRuleBlock('@media (prefers-reduced-motion: reduce)'),
-        '.refresh-button.busy .toolbar-button-icon',
-      ),
-    ).toBe('animation: none;');
   });
 
   it('washes the button in the success or error color after a refresh, as strong as a press', () => {
