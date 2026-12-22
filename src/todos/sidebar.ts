@@ -1750,14 +1750,15 @@ export function createSidebar(
    * @param status - Why it draws one
    * @param list - Its list, in Lists mode
    * @param todayFailure - Whether Today is reporting a failed list
-   * @param named - Whether it names its list first, one of a profile's block's (backlog item 821)
+   * @param among - Whether it stands for one list of a profile's block, over the others' rows
+   *   (backlog item 821), at their size (backlog item 913), and names its list first
    * @returns The row
    */
   const statusRow = (
     status: BlockStatus,
     list?: ListModel,
     todayFailure = false,
-    named = false,
+    among = false,
   ): TemplateResult => {
     const s = strings();
     if (status === 'loading') {
@@ -1778,14 +1779,13 @@ export function createSidebar(
               : status === 'failed'
                 ? `${session.t().loadFailed} ${list?.name ?? ''}`
                 : s.unavailable;
-    if (named && list) {
-      return html`<div class="todo-sb-status">
-        ${session.inDirection(`${list.name} · ${text}`)}
-      </div>`;
+    const cls = among ? 'todo-sb-status todo-sb-status-among' : 'todo-sb-status';
+    if (among && list && !todayFailure) {
+      return html`<div class=${cls}>${session.inDirection(`${list.name} · ${text}`)}</div>`;
     }
     return todayFailure
-      ? html`<div class="todo-sb-status todo-load-error" role="status">${text}</div>`
-      : html`<div class="todo-sb-status">${text}</div>`;
+      ? html`<div class=${`${cls} todo-load-error`} role="status">${text}</div>`
+      : html`<div class=${cls}>${text}</div>`;
   };
 
   /**
@@ -2797,7 +2797,7 @@ export function createSidebar(
                           block.failures?.map((list) => {
                             const why = listStatus(list);
                             return !block.lists || why === 'failed' || why === undefined
-                              ? statusRow('failed', list, true)
+                              ? statusRow('failed', list, true, !!block.lists)
                               : statusRow(why, list, false, true);
                           }) ?? nothing
                         }

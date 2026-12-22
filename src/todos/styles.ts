@@ -4811,6 +4811,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--secondary-text-color);
     }
 
+    /* Over the rows of a profile's other lists, at their size (backlog item 913). */
+    .todo-sb-status-among {
+      font-size: var(--todo-sb-title-size);
+    }
+
     /* The same theme color as the calendar's .fetch-error. */
     .todo-load-error {
       color: var(--error-color);

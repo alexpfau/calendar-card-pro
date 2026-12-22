@@ -737,6 +737,31 @@ describe('how a profile’s tiles are drawn', () => {
     }
   });
 
+  it('says one list of a profile is unavailable at the size of the others’ to-dos', async () => {
+    const card = await mount();
+    card.hass = {
+      ...card.hass!,
+      states: {
+        ...card.hass!.states,
+        [SCHOOL]: { ...card.hass!.states[SCHOOL], state: 'unavailable' },
+      },
+    } as Types.Hass;
+    await settle([card]);
+    const said = $$(card, `[data-block-key="${LIST.anna}"] > .todo-sb-status`);
+    expect(said.map((each) => text(each))).toEqual(['School · Unavailable']);
+    expect(said[0].classList.contains('todo-sb-status-among')).toBe(true);
+    expect(declared('.todo-sb-status-among', 'font-size')).toEqual(
+      declared('.todo-sb .todo-title', 'font-size'),
+    );
+    expect(declared('.todo-sb-status-among', 'font-size')).toHaveLength(1);
+    // A status that is all its block draws keeps its own size.
+    push(GARDEN, []);
+    await settle([card]);
+    expect($(card, `[data-block-key="${LIST.garden}"] > .todo-sb-status`)!.className).toBe(
+      'todo-sb-status',
+    );
+  });
+
   it('cuts a line’s name short, never its count or its arrow', () => {
     expect(declared('.todo-sb-ahead-lines', 'grid-template-columns')).toEqual(['minmax(0, 1fr)']);
     expect(declared('.todo-sb-ahead-lines .todo-badge', 'flex')).toEqual(['none']);
