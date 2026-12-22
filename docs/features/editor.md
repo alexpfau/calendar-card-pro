@@ -930,8 +930,9 @@ invalid pattern is flagged at **Words** without being removed.
 
 For the label, type text or an emoji, pick an icon or have it follow Home Assistant, or choose an
 image by entering a picture path or picking a person. A label with several parts stays as written
-in YAML. Changing the label type or source keeps the current label until you enter or pick another
-one, except **Follow Home Assistant**, which sets it immediately.
+in YAML. Choosing a label type or source saves the value the new control starts with. If it
+starts empty, the rule uses the calendar's label until you enter a value or pick a person.
+**Undo** restores both the previous label and its control.
 
 Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
 CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.

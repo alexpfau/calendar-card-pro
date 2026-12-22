@@ -7,7 +7,7 @@
  * migration byte for byte. Free of Lit and of the DOM, like every module beside the schemas.
  */
 
-import type { LabelDraft } from './label-choices';
+import type { LabelMode } from './label-choices';
 import type { Route } from './navigation';
 import { equalConfigs } from './value';
 
@@ -44,7 +44,7 @@ export interface Snapshot {
   /** A key per rule of each entry whose rules the editor has drawn, by the entry's key. */
   readonly ruleKeys?: ReadonlyArray<readonly [number, ReadonlyArray<number>]>;
   /** The Label Type each rule's form holds, by the rule's `entry:rule` key. */
-  readonly ruleLabelModes?: ReadonlyArray<readonly [string, LabelDraft]>;
+  readonly ruleLabelModes?: ReadonlyArray<readonly [string, LabelMode]>;
 }
 
 /** Where a change was made, which Undo and Redo return to. */
@@ -61,6 +61,8 @@ export interface HistoryEntry {
   readonly before: Snapshot;
   readonly after: Snapshot;
   readonly where: Where;
+  /** An explicit choice of a rule's picker which left both sides of the step with identical YAML. */
+  readonly ruleLabelModeOnly?: true;
 }
 
 /**

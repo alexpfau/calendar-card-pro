@@ -310,7 +310,7 @@ describe('the undo state policy', () => {
     state._entryKeys = [99];
     state._buttonKeys = [98];
     state._ruleKeys = new Map([[97, [96]]]);
-    state._ruleLabelModes = new Map([['moved', { mode: 'icon', seed: '' }]]);
+    state._ruleLabelModes = new Map([['moved', 'icon']]);
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

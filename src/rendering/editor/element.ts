@@ -1446,7 +1446,7 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _openRules = new Set<string>();
 
   /** How a rule row edits its label, where it was switched, by `<entry key>:<rule key>`. */
-  @state() private _ruleLabelModes = new Map<string, LabelChoices.LabelDraft>();
+  @state() private _ruleLabelModes = new Map<string, LabelChoices.LabelMode>();
 
   /**
    * How many times each rule row was removed, by `<entry key>:<rule key>`: a form drawn before a
@@ -2383,14 +2383,15 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * Makes a change one undo step: what the editor held before it and after it, recorded only
-   * where the stored configuration moved. A write a change makes inside another joins the outer
-   * one's step. A change that leaves no line of its own closes the line shown.
+   * where the stored configuration or a rule's chosen label mode moved. A nested change joins
+   * the outer step. A change that leaves no line of its own closes the line shown.
    *
    * @param label - The step's name, localized: "Change Event Font Size"
    * @param coalesceKey - The text or number field typed in, which later keystrokes join
    * @param run - Makes the change
    * @param focusKey - What Undo and Redo focus: `field:<id>`, `entry:<key>` or `button:<key>`
    * @param before - What the step goes back to, where that is not the editor as it is now
+   * @param recordRuleLabelMode - Whether this was an explicit choice of a rule's label mode
    * @returns Whether a step was recorded
    */
   private _commit(
@@ -2399,6 +2400,7 @@ export class CalendarCardProEditor extends LitElement {
     run: () => void,
     focusKey?: string,
     before?: Snapshot,
+    recordRuleLabelMode = false,
   ): boolean {
     if (this._committing || !this._config) {
       run();
@@ -2418,11 +2420,25 @@ export class CalendarCardProEditor extends LitElement {
     } finally {
       this._committing = false;
     }
-    if (Value.equalConfigs(before.raw, this._rawConfig)) return false;
+    const sameConfig = Value.equalConfigs(before.raw, this._rawConfig);
+    if (
+      sameConfig &&
+      !(
+        recordRuleLabelMode &&
+        !Value.deepEqual(before.ruleLabelModes ?? [], [...this._ruleLabelModes])
+      )
+    )
+      return false;
     if (this._entryNotice === notice) this._entryNotice = undefined;
     this._layoutsNotice = undefined;
     this._history.record(
-      { label, before, after: this._snapshot(), where },
+      {
+        label,
+        before,
+        after: this._snapshot(),
+        where,
+        ...(sameConfig && { ruleLabelModeOnly: true }),
+      },
       coalesceKey,
       Date.now(),
     );
@@ -2541,7 +2557,13 @@ export class CalendarCardProEditor extends LitElement {
     const entry = way === 'undo' ? this._history.undo() : this._history.redo();
     if (entry === undefined) return;
     this._grab = undefined;
-    this._restore(way === 'undo' ? entry.before : entry.after);
+    const snapshot = way === 'undo' ? entry.before : entry.after;
+    // Both sides of an empty picker choice hold the same YAML; only the rule's control moves.
+    if (entry.ruleLabelModeOnly) {
+      this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
+    } else {
+      this._restore(snapshot);
+    }
     const { route, focusKey } = entry.where;
     const before = this._nav.route;
     if (!Navigation.sameRoute(route, this._nav.route)) {
@@ -16857,7 +16879,7 @@ export class CalendarCardProEditor extends LitElement {
     // A held mode keeps its field even where the text typed there now reads as another type.
     const held =
       label === undefined || typeof label === 'string' ? this._ruleLabelModes.get(id) : undefined;
-    const mode = held?.mode ?? Rules.editableLabelMode(label);
+    const mode = held ?? Rules.editableLabelMode(label);
     const words: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
@@ -16903,7 +16925,7 @@ export class CalendarCardProEditor extends LitElement {
     ] satisfies HaFormSchema[]);
     const data: Record<string, unknown> = this._intern(`rule.data.${id}`, {
       match: stored.match,
-      ...(mode === undefined ? {} : LabelChoices.labelChoiceData(held ?? { mode }, label)),
+      ...(mode === undefined ? {} : LabelChoices.labelChoiceData(mode, label)),
     });
     const removals = this._ruleRemovals.get(id) ?? 0;
     const handleChange = (data: Record<string, unknown>, mode?: LabelChoices.LabelMode) => {
@@ -17053,8 +17075,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * A change from a rule's form: the fields that moved against what the form last showed, laid
    * over the rule its keys name as it stands now, as one undo step that typing in one field joins.
-   * A form whose rule or entry has left writes nothing. Changing how the label is edited only
-   * changes the control, except when explicitly choosing Home Assistant supplies the label.
+   * A form whose rule or entry has left writes nothing. A label picker choice writes the new
+   * control's starting label and holds its mode as one step, even where nothing is stored.
    *
    * @param entryKey - The entry's key
    * @param ruleKey - The rule's key
@@ -17090,8 +17112,20 @@ export class CalendarCardProEditor extends LitElement {
       frame.mode === undefined ? {} : LabelChoices.labelChoiceChange(frame.data, incoming);
     // A late value still belongs to this rule, but a retired picker cannot take over its mode.
     const choice =
-      offered.mode !== undefined && held !== undefined && held.mode !== frame.mode ? {} : offered;
-    if (choice.label !== undefined) changed.label = choice.label;
+      offered.mode !== undefined && held !== undefined && held !== frame.mode ? {} : offered;
+    const rule = rules[index];
+    if (choice.mode !== undefined) {
+      changed.label = LabelChoices.labelChoiceStart(
+        choice.mode,
+        {
+          entity: Synthetic.entityIdOf(entry),
+          label: Helpers.readLabel(Helpers.isConfigBlock(rule) ? rule.label : undefined),
+        },
+        this.hass,
+      );
+    } else if (choice.label !== undefined) {
+      changed.label = choice.label;
+    }
     frame.data = Object.fromEntries(Object.keys(frame.data).map((name) => [name, incoming[name]]));
     if ('words' in changed) {
       const wordsKey = `rule:${id}`;
@@ -17115,37 +17149,23 @@ export class CalendarCardProEditor extends LitElement {
         delete changed.words;
       } else changed.words = pattern;
     }
-    const mode = choice.mode ?? held?.mode ?? frame.mode;
-    const rule = rules[index];
+    const mode = choice.mode ?? held ?? frame.mode;
     const hold =
       mode === undefined || (choice.mode === undefined && choice.label === undefined)
         ? undefined
         : () => {
-            const start = choice.label === undefined || frame.mode !== mode;
-            const draft =
-              start && mode !== 'home_assistant'
-                ? LabelChoices.labelChoiceStart(
-                    mode,
-                    {
-                      entity: Synthetic.entityIdOf(entry),
-                      label: Helpers.readLabel(
-                        choice.label ?? (Helpers.isConfigBlock(rule) ? rule.label : undefined),
-                      ),
-                    },
-                    this.hass,
-                  )
-                : { mode };
-            this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, draft);
+            this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, mode);
           };
     const field = Object.keys(changed)[0];
-    if (field === undefined && hold === undefined) return;
+    if (field === undefined) return;
     this._writeRuleFields(
       entryKey,
       ruleKey,
       frame.removals,
       changed,
-      field === undefined || choice.mode !== undefined ? undefined : `rule:${id}:${field}`,
+      choice.mode === undefined ? `rule:${id}:${field}` : undefined,
       hold,
+      choice.mode !== undefined,
     );
   }
 
@@ -17157,6 +17177,7 @@ export class CalendarCardProEditor extends LitElement {
     changed: Readonly<Record<string, unknown>>,
     coalesceKey: string | undefined,
     inStep?: () => void,
+    recordRuleLabelMode = false,
   ): void {
     const id = `${entryKey}:${ruleKey}`;
     if (removals !== (this._ruleRemovals.get(id) ?? 0)) return;
@@ -17167,7 +17188,7 @@ export class CalendarCardProEditor extends LitElement {
     const keys = this._ruleKeysFor(entryKey, rules.length);
     const index = keys.indexOf(ruleKey);
     if (index < 0) return;
-    if (fields.length === 0) return inStep?.();
+    if (fields.length === 0) return;
     const next = [...rules];
     next[index] = Rules.withChanges(rules[index], changed);
     const ctx = this._ctx;
@@ -17176,11 +17197,14 @@ export class CalendarCardProEditor extends LitElement {
       this._string(ctx, 'history.change_for', { setting, name: this._ruleName(rules[index], ctx) }),
       coalesceKey,
       () => {
-        // Inside the step, so Undo goes back to the type held before it.
+        // A picker can move between empty controls without writing identical YAML.
+        const sameRule = recordRuleLabelMode && Value.deepEqual(next[index], rules[index]);
+        if (!sameRule && !this._writeRules(entryKey, next, keys)) return;
         inStep?.();
-        this._writeRules(entryKey, next, keys);
       },
       `rule:${id}`,
+      undefined,
+      recordRuleLabelMode,
     );
   }
 

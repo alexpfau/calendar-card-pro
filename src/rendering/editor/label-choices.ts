@@ -12,16 +12,10 @@ import {
 } from './schemas/entity';
 import { deepEqual } from './value';
 import type { EntityConfig, Hass } from '../../config/types';
-import { ENTITY_ICON_SENTINEL } from '../../utils/entity-icons';
 import { getLabelType } from '../../utils/helpers';
 
-/** A draft's editing control, not a stored label type. */
+/** A rule's editing control, not a stored label type. */
 export type LabelMode = 'text' | 'icon' | 'home_assistant' | 'image' | 'person';
-export interface LabelDraft {
-  readonly mode: LabelMode;
-  /** A mode choice can show a starting value without replacing the authored rule label. */
-  readonly seed?: string;
-}
 
 /** The supported scalar control for an authored label, or no control for an unfamiliar shape. */
 export function labelModeOf(label: unknown): LabelMode | undefined {
@@ -63,8 +57,12 @@ export function labelChoiceFields(language: string, mode: LabelMode): HaFormSche
   ];
 }
 
-/** Start where the calendar's control starts, without writing the rule until a value is picked. */
-export function labelChoiceStart(mode: LabelMode, entry: EntityConfig, hass?: Hass): LabelDraft {
+/** The calendar control's starting label, except that a rule never picks a person automatically. */
+export function labelChoiceStart(mode: LabelMode, entry: EntityConfig, hass?: Hass): string {
+  if (mode === 'person') {
+    const label = entry.label;
+    return typeof label === 'string' && labelModeOf(label) === 'person' ? label : '';
+  }
   const data = toEntityFormData(entry);
   const written = asEntityConfig(
     fromEntityFormData(
@@ -73,25 +71,18 @@ export function labelChoiceStart(mode: LabelMode, entry: EntityConfig, hass?: Ha
         ...data,
         [LABEL_TYPE]: typeOf(mode),
         [LABEL_ICON_SOURCE]: mode === 'home_assistant' ? 'home_assistant' : 'custom',
-        [LABEL_IMAGE_SOURCE]: mode === 'person' ? 'person' : 'custom',
+        [LABEL_IMAGE_SOURCE]: 'custom',
       },
       entry,
       undefined,
       hass,
     ),
   );
-  // Unlike a calendar, entering the person picker does not choose somebody on the user's behalf.
-  const seed = mode === 'person' ? entry.label : written.label;
-  return {
-    mode,
-    seed:
-      typeof seed === 'string' && (mode !== 'person' || labelModeOf(seed) === 'person') ? seed : '',
-  };
+  return typeof written.label === 'string' ? written.label : '';
 }
 
-/** Data shown by the selected control; projecting a value here never changes the draft itself. */
-export function labelChoiceData(draft: LabelDraft, label: unknown): Record<string, unknown> {
-  const { mode, seed } = draft;
+/** Data shown by the selected control, using the rule's stored label. */
+export function labelChoiceData(mode: LabelMode, label: unknown): Record<string, unknown> {
   const type = typeOf(mode);
   return {
     label_mode: type,
@@ -101,13 +92,12 @@ export function labelChoiceData(draft: LabelDraft, label: unknown): Record<strin
     ...(type === 'image' && { [LABEL_IMAGE_SOURCE]: mode === 'person' ? 'person' : 'custom' }),
     ...(mode !== 'home_assistant' && {
       label:
-        seed ??
-        (typeof label === 'string' &&
+        typeof label === 'string' &&
         (mode === 'text' ||
           (mode === 'image' && labelImageSourceOf(label) !== 'person') ||
           labelModeOf(label) === mode)
           ? label
-          : ''),
+          : '',
     }),
   };
 }
@@ -125,7 +115,7 @@ export function labelChoiceChange(
   }
   if (shown.label_mode === 'icon' && incoming[LABEL_ICON_SOURCE] !== shown[LABEL_ICON_SOURCE]) {
     if (incoming[LABEL_ICON_SOURCE] === 'home_assistant') {
-      return { mode: 'home_assistant', label: ENTITY_ICON_SENTINEL };
+      return { mode: 'home_assistant' };
     }
     if (incoming[LABEL_ICON_SOURCE] === 'custom') return { mode: 'icon' };
   }
