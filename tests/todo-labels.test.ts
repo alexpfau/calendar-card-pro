@@ -882,6 +882,8 @@ describe('the label’s styles', () => {
       expect.arrayContaining(['inline-size: var(--todo-mark)', 'block-size: var(--todo-mark)']),
     );
     expect(of('.todo-head-label .label-icon')).toContain('--mdc-icon-size: var(--todo-mark)');
+    // An avatar alone adds no gap of its own, so the name starts on the titles' column.
+    expect(of('.todo-head-label > .ccp-avatar:last-child')).toEqual(['margin-inline-end: 0']);
     // No rule sizes a pane title's mark apart any more.
     expect(
       rules.filter(({ selectors }) =>

@@ -1101,6 +1101,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --ccp-avatar-size: var(--todo-mark);
     }
 
+    /* The avatar's own gap is for a label after it; alone, the mark's margins place the name. */
+    .todo-head-label > .ccp-avatar:last-child {
+      margin-inline-end: 0;
+    }
+
     .todo-head-label > .ccp-avatar + .todo-label {
       margin-inline-start: 2px;
     }
