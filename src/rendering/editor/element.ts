@@ -2384,6 +2384,7 @@ export class CalendarCardProEditor extends LitElement {
       buttonKeys: config ? [...this._buttonKeysFor(Buttons.writtenButtons(config).length)] : [],
       todoListKeys: config ? [...this._todoListState().keys] : [],
       ruleKeys: [...this._ruleKeys].map(([entry, keys]) => [entry, [...keys]] as const),
+      ruleLabelModes: [...this._ruleLabelModes],
     };
   }
 
@@ -2457,6 +2458,7 @@ export class CalendarCardProEditor extends LitElement {
     this._buttonKeys = [...snapshot.buttonKeys];
     this._todoListKeys = [...(snapshot.todoListKeys ?? [])];
     this._ruleKeys = new Map((snapshot.ruleKeys ?? []).map(([entry, keys]) => [entry, [...keys]]));
+    this._ruleLabelModes = new Map(snapshot.ruleLabelModes);
     this._status = undefined;
     this._entryNotice = undefined;
     this._splitDone = undefined;
@@ -14502,6 +14504,8 @@ export class CalendarCardProEditor extends LitElement {
           ...this._config!,
           entities: Entities.pasteSettings(this._config!.entities ?? [], index),
         };
+        // The rules are other rules now, whatever their number.
+        this._ruleKeys.delete(key);
         this._report(this._config);
       },
       `entry:${key}`,
@@ -16818,8 +16822,10 @@ export class CalendarCardProEditor extends LitElement {
     const wordsKey = `rule:${id}`;
     const literal = terms !== undefined && !this._wordModes.has(wordsKey);
     const label = rule.label;
-    const editable = Rules.editableLabelMode(label);
-    const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
+    // A held mode keeps its field even where the text typed there now reads as another type.
+    const held =
+      label === undefined || typeof label === 'string' ? this._ruleLabelModes.get(id) : undefined;
+    const mode = held ?? Rules.editableLabelMode(label);
     const words: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
@@ -17042,16 +17048,8 @@ export class CalendarCardProEditor extends LitElement {
     const index = keys.indexOf(ruleKey);
     if (index < 0) return;
     const wordsKey = `rule:${id}`;
-    if (
-      'label_mode' in frame.data &&
-      incoming.label_mode !== undefined &&
-      incoming.label_mode !== frame.data.label_mode
-    ) {
-      this._ruleLabelModes = new Map(this._ruleLabelModes).set(
-        id,
-        incoming.label_mode as Rules.LabelMode,
-      );
-    }
+    const editsLabel = 'label_mode' in frame.data;
+    const picked = incoming.label_mode !== frame.data.label_mode;
     const changed: Record<string, unknown> = {};
     for (const name of ['words', 'match', 'label']) {
       if (!(name in frame.data)) continue;
@@ -17079,9 +17077,22 @@ export class CalendarCardProEditor extends LitElement {
         delete changed.words;
       } else changed.words = pattern;
     }
+    // Held from the first label edit on, so typing or clearing it cannot switch its control; after
+    // that only a pick moves it, so a closed form's late change cannot bring an old one back.
+    const hold = editsLabel
+      ? () => {
+          const mode = incoming.label_mode as Rules.LabelMode | undefined;
+          if (
+            mode === undefined ||
+            !(picked || ('label' in changed && !this._ruleLabelModes.has(id)))
+          )
+            return;
+          this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, mode);
+        }
+      : undefined;
     const field = Object.keys(changed)[0];
-    if (field === undefined) return;
-    this._writeRuleFields(entryKey, ruleKey, frame.removals, changed, `rule:${id}:${field}`);
+    if (field === undefined) return hold?.();
+    this._writeRuleFields(entryKey, ruleKey, frame.removals, changed, `rule:${id}:${field}`, hold);
   }
 
   /** Writes only the edited keys on the rule still owned by this editor frame. */
@@ -17091,6 +17102,7 @@ export class CalendarCardProEditor extends LitElement {
     removals: number,
     changed: Readonly<Record<string, unknown>>,
     coalesceKey: string | undefined,
+    inStep?: () => void,
   ): void {
     const id = `${entryKey}:${ruleKey}`;
     if (removals !== (this._ruleRemovals.get(id) ?? 0)) return;
@@ -17110,6 +17122,8 @@ export class CalendarCardProEditor extends LitElement {
       this._string(ctx, 'history.change_for', { setting, name: this._ruleName(rules[index], ctx) }),
       coalesceKey,
       () => {
+        // Inside the step, so Undo goes back to the type held before it.
+        inStep?.();
         this._writeRules(entryKey, next, keys);
       },
       `rule:${id}`,
