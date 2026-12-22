@@ -267,7 +267,16 @@ profiles for more people, and each one's avatar leads its events.
 
 **➡️ View the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES) for a complete list of features.**
 
-### Latest Release: v7.1
+### Latest Release: v7.2
+
+- 🪪 **Profiles**: put each person's or place's calendars and lists [under a profile](https://calendar-card-pro.alexpfau.com/features/people) for one chip, one lane, one color and [a face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
+- ☑️ **Who Does What**: [hand a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority, and [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) shows one person's share in a single press
+- 🏷️ **Labels & Colors by Words**: [`rules`](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words) give swim practice a swimmer and collection day a bin, by the words in an event's title
+- 🕰️ **Your Home's Time Zone**: the card follows [the time zone your Home Assistant profile sets](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses)
+- 📆 **A Month With the Day Behind It**: a tap on a day can [open that day full size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size), a Monday-to-Friday card [pages by the week](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), and a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars)
+- ⚠️ **Before You Save a Card**: cards keep working as they are, but saving one in the visual editor writes a format v7.1 can't read, so [copy its YAML first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
+
+### v7.1
 
 - ☑️ **To-dos You Edit Where They Are**: in the To-dos view an open, editable to-do [opens for editing in place](https://calendar-card-pro.alexpfau.com/features/todos#editing-in-place), each list's page can be [sorted](https://calendar-card-pro.alexpfau.com/features/todos#sorting-a-list), the sidebar takes [the width you drag it to](https://calendar-card-pro.alexpfau.com/features/todos#sidebar-width), and [`hide_when_empty`](https://calendar-card-pro.alexpfau.com/features/todos#hiding-an-empty-list) keeps an empty list out of sight but in the toolbar's **+** form
 - 🎨 **Calendars Your Way**: a calendar's colors take [a template](https://calendar-card-pro.alexpfau.com/features/title-templates#dynamic-calendar-colors), [`show_labels`](https://calendar-card-pro.alexpfau.com/features/event-content#hiding-calendar-labels) keeps labels out of a layout, and [`year_pattern`](https://calendar-card-pro.alexpfau.com/features/event-content#reading-birth-years-from-a-read-only-calendar) reads ages from birthday calendars you cannot edit
@@ -292,13 +301,6 @@ profiles for more people, and each one's avatar leads its events.
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it
 - ⏳ **Countdowns for One Calendar & Time Left**: a calendar can set [its own countdowns](https://calendar-card-pro.alexpfau.com/features/event-content#countdowns-for-one-calendar), and [`show_time_left`](https://calendar-card-pro.alexpfau.com/features/event-content#time-left-on-a-running-event) says how long an event under way has left
 - 🏷️ **A Calendar's Label Inside the All-Day Pill**: with `allday_badge: title`, a calendar's [icon, picture or name](https://calendar-card-pro.alexpfau.com/features/event-content#a-calendars-label-inside-the-pill) sits inside the pill, ahead of the title
-
-### v6.1
-
-- 🖥️ **The Card, Full Size**: [`tap_action: { action: overlay }`](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size) or the toolbar's [Open Full Size button](https://calendar-card-pro.alexpfau.com/features/header-toolbar#opening-the-card-full-size) opens a small card full size over the dashboard, with every layout a press away
-- ⏩ **Month Shows the Coming Weeks**: [`month: { start: week }`](https://calendar-card-pro.alexpfau.com/features/month-view#the-coming-weeks) starts Month on this week rather than the week of the 1st
-- 🏷️ **Larger Pictures & Labels of Several Parts**: [`label_image_size`](https://calendar-card-pro.alexpfau.com/features/core-settings#sizing-a-picture-label) draws a face larger, and [`label` as a list](https://calendar-card-pro.alexpfau.com/features/core-settings#combining-a-picture-an-icon-text) puts a face and an icon before one event
-- 👆 **A Tap on a Day Runs Your Own Action**: [`day_tap_action`](https://calendar-card-pro.alexpfau.com/features/actions#running-another-action-from-a-day) takes Home Assistant's own actions, with the day you tapped filled in
 
 _Older releases are covered in the [Full Release Notes](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES)._
 

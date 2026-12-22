@@ -11,7 +11,9 @@ v7.2 puts a card's calendars and to-do lists under [profiles](/features/people).
 for an earlier version keeps working: the card reads its `entities`, `todo_lists` and
 `identities` as profiles each time it loads, in memory, and your YAML stays as it is. The few
 things that look different, such as avatars on the filter's chips and lists in profile order, are
-listed under [Older Configurations](/features/people#older-configurations).
+listed under [Older Configurations](/features/people#older-configurations). What else v7.2 changes on
+a card you already have, such as a new to-do that starts without a date, is under _Changes to
+Existing Cards_ in the [release notes](/RELEASE_NOTES#calendar-card-pro-v720).
 
 ### The Editor Writes the New Format
 
