@@ -120,6 +120,25 @@ async function ruleLabelForm(editor: Editor, at: number) {
 }
 
 describe('advanced rule labels', () => {
+  it.each([
+    { mode: 'image', original: '/local/gym.png', drafts: ['person.a', 'person.anna'] },
+    { mode: 'icon', original: 'mdi:run', drafts: ['run'] },
+  ])(
+    'keeps the typed draft visible in the selected $mode picker',
+    async ({ mode, original, drafts }) => {
+      const editor = await opened(card([{ words: 'gym', label: original }]));
+      for (const label of drafts) {
+        await send(editor, await openRow(editor, 0, 'settings'), { label });
+        expect(storedRules(editor)).toEqual([{ words: 'gym', label }]);
+        expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+          label_mode: mode,
+          [mode === 'image' ? 'label_image_source' : 'label_icon_source']: 'custom',
+          label,
+        });
+      }
+    },
+  );
+
   it('keeps label sources and drafts on the settings frame, separately from Words', async () => {
     const editor = await opened();
     const words = await openRow(editor, 0);

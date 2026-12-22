@@ -91,13 +91,7 @@ export function labelChoiceData(mode: LabelMode, label: unknown): Record<string,
     }),
     ...(type === 'image' && { [LABEL_IMAGE_SOURCE]: mode === 'person' ? 'person' : 'custom' }),
     ...(mode !== 'home_assistant' && {
-      label:
-        typeof label === 'string' &&
-        (mode === 'text' ||
-          (mode === 'image' && labelImageSourceOf(label) !== 'person') ||
-          labelModeOf(label) === mode)
-          ? label
-          : '',
+      label: typeof label === 'string' ? label : '',
     }),
   };
 }
