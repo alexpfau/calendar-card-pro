@@ -760,7 +760,8 @@ in the order you set: Anna's errands, then her chores, as her page in the To-dos
 
 - **A small gray title** says the list's name, after its own label where it has one, and how many
   to-dos are open. It stays in view while its list scrolls. A list with nothing left says **All
-  done** there, and one that is unavailable, read-only or add-only says so too.
+  done** there, and one that is unavailable, read-only or add-only says so too. It keeps its size
+  and gray whatever `sidebar_list_name_font_size` and `sidebar_list_name_color` are set to.
 - **Overdue to-dos come first in each list**, then the others by due. The lists no longer share one
   order, which **Today** still gives you, and no row needs to name its list.
 - **A list with something overdue further down** is named at the foot of the sidebar, such as
@@ -825,16 +826,16 @@ todos:
   sidebar_todo_color: var(--primary-text-color)
 ```
 
-| Option                                | Type   | Default                       | Description                                                |
-| ------------------------------------- | ------ | ----------------------------- | ---------------------------------------------------------- |
-| `todos → sidebar_density`             | string | `default`                     | `default` or `compact`                                     |
-| `todos → sidebar_list_name_font_size` | string | from `sidebar_density`        | Each list's name, and Today mode's headings                |
-| `todos → sidebar_list_name_color`     | string | each list's own color         | Every list's name; each list's rings keep its own color    |
-| `todos → sidebar_todo_font_size`      | string | from `sidebar_density`        | A to-do's title, and its ring                              |
-| `todos → sidebar_todo_color`          | string | `var(--primary-text-color)`   | An open to-do's title                                      |
-| `todos → sidebar_secondary_font_size` | string | from `sidebar_density`        | Due words, Today mode's list names, counts and **+N more** |
-| `todos → sidebar_secondary_color`     | string | `var(--secondary-text-color)` | The same text                                              |
-| `todos → sidebar_row_height`          | string | from `sidebar_density`        | A one-line row's height, at least 24 px                    |
+| Option                                | Type   | Default                       | Description                                                                                         |
+| ------------------------------------- | ------ | ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `todos → sidebar_density`             | string | `default`                     | `default` or `compact`                                                                              |
+| `todos → sidebar_list_name_font_size` | string | from `sidebar_density`        | Each list's name, and Today mode's headings, but not a [tile's title](#each-list-on-its-own)        |
+| `todos → sidebar_list_name_color`     | string | each list's own color         | Every list's name but a [tile's title](#each-list-on-its-own); each list's rings keep its own color |
+| `todos → sidebar_todo_font_size`      | string | from `sidebar_density`        | A to-do's title, and its ring                                                                       |
+| `todos → sidebar_todo_color`          | string | `var(--primary-text-color)`   | An open to-do's title                                                                               |
+| `todos → sidebar_secondary_font_size` | string | from `sidebar_density`        | Due words, Today mode's list names, counts and **+N more**                                          |
+| `todos → sidebar_secondary_color`     | string | `var(--secondary-text-color)` | The same text                                                                                       |
+| `todos → sidebar_row_height`          | string | from `sidebar_density`        | A one-line row's height, at least 24 px                                                             |
 
 - **Default** draws titles 1 px under `event_font_size` and due words 1 px under
   `time_font_size`, list names at 15 px, one-line rows from 32 px and list headers from 32 px, and

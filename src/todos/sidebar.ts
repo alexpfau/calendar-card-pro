@@ -144,7 +144,10 @@ interface Readings {
  * card's host, which outlives the session a disconnect releases; a reading that has gone stale is
  * corrected by the observer's first report.
  */
-const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolean }>();
+const lastReadings = new WeakMap<
+  TodoHost,
+  { readings: Readings; twoLine: boolean; naming: boolean }
+>();
 
 /**
  * An element's size read from the layout at once, as the sidebar's observer would report it: the
@@ -300,6 +303,11 @@ export function createSidebar(
   let readings: Readings | undefined = lastReadings.get(host)?.readings;
   let twoLine = lastReadings.get(host)?.twoLine ?? false;
   /**
+   * Whether the blocks drawn may name their rows' lists, as every one does but a list shown alone
+   * and a profile's tiles: only then do the lines count on room for a name (backlog item 912).
+   */
+  let naming = lastReadings.get(host)?.naming ?? true;
+  /**
    * Whether this sidebar has taken a reading of its own. Until then a plan drawn from the card's
    * last reading is provisional, so the first reading always replaces it, held or not: opened with
    * the keyboard on a heading, the focus holds it at once, and the dashboard may have changed size
@@ -406,6 +414,7 @@ export function createSidebar(
    */
   const syncTiles = (scroll: HTMLElement) => {
     const line = scroll.querySelector<HTMLElement>(':scope > .todo-sb-ahead');
+    const lines = scroll.parentElement?.querySelector(':scope > .todo-sb-ahead-lines');
     const end = scroll.scrollTop + scroll.clientHeight;
     const edge = end - (line?.offsetHeight ?? 0);
     const more = scroll.scrollHeight - end > 1;
@@ -415,18 +424,18 @@ export function createSidebar(
       tile.toggleAttribute('data-pinned', top < 0 && top + tile.offsetHeight > 0);
       if (line && more && ahead === undefined && tile.offsetTop > edge) {
         const key = tile.dataset.blockKey!;
-        if (line.querySelector(`[data-ahead="${CSS.escape(key)}"]`)) ahead = key;
+        if (lines?.querySelector(`[data-ahead="${CSS.escape(key)}"]`)) ahead = key;
       }
     }
-    for (const button of line?.querySelectorAll<HTMLElement>('[data-ahead]') ?? []) {
+    let left: string | undefined;
+    for (const button of lines?.querySelectorAll<HTMLElement>('[data-ahead]') ?? []) {
       const shown = button.dataset.ahead === ahead;
-      // Gone from under the keyboard as its list comes into view: that list's title takes the focus.
-      if (!shown && button.hasAttribute('data-shown') && deepActive() === button) {
-        focusTile(scroll, button.dataset.ahead!);
-      }
+      if (!shown && deepActive() === button) left = button.dataset.ahead;
       button.toggleAttribute('data-shown', shown);
     }
     scroll.parentElement?.toggleAttribute('data-ahead', ahead !== undefined);
+    // A line gone from under the keyboard, its list in view or another nearer, hands its focus on.
+    if (left !== undefined) handOn(scroll, left);
   };
   /**
    * Hands focus to a tile's title, where what follows is that list.
@@ -445,6 +454,34 @@ export function createSidebar(
       title.focus({ preventScroll: true });
     }
     return tile;
+  };
+  /**
+   * Hands on the focus a tile's line or title had when it went: to that list's title where it is in
+   * view, else to the line shown now, else to the choice shown, so it never lands out of sight.
+   *
+   * @param scroll - The scroller
+   * @param key - The tile's key
+   */
+  const handOn = (scroll: HTMLElement, key: string) => {
+    const tile = scroll.querySelector<HTMLElement>(
+      `:scope > [data-block-key="${CSS.escape(key)}"]`,
+    );
+    const title = tile?.querySelector<HTMLElement>('.todo-sb-tile');
+    const top = (tile?.offsetTop ?? 0) - scroll.scrollTop;
+    if (
+      tile &&
+      title &&
+      top + tile.offsetHeight > title.offsetHeight &&
+      top + title.offsetHeight / 2 < scroll.clientHeight
+    ) {
+      focusTile(scroll, key);
+      return;
+    }
+    (
+      root()?.querySelector<HTMLElement>('.todo-sb-ahead-lines > [data-shown]') ??
+      root()?.querySelector<HTMLElement>(`.${SWITCHER_ITEM}[aria-pressed="true"]`) ??
+      session.focusTarget()
+    ).focus({ preventScroll: true });
   };
   const syncScrollCue = () => {
     const scroll = scroller();
@@ -1650,8 +1687,11 @@ export function createSidebar(
   /**
    * The lines at the foot of the view that name a list with something overdue further down (backlog
    * item 912), "School ⊙ 1 ↓": one for each such tile but the first, which stands at the top, and
-   * at most one shown, the nearest below (`syncTiles`). A press scrolls to its tile. First among
-   * what scrolls, so a keyboard and a screen reader meet it before every to-do above that list.
+   * at most one shown, the nearest below (`syncTiles`). A press scrolls to its tile. They stand
+   * before what scrolls, so a keyboard and a screen reader meet them before every to-do above that
+   * list, and outside it, so the focus one takes never scrolls the rows: a browser may bring what
+   * is focused in a scroller away from its edge. Their ground scrolls with the rows
+   * (`.todo-sb-ahead`), so a finger beside the words still moves them.
    *
    * @param blocks - The tiles
    * @returns The lines, none where none could show
@@ -1660,8 +1700,18 @@ export function createSidebar(
     const late = blocks.slice(1).filter(({ list }) => list?.available && list.overdueCount);
     if (!late.length) return nothing;
     const language = host.language();
-    return html`<div class="todo-sb-ahead">
-      ${late.map(
+    return html`<div
+      class="todo-sb-ahead-lines"
+      @wheel=${(ev: WheelEvent) => {
+        const scroll = scroller();
+        if (!scroll || ev.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return;
+        ev.preventDefault();
+        scroll.scrollTop += ev.deltaY;
+      }}
+    >
+      ${repeat(
+        late,
+        ({ key }) => key,
         ({ key, list }) =>
           html`<button
             type="button"
@@ -2363,6 +2413,23 @@ export function createSidebar(
     </div>`;
   };
 
+  /**
+   * Whether every row takes two lines (spec §6.4, backlog items 817 and 821): below the room a title
+   * needs beside its source, its faces and its due, which share its line, the source and the due go
+   * under the title and the faces to the row's end.
+   *
+   * @param at - The readings
+   * @param below - The title room below which they do
+   * @returns Whether they do
+   */
+  const needsTwo = (at: Readings, below: number): boolean =>
+    at.room -
+      at.due -
+      DUE_GAP -
+      (naming && at.source ? at.source + SOURCE_GAP : 0) -
+      (at.faces ? at.faces + FACES_GAP : 0) <
+    below;
+
   /** Reads what the observer reported, together, and commits a changed reading once. */
   const commit = () => {
     cancelFrame = undefined;
@@ -2432,19 +2499,8 @@ export function createSidebar(
       return;
     }
     readings = next;
-    // A one-line row's title shares its line with its source, its faces and its due (spec §6.4,
-    // backlog items 817 and 821): below the room a title needs beside all three, every row takes
-    // two lines, the source and the due under the title and the faces at the row's end.
-    const titleRoom =
-      next.room -
-      next.due -
-      DUE_GAP -
-      (next.source ? next.source + SOURCE_GAP : 0) -
-      (next.faces ? next.faces + FACES_GAP : 0);
-    twoLine = twoLine
-      ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
-      : titleRoom < TWO_LINE_BELOW;
-    lastReadings.set(host, { readings, twoLine });
+    twoLine = needsTwo(next, TWO_LINE_BELOW + (twoLine ? TWO_LINE_HYSTERESIS : 0));
+    lastReadings.set(host, { readings, twoLine, naming });
     // A new measurement shares the room out afresh, which is drawn at once.
     motion.skip();
     host.requestUpdate();
@@ -2514,6 +2570,15 @@ export function createSidebar(
       const reachable = host.setup().reachable;
       const { items, shown } = switcherOf(mode, lists);
       alone = shown;
+      // Decided as the list is chosen rather than once its rows are measured, so they never draw at
+      // one height and then at another.
+      if (naming !== !shown) {
+        naming = !shown;
+        if (readings) {
+          twoLine = needsTwo(readings, TWO_LINE_BELOW);
+          lastReadings.set(host, { readings, twoLine, naming });
+        }
+      }
       // Read while the row still stands as it was drawn before.
       const row = root()?.querySelector<HTMLElement>('.todo-sb-switcher');
       if (row && row.childElementCount !== items.length + 1) {
@@ -2525,6 +2590,7 @@ export function createSidebar(
           : (shown?.key ?? 'all')
         : undefined;
       const blocks = lists.length ? blocksToDraw(model, mode, shown?.lists ?? lists) : [];
+      const ahead = shown && tiled() ? aheadLines(blocks) : nothing;
       if (!lists.length) plan = undefined;
       // The line mode and row height the plan was made with, held with it (spec §6.6).
       const one = plan ? plan.one : mode === 'lists' && !twoLine;
@@ -2687,8 +2753,9 @@ export function createSidebar(
             : tabs
         }
         <div class="todo-sb-scroll-frame">
+          ${shown && tiled() ? html`${aloneHeader(shown)}${ahead}` : nothing}
           <div class="todo-sb-scroll" ?data-tiles=${tiled()} @scroll=${syncScrollCue}>
-            ${probes(model, mode)}${shown && tiled() ? html`${aloneHeader(shown)}${aheadLines(blocks)}` : nothing}
+            ${probes(model, mode)}
             ${
               lists.length
                 ? html`${repeat(
@@ -2794,6 +2861,7 @@ export function createSidebar(
                       </button>
                     </div>`
             }
+            ${ahead === nothing ? nothing : html`<div class="todo-sb-ahead"></div>`}
           </div>
         </div>
         ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
@@ -2917,8 +2985,8 @@ export function createSidebar(
           ).focus({ preventScroll: true });
         }
       }
-      // A line at the foot whose list has nothing overdue any more hands focus to that list's title,
-      // and a tile that left to the choice shown.
+      // A line at the foot whose list has nothing overdue any more, or a tile that left, hands focus
+      // on to what is in view.
       if (
         tileFocus &&
         !surface.querySelector(
@@ -2930,12 +2998,7 @@ export function createSidebar(
         const active = deepActive();
         if (!active || active === document.body || active === session.focusTarget()) {
           const scroll = scroller();
-          if (!scroll || !focusTile(scroll, key)) {
-            (
-              surface.querySelector<HTMLElement>(`.${SWITCHER_ITEM}[aria-pressed="true"]`) ??
-              session.focusTarget()
-            ).focus({ preventScroll: true });
-          }
+          if (scroll) handOn(scroll, key);
         }
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the

@@ -6,15 +6,18 @@
  * Friday, November 20, 2026, 10:00 UTC.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { modality } from '../src/todos/checkoff';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -395,7 +398,7 @@ describe('the List Switcher', () => {
     ]);
     expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-source')).toBeNull();
     // Named and counted for assistive technology: whose they are, then each list.
-    expect(text($(card, '.todo-sb-scroll > h3'))).toBe('Anna, 3 to-dos, 1 overdue');
+    expect(text($(card, '.todo-sb-scroll-frame > h3'))).toBe('Anna, 3 to-dos, 1 overdue');
     expect(
       $$(card, '[data-tile] > .todo-sb-tile').map((each) =>
         text(each.querySelector('.todo-visually-hidden')),
@@ -413,7 +416,9 @@ describe('the List Switcher', () => {
   it('leaves a profile with one list, and a list without one, without a title', async () => {
     const card = await mount();
     await choose(card, LIST.garden);
-    expect($(card, '[data-tile], [data-tiles], .todo-sb-end, .todo-sb-scroll > h3')).toBeNull();
+    expect(
+      $(card, '[data-tile], [data-tiles], .todo-sb-end, .todo-sb-scroll-frame > h3'),
+    ).toBeNull();
     expect(text($(card, '.todo-sb-scroll > .todo-sb-block > h3'))).toBe('Garden, 1 to-do');
   });
 
@@ -695,6 +700,51 @@ describe('the List Switcher', () => {
   });
 });
 
+describe('how a profile’s tiles are drawn', () => {
+  const sheet = declarations(todoStyles(css).cssText);
+  const declared = (selector: string, property: string) =>
+    sheet
+      .filter((each) => !each.at.length && each.selectors.includes(selector))
+      .filter((each) => each.property === property)
+      .map((each) => each.value);
+
+  it('counts on room for a list’s name only where rows name their lists', async () => {
+    const card = await mount();
+    // A name so wide that a title beside it keeps too little of the 200 px measured.
+    for (const each of $$(card, '.todo-sb-source')) deliverWidth(each, 120, 14);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+    const two = () => $(card, '.todo-sb')!.classList.contains('two-line');
+    expect(two()).toBe(true);
+    // At once, before anything is measured again.
+    await choose(card, LIST.anna);
+    expect(two()).toBe(false);
+    await choose(card, LIST.groceries);
+    expect(two()).toBe(false);
+    await choose(card, 'all');
+    expect(two()).toBe(true);
+  });
+
+  it('grounds a pinned title and the line on a color no theme’s value can void', () => {
+    for (const box of ['[data-pinned] > .todo-sb-tile', '.todo-sb-ahead']) {
+      // A gradient read in a color's place voids the declaration it is in: never this one.
+      expect(declared(`${box}::before`, 'background-color')).toEqual(['Canvas']);
+      expect(declared(`${box}::before`, 'background')).toEqual([]);
+      // Nor is the card's color read in the same box.
+      expect(declared(`${box}::before`, 'background-image').join()).not.toContain('--card-');
+      expect(declared(`${box}::before`, 'background-image').join()).not.toContain('calendar-card-');
+      expect(declared(`${box}::before`, 'inset')).toEqual(['0']);
+    }
+  });
+
+  it('cuts a line’s name short, never its count or its arrow', () => {
+    expect(declared('.todo-sb-ahead-lines', 'grid-template-columns')).toEqual(['minmax(0, 1fr)']);
+    expect(declared('.todo-sb-ahead-lines .todo-badge', 'flex')).toEqual(['none']);
+    expect(declared('.todo-sb-ahead-lines .todo-icon', 'flex')).toEqual(['none']);
+    expect(declared('.todo-sb-open-words', 'text-overflow')).toEqual(['ellipsis']);
+  });
+});
+
 describe('a profile’s lists longer than the sidebar', () => {
   /** Errands and School, and Chores after them, laid out 700, 300 and 300 px tall in a 400 px view. */
   const CHORES = GROCERIES;
@@ -751,7 +801,7 @@ describe('a profile’s lists longer than the sidebar', () => {
   };
   /** The line at the foot as seen, or none. */
   const line = (card: Card) => {
-    const shown = $$(card, '.todo-sb-ahead > [data-shown]');
+    const shown = $$(card, '.todo-sb-ahead-lines > [data-shown]');
     expect(shown.length).toBeLessThan(2);
     expect($(card, '.todo-sb-scroll-frame')!.hasAttribute('data-ahead')).toBe(shown.length === 1);
     return shown.length ? text(shown[0]) : undefined;
@@ -769,14 +819,14 @@ describe('a profile’s lists longer than the sidebar', () => {
     await choose(card, LIST.anna);
     // School's is due today only, and Errands' own overdue one is in view.
     expect(line(card)).toBeUndefined();
-    expect($(card, '.todo-sb-ahead')).toBeNull();
+    expect($(card, '.todo-sb-ahead, .todo-sb-ahead-lines')).toBeNull();
     push(CHORES, [pushed('c1', 'Sweep', LATE), pushed('c2', 'Dust', LATE)]);
     await settle([card]);
     expect(line(card)).toBe('Groceries⊙ 2');
     push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
     await settle([card]);
     expect(line(card)).toBe('School⊙ 1');
-    expect($(card, '.todo-sb-ahead > [data-shown]')!.getAttribute('aria-label')).toBe(
+    expect($(card, '.todo-sb-ahead-lines > [data-shown]')!.getAttribute('aria-label')).toBe(
       'School, 1 overdue',
     );
     // School at 700: in view once the 372 px above the line reach it, and Chores, at 1000, is next.
@@ -820,7 +870,7 @@ describe('a profile’s lists longer than the sidebar', () => {
     });
     push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
     await choose(card, LIST.anna);
-    $(card, '.todo-sb-ahead > [data-shown]')!.click();
+    $(card, '.todo-sb-ahead-lines > [data-shown]')!.click();
     expect($(card, '.todo-sb-scroll')!.scrollTop).toBe(700);
     const title = $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`);
     expect(card.shadowRoot!.activeElement).toBe(title);
@@ -837,28 +887,64 @@ describe('a profile’s lists longer than the sidebar', () => {
     expect((card.shadowRoot!.activeElement as HTMLElement | null)?.dataset.choice).toBe(LIST.anna);
   });
 
-  it('hands focus to that list as its line goes, scrolled into view or done elsewhere', async () => {
+  it('hands focus to that list as its line goes, where its title is in view', async () => {
     const card = await mount(three);
-    const title = () => $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`);
     push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
     await choose(card, LIST.anna);
-    const focus = () => $(card, '.todo-sb-ahead > [data-shown]')!.focus();
-    focus();
+    $(card, '.todo-sb-ahead-lines > [data-shown]')!.focus();
     scrollTo(card, 400);
-    expect(card.shadowRoot!.activeElement).toBe(title());
-    scrollTo(card, 0);
-    focus();
+    expect(card.shadowRoot!.activeElement).toBe(
+      $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`),
+    );
+  });
+
+  it('never turns the focused line into another list’s, nor hands focus out of sight', async () => {
+    const card = await mount(three);
+    const shown = () => $(card, '.todo-sb-ahead-lines > [data-shown]');
+    const focused = () => card.shadowRoot!.activeElement as HTMLElement | null;
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    push(CHORES, [pushed('c1', 'Sweep', LATE)]);
+    await choose(card, LIST.anna);
+    const school = shown()!;
+    school.focus();
+    // School's done elsewhere: its own line goes, and the next list's, another button, takes focus.
     push(SCHOOL, [pushed('s1', 'Sign the form')]);
     await settle([card]);
-    expect($(card, '.todo-sb-ahead')).toBeNull();
-    expect(card.shadowRoot!.activeElement).toBe(title());
+    expect(school.isConnected).toBe(false);
+    expect(text(shown())).toBe('Groceries⊙ 1');
+    expect(focused()).toBe(shown());
+    // A nearer list's line takes it over the same way.
+    const chores = shown();
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    await settle([card]);
+    expect(text(shown())).toBe('School⊙ 1');
+    expect(shown()).not.toBe(chores);
+    expect(focused()).toBe(shown());
+    // None left, and School's title out of view at 700: the avatar shown.
+    push(SCHOOL, [pushed('s1', 'Sign the form')]);
+    push(CHORES, [pushed('c1', 'Sweep')]);
+    await settle([card]);
+    expect(shown()).toBeNull();
+    expect(focused()?.dataset.choice).toBe(LIST.anna);
+    expect($(card, '.todo-sb-scroll')!.scrollTop).toBe(0);
+  });
+
+  it('keeps its lines out of what scrolls, where focus on one would scroll the rows', async () => {
+    const card = await mount(three);
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    await choose(card, LIST.anna);
+    expect($(card, '.todo-sb-scroll [data-ahead]')).toBeNull();
+    // Before the rows for a keyboard and a screen reader; their ground is the last of what scrolls.
+    const lines = $(card, '.todo-sb-ahead-lines')!;
+    expect(lines.nextElementSibling).toBe($(card, '.todo-sb-scroll'));
+    expect($(card, '.todo-sb-scroll')!.lastElementChild!.className).toBe('todo-sb-ahead');
   });
 
   it('draws no line for a list shown alone, however much of it is overdue', async () => {
     const card = await mount();
     push(GROCERIES, [pushed('g1', 'Milk', LATE)]);
     await choose(card, LIST.groceries);
-    expect($(card, '.todo-sb-ahead')).toBeNull();
+    expect($(card, '.todo-sb-ahead, .todo-sb-ahead-lines')).toBeNull();
   });
 });
 

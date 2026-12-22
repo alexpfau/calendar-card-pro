@@ -4297,9 +4297,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A tile's title, where a profile shown alone draws each of its lists as one (backlog item
        912): the To-dos view's gray heading at the sidebar's size, so it never reads as a block's
        title under All. It stays at the top while its tile scrolls, on a ground only then
-       (data-pinned, sidebar.ts › syncTiles): the panel's and the tile's tints over the card's own
-       background, over the dashboard's page color where the card's lets it through, over the
-       system's where a theme makes that see-through too, so nothing under it ever shows. */
+       (data-pinned, sidebar.ts › syncTiles). */
     .todo-sb-tile {
       position: sticky;
       z-index: 3;
@@ -4350,28 +4348,56 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       border-radius: 6px;
     }
 
-    [data-pinned] > .todo-sb-tile,
-    [data-pinned] > .todo-sb-tile::after {
+    /* The ground of a pinned title and of the line at the foot (.todo-sb-ahead): the tints over the
+       card's color, over the page's, over the system's, reaching 6px and 24px past them, where rows
+       fade under it (::after). A theme's value that is no color, a gradient for a card's background
+       above all, voids the declaration it is read in, so under that ground lies one whose color
+       nothing voids (::before), as long as the title or the line and no longer. */
+    [data-pinned] > .todo-sb-tile::before,
+    [data-pinned] > .todo-sb-tile::after,
+    .todo-sb-ahead::before,
+    .todo-sb-ahead::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    [data-pinned] > .todo-sb-tile::before,
+    .todo-sb-ahead::before {
+      background-color: Canvas;
+      background-image:
+        linear-gradient(var(--todo-tile-fill, transparent) 0 0),
+        linear-gradient(var(--todo-tint) 0 0), linear-gradient(var(--primary-background-color) 0 0);
+    }
+
+    [data-pinned] > .todo-sb-tile::after,
+    .todo-sb-ahead::after {
       background:
-        linear-gradient(var(--todo-tile-fill, var(--todo-tint)) 0 0),
+        linear-gradient(var(--todo-tile-fill, transparent) 0 0),
         linear-gradient(var(--todo-tint) 0 0),
         linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
         linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
     }
 
-    /* A row passes under the title softly. */
     [data-pinned] > .todo-sb-tile::after {
-      content: '';
-      position: absolute;
-      inset-block: 100% auto;
-      inset-inline: 0;
-      block-size: 6px;
-      -webkit-mask-image: linear-gradient(#000, transparent);
-      mask-image: linear-gradient(#000, transparent);
-      pointer-events: none;
+      inset-block-end: -6px;
+      -webkit-mask-image: linear-gradient(to top, transparent, #000 6px);
+      mask-image: linear-gradient(to top, transparent, #000 6px);
     }
 
-    .todo-sb-block[data-drop-over] {
+    .todo-sb-ahead::after {
+      inset-block-start: -24px;
+      -webkit-mask-image: linear-gradient(transparent, #000 24px);
+      mask-image: linear-gradient(transparent, #000 24px);
+    }
+
+    [data-pinned] > .todo-sb-tile {
+      --todo-tile-fill: var(--todo-tint);
+    }
+
+    .todo-sb-block[data-drop-over] > .todo-sb-tile {
       --todo-tile-fill: var(--todo-selected);
     }
 
@@ -4386,73 +4412,60 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* The line at the foot of the view that names a list with something overdue further down
-       (backlog item 912), in "+N more"'s type. It scrolls with nothing and takes no room: laid out
-       last, whatever its place in the document, drawn over the rows' last 28px, 44px under a finger,
-       and stuck to the scroller's foot. It is part of the scroller, so a finger on it scrolls the
-       rows, and its ground is opaque and takes a press beside its words, so no row unseen under it
-       is ever pressed. */
-    .todo-sb-scroll[data-tiles] {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .todo-sb-scroll[data-tiles] > * {
-      flex: none;
+       (backlog item 912), in "+N more"'s type. Its ground is the last of what scrolls, stuck to the
+       scroller's foot over the rows' last 28px, 44px under a finger, and takes no room: a finger on
+       it moves the rows, and no row unseen under it is ever pressed. Its words lie over the
+       scroller, outside it and over its ground, where the focus they take scrolls nothing. */
+    .todo-sb-ahead,
+    .todo-sb-ahead-lines {
+      --todo-sb-ahead: max(28px, calc(1em * var(--todo-sb-meta-leading) + 8px));
+      block-size: var(--todo-sb-ahead);
+      font-size: var(--todo-sb-meta-size);
     }
 
     .todo-sb-ahead {
-      --todo-sb-ahead: max(28px, calc(1em * var(--todo-sb-meta-leading) + 8px));
       position: sticky;
       z-index: 4;
       inset-block-end: 0;
-      order: 1;
-      display: grid;
-      align-items: center;
-      box-sizing: border-box;
-      block-size: var(--todo-sb-ahead);
       margin-block-start: calc(-1 * var(--todo-sb-ahead));
-      padding-inline-start: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
-      font-size: var(--todo-sb-meta-size);
       visibility: hidden;
     }
 
-    .todo-sb-ahead > .todo-sb-more {
+    .todo-sb-ahead-lines {
+      position: absolute;
+      z-index: 5;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      box-sizing: border-box;
+      padding-inline: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
+      pointer-events: none;
+    }
+
+    .todo-sb-ahead-lines > .todo-sb-more {
       grid-area: 1 / 1;
       gap: 5px;
       margin-block: 0;
       visibility: hidden;
+      pointer-events: auto;
     }
 
-    .todo-sb-ahead .todo-icon {
+    /* Only the name gives way. */
+    .todo-sb-ahead-lines .todo-badge {
+      flex: none;
+    }
+
+    .todo-sb-ahead-lines .todo-icon {
       flex: none;
       inline-size: 13px;
       block-size: 13px;
     }
 
     [data-ahead] > .todo-sb-scroll > .todo-sb-ahead,
-    .todo-sb-ahead > [data-shown] {
+    .todo-sb-ahead-lines > [data-shown] {
       visibility: visible;
-    }
-
-    .todo-sb-ahead,
-    .todo-sb-ahead::before {
-      background:
-        linear-gradient(var(--todo-tint) 0 0),
-        linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
-        linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
-    }
-
-    /* The rows fade out above it, in place of the scroller's own fade, which would take it too. */
-    .todo-sb-ahead::before {
-      content: '';
-      position: absolute;
-      inset-block: auto 100%;
-      inset-inline: 0;
-      block-size: 24px;
-      -webkit-mask-image: linear-gradient(transparent, #000);
-      mask-image: linear-gradient(transparent, #000);
-      pointer-events: none;
     }
 
     .todo-sb-scroll-frame[data-ahead] > .todo-sb-scroll {
@@ -4462,11 +4475,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     @media (pointer: coarse) {
-      .todo-sb-ahead {
+      .todo-sb-ahead,
+      .todo-sb-ahead-lines {
         --todo-sb-ahead: 44px;
       }
 
-      .todo-sb-ahead > .todo-sb-more {
+      .todo-sb-ahead-lines > .todo-sb-more {
         min-inline-size: 44px;
         block-size: 44px;
       }
@@ -7375,10 +7389,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         color: ButtonText;
       }
 
-      [data-pinned] > .todo-sb-tile,
+      [data-pinned] > .todo-sb-tile::before,
       [data-pinned] > .todo-sb-tile::after,
-      .todo-sb-ahead,
-      .todo-sb-ahead::before {
+      .todo-sb-ahead::before,
+      .todo-sb-ahead::after {
         background: Canvas;
       }
 
