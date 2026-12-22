@@ -4114,6 +4114,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     }
 
+    /* Grayed out with its avatar and its number (backlog item 911): being there still says overdue,
+       and amber is left to the one shown, or to all of them under All. */
+    .todo-sb-choice-off .todo-sb-choice-overdue {
+      background: var(--secondary-text-color);
+    }
+
     @media (hover: hover) {
       .todo-sb-switcher:not([data-dragging]) .todo-sb-choice:hover {
         background: var(--todo-row-wash-hover);
@@ -7178,7 +7184,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         color: ButtonText;
       }
 
-      .todo-sb-choice-overdue {
+      .todo-sb-choice-overdue,
+      .todo-sb-choice-off .todo-sb-choice-overdue {
         background: ButtonText;
         forced-color-adjust: none;
       }

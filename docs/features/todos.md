@@ -673,7 +673,7 @@ todos:
   with its profile's avatar, its name and its number of open to-dos, with an orange dot ahead of the
   number where any is overdue.
 - **Press an avatar** to see that list alone, with every to-do in it; a long list scrolls. The
-  other avatars gray out, and the list's title makes way for to-dos: its **+** moves up beside
+  other avatars gray out, their dots with them, and the list's title makes way for to-dos: its **+** moves up beside
   **Today** and **Lists**. Press the avatar again, or **All**, to bring every list back.
 - **Open in To-dos**, after the last to-do, opens the same list in the
   [To-dos view](#the-to-dos-view), on a card that has one.
