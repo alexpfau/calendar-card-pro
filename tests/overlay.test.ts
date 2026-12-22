@@ -8,7 +8,7 @@ import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { pickHeadingDay } from './helpers/heading-date-picker';
+import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
@@ -73,6 +73,7 @@ interface CardUnderTest extends HTMLElement {
   updateEvents(force?: boolean): Promise<void>;
   handleAction(action: Types.ActionConfig): void;
   readonly config: Types.Config;
+  fitToWidth(width: number): void;
 }
 
 interface OverlayUnderTest extends HTMLElement {
@@ -605,12 +606,42 @@ describe('opening on the day pressed', () => {
 });
 
 describe('the toolbar’s Open Full Size button', () => {
+  it('carries a Narrow Month heading pick and keeps the opener’s weeks in Wide Month', async () => {
+    const card = await mount({
+      view: 'month',
+      start_date: '2026-11-18',
+      month: { start: 'week', weeks: 3 },
+      overlay: { view: 'month' },
+      toolbar: { ...BASE.toolbar, overlay: true },
+    });
+    card.fitToWidth(320);
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('.month-narrow')).not.toBeNull();
+    const rangeOf = (card: CardUnderTest) =>
+      card.shadowRoot!.querySelector('.toolbar-range-text')!.textContent!.trim();
+    const range = rangeOf(card);
+    pickHeadingDay(card, '2026-11-29');
+    await card.updateComplete;
+    expect(rangeOf(card)).toBe(range);
+    pointerClick(card.shadowRoot!.querySelector<HTMLButtonElement>('.overlay-button')!);
+    await settle();
+    const opened = inner()!;
+    opened.fitToWidth(900);
+    await settle();
+    expect(rangeOf(opened)).toBe(range);
+    expect(headingDatePicker(opened).date).toEqual(new Date(2026, 10, 29));
+    expect(
+      opened.shadowRoot!.querySelector('.month-day[aria-selected="true"] + .month-date .day')
+        ?.textContent,
+    ).toBe('29');
+  });
+
   it.each([
     ['list', '2026-11-25', undefined],
-    ['month', '2026-11-29', true],
+    ['month', '2026-11-29', '2026-11-29'],
   ] as const)(
     'in Full Size, carries the picked day only when the layout changes to %s',
-    async (view, expected, fromHeading) => {
+    async (view, expected, headingDay) => {
       const card = await mount({
         start_date: '2026-11-18',
         overlay: { view },
@@ -621,7 +652,7 @@ describe('the toolbar’s Open Full Size button', () => {
       pointerClick(card.shadowRoot!.querySelector<HTMLButtonElement>('.overlay-button')!);
       await settle();
       expect(lastParams().day?.toISOString().slice(0, 10)).toBe(expected);
-      expect(lastParams().fromHeading).toBe(fromHeading);
+      expect(lastParams().headingDay?.toISOString().slice(0, 10)).toBe(headingDay);
       if (view === 'month') {
         expect(
           inner()?.shadowRoot?.querySelector('.month-day[aria-selected="true"]'),

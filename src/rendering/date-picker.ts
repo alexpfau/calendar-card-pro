@@ -249,7 +249,7 @@ export class DatePicker extends Shell.PopoverShell {
           : dayInMonth(date, year, index);
         const label = years
           ? Paging.monthHeadingYear(target, language)
-          : Paging.monthHeadingMonth(target, language, 'short');
+          : Paging.monthChoiceLabel(target, language);
         return html` <button
           type="button"
           class="cell choice"
@@ -523,7 +523,7 @@ export class DatePicker extends Shell.PopoverShell {
       }
       .choice {
         text-align: center;
-        padding: 6px;
+        padding: 6px 2px;
         overflow-wrap: anywhere;
       }
       .year-range {

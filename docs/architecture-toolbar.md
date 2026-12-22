@@ -75,8 +75,8 @@ the configuration.
   shell as Search, including inside Full Size. It shares Month's week rows, weekday labels, keyboard
   movement, week numbers and day marks, and the toolbar's month names. Browsing stays in the panel;
   choosing a date uses the usual paging path. The heading selection is separate from the page's
-  resize anchor: it marks Wide Month and travels to another layout, but not to the same layout in
-  Full Size. Event forms are unchanged.
+  resize anchor: while the page holds it, it marks Wide Month and travels to another layout.
+  Full Size in Month can carry both the page and the chosen day. Event forms are unchanged.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen

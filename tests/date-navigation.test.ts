@@ -1037,6 +1037,19 @@ describe('the date navigation', () => {
     },
   );
 
+  it.each(['sk', 'bg', 'lt'])('names all twelve picker month choices in %s', async (language) => {
+    const card = await mount({ view: 'month', language });
+    const picker = await openDatePicker(card);
+    const panel = picker.shadowRoot!;
+    panel.querySelector<HTMLButtonElement>('.period.months')!.click();
+    await picker.updateComplete;
+    const labels = [...panel.querySelectorAll('.choice')].map((choice) =>
+      choice.textContent!.trim(),
+    );
+    expect(new Set(labels).size).toBe(12);
+    expect(labels.filter((label) => !/\p{L}/u.test(label))).toEqual([]);
+  });
+
   it('browses without turning the card and marks a choice on the same wide Month page', async () => {
     const card = await mount({
       view: 'month',
@@ -1117,6 +1130,69 @@ describe('the date navigation', () => {
     await settle(wide);
     expect(wideMonthMark(wide)).toBe('2026-12-23');
   });
+
+  it.each([
+    ['tile', true],
+    ['dot', false],
+  ] as const)(
+    'picking Today at home updates Reset for indicator %s',
+    async (today_indicator, unavailable) => {
+      const card = await mount({
+        view: 'month',
+        start_date: 'today',
+        today_indicator,
+        toolbar: { ...BASE.toolbar, reset: true },
+      });
+      await measure(card, 900);
+      await pick(card, '2026-06-17');
+      expect(root(card).querySelector('.reset-button')!.classList.contains('unavailable')).toBe(
+        unavailable,
+      );
+    },
+  );
+
+  it.each([
+    ['today', '2026-12-30', `Dec 30${TO}Jan 3`],
+    ['start_of_week', '2026-12-28', `Dec 28${TO}Jan 1`],
+  ])(
+    'stops using a heading pick after the %s home window moves past it',
+    async (start_date, home, label) => {
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      const list = await mount({
+        start_date,
+        days_to_show: 5,
+        toolbar: { ...BASE.toolbar, view_switcher: true },
+      });
+      await measure(list, 900);
+      await pick(list, '2026-12-24');
+      vi.setSystemTime(new Date(2026, 11, 23, 10));
+      expect(getLocalDateKey(headingDatePicker(list).date)).toBe('2026-12-24');
+      vi.setSystemTime(new Date(2026, 11, 30, 10));
+      expect(getLocalDateKey(headingDatePicker(list).date)).toBe(home);
+      await switchTo(list, 'column');
+      expect(range(list)).toBe(label);
+    },
+  );
+
+  it.each(['paging away and back', 'Home at home', 'a new configuration'])(
+    'forgets the heading pick on %s',
+    async (change) => {
+      const card = await mount();
+      await pick(card, '2026-06-18');
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-18');
+      if (change === 'paging away and back') {
+        await press(card, 'next');
+        await press(card, 'previous');
+      } else if (change === 'Home at home') {
+        await press(card, 'home');
+      } else {
+        card.setConfig(buildConfig({ ...BASE, title: 'Calendar' }));
+        await settle(card);
+      }
+      expect(range(card)).toBe(`Jun 15${TO}21`);
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-15');
+    },
+  );
 
   it('does not carry a picked Today from List home after the Home window moves', async () => {
     vi.setSystemTime(new Date(2026, 11, 23, 10));
@@ -1241,6 +1317,23 @@ describe('a layout that pages through weeks (#1473)', () => {
     // Home again, so the arrows lead from it.
     expect(await step(card, 'next')).toEqual([22, 23, 24, 25, 26]);
   }, 30_000);
+
+  it('refits around a weekly heading pick only while its home page still holds it', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    expect(drawnDays(card)).toEqual([17, 18]);
+    await pick(card, '2026-06-18');
+    await measure(card, GRID_WIDTH[1]);
+    expect(drawnDays(card)).toEqual([18]);
+    await measure(card, GRID_WIDTH[2]);
+    expect(drawnDays(card)).toEqual([17, 18]);
+
+    vi.setSystemTime(new Date(2026, 5, 19, 10));
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-19');
+    await measure(card, GRID_WIDTH[1]);
+    expect(drawnDays(card)).toEqual([19]);
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-19');
+  });
 
   it('walks the window two days at a time where two are drawn, and leaps the weekend', async () => {
     const card = await mount(WORK_WEEK_GRID);

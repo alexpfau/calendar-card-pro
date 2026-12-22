@@ -731,6 +731,17 @@ function namesMonth(date: Date, language: string, form: MonthForm): boolean {
   return month !== undefined && /\p{L}/u.test(month.value);
 }
 
+function namedMonthForm(date: Date, language: string): MonthForm {
+  return namesMonth(date, language, 'short') || !namesMonth(date, language, 'long')
+    ? 'short'
+    : 'long';
+}
+
+/** The picker's month choice, abbreviated only where the abbreviation keeps its name. */
+export function monthChoiceLabel(date: Date, language: string): string {
+  return monthHeadingMonth(date, language, namedMonthForm(date, language));
+}
+
 /**
  * The words a list writes at the start of a month rule: the month the rule opens, with its year,
  * abbreviated as the toolbar's heading is in its short form ("Dec 2026", "Dez. 2026").
@@ -745,9 +756,7 @@ function namesMonth(date: Date, language: string, form: MonthForm): boolean {
  * @returns The label
  */
 export function monthRuleLabel(date: Date, language: string): string {
-  const form: MonthForm =
-    namesMonth(date, language, 'short') || !namesMonth(date, language, 'long') ? 'short' : 'long';
-  return monthHeading(date, language, form);
+  return monthHeading(date, language, namedMonthForm(date, language));
 }
 
 const monthHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();

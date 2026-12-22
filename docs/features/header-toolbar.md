@@ -248,9 +248,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 ::: details More About Switching
 
 - **Your place comes along.** The next layout opens on the day you picked in the date panel or
-  [Narrow Month](/features/month-view#the-narrow-month). Otherwise it keeps the date in view if
-  you've paged away. Choosing Today while already home leaves each layout to open on its own
-  starting days. The home button takes each layout back there; see
+  [Narrow Month](/features/month-view#the-narrow-month), as long as that day is still on the page.
+  Otherwise it keeps the date in view if you've paged away. Choosing Today while already home
+  leaves each layout to open on its own starting days. The home button takes each layout back there; see
   [Paging Through Months](/features/month-view#paging-through-months).
 - **Month opens today's month** when `start_date` is Tomorrow or Start of Week. The card reloads
   its events to switch only to carry you to days it has not loaded yet, such as from a day picked on a narrow
@@ -947,6 +947,8 @@ toolbar:
 
 - The full-size card opens in Grid on a week, where the card is, unless the card's `overlay`
   option says otherwise; see [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
+- When Full Size opens in the same layout after a date picker choice, it keeps the current page.
+  In Month it keeps the chosen day marked as well.
 - A tap on a day can open it too, on that day, with `day_tap_action: overlay`, which is easier to
   find on a wall tablet than a button. In a month, one day in Grid with lanes shows the day large,
   and `size: screen` gives it the whole screen:

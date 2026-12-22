@@ -75,7 +75,7 @@ import {
   syncIdentityStyles,
 } from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
-import { isCssWideKeyword } from './rendering/leaves';
+import { isCssWideKeyword, isTileIndicator } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -3219,7 +3219,7 @@ class CalendarCardPro extends LitElement {
    * explicit heading selection can also mark Wide Month.
    */
   private _monthSelection: MonthDay.MonthSelection | null = null;
-  /** The heading pick on this page, which may mark Month or travel to the next layout. */
+  /** The heading pick while its page holds it; it may mark Month or travel to the next layout. */
   private _headingSelection: MonthDay.MonthSelection | null = null;
   private _datePicker?: { close: () => void; current: () => boolean };
 
@@ -8081,20 +8081,21 @@ class CalendarCardPro extends LitElement {
     if (this._headingSelection === null && this._monthSelection === null) return false;
     if (this.effectiveView !== 'month') return false;
     const now = new Date();
-    if (!this._drawsNarrowMonth) return this._headingMonthDay(this._pageShown, now) !== null;
+    if (!this._drawsNarrowMonth) {
+      const picked = this._headingDayOnPage(this._pageShown, now);
+      return (
+        picked !== null && !(Zone.sameDay(picked, now) && isTileIndicator(this.effectiveConfig))
+      );
+    }
     const own = this._monthOwnDay(this._pageShown, now);
     return this._monthSelectedDay(now).getTime() !== own.getTime();
   }
 
-  private _headingMonthDay(page: string | null, now: Date): Date | null {
+  /** The heading pick belongs to the page only while the page still includes it. */
+  private _headingDayOnPage(page: string | null, now: Date): Date | null {
     if (this._headingSelection === null) return null;
-    return MonthDay.selectionOnPage(
-      this._headingSelection,
-      page,
-      this._monthRowsStart(page, now),
-      now,
-      this._monthPageDays,
-    );
+    const { start, days } = this._pageRange(page, now);
+    return MonthDay.selectionOnPage(this._headingSelection, page, start, now, days);
   }
 
   /**
@@ -8214,7 +8215,7 @@ class CalendarCardPro extends LitElement {
       if (Paging.rangeContains(range, day)) return day;
     }
     if (this._drawsNarrowMonth) return this._monthSelectedDay(now);
-    const picked = this._headingMonthDay(this._pageShown, now);
+    const picked = this._headingDayOnPage(this._pageShown, now);
     if (picked !== null) return picked;
     const today = Dates.startOfDay(now);
     if (Paging.rangeContains(range, today)) return today;
@@ -9341,6 +9342,7 @@ class CalendarCardPro extends LitElement {
         `${next.view}/${next.columns} at ${Math.round(widthPx)}px`,
     );
 
+    if (!switchingView) this._clearExpiredHeadingAnchor();
     this._effectiveView = next.view;
     this._columnCount = next.columns;
     if (!switchingView) this._refitPage();
@@ -13763,11 +13765,11 @@ class CalendarCardPro extends LitElement {
    * the first load it makes is that page's.
    *
    * @param day - The day, at local midnight, or null
-   * @param fromHeading - Whether a heading pick was carried from a different layout
+   * @param headingDay - A heading pick to keep, independently of the page's starting day
    */
-  public openOn(day: Date | null, fromHeading = false): void {
+  public openOn(day: Date | null, headingDay?: Date): void {
     this._openOnDate(day);
-    if (fromHeading && day !== null) this._keepHeadingDay(day);
+    if (headingDay !== undefined) this._keepHeadingDay(headingDay);
   }
 
   /**
@@ -13854,16 +13856,18 @@ class CalendarCardPro extends LitElement {
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
     const config = OverlayConfig.overlayConfig(this._rawConfig);
+    const page = this._pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._headingSelection !== null;
     const sameLayout =
       hasHeadingPick && OverlayConfig.overlayView(this.config) === this.effectiveView;
-    const headingDay = hasHeadingPick && !sameLayout ? this._headingDayToCarry() : null;
+    const keepPick = sameLayout ? this.effectiveView === 'month' : this._canCarryHeadingDay();
+    const headingDay = hasHeadingPick && keepPick ? this._headingDayOnPage(page, new Date()) : null;
     const openerDay = () =>
       sameLayout
-        ? this._pageRequested === null
+        ? page === null
           ? null
-          : Paging.pageStart(this._pageRequested)
-        : this._dateInView();
+          : Paging.pageStart(page)
+        : (headingDay ?? this._dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
     if (todos && !todos.lists) {
       // A cold overlay resolves the opener's lists and settings until the frame can carry them:
@@ -13874,11 +13878,8 @@ class CalendarCardPro extends LitElement {
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
-      day:
-        dayTimestamp === undefined
-          ? (headingDay ?? openerDay())
-          : Dates.startOfDay(new Date(dayTimestamp)),
-      ...(headingDay && { fromHeading: true }),
+      day: dayTimestamp === undefined ? openerDay() : Dates.startOfDay(new Date(dayTimestamp)),
+      ...(headingDay && { headingDay }),
       hidden: [...this._activeChipChoices],
       ...(this._onlyActive !== null && { only: this._onlyActive }),
       ...(todos && { todos }),
@@ -14749,7 +14750,7 @@ class CalendarCardPro extends LitElement {
             more: (day, button) => this._openDayPanel(day, button),
             narrow: monthNarrow,
             focusDay: this._monthTabStop(rowsStart),
-            selectedDay: this._headingMonthDay(this._pageShown, new Date()),
+            selectedDay: this._headingDayOnPage(this._pageShown, new Date()),
             scaleLines: this._monthScaleLines,
           },
         );
@@ -15867,7 +15868,7 @@ class CalendarCardPro extends LitElement {
     const zone = Zone.currentRevision();
     const page = this._pageRange(requested, now);
     const date =
-      this._headingDay(now) ??
+      this._headingDayOnPage(requested, now) ??
       (view === 'month' || this._carriedDay !== null ? this._dateInView(now) : null) ??
       (view === 'month' ? this._monthOwnDay(requested, now) : this._headerMonth(page));
     const month = view === 'month' ? this.effectiveConfig : this._drawnConfig(requested, 'month');
@@ -18316,11 +18317,15 @@ class CalendarCardPro extends LitElement {
     if (choice === this._viewChoice && view === this._effectiveView) return;
 
     // Read before the view changes: each view names the date in view its own way.
-    const headingDay = this._headingDayToCarry();
-    const carried = headingDay ?? this._dateInView();
+    const now = new Date();
+    const headingDay = this._canCarryHeadingDay()
+      ? this._headingDayOnPage(this._pageRequested, now)
+      : null;
+    const carried = headingDay ?? this._dateInView(now);
     const before = this._effectiveView;
     const columnsBefore = this._columnCount;
 
+    this._clearExpiredHeadingAnchor(now);
     this._viewChoice = choice;
     const fit = ViewConfig.resolveColumnFitIfPicked(
       this.requestedView,
@@ -18366,7 +18371,12 @@ class CalendarCardPro extends LitElement {
       if (selected !== null) return selected;
       return page === null ? null : this._monthOwnDay(page, now);
     }
-    if (this._carriedDay !== null) return Paging.pageStart(this._carriedDay);
+    if (
+      this._carriedDay !== null &&
+      (page !== null || !this._headingSelection || this._headingDayOnPage(page, now) !== null)
+    ) {
+      return Paging.pageStart(this._carriedDay);
+    }
     return page === null ? null : Paging.pageStart(page);
   }
 
@@ -18414,18 +18424,24 @@ class CalendarCardPro extends LitElement {
     }
   }
 
-  private _headingDay(now: Date): Date | null {
-    const selection = this._headingSelection;
-    if (selection === null) return null;
-    if (this.effectiveView === 'month') return this._headingMonthDay(this._pageRequested, now);
-    return MonthDay.monthSelectionDate(selection, now);
+  /** Before changing the fit, discard a heading anchor that already fell off the home page. */
+  private _clearExpiredHeadingAnchor(now?: Date): void {
+    if (
+      this._pageRequested === null &&
+      this._carriedDay !== null &&
+      this._headingSelection &&
+      this._headingDayOnPage(null, now ?? new Date()) === null
+    ) {
+      this._carriedDay = null;
+      this._headingSelection = null;
+    }
   }
 
   /** Choosing Today at home does not override the next layout's own home. */
-  private _headingDayToCarry(): Date | null {
-    return this._pageRequested === null && this._headingSelection?.day === MonthDay.SELECTED_TODAY
-      ? null
-      : this._headingDay(new Date());
+  private _canCarryHeadingDay(): boolean {
+    return !(
+      this._pageRequested === null && this._headingSelection?.day === MonthDay.SELECTED_TODAY
+    );
   }
 
   //-----------------------------------------------------------------------------

@@ -53,7 +53,7 @@ export interface OverlayCard extends HTMLElement {
   overlayFrame?: OverlayFrame;
   setConfig(config: Partial<Types.Config>): void;
   /** Opens the card on a day, as a layout switch carries one; null for its own home. */
-  openOn(day: Date | null, fromHeading?: boolean): void;
+  openOn(day: Date | null, headingDay?: Date): void;
   /** Fits the card to its width at once, rather than once its width has settled. */
   fitToWidth(widthPx: number): void;
   readonly updateComplete: Promise<boolean>;
@@ -67,8 +67,8 @@ export interface OverlayParams {
   config: Record<string, unknown>;
   /** The date in view on the card, which the overlay's card opens on; null for its home. */
   day: Date | null;
-  /** The date was explicitly picked and carried to a different layout. */
-  fromHeading?: boolean;
+  /** The heading pick, which Month can keep without changing the page it opens on. */
+  headingDay?: Date;
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
   /** What the card's Only shows; absent for everyone. */
@@ -200,7 +200,7 @@ export class CardOverlay extends Shell.PopoverShell {
     };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
-    card.openOn(params.day, params.fromHeading);
+    card.openOn(params.day, params.headingDay);
     this._params = params;
     this._card = card;
     this._onClosed = params.closed;
