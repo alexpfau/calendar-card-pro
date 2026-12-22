@@ -264,6 +264,7 @@ describe('advanced rule labels', () => {
       const editor = await opened(card([original]));
       const settings = () => openRow(editor, 0, 'settings');
       await send(editor, await settings(), { label_mode: mode });
+      expect(reportsOf(editor)).toHaveLength(1);
       expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
       expect((await settings()).data).toMatchObject({ label_mode: mode, label: '' });
       (editor as unknown as Internals)._undo();
