@@ -79,7 +79,7 @@ profiles:
 
 ### 🕰️ Your Home's Time Zone
 
-- **Your Home's Time, Wherever You Are** - Abroad with your laptop, or with a tablet set to another time zone, you can see and enter every event in your home's time. This is a Home Assistant setting: open your user page, by your name at the bottom of the side menu, and set **Time zone** to **Use server time zone**, the time zone Home Assistant itself is set to. See [Which Time Zone the Card Uses](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) (Thanks @Vartkat, #1496)
+- **Your Home's Time, Wherever You Are** - Abroad with your laptop, or with a tablet set to another time zone, you can see and enter every event in your home's time. This is a Home Assistant setting: open your user page, by your name at the bottom of the side menu, press **Localization**, and set **Time zone** to **Use server time zone**, the time zone Home Assistant itself is set to. It then applies on every device you are signed in on with that user. Before Home Assistant 2026.10, **Time zone** is on the user page itself. See [Which Time Zone the Card Uses](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) (Thanks @Vartkat, #1496)
 
 ### 📆 Opening a Day, Paging & Adding Events
 
@@ -111,7 +111,7 @@ overlay:
 
 - **Or a Dashboard Page That Opens on That Day** - For those who build dashboards: a card with **Start Date** set to **From the Page URL** shows the date at the end of its page's address, such as `?date=2026-12-22`. So a tap on a day in one card can open a second dashboard page on that day. See [Starting on the Day in the Page URL](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url) (Thanks @dougtreder, #1453)
 - **Monday to Friday, Week by Week** - On a card that shows Monday to Friday, the next arrow or a swipe now brings the next Monday to Friday, where it used to bring Saturday. Any card does this if its **Start Date** is **Start of Week** and it shows fewer than seven days. A phone that shows only some of those days at once goes through them first. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @christoph-ng, #1473)
-- **One Event, Several Calendars** - For a parents' evening both parents go to, check both calendars under **Calendar** when you add the event, and each gets a copy. If one calendar won't take it, the others keep theirs, and the form tells you which one to try again. To see one event instead of two, turn on **Filter Duplicates** on the editor's **Which Events** page; on a card with lanes, it still shows once in each lane. Tap it to change or delete each copy, where its calendar allows that. See [Adding to Several Calendars](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars) (Thanks @yfridelance, #1432)
+- **One Event, Several Calendars** - For a parents' evening both parents go to, check both calendars under **Calendar** when you add the event, and each gets a copy. If one calendar won't take it, the others keep theirs, and the form tells you which one to try again. To see one event instead of two, turn on **Filter Duplicates** in the editor, under **Layout Defaults** → **Which Events**; on a card with lanes, it still shows once in each lane. Tap it and you can open each calendar's copy, to change or delete them one by one, where the calendar allows that. See [Adding to Several Calendars](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars) (Thanks @yfridelance, #1432)
 
 ### ⚙️ The Visual Editor
 
@@ -122,7 +122,7 @@ overlay:
 ### 🚀 Starting a Card
 
 - **Start From a To-do List** - On a dashboard, choose **Add card** → **By entity** and pick a to-do list, and Calendar Card Pro offers a card with that list, alone or beside your calendars. See [Your First Card](https://calendar-card-pro.alexpfau.com/guide/usage#your-first-card)
-- **Lighter Starting Points** - Two of the editor's ready-made starting cards, Small Card and Now & Next, start with fewer calendars and settings, and Today & Tomorrow has moved into the documentation's [Family Hub](https://calendar-card-pro.alexpfau.com/guide/family-calendar#today-tomorrow-by-the-hour) example.
+- **Lighter Starting Points** - Two of the editor's ready-made starting cards, **Small Card, Big Picture** and **Now & Next**, start with fewer calendars and settings, and Today & Tomorrow is no longer one of them. You'll find it in the documentation's [Family Hub](https://calendar-card-pro.alexpfau.com/guide/family-calendar#today-tomorrow-by-the-hour) example.
 
 ### ✨ Smaller Changes
 
@@ -166,7 +166,7 @@ You'll see these even on a card you never edit, because v7.2 shows each of its c
 - **Full Size Opens on the Day You Tapped** - If your card already opens large when you tap or hold it, it now opens on the day you pressed instead of the days in view. If its **Start Date** is **Start of Week**, it starts on the first day of that week.
 - **Five-Day Cards Move by the Week** - If a card's **Start Date** is **Start of Week** and it shows fewer than seven days, its arrows and swipes now jump to the next week. They used to go through the days in between. A narrow phone still shows you the rest of the week first.
 - **Boxes Under the Mouse** - In List and Columns, an event without a background color now lights up in a rounded box when you point at it. Cards with to-dos have done this since v7.1.0.
-- **Your Server's Time, if You Chose It** - If your Home Assistant user page already says **Use server time zone**, the card now goes by it. On a device in another time zone, it used to show the device's time.
+- **Your Server's Time, if You Chose It** - If your Home Assistant user settings already say **Use server time zone**, the card now goes by it. On a device in another time zone, it used to show the device's time.
 - **An Empty Card Tells You What to Do** - A card with no calendar or list says to choose one, where it showed an error in red.
 
 ### If You Write YAML or Installed by Hand
