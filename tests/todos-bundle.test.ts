@@ -17,6 +17,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
 import { UI, VERSION } from '../src/config/constants';
+import { resolveAvatar } from '../src/rendering/avatar-shape';
+import { ChipStrip, syncStripEdges } from '../src/rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
@@ -63,6 +65,8 @@ const kit = (): TodoKit => ({
     ratio: UI.SWIPE_MIN_SLOPE_RATIO,
     edge: UI.SWIPE_EDGE_GUARD,
   },
+  strip: { make: (itemClass) => new ChipStrip(itemClass), edges: syncStripEdges },
+  avatarShape: resolveAvatar,
   languageMark: () => '',
   dashboardDirection: () => undefined,
   titleDirection: () => undefined,
@@ -208,6 +212,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   72: ['2e611f73de091c87'],
   // The card's time-zone layer, so to-dos read days in the card's zone (backlog item 900).
   73: ['858d72c6ee424583'],
+  // The List Switcher: the block shown alone, held by the card, its row's strip, and what an avatar
+  // as written draws (backlog item 904).
+  74: ['3d86c3b47a8a6cab'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

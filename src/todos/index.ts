@@ -443,6 +443,7 @@ export function install(kit: TodoKit): TodoRuntime {
       return {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
+        sidebarList: stored.sidebarList,
         addMode: stored.add,
         listSorts: view?.sortChoices() ?? stored.listSorts,
         lists: session.everyList(),

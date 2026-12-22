@@ -625,7 +625,7 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   // Above Taps & Refresh, as the overview's Whole Card lists it (backlog item 614). On a card with
-  // to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
+  // to-do lists alone (spec §18.3): how the sidebar starts, its three refinements,
   // folded until opened; then where the To-dos view is offered, folded too; then the sidebar's and
   // the list rail's density and text (backlog item 605), every one folded; then how to-dos show
   // on calendar days; then the lock. The first three wait on a calendar.
@@ -633,7 +633,12 @@ const APPROVED_MAP: ReadonlyArray<
     'To-dos',
     'Sidebar',
     '',
-    ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
+    [
+      'card:todos.sidebar E',
+      'card:todos.sidebar_mode A',
+      'card:todos.sidebar_list_switcher A',
+      'card:todos.sidebar_min_rows A',
+    ],
   ],
   [
     'To-dos',
@@ -849,9 +854,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then Show Avatar on a calendar and on a list, and a list's Text Scale (backlog item 821).
     // Less a calendar's chip, Hidden by Default, Lane and conditions, and a list's Lane, Linked
     // Calendar, Lane Name and conditions, which are its profile's (DESIGN A28).
-    // Then Full Size's Size (backlog item 891).
-    expect(BUILT.size).toBe(309);
-    expect(PLACED).toHaveLength(309);
+    // Then Full Size's Size (backlog item 891), and the List Switcher (904).
+    expect(BUILT.size).toBe(310);
+    expect(PLACED).toHaveLength(310);
   });
 
   it('has no field built but unplaced', () => {

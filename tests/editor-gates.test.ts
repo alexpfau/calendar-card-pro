@@ -1031,12 +1031,13 @@ describe('the universe', () => {
     // (DESIGN §5, §8). Then every calendar lost its chip, Hidden by Default, Lane and conditions,
     // which are its profile's (DESIGN A28); Month never offered the Lane. Then every workspace
     // gained Full Size's Size (backlog item 891).
+    // Every card scope gained the To-dos page's List Switcher (backlog item 904).
     expect(sizes).toEqual({
-      shared: { card: 183, calendar: 39 },
-      list: { card: 214, calendar: 40 },
-      column: { card: 205, calendar: 39 },
-      grid: { card: 202, calendar: 38 },
-      month: { card: 147, calendar: 33 },
+      shared: { card: 184, calendar: 39 },
+      list: { card: 215, calendar: 40 },
+      column: { card: 206, calendar: 39 },
+      grid: { card: 203, calendar: 38 },
+      month: { card: 148, calendar: 33 },
     });
   });
 

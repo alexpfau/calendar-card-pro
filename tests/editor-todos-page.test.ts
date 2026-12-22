@@ -151,6 +151,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     expect(drawn(group(editor, 'heading.todos_sidebar'))).toEqual([
       'card:todos.sidebar',
       'card:todos.sidebar_mode',
+      'card:todos.sidebar_list_switcher',
       'card:todos.sidebar_min_rows',
       '→ card:toolbar.todos',
     ]);
@@ -174,6 +175,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     expect(drawn(group(editor, 'heading.todos_sidebar'))).toEqual([
       'card:todos.sidebar',
       'card:todos.sidebar_mode',
+      'card:todos.sidebar_list_switcher',
       'card:todos.sidebar_min_rows',
       '→ card:toolbar.todos',
     ]);

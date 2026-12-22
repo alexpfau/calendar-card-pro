@@ -30,6 +30,8 @@ import { titleDirection } from './title-words';
 import * as Zone from './zone';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
+import { resolveAvatar } from '../rendering/avatar-shape';
+import { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
@@ -148,6 +150,8 @@ const cardKit = (): TodoKit => ({
     ratio: UI.SWIPE_MIN_SLOPE_RATIO,
     edge: UI.SWIPE_EDGE_GUARD,
   },
+  strip: { make: (itemClass) => new ChipStrip(itemClass), edges: syncStripEdges },
+  avatarShape: resolveAvatar,
   languageMark,
   dashboardDirection,
   titleDirection,

@@ -31,6 +31,8 @@ import type {
   Translations,
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
+import type { resolveAvatar } from '../rendering/avatar-shape';
+import type { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
 import type { renderChoice } from '../rendering/choice-menu';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { holdPicture, renderPicture } from '../rendering/picture';
@@ -41,7 +43,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 73;
+export const KIT_VERSION = 74;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -84,6 +86,13 @@ export interface TodoKit {
   readonly switchSide: typeof switchSide;
   /** The calendar pager's touch thresholds, also used to switch sidebar modes. */
   readonly swipe: { readonly distance: number; readonly ratio: number; readonly edge: number };
+  /**
+   * The filter chips' sideways strip (`rendering/chip-strip.ts`), which the List Switcher scrolls
+   * as: its listeners for items of a class, and the marks its sides fade by.
+   */
+  readonly strip: { make(itemClass: string): ChipStrip; readonly edges: typeof syncStripEdges };
+  /** What an avatar as written draws (`rendering/avatar-shape.ts`), for a list with none of its own. */
+  readonly avatarShape: typeof resolveAvatar;
   /**
    * The mark the card's own text is drawn between where the dashboard runs the other way
    * (`utils/text-direction.ts` › `languageMark`).
@@ -335,6 +344,10 @@ export interface TodoHost {
    * `Session.sidebarMode` has read it for this configuration, or `null` for none.
    */
   holdSidebarMode(mode: TodoChoice['sidebarMode'] | null): void;
+  /** The block the sidebar's List Switcher shows alone, held as its mode is; `null` for All. */
+  heldSidebarList(): TodoChoice['sidebarList'] | null;
+  /** Holds that block, or `null` for All, without storing it. */
+  holdSidebarList(key: TodoChoice['sidebarList'] | null): void;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
   /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */

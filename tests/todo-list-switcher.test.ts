@@ -1,0 +1,472 @@
+/**
+ * The sidebar's List Switcher (backlog item 904) in a card, with the real `todos.js` behind the
+ * card's own loader: its avatars and badges, a list shown alone with every to-do in it, what the
+ * device remembers, what the filter takes off the row, a profile's lists as one choice, and the
+ * swipe along Today, All and each list. Only Home Assistant and the layout's sizes are fakes.
+ * Friday, November 20, 2026, 10:00 UTC.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
+import { modality } from '../src/todos/checkoff';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const CALENDAR = 'calendar.family';
+const GROCERIES = 'todo.groceries';
+const ERRANDS = 'todo.errands';
+const SCHOOL = 'todo.school';
+const GARDEN = 'todo.garden';
+const NAMES = {
+  [GROCERIES]: 'Groceries',
+  [ERRANDS]: 'Errands',
+  [SCHOOL]: 'School',
+  [GARDEN]: 'Garden',
+};
+
+const ITEMS: Record<string, unknown[]> = {
+  [GROCERIES]: Array.from({ length: 20 }, (_, n) => pushed(`g${n}`, `Item ${n}`)),
+  [ERRANDS]: [
+    pushed('e1', 'Pick up the parcel', { due: '2026-11-19' }),
+    pushed('e2', 'Post the letters'),
+  ],
+  [SCHOOL]: [pushed('s1', 'Sign the form', { due: '2026-11-20' })],
+  [GARDEN]: [pushed('r1', 'Order seeds')],
+};
+
+/** Groceries, Anna with two lists in one block, and Garden, each a profile. */
+const PROFILES = [
+  { id: 'family', name: 'Family', calendars: [CALENDAR] },
+  { id: 'groceries', name: 'Groceries', avatar: 'mdi:cart', todo_lists: [GROCERIES] },
+  { id: 'anna', name: 'Anna', color: '#e91e63', todo_lists: [ERRANDS, SCHOOL] },
+  { id: 'garden', name: 'Garden', todo_lists: [GARDEN] },
+];
+const LIST = { groceries: `list:${GROCERIES}`, anna: 'profile:anna', garden: `list:${GARDEN}` };
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+};
+
+let recorder: Recorder;
+const frames = { request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
+
+beforeEach(() => {
+  localStorage.clear();
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  window.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
+  window.cancelAnimationFrame = (id) => clearTimeout(id);
+  recorder.install();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  modality.keyboard = false;
+  vi.useRealTimers();
+  recorder.uninstall();
+  window.requestAnimationFrame = frames.request;
+  window.cancelAnimationFrame = frames.cancel;
+});
+
+/** Mounts a card with the switcher on, its lists delivered and its sidebar measured. */
+async function mount(
+  config: Record<string, unknown> = {},
+  todos: Record<string, unknown> = { sidebar_list_switcher: true },
+  extra: Record<string, unknown> = {},
+): Promise<Card> {
+  const lists = Object.fromEntries(
+    Object.entries(NAMES).map(([id, name]) => [
+      id,
+      {
+        state: String(ITEMS[id].length),
+        attributes: { supported_features: 127, friendly_name: name, ...(extra[id] as object) },
+      },
+    ]),
+  );
+  const fake = fakeTodoHass({ lists });
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    config_version: 7,
+    profiles: PROFILES,
+    view: 'month',
+    toolbar: { show: true, legend: 'menu', reset: true },
+    todos: { sidebar: 'open', ...todos },
+    ...config,
+  });
+  card.hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [CALENDAR]: { entity_id: CALENDAR, state: 'off', attributes: { friendly_name: 'Family' } },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, 1200);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map(({ value }) => value));
+  await settle([card]);
+  for (const id of Object.keys(NAMES)) if (fake.live(id).length) fake.push(id, ITEMS[id]);
+  await settle([card]);
+  const tell = (selector: string, inline: number, block: number) => {
+    for (const element of $$(card, selector)) deliverWidth(element, inline, block);
+  };
+  tell('.todo-sb', 320, 500);
+  tell('.todo-sb-scroll', 304, 400);
+  for (const [name, size] of Object.entries({
+    head: 45,
+    bare: 12,
+    row: 32,
+    row2: 44,
+    status: 34,
+    more: 28,
+  })) {
+    tell(`[data-measure="${name}"]`, 304, size);
+  }
+  tell('[data-measure="room"]', 200, 20);
+  await vi.advanceTimersByTimeAsync(20);
+  await settle([card]);
+  return card;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const $$ = (card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim();
+
+async function press(card: Card, selector: string): Promise<void> {
+  const target = $(card, selector);
+  expect(target, selector).not.toBeNull();
+  target!.click();
+  await settle([card]);
+}
+
+const choose = (card: Card, key: string) => press(card, `[data-choice="${key}"]`);
+const offered = (card: Card) => $$(card, '.todo-sb-choice').map((each) => each.dataset.choice);
+const pressed = (card: Card) =>
+  $$(card, '.todo-sb-choice[aria-pressed="true"]').map((each) => each.dataset.choice);
+const blocks = (card: Card) =>
+  $$(card, '.todo-sb-block[data-block-key]').map((each) => each.dataset.blockKey);
+const rows = (card: Card) =>
+  $$(card, '.todo-sb-scroll > .todo-sb-block .todo-row[data-key]').length;
+/** Where the sidebar stands: `today`, `all` or a block's key. */
+const place = (card: Card) =>
+  $(card, '.todo-sb-segment[data-mode="today"]')?.getAttribute('aria-pressed') === 'true'
+    ? 'today'
+    : pressed(card)[0];
+const stored = () => {
+  const parsed = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{"choices":{}}') as {
+    choices: Record<string, Record<string, unknown>>;
+  };
+  return Object.values(parsed.choices)[0];
+};
+
+/** One finger across the sidebar, from a part of it. */
+async function swipe(card: Card, dx: number, dy = 4, from = '.todo-sb-scroll'): Promise<void> {
+  const target = $(card, from)!;
+  const contact = (type: string, x: number, y: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        clientX: x,
+        clientY: y,
+      }),
+    );
+  contact('pointerdown', 300, 300);
+  contact('pointermove', 300 + dx / 3, 300 + dy / 3);
+  contact('pointerup', 300 + dx, 300 + dy);
+  await settle([card]);
+}
+const next = (card: Card) => swipe(card, -70);
+const back = (card: Card) => swipe(card, 70);
+
+describe('the List Switcher', () => {
+  it('is off unless turned on, and draws and stores nothing then', async () => {
+    const card = await mount({}, {});
+    expect($(card, '.todo-sb-switcher, .todo-sb-top, [data-measure="bare"]')).toBeNull();
+    expect(stored()).toBeUndefined();
+  });
+
+  it('offers All and each block, with its open to-dos and a dot for an overdue one', async () => {
+    const card = await mount();
+    expect(offered(card)).toEqual(['all', LIST.groceries, LIST.anna, LIST.garden]);
+    expect(pressed(card)).toEqual(['all']);
+    expect($$(card, '.todo-sb-choice-off')).toEqual([]);
+    expect($$(card, '.todo-sb-choice').map((each) => text(each.lastElementChild))).toEqual([
+      'All',
+      'Groceries',
+      'Anna',
+      'Garden',
+    ]);
+    expect(
+      $$(card, '.todo-sb-choice').map((each) => text(each.querySelector('.todo-sb-choice-count'))),
+    ).toEqual([undefined, '20', '3', '1']);
+    expect(
+      $$(card, '.todo-sb-choice:has(.todo-sb-choice-overdue)').map((each) => each.dataset.choice),
+    ).toEqual([LIST.anna]);
+    expect($(card, `[data-choice="${LIST.anna}"]`)!.getAttribute('aria-label')).toBe(
+      'Anna, 3 to-dos, 1 overdue',
+    );
+    // Under All the sidebar is as it is without the row, titles included.
+    expect(blocks(card)).toEqual([LIST.groceries, LIST.anna, LIST.garden]);
+    expect($$(card, '.todo-sb-scroll > .todo-sb-block > .todo-sb-head')).toHaveLength(3);
+    expect($(card, '.todo-sb-top .todo-add-to')).toBeNull();
+  });
+
+  it('shows one list alone, every to-do in it, its title gone and its + beside the tabs', async () => {
+    const card = await mount();
+    expect(rows(card)).toBeLessThan(20);
+    await choose(card, LIST.groceries);
+    expect(blocks(card)).toEqual([LIST.groceries]);
+    // Far more than the 400 px measured hold: the sidebar scrolls rather than say "+N more".
+    expect(rows(card)).toBe(20);
+    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toBeNull();
+    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-head')).toBeNull();
+    expect(text($(card, '.todo-sb-scroll > .todo-sb-block h3.todo-visually-hidden'))).toBe(
+      'Groceries, 20 to-dos',
+    );
+    expect($(card, '.todo-sb-top .todo-add-to')!.getAttribute('aria-label')).toBe(
+      'Add to Groceries',
+    );
+    expect($$(card, '.todo-sb-choice-off').map((each) => each.dataset.choice)).toEqual([
+      'all',
+      LIST.anna,
+      LIST.garden,
+    ]);
+    // Today counts every list, whichever is shown.
+    expect(text($(card, '.todo-sb-segment[data-mode="today"] .todo-count'))).toBe('2');
+  });
+
+  it('brings every list back by a second press, or by All', async () => {
+    const card = await mount();
+    await choose(card, LIST.garden);
+    await choose(card, LIST.garden);
+    expect(pressed(card)).toEqual(['all']);
+    await choose(card, LIST.garden);
+    await choose(card, 'all');
+    expect(blocks(card)).toHaveLength(3);
+  });
+
+  it('is one choice for a profile of several lists, whose rows still name theirs', async () => {
+    const card = await mount();
+    await choose(card, LIST.anna);
+    expect(blocks(card)).toEqual([LIST.anna]);
+    expect(
+      $$(card, '.todo-sb-scroll > .todo-sb-block .todo-source-name').map((each) => text(each)),
+    ).toEqual(['Errands', 'School', 'Errands']);
+  });
+
+  it('tells the lists of a lone profile apart by their own labels and initials', async () => {
+    const card = await mount({
+      profiles: [
+        {
+          id: 'family',
+          name: 'Family',
+          calendars: [CALENDAR],
+          todo_lists: [{ entity: GROCERIES, label: '🛒' }, SCHOOL],
+        },
+      ],
+    });
+    const face = (id: string) => $(card, `[data-choice="list:${id}"] .ccp-avatar`)!;
+    expect(face(GROCERIES).classList.contains('ccp-avatar-emoji')).toBe(true);
+    expect(text(face(SCHOOL))).toBe('S');
+  });
+
+  it('says what a read-only list withholds, where its + would stand', async () => {
+    const card = await mount({}, undefined, { [GARDEN]: { supported_features: 0 } });
+    await choose(card, LIST.garden);
+    expect($(card, '.todo-sb-top .todo-add-to')).toBeNull();
+    expect(text($(card, '.todo-sb-top-end'))).toBe('Read only');
+  });
+
+  it('draws no row for a single list', async () => {
+    const card = await mount({
+      profiles: [{ id: 'a', name: 'A', calendars: [CALENDAR], todo_lists: [GROCERIES] }],
+    });
+    expect($(card, '.todo-sb-switcher')).toBeNull();
+    expect(blocks(card)).toEqual([LIST.groceries]);
+  });
+});
+
+describe('what the device keeps of it', () => {
+  it('remembers the list for the next card, and Reset brings back All', async () => {
+    let card = await mount();
+    const lit = () => !$(card, '.reset-button')!.classList.contains('unavailable');
+    expect(lit()).toBe(false);
+    await choose(card, LIST.anna);
+    expect(stored()?.sidebarList).toBe(LIST.anna);
+    expect(lit()).toBe(true);
+    card.remove();
+
+    card = await mount();
+    expect(pressed(card)).toEqual([LIST.anna]);
+    await press(card, '.reset-button');
+    expect(pressed(card)).toEqual(['all']);
+    expect(stored()).toBeUndefined();
+  });
+
+  it('forgets it with All, rather than storing All', async () => {
+    const card = await mount();
+    await choose(card, LIST.anna);
+    await choose(card, 'all');
+    expect(stored()?.sidebarList).toBeUndefined();
+  });
+
+  it('takes a list the filter hides off the row, showing the rest until it is back', async () => {
+    const card = await mount();
+    await choose(card, LIST.garden);
+    await press(card, `.legend-menu-row[data-calendar="${GARDEN}"]`);
+    expect(offered(card)).toEqual(['all', LIST.groceries, LIST.anna]);
+    expect(pressed(card)).toEqual(['all']);
+    await press(card, `.legend-menu-row[data-calendar="${GARDEN}"]`);
+    expect(pressed(card)).toEqual([LIST.garden]);
+  });
+});
+
+describe('a search result', () => {
+  it('shows its own list in place of another shown alone, without changing what is kept', async () => {
+    const card = await mount({
+      toolbar: { show: true, search: true, view_switcher_layouts: ['list', 'month'] },
+    });
+    await choose(card, LIST.groceries);
+    const asked: SearchPanelParams[] = [];
+    card.addEventListener('show-dialog', (ev) => {
+      const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
+      if (dialogTag === SEARCH_PANEL_TAG) asked.push(dialogParams);
+    });
+    await press(card, '.search-button');
+    const { source } = asked[0];
+    const gone = source.attach({ changed: () => {}, close: () => {} });
+    source.pick(source.find('seeds').groups[0].hits[0].row.id);
+    gone();
+    for (let frame = 0; frame < 4; frame += 1) {
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(1);
+      await settle([card]);
+    }
+    expect(pressed(card)).toEqual([LIST.garden]);
+    expect(stored()?.sidebarList).toBe(LIST.groceries);
+  });
+});
+
+describe('a swipe with the List Switcher', () => {
+  it('moves one step along Today, All and each list, and stops at both ends', async () => {
+    const card = await mount();
+    const line = ['today', 'all', LIST.groceries, LIST.anna, LIST.garden];
+    await back(card);
+    expect(place(card)).toBe('today');
+    await back(card);
+    expect(place(card)).toBe('today');
+    for (const step of line.slice(1)) {
+      await next(card);
+      expect(place(card)).toBe(step);
+    }
+    await next(card);
+    expect(place(card)).toBe(LIST.garden);
+    expect(stored()?.sidebarList).toBe(LIST.garden);
+    for (const step of line.slice(0, -1).reverse()) {
+      await back(card);
+      expect(place(card)).toBe(step);
+    }
+  });
+
+  it('reaches All from Today whatever list was last shown, where Lists brings that one back', async () => {
+    const card = await mount();
+    await choose(card, LIST.anna);
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
+    expect(place(card)).toBe(LIST.anna);
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await next(card);
+    expect(place(card)).toBe('all');
+  });
+
+  it('opens a list at its top, and one stepped back to at once where it was left', async () => {
+    const card = await mount();
+    const scroll = $(card, '.todo-sb-scroll')!;
+    await choose(card, LIST.groceries);
+    scroll.scrollTop = 240;
+    scroll.dispatchEvent(new Event('scroll'));
+    await next(card);
+    expect(scroll.scrollTop).toBe(0);
+    await back(card);
+    expect(scroll.scrollTop).toBe(240);
+    await next(card);
+    await next(card);
+    await choose(card, LIST.groceries);
+    expect(scroll.scrollTop).toBe(0);
+  });
+
+  it('mirrors on a right-to-left dashboard', async () => {
+    const card = await mount();
+    $(card, '.todo-sb')!.style.direction = 'rtl';
+    await swipe(card, 70);
+    expect(place(card)).toBe(LIST.groceries);
+    await swipe(card, -70);
+    await swipe(card, -70);
+    expect(place(card)).toBe('today');
+  });
+
+  it('leaves a scroll, a short swipe and one that starts on the avatars alone', async () => {
+    const card = await mount();
+    await swipe(card, -60, 90);
+    await swipe(card, -40);
+    await swipe(card, -70, 4, '.todo-sb-switcher');
+    expect(place(card)).toBe('all');
+  });
+
+  it('steps along the lists on a card without Today', async () => {
+    const card = await mount(
+      {
+        profiles: PROFILES.map((profile) =>
+          profile.id === 'anna' ? { ...profile, todo_lists: [] } : profile,
+        ),
+      },
+      undefined,
+      {
+        [GROCERIES]: { supported_features: 15 },
+        [GARDEN]: { supported_features: 15 },
+      },
+    );
+    expect($(card, '.todo-sb-segment')).toBeNull();
+    await back(card);
+    expect(pressed(card)).toEqual(['all']);
+    await next(card);
+    expect(pressed(card)).toEqual([LIST.groceries]);
+  });
+});

@@ -148,8 +148,8 @@ describe('field ids', () => {
     // page's To-dos Per List (issue #1352). Then a calendar's Match Words (backlog item 818). Then a
     // calendar's Show Avatar (backlog item 821). Then a calendar's chip, Hidden by Default, Lane and
     // conditions left its page for its profile's (DESIGN A28). Then Full Size's Size (backlog item
-    // 891).
-    expect(EVERY_FIELD.size).toBe(298);
+    // 891), and the sidebar's List Switcher (904).
+    expect(EVERY_FIELD.size).toBe(299);
   });
 
   it('do not depend on the editor language', () => {

@@ -202,6 +202,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['starting mode'],
     todos: true,
   },
+  'todos.sidebar_list_switcher.aliases': {
+    field: 'sidebar_list_switcher',
+    scope: 'card',
+    queries: ['one list', 'avatars', 'swipe'],
+    todos: true,
+  },
   'todos.sidebar_min_rows.aliases': {
     field: 'sidebar_min_rows',
     scope: 'card',

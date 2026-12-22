@@ -96,6 +96,12 @@ export class ChipStrip {
   /** The pointer whose drag just ended, whose click must not toggle a chip. */
   private _blocked: number | null = null;
 
+  /**
+   * @param _item - The class of what it scrolls: the legend's chips, or the to-do sidebar's List
+   *   Switcher's avatars
+   */
+  constructor(private readonly _item = 'legend-chip') {}
+
   /** Keeps the fades in step with the strip's position. */
   readonly scroll: BoundListener<Event> = {
     handleEvent: (event) => syncStripEdges(event.currentTarget as HTMLElement),
@@ -136,7 +142,7 @@ export class ChipStrip {
     this._blocked = null;
     const strip = event.currentTarget as HTMLElement;
     if (event.pointerType !== 'mouse' || reach(strip).max <= 0) return;
-    const target = (event.target as Element).closest('.legend-chip') ?? strip;
+    const target = (event.target as Element).closest(`.${this._item}`) ?? strip;
     this._press = {
       id: event.pointerId,
       x: event.clientX,
@@ -209,7 +215,7 @@ export class ChipStrip {
    */
   readonly focusin = (event: FocusEvent): void => {
     const chip = event.target as HTMLElement;
-    if (!chip.classList?.contains('legend-chip')) return;
+    if (!chip.classList?.contains(this._item)) return;
     let visible = true;
     try {
       visible = chip.matches(':focus-visible');
