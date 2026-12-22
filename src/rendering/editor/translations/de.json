@@ -1620,7 +1620,6 @@
   "time_grid.end_time.end_of_day": "Tagesende (24:00)",
   "rules.words_hint": "Wörter im Titel des Termins, egal ob groß oder klein geschrieben. Alternativen mit | trennen, wie in Müll|Papier.",
   "rules.field.match": "Wörter abgleichen",
-  "rules.field.label_mode": "Label-Art",
   "rules.field.label": "Label",
   "rules.label_hint": "Wird statt des Labels des Kalenders gezeigt. Leer behält das des Kalenders.",
   "rules.field.color": "Farbe",

@@ -1621,7 +1621,6 @@
   "time_grid.end_time.end_of_day": "Dienos pabaiga (24:00)",
   "rules.words_hint": "Žodžiai įvykio pavadinime, neatsižvelgiant į raidžių dydį. Alternatyvas atskirkite ženklu |, pvz., šiukšlės|perdirbimas.",
   "rules.field.match": "Žodžių atitikimas",
-  "rules.field.label_mode": "Etiketės tipas",
   "rules.field.label": "Etiketė",
   "rules.label_hint": "Rodoma vietoj kalendoriaus etiketės. Tuščia palieka kalendoriaus etiketę.",
   "rules.field.color": "Spalva",

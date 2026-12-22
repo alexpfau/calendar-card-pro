@@ -353,7 +353,7 @@ describe('rule rows', () => {
     expect(Rules.editableLabelMode('person.anna')).toBe('person');
     expect(Rules.editableLabelMode('home-assistant')).toBe('home_assistant');
     expect(Rules.editableLabelMode(['person.anna', 'mdi:run'])).toBeUndefined();
-    expect(Rules.editableLabelMode('other:run')).toBeUndefined();
+    expect(Rules.editableLabelMode('other:run')).toBe('icon');
   });
 
   it('know which rules the card skips', () => {

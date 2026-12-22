@@ -114,7 +114,15 @@ import * as Routing from './routing';
 import * as Rules from './rules';
 import { LABELED_ACTIONS, cardActionLabelKey } from './schemas/actions';
 import { TOOLBAR_BUTTON_PATH, buildToolbarButtonSchema } from './schemas/card';
-import { ENTITY_TRISTATE_STORED, buildEntitySchema } from './schemas/entity';
+import {
+  ENTITY_TRISTATE_STORED,
+  LABEL_ICON_SOURCE,
+  LABEL_IMAGE_SIZE,
+  LABEL_IMAGE_SOURCE,
+  buildEntitySchema,
+  labelFamily,
+  labelFamilyFor,
+} from './schemas/entity';
 import {
   QUICK_SETUP_CALENDARS_SCHEMA,
   QUICK_SETUP_PATH,
@@ -444,8 +452,7 @@ interface SplitSession extends Preview.PreviewSession {
   readonly match: Types.FilterMatch;
   /** The Word fields, as typed. */
   readonly terms: ReadonlyArray<string>;
-  readonly parts: readonly [Split.SplitPart, Split.SplitPart];
-  readonly labelModes: readonly [LabelChoices.SplitLabelMode, LabelChoices.SplitLabelMode];
+  readonly parts: readonly [Types.EntityConfig, Types.EntityConfig];
   /** The entry as it was opened on. */
   readonly original: string | Types.EntityConfig;
   /** Part 2's first color, the swatch no calendar uses. */
@@ -569,22 +576,6 @@ const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selecto
  * The line a removal or an applied story leaves under its list ("Removed Ben · Undo"), or the
  * receipt the upgrade on opening leaves at the top of the overview.
  */
-/**
- * A rule's label as its row draws it, as the card would: an icon, text or a picture. A person, the
- * `home-assistant` icon or a list draws nothing there.
- *
- * @param label - The rule's label
- * @returns The label, or undefined
- */
-function ruleRowLabel(label: unknown): CalendarView.RowLabel | undefined {
-  if (typeof label !== 'string' || label === '' || label.startsWith('person.')) return undefined;
-  const type = Helpers.getLabelType(label);
-  if (type === 'icon' && label.startsWith('mdi:')) return { type: 'icon', value: label };
-  if (type === 'text') return { type: 'text', value: label };
-  if (type === 'image') return { type: 'image', value: label };
-  return undefined;
-}
-
 interface StatusLine {
   readonly kind: 'entry' | 'button' | 'rule' | 'story' | 'upgrade' | 'audit' | 'todo_list';
   readonly text: string;
@@ -1455,7 +1446,7 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _openRules = new Set<string>();
 
   /** How a rule row edits its label, where it was switched, by `<entry key>:<rule key>`. */
-  @state() private _ruleLabelModes = new Map<string, LabelChoices.LabelMode>();
+  @state() private _ruleLabelModes = new Map<string, LabelChoices.LabelDraft>();
 
   /**
    * How many times each rule row was removed, by `<entry key>:<rule key>`: a form drawn before a
@@ -15049,6 +15040,9 @@ export class CalendarCardProEditor extends LitElement {
       const own = Entities.asEntityConfig(entry);
       const refused = Split.refusals(entry, this._config);
       const free = Colors.freeSwatch(this._config.entities ?? [], this._config);
+      const second = structuredClone(own);
+      if (free === undefined) delete second.accent_color;
+      else second.accent_color = free;
       this._split = {
         opening: structuredClone(this._rawConfig),
         openingAuthoredRootKeys: new Set(this._authoredRootKeys),
@@ -15066,14 +15060,7 @@ export class CalendarCardProEditor extends LitElement {
         field: refused.field ?? 'title',
         match: refused.match ?? 'anywhere',
         terms: [''],
-        parts: [
-          { label: own.label, color: own.accent_color },
-          { label: own.label, color: free },
-        ],
-        labelModes: [
-          LabelChoices.splitLabelMode(own.label),
-          LabelChoices.splitLabelMode(own.label),
-        ],
+        parts: [structuredClone(own), second],
         original: structuredClone(entry),
         free,
       };
@@ -15317,10 +15304,10 @@ export class CalendarCardProEditor extends LitElement {
    * @param ctx - Schema context
    * @returns The control
    */
-  private _renderSplitColor(session: SplitSession, part: number, ctx: SchemaCtx): TemplateResult {
+  private _renderSplitColor(session: SplitSession, part: 0 | 1, ctx: SchemaCtx): TemplateResult {
     const colors = this._entryColors(ctx);
     const spec = colors.specs.get('calendar:accent_color')!;
-    const color = session.parts[part].color;
+    const color = session.parts[part].accent_color;
     const entityId = Synthetic.entityIdOf(session.original);
     const name = this._calendarName(entityId);
     const helper =
@@ -15353,8 +15340,11 @@ export class CalendarCardProEditor extends LitElement {
                 : (write[spec.value] as string | undefined);
         const current = this._split;
         if (current?.newKey !== session.newKey) return;
-        const parts = [...current.parts] as [Split.SplitPart, Split.SplitPart];
-        parts[part] = { ...parts[part], color: next };
+        const parts: [Types.EntityConfig, Types.EntityConfig] = [...current.parts];
+        const draft = { ...parts[part] };
+        if (next === undefined) delete draft.accent_color;
+        else draft.accent_color = next;
+        parts[part] = draft;
         this._splitChange({ parts });
       },
     });
@@ -15369,52 +15359,63 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The field
    */
   private _renderSplitLabel(session: SplitSession, part: 0 | 1, ctx: SchemaCtx): TemplateResult {
-    const mode = session.labelModes[part];
+    const entry = session.parts[part];
+    const type = Entities.labelTypeOf(entry);
+    const fields = Entities.toEntityFormData(entry);
+    const iconSource = String(fields[LABEL_ICON_SOURCE]);
+    const imageSource = String(fields[LABEL_IMAGE_SOURCE]);
+    const source =
+      type === 'icon' ? LABEL_ICON_SOURCE : type === 'image' ? LABEL_IMAGE_SOURCE : undefined;
+    const picker = `${type}:${source === undefined ? '' : String(fields[source])}`;
     const schema = this._intern(
-      `split.label.schema.${ctx.language}.${mode}`,
-      LabelChoices.labelChoiceFields(ctx.language, mode, true),
+      `split.label.schema.${ctx.language}.${picker}`,
+      labelFamilyFor(labelFamily(ctx.language), type, iconSource, imageSource).filter(
+        (node) => node.name !== 'label_icon_color',
+      ),
     );
-    const data = this._intern(
-      `split.label.${part}`,
-      LabelChoices.labelChoiceData(mode, session.parts[part].label),
-    );
+    const data = this._intern(`split.label.${part}`, Routing.formDataFor(fields, schema));
+    let seen = data;
     return html`${keyed(
-      `${session.newKey}:${mode}`,
+      `${session.newKey}:${picker}`,
       html`<ha-form
         class="split-form"
         data-split-label=${part}
         .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${(field: { name: string }) =>
-          this._string(
-            ctx,
-            field.name === 'label_mode' ? 'entity.label_type' : `entity.${field.name}`,
-          )}
+        .computeLabel=${(field: HaFormSchema) => this._string(ctx, `entity.${field.name}`)}
+        .computeHelper=${(field: HaFormSchema) =>
+          Entities.showsHelper(field.name, fields)
+            ? (EditorLocalize.lookup(ctx.language, `entity.${field.name}.helper`) ?? '')
+            : ''}
         @value-changed=${(event: CustomEvent) => {
           event.stopPropagation();
           const current = this._split;
-          if (
-            current?.newKey !== session.newKey ||
-            current.step !== 1 ||
-            current.labelModes[part] !== mode
-          ) {
-            return;
-          }
+          if (current?.newKey !== session.newKey || current.step !== 1) return;
           const incoming = event.detail?.value as Record<string, unknown> | undefined;
           if (incoming === undefined) return;
-          const choice = LabelChoices.labelChoiceChange(data, incoming, true);
-          const labelModes: [LabelChoices.SplitLabelMode, LabelChoices.SplitLabelMode] = [
-            ...current.labelModes,
-          ];
-          labelModes[part] = choice.mode ?? mode;
-          if (choice.write !== undefined) {
-            const parts: [Split.SplitPart, Split.SplitPart] = [...current.parts];
-            parts[part] = { ...parts[part], label: choice.write.label };
-            this._splitChange({ parts, labelModes });
-          } else if (choice.mode !== undefined) {
-            this._split = { ...current, labelModes };
+          const draft = current.parts[part];
+          const latest = Entities.toEntityFormData(draft);
+          if (
+            latest.label_type !== type ||
+            (source !== undefined && latest[source] !== fields[source])
+          )
+            return;
+          const changed = schema.filter(({ name }) => !Value.deepEqual(seen[name], incoming[name]));
+          seen = incoming;
+          if (changed.length === 0) return;
+          for (const { name } of changed) latest[name] = incoming[name];
+          const written = Entities.asEntityConfig(
+            Entities.fromEntityFormData(draft.entity, latest, draft, undefined, this.hass),
+          );
+          const parts: [Types.EntityConfig, Types.EntityConfig] = [...current.parts];
+          const next = { ...draft };
+          for (const name of [...Entities.LABEL_MEMBERS, LABEL_IMAGE_SIZE] as const) {
+            delete next[name];
+            if (written[name] !== undefined) Object.assign(next, { [name]: written[name] });
           }
+          parts[part] = next;
+          this._splitChange({ parts });
         }}
       ></ha-form>`,
     )}`;
@@ -15573,11 +15574,12 @@ export class CalendarCardProEditor extends LitElement {
         return {
           title: `${name}${Summary.SUMMARY_SEPARATOR}${this._splitPartTitle(session, part, ctx)}`,
           sub,
-          color: this._rowColor({ entity: entityId, accent_color: given.color }),
-          badge:
-            Entities.labelTypeOf(session.original) === 'text' && typeof given.label === 'string'
-              ? given.label || undefined
-              : undefined,
+          color: this._rowColor(given),
+          badge: CalendarView.rowLabel(
+            Entities.resolvedLabel(given, this.hass),
+            false,
+            this.holdPicture ?? holdPicture,
+          ),
         };
       };
       if (session.step === 1) {
@@ -15658,7 +15660,7 @@ export class CalendarCardProEditor extends LitElement {
           return SplitView.partCard(
             head(
               part,
-              `${rule}${Summary.SUMMARY_SEPARATOR}${colorWords(session.parts[part].color)}`,
+              `${rule}${Summary.SUMMARY_SEPARATOR}${colorWords(session.parts[part].accent_color)}`,
             ),
             SplitView.partReview(
               result === undefined
@@ -16774,7 +16776,10 @@ export class CalendarCardProEditor extends LitElement {
         key,
         title: this._ruleName(rule, ctx),
         summary,
-        label: ruleRowLabel(label),
+        label: Entities.resolvedLabel(
+          { entity: Synthetic.entityIdOf(entry), label: Helpers.readLabel(label) },
+          this.hass,
+        ),
         open,
         focusKey: `rule:${id}`,
         onToggle: () => {
@@ -16804,17 +16809,20 @@ export class CalendarCardProEditor extends LitElement {
         body: () => this._renderRuleFields(entryKey, key, rule, ctx),
       };
     });
-    return RulesView.rulesSection({
-      title: this._string(ctx, 'rules.title'),
-      helper: this._string(ctx, 'rules.intro'),
-      note:
-        Entities.asEntityConfig(entry).private === true
-          ? this._string(ctx, 'rules.private')
-          : undefined,
-      rows,
-      status: this._renderStatus(ctx, ['rule']),
-      add: { label: this._string(ctx, 'rules.add'), onAdd: () => this._addRule(entryKey) },
-    });
+    return RulesView.rulesSection(
+      {
+        title: this._string(ctx, 'rules.title'),
+        helper: this._string(ctx, 'rules.intro'),
+        note:
+          Entities.asEntityConfig(entry).private === true
+            ? this._string(ctx, 'rules.private')
+            : undefined,
+        rows,
+        status: this._renderStatus(ctx, ['rule']),
+        add: { label: this._string(ctx, 'rules.add'), onAdd: () => this._addRule(entryKey) },
+      },
+      this.holdPicture,
+    );
   }
 
   /**
@@ -16849,11 +16857,11 @@ export class CalendarCardProEditor extends LitElement {
     // A held mode keeps its field even where the text typed there now reads as another type.
     const held =
       label === undefined || typeof label === 'string' ? this._ruleLabelModes.get(id) : undefined;
-    const mode = held ?? Rules.editableLabelMode(label);
+    const mode = held?.mode ?? Rules.editableLabelMode(label);
     const words: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
-      label_mode: this._string(ctx, 'rules.field.label_mode'),
+      label_mode: this._string(ctx, 'entity.label_type'),
       label: this._string(ctx, 'rules.field.label'),
       label_icon_source: this._string(ctx, 'entity.label_icon_source'),
       label_image_source: this._string(ctx, 'entity.label_image_source'),
@@ -16891,11 +16899,11 @@ export class CalendarCardProEditor extends LitElement {
           },
         },
       },
-      ...(mode === undefined ? [] : LabelChoices.labelChoiceFields(ctx.language, mode, false)),
+      ...(mode === undefined ? [] : LabelChoices.labelChoiceFields(ctx.language, mode)),
     ] satisfies HaFormSchema[]);
-    const data = this._intern(`rule.data.${id}`, {
+    const data: Record<string, unknown> = this._intern(`rule.data.${id}`, {
       match: stored.match,
-      ...(mode === undefined ? {} : LabelChoices.labelChoiceData(mode, label)),
+      ...(mode === undefined ? {} : LabelChoices.labelChoiceData(held ?? { mode }, label)),
     });
     const removals = this._ruleRemovals.get(id) ?? 0;
     const handleChange = (data: Record<string, unknown>, mode?: LabelChoices.LabelMode) => {
@@ -16937,7 +16945,18 @@ export class CalendarCardProEditor extends LitElement {
         .data=${data}
         .schema=${schema}
         .computeLabel=${(field: { name: string }) => words[field.name] ?? field.name}
-        .computeHelper=${(field: { name: string }) => helpers[field.name] ?? ''}
+        .computeHelper=${(field: { name: string }) =>
+          field.name === 'label'
+            ? helpers.label
+            : Entities.showsHelper(field.name === 'label_mode' ? 'label_type' : field.name, {
+                  ...data,
+                  label_type: data.label_mode,
+                })
+              ? (EditorLocalize.lookup(
+                  ctx.language,
+                  `entity.${field.name === 'label_mode' ? 'label_type' : field.name}.helper`,
+                ) ?? '')
+              : ''}
         @value-changed=${handleChange(data, mode)}
       ></ha-form>
       ${
@@ -17068,11 +17087,11 @@ export class CalendarCardProEditor extends LitElement {
     }
     const held = this._ruleLabelModes.get(id);
     const offered =
-      frame.mode === undefined ? {} : LabelChoices.labelChoiceChange(frame.data, incoming, false);
+      frame.mode === undefined ? {} : LabelChoices.labelChoiceChange(frame.data, incoming);
     // A late value still belongs to this rule, but a retired picker cannot take over its mode.
     const choice =
-      offered.mode !== undefined && held !== undefined && held !== frame.mode ? {} : offered;
-    if (choice.write !== undefined) changed.label = choice.write.label;
+      offered.mode !== undefined && held !== undefined && held.mode !== frame.mode ? {} : offered;
+    if (choice.label !== undefined) changed.label = choice.label;
     frame.data = Object.fromEntries(Object.keys(frame.data).map((name) => [name, incoming[name]]));
     if ('words' in changed) {
       const wordsKey = `rule:${id}`;
@@ -17096,14 +17115,28 @@ export class CalendarCardProEditor extends LitElement {
         delete changed.words;
       } else changed.words = pattern;
     }
-    const mode =
-      choice.mode ?? (choice.write !== undefined && held === undefined ? frame.mode : undefined);
+    const mode = choice.mode ?? held?.mode ?? frame.mode;
+    const rule = rules[index];
     const hold =
-      mode !== undefined && mode !== 'parts'
-        ? () => {
-            this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, mode);
-          }
-        : undefined;
+      mode === undefined || (choice.mode === undefined && choice.label === undefined)
+        ? undefined
+        : () => {
+            const start = choice.label === undefined || frame.mode !== mode;
+            const draft =
+              start && mode !== 'home_assistant'
+                ? LabelChoices.labelChoiceStart(
+                    mode,
+                    {
+                      entity: Synthetic.entityIdOf(entry),
+                      label: Helpers.readLabel(
+                        choice.label ?? (Helpers.isConfigBlock(rule) ? rule.label : undefined),
+                      ),
+                    },
+                    this.hass,
+                  )
+                : { mode };
+            this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, draft);
+          };
     const field = Object.keys(changed)[0];
     if (field === undefined && hold === undefined) return;
     this._writeRuleFields(

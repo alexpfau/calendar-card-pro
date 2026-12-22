@@ -1011,10 +1011,9 @@ the words as `allowlist` on the first part and adds them to the second part's `b
 `filter_match` on both where they match as whole words. Both
 parts keep every other setting the entry had.
 
-For each part, **Label Type** lets you type text or emoji, pick an icon or follow Home Assistant,
-enter a picture path or pick a person, or enter **Several Parts** in order. Changing the type
-doesn't replace that part's label until you choose or enter a new one. To remove the label,
-clear **Label** under **Text or Emoji**, or remove all lines under **Several Parts**.
+Each part uses the [same label choices as its calendar](#per-calendar-labels): **Text or Emoji**,
+**A Tag**, **An Icon**, **An Image**, or **Several Parts** in order. For example, enter `[Home]`
+on its own line under **Several Parts** to add a tag. Choose **None** to remove a part's label.
 
 Every event the entry shows lands in exactly one part, so nothing shows twice and nothing goes
 missing. Where two entries could not promise that, Split refuses and says why, with a way

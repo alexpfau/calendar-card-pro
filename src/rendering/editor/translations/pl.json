@@ -1619,7 +1619,6 @@
   "time_grid.end_time.end_of_day": "Koniec dnia (24:00)",
   "rules.words_hint": "Słowa w tytule wydarzenia, bez względu na wielkość liter. Alternatywy oddziel znakiem |, jak w śmieci|recykling.",
   "rules.field.match": "Dopasowanie słów",
-  "rules.field.label_mode": "Rodzaj etykiety",
   "rules.field.label": "Etykieta",
   "rules.label_hint": "Wyświetlana zamiast etykiety kalendarza. Pusta zachowuje etykietę kalendarza.",
   "rules.field.color": "Kolor",

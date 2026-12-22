@@ -10,11 +10,9 @@
 
 import { type ListState, duplicateEntry } from './calendar-list';
 import { asEntityConfig } from './entities';
-import { deepEqual } from './value';
 import { compiles, orPatterns, toPattern } from './word-lists';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
-import { labelParts } from '../../utils/helpers';
 import { filterMatchOf } from '../../utils/word-match';
 
 /** How to split: by event type, or by words in one field, matched one way. */
@@ -27,15 +25,6 @@ export type SplitHow =
       /** How the words match; absent, anywhere. */
       match?: Types.FilterMatch;
     };
-
-/** What one part is given besides its rule. */
-export interface SplitPart {
-  /** Its label, one value or a list of parts as `label` takes; absent keeps the entry's own, and
-   * empty keeps none. */
-  readonly label?: Types.EntityConfig['label'];
-  /** Its accent color as stored; absent follows the card. */
-  readonly color?: string;
-}
 
 /** Why a method cannot be used, by string key, and what Match Against and Match Words are held
  * to. */
@@ -119,9 +108,7 @@ export function refusals(
 }
 
 /**
- * The two entries a split writes: each a copy of the entry with every option it has, then its
- * rule, its label and its accent color. All-day, or the worded part, first. A label other than
- * the entry's own drops its `label_type`, so the card reads it as written.
+ * The two entries a split writes: each draft with its rule applied, all-day or worded first.
  *
  * By words, part 1 keeps the words as its allowlist, beside a blocklist it already has; part 2
  * takes them as its blocklist, joined to one it already has. `filter_field` is written on both
@@ -129,27 +116,23 @@ export function refusals(
  *
  * @param entry - The entry as stored
  * @param how - How to split it
- * @param parts - Each part's label and color
+ * @param drafts - The two editable entries, defaulting to the original for both
  * @returns The two entries
  */
 export function splitEntry(
   entry: string | Types.EntityConfig,
   how: SplitHow,
-  parts: readonly [SplitPart, SplitPart],
+  drafts?: readonly [Types.EntityConfig, Types.EntityConfig],
 ): readonly [Types.EntityConfig, Types.EntityConfig] {
   const base = asEntityConfig(entry);
-  let first: Types.EntityConfig;
-  let second: Types.EntityConfig;
+  const [first, second] = (drafts ?? [base, base]).map((part) => structuredClone(part));
   if (how.kind === 'type') {
-    first = { ...structuredClone(base), event_type: 'all_day' };
-    second = { ...structuredClone(base), event_type: 'timed' };
+    first.event_type = 'all_day';
+    second.event_type = 'timed';
   } else {
     const words = toPattern(how.terms);
-    first = { ...structuredClone(base), allowlist: words };
-    second = {
-      ...structuredClone(base),
-      blocklist: base.blocklist ? orPatterns(String(base.blocklist), words) : words,
-    };
+    first.allowlist = words;
+    second.blocklist = base.blocklist ? orPatterns(String(base.blocklist), words) : words;
     for (const part of [first, second]) {
       if (how.field === 'title') delete part.filter_field;
       else part.filter_field = how.field;
@@ -158,20 +141,7 @@ export function splitEntry(
       else part.filter_match = match;
     }
   }
-  const finish = (part: Types.EntityConfig, given: SplitPart): Types.EntityConfig => {
-    const result = { ...part };
-    if (given.label !== undefined && !deepEqual(given.label, base.label)) {
-      if (labelParts(given.label).length === 0) delete result.label;
-      else result.label = given.label;
-      // A label typed here is read as written: the entry's type was for its own label, and
-      // `none` or `image` would draw a typed word as nothing or as a broken picture.
-      delete result.label_type;
-    }
-    if (given.color === undefined || given.color === '') delete result.accent_color;
-    else result.accent_color = given.color;
-    return result;
-  };
-  return [finish(first, parts[0]), finish(second, parts[1])];
+  return [first, second];
 }
 
 /**

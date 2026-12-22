@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   chooseResult,
+  fakeHass,
   goEntry,
   goOverview,
   keysOf,
@@ -148,7 +149,10 @@ describe('advanced rule labels', () => {
     };
     const editor = await opened(card([original]));
     const form = async () => (await ruleLabelForm(editor, 0))!;
+    await send(editor, await form(), { label_mode: 'icon' });
+    expect((await form()).data.label).toBe('');
     await send(editor, await form(), { label_mode: 'image', label: '' });
+    expect((await form()).data.label).toBe('');
     await send(editor, await form(), { label_image_source: 'person', label: '' });
     expect(reportsOf(editor)).toHaveLength(0);
     expect((await form()).schema.find((node) => node.name === 'label')?.selector).toEqual({
@@ -160,9 +164,65 @@ describe('advanced rule labels', () => {
     const count = reportsOf(editor).length;
     await send(editor, await form(), { label_image_source: 'custom', label: '' });
     expect(reportsOf(editor)).toHaveLength(count);
+    expect((await form()).data.label).toBe('');
     await send(editor, await form(), { label: '/local/portrait.svg' });
     expect(storedRules(editor)).toEqual([{ ...original, label: '/local/portrait.svg' }]);
     expect((storedEntries(lastConfig(editor))[0] as { label: string }).label).toBe('👪');
+  });
+
+  it('previews resolved sources and reopens custom icon namespaces without changing YAML', async () => {
+    if (!customElements.get('ha-icon'))
+      customElements.define('ha-icon', class extends HTMLElement {});
+    const labels = ['home-assistant', 'person.anna', 'phu:pool', 'fas:person-swimming'];
+    const editor = await mountEditor(card(labels.map((label) => ({ words: 'gym', label }))), {
+      hass: fakeHass({
+        states: {
+          'calendar.family': {
+            entity_id: 'calendar.family',
+            state: 'off',
+            attributes: { icon: 'mdi:calendar' },
+          },
+          'person.anna': {
+            entity_id: 'person.anna',
+            state: 'home',
+            attributes: { entity_picture: '/local/anna.png' },
+          },
+        },
+      }),
+    });
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    const iconAt = (at: number) =>
+      rows(editor)[at].querySelector<HTMLElement & { icon: string }>('.cal-badge ha-icon')?.icon;
+    expect(iconAt(0)).toBe('mdi:calendar');
+    expect(rows(editor)[1].querySelector('.cal-badge img')?.getAttribute('src')).toBe(
+      '/local/anna.png',
+    );
+    expect(iconAt(2)).toBe('phu:pool');
+    expect(iconAt(3)).toBe('fas:person-swimming');
+    for (const at of [2, 3]) {
+      const form = (await ruleLabelForm(editor, at))!;
+      expect(form.data.label).toBe(labels[at]);
+      expect(form.schema.find((field) => field.name === 'label')?.selector).toEqual({ icon: {} });
+    }
+    const followed = (await ruleLabelForm(editor, 0))!;
+    await send(editor, followed, { label_icon_source: 'custom' });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:calendar',
+    });
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, (await ruleLabelForm(editor, 0))!, { label: 'phu:pool' });
+    expect((storedRules(editor) as unknown[])[0]).toEqual({ words: 'gym', label: 'phu:pool' });
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect((storedRules(editor) as unknown[])[0]).toEqual({
+      words: 'gym',
+      label: 'home-assistant',
+    });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:calendar',
+    });
   });
 
   it('writes Follow Home Assistant onto the moved rule and restores its held source on Undo', async () => {
@@ -195,7 +255,7 @@ describe('advanced rule labels', () => {
     });
   });
 
-  it.each([[['mdi:run', '  ⚽  ']], [{ unknown: 'label' }], ['other:run']])(
+  it.each([[['mdi:run', '  ⚽  ']], [{ unknown: 'label' }]])(
     'does not rewrite a YAML-kept label (%j) through Match Words',
     async (label) => {
       const original = { words: 'gym', label };

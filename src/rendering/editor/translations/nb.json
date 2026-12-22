@@ -1621,7 +1621,6 @@
   "time_grid.end_time.end_of_day": "Slutten av dagen (24:00)",
   "rules.words_hint": "Ord i hendelsens tittel, uansett store eller små bokstaver. Skill alternativer med |, som i søppel|papir.",
   "rules.field.match": "Samsvar ord",
-  "rules.field.label_mode": "Etikettype",
   "rules.field.label": "Etikett",
   "rules.label_hint": "Vises i stedet for kalenderens etikett. Tom beholder kalenderens.",
   "rules.field.color": "Farge",

@@ -1618,7 +1618,6 @@
   "time_grid.end_time.end_of_day": "Fine giornata (24:00)",
   "rules.words_hint": "Parole nel titolo dell'evento, maiuscole o minuscole. Separa le alternative con |, come in rifiuti|riciclo.",
   "rules.field.match": "Confronta parole",
-  "rules.field.label_mode": "Tipo di etichetta",
   "rules.field.label": "Etichetta",
   "rules.label_hint": "Mostrata al posto dell'etichetta del calendario. Vuota mantiene quella del calendario.",
   "rules.field.color": "Colore",

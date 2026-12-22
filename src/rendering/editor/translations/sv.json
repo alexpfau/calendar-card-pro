@@ -1620,7 +1620,6 @@
   "time_grid.end_time.end_of_day": "Dagens slut (24:00)",
   "rules.words_hint": "Ord i händelsens titel, oavsett versaler. Skilj alternativ åt med |, som i sopor|återvinning.",
   "rules.field.match": "Matcha ord",
-  "rules.field.label_mode": "Etikettyp",
   "rules.field.label": "Etikett",
   "rules.label_hint": "Visas i stället för kalenderns etikett. Tom behåller kalenderns.",
   "rules.field.color": "Färg",

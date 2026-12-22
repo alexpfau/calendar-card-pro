@@ -142,8 +142,8 @@ describe('what Split writes', () => {
 
   it('writes the all-day part first, each keeping every other option', () => {
     const [allDay, timed] = splitEntry(ben, { kind: 'type' }, [
-      { label: '⚽', color: 'var(--blue-color)' },
-      { label: '🏃', color: 'var(--teal-color)' },
+      ben,
+      { ...ben, label: '🏃', accent_color: 'var(--teal-color)' },
     ]);
 
     expect(allDay).toEqual({ ...ben, event_type: 'all_day' });
@@ -162,7 +162,6 @@ describe('what Split writes', () => {
     const [worded, other] = splitEntry(
       { entity: 'calendar.ben', filter_field: 'description' },
       { kind: 'words', terms: [' Training ', 'C++'], field: 'location' },
-      [{}, {}],
     );
 
     expect(worded).toEqual({
@@ -180,7 +179,6 @@ describe('what Split writes', () => {
     const [titled] = splitEntry(
       { entity: 'calendar.ben', filter_field: 'description' },
       { kind: 'words', terms: ['Training'], field: 'title' },
-      [{}, {}],
     );
     expect(titled).toEqual({ entity: 'calendar.ben', allowlist: 'Training' });
   });
@@ -189,7 +187,6 @@ describe('what Split writes', () => {
     const [worded, other] = splitEntry(
       { entity: 'calendar.ben' },
       { kind: 'words', terms: ['T'], field: 'title', match: 'start' },
-      [{}, {}],
     );
     expect(worded).toEqual({ entity: 'calendar.ben', allowlist: 'T', filter_match: 'start' });
     expect(other).toEqual({ entity: 'calendar.ben', blocklist: 'T', filter_match: 'start' });
@@ -198,7 +195,6 @@ describe('what Split writes', () => {
     const anywhere = splitEntry(
       { entity: 'calendar.ben', filter_match: 'whole_words' },
       { kind: 'words', terms: ['T'], field: 'title', match: 'anywhere' },
-      [{}, {}],
     );
     expect(anywhere).toEqual([
       { entity: 'calendar.ben', allowlist: 'T' },
@@ -210,7 +206,6 @@ describe('what Split writes', () => {
     const [worded, other] = splitEntry(
       { entity: 'calendar.ben', blocklist: 'Soccer' },
       { kind: 'words', terms: ['Training'], field: 'title' },
-      [{}, {}],
     );
 
     expect(worded).toEqual({ entity: 'calendar.ben', blocklist: 'Soccer', allowlist: 'Training' });
@@ -219,15 +214,14 @@ describe('what Split writes', () => {
       splitEntry(
         { entity: 'calendar.ben', blocklist: '^Bin' },
         { kind: 'words', terms: ['Training'], field: 'title' },
-        [{}, {}],
       )[1].blocklist,
     ).toBe('^Bin|Training');
   });
 
   it('takes a part’s label off where it is cleared, and its color where it follows the card', () => {
     const [first, second] = splitEntry(ben, { kind: 'type' }, [
-      { label: '' },
-      { color: undefined },
+      { ...ben, label: undefined, label_type: 'none', accent_color: undefined },
+      { ...ben, accent_color: undefined },
     ]);
 
     expect(first.label).toBeUndefined();
@@ -236,31 +230,22 @@ describe('what Split writes', () => {
     expect(second.accent_color).toBeUndefined();
   });
 
-  it('reads a label typed for a part as written, whatever type the entry’s own had', () => {
-    for (const label_type of ['none', 'image'] as const) {
-      const entry = { entity: 'calendar.anna', label: 'A', label_type };
-      const [typed, kept] = splitEntry(entry, { kind: 'type' }, [{ label: 'Anna' }, {}]);
-      expect(typed).toMatchObject({ label: 'Anna' });
-      expect(typed).not.toHaveProperty('label_type');
-      // A part that keeps the entry's label keeps its type with it.
-      expect(kept).toMatchObject({ label: 'A', label_type });
-    }
-  });
-
   it('keeps an authored empty label and its type unless that part changes it', () => {
     const entry = {
       entity: 'calendar.ben',
       label: [],
       label_type: 'none',
     } satisfies Types.EntityConfig;
-    const [kept, edited] = splitEntry(entry, { kind: 'type' }, [{ label: [] }, { label: '⚽' }]);
+    const [kept, edited] = splitEntry(entry, { kind: 'type' }, [
+      entry,
+      { ...entry, label: 'mdi:run', label_type: 'text' },
+    ]);
     expect(kept).toMatchObject({ label: [], label_type: 'none' });
-    expect(edited).toMatchObject({ label: '⚽' });
-    expect(edited).not.toHaveProperty('label_type');
+    expect(edited).toMatchObject({ label: 'mdi:run', label_type: 'text' });
   });
 
   it('puts the parts in the entry’s place, part 2 right after it under a new key', () => {
-    const pair = splitEntry(ben, { kind: 'type' }, [{}, {}]);
+    const pair = splitEntry(ben, { kind: 'type' });
     const state = {
       entities: ['calendar.anna', ben, 'calendar.leo', { entity: 'calendar.ben' }],
       keys: [1, 2, 3, 4],
@@ -276,11 +261,20 @@ describe('what Split writes', () => {
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 const STATES = {
-  'calendar.ben': { entity_id: 'calendar.ben', state: 'off', attributes: { friendly_name: 'Ben' } },
+  'calendar.ben': {
+    entity_id: 'calendar.ben',
+    state: 'off',
+    attributes: { friendly_name: 'Ben', icon: 'mdi:calendar' },
+  },
   'calendar.anna': {
     entity_id: 'calendar.anna',
     state: 'off',
     attributes: { friendly_name: 'Anna' },
+  },
+  'person.anna': {
+    entity_id: 'person.anna',
+    state: 'home',
+    attributes: { friendly_name: 'Anna', entity_picture: '/local/anna.png' },
   },
 };
 
@@ -397,8 +391,10 @@ async function changeSplitLabel(editor: Editor, part: 0 | 1, change: Record<stri
 }
 
 describe('Split This Calendar on an entry’s page', () => {
-  it('opens the icon picker for an MDI label and applies its two drafts as one Undo step', async () => {
-    const original = { entity: 'calendar.ben', label: 'mdi:swim', label_type: 'text' } as const;
+  it('opens the icon picker for an icon label and applies its two drafts as one Undo step', async () => {
+    if (!customElements.get('ha-icon'))
+      customElements.define('ha-icon', class extends HTMLElement {});
+    const original = { entity: 'calendar.ben', label: 'mdi:swim' } as const;
     const { editor } = await onBensPage(original);
     await press(editor, 'split-row');
     await press(editor, 'split-next');
@@ -407,19 +403,29 @@ describe('Split This Calendar on an entry’s page', () => {
       splitLabelForm(editor, 0).schema.find((field) => field.name === 'label')?.selector,
     ).toEqual({ icon: {} });
 
-    const before = reportsOf(editor).length;
-    await changeSplitLabel(editor, 1, { label_mode: 'image', label: '' });
-    expect(reportsOf(editor)).toHaveLength(before);
-    expect(read()[1]).toMatchObject({ label: 'mdi:swim', label_type: 'text' });
-    await changeSplitLabel(editor, 1, { label_image_source: 'person', label: '' });
+    await changeSplitLabel(editor, 1, { label_type: 'image' });
+    expect(splitLabelForm(editor, 1).data.label).toBeUndefined();
+    await changeSplitLabel(editor, 1, { label_image_source: 'person' });
     expect(
       splitLabelForm(editor, 1).schema.find((field) => field.name === 'label')?.selector,
     ).toEqual({ entity: { filter: { domain: 'person' } } });
-    expect(splitLabelForm(editor, 0).data).toMatchObject({ label_mode: 'icon', label: 'mdi:swim' });
+    expect(splitLabelForm(editor, 0).data).toMatchObject({ label_type: 'icon', label: 'mdi:swim' });
     await changeSplitLabel(editor, 1, { label: 'person.anna' });
+    expect(
+      root(editor)
+        .querySelectorAll('.split-part-head')[1]
+        .querySelector('img')
+        ?.getAttribute('src'),
+    ).toBe('/local/anna.png');
     await changeSplitLabel(editor, 0, { label: 'mdi:run' });
-    await changeSplitLabel(editor, 0, { label_icon_source: 'home_assistant', label: '' });
+    await changeSplitLabel(editor, 0, { label_icon_source: 'home_assistant' });
     expect(splitLabelForm(editor, 0).schema.some((field) => field.name === 'label')).toBe(false);
+    expect(
+      root(editor).querySelector<HTMLElement & { icon: string }>('.split-part-head ha-icon')?.icon,
+    ).toBe('mdi:calendar');
+    await changeSplitLabel(editor, 0, { label_icon_source: 'custom' });
+    expect(splitLabelForm(editor, 0).data.label).toBe('mdi:calendar');
+    await changeSplitLabel(editor, 0, { label_icon_source: 'home_assistant' });
     expect(keysOf(editor, 'entry')).toHaveLength(2);
     await press(editor, 'split-next');
     await settle(editor);
@@ -433,24 +439,98 @@ describe('Split This Calendar on an entry’s page', () => {
   });
 
   it('keeps ordered parts and raw paths editable, and Cancel restores the original exactly', async () => {
-    const label = ['  ⚽  ', 'mdi:swim', '/local/shield.png', 'home-assistant'];
+    const label = [{ tag: 'Work' }, '  ⚽  ', 'mdi:swim', '/local/shield.png', 'home-assistant'];
     const { editor } = await onBensPage({ entity: 'calendar.ben', label });
     await press(editor, 'split-row');
     await press(editor, 'split-next');
-    expect(splitLabelForm(editor, 1).data).toEqual({ label_mode: 'parts', label });
-    await changeSplitLabel(editor, 0, { label: ['person.anna', '⚽', 'mdi:run'] });
-    await changeSplitLabel(editor, 1, { label_mode: 'text', label: '' });
+    expect(splitLabelForm(editor, 1).data).toMatchObject({
+      label_type: 'parts',
+      label: ['[Work]', ...label.slice(1)],
+    });
+    await changeSplitLabel(editor, 0, { label: ['[Work]', '[Home]', '⚽', 'mdi:run'] });
+    await changeSplitLabel(editor, 1, { label_type: 'text' });
     await changeSplitLabel(editor, 1, { label: '/local/anna.png' });
     const read = () => written(editor) as Types.EntityConfig[];
-    expect(read()[0].label).toEqual(['person.anna', '⚽', 'mdi:run']);
+    expect(read()[0].label).toEqual([{ tag: 'Work' }, { tag: 'Home' }, '⚽', 'mdi:run']);
     expect(read()[1].label).toBe('/local/anna.png');
-    expect(splitLabelForm(editor, 1).data.label_mode).toBe('text');
+    expect(read()[1].label_type).toBe('text');
     await changeSplitLabel(editor, 1, { label: '' });
     expect(read()[1]).not.toHaveProperty('label');
     await press(editor, 'split-close');
     expect(written(editor)).toEqual([{ entity: 'calendar.ben', label }, 'calendar.anna']);
   });
 
+  it('uses the calendar types, including explicit Text, Tag and None, with their cleanup', async () => {
+    const original = {
+      entity: 'calendar.ben',
+      label: 'mdi:swim',
+      label_type: 'text',
+      label_icon_color: 'red',
+      label_image_size: '2em',
+    } as const;
+    const { editor } = await onBensPage(original);
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    const read = () => written(editor) as Types.EntityConfig[];
+    expect(splitLabelForm(editor, 0).data).toMatchObject({ label_type: 'text', label: 'mdi:swim' });
+    expect(
+      splitLabelForm(editor, 0).schema.find((field) => field.name === 'label_type')?.selector,
+    ).toMatchObject({
+      select: {
+        options: ['none', 'text', 'tag', 'icon', 'image', 'parts'].map((value) =>
+          expect.objectContaining({ value }),
+        ),
+      },
+    });
+    expect(root(editor).querySelector('.split-part-head .cal-badge')?.textContent?.trim()).toBe(
+      'mdi:swim',
+    );
+    await changeSplitLabel(editor, 0, { label_type: 'tag' });
+    await changeSplitLabel(editor, 0, { label: 'Home' });
+    expect(read()[0]).toMatchObject({ label: 'Home', label_type: 'tag' });
+    expect(read()[0]).not.toHaveProperty('label_icon_color');
+    expect(read()[0]).not.toHaveProperty('label_image_size');
+    expect(read()[1]).toMatchObject(original);
+    await changeSplitLabel(editor, 0, { label_type: 'none' });
+    expect(splitLabelForm(editor, 0).schema.map((field) => field.name)).toEqual(['label_type']);
+    expect(
+      root(editor).querySelectorAll('.split-part-head')[0].querySelector('.cal-badge'),
+    ).toBeNull();
+    expect(read()[0]).not.toHaveProperty('label');
+  });
+
+  it('keeps the second edit from a split label form before the next render', async () => {
+    const { editor } = await onBensPage({ entity: 'calendar.ben', label: '⚽' });
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    const one = changeSplitLabel(editor, 0, { label: 'person.anna' });
+    const two = changeSplitLabel(editor, 0, { label: '⚽' });
+    await Promise.all([one, two]);
+    expect((written(editor)[0] as Types.EntityConfig).label).toBe('⚽');
+  });
+
+  it.each([
+    { label_type: 'tag', label: 'Work' },
+    { label_type: 'none', label: [{ tag: 'Work' }, '⚽'] },
+  ] as const)(
+    'opens an authored $label_type without changing it',
+    async ({ label_type, label }) => {
+      const original = {
+        entity: 'calendar.ben',
+        label_type,
+        label: typeof label === 'string' ? label : [...label],
+      };
+      const { editor } = await onBensPage(original);
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+      expect(splitLabelForm(editor, 0).data.label_type).toBe(label_type);
+      expect(splitLabelForm(editor, 0).schema.some((field) => field.name === 'label')).toBe(
+        label_type === 'tag',
+      );
+      expect(written(editor)[0]).toMatchObject(original);
+      expect(written(editor)[1]).toMatchObject(original);
+    },
+  );
   it('opens from the row under Which Events and as the first item of its row’s ⋮', async () => {
     const { editor } = await onBensPage();
 
@@ -928,13 +1008,13 @@ describe('Split This Calendar in Stored Settings', () => {
       Object.keys(paths).filter(
         (path) => path.startsWith('profiles[0].calendars') && !path.endsWith('.show_avatar'),
       );
-    expect(ben(split)).toEqual([
+    expect(ben(split).sort()).toEqual([
       'profiles[0].calendars[0].days_of_week',
       'profiles[0].calendars[0].event_type',
       // Part 1 keeps Ben's color, which follows the card; part 2 takes a free swatch.
+      'profiles[0].calendars[1].color',
       'profiles[0].calendars[1].days_of_week',
       'profiles[0].calendars[1].event_type',
-      'profiles[0].calendars[1].color',
     ]);
     expect(split['profiles[0].calendars[0].event_type']).not.toBe(
       split['profiles[0].calendars[1].event_type'],
@@ -976,7 +1056,7 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
   });
 
   it('ignores a change sent late by a form of a canceled run', async () => {
-    const { editor } = await onBensPage();
+    const { editor } = await onBensPage({ entity: 'calendar.ben', label: '⚽' });
     await press(editor, 'split-row');
     await press(editor, 'split-next');
     const stale = root(editor).querySelector<HTMLElement>(
@@ -988,14 +1068,16 @@ describe('Split This Calendar when the editor goes away or a run is left behind'
     const sent = (): unknown => (written(editor) as Types.EntityConfig[])[0].label;
     const before = sent();
 
-    stale.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { label: 'Old' } } }));
+    stale.dispatchEvent(
+      new CustomEvent('value-changed', { detail: { value: { label_type: 'text', label: 'Old' } } }),
+    );
     await editor.updateComplete;
 
     expect(sent()).toBe(before);
     const fresh = root(editor).querySelector<HTMLElement & { data: Record<string, unknown> }>(
       'ha-form.split-form[data-split-label="0"]',
     )!;
-    expect(fresh.data.label).toBe('');
+    expect(fresh.data.label).toBe('⚽');
   });
 });
 
