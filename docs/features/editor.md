@@ -1158,8 +1158,10 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 **Custom…**.
 
 - **Custom…** takes any color the card can draw: a hex value such as `#e91e63`, a CSS color name,
-  or a theme variable such as `var(--primary-color)`. Text the card cannot draw is flagged and
-  not written; the color in use stays until the text is a color.
+  or a theme variable such as `var(--primary-color)`. You can also enter a Home Assistant template
+  or `home-assistant` where the color supports those values, such as a profile's or a rule's color.
+  Text the card cannot draw is flagged and not written; the color in use stays until the text is
+  a color. In **Add** and **Move & Copy**, correct the text or pick another color before continuing.
 - **Own Color** on a calendar or a list reads **Same as Anna**, with its profile's name, until you
   choose one: it draws in its profile's color. **Follow Home Assistant** on a calendar uses the
   color Home Assistant holds for that calendar, under Settings › Devices & Services › Entities,
@@ -1170,7 +1172,7 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 - **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
   pressing it again closes the picker. The color you pick is written as a hex value. A color
   written in YAML that no swatch is shows there, chosen.
-- **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
+- **A profile's Color** in Add offers **Automatic**, the swatches and **Custom…**. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
   already draws, those it takes from Home Assistant included, leaving out the grays and the palest
   yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in

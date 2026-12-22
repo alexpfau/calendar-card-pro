@@ -57,7 +57,7 @@ function storedRules(editor: Editor): unknown {
   return typeof entry === 'string' ? undefined : entry.rules;
 }
 
-async function opened(config = card()): Promise<Editor> {
+async function opened(config: Record<string, unknown> = card()): Promise<Editor> {
   const editor = await mountEditor(config);
   await goEntry(editor, keysOf(editor, 'entry')[0]);
   return editor;
@@ -189,6 +189,24 @@ describe('the rules list', () => {
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([{ ...SWIM, color }, MEETING]);
   });
+
+  it.each([
+    ['home-assistant', '#222222', '#222222'],
+    [undefined, 'home-assistant', '#111111'],
+  ])(
+    'paints rule color %s over calendar color %s without a registry color',
+    async (ruleColor, calendarColor, painted) => {
+      const editor = await opened({
+        ...card([{ ...SWIM, color: ruleColor }], { color: calendarColor }),
+        accent_color: '#111111',
+      });
+      await openRow(editor, 0);
+      expect(rows(editor)[0].querySelector('.color-toggle .color-dot')?.getAttribute('style')).toBe(
+        `--dot: ${painted}`,
+      );
+      expect(lastConfig(editor)).toBeUndefined();
+    },
+  );
 
   it('a delayed Custom edit follows the rule across a move but cannot write after removal and Undo', async () => {
     const editor = await opened(card([SWIM, { ...MEETING, color: '#123456' }]));

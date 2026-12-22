@@ -74,6 +74,10 @@ export interface ColorSpec {
   readonly sentinels: ReadonlyArray<string>;
   /** This color, outside the indexed calendar options, also accepts a template. */
   readonly templated?: true;
+  /** The named source below this override, also used if the registry has no color. */
+  readonly inheritedSource?: string;
+  /** Whether the separate remove button should be omitted in favor of a source row. */
+  readonly hideRemove?: true;
 }
 
 /** Whether this field stores a Home Assistant color template. */
@@ -217,6 +221,8 @@ export const RULE_COLOR_SPEC: ColorSpec = {
   custom: {},
   sentinels: [ENTITY_COLOR_SENTINEL],
   templated: true,
+  inheritedSource: 'color.calendar_color',
+  hideRemove: true,
 };
 
 /** Profiles keep their compact palette and share the card's Custom input. */
@@ -503,12 +509,10 @@ export function sourceLabel(source: ColorSource, spec: ColorSpec, language: stri
         : source === 'follow-card'
           ? lookup(
               language,
-              spec === RULE_COLOR_SPEC
-                ? 'color.calendar_color'
-                : 'entity.accent_color_mode.option.inherit.label',
+              spec.inheritedSource ?? 'entity.accent_color_mode.option.inherit.label',
             )
           : source === 'follow-ha'
-            ? entry || spec === RULE_COLOR_SPEC
+            ? entry || spec.inheritedSource !== undefined
               ? lookup(language, 'entity.accent_color_mode.option.home_assistant.label')
               : lookup(language, 'accent_color_mode.option.home_assistant.label')
             : source === 'row-text'

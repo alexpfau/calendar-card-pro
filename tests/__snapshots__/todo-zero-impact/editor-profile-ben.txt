@@ -525,8 +525,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <label class="color-row" data-color-row="custom">
                 #text "\n      "
-                <input type="radio" name="profile-color" data-focus="color:card|profile-color:ben">
-                  @checked false
+                <input type="radio" name="profile-color" data-focus="color:card|profile-color:ben" data-profile-custom-open="card|profile:color|profile-color:ben">
+                  @checked true
                   @value "on"
                   @indeterminate false
                 #text "\n      "
@@ -549,9 +549,29 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                   #text "\n      "
                 #text "\n      "
                 #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon color-check">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
                 #text "\n    "
               #text "\n    "
               #comment "?lit$#$"
+              <div class="color-custom">
+                #text "\n            "
+                #comment "?lit$#$"
+                <span aria-hidden="true" class="color-dot live" style="--dot: #64b5f6">
+                #text " "
+                #comment "?lit$#$"
+                <div class="color-text-field">
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <ha-form class="field-form" data-hass="steady">
+                    @schema [{"name":"color","selector":{"text":{}}}]
+                    @data {"color":"#64b5f6"}
+                  #text "\n    "
+                #text "\n            "
+                #comment "?lit$#$"
+                #text "\n          "
               #comment "?"
               #text "\n  "
             #text "\n      "

@@ -238,13 +238,14 @@ export interface ColorControlView {
     readonly form: TemplateResult;
     readonly color?: string;
     readonly invalid?: string;
+    readonly kept?: string;
   };
   /** The field's helper, under the control. */
   readonly helper?: string;
   /** Its state words, under the helper. */
   readonly words?: string;
   /** The configuration as written: the line, or what stands for none, and the kept note. */
-  readonly yaml: { readonly line?: string; readonly none: string; readonly kept?: string };
+  readonly yaml: { readonly line?: string; readonly none: string };
 }
 
 /**
@@ -355,7 +356,6 @@ export function colorControl(view: ColorControlView): TemplateResult {
                   ? html`<span>${view.yaml.none}</span>`
                   : html`<code>${view.yaml.line}</code>`
               }
-              ${view.yaml.kept ? html`<span class="hint color-kept">${view.yaml.kept}</span>` : nothing}
             </p>
           </fieldset>`
         : nothing
@@ -369,14 +369,28 @@ export function colorControl(view: ColorControlView): TemplateResult {
 export function customColor(
   view: Pick<ColorControlView, 'id' | 'custom' | 'field'>,
   focusKey?: string,
+  profileDraftKey?: string,
 ): TemplateResult {
+  // An already selected radio does not fire change when reopening its dismissed field.
+  const reopen = profileDraftKey !== undefined && view.custom.checked && !view.field;
   return html`<label class="color-row" data-color-row="custom">
       <input
         type="radio"
         name=${view.id}
         data-focus=${focusKey ?? nothing}
+        data-profile-custom-open=${(view.field && profileDraftKey) ?? nothing}
         .checked=${view.custom.checked}
         @change=${view.custom.onPick}
+        @click=${reopen ? view.custom.onPick : nothing}
+        @keydown=${
+          reopen
+            ? (event: KeyboardEvent) => {
+                if (event.key !== ' ' && event.key !== 'Enter') return;
+                event.preventDefault();
+                view.custom.onPick();
+              }
+            : nothing
+        }
       />
       <span class="color-mark">${icon(mdiPalette)}</span>
       <span class="display-text">
@@ -391,7 +405,14 @@ export function customColor(
             ${dot(view.field.color, 'live')} ${view.field.form}
             ${
               view.field.invalid
-                ? html`<p class="color-invalid" role="status">${view.field.invalid}</p>`
+                ? html`<div class="color-invalid" role="status">
+                    <div>${view.field.invalid}</div>
+                    ${
+                      view.field.kept
+                        ? html`<div class="hint color-kept">${view.field.kept}</div>`
+                        : nothing
+                    }
+                  </div>`
                 : nothing
             }
           </div>`

@@ -1303,7 +1303,10 @@ export class CalendarCardProEditor extends LitElement {
    * written. Kept across closing a control and changing pages; cleared by another choice in the
    * control, by Undo, Redo and Reset, and by a configuration the editor did not send.
    */
-  @state() private _colorDrafts: ReadonlyMap<string, { readonly text?: string }> = new Map();
+  @state() private _colorDrafts: ReadonlyMap<
+    string,
+    { readonly text?: string; readonly collapsed?: true }
+  > = new Map();
 
   /** The color control open, by owner and field (`_colorKey`). */
   @state() private _openColor?: string;
@@ -5706,11 +5709,6 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The control
    */
   private _renderColor(c: ColorArgs): TemplateResult {
-    return ColorView.colorControl(this._colorView(c));
-  }
-
-  /** The shared color presentation and interaction, including Custom for inline palettes. */
-  private _colorView(c: ColorArgs, inline = false): ColorView.ColorControlView {
     const { spec, ctx } = c;
     const language = ctx.language;
     const haName = this._haColorName;
@@ -5719,19 +5717,11 @@ export class CalendarCardProEditor extends LitElement {
     const text = typeof value === 'string' ? value : '';
     const key = this._colorKey(c);
     const open = this._openColor === key;
-    const ink = inline
-      ? open
-        ? this._profilePaint(text)
-        : undefined
-      : Colors.acceptsTemplate(spec, text)
-        ? this._calendarColor(text)
-        : text;
+    const ink = Colors.acceptsTemplate(spec, text) ? this._calendarColor(text) : text;
     const draftKey = Colors.draftKey(c.owner, spec.value, c.destination);
-    const draft = this._colorDrafts.get(draftKey);
-    const typing = draft?.text !== undefined;
     const choice = Colors.choiceOf(value, spec, c.fallback);
-    const customChosen = inline ? open : draft !== undefined || choice.kind === 'custom';
     const storedInvalid = choice.kind === 'custom' && !Colors.validColor(text, spec);
+    const custom = this._colorCustom(c, draftKey, text, choice, ink, open);
     const cardAccent = EntityColors.isEntityColorSentinel(this._config!.accent_color)
       ? 'var(--primary-color)'
       : (this._config!.accent_color ?? Config.DEFAULT_CONFIG.accent_color);
@@ -5748,7 +5738,9 @@ export class CalendarCardProEditor extends LitElement {
         : source === 'row-text'
           ? 'var(--primary-text-color)'
           : source === 'follow-ha'
-            ? (registry ?? cardAccent)
+            ? (registry ??
+              (spec.inheritedSource !== undefined ? c.inherited : undefined) ??
+              cardAccent)
             : (c.inherited ?? cardAccent);
     const describe = (source: Colors.ColorSource): string | undefined => {
       if (source === 'default' || source === 'automatic') {
@@ -5758,7 +5750,7 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source === 'follow-card') {
         // Following its profile, it names the profile's color; else the card's accent.
-        return (c.follows !== undefined || spec === Colors.RULE_COLOR_SPEC) &&
+        return (c.follows !== undefined || spec.inheritedSource !== undefined) &&
           c.inherited !== undefined
           ? Colors.describeColor(c.inherited, spec, language, { haName })
           : t('color.follow_card.description', {
@@ -5767,8 +5759,8 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source !== 'follow-ha') return undefined;
       if (c.entity === undefined) return t('color.follow_ha.card');
-      if (registry === undefined && spec === Colors.RULE_COLOR_SPEC)
-        return t('color.calendar_color');
+      if (registry === undefined && spec.inheritedSource !== undefined)
+        return t(spec.inheritedSource);
       return registry === undefined
         ? t('color.follow_ha.none', { name: c.entity.name })
         : t('color.follow_ha.found', {
@@ -5783,9 +5775,8 @@ export class CalendarCardProEditor extends LitElement {
         : Colors.sourceLabel(source, spec, language);
     // A to-do list's Automatic names the color the card picks for it: "Automatic · Purple".
     const automatic = choice.kind === 'source' && choice.source === 'automatic';
-    const valueWords = inline
-      ? ''
-      : automatic && c.follows === undefined && describe('automatic') !== undefined
+    const valueWords =
+      automatic && c.follows === undefined && describe('automatic') !== undefined
         ? t('color.automatic_named', { color: describe('automatic')! })
         : choice.kind === 'source'
           ? label(choice.source)
@@ -5796,10 +5787,9 @@ export class CalendarCardProEditor extends LitElement {
       this._colorDrafts = drafts;
       this._writeColor(c, write);
     };
-    const customLabel = t('color.custom_field', { setting: c.name });
     const remove =
       c.entity !== undefined &&
-      spec !== Colors.RULE_COLOR_SPEC &&
+      spec.hideRemove !== true &&
       c.stored !== undefined &&
       c.stored !== null &&
       c.stored !== ''
@@ -5808,7 +5798,7 @@ export class CalendarCardProEditor extends LitElement {
             onRemove: () => pick(spec.sources[0].write),
           }
         : undefined;
-    return {
+    return ColorView.colorControl({
       id: `color:${key}`,
       focusKey: `color:${key}`,
       name: c.name,
@@ -5833,69 +5823,89 @@ export class CalendarCardProEditor extends LitElement {
         key: source,
         label: label(source),
         description: describe(source),
-        checked: !customChosen && choice.kind === 'source' && choice.source === source,
+        checked: !custom.custom.checked && choice.kind === 'source' && choice.source === source,
         color: source === 'follow-ha' ? undefined : paint(source),
         onPick: () => pick(write),
       })),
       swatchesLabel: t('color.swatches'),
-      swatches: inline
-        ? []
-        : Colors.SWATCH_TOKENS.map((token) => ({
-            token,
-            name: Colors.swatchName(token, language, haName),
-            color: Colors.swatchValue(token),
-            checked: !customChosen && choice.kind === 'swatch' && choice.token === token,
-            onPick: () => pick({ ...spec.custom, [spec.value]: Colors.swatchValue(token) }),
-          })),
+      swatches: Colors.SWATCH_TOKENS.map((token) => ({
+        token,
+        name: Colors.swatchName(token, language, haName),
+        color: Colors.swatchValue(token),
+        checked: !custom.custom.checked && choice.kind === 'swatch' && choice.token === token,
+        onPick: () => pick({ ...spec.custom, [spec.value]: Colors.swatchValue(token) }),
+      })),
       // A color of the user's own stored here draws as a swatch of its own (DESIGN A28), which,
       // like the plus standing for one, opens the browser's color picker.
-      customSwatch:
-        !open || inline
-          ? undefined
-          : (() => {
-              const own = choice.kind === 'custom' && !storedInvalid && text.trim() !== '';
-              const shown = own ? ink : undefined;
-              return {
-                name: own
-                  ? t('color.custom_swatch_named', {
-                      color: Colors.describeColor(value, spec, language, { haName }),
-                    })
-                  : t('color.custom_swatch'),
-                ...(shown !== undefined && shown !== '' && { color: shown }),
-                checked: own,
-                hex: this._pickerHex(
-                  shown ?? (choice.kind === 'source' ? paint(choice.source) : ink),
-                ),
-                onPick: (hex: string) => pick({ ...spec.custom, [spec.value]: hex }),
-              };
-            })(),
-      custom: {
-        label: t('color.custom'),
-        description: t('color.custom.description'),
-        checked: customChosen,
-        onPick: () => {
-          if (inline) this._openColor = key;
-          if (!this._colorDrafts.has(draftKey)) {
-            this._colorDrafts = new Map(this._colorDrafts).set(draftKey, {});
-          }
-        },
-      },
-      field:
-        open && customChosen
-          ? {
-              form: this._renderColorText(c, draftKey, draft?.text ?? text, customLabel),
-              color: typing || storedInvalid || text === '' ? undefined : ink,
-              invalid: typing || storedInvalid ? t('color.invalid') : undefined,
-            }
-          : undefined,
+      customSwatch: !open
+        ? undefined
+        : (() => {
+            const own = choice.kind === 'custom' && !storedInvalid && text.trim() !== '';
+            const shown = own ? ink : undefined;
+            return {
+              name: own
+                ? t('color.custom_swatch_named', {
+                    color: Colors.describeColor(value, spec, language, { haName }),
+                  })
+                : t('color.custom_swatch'),
+              ...(shown !== undefined && shown !== '' && { color: shown }),
+              checked: own,
+              hex: this._pickerHex(
+                shown ?? (choice.kind === 'source' ? paint(choice.source) : ink),
+              ),
+              onPick: (hex: string) => pick({ ...spec.custom, [spec.value]: hex }),
+            };
+          })(),
+      ...custom,
       yaml: {
         line:
           c.stored === undefined || c.stored === null
             ? undefined
             : `${c.valueField.node.name}: ${String(c.stored)}`,
         none: t('color.yaml_none'),
-        kept: typing ? t('color.kept') : undefined,
       },
+    });
+  }
+
+  /** The same Custom choice, draft and field for a full control or a profile palette. */
+  private _colorCustom(
+    c: ColorArgs,
+    draftKey: string,
+    text: string,
+    choice: Colors.ColorChoice,
+    ink: string | undefined,
+    open: boolean,
+  ): Pick<ColorView.ColorControlView, 'custom' | 'field'> {
+    const t: Translate = (key, values) => this._string(c.ctx, key, values);
+    const draft = this._colorDrafts.get(draftKey);
+    const chosen = choice.kind === 'custom' || (draft !== undefined && !draft.collapsed);
+    const typing = draft?.text !== undefined;
+    const invalid = typing || (choice.kind === 'custom' && !Colors.validColor(text, c.spec));
+    return {
+      custom: {
+        label: t('color.custom'),
+        description: t('color.custom.description'),
+        checked: chosen,
+        onPick: () => {
+          if (draft === undefined || draft.collapsed) {
+            this._colorDrafts = new Map(this._colorDrafts).set(draftKey, {});
+          }
+        },
+      },
+      field:
+        open && chosen && !draft?.collapsed
+          ? {
+              form: this._renderColorText(
+                c,
+                draftKey,
+                draft?.text ?? text,
+                t('color.custom_field', { setting: c.name }),
+              ),
+              color: invalid || text === '' ? undefined : ink,
+              invalid: invalid ? t('color.invalid') : undefined,
+              kept: typing ? t('color.kept') : undefined,
+            }
+          : undefined,
     };
   }
 
@@ -6790,12 +6800,13 @@ export class CalendarCardProEditor extends LitElement {
     const wizard = this._quickSetup;
     // Quick Setup is a place of its own: Escape is its Back, or Cancel on its first step.
     const grab = this._grabbed();
+    const colorOpener = this._colorOpener();
     const action = escapeAction(event.composedPath(), this, {
       disclosure:
         wizard === undefined &&
         (this._drag !== undefined ||
           grab !== undefined ||
-          this._colorOpenHere() ||
+          colorOpener !== null ||
           this._auditEdit !== undefined ||
           this._openStrip !== undefined ||
           this._adding !== undefined ||
@@ -6824,8 +6835,8 @@ export class CalendarCardProEditor extends LitElement {
     } else if (action === 'close' && grab !== undefined) {
       // The grab is innermost: the row goes back, focus stays on its handle.
       this._putBack(grab, true);
-    } else if (action === 'close' && this._colorOpenHere()) {
-      this._closeColor();
+    } else if (action === 'close' && colorOpener !== null) {
+      this._closeColor(colorOpener);
     } else if (
       action === 'close' &&
       this._split !== undefined &&
@@ -6873,36 +6884,30 @@ export class CalendarCardProEditor extends LitElement {
   };
 
   /**
-   * Whether the open color control is drawn where the editor is: one left open on another page
-   * stays open there, and Escape here is not its to take.
-   *
-   * @returns True while it is drawn
+   * Which color disclosure is drawn here. A full control left open on another page is not this
+   * Escape's to take; profile palettes have only the Custom field to close.
    */
-  private _colorOpenHere(): boolean {
+  private _colorOpener(root: ParentNode = this.renderRoot): HTMLElement | null {
     const open = this._openColor;
     return (
-      open !== undefined &&
-      this.renderRoot.querySelector(Focus.byFocusKey(`color:${open}`)) !== null
+      root.querySelector('[data-profile-custom-open]') ??
+      (open === undefined ? null : root.querySelector(Focus.byFocusKey(`color:${open}`)))
     );
   }
 
   /** Closes the current color disclosure and puts focus back on the choice that opened it. */
-  private _closeColor(): void {
-    const open = this._openColor;
-    this._openColor = undefined;
-    this._focusSoon([Focus.byFocusKey(`color:${open}`)]);
+  private _closeColor(opener: HTMLElement): void {
+    const draftKey = opener.dataset.profileCustomOpen;
+    if (draftKey === undefined) this._openColor = undefined;
+    else this._colorDrafts = new Map(this._colorDrafts).set(draftKey, { collapsed: true });
+    const focus = opener.dataset.focus;
+    if (focus !== undefined) this._focusSoon([Focus.byFocusKey(focus)]);
   }
 
   private readonly _escapeDialogColor = (event: KeyboardEvent): boolean => {
-    const open = this._openColor;
     const dialog = event.currentTarget;
-    if (
-      open === undefined ||
-      !(dialog instanceof HTMLElement) ||
-      dialog.querySelector(Focus.byFocusKey(`color:${open}`)) === null
-    ) {
-      return false;
-    }
+    const opener = dialog instanceof HTMLElement ? this._colorOpener(dialog) : null;
+    if (opener === null) return false;
     const action = escapeAction(event.composedPath(), this, {
       disclosure: true,
       onPage: false,
@@ -6911,7 +6916,7 @@ export class CalendarCardProEditor extends LitElement {
     if (action !== 'close') return true;
     event.preventDefault();
     event.stopPropagation();
-    this._closeColor();
+    this._closeColor(opener);
     return true;
   };
 
@@ -10399,7 +10404,11 @@ export class CalendarCardProEditor extends LitElement {
           type="button"
           class="text-button filled"
           data-focus="add-confirm"
-          ?disabled=${!AddProfile.canAdd(draft, hass) || holder !== undefined}
+          ?disabled=${
+            !AddProfile.canAdd(draft, hass) ||
+            holder !== undefined ||
+            this._invalidProfileColor(`add-color:${paletteRun}`)
+          }
           @click=${() => this._confirmAdd()}
         >
           ${this._string(ctx, 'profiles.add')}
@@ -10416,7 +10425,12 @@ export class CalendarCardProEditor extends LitElement {
     const draft = this._adding;
     const hass = this.hass ?? undefined;
     const config = this._config as unknown as Record<string, unknown>;
-    if (draft === undefined || !AddProfile.canAdd(draft, hass)) return;
+    if (
+      draft === undefined ||
+      !AddProfile.canAdd(draft, hass) ||
+      this._invalidProfileColor(`add-color:${this._profilePaletteRun}`)
+    )
+      return;
     if (AddProfile.nameHolder(draft, config, hass) !== undefined) return;
     const name = AddProfile.nameOf(draft, hass);
     // Read from the card as the dialog showed it, before the lists it adds are on it.
@@ -11203,6 +11217,10 @@ export class CalendarCardProEditor extends LitElement {
     const last = flow.step === 'review';
     const next = MoveCopy.nextStep(flow.step);
     const back = MoveCopy.previousStep(flow.step);
+    const invalidColor = () =>
+      flow.step === 'target' &&
+      flow.target === MoveCopy.NEW_TARGET &&
+      this._invalidProfileColor(`move-new-color:${this._profilePaletteRun}`);
     return MoveCopyView.moveCopyDialog({
       onEscape: this._escapeDialogColor,
       title: this._string(ctx, 'profiles.move_copy'),
@@ -11239,8 +11257,9 @@ export class CalendarCardProEditor extends LitElement {
         label: last
           ? this._flowWords(ctx).actions[flow.action ?? 'move'].apply
           : this._string(ctx, 'quick_setup.next'),
-        disabled: !MoveCopy.canContinue(flow, tree, taken),
+        disabled: !MoveCopy.canContinue(flow, tree, taken) || invalidColor(),
         onPress: () => {
+          if (invalidColor()) return;
           if (last) {
             this._applyMoveCopy();
             return;
@@ -13735,32 +13754,33 @@ export class CalendarCardProEditor extends LitElement {
       focusKey: name,
       write: (write, coalesceKey) => {
         const value = write === 'reset' ? undefined : write[spec.value];
-        onPick(typeof value === 'string' ? value : '', coalesceKey);
+        onPick(typeof value === 'string' ? value.trim() : '', coalesceKey);
       },
     };
-    const custom = this._colorView(args, true);
     const key = this._colorKey(args);
+    const draftKey = this._profileColorDraftKey(destination);
     const pick = (value: string) => {
       const drafts = new Map(this._colorDrafts);
-      if (drafts.delete(Colors.draftKey(owner, spec.value, destination)))
-        this._colorDrafts = drafts;
-      if (this._openColor === key) this._openColor = undefined;
+      if (drafts.delete(draftKey)) this._colorDrafts = drafts;
       onPick(value);
     };
     const haName: Colors.ColorNamer = (token) =>
       this.hass?.localize?.(`${Colors.HA_COLOR_NAME_PREFIX}${token.replace(/-/g, '_')}`) ||
       undefined;
     // A color equal to the one Automatic gives reads as Automatic: the upgrade's and Add's write it.
-    const isAutomatic = color === undefined || color === automatic;
-    const chosen = isAutomatic ? undefined : Colors.swatchOf(color);
+    const choice = Colors.choiceOf(color === automatic ? undefined : color, spec);
+    const isAutomatic = choice.kind === 'source';
+    const chosen = choice.kind === 'swatch' ? choice.token : undefined;
+    const own = choice.kind === 'custom' ? color : undefined;
+    const ink = color === undefined ? undefined : this._profilePaint(color);
+    const painted = own === undefined ? undefined : ink;
+    const custom = this._colorCustom(args, draftKey, color ?? '', choice, ink, true);
     const swatches = Colors.SWATCH_TOKENS.map((token) => ({
       value: Colors.swatchValue(token),
       name: Colors.swatchName(token, ctx.language, haName),
       color: Colors.swatchValue(token),
-      checked: !custom.open && chosen === token,
+      checked: !custom.custom.checked && chosen === token,
     }));
-    const own = !isAutomatic && chosen === undefined ? color : undefined;
-    const painted = own === undefined ? undefined : this._calendarColor(own);
     const automaticName =
       automatic === undefined
         ? undefined
@@ -13776,7 +13796,7 @@ export class CalendarCardProEditor extends LitElement {
             ? this._string(ctx, 'color.automatic')
             : this._string(ctx, 'color.automatic_named', { color: automaticName }),
         color: automatic === undefined ? undefined : this._profilePaint(automatic),
-        checked: !custom.open && isAutomatic,
+        checked: !custom.custom.checked && isAutomatic,
       },
       swatches,
       {
@@ -13789,13 +13809,22 @@ export class CalendarCardProEditor extends LitElement {
                 }),
               }),
         ...(painted !== undefined && Colors.cssSupportsColor(painted) && { color: painted }),
-        checked: !custom.open && own !== undefined,
+        checked: own !== undefined,
         hex: this._pickerHex(painted ?? (automatic && this._profilePaint(automatic))),
         onPick: pick,
       },
       pick,
-      ColorView.customColor({ ...custom, id: name }, `color:${key}`),
+      ColorView.customColor({ ...custom, id: name }, `color:${key}`, draftKey),
     );
+  }
+
+  private _profileColorDraftKey(destination: string): string {
+    return Colors.draftKey(WriteFrames.CARD_OWNER, Colors.PROFILE_COLOR_SPEC.value, destination);
+  }
+
+  /** Wizards keep their invalid color text in view rather than applying the prior choice. */
+  private _invalidProfileColor(destination: string): boolean {
+    return this._colorDrafts.get(this._profileColorDraftKey(destination))?.text !== undefined;
   }
 
   /**
@@ -16661,7 +16690,6 @@ export class CalendarCardProEditor extends LitElement {
       match: this._string(ctx, 'rules.field.match'),
       label_mode: this._string(ctx, 'rules.field.label_mode'),
       label: this._string(ctx, 'rules.field.label'),
-      color: this._string(ctx, 'rules.field.color'),
     };
     const helpers: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.words_hint'),
@@ -16755,10 +16783,13 @@ export class CalendarCardProEditor extends LitElement {
       this._entryKeysFor((config.entities ?? []).length).indexOf(entryKey),
     );
     const own = this._calendarColor(calendar.accent_color);
-    const inherited =
-      (EntityColors.isEntityColorSentinel(own)
-        ? EntityColors.entityColors().get(registryFrom)
-        : own) ?? this._profileColorOf(profile, entityId);
+    const registry = EntityColors.entityColors().get(registryFrom);
+    const cardAccent = EntityColors.isEntityColorSentinel(config.accent_color)
+      ? (registry ?? Config.DEFAULT_CONFIG.accent_color)
+      : config.accent_color || Config.DEFAULT_CONFIG.accent_color;
+    const inherited = EntityColors.isEntityColorSentinel(own)
+      ? (registry ?? cardAccent)
+      : (own ?? this._profileColorOf(profile, entityId) ?? cardAccent);
     const spec = Colors.RULE_COLOR_SPEC;
     const id = `${entryKey}:${ruleKey}`;
     return this._renderColor({
