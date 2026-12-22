@@ -247,11 +247,10 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 
 ::: details More About Switching
 
-- **Your place comes along.** Paged away from the card's own days, or with a day picked on a
-  [narrow month](/features/month-view#the-narrow-month), the next layout opens on the same
-  date: Month on the month holding it, with that day selected, and List, Columns and Grid on the
-  days starting from it. With nothing picked on the card's own days, each layout opens on its
-  own, and the home button takes each back there; see
+- **Your place comes along.** The next layout opens on the day you picked in the date panel or
+  [Narrow Month](/features/month-view#the-narrow-month). Otherwise it keeps the date in view if
+  you've paged away. Choosing Today while already home leaves each layout to open on its own
+  starting days. The home button takes each layout back there; see
   [Paging Through Months](/features/month-view#paging-through-months).
 - **Month opens today's month** when `start_date` is Tomorrow or Start of Week. The card reloads
   its events to switch only to carry you to days it has not loaded yet, such as from a day picked on a narrow
@@ -666,8 +665,7 @@ for that device, and the button would otherwise keep offering to undo it.
 
 One press brings back all of these at once:
 
-- **The days the card opens with,** from any page the arrows or the date picker reached, as the
-  home button does.
+- **The days the card opens with,** clearing any Wide Month date mark, as the home button does.
 - **The configured `view`,** from a layout the [view switcher](#switching-between-layouts)
   picked. Where the card is too narrow for it, List stands in for it, as it always does.
 - **Every calendar,** from any the [calendar filter](#showing-hiding-calendars) hid, except one

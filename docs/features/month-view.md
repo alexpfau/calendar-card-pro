@@ -74,8 +74,9 @@ arrows and a sideways swipe move a whole month, the date picker opens the month 
 day you pick, and the home button returns to the month the card opens with. It is called "Today"
 while that month is today's, and otherwise by the month it goes to, such as "January 2027".
 
-- **Switching layouts keeps your place.** The date in view goes along. Into Month, the month
-  holding the other layout's first day opens with that day selected. Out of Month, List, Columns
+- **Switching layouts keeps your place.** Into Month, the date you chose in the picker goes along
+  and is marked. Otherwise Month opens on the month containing the other layout's first day,
+  without adding a mark in Wide Month. Out of Month, List, Columns
   and Grid carry the day selected in either form, else open on today
   where the month shows it, else on the month's 1st. From home, with no day selected, each layout
   opens on its own home, and the home button returns each one there. Paging back to the month the

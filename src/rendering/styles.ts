@@ -5,7 +5,7 @@ import { css } from 'lit';
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
 import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
-import { selectedDayFill, selectedDayInk, todayTileFill } from './month-marks';
+import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
 import * as Config from '../config/config';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -12104,7 +12104,7 @@ export const cardStyles = css`
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
     border-radius: 0.41em;
-    --calendar-card-today-indicator-ink: var(--text-primary-color, #fff);
+    --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
   @supports (corner-shape: squircle) {
@@ -12567,6 +12567,18 @@ export const cardStyles = css`
     font-weight: 600;
   }
 
+  @media (forced-colors: active) {
+    .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .month-day[aria-selected='true'] + .month-date > .day.today-tile {
+      outline: 2px solid Highlight;
+    }
+  }
+
   .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
     padding-inline: 0.25em;
     border-radius: 0.41em;
@@ -12634,7 +12646,7 @@ export const cardStyles = css`
   .month-narrow .month-day.month-selected .month-date > .day.today-tile {
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
-    --calendar-card-today-indicator-ink: var(--text-primary-color, #fff);
+    --calendar-card-today-indicator-ink: ${todayTileInk};
   }
 
   /* Month's two filled tiles, darkened until white digits pass WCAG's 4.5 to 1. The digits are

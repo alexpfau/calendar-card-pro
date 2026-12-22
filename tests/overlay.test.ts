@@ -8,6 +8,7 @@ import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
@@ -604,6 +605,31 @@ describe('opening on the day pressed', () => {
 });
 
 describe('the toolbar’s Open Full Size button', () => {
+  it.each([
+    ['list', '2026-11-25', undefined],
+    ['month', '2026-11-29', true],
+  ] as const)(
+    'in Full Size, carries the picked day only when the layout changes to %s',
+    async (view, expected, fromHeading) => {
+      const card = await mount({
+        start_date: '2026-11-18',
+        overlay: { view },
+        toolbar: { ...BASE.toolbar, overlay: true },
+      });
+      pickHeadingDay(card, '2026-11-29');
+      await card.updateComplete;
+      pointerClick(card.shadowRoot!.querySelector<HTMLButtonElement>('.overlay-button')!);
+      await settle();
+      expect(lastParams().day?.toISOString().slice(0, 10)).toBe(expected);
+      expect(lastParams().fromHeading).toBe(fromHeading);
+      if (view === 'month') {
+        expect(
+          inner()?.shadowRoot?.querySelector('.month-day[aria-selected="true"]'),
+        ).not.toBeNull();
+      }
+    },
+  );
+
   it('is off until the toolbar asks for it', async () => {
     const card = await mount();
     expect(card.shadowRoot!.querySelector('.overlay-button')).toBe(null);

@@ -3,16 +3,18 @@ import { css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { selectedDayFill, selectedDayInk, todayTileFill } from './month-marks';
+import { weekdayName } from './month';
+import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
-import { monthHomeRowsStart } from '../config/view';
+import { monthRowsStart } from '../config/view';
 import type { PopoverAnchor } from '../interaction/popover-model';
 import { intlLocales } from '../translations/intl-locales';
 import { languageDirection } from '../translations/language-codes';
 import { type CardTranslations, getTranslations } from '../translations/localize';
-import { getLocalDateKey, startOfDay } from '../utils/dates';
-import { dayInMonth, monthGridDay, monthRows } from '../utils/month-day';
+import { getCalendarDayDiff, getLocalDateKey, startOfDay } from '../utils/dates';
+import { dayInMonth, daysInMonth, monthGridDay, monthRows } from '../utils/month-day';
+import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 /** The heading's picker is built into the card, in both build variants. */
@@ -79,10 +81,7 @@ export class DatePicker extends Shell.PopoverShell {
   }
 
   private _format(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    return new Intl.DateTimeFormat(
-      intlLocales(this._params?.language ?? 'en'),
-      Zone.intl({ calendar: 'gregory', ...options }),
-    );
+    return new Intl.DateTimeFormat(intlLocales(this._params?.language ?? 'en'), Zone.intl(options));
   }
 
   private _setLevel(level: Level): void {
@@ -172,17 +171,12 @@ export class DatePicker extends Shell.PopoverShell {
     const year = Zone.year(this._day);
     const month = Zone.month(this._day);
     const monthStart = Zone.at(year, month, 1);
-    const first = monthHomeRowsStart(monthStart, params.firstDay);
-    const offset = (Zone.day(monthStart) - params.firstDay + 7) % 7;
-    const weeks = monthRows(
-      first,
-      Math.ceil((offset + Zone.date(Zone.at(year, month + 1, 0))) / 7),
-    );
+    const first = monthRowsStart(monthStart, params.firstDay);
+    const offset = getCalendarDayDiff(first, monthStart);
+    const weeks = monthRows(first, Math.ceil((offset + daysInMonth(year, month)) / 7));
     const today = getLocalDateKey(new Date());
     const selected = getLocalDateKey(params.date);
     const focus = getLocalDateKey(this._day);
-    const short = this._format({ weekday: 'short' });
-    const long = this._format({ weekday: 'long' });
     const full = this._format({ dateStyle: 'full' });
     const number = new Intl.NumberFormat(intlLocales(params.language), { useGrouping: false });
     return html` <div
@@ -195,8 +189,8 @@ export class DatePicker extends Shell.PopoverShell {
       <div class="week weekdays" role="row">
         ${params.weekNumber ? html`<span class="week-tag" role="columnheader" aria-label=${words.datePickerWeek}>#</span>` : nothing}
         ${weeks[0].map((date) => {
-          return html`<span role="columnheader" aria-label=${long.format(date)}
-            >${short.format(date)}</span
+          return html`<span role="columnheader" aria-label=${weekdayName(date, params.language)}
+            >${words.daysOfWeek[Zone.day(date)]}</span
           >`;
         })}
       </div>
@@ -215,38 +209,33 @@ export class DatePicker extends Shell.PopoverShell {
           }
           ${dates.map((date) => {
             const key = getLocalDateKey(date);
-            return html` <div
+            return html` <button
+              type="button"
               role="gridcell"
+              class="day"
               ?data-weekend=${params.isWeekend(date)}
               aria-selected=${key === selected ? 'true' : 'false'}
+              data-key=${key}
+              ?data-outside=${Zone.month(date) !== month}
+              ?disabled=${!this._inRange(date)}
+              aria-label=${full.format(date)}
+              aria-current=${key === today ? 'date' : nothing}
+              tabindex=${key === focus ? '0' : '-1'}
+              ?autofocus=${key === focus}
+              @click=${() => this._pick(date)}
             >
-              <button
-                type="button"
-                class="day"
-                data-key=${key}
-                ?data-outside=${Zone.month(date) !== month}
-                ?disabled=${!this._inRange(date)}
-                aria-label=${full.format(date)}
-                aria-current=${key === today ? 'date' : nothing}
-                tabindex=${key === focus ? '0' : '-1'}
-                ?autofocus=${key === focus}
-                @click=${() => this._pick(date)}
-              >
-                <span>${number.format(Zone.date(date))}</span>
-              </button>
-            </div>`;
+              <span>${number.format(Zone.date(date))}</span>
+            </button>`;
           })}
         </div>`;
       })}
     </div>`;
   }
 
-  private _renderChoices(years: boolean, words: CardTranslations) {
+  private _renderChoices(years: boolean, language: string, words: CardTranslations) {
     const date = this._day;
     const year = Zone.year(date);
     const month = Zone.month(date);
-    const label = this._format(years ? { year: 'numeric' } : { month: 'short' });
-    const full = years ? label : this._format({ month: 'long' });
     return html` <div
       id="choices"
       class="choice-grid"
@@ -258,19 +247,22 @@ export class DatePicker extends Shell.PopoverShell {
         const target = years
           ? dayInMonth(date, this._firstYear + index, month)
           : dayInMonth(date, year, index);
+        const label = years
+          ? Paging.monthHeadingYear(target, language)
+          : Paging.monthHeadingMonth(target, language, 'short');
         return html` <button
           type="button"
           class="cell choice"
           ?data-current=${current}
           aria-current=${current ? 'true' : nothing}
-          aria-label=${full.format(target)}
+          aria-label=${years ? label : Paging.monthHeadingMonth(target, language)}
           @click=${() => {
             this._day = target;
             this._level = 'days';
             this._focusGrid();
           }}
         >
-          ${label.format(target)}
+          ${label}
         </button>`;
       })}
     </div>`;
@@ -280,16 +272,15 @@ export class DatePicker extends Shell.PopoverShell {
     const params = this._params;
     if (!params) return html`<dialog></dialog>`;
     const words = getTranslations(params.language);
-    const month = this._format({ month: 'long' }).format(this._day);
-    const yearFormat = this._format({ year: 'numeric' });
-    const year = yearFormat.format(this._day);
-    const monthAndYear = this._format({ month: 'long', year: 'numeric' });
+    const month = Paging.monthHeadingMonth(this._day, params.language);
+    const yearName = (date: Date) => Paging.monthHeadingYear(date, params.language);
+    const year = yearName(this._day);
     const years = this._level === 'years';
     const days = this._level === 'days';
     const period = years
-      ? `${yearFormat.format(Zone.at(this._firstYear, 0, 1))}–${yearFormat.format(Zone.at(this._firstYear + MONTHS - 1, 0, 1))}`
+      ? `${yearName(Zone.at(this._firstYear, 0, 1))}–${yearName(Zone.at(this._firstYear + MONTHS - 1, 0, 1))}`
       : days
-        ? monthAndYear.format(this._day)
+        ? Paging.monthHeading(this._day, params.language)
         : year;
     const jump = (level: 'months' | 'years', text: string, label: string) =>
       html` <button
@@ -357,11 +348,11 @@ export class DatePicker extends Shell.PopoverShell {
             '--calendar-card-today-indicator-color': params.todayColor,
           })}
         >
-          ${days ? this._renderDays(params, words) : this._renderChoices(years, words)}
+          ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
         </div>
         <div class="foot">
           <button type="button" class="today" @click=${() => this._pick(startOfDay(new Date()))}>
-            ${words.datePickerToday}
+            ${Paging.todayWord(params.language)}
           </button>
           <button type="button" @click=${this.closeDialog}>${words.datePickerCancel}</button>
         </div>
@@ -422,14 +413,15 @@ export class DatePicker extends Shell.PopoverShell {
       [dir='rtl'] .step svg {
         transform: scaleX(-1);
       }
-      .period {
+      .cell.period {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 4px;
         padding: 4px 8px;
         font-weight: 650;
-        overflow-wrap: anywhere;
+        width: auto;
+        white-space: nowrap;
       }
       .period.months {
         min-width: 44px;
@@ -470,9 +462,6 @@ export class DatePicker extends Shell.PopoverShell {
         color: var(--dim-text);
         font-size: 11px;
       }
-      [data-weekend] {
-        background: var(--calendar-card-month-weekend, transparent);
-      }
       .day {
         display: grid;
         width: 100%;
@@ -480,6 +469,9 @@ export class DatePicker extends Shell.PopoverShell {
         border: 0;
         padding: 0;
         background: transparent;
+      }
+      .day[data-weekend] {
+        background: var(--calendar-card-month-weekend, transparent);
       }
       .day span {
         display: grid;
@@ -495,20 +487,21 @@ export class DatePicker extends Shell.PopoverShell {
         --primary-text-color: var(--text);
         --calendar-card-background-color: Canvas;
       }
-      [aria-selected='true'] > .day span {
+      .day[aria-selected='true'] span {
         color: ${selectedDayInk};
         background: ${selectedDayFill};
         font-weight: 650;
       }
       .day[aria-current='date'] span {
         background: var(--calendar-card-today-indicator-color);
-        color: #fff;
+        color: ${todayTileInk};
         font-weight: 700;
       }
       @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
         (width: round(1px, 1px)) {
         .day[aria-current='date'] span {
           background: ${todayTileFill};
+          color: #fff;
         }
       }
       @media (hover: hover) {
@@ -563,9 +556,12 @@ export class DatePicker extends Shell.PopoverShell {
         .controls {
           gap: 5px;
         }
-        .period {
+        .cell.period {
           padding-inline: 5px;
           font-size: 14px;
+        }
+        .period.months svg {
+          display: none;
         }
         .picker-grid {
           margin-inline: -8px;
@@ -596,7 +592,7 @@ export class DatePicker extends Shell.PopoverShell {
           border-block: 1px dotted GrayText;
           margin-block: -1px;
         }
-        [aria-selected='true'] > .day span {
+        .day[aria-selected='true'] span {
           forced-color-adjust: none;
           background: Highlight;
           color: HighlightText;

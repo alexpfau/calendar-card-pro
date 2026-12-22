@@ -684,6 +684,27 @@ export function monthHeading(date: Date, language: string, form: MonthForm = 'lo
   return monthHeadingText(monthHeadingParts(date, language, form));
 }
 
+/** The month run of the toolbar heading, on its own for the picker's Month control. */
+export function monthHeadingMonth(date: Date, language: string, form: MonthForm = 'long'): string {
+  return (
+    monthHeadingParts(date, language, form).find((part) => part.month)?.text ??
+    cachedFormat(`${language}|month-alone|${form}`, language, { month: form }).format(
+      utcCalendarDay(date),
+    )
+  );
+}
+
+/** The heading's year on its own for the picker's Year control. */
+export function monthHeadingYear(date: Date, language: string): string {
+  const day = utcCalendarDay(date);
+  return (
+    monthFormat(language, 'long')
+      .formatToParts(day)
+      .find((part) => part.type === 'year')?.value ??
+    cachedFormat(`${language}|year-alone`, language, { year: 'numeric' }).format(day)
+  );
+}
+
 /**
  * Join a month heading's runs into its words.
  *

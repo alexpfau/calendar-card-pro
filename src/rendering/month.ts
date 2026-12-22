@@ -465,7 +465,7 @@ const weekdayFormats = intlCache<string, Intl.DateTimeFormat | null>();
  * @param language - Card language
  * @returns The name
  */
-function weekdayName(date: Date, language: string): string {
+export function weekdayName(date: Date, language: string): string {
   let format = weekdayFormats.get(language);
   if (format === undefined) {
     try {

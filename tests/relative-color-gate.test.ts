@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import { css as litCss } from 'lit';
 import { describe, expect, it } from 'vitest';
 
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import { DatePicker } from '../src/rendering/date-picker';
 import editorStyles from '../src/rendering/editor/styles';
 import { EventPopover } from '../src/rendering/event-popover';
@@ -154,6 +155,18 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
 
   it('probes relative color only with a plain origin', () => {
     expect(supportsPreludes(css).filter((p) => !namesOnlyPlainOrigins(p))).toEqual([]);
+  });
+
+  it('uses the theme ink on the picker Today tile unless its fill is darkened', () => {
+    const selector = ".day[aria-current='date'] span";
+    const ink = cssDeclarations(SHEETS[join('rendering', 'date-picker.ts')]).filter(
+      (d) => d.selectors.includes(selector) && d.property === 'color',
+    );
+    expect(ink.map(({ at, value }) => [at.length, value])).toEqual([
+      [0, 'var(--text-primary-color, #fff)'],
+      [1, '#fff'],
+    ]);
+    expect(ink[1].at[0]).toContain('(color: oklch(from red l c h))');
   });
 
   it('uses relative colors nowhere but the stylesheets the checks above read', () => {

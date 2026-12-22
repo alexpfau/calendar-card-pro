@@ -30,7 +30,6 @@ export type CardTranslations = Types.Translations &
     datePickerWeek: string;
     datePickerPrevious: string;
     datePickerNext: string;
-    datePickerToday: string;
     datePickerCancel: string;
   };
 

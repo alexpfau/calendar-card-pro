@@ -76,6 +76,7 @@ interface CardUnderTest extends HTMLElement {
   _columnCount: number;
   _failureCountHint: number;
   _newEventDate(): Date;
+  _pickSearchDay(day: string): void;
   requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
 }
@@ -223,6 +224,21 @@ function segments(card: CardUnderTest): HTMLButtonElement[] {
 async function press(card: CardUnderTest, which: 'previous' | 'home' | 'next'): Promise<void> {
   segments(card)[{ previous: 0, home: 1, next: 2 }[which]].click();
   await settle(card);
+}
+
+async function switchTo(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
+  root(card)
+    .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
+    .click();
+  await settle(card);
+  expect(card.effectiveView).toBe(view);
+}
+
+function wideMonthMark(card: CardUnderTest): string | null {
+  const mark = root(card).querySelector<HTMLElement & { calendarCardMonthCell: number }>(
+    '.month-container:not(.month-narrow) .month-day[aria-selected="true"]',
+  );
+  return mark ? getLocalDateKey(new Date(mark.calendarCardMonthCell)) : null;
 }
 
 /** The exact dates on screen, as the hidden live region holds them. */
@@ -999,9 +1015,38 @@ describe('the date navigation', () => {
     expect(range(card)).toBe(`Jun 15${TO}21`);
   });
 
+  it.each(['th', 'el', 'is', 'eu'])(
+    'uses the heading and Month weekdays in %s',
+    async (language) => {
+      const card = await mount({ view: 'month', language });
+      await measure(card, 900);
+      const picker = await openDatePicker(card);
+      const panel = picker.shadowRoot!;
+      const words = (nodes: Iterable<Element>) =>
+        [...nodes].map((node) => [node.textContent?.trim(), node.getAttribute('aria-label')]);
+      expect(panel.querySelector('#period-status')!.textContent!.trim()).toBe(month(card));
+      expect(
+        words(panel.querySelectorAll('.weekdays [role="columnheader"]:not(.week-tag)')),
+      ).toEqual(words(root(card).querySelectorAll('.month-weekday')));
+      if (language === 'th') {
+        expect(panel.querySelector('.period.years span')!.textContent).toBe('2569');
+        panel.querySelector<HTMLButtonElement>('.period.years')!.click();
+        await picker.updateComplete;
+        expect(panel.querySelector('.choice[data-current]')!.textContent!.trim()).toBe('2569');
+      }
+    },
+  );
+
   it('browses without turning the card and marks a choice on the same wide Month page', async () => {
-    const card = await mount({ view: 'month' });
+    const card = await mount({
+      view: 'month',
+      start_date: '2026-06-21',
+      toolbar: { ...BASE.toolbar, reset: true },
+    });
     await measure(card, 760);
+    expect(wideMonthMark(card)).toBeNull();
+    const reset = root(card).querySelector<HTMLButtonElement>('.reset-button')!;
+    expect(reset.classList.contains('unavailable')).toBe(true);
     const picker = await openDatePicker(card);
     const panel = picker.shadowRoot!;
     const before = range(card);
@@ -1021,19 +1066,95 @@ describe('the date navigation', () => {
     const grid = picker.shadowRoot!;
     const beforeDay = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
     const startKey = beforeDay.dataset.key;
+    expect(startKey).toBe('2026-06-21');
+    expect(beforeDay.getAttribute('aria-selected')).toBe('true');
     beforeDay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await picker.updateComplete;
     const chosen = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
     expect(chosen.dataset.key).not.toBe(startKey);
-    expect(chosen.parentElement?.getAttribute('aria-selected')).toBe('false');
+    expect(chosen.getAttribute('aria-selected')).toBe('false');
     const key = chosen.dataset.key;
     chosen.click();
     await settle(card);
-    const mark = root(card).querySelector('.month-day[aria-selected="true"]') as
-      (HTMLElement & { calendarCardMonthCell: number }) | null;
-    expect(mark).not.toBeNull();
-    expect(getLocalDateKey(new Date(mark!.calendarCardMonthCell))).toBe(key);
+    expect(wideMonthMark(card)).toBe(key);
     expect(range(card)).toBe(before);
+    expect(reset.classList.contains('unavailable')).toBe(false);
+    reset.click();
+    await settle(card);
+    expect(wideMonthMark(card)).toBeNull();
+  });
+
+  it.each(['column', 'grid'] as const)(
+    'keeps the home page during a %s width change, but carries the heading pick to another layout',
+    async (view) => {
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      const card = await mount({
+        view,
+        start_date: '2026-12-22',
+        days_to_show: 5,
+        toolbar: { ...BASE.toolbar, reset: true, view_switcher: true },
+      });
+      await measure(card, 900);
+      const home = range(card);
+      expect(home).toBe(`Dec 22${TO}26`);
+      await pick(card, '2026-12-24');
+      await measure(card, 400);
+      await measure(card, 900);
+      expect(range(card)).toBe(home);
+      expect(root(card).querySelector('.reset-button')!.classList).toContain('unavailable');
+      await switchTo(card, 'month');
+      expect(wideMonthMark(card)).toBe('2026-12-24');
+    },
+  );
+
+  it('moves a Wide Month Today mark at midnight', async () => {
+    vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 59));
+    const wide = await mount({ view: 'month', start_date: 'today' });
+    await measure(wide, 900);
+    await pick(wide, '2026-12-22');
+    expect(wideMonthMark(wide)).toBe('2026-12-22');
+    await vi.advanceTimersByTimeAsync(2000);
+    await settle(wide);
+    expect(wideMonthMark(wide)).toBe('2026-12-23');
+  });
+
+  it('does not carry a picked Today from List home after the Home window moves', async () => {
+    vi.setSystemTime(new Date(2026, 11, 23, 10));
+    const list = await mount({
+      start_date: 'today',
+      days_to_show: 5,
+      toolbar: { ...BASE.toolbar, view_switcher: true },
+    });
+    await measure(list, 900);
+    await pick(list, '2026-12-23');
+    vi.setSystemTime(new Date(2026, 11, 30, 10));
+    await switchTo(list, 'column');
+    expect(range(list)).toBe(`Dec 30${TO}Jan 3`);
+  });
+
+  it('does not mark Wide Month from paging, search, or a Narrow Month press', async () => {
+    const card = await mount({ toolbar: { ...BASE.toolbar, view_switcher: true } });
+    await measure(card, 900);
+    await press(card, 'next');
+    await switchTo(card, 'month');
+    expect(wideMonthMark(card)).toBeNull();
+
+    card._pickSearchDay('2026-06-24');
+    await settle(card);
+    expect(wideMonthMark(card)).toBeNull();
+
+    await measure(card, 320);
+    const cell = [
+      ...root(card).querySelectorAll<HTMLElement & { calendarCardMonthCell: number }>(
+        '.month-narrow .month-day',
+      ),
+    ].find((button) => getLocalDateKey(new Date(button.calendarCardMonthCell)) === '2026-06-25');
+    expect(cell).toBeDefined();
+    cell!.click();
+    await settle(card);
+    expect(cell!.classList).toContain('month-selected');
+    await measure(card, 900);
+    expect(wideMonthMark(card)).toBeNull();
   });
 
   it('picks Today instead of returning to a configured start date', async () => {
