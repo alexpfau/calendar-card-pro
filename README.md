@@ -275,11 +275,11 @@ profiles for more people, and each one's avatar leads its events.
 ### Latest Release: v7.2
 
 - 🪪 **Profiles**: put Anna's calendars and her to-do list [under her name](https://calendar-card-pro.alexpfau.com/features/people), and they share one color, one button in the calendar filter and [her face before each title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
-- ☑️ **Who Does What**: [assign a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority. Press [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter's menu to see that person's events and to-dos alone
+- ☑️ **Who Does What**: [assign a to-do to one or several people](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority), with a priority. Press [**Only**](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only) beside a name in the calendar filter's menu to see just that person's calendars and to-dos
 - 🏷️ **Labels & Colors by Words**: give swim practice a swimmer and collection day a bin, [by the words in an event's title](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words)
 - 🔍 **Tap a Day in Month to See It Large**: set it up once, and a tap on a day [opens it hour by hour](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size), with a lane for each person if you like
 - 📆 **Week by Week, & Everyone's Calendar**: the arrows of a Monday-to-Friday card [go to the next Monday](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars), and the card can show [your home's time](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) while you travel
-- ⚠️ **Before You Edit a Card**: your cards keep working, but the first change you save in the visual editor stores the card in a format v7.1 can't read, so [copy your dashboard first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
+- ⚠️ **Before You Edit a Card**: your cards keep working, but the first change you save in the visual editor stores the card in a format v7.1 can't read, so [copy your whole dashboard first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
 
 ### v7.1
 
