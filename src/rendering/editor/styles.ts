@@ -2541,8 +2541,7 @@ export default css`
     background: var(--cal-dot, var(--primary-color));
   }
 
-  /* One slot on every row of a list where any calendar has a label, so the names align. A text
-     label wider than it is cut. */
+  /* Keep the compact slot for glyphs, pictures and rows without a label. */
   .cal-badge {
     flex: none;
     display: inline-flex;
@@ -2561,6 +2560,17 @@ export default css`
     width: 24px;
     height: 24px;
     object-fit: contain;
+  }
+
+  .cal-badge-text {
+    display: block;
+    flex: 0 1 auto;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    line-height: 24px;
+    text-align: start;
+    text-overflow: ellipsis;
   }
 
   .cal-text {

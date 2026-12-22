@@ -21,6 +21,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { icon } from './icon';
+import { isGlyphLabel } from '../../../utils/helpers';
 import { holdPicture, renderPicture } from '../../picture';
 
 /** One action of a strip. */
@@ -152,7 +153,10 @@ export function rowLabel(
       style=${styleMap(label.color ? { color: label.color } : {})}
     ></ha-icon>`;
   }
-  return html`<span class="cal-badge" aria-hidden="true">${drawn}</span>`;
+  const word = label?.type === 'text' && !isGlyphLabel(label.value);
+  return html`<span class="cal-badge${word ? ' cal-badge-text' : ''}" aria-hidden="true"
+    >${drawn}</span
+  >`;
 }
 
 /** One entry, as its row draws it. */

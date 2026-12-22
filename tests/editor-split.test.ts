@@ -370,6 +370,50 @@ const text = (element: Element | null | undefined): string =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 describe('Split This Calendar on an entry’s page', () => {
+  it.each([
+    { profileColor: '#5b6abf', inherited: '#5b6abf' },
+    { profileColor: undefined, inherited: '#17354d' },
+  ])(
+    'preview and review follow Ben’s profile with color $profileColor',
+    async ({ profileColor, inherited }) => {
+      const { editor } = await onBensPage(undefined, {
+        card: {
+          accent_color: '#17354d',
+          profiles: [{ id: 'ben', name: 'Ben', color: profileColor, calendars: ['calendar.ben'] }],
+        },
+      });
+      const headDots = () =>
+        [...root(editor).querySelectorAll<HTMLElement>('.split-part-head .cal-dot')].map((dot) =>
+          dot.style.getPropertyValue('--cal-dot'),
+        );
+      await press(editor, 'split-row');
+      await press(editor, 'split-next');
+
+      const first = root(editor).querySelector<HTMLElement>('.split-part .color-toggle')!;
+      expect(text(first.querySelector('.color-value'))).toBe('Same as Ben');
+      expect(
+        first.querySelector<HTMLElement>('.color-dot')?.style.getPropertyValue('--dot').trim(),
+      ).toBe(inherited);
+      const [, free] = written(editor) as Types.EntityConfig[];
+      expect(free.accent_color).toMatch(/^var\(--.+-color\)$/);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+
+      first.click();
+      await editor.updateComplete;
+      const row = root(editor).querySelector('[data-color-row="follow-card"]')!;
+      expect(text(row.querySelector('.color-row-label'))).toBe('Same as Ben');
+      expect(row.querySelector('input')).toHaveProperty('checked', true);
+      await press(editor, 'split-next');
+      await settle(editor);
+      expect(headDots()).toEqual([inherited, free.accent_color]);
+      await press(editor, 'split-apply');
+      expect(written(editor)).toEqual([
+        { entity: 'calendar.ben', event_type: 'all_day' },
+        { entity: 'calendar.ben', event_type: 'timed', accent_color: free.accent_color },
+      ]);
+    },
+  );
+
   it('opens from the row under Which Events and as the first item of its row’s ⋮', async () => {
     const { editor } = await onBensPage();
 

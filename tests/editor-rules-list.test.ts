@@ -107,6 +107,32 @@ describe('the rules list', () => {
     expect(root(editor).querySelector('[data-focus="add-rule"]')).not.toBeNull();
   });
 
+  it('lets rule words use the label space without changing the icon and emoji slots', async () => {
+    const editor = await opened(
+      card([
+        { words: 'clinic', label: 'Health' },
+        { words: 'checkup', label: 'مواعيد الرعاية الصحية والوقاية' },
+        { words: 'pool', label: '🏊' },
+        SWIM,
+      ]),
+    );
+    editor.dir = 'rtl';
+    const badges = rows(editor).map((row) => row.querySelector('.cal-badge')!);
+    expect(badges.slice(0, 3).map((badge) => badge.textContent?.trim())).toEqual([
+      'Health',
+      'مواعيد الرعاية الصحية والوقاية',
+      '🏊',
+    ]);
+    for (const badge of badges.slice(0, 2)) {
+      expect(getComputedStyle(badge).textAlign).toBe('start');
+      expect(getComputedStyle(badge).textOverflow).toBe('ellipsis');
+    }
+    for (const badge of badges.slice(2)) {
+      expect(getComputedStyle(badge).width).toBe('24px');
+      expect(getComputedStyle(badge).justifyContent).toBe('center');
+    }
+  });
+
   it('adds a rule, open for its words, as one step Undo takes back', async () => {
     const editor = await opened();
     await press(editor, root(editor).querySelector('[data-focus="add-rule"]'));
