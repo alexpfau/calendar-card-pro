@@ -181,8 +181,9 @@ export function renderSwitcher(
       ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>
     </button>`;
   };
+  // `scrolls` is what `syncStripEdges` marks the sides of, as on the filter's chips.
   return html`<div
-    class="todo-sb-switcher"
+    class="todo-sb-switcher scrolls"
     role="group"
     aria-label=${s.lists}
     @scroll=${strip.scroll}

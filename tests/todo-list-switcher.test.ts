@@ -64,6 +64,8 @@ type Card = HTMLElement & {
 };
 
 let recorder: Recorder;
+/** The configuration the card last mounted was given. */
+let written: Record<string, unknown>;
 /** Pushes a list's items to the card last mounted. */
 let push: ReturnType<typeof fakeTodoHass>['push'];
 const frames = { request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
@@ -107,7 +109,7 @@ async function mount(
   const fake = fakeTodoHass({ lists });
   push = fake.push;
   const card = document.createElement('calendar-card-pro-dev') as Card;
-  card.setConfig({
+  written = {
     type: 'custom:calendar-card-pro',
     config_version: 7,
     profiles: PROFILES,
@@ -115,7 +117,8 @@ async function mount(
     toolbar: { show: true, legend: 'menu', reset: true },
     todos: { sidebar: 'open', ...todos },
     ...config,
-  });
+  };
+  card.setConfig(written);
   card.hass = {
     ...fake.hass,
     states: {
@@ -225,6 +228,47 @@ async function swipe(card: Card, dx: number, dy = 4, from = '.todo-sb-scroll'): 
   await settle([card]);
 }
 const next = (card: Card) => swipe(card, -70);
+/** The sides of the row that say there are more avatars. */
+const faded = (card: Card) =>
+  ['left', 'right'].filter((side) => $(card, '.todo-sb-switcher')!.hasAttribute(`data-${side}`));
+
+/**
+ * Lays the row out as a browser would, 60 px an avatar, which happy-dom does not.
+ *
+ * @param width - How wide the row is, read each time
+ * @returns Puts the layout back
+ */
+function layOutRow(width: { value: number }): () => void {
+  const proto = HTMLElement.prototype;
+  const own = (element: Element) => element.classList.contains('todo-sb-switcher');
+  const sizes = ['clientWidth', 'scrollWidth'] as const;
+  const kept = sizes.map((name) => Object.getOwnPropertyDescriptor(proto, name));
+  const rect = proto.getBoundingClientRect;
+  const ownsRect = Object.prototype.hasOwnProperty.call(proto, 'getBoundingClientRect');
+  const size = (name: (typeof sizes)[number], read: (element: Element) => number) =>
+    Object.defineProperty(proto, name, {
+      configurable: true,
+      get(this: Element) {
+        return own(this) ? read(this) : 0;
+      },
+    });
+  size('clientWidth', () => width.value);
+  size('scrollWidth', (row) => Math.max(width.value, row.childElementCount * 60));
+  proto.getBoundingClientRect = function (this: Element) {
+    if (own(this)) return new DOMRect(0, 0, width.value, 60);
+    const row = this.classList.contains('todo-sb-choice') ? this.parentElement : null;
+    if (!row) return rect.call(this);
+    return new DOMRect([...row.children].indexOf(this) * 60 - row.scrollLeft, 0, 60, 60);
+  };
+  return () => {
+    sizes.forEach((name, at) => {
+      delete (proto as unknown as Record<string, unknown>)[name];
+      if (kept[at]) Object.defineProperty(proto, name, kept[at]);
+    });
+    if (ownsRect) proto.getBoundingClientRect = rect;
+    else delete (proto as unknown as Record<string, unknown>).getBoundingClientRect;
+  };
+}
 const back = (card: Card) => swipe(card, 70);
 
 describe('the List Switcher', () => {
@@ -400,6 +444,79 @@ describe('the List Switcher', () => {
     expect(row.scrollLeft).toBeLessThanOrEqual(0);
   });
 
+  it('fades each side with more avatars, however the row came to stand there', async () => {
+    const width = { value: 100 };
+    const restore = layOutRow(width);
+    try {
+      const card = await mount();
+      const row = () => $(card, '.todo-sb-switcher')!;
+      // 240 px of avatars in 100: at its start before any scroll, then in the middle.
+      expect(faded(card)).toEqual(['right']);
+      await next(card);
+      await next(card);
+      expect(place(card)).toBe(LIST.anna);
+      expect(row().scrollLeft).toBeGreaterThan(0);
+      expect(faded(card)).toEqual(['left', 'right']);
+      // Scrolled by hand to its end.
+      row().scrollLeft = 140;
+      row().dispatchEvent(new Event('scroll'));
+      expect(faded(card)).toEqual(['left']);
+      // A wider sidebar holds every avatar.
+      width.value = 300;
+      deliverWidth($(card, '.todo-sb')!, 420, 500);
+      await vi.advanceTimersByTimeAsync(20);
+      await settle([card]);
+      expect(faded(card)).toEqual([]);
+      width.value = 100;
+      await choose(card, LIST.garden);
+      card.remove();
+      // The next card opens on the list this one remembered, its avatar in view.
+      const again = await mount();
+      expect(pressed(again)).toEqual([LIST.garden]);
+      expect(faded(again)[0]).toBe('left');
+    } finally {
+      restore();
+    }
+  });
+
+  it('mirrors the fades on a right-to-left dashboard', async () => {
+    const restore = layOutRow({ value: 100 });
+    try {
+      const card = await mount();
+      const row = $(card, '.todo-sb-switcher')!;
+      row.style.direction = 'rtl';
+      row.scrollLeft = 0;
+      row.dispatchEvent(new Event('scroll'));
+      expect(faded(card)).toEqual(['left']);
+      row.scrollLeft = -140;
+      row.dispatchEvent(new Event('scroll'));
+      expect(faded(card)).toEqual(['right']);
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps the list shown in view as another joins the row ahead of it', async () => {
+    const restore = layOutRow({ value: 100 });
+    try {
+      const card = await mount();
+      await choose(card, LIST.garden);
+      const row = $(card, '.todo-sb-switcher')!;
+      const legend = '.legend-menu-row[data-calendar="todo.groceries"]';
+      await press(card, legend);
+      expect(offered(card)).toHaveLength(3);
+      // A browser holds the position within the row's new length.
+      row.scrollLeft = 80;
+      await press(card, legend);
+      expect(offered(card)).toHaveLength(4);
+      const at = $(card, `[data-choice="${LIST.garden}"]`)!.getBoundingClientRect();
+      expect(at.right).toBeLessThanOrEqual(100);
+      expect(faded(card)[0]).toBe('left');
+    } finally {
+      restore();
+    }
+  });
+
   it('draws no row for a single list', async () => {
     const card = await mount({
       profiles: [{ id: 'a', name: 'A', calendars: [CALENDAR], todo_lists: [GROCERIES] }],
@@ -424,6 +541,30 @@ describe('what the device keeps of it', () => {
     await press(card, '.reset-button');
     expect(pressed(card)).toEqual(['all']);
     expect(stored()).toBeUndefined();
+  });
+
+  it('keeps a list chosen while Today has nothing to offer once it does again', async () => {
+    // Groceries and Garden keep no dates.
+    const card = await mount(
+      {},
+      { sidebar_list_switcher: true, sidebar_mode: 'today' },
+      { [GROCERIES]: { supported_features: 15 }, [GARDEN]: { supported_features: 15 } },
+    );
+    expect(place(card)).toBe('today');
+    const states = card.hass!.states;
+    const dated = [ERRANDS, SCHOOL];
+    const gone = dated.map((id) => [id, { ...states[id], state: 'unavailable' }]);
+    card.hass = { ...card.hass!, states: { ...states, ...Object.fromEntries(gone) } };
+    await settle([card]);
+    // No dated list is left, so the sidebar draws Lists in Today's place.
+    expect($(card, '.todo-sb-segment')).toBeNull();
+    await choose(card, LIST.garden);
+    card.hass = { ...card.hass!, states };
+    await settle([card]);
+    for (const id of dated) push(id, ITEMS[id]);
+    await settle([card]);
+    expect($(card, '.todo-sb-segment[data-mode="today"]')).not.toBeNull();
+    expect(place(card)).toBe(LIST.garden);
   });
 
   it('can be reset from a sidebar that starts on Today', async () => {
@@ -481,6 +622,10 @@ describe('a search result', () => {
     }
     expect(pressed(card)).toEqual([LIST.garden]);
     expect(stored()?.sidebarList).toBe(LIST.groceries);
+    // A new configuration starts over, as it does for a list chosen by its avatar.
+    card.setConfig({ ...written, title: 'Family' });
+    await settle([card]);
+    expect(pressed(card)).toEqual(['all']);
   });
 });
 

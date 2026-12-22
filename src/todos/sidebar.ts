@@ -254,12 +254,15 @@ export function createSidebar(
   let modeMotion: Animation | undefined;
   /** The List Switcher's strip (backlog item 904), which scrolls as the filter's chips do. */
   const strip = kit.strip.make(SWITCHER_ITEM);
-  /** The block a search result shows in place of the viewer's choice, until the next choice. */
-  let revealed: string | undefined;
+  /**
+   * The block a search result shows in place of the viewer's choice, until the next choice or
+   * configuration (`Session.listReads`).
+   */
+  let revealed: { readonly key: string; readonly reads: number } | undefined;
   /** The block drawn alone, every to-do in it, or none under All. */
   let alone: SwitcherItem | undefined;
   /** What the row last brought into view, and the scroller last started at the top for. */
-  let settledRow: { row: Element; key?: string; width: number } | undefined;
+  let settledRow: { row: Element; key?: string; width: number; count: number } | undefined;
   /**
    * With the switcher, the place drawn, Today, All or a block, the one the scroller stands at with
    * how far down, and the one before it: a place starts at its top, but a step straight back undoes
@@ -375,22 +378,31 @@ export function createSidebar(
     );
   };
   /**
-   * Keeps the List Switcher's row in step: its pressed avatar in view once it changes or the row's
-   * width does, its fades with it, and the to-dos where the place shown was left.
+   * Keeps the List Switcher's row in step: its pressed avatar in view once it changes, the row's
+   * width does or an avatar joins or leaves, its fades with it, and the to-dos where the place
+   * shown was left.
    *
    * @param surface - The sidebar
    */
   const settle = (surface: HTMLElement) => {
     const row = surface.querySelector<HTMLElement>('.todo-sb-switcher');
     if (row) {
-      const width = row.clientWidth;
+      const now = {
+        row,
+        key: alone?.key,
+        width: row.clientWidth,
+        count: row.childElementCount,
+      };
       const was = settledRow;
       // Never from under the keyboard: a second press on an avatar shows All, and focus stays there.
       const kept = modality.keyboard && row.contains(deepActive());
-      if (!kept && (was?.row !== row || was.key !== alone?.key || was.width !== width)) {
-        revealPressed(row);
-      }
-      settledRow = { row, key: alone?.key, width };
+      const moved =
+        was?.row !== row ||
+        was.key !== now.key ||
+        was.width !== now.width ||
+        was.count !== now.count;
+      if (moved && !kept) revealPressed(row);
+      settledRow = now;
       kit.strip.edges(row);
     }
     if (place === undefined || stands?.place === place) return;
@@ -456,8 +468,9 @@ export function createSidebar(
       listBlocks(lists, (listId) => groupOf(groups, listId)),
     );
     if (items.length < 2) return { items: [] };
-    const wanted = host.inert() ? undefined : (revealed ?? session.sidebarList());
-    return { items, shown: items.find((item) => item.key === wanted) };
+    const chosenHere = session.sidebarList();
+    const wanted = revealed?.reads === session.listReads ? revealed.key : chosenHere;
+    return { items, shown: host.inert() ? undefined : items.find((item) => item.key === wanted) };
   };
 
   /** Whether Lists mode draws the switcher's row, whichever mode is drawn: a swipe then steps along it. */
@@ -1279,7 +1292,10 @@ export function createSidebar(
     modeArrival = side;
     revealed = undefined;
     revealKey = undefined;
-    host.store({ sidebarList: next, ...(modeOf(session.model()) !== 'lists' && LISTS) });
+    // Lists too, unless it is the mode already: it may be drawn only while Today has nothing to
+    // show, and a list chosen then stays once Today is back.
+    const wanted = chosen() ?? host.setup().sidebarMode;
+    host.store({ sidebarList: next, ...(wanted !== 'lists' && LISTS) });
     motion.skip();
     release();
     host.requestUpdate();
@@ -2290,7 +2306,8 @@ export function createSidebar(
       const model = session.model();
       const { items, shown } = switcherOf('lists', shownLists(model, new Set(session.screened())));
       const holds = (item: SwitcherItem) => item.lists.some((list) => list.id === row.listId);
-      if (shown && !holds(shown)) revealed = items.find(holds)?.key;
+      const own = items.find(holds);
+      if (shown && own && own !== shown) revealed = { key: own.key, reads: session.listReads };
       // A pick arrives at its row, which is ringed and focused: nothing under it fades in.
       release();
       host.requestUpdate();

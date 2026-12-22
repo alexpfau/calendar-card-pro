@@ -583,11 +583,18 @@ export class Session {
     return held ?? undefined;
   }
 
+  /**
+   * How often the List Switcher's choice was read afresh, which a new configuration has it be: what
+   * a search result shows in its place ends with it (`sidebar.ts` › `switcherOf`).
+   */
+  listReads = 0;
+
   /** The block the List Switcher shows alone, by its key, or none for All; held as the mode is. */
   sidebarList(): TodoChoice['sidebarList'] {
     let held = this.host.heldSidebarList();
     if (held === undefined) {
       held = this.chosen().sidebarList ?? null;
+      this.listReads += 1;
       this.host.holdSidebarList(held);
     }
     return held ?? undefined;
