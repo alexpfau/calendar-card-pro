@@ -396,8 +396,8 @@ What changes on screen:
   on all of them, and initials where that one has none.
 - **Every profile gets a color.** A profile whose calendars and lists wrote none takes an
   Automatic one, which the card draws as soon as it loads and the editor writes as its `color`.
-  The first such profile takes the card's `accent_color`, so a card of one calendar looks
-  unchanged. Each later one holding a calendar takes the named color most distinct from the
+  The first such profile holding a calendar takes the card's `accent_color`, unless another
+  calendar's is written in it, so a card of one calendar looks unchanged. Each later one holding a calendar takes the named color most distinct from the
   calendars' colors, so its events, chip and lane change from the card's accent to that color. A
   profile of lists alone takes the color its first list drew, and a list that drew a color of the
   lists' palette keeps it as its own, where its profile's is another.

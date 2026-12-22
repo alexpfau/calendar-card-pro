@@ -274,7 +274,7 @@ profiles for more people, and each one's avatar leads its events.
 - 🏷️ **Labels & Colors by Words**: [`rules`](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words) give swim practice a swimmer and collection day a bin, by the words in an event's title
 - 🕰️ **Your Home's Time Zone**: the card follows [the time zone your Home Assistant profile sets](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses)
 - 📆 **A Month With the Day Behind It**: a tap on a day can [open that day full size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size), a Monday-to-Friday card [pages by the week](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates), and a new event goes to [several calendars at once](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars)
-- ⚠️ **Before You Save a Card**: cards keep working as they are, but saving one in the visual editor writes a format v7.1 can't read, so [copy its YAML first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
+- ⚠️ **Before You Save a Card**: cards keep working without an edit, but saving one in the visual editor writes a format v7.1 can't read, so [copy its YAML first](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color of their own now get one
 
 ### v7.1
 
