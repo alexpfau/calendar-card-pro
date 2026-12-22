@@ -223,7 +223,7 @@
   "color.invalid": "See pole värv, mida kaart oskab joonistada",
   "value.size_held": "See pole suurus, mida kaart kasutada oskab, seega jääb alles {value}.",
   "value.size_held_unset": "See pole suurus, mida kaart kasutada oskab, seega midagi ei salvestata.",
-  "color.kept": "Kasutatakse viimast kehtivat värvi, kuni ülalolev tekst on taas kehtiv värv",
+  "color.kept": "Praegune värv jääb alles, kuni sisestad kehtiva värvi.",
   "color.yaml_none": "YAML-is puudub",
   "color.not_set": "Pole määratud",
   "color.remove": "Eemalda kalendri {name} „{setting}“",

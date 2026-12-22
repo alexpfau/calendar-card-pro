@@ -243,7 +243,7 @@
   "color.invalid": "La tarjeta no puede mostrar este color",
   "value.size_held": "No es un tamaño que la tarjeta pueda usar, así que se mantiene en {value}.",
   "value.size_held_unset": "No es un tamaño que la tarjeta pueda usar, así que no se guarda nada.",
-  "color.kept": "Se conserva hasta que el texto de arriba sea un color",
+  "color.kept": "Se mantiene el color actual hasta que introduzcas un color válido.",
   "color.yaml_none": "No está en el YAML",
   "color.not_set": "Sin establecer",
   "color.remove": "Quitar {setting} de {name}",

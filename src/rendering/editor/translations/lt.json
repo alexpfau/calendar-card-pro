@@ -223,7 +223,7 @@
   "color.invalid": "Tokios spalvos kortelė naudoti negali",
   "value.size_held": "Tokio dydžio kortelė naudoti negali, todėl lieka {value}.",
   "value.size_held_unset": "Tokio dydžio kortelė naudoti negali, todėl niekas neišsaugoma.",
-  "color.kept": "Išlaikoma, kol aukščiau esantis tekstas taps spalva",
+  "color.kept": "Dabartinė spalva išlieka, kol įvesite tinkamą spalvą.",
   "color.yaml_none": "YAML konfigūracijoje nėra",
   "color.not_set": "Nenustatyta",
   "color.remove": "Šalinti „{setting}“ ({name})",

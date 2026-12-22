@@ -223,7 +223,7 @@
   "color.invalid": "To nie jest kolor obsługiwany przez kartę",
   "value.size_held": "Tego rozmiaru karta nie obsługuje, więc zostaje {value}.",
   "value.size_held_unset": "Tego rozmiaru karta nie obsługuje, więc nic nie zostaje zapisane.",
-  "color.kept": "Zachowany, dopóki tekst powyżej nie będzie kolorem",
+  "color.kept": "Bieżący kolor pozostanie bez zmian, dopóki nie wpiszesz prawidłowego koloru.",
   "color.yaml_none": "Brak w YAML",
   "color.not_set": "Nieustawiony",
   "color.remove": "Usuń: {setting}, {name}",

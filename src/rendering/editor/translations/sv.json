@@ -223,7 +223,7 @@
   "color.invalid": "Inte en färg som kortet kan rita",
   "value.size_held": "Inte en storlek som kortet kan använda, så det förblir {value}.",
   "value.size_held_unset": "Inte en storlek som kortet kan använda, så ingenting sparas.",
-  "color.kept": "Behålls tills texten ovan är en färg",
+  "color.kept": "Den aktuella färgen behålls tills du anger en giltig färg.",
   "color.yaml_none": "Finns inte i YAML",
   "color.not_set": "Inte inställd",
   "color.remove": "Ta bort {setting} för {name}",

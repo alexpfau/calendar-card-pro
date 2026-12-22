@@ -222,7 +222,7 @@
   "color.invalid": "Non è un colore che la scheda può disegnare",
   "value.size_held": "Non è una dimensione che la scheda può usare, quindi resta {value}.",
   "value.size_held_unset": "Non è una dimensione che la scheda può usare, quindi non viene salvato nulla.",
-  "color.kept": "Mantenuto finché il testo sopra non è un colore",
+  "color.kept": "Il colore attuale viene mantenuto finché non inserisci un colore valido.",
   "color.yaml_none": "Non presente nel YAML",
   "color.not_set": "Non impostato",
   "color.remove": "Rimuovi {setting} di {name}",

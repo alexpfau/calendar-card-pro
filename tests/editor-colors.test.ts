@@ -531,7 +531,7 @@ describe('a draft, not a write', () => {
       'title_color: var(--pink-color)',
     );
     expect(at.querySelector('.color-kept')?.textContent).toBe(
-      'Kept until the text above is a color',
+      'The current color stays until you enter a valid color.',
     );
     expect(textField(at)!.data.title_color).toBe('hot pink');
     // Closing the control and leaving the page keeps it.

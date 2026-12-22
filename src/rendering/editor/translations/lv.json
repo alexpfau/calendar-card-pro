@@ -223,7 +223,7 @@
   "color.invalid": "Šo krāsu karte nevar attēlot",
   "value.size_held": "Šo izmēru karte nevar izmantot, tāpēc paliek {value}.",
   "value.size_held_unset": "Šo izmēru karte nevar izmantot, tāpēc nekas netiek saglabāts.",
-  "color.kept": "Saglabāta, līdz augstāk ievadītais teksts ir krāsa",
+  "color.kept": "Pašreizējā krāsa tiek saglabāta, līdz ievadāt derīgu krāsu.",
   "color.yaml_none": "Nav YAML konfigurācijā",
   "color.not_set": "Nav iestatīts",
   "color.remove": "Noņemt „{setting}“ kalendāram „{name}“",

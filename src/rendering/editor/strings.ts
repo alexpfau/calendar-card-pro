@@ -403,7 +403,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
   'value.size_held': 'Not a size the card can use, so it stays {value}.',
   'value.size_held_unset': 'Not a size the card can use, so nothing is saved.',
-  'color.kept': 'Kept until the text above is a color',
+  'color.kept': 'The current color stays until you enter a valid color.',
   'color.yaml_none': 'Not in the YAML',
   'color.not_set': 'Not Set',
   'color.named': '{setting}, {value}',

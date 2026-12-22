@@ -223,7 +223,7 @@
   "color.invalid": "Nie je to farba, ktorú karta vie vykresliť",
   "value.size_held": "Nie je to veľkosť, ktorú karta vie použiť, preto zostáva {value}.",
   "value.size_held_unset": "Nie je to veľkosť, ktorú karta vie použiť, preto sa nič neuloží.",
-  "color.kept": "Ponechaná, kým text vyššie nie je farba",
+  "color.kept": "Aktuálna farba zostane, kým nezadáte platnú farbu.",
   "color.yaml_none": "Nie je v YAML",
   "color.not_set": "Nie je nastavené",
   "color.remove": "Odstrániť „{setting}“ kalendára {name}",

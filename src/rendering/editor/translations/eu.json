@@ -244,7 +244,7 @@
   "color.invalid": "Txartelak ezin du kolore hau erakutsi",
   "value.size_held": "Ez da txartelak erabil dezakeen tamaina bat; beraz, balio honetan jarraitzen du: {value}.",
   "value.size_held_unset": "Ez da txartelak erabil dezakeen tamaina bat; beraz, ez da ezer gordetzen.",
-  "color.kept": "Goiko testua kolore bat izan arte gordetzen da",
+  "color.kept": "Uneko kolorea mantenduko da, baliozko kolore bat sartu arte.",
   "color.yaml_none": "Ez dago YAMLn",
   "color.not_set": "Ezarri gabe",
   "color.remove": "Kendu {setting} ({name})",

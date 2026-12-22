@@ -5888,7 +5888,10 @@ export class CalendarCardProEditor extends LitElement {
         checked: chosen,
         onPick: () => {
           if (draft === undefined || draft.collapsed) {
-            this._colorDrafts = new Map(this._colorDrafts).set(draftKey, {});
+            this._colorDrafts = new Map(this._colorDrafts).set(
+              draftKey,
+              draft?.text === undefined ? {} : { text: draft.text },
+            );
           }
         },
       },
@@ -6800,8 +6803,9 @@ export class CalendarCardProEditor extends LitElement {
     const wizard = this._quickSetup;
     // Quick Setup is a place of its own: Escape is its Back, or Cancel on its first step.
     const grab = this._grabbed();
-    const colorOpener = this._colorOpener();
-    const action = escapeAction(event.composedPath(), this, {
+    const path = event.composedPath();
+    const colorOpener = this._colorOpener(path);
+    const action = escapeAction(path, this, {
       disclosure:
         wizard === undefined &&
         (this._drag !== undefined ||
@@ -6887,28 +6891,41 @@ export class CalendarCardProEditor extends LitElement {
    * Which color disclosure is drawn here. A full control left open on another page is not this
    * Escape's to take; profile palettes have only the Custom field to close.
    */
-  private _colorOpener(root: ParentNode = this.renderRoot): HTMLElement | null {
+  private _colorOpener(
+    path: ReadonlyArray<EventTarget>,
+    root = this.renderRoot,
+  ): HTMLElement | null {
+    const palette = path.find(
+      (part): part is HTMLElement =>
+        part instanceof HTMLElement &&
+        part.classList.contains('people-color') &&
+        root.contains(part),
+    );
     const open = this._openColor;
     return (
-      root.querySelector('[data-profile-custom-open]') ??
+      palette?.querySelector('[data-profile-custom-open]') ??
       (open === undefined ? null : root.querySelector(Focus.byFocusKey(`color:${open}`)))
     );
   }
 
   /** Closes the current color disclosure and puts focus back on the choice that opened it. */
-  private _closeColor(opener: HTMLElement): void {
+  private _closeColor(opener: HTMLElement, discardDraft = false): void {
     const draftKey = opener.dataset.profileCustomOpen;
     if (draftKey === undefined) this._openColor = undefined;
-    else this._colorDrafts = new Map(this._colorDrafts).set(draftKey, { collapsed: true });
+    else {
+      const text = discardDraft ? undefined : this._colorDrafts.get(draftKey)?.text;
+      this._colorDrafts = new Map(this._colorDrafts).set(draftKey, { collapsed: true, text });
+    }
     const focus = opener.dataset.focus;
     if (focus !== undefined) this._focusSoon([Focus.byFocusKey(focus)]);
   }
 
   private readonly _escapeDialogColor = (event: KeyboardEvent): boolean => {
     const dialog = event.currentTarget;
-    const opener = dialog instanceof HTMLElement ? this._colorOpener(dialog) : null;
+    const path = event.composedPath();
+    const opener = dialog instanceof HTMLElement ? this._colorOpener(path, dialog) : null;
     if (opener === null) return false;
-    const action = escapeAction(event.composedPath(), this, {
+    const action = escapeAction(path, this, {
       disclosure: true,
       onPage: false,
       query: false,
@@ -6916,7 +6933,7 @@ export class CalendarCardProEditor extends LitElement {
     if (action !== 'close') return true;
     event.preventDefault();
     event.stopPropagation();
-    this._closeColor(opener);
+    this._closeColor(opener, true);
     return true;
   };
 
@@ -13764,9 +13781,7 @@ export class CalendarCardProEditor extends LitElement {
       if (drafts.delete(draftKey)) this._colorDrafts = drafts;
       onPick(value);
     };
-    const haName: Colors.ColorNamer = (token) =>
-      this.hass?.localize?.(`${Colors.HA_COLOR_NAME_PREFIX}${token.replace(/-/g, '_')}`) ||
-      undefined;
+    const haName = this._haColorName;
     // A color equal to the one Automatic gives reads as Automatic: the upgrade's and Add's write it.
     const choice = Colors.choiceOf(color === automatic ? undefined : color, spec);
     const isAutomatic = choice.kind === 'source';
