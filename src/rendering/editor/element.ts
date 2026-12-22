@@ -14230,6 +14230,8 @@ export class CalendarCardProEditor extends LitElement {
           ...this._config!,
           entities: Entities.pasteSettings(this._config!.entities ?? [], index),
         };
+        // The rules are other rules now, whatever their number.
+        this._ruleKeys.delete(key);
         this._report(this._config);
       },
       `entry:${key}`,
@@ -16537,8 +16539,10 @@ export class CalendarCardProEditor extends LitElement {
     }
     const stored = Rules.ruleFormData(rule);
     const label = rule.label;
-    const editable = Rules.editableLabelMode(label);
-    const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
+    // A held mode keeps its field even where the text typed there now reads as another type.
+    const held =
+      label === undefined || typeof label === 'string' ? this._ruleLabelModes.get(id) : undefined;
+    const mode = held ?? Rules.editableLabelMode(label);
     const words: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
@@ -16641,7 +16645,10 @@ export class CalendarCardProEditor extends LitElement {
     const id = `${entryKey}:${ruleKey}`;
     // Drawn for a rule since removed: its rule may be back under Undo, but not this form.
     if (frame.removals !== (this._ruleRemovals.get(id) ?? 0)) return;
-    if (incoming.label_mode !== undefined && incoming.label_mode !== frame.data.label_mode) {
+    // Held from the first change on, so typing or clearing the label cannot switch its control;
+    // after that only a pick moves it, so a closed form's late change cannot bring an old one back.
+    const picked = incoming.label_mode !== frame.data.label_mode;
+    if (incoming.label_mode !== undefined && (picked || !this._ruleLabelModes.has(id))) {
       this._ruleLabelModes = new Map(this._ruleLabelModes).set(
         id,
         incoming.label_mode as Rules.LabelMode,

@@ -211,6 +211,63 @@ describe('the rules list', () => {
     ]);
     expect(rows(editor)[0].textContent).toContain('kept as written in YAML');
   });
+
+  // Cleared, a path or an icon name would each read as another type than the one being edited.
+  it.each(['', '/local/pictures/seed.png', 'mdi:run'])(
+    'holds Text while its label becomes %j, and stores it as typed',
+    async (typed) => {
+      const editor = await opened(card([{ words: 'gym', label: '👪' }]));
+      await send(editor, await openRow(editor, 0), { label: typed });
+      expect(storedRules(editor)).toEqual([
+        typed === '' ? { words: 'gym' } : { words: 'gym', label: typed },
+      ]);
+      expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: typed });
+      (editor as unknown as Internals)._undo();
+      await editor.updateComplete;
+      expect(storedRules(editor)).toEqual([{ words: 'gym', label: '👪' }]);
+      expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: '👪' });
+    },
+  );
+
+  it('keeps a newly chosen type when a closed form sends a change late', async () => {
+    const editor = await opened(card([{ words: 'gym', label: '👪' }]));
+    const closed = await openRow(editor, 0);
+    await press(editor, rows(editor)[0].querySelector<HTMLElement>('.cal-body'));
+    await send(editor, await openRow(editor, 0), { label_mode: 'icon' });
+    await send(editor, closed, { words: 'pool' });
+    expect(storedRules(editor)).toEqual([{ words: 'pool', label: '👪' }]);
+    expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'icon' });
+  });
+
+  it('gives a pasted rule the control its own label reads as', async () => {
+    const run = { words: 'run', label: 'mdi:run' };
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [
+        {
+          name: 'Family',
+          calendars: [
+            { entity: 'calendar.family', rules: [run] },
+            { entity: 'calendar.anna', rules: [{ words: 'gym', label: '👪' }] },
+          ],
+        },
+      ],
+    });
+    const [from, to] = keysOf(editor, 'entry');
+    await goEntry(editor, to);
+    await send(editor, await openRow(editor, 0), { words: 'swim' });
+    const internals = editor as unknown as {
+      _copyEntry(key: number): void;
+      _pasteEntry(key: number): void;
+    };
+    internals._copyEntry(from);
+    internals._pasteEntry(to);
+    await editor.updateComplete;
+    expect((await openRow(editor, 0)).data).toMatchObject({
+      label_mode: 'icon',
+      label: 'mdi:run',
+    });
+  });
 });
 
 describe('search', () => {
