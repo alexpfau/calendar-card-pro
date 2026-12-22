@@ -60,6 +60,10 @@ time_grid:
   end_time: '20:00'
 ```
 
+In the visual editor, open **Grid → Which Events → Hours**. Set **First Hour** and **Last Hour**
+to the minute, or choose **End of Day (24:00)** for the last hour. Choose it again to return to the
+previous clock time. Clear a clock and leave the field to use its default.
+
 - An event partly outside the window is drawn clipped, with a subtle dashed mark on the side
   it runs past. Its accent bar, otherwise rounded at both ends, runs on square to the block's
   edge on that side, so the event reads as carrying on past the visible hours. An event
@@ -92,6 +96,7 @@ The same happens when `end_time` is not after `start_time`, so a window that wra
 midnight, `20:00` to `08:00`, is a fallback rather than an overnight view. It also happens
 for a value of the wrong type, such as `start_time: 8`: a number is not read as an hour. An
 omitted bound is different: it uses its own default and keeps the other valid bound.
+The visual editor shows a malformed value as editable text so you can see and correct it.
 :::
 
 ::: details Short, Touching & Multi-Day Events

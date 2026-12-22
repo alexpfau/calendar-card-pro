@@ -1219,6 +1219,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.match.whole_words': 'As Whole Words',
   'rules.match.start': 'At the Start',
   'rules.field.words': 'Words',
+  'rules.literal_words_hint': 'Add one word or phrase per line. Punctuation matches literally.',
   'rules.words_hint':
     "Words in the event's title, in any capitalization. Separate alternatives with |, as in garbage|recycling.",
   'rules.field.match': 'Match Words',
@@ -1647,10 +1648,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
-  'time_grid.start_time.helper': 'As HH:mm. Events entirely before it are not drawn at all.',
+  'time_grid.start_time.helper':
+    'Choose a time to the minute. Clear it to use 07:00. Events entirely before it are not drawn.',
   'time_grid.end_time': 'Last Hour',
+  'time_grid.end_time.end_of_day': 'End of Day (24:00)',
   'time_grid.end_time.helper':
-    'As HH:mm, or 24:00. If either time cannot be read, both fall back to 07:00 and 22:00.',
+    'Choose a time to the minute or toggle End of Day (24:00). Clear the clock to use 22:00. An invalid or reversed range falls back to 07:00–22:00.',
   'time_grid.slot_minutes': 'Grid Lines Every',
   'time_grid.slot_minutes.helper': 'Only the rules: an hour is the same height whichever you pick.',
   'time_grid.slot_minutes.option.15.label': '15 minutes',

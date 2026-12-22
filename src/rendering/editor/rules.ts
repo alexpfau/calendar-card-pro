@@ -61,6 +61,11 @@ export function ruleFormData(rule: unknown): Record<string, unknown> {
   };
 }
 
+/** Returns the literal terms that fit the editor's single-line inputs, if any. */
+export function editableWordTerms(pattern: string): ReadonlyArray<string> | undefined {
+  return /[\r\n]/.test(pattern) ? undefined : fromPattern(pattern);
+}
+
 /**
  * A rule with some of its fields changed: an empty value, or `anywhere` for its match, is no
  * value, so the YAML keeps only what the rule sets. Keys the row does not edit are kept.

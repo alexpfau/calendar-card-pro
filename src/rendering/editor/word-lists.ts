@@ -18,6 +18,29 @@ export const WORD_LIST_FIELDS: ReadonlySet<string> = new Set([
 /** The characters that mean something in a RegExp source, outside a character class. */
 const META = /[\\^$.*+?()[\]{}|]/g;
 
+function nonEmptyTerms(terms: ReadonlyArray<string>): string[] {
+  return terms.map((term) => term.trim()).filter(Boolean);
+}
+
+/** Whether the draft contains the same terms, in the same order, as the stored pattern. */
+export function sameTerms(
+  draft: ReadonlyArray<string>,
+  terms: ReadonlyArray<string> | undefined,
+): boolean {
+  const nonEmpty = nonEmptyTerms(draft);
+  return nonEmpty.length === terms?.length && nonEmpty.every((term, at) => term === terms[at]);
+}
+
+/** Keeps empty draft rows beside the stored terms; a newly added list starts with one row. */
+export function shownTerms(
+  terms: ReadonlyArray<string>,
+  draft: ReadonlyArray<string> | undefined,
+  added: boolean,
+): ReadonlyArray<string> {
+  if (draft !== undefined && sameTerms(draft, terms)) return draft;
+  return terms.length === 0 && draft === undefined && added ? [''] : terms;
+}
+
 /**
  * One pattern matching any of the terms, each taken literally: escaped, joined with `|`. Terms
  * are trimmed, and an empty one is left out, since it would match every event.
@@ -26,11 +49,21 @@ const META = /[\\^$.*+?()[\]{}|]/g;
  * @returns The pattern; empty for no terms
  */
 export function toPattern(terms: ReadonlyArray<string>): string {
-  return terms
-    .map((term) => term.trim())
-    .filter(Boolean)
+  return nonEmptyTerms(terms)
     .map((term) => term.replace(META, '\\$&'))
     .join('|');
+}
+
+/** A multiline paste into a single-line pattern is a list of alternatives, not one long word. */
+export function pasteAlternatives(text: string): string {
+  if (!/[\r\n]/.test(text)) return text;
+  return text
+    .split(/\r\n|\r|\n/)
+    .filter((line) => line.trim() !== '')
+    .reduce((pattern, line) => {
+      const separated = pattern === '' || /(^|[^\\])(?:\\\\)*\|$/.test(pattern) || line[0] === '|';
+      return pattern + (separated ? '' : '|') + line;
+    }, '');
 }
 
 /**

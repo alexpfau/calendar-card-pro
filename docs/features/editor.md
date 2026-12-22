@@ -922,12 +922,18 @@ one, open and ready for its words. The first rule whose words an event's title h
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-**Words** are matched in the title in any capitalization, with `|` between alternatives. For the
-label, type text or an emoji, pick an icon or have it follow Home Assistant, or choose an image by
-entering a picture path or picking a person. A label with several parts stays as written in YAML.
-Changing the label type or source keeps the current label until you enter or pick another one,
-except **Follow Home Assistant**, which sets it immediately. Open **Color** to choose a swatch,
-follow **Home Assistant**, or enter a
+Add one word or phrase per line. Punctuation matches literally, and letter case doesn't matter.
+Choose **Use a Pattern** to edit the regular expression directly, or **Use Words** to go back if the
+pattern can be represented as literal words. Paste one alternative per line into a single-line
+pattern to join them with `|`. A pattern already stored with line breaks opens as written, and an
+invalid pattern is flagged at **Words** without being removed.
+
+For the label, type text or an emoji, pick an icon or have it follow Home Assistant, or choose an
+image by entering a picture path or picking a person. A label with several parts stays as written
+in YAML. Changing the label type or source keeps the current label until you enter or pick another
+one, except **Follow Home Assistant**, which sets it immediately.
+
+Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
 CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
 its rules do nothing, since a private event keeps the calendar's look.
