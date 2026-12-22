@@ -4329,12 +4329,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether the days are drawn beside the notice naming the calendars that failed, rather than the
-   * notice alone: they draw an event (`_drawsShownEvent`), or a calendar the card shows answered
-   * (`_shownCalendarAnswered`), since then the days say what every calendar but those the notice
-   * names holds (backlog item 837). A calendar the filter hides counts for neither, or its events,
-   * hidden, would leave the days empty beside the notice (backlog item 863), and neither does an
-   * event kept from an earlier load that the days no longer draw, such as one that has ended
-   * (backlog item 877).
+   * notice alone, when no shown calendar answered (`_shownCalendarAnswered`): they draw an
+   * event kept from an earlier load (`_drawsShownEvent`). One the filter hides or the days no
+   * longer draw, such as one that has ended, does not count (backlog items 863 and 877).
    *
    * Except where the days drawn hold to-dos: the lists answer apart from the calendars, so those
    * days are drawn with the to-dos on them whatever the calendars did, even where none answered
@@ -4350,7 +4347,7 @@ class CalendarCardPro extends LitElement {
     grouped: () => Types.EventsByDay[],
     onScreen: () => Types.EventsByDay[],
   ): boolean {
-    if (this._shownCalendarAnswered() || this._drawsShownEvent(grouped)) return true;
+    if (this._drawsShownEvent(grouped)) return true;
     return this._todoAxis && onScreen().some((day) => day.todos !== undefined);
   }
 
@@ -14671,6 +14668,8 @@ class CalendarCardPro extends LitElement {
     let onScreen: Types.EventsByDay[] | undefined;
     let groupedOnce: Types.EventsByDay[] | undefined;
     const grouped = () => (groupedOnce ??= this.groupedEvents);
+    const noCalendarAnswered = this._shownFailures.length > 0 && !this._shownCalendarAnswered();
+    const unknownEmptyDays = noCalendarAnswered && this._todoAxis;
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._monthListDrawn = null;
@@ -14714,6 +14713,7 @@ class CalendarCardPro extends LitElement {
             narrow: monthNarrow,
             focusDay: this._monthTabStop(rowsStart),
             scaleLines: this._monthScaleLines,
+            unknownEmptyDays,
           },
         );
       }
@@ -14755,7 +14755,7 @@ class CalendarCardPro extends LitElement {
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
     } else if (
-      this._shownFailures.length > 0 &&
+      noCalendarAnswered &&
       !this._drawsDaysBesideFailures(
         grouped,
         () => (onScreen ??= shownDays(this._composeTodoDays(grouped()))),
@@ -14774,8 +14774,15 @@ class CalendarCardPro extends LitElement {
       const ring = this._searchRing;
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
+      const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
       const ringed = Search.ringIn(
-        onScreen ?? shownDays(this._composeTodoDays(grouped())),
+        unknownEmptyDays
+          ? composed.map((day) =>
+              day.events.some((event) => event._isEmptyDay)
+                ? { ...day, events: day.events.filter((event) => !event._isEmptyDay) }
+                : day,
+            )
+          : composed,
         ringTarget,
       );
       this._searchRingDrawn = ringed.found;

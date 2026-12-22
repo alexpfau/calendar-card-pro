@@ -109,6 +109,7 @@ let lists: Record<string, unknown[]> = {};
 let calendarEvents: ReadonlyArray<(typeof EVENTS)[number]> = EVENTS;
 /** Events deleted since the test began, by title, which Home Assistant no longer returns. */
 let deletedEvents = new Set<string>();
+let failedCalendars = new Set<string>();
 /** How long Home Assistant takes to answer a calendar fetch, in milliseconds; at once where 0. */
 let fetchDelay = 0;
 /** Each list's subscriber, so a test can push what Home Assistant would. */
@@ -161,6 +162,7 @@ function fakeHass(): Types.Hass {
     callApi: (_method: string, path: string) => {
       const [, id, query] = /^calendars\/([^?]+)\?(.*)$/.exec(path) ?? [];
       if (!id) return Promise.resolve([]);
+      if (failedCalendars.has(id)) return Promise.reject(new Error('Calendar unavailable'));
       const params = new URLSearchParams(query);
       const from = Date.parse(params.get('start')!);
       const to = Date.parse(params.get('end')!);
@@ -287,6 +289,7 @@ beforeEach(() => {
   calendarEvents = EVENTS;
   subscribers = new Map();
   deletedEvents = new Set();
+  failedCalendars = new Set();
   fetchDelay = 0;
   document.body.replaceChildren();
 });
@@ -299,6 +302,42 @@ afterEach(() => {
   recorder.uninstall();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe('dated to-dos beside a calendar failure', () => {
+  it.each([
+    ['list', 450],
+    ['column', 900],
+    ['grid', 900],
+    ['month', 900],
+    ['month', 380],
+  ] as const)('does not describe unknown days as empty in %s at %i px', async (view, width) => {
+    failedCalendars = new Set([ANNA, BEN]);
+    lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
+    const card = await mount(
+      { view, show_empty_days: true, show_empty_today: true, days_to_show: 3 },
+      width,
+    );
+    expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Anna, Ben");
+    const content = $(card, '.content-container')!;
+    if (view === 'month' && width === 380) {
+      expect(content.querySelector('.month-day-list-header')).not.toBeNull();
+    } else {
+      expect(text(content)).toContain('Pack the swim bag');
+    }
+    expect(text(content)).not.toContain('No events');
+    expect(content.querySelector('[aria-label*="No events"]')).toBeNull();
+  });
+
+  it('keeps empty-day notices once a shown calendar answers, even with no events', async () => {
+    failedCalendars.add(BEN);
+    calendarEvents = [];
+    lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
+    const card = await mount({ view: 'list', show_empty_today: true });
+    expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Ben");
+    expect(text($(card, '.content-container'))).toContain('No events');
+    expect(text($(card, '.content-container'))).toContain('Pack the swim bag');
+  });
 });
 
 /**

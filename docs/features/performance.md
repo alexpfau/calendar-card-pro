@@ -167,7 +167,8 @@ first [live update](#live-updates) included. The card then:
   line alone, unless the days would still show an event it kept: one that has not ended yet, one
   that has where past events are shown, as Grid and Month show them by default, or one only
   unfolding the card shows. Days holding a [to-do](/features/todos#on-calendar-days) are drawn
-  beside the line too, since the card's to-do lists load apart from its calendars;
+  beside the line too, since the card's to-do lists load apart from its calendars. When no
+  calendar shown on the card answered, those days don't say "No events";
 - lets no one change or delete those events, which may be a day out of date, and never
   preselects that calendar for a [new event](/features/actions#add-event-button) (see
   [Editing & Deleting Events](/features/actions#when-the-card-leaves-them-out));
