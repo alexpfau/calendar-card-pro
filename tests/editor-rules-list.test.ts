@@ -200,9 +200,9 @@ describe('advanced rule labels', () => {
     expect(iconAt(2)).toBe('phu:pool');
     expect(iconAt(3)).toBe('fas:person-swimming');
     for (const at of [2, 3]) {
-      const form = (await ruleLabelForm(editor, at))!;
-      expect(form.data.label).toBe(labels[at]);
-      expect(form.schema.find((field) => field.name === 'label')?.selector).toEqual({ icon: {} });
+      const form = await ruleLabelForm(editor, at);
+      expect(form?.data.label).toBe(labels[at]);
+      expect(form?.schema.find((field) => field.name === 'label')?.selector).toEqual({ icon: {} });
     }
     const followed = (await ruleLabelForm(editor, 0))!;
     await send(editor, followed, { label_icon_source: 'custom' });
