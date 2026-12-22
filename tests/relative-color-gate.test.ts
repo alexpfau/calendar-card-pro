@@ -4,9 +4,12 @@ import { join, relative } from 'node:path';
 import { css as litCss } from 'lit';
 import { describe, expect, it } from 'vitest';
 
+import { declarations as cssDeclarations } from './helpers/css-declarations';
+import { DatePicker } from '../src/rendering/date-picker';
 import editorStyles from '../src/rendering/editor/styles';
 import { EventPopover } from '../src/rendering/event-popover';
 import { identityStyles } from '../src/rendering/identity-styles';
+import { todayTileFill } from '../src/rendering/month-marks';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
@@ -122,6 +125,7 @@ function sourceFiles(dir: string): string[] {
  */
 const SHEETS: Readonly<Record<string, string>> = {
   [join('rendering', 'styles.ts')]: cardStyles.cssText,
+  [join('rendering', 'date-picker.ts')]: DatePicker.styles.map((sheet) => sheet.cssText).join('\n'),
   [join('rendering', 'todo-styles.ts')]: todoSeamStyles.cssText,
   [join('todos', 'styles.ts')]: todoStyles(litCss).cssText,
   [join('todos', 'avatar.ts')]: avatarStyles(litCss).cssText,
@@ -153,13 +157,32 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
     expect(supportsPreludes(css).filter((p) => !namesOnlyPlainOrigins(p))).toEqual([]);
   });
 
+  it('uses the theme ink on the picker Today tile unless its fill is darkened', () => {
+    const selector = ".day[aria-current='date'] span";
+    const ink = cssDeclarations(SHEETS[join('rendering', 'date-picker.ts')]).filter(
+      (d) => d.selectors.includes(selector) && d.property === 'color',
+    );
+    expect(ink.map(({ at, value }) => [at.length, value])).toEqual([
+      [0, 'var(--text-primary-color, #fff)'],
+      [1, '#fff'],
+    ]);
+    expect(ink[1].at[0]).toContain('(color: oklch(from red l c h))');
+  });
+
   it('uses relative colors nowhere but the stylesheets the checks above read', () => {
     const root = join(process.cwd(), 'src');
     const uses = new RegExp(RELATIVE_COLOR.source, 'i');
+    const sharedMark = join('rendering', 'month-marks.ts');
+    const fill = todayTileFill.cssText;
+    expect(SHEETS[join('rendering', 'styles.ts')]).toContain(fill);
+    expect(SHEETS[join('rendering', 'date-picker.ts')]).toContain(fill);
     const elsewhere = sourceFiles(root)
-      .filter((path) => !Object.keys(SHEETS).some((sheet) => path.endsWith(sheet)))
-      .filter((path) => uses.test(stripComments(readFileSync(path, 'utf8'))))
-      .map((path) => relative(root, path));
+      .map((path) => relative(root, path))
+      .filter((path) => !(path in SHEETS))
+      .filter((path) => {
+        const source = stripComments(readFileSync(join(root, path), 'utf8'));
+        return uses.test(path === sharedMark ? source.replace(fill, '') : source);
+      });
     expect(elsewhere).toEqual([]);
   });
 });

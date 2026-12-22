@@ -66,5 +66,12 @@
   "starterTwoDays": "Δύο ημέρες ανά ώρα",
   "starterEverything": "Όλα",
   "starterTodos": "Εργασίες",
-  "starterTodosCalendars": "Εργασίες και ημερολόγια"
+  "starterTodosCalendars": "Εργασίες και ημερολόγια",
+  "datePickerTitle": "Επιλογή ημερομηνίας",
+  "datePickerMonth": "Μήνας",
+  "datePickerYear": "Έτος",
+  "datePickerWeek": "Εβδομάδα",
+  "datePickerPrevious": "Προηγούμενο",
+  "datePickerNext": "Επόμενο",
+  "datePickerCancel": "Ακύρωση"
 }

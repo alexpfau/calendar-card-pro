@@ -58,5 +58,12 @@
   "starterTwoDays": "Two Days by the Hour",
   "starterEverything": "Everything",
   "starterTodos": "To-dos",
-  "starterTodosCalendars": "To-dos & Calendars"
+  "starterTodosCalendars": "To-dos & Calendars",
+  "datePickerTitle": "Choose a date",
+  "datePickerMonth": "Month",
+  "datePickerYear": "Year",
+  "datePickerWeek": "Week",
+  "datePickerPrevious": "Previous",
+  "datePickerNext": "Next",
+  "datePickerCancel": "Cancel"
 }

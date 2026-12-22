@@ -58,5 +58,12 @@
   "starterTwoDays": "Dva dana po satima",
   "starterEverything": "Sve",
   "starterTodos": "Zadaci",
-  "starterTodosCalendars": "Zadaci i kalendari"
+  "starterTodosCalendars": "Zadaci i kalendari",
+  "datePickerTitle": "Odaberite datum",
+  "datePickerMonth": "Mjesec",
+  "datePickerYear": "Godina",
+  "datePickerWeek": "Tjedan",
+  "datePickerPrevious": "Prethodno",
+  "datePickerNext": "Sljedeće",
+  "datePickerCancel": "Odustani"
 }

@@ -15,10 +15,13 @@ import { mdiHome, mdiHomeOutline } from '@mdi/js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
+import { DatePicker } from '../src/rendering/date-picker';
+import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -73,6 +76,7 @@ interface CardUnderTest extends HTMLElement {
   _columnCount: number;
   _failureCountHint: number;
   _newEventDate(): Date;
+  _pickSearchDay(day: string): void;
   requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
 }
@@ -222,6 +226,21 @@ async function press(card: CardUnderTest, which: 'previous' | 'home' | 'next'): 
   await settle(card);
 }
 
+async function switchTo(card: CardUnderTest, view: Types.EffectiveView): Promise<void> {
+  root(card)
+    .querySelector<HTMLButtonElement>(`.view-switcher-segment[data-view="${view}"]`)!
+    .click();
+  await settle(card);
+  expect(card.effectiveView).toBe(view);
+}
+
+function wideMonthMark(card: CardUnderTest): string | null {
+  const mark = root(card).querySelector<HTMLElement & { calendarCardMonthCell: number }>(
+    '.month-container:not(.month-narrow) .month-day[aria-selected="true"]',
+  );
+  return mark ? getLocalDateKey(new Date(mark.calendarCardMonthCell)) : null;
+}
+
 /** The exact dates on screen, as the hidden live region holds them. */
 function range(card: CardUnderTest): string {
   return root(card).querySelector('.toolbar-range-text')!.textContent!.trim();
@@ -236,11 +255,32 @@ function monthButton(card: CardUnderTest): HTMLButtonElement {
   return root(card).querySelector<HTMLButtonElement>('button.toolbar-month-button')!;
 }
 
-/** Pick a day in the date picker, as the browser reports it. */
+async function openDatePicker(card: CardUnderTest): Promise<DatePicker> {
+  const activeElement = Object.getOwnPropertyDescriptor(
+    ShadowRoot.prototype,
+    'activeElement',
+  )!.get!;
+  // happy-dom throws instead of returning null for focus in a sibling shadow tree.
+  vi.spyOn(ShadowRoot.prototype, 'activeElement', 'get').mockImplementation(function (
+    this: ShadowRoot,
+  ) {
+    try {
+      return activeElement.call(this);
+    } catch (error) {
+      if (error instanceof TypeError) return null;
+      throw error;
+    }
+  });
+  const picker = new DatePicker();
+  picker.showDialog(headingDatePicker(card));
+  document.body.append(picker);
+  await picker.updateComplete;
+  return picker;
+}
+
+/** Pick a day in the date picker, through the heading dialog. */
 async function pick(card: CardUnderTest, day: string): Promise<void> {
-  const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-  input.value = day;
-  input.dispatchEvent(new Event('change'));
+  pickHeadingDay(card, day);
   await settle(card);
 }
 
@@ -737,7 +777,7 @@ describe('the date navigation', () => {
   it('names a latest-first list by its top day, and still pages forward in time', async () => {
     const latest = { list: { event_order: 'latest_first' as const } };
     const card = await mount(latest);
-    const picker = () => root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!.value;
+    const picker = () => getLocalDateKey(headingDatePicker(card).date);
     // Home is June 15 to 21, drawn from the 21st down.
     expect(picker()).toBe('2026-06-21');
 
@@ -820,12 +860,9 @@ describe('the date navigation', () => {
   });
 
   it('is drawn and does nothing while the card is being edited, the date picker included', async () => {
-    const showPicker = vi.fn();
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: showPicker,
-      configurable: true,
-    });
     const card = await mount({}, { flag: 'preview' });
+    const showPicker = vi.fn();
+    card.addEventListener('show-dialog', showPicker);
     const fetches = callApi.mock.calls.length;
 
     await press(card, 'next');
@@ -835,8 +872,6 @@ describe('the date navigation', () => {
 
     monthButton(card).click();
     expect(showPicker).not.toHaveBeenCalled();
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
   });
 
   it('starts every page it asks for at the first step of the backoff', async () => {
@@ -965,229 +1000,249 @@ describe('the date navigation', () => {
     expect(seen.length).toBeGreaterThan(0);
   });
 
-  it('opens the date picker, and pages to the week of the day picked', async () => {
-    const showPicker = vi.fn();
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: showPicker,
-      configurable: true,
-    });
+  it('opens the date panel and pages to the week of the selected day', async () => {
     const card = await mount();
+    expect(monthButton(card).getAttribute('aria-haspopup')).toBe('dialog');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-15');
 
-    monthButton(card).click();
-    expect(showPicker).toHaveBeenCalledOnce();
-
-    const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-    expect(input.value).toBe('2026-06-15');
-    expect(input.getAttribute('tabindex')).toBe('-1');
-
-    input.value = '2026-07-09';
-    input.dispatchEvent(new Event('change'));
-    await settle(card);
+    await pick(card, '2026-07-09');
     expect(range(card)).toBe(`Jul 6${TO}12`);
     expect(month(card)).toBe('July 2026');
     expect(lastFetchedStart()).toBe('2026-07-06');
-    // Hidden from assistive technology again once the picker has closed.
-    expect(input.getAttribute('aria-hidden')).toBe('true');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-07-09');
 
-    // A day of home's own is home.
-    input.value = '2026-06-20';
-    input.dispatchEvent(new Event('change'));
-    await settle(card);
+    await pick(card, '2026-06-20');
     expect(range(card)).toBe(`Jun 15${TO}21`);
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
   });
 
-  it('focuses the date input where the browser cannot show its picker', async () => {
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      value: () => {
-        throw new Error('NotSupportedError');
-      },
-      configurable: true,
-    });
-    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
-    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
-    const card = await mount();
+  it.each(['th', 'el', 'is', 'eu'])(
+    'uses the heading and Month weekdays in %s',
+    async (language) => {
+      const card = await mount({ view: 'month', language });
+      await measure(card, 900);
+      const picker = await openDatePicker(card);
+      const panel = picker.shadowRoot!;
+      const words = (nodes: Iterable<Element>) =>
+        [...nodes].map((node) => [node.textContent?.trim(), node.getAttribute('aria-label')]);
+      expect(panel.querySelector('#period-status')!.textContent!.trim()).toBe(month(card));
+      expect(
+        words(panel.querySelectorAll('.weekdays [role="columnheader"]:not(.week-tag)')),
+      ).toEqual(words(root(card).querySelectorAll('.month-weekday')));
+      if (language === 'th') {
+        expect(panel.querySelector('.period.years span')!.textContent).toBe('2569');
+        panel.querySelector<HTMLButtonElement>('.period.years')!.click();
+        await picker.updateComplete;
+        expect(panel.querySelector('.choice[data-current]')!.textContent!.trim()).toBe('2569');
+      }
+    },
+  );
 
-    monthButton(card).click();
-    expect(focus).toHaveBeenCalledOnce();
-    expect(click).toHaveBeenCalledOnce();
-
-    delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
+  it.each(['sk', 'bg', 'lt'])('names all twelve picker month choices in %s', async (language) => {
+    const card = await mount({ view: 'month', language });
+    const picker = await openDatePicker(card);
+    const panel = picker.shadowRoot!;
+    panel.querySelector<HTMLButtonElement>('.period.months')!.click();
+    await picker.updateComplete;
+    const labels = [...panel.querySelectorAll('.choice')].map((choice) =>
+      choice.textContent!.trim(),
+    );
+    expect(new Set(labels).size).toBe(12);
+    expect(labels.filter((label) => !/\p{L}/u.test(label))).toEqual([]);
   });
 
-  describe('a second press on the month closes the picker', () => {
-    // Two browsers, two ways to close a picker. Chrome, measured: a press outside an open
-    // picker closes it before the page sees the press, then hands the press to the page
-    // anyway, and tells the page nothing else, so `:open` is already false when the button
-    // hears about it. Safari, reported: the picker stays until the input loses focus, so no
-    // press closes it unless the input had focus to lose. `open: 'unknown'` stands for a
-    // browser that cannot report `:open`, which is the case the Safari tests take.
-    let open: boolean | 'unknown';
-    let frames: FrameRequestCallback[];
-    let showPicker: ReturnType<typeof vi.fn>;
+  it('browses without turning the card and marks a choice on the same wide Month page', async () => {
+    const card = await mount({
+      view: 'month',
+      start_date: '2026-06-21',
+      toolbar: { ...BASE.toolbar, reset: true },
+    });
+    await measure(card, 760);
+    expect(wideMonthMark(card)).toBeNull();
+    const reset = root(card).querySelector<HTMLButtonElement>('.reset-button')!;
+    expect(reset.classList.contains('unavailable')).toBe(true);
+    const picker = await openDatePicker(card);
+    const panel = picker.shadowRoot!;
+    const before = range(card);
+    panel.querySelector<HTMLButtonElement>('.period.years')!.click();
+    await picker.updateComplete;
+    expect(panel.querySelectorAll('.choice')).toHaveLength(12);
+    expect(range(card)).toBe(before);
+    const dialog = panel.querySelector('dialog')!;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await picker.updateComplete;
+    expect(dialog.open).toBe(false);
+    expect(range(card)).toBe(before);
 
-    beforeEach(() => {
-      open = false;
-      frames = [];
-      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-        frames.push(callback);
-        return frames.length;
+    picker.showDialog(headingDatePicker(card));
+    await picker.updateComplete;
+    const grid = picker.shadowRoot!;
+    const beforeDay = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
+    const startKey = beforeDay.dataset.key;
+    expect(startKey).toBe('2026-06-21');
+    expect(beforeDay.getAttribute('aria-selected')).toBe('true');
+    beforeDay.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await picker.updateComplete;
+    const chosen = grid.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!;
+    expect(chosen.dataset.key).not.toBe(startKey);
+    expect(chosen.getAttribute('aria-selected')).toBe('false');
+    const key = chosen.dataset.key;
+    chosen.click();
+    await settle(card);
+    expect(wideMonthMark(card)).toBe(key);
+    expect(range(card)).toBe(before);
+    expect(reset.classList.contains('unavailable')).toBe(false);
+    reset.click();
+    await settle(card);
+    expect(wideMonthMark(card)).toBeNull();
+  });
+
+  it.each(['column', 'grid'] as const)(
+    'keeps the home page during a %s width change, but carries the heading pick to another layout',
+    async (view) => {
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      const card = await mount({
+        view,
+        start_date: '2026-12-22',
+        days_to_show: 5,
+        toolbar: { ...BASE.toolbar, reset: true, view_switcher: true },
       });
-      showPicker = vi.fn(() => {
-        if (open !== 'unknown') open = true;
+      await measure(card, 900);
+      const home = range(card);
+      expect(home).toBe(`Dec 22${TO}26`);
+      await pick(card, '2026-12-24');
+      await measure(card, 400);
+      await measure(card, 900);
+      expect(range(card)).toBe(home);
+      expect(root(card).querySelector('.reset-button')!.classList).toContain('unavailable');
+      await switchTo(card, 'month');
+      expect(wideMonthMark(card)).toBe('2026-12-24');
+    },
+  );
+
+  it('moves a Wide Month Today mark at midnight', async () => {
+    vi.setSystemTime(new Date(2026, 11, 22, 23, 59, 59));
+    const wide = await mount({ view: 'month', start_date: 'today' });
+    await measure(wide, 900);
+    await pick(wide, '2026-12-22');
+    expect(wideMonthMark(wide)).toBe('2026-12-22');
+    await vi.advanceTimersByTimeAsync(2000);
+    await settle(wide);
+    expect(wideMonthMark(wide)).toBe('2026-12-23');
+  });
+
+  it.each([
+    ['tile', true],
+    ['dot', false],
+  ] as const)(
+    'picking Today at home updates Reset for indicator %s',
+    async (today_indicator, unavailable) => {
+      const card = await mount({
+        view: 'month',
+        start_date: 'today',
+        today_indicator,
+        toolbar: { ...BASE.toolbar, reset: true },
       });
-      Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-        value: showPicker,
-        configurable: true,
+      await measure(card, 900);
+      await pick(card, '2026-06-17');
+      expect(root(card).querySelector('.reset-button')!.classList.contains('unavailable')).toBe(
+        unavailable,
+      );
+    },
+  );
+
+  it.each([
+    ['today', '2026-12-30', `Dec 30${TO}Jan 3`],
+    ['start_of_week', '2026-12-28', `Dec 28${TO}Jan 1`],
+  ])(
+    'stops using a heading pick after the %s home window moves past it',
+    async (start_date, home, label) => {
+      vi.setSystemTime(new Date(2026, 11, 22, 10));
+      const list = await mount({
+        start_date,
+        days_to_show: 5,
+        toolbar: { ...BASE.toolbar, view_switcher: true },
       });
-      const matches = Element.prototype.matches;
-      Object.defineProperty(HTMLInputElement.prototype, 'matches', {
-        value(this: HTMLInputElement, selector: string) {
-          if (selector !== ':open') return matches.call(this, selector);
-          if (open === 'unknown') throw new SyntaxError(`'${selector}' is not a valid selector`);
-          return open;
-        },
-        configurable: true,
-      });
-    });
+      await measure(list, 900);
+      await pick(list, '2026-12-24');
+      vi.setSystemTime(new Date(2026, 11, 23, 10));
+      expect(getLocalDateKey(headingDatePicker(list).date)).toBe('2026-12-24');
+      vi.setSystemTime(new Date(2026, 11, 30, 10));
+      expect(getLocalDateKey(headingDatePicker(list).date)).toBe(home);
+      await switchTo(list, 'column');
+      expect(range(list)).toBe(label);
+    },
+  );
 
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).showPicker;
-      delete (HTMLInputElement.prototype as unknown as Record<string, unknown>).matches;
-    });
-
-    /** A pointer's press on the month: the browser closes an open picker, then the page hears it. */
-    function pressMonth(card: CardUnderTest): void {
-      const button = monthButton(card);
-      if (open === true) open = false;
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
-    }
-
-    function runFrames(): void {
-      const due = frames;
-      frames = [];
-      for (const frame of due) frame(0);
-    }
-
-    it('and the press after that opens it again', async () => {
+  it.each(['paging away and back', 'Home at home', 'a new configuration'])(
+    'forgets the heading pick on %s',
+    async (change) => {
       const card = await mount();
+      await pick(card, '2026-06-18');
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-18');
+      if (change === 'paging away and back') {
+        await press(card, 'next');
+        await press(card, 'previous');
+      } else if (change === 'Home at home') {
+        await press(card, 'home');
+      } else {
+        card.setConfig(buildConfig({ ...BASE, title: 'Calendar' }));
+        await settle(card);
+      }
+      expect(range(card)).toBe(`Jun 15${TO}21`);
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-15');
+    },
+  );
 
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      runFrames();
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(open).toBe(false);
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
+  it('does not carry a picked Today from List home after the Home window moves', async () => {
+    vi.setSystemTime(new Date(2026, 11, 23, 10));
+    const list = await mount({
+      start_date: 'today',
+      days_to_show: 5,
+      toolbar: { ...BASE.toolbar, view_switcher: true },
     });
+    await measure(list, 900);
+    await pick(list, '2026-12-23');
+    vi.setSystemTime(new Date(2026, 11, 30, 10));
+    await switchTo(list, 'column');
+    expect(range(list)).toBe(`Dec 30${TO}Jan 3`);
+  });
 
-    it('but not once the picker closed some other way', async () => {
-      const card = await mount();
+  it('does not mark Wide Month from paging, search, or a Narrow Month press', async () => {
+    const card = await mount({ toolbar: { ...BASE.toolbar, view_switcher: true } });
+    await measure(card, 900);
+    await press(card, 'next');
+    await switchTo(card, 'month');
+    expect(wideMonthMark(card)).toBeNull();
 
-      pressMonth(card);
-      runFrames();
-      // Escape, or the day already shown picked: no change event, the picker simply goes.
-      open = false;
-      runFrames();
-      expect(frames).toEqual([]);
+    card._pickSearchDay('2026-06-24');
+    await settle(card);
+    expect(wideMonthMark(card)).toBeNull();
 
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
+    await measure(card, 320);
+    const cell = [
+      ...root(card).querySelectorAll<HTMLElement & { calendarCardMonthCell: number }>(
+        '.month-narrow .month-day',
+      ),
+    ].find((button) => getLocalDateKey(new Date(button.calendarCardMonthCell)) === '2026-06-25');
+    expect(cell).toBeDefined();
+    cell!.click();
+    await settle(card);
+    expect(cell!.classList).toContain('month-selected');
+    await measure(card, 900);
+    expect(wideMonthMark(card)).toBeNull();
+  });
 
-    it('nor from a key after a press that was dragged off the month', async () => {
-      const card = await mount();
-      const button = monthButton(card);
-
-      pressMonth(card);
-      runFrames();
-      // The press closes the picker, then leaves the button: no click follows it.
-      open = false;
-      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-      // A key's click comes without a pointer press, and opens the picker.
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    /** The input that lends the picker, and whether it holds focus, Safari's sign of an open picker. */
-    const input = (card: CardUnderTest): HTMLInputElement =>
-      root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-    const focused = (card: CardUnderTest): Element | null => root(card).activeElement;
-
-    it('in a browser that ties the picker to focus, and that cannot report it', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(focused(card)).toBe(input(card));
-      // Exposed while it holds focus, and named by the dates it opens on.
-      expect(input(card).hasAttribute('aria-hidden')).toBe(false);
-      expect(input(card).getAttribute('aria-labelledby')).toBe('toolbar-range-text');
-
-      // The press that closes it leaves focus on the month, without a ring (backlog item 531):
-      // Safari focuses no button a press lands on, so focus was left on the card or nowhere.
-      const focus = vi.spyOn(monthButton(card), 'focus');
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledOnce();
-      expect(focused(card)).toBe(monthButton(card));
-      expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-      expect(frames).toEqual([]);
-    });
-
-    it('and a press anywhere else, which takes focus from the input, closes it too', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      // What Safari does with a press outside: focus leaves the input, and the picker goes.
-      input(card).blur();
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
-
-    it('picking a day closes it, and a keyboard gets its focus back on the month', async () => {
-      open = 'unknown';
-      const card = await mount();
-      const button = monthButton(card);
-
-      button.focus();
-      // Enter or Space on the button: a click with no pointer press before it.
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
-      expect(focused(card)).toBe(input(card));
-
-      input(card).value = '2026-07-09';
-      input(card).dispatchEvent(new Event('change'));
-      await settle(card);
-      expect(range(card)).toBe(`Jul 6${TO}12`);
-      expect(focused(card)).toBe(button);
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-    });
-
-    it('as does Escape, and a pointer leaves focus nowhere', async () => {
-      open = 'unknown';
-      const card = await mount();
-
-      pressMonth(card);
-      input(card).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      expect(focused(card)).toBeNull();
-      expect(input(card).getAttribute('aria-hidden')).toBe('true');
-
-      pressMonth(card);
-      expect(showPicker).toHaveBeenCalledTimes(2);
-    });
+  it('picks Today instead of returning to a configured start date', async () => {
+    const card = await mount({ start_date: 'today+7' });
+    const before = range(card);
+    const picker = await openDatePicker(card);
+    picker.shadowRoot!.querySelector<HTMLButtonElement>('button.today')!.click();
+    await settle(card);
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-17');
+    expect(range(card)).not.toBe(before);
+    await press(card, 'home');
+    expect(range(card)).toBe(before);
   });
 
   it('preselects a day of the page on screen for a new event', async () => {
@@ -1262,6 +1317,23 @@ describe('a layout that pages through weeks (#1473)', () => {
     // Home again, so the arrows lead from it.
     expect(await step(card, 'next')).toEqual([22, 23, 24, 25, 26]);
   }, 30_000);
+
+  it('refits around a weekly heading pick only while its home page still holds it', async () => {
+    const card = await mount(WORK_WEEK_GRID);
+    await measure(card, GRID_WIDTH[2]);
+    expect(drawnDays(card)).toEqual([17, 18]);
+    await pick(card, '2026-06-18');
+    await measure(card, GRID_WIDTH[1]);
+    expect(drawnDays(card)).toEqual([18]);
+    await measure(card, GRID_WIDTH[2]);
+    expect(drawnDays(card)).toEqual([17, 18]);
+
+    vi.setSystemTime(new Date(2026, 5, 19, 10));
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-19');
+    await measure(card, GRID_WIDTH[1]);
+    expect(drawnDays(card)).toEqual([19]);
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-19');
+  });
 
   it('walks the window two days at a time where two are drawn, and leaps the weekend', async () => {
     const card = await mount(WORK_WEEK_GRID);

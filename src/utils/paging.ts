@@ -684,6 +684,27 @@ export function monthHeading(date: Date, language: string, form: MonthForm = 'lo
   return monthHeadingText(monthHeadingParts(date, language, form));
 }
 
+/** The month run of the toolbar heading, on its own for the picker's Month control. */
+export function monthHeadingMonth(date: Date, language: string, form: MonthForm = 'long'): string {
+  return (
+    monthHeadingParts(date, language, form).find((part) => part.month)?.text ??
+    cachedFormat(`${language}|month-alone|${form}`, language, { month: form }).format(
+      utcCalendarDay(date),
+    )
+  );
+}
+
+/** The heading's year on its own for the picker's Year control. */
+export function monthHeadingYear(date: Date, language: string): string {
+  const day = utcCalendarDay(date);
+  return (
+    monthFormat(language, 'long')
+      .formatToParts(day)
+      .find((part) => part.type === 'year')?.value ??
+    cachedFormat(`${language}|year-alone`, language, { year: 'numeric' }).format(day)
+  );
+}
+
 /**
  * Join a month heading's runs into its words.
  *
@@ -710,6 +731,17 @@ function namesMonth(date: Date, language: string, form: MonthForm): boolean {
   return month !== undefined && /\p{L}/u.test(month.value);
 }
 
+function namedMonthForm(date: Date, language: string): MonthForm {
+  return namesMonth(date, language, 'short') || !namesMonth(date, language, 'long')
+    ? 'short'
+    : 'long';
+}
+
+/** The picker's month choice, abbreviated only where the abbreviation keeps its name. */
+export function monthChoiceLabel(date: Date, language: string): string {
+  return monthHeadingMonth(date, language, namedMonthForm(date, language));
+}
+
 /**
  * The words a list writes at the start of a month rule: the month the rule opens, with its year,
  * abbreviated as the toolbar's heading is in its short form ("Dec 2026", "Dez. 2026").
@@ -724,9 +756,7 @@ function namesMonth(date: Date, language: string, form: MonthForm): boolean {
  * @returns The label
  */
 export function monthRuleLabel(date: Date, language: string): string {
-  const form: MonthForm =
-    namesMonth(date, language, 'short') || !namesMonth(date, language, 'long') ? 'short' : 'long';
-  return monthHeading(date, language, form);
+  return monthHeading(date, language, namedMonthForm(date, language));
 }
 
 const monthHeadingSets = intlCache<string, ReadonlyArray<MonthHeadingText>>();

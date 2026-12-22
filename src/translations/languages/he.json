@@ -58,5 +58,12 @@
   "starterTwoDays": "יומיים לפי שעות",
   "starterEverything": "הכול",
   "starterTodos": "משימות",
-  "starterTodosCalendars": "משימות ולוחות שנה"
+  "starterTodosCalendars": "משימות ולוחות שנה",
+  "datePickerTitle": "בחירת תאריך",
+  "datePickerMonth": "חודש",
+  "datePickerYear": "שנה",
+  "datePickerWeek": "שבוע",
+  "datePickerPrevious": "הקודם",
+  "datePickerNext": "הבא",
+  "datePickerCancel": "ביטול"
 }

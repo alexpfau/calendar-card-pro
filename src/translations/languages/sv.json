@@ -58,5 +58,12 @@
   "starterTwoDays": "Två dagar timme för timme",
   "starterEverything": "Allt",
   "starterTodos": "Att göra",
-  "starterTodosCalendars": "Att göra och kalendrar"
+  "starterTodosCalendars": "Att göra och kalendrar",
+  "datePickerTitle": "Välj ett datum",
+  "datePickerMonth": "Månad",
+  "datePickerYear": "År",
+  "datePickerWeek": "Vecka",
+  "datePickerPrevious": "Föregående",
+  "datePickerNext": "Nästa",
+  "datePickerCancel": "Avbryt"
 }

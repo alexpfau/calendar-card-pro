@@ -333,18 +333,56 @@ describe('the stylesheet', () => {
 
   it('keeps the today tile, the selection mark and the focus ring above a tinted cell', () => {
     // The tile and the mark are the date's number, drawn inside the cell, never the cell.
-    const marks = declarations(cardStyles.cssText).filter(
-      (d) => d.property === 'background' && d.selectors.some((s) => s.includes('.month-selected')),
+    const all = declarations(cardStyles.cssText);
+    const marks = all.filter(
+      (d) =>
+        d.property === 'background' &&
+        !d.at.includes('@media (forced-colors: active)') &&
+        d.selectors.some(
+          (s) => s.includes('.month-selected') || s.includes(".month-day[aria-selected='true']"),
+        ),
     );
     expect(marks.flatMap((d) => d.selectors)).toEqual([
       '.month-narrow .month-day.month-selected .month-date > .day:not(.today-tile)',
+      ".month-day[aria-selected='true'] + .month-date > .day:not(.today-tile)",
       '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
       // The darkened fill where the browser has relative colors, shared with the wide tile.
       '.month-container:not(.month-narrow) .month-date > .day.today-tile',
       '.month-narrow .month-day.month-selected .month-date > .day.today-tile',
     ]);
+    const forced = all.filter(
+      (d) =>
+        d.at.includes('@media (forced-colors: active)') &&
+        d.selectors.some((s) => s.startsWith(".month-day[aria-selected='true'] + .month-date")),
+    );
+    expect(forced.map(({ property, value }) => [property, value])).toEqual([
+      ['forced-color-adjust', 'none'],
+      ['background', 'Highlight'],
+      ['color', 'HighlightText'],
+      ['outline', '2px solid Highlight'],
+    ]);
     // The ring is an outline drawn inside the cell's edges, over its background.
     expect(rule('.month-day:focus-visible')).toMatchObject({ 'outline-offset': '-2px' });
+  });
+
+  it('uses the same box and corners for the picked day and Today in Wide Month', () => {
+    const all = declarations(cardStyles.cssText);
+    const shape = (selector: string) =>
+      all
+        .filter(
+          (d) =>
+            d.selectors.includes(selector) &&
+            ['width', 'height', 'border-radius', 'corner-shape', 'text-box'].includes(d.property),
+        )
+        .map(({ at, property, value }) => [at, property, value]);
+    const today = [
+      ...shape('.day.today-tile'),
+      ...shape('.month-container:not(.month-narrow) .month-date > .day.today-tile'),
+    ];
+    expect(today.map(([, property]) => property)).toContain('corner-shape');
+    expect([...shape('.day.month-picked'), ...shape('.month-date > .day.month-picked')]).toEqual(
+      today,
+    );
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {

@@ -79,5 +79,12 @@
   "starterTwoDays": "Kaks päeva tunni kaupa",
   "starterEverything": "Kõik",
   "starterTodos": "Ülesanded",
-  "starterTodosCalendars": "Ülesanded ja kalendrid"
+  "starterTodosCalendars": "Ülesanded ja kalendrid",
+  "datePickerTitle": "Vali kuupäev",
+  "datePickerMonth": "Kuu",
+  "datePickerYear": "Aasta",
+  "datePickerWeek": "Nädal",
+  "datePickerPrevious": "Eelmine",
+  "datePickerNext": "Järgmine",
+  "datePickerCancel": "Loobu"
 }

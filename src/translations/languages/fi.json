@@ -79,5 +79,12 @@
   "starterTwoDays": "Kaksi päivää tunneittain",
   "starterEverything": "Kaikki",
   "starterTodos": "Tehtävät",
-  "starterTodosCalendars": "Tehtävät ja kalenterit"
+  "starterTodosCalendars": "Tehtävät ja kalenterit",
+  "datePickerTitle": "Valitse päivämäärä",
+  "datePickerMonth": "Kuukausi",
+  "datePickerYear": "Vuosi",
+  "datePickerWeek": "Viikko",
+  "datePickerPrevious": "Edellinen",
+  "datePickerNext": "Seuraava",
+  "datePickerCancel": "Peruuta"
 }

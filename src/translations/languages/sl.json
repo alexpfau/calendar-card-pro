@@ -58,5 +58,12 @@
   "starterTwoDays": "Dva dneva po urah",
   "starterEverything": "Vse",
   "starterTodos": "Opravila",
-  "starterTodosCalendars": "Opravila in koledarji"
+  "starterTodosCalendars": "Opravila in koledarji",
+  "datePickerTitle": "Izberite datum",
+  "datePickerMonth": "Mesec",
+  "datePickerYear": "Leto",
+  "datePickerWeek": "Teden",
+  "datePickerPrevious": "Nazaj",
+  "datePickerNext": "Naprej",
+  "datePickerCancel": "Prekliči"
 }

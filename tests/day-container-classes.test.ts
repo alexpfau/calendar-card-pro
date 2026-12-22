@@ -836,12 +836,12 @@ describe('theming.md card-mod selectors', () => {
                   previousName: 'Previous',
                   nextName: 'Next',
                   inert: false,
-                  pickerValue: '2026-06-17',
+
                   homeConfirming: true,
                   onPrevious: noop,
                   onHome: noop,
                   onNext: noop,
-                  onPick: noop,
+                  onOpenPicker: noop,
                 }
               : undefined,
           },

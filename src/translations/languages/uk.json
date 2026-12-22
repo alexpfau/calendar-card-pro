@@ -58,5 +58,12 @@
   "starterTwoDays": "Два дні по годинах",
   "starterEverything": "Усе",
   "starterTodos": "Завдання",
-  "starterTodosCalendars": "Завдання та календарі"
+  "starterTodosCalendars": "Завдання та календарі",
+  "datePickerTitle": "Виберіть дату",
+  "datePickerMonth": "Місяць",
+  "datePickerYear": "Рік",
+  "datePickerWeek": "Тиждень",
+  "datePickerPrevious": "Назад",
+  "datePickerNext": "Далі",
+  "datePickerCancel": "Скасувати"
 }

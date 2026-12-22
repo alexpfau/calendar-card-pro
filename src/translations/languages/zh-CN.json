@@ -71,5 +71,12 @@
   "starterTwoDays": "按小时显示两天",
   "starterEverything": "全部",
   "starterTodos": "待办",
-  "starterTodosCalendars": "待办和日历"
+  "starterTodosCalendars": "待办和日历",
+  "datePickerTitle": "选择日期",
+  "datePickerMonth": "月",
+  "datePickerYear": "年",
+  "datePickerWeek": "周",
+  "datePickerPrevious": "上一个",
+  "datePickerNext": "下一个",
+  "datePickerCancel": "取消"
 }

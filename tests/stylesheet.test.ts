@@ -4424,7 +4424,11 @@ describe('the today tile', () => {
     expect(innermost.length).toBeGreaterThan(RULES.length);
     const couldBeTile = (selector: string) => {
       const subject = selector.split(/[\s>+~]+/).pop() ?? '';
-      return /\.day(?![\w-])/.test(subject) && !subject.includes(':not(.today-tile)');
+      return (
+        /\.day(?![\w-])/.test(subject) &&
+        !subject.includes(':not(.today-tile)') &&
+        !subject.includes('.month-picked')
+      );
     };
     const setters = innermost
       .filter((rule) => /(^|;)\s*display\s*:/.test(rule.body))

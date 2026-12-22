@@ -58,11 +58,11 @@ function drawHeading(
           previousName: 'Previous',
           nextName: 'Next',
           inert: false,
-          pickerValue: '2026-11-02',
+
           onPrevious: noop,
           onHome: noop,
           onNext: noop,
-          onPick: noop,
+          onOpenPicker: noop,
         }
       : undefined,
     reset: withNavigation ? undefined : { label: 'Reset', active: true, onActivate: noop },

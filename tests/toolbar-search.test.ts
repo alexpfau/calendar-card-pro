@@ -19,6 +19,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import { templateConnection } from './helpers/template-connection';
 import { withoutComments } from './helpers/without-comments';
 import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-polyfill';
@@ -369,11 +370,9 @@ async function navigate(card: CardUnderTest, which: 'previous' | 'home' | 'next'
   await settle(card);
 }
 
-/** Pick a day in the date picker, as the browser reports it. */
+/** Pick a day in the date picker, through the heading dialog. */
 async function pickDay(card: CardUnderTest, day: string): Promise<void> {
-  const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-  input.value = day;
-  input.dispatchEvent(new Event('change'));
+  pickHeadingDay(card, day);
   await settle(card);
 }
 

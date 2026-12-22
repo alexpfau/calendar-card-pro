@@ -24,6 +24,13 @@ export type CardTranslations = Types.Translations &
     eventNotes: string;
     addEvent: string;
     setup: string;
+    datePickerTitle: string;
+    datePickerMonth: string;
+    datePickerYear: string;
+    datePickerWeek: string;
+    datePickerPrevious: string;
+    datePickerNext: string;
+    datePickerCancel: string;
   };
 
 /**

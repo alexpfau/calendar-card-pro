@@ -58,5 +58,12 @@
   "starterTwoDays": "Dva dny po hodinách",
   "starterEverything": "Vše",
   "starterTodos": "Úkoly",
-  "starterTodosCalendars": "Úkoly a kalendáře"
+  "starterTodosCalendars": "Úkoly a kalendáře",
+  "datePickerTitle": "Vyberte datum",
+  "datePickerMonth": "Měsíc",
+  "datePickerYear": "Rok",
+  "datePickerWeek": "Týden",
+  "datePickerPrevious": "Předchozí",
+  "datePickerNext": "Další",
+  "datePickerCancel": "Zrušit"
 }

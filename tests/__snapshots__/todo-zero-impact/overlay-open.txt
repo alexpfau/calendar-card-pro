@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 185499 b4d49e766aa07b5a
+      #adopted 185903 aac277c6d3c4f8ea
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -367,7 +367,7 @@ todos: policy and lock: dom 1, activity 1
                 #text "\n    "
                 <span class="toolbar-month-slot">
                   #text "\n      "
-                  <button type="button" class="toolbar-month-button" aria-describedby="toolbar-range-text" title="Jun 17 – 19">
+                  <button type="button" class="toolbar-month-button" aria-describedby="toolbar-range-text" aria-haspopup="dialog" title="Jun 17 – 19">
                     #text "\n        "
                     <span class="toolbar-month-label">
                       <bdi class="toolbar-month-text">
@@ -385,11 +385,6 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n            "
                         <path d="M7,10L12,15L17,10H7Z">
                     #text "\n      "
-                  #text "\n      "
-                  <input type="date" class="toolbar-date-input" tabindex="-1" aria-hidden="true" aria-labelledby="toolbar-range-text">
-                    @checked false
-                    @value "2026-06-17"
-                    @indeterminate false
                   #text "\n    "
                 #text "\n    "
                 #comment "?lit$#$"
@@ -1343,7 +1338,7 @@ todos: policy and lock: dom 1, activity 1
           #comment "?lit$#$"
           <calendar-card-pro-dev in-overlay="" class="">
             #shadow-root
-              #adopted 185499 b4d49e766aa07b5a
+              #adopted 185903 aac277c6d3c4f8ea
               #adopted 17621 0b50a4cdbf7a136e
               #comment ""
               #text "\n    "
@@ -1940,7 +1935,7 @@ todos: policy and lock: dom 1, activity 1
                         #text "\n    "
                         <span class="toolbar-month-slot">
                           #text "\n      "
-                          <button type="button" class="toolbar-month-button" aria-describedby="toolbar-range-text" title="Jun 17 – 23">
+                          <button type="button" class="toolbar-month-button" aria-describedby="toolbar-range-text" aria-haspopup="dialog" title="Jun 17 – 23">
                             #text "\n        "
                             <span class="toolbar-month-label">
                               <bdi class="toolbar-month-text">
@@ -1958,11 +1953,6 @@ todos: policy and lock: dom 1, activity 1
                                 #text "\n            "
                                 <path d="M7,10L12,15L17,10H7Z">
                             #text "\n      "
-                          #text "\n      "
-                          <input type="date" class="toolbar-date-input" tabindex="-1" aria-hidden="true" aria-labelledby="toolbar-range-text">
-                            @checked false
-                            @value "2026-06-17"
-                            @indeterminate false
                           #text "\n    "
                         #text "\n    "
                         #comment "?lit$#$"
@@ -3656,8 +3646,8 @@ todos: policy and lock: dom 1, activity 1
     "connection.connected": 5,
     "connection.subscribeMessage": 17,
     "language": 58,
-    "locale": 143,
-    "locale.first_weekday": 105,
+    "locale": 132,
+    "locale.first_weekday": 94,
     "locale.language": 2,
     "locale.time_format": 31,
     "locale.time_zone": 5,

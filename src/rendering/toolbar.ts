@@ -327,8 +327,6 @@ export interface DateNavigation {
   nextName: string | undefined;
   /** True while the card is being edited: everything is drawn, and nothing opens or moves. */
   inert: boolean;
-  /** The first day on screen, as `YYYY-MM-DD`, which the date picker opens on. */
-  pickerValue: string;
   /**
    * True for a moment after a press on home brought the card back: home then shows a filled
    * house on the success wash, as reset and refresh show a check.
@@ -337,8 +335,7 @@ export interface DateNavigation {
   onPrevious: () => void;
   onHome: () => void;
   onNext: () => void;
-  /** A day picked in the date picker, as `YYYY-MM-DD`. */
-  onPick: (date: string) => void;
+  onOpenPicker: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
 }
 
 /** The controls the card wants in its header toolbar. No control draws no toolbar. */
@@ -491,8 +488,7 @@ export const VIEW_LABEL_KEYS = {
  * `pointerdown` is what arms the card's tap and hold gesture, and the card captures the
  * pointer there, so stopping it is what keeps the card's `tap_action` and `hold_action`
  * out of a press on the control. `click` is stopped so nothing above the card mistakes
- * the press for a tap on the card, the one the month's hidden date input is sent where a browser
- * cannot show its picker included. `keydown` is deliberately left alone: the card already
+ * the press for a tap on the card. `keydown` is deliberately left alone: the card already
  * ignores keys aimed at anything but itself, and stopping every key would hide them from
  * Home Assistant's own keyboard shortcuts.
  *
@@ -500,95 +496,6 @@ export const VIEW_LABEL_KEYS = {
  */
 export function stopCardGesture(ev: Event): void {
   ev.stopPropagation();
-}
-
-/** Date pickers the card opened and has not seen close yet, each with how to stop following. */
-const openDatePickers = new WeakMap<HTMLInputElement, () => void>();
-
-/** Date inputs whose open picker the press under way closed. */
-const pickersClosedByPress = new WeakSet<HTMLInputElement>();
-
-/**
- * Whether the input's picker is showing, or undefined where the browser cannot say.
- *
- * @param input - A date input
- * @returns The `:open` state, if the browser knows the selector
- */
-function datePickerOpen(input: HTMLInputElement): boolean | undefined {
-  try {
-    return input.matches(':open');
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Whether the input holds focus in its own tree.
- *
- * @param input - A date input
- * @returns True while it is the focused element
- */
-function hasFocus(input: HTMLInputElement): boolean {
-  return (input.getRootNode() as Document | ShadowRoot).activeElement === input;
-}
-
-/**
- * Follows a picker the card just opened, focused, until it closes.
- *
- * Browsers close their pickers in two ways a press on the month has to fit. Chrome closes its
- * picker on any press outside it and then hands that press to the page, so the press that
- * closes it would open it again at once. Safari closes its picker when the input loses focus,
- * and otherwise only on a scroll, which is why the input is focused to open it. So a press on
- * the month that finds the picker followed here closes it, by taking focus from the input,
- * and opens nothing.
- *
- * The picker counts as closed when the input loses focus, a day is picked or Escape is
- * pressed, and, where the browser reports `:open`, once that turns false: Chrome keeps the
- * input focused when its picker closes, and nothing else tells the page, so that is checked
- * once a frame. If the input still has focus then, it goes back to the month button where
- * the button had it, so a keyboard is where it started, or else nowhere. While it is followed
- * the input is exposed to assistive technology, named by the dates, because it holds focus.
- *
- * @param input - The input whose picker was just shown
- * @param returnFocus - The month button, if it had focus when it was pressed
- */
-function followDatePicker(input: HTMLInputElement, returnFocus: HTMLElement | null): void {
-  openDatePickers.get(input)?.();
-  const listeners: Array<[string, (ev: Event) => void]> = [];
-  const stop = (): void => {
-    openDatePickers.delete(input);
-    for (const [type, listener] of listeners) input.removeEventListener(type, listener);
-    input.setAttribute('aria-hidden', 'true');
-  };
-  const closed = (): void => {
-    if (!openDatePickers.has(input)) return;
-    stop();
-    if (!hasFocus(input)) return;
-    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
-    else input.blur();
-  };
-  const listen = (type: string, listener: (ev: Event) => void): void => {
-    input.addEventListener(type, listener);
-    listeners.push([type, listener]);
-  };
-  listen('blur', stop);
-  listen('change', closed);
-  listen('keydown', (ev) => {
-    if ((ev as KeyboardEvent).key === 'Escape') closed();
-  });
-  openDatePickers.set(input, stop);
-  input.removeAttribute('aria-hidden');
-
-  if (datePickerOpen(input) !== true) return;
-  const check = (): void => {
-    if (!openDatePickers.has(input)) return;
-    if (!input.isConnected || datePickerOpen(input) !== true) {
-      closed();
-      return;
-    }
-    requestAnimationFrame(check);
-  };
-  requestAnimationFrame(check);
 }
 
 /**
@@ -1661,15 +1568,10 @@ function renderOverlaid(headings: ReadonlyArray<MonthHeadingText>): TemplateResu
 }
 
 /**
- * Render the month heading: the month the page on screen starts in, which opens the browser's
- * own date picker where the card has date navigation, and is plain text where it has none.
+ * Render the month heading: the month the page on screen starts in. It opens the card's date
+ * picker where the card has date navigation, and is plain text where it has none.
  *
- * As a control it is a button over a hidden native date input, with a caret after the month.
- * Pressing it focuses the input and asks it to show its picker; a browser that cannot gets the
- * input clicked instead. Pressed while the picker it opened is showing, it closes it
- * (`followDatePicker`). The input stays out of the tab order and, unless it holds focus for its
- * picker, away from assistive technology: the button is the control, and the input only lends
- * it the browser's picker.
+ * The button has a caret after the month and keeps the same range description as the plain heading.
  *
  * The month names the page by its first day, so the exact dates live beside it: in its
  * tooltip, and in a polite live region, visually hidden, that describes the button and names
@@ -1715,51 +1617,9 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     </div>`;
   }
 
-  const inputBeside = (button: EventTarget | null): HTMLInputElement | null =>
-    (button as HTMLElement | null)?.parentElement?.querySelector<HTMLInputElement>(
-      'input.toolbar-date-input',
-    ) ?? null;
-  const pressMonth = (ev: Event) => {
-    stopCardGesture(ev);
-    const input = inputBeside(ev.currentTarget);
-    if (!input) return;
-    pickersClosedByPress.delete(input);
-    const stop = openDatePickers.get(input);
-    if (!stop) return;
-    stop();
-    pickersClosedByPress.add(input);
-    input.blur();
-  };
   const openPicker = (ev: MouseEvent) => {
     ev.stopPropagation();
-    const button = ev.currentTarget as HTMLElement;
-    const input = inputBeside(button);
-    if (!input) return;
-    // Only a pointer's click: a key press arrives without a pointerdown of its own. The press
-    // that closed the picker took focus from the input, and WebKit, which does not focus a button
-    // a press lands on, left it on the card or nowhere: it goes to the button, without a ring, as
-    // a menu's does when a press closes it (menu.ts, finishClose).
-    if (pickersClosedByPress.delete(input) && ev.detail > 0) {
-      if ((button.getRootNode() as Document | ShadowRoot).activeElement !== button) {
-        button.focus({ preventScroll: true, focusVisible: false });
-      }
-      return;
-    }
-    if (nav.inert) return;
-    const returnFocus =
-      (button.getRootNode() as Document | ShadowRoot).activeElement === button ? button : null;
-    input.value = nav.pickerValue;
-    input.focus({ preventScroll: true });
-    try {
-      input.showPicker();
-      followDatePicker(input, returnFocus);
-    } catch {
-      input.click();
-    }
-  };
-  const onChange = (ev: Event) => {
-    const value = (ev.target as HTMLInputElement).value;
-    if (value) nav.onPick(value);
+    if (!nav.inert) nav.onOpenPicker(ev.currentTarget as HTMLElement, pressOf(ev));
   };
 
   return html`<div class="toolbar-month with-picker">
@@ -1770,7 +1630,8 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
         class="toolbar-month-button"
         title=${range}
         aria-describedby="toolbar-range-text"
-        @pointerdown=${pressMonth}
+        aria-haspopup="dialog"
+        @pointerdown=${stopCardGesture}
         @click=${openPicker}
       >
         <span class="toolbar-month-label"
@@ -1780,16 +1641,6 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
             <path d=${mdiMenuDown}></path></svg
         ></span>
       </button>
-      <input
-        type="date"
-        class="toolbar-date-input"
-        tabindex="-1"
-        aria-hidden="true"
-        aria-labelledby="toolbar-range-text"
-        .value=${nav.pickerValue}
-        @click=${stopCardGesture}
-        @change=${onChange}
-      />
     </span>
     ${measure}${live}
   </div>`;

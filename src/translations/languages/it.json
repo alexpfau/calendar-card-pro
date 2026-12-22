@@ -58,5 +58,12 @@
   "starterTwoDays": "Due giorni ora per ora",
   "starterEverything": "Tutto",
   "starterTodos": "Attività",
-  "starterTodosCalendars": "Attività e calendari"
+  "starterTodosCalendars": "Attività e calendari",
+  "datePickerTitle": "Scegli una data",
+  "datePickerMonth": "Mese",
+  "datePickerYear": "Anno",
+  "datePickerWeek": "Settimana",
+  "datePickerPrevious": "Precedente",
+  "datePickerNext": "Successivo",
+  "datePickerCancel": "Annulla"
 }

@@ -58,5 +58,12 @@
   "starterTwoDays": "2日間を時間ごとに",
   "starterEverything": "すべて",
   "starterTodos": "ToDo",
-  "starterTodosCalendars": "ToDoとカレンダー"
+  "starterTodosCalendars": "ToDoとカレンダー",
+  "datePickerTitle": "日付を選択",
+  "datePickerMonth": "月",
+  "datePickerYear": "年",
+  "datePickerWeek": "週",
+  "datePickerPrevious": "前へ",
+  "datePickerNext": "次へ",
+  "datePickerCancel": "キャンセル"
 }

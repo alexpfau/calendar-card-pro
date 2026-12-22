@@ -16,6 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { pickHeadingDay } from './helpers/heading-date-picker';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
@@ -1634,9 +1635,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       const card = await crammed('grid', rtl);
 
       scrollAlong(card, 700, rtl);
-      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-      input.value = '2026-07-09';
-      input.dispatchEvent(new Event('change'));
+      pickHeadingDay(card, '2026-07-09');
       await settle(card);
       expect(range(card)).toBe(`Jul 6${TO}12`);
       expect(content(card).scrollLeft).toBe(0);
@@ -1795,9 +1794,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
     await settle(card);
     await measure(card, 300);
     // Pressing the date the page already shows asks for no page at all.
-    const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-    input.value = '2026-06-24';
-    input.dispatchEvent(new Event('change'));
+    pickHeadingDay(card, '2026-06-24');
     await settle(card);
 
     expect(range(card)).toBe(NEXT);
@@ -1846,9 +1843,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
         const card = await laned(rtl);
 
         scrollAlong(card, 100, rtl);
-        const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-        input.value = '2026-07-09';
-        input.dispatchEvent(new Event('change'));
+        pickHeadingDay(card, '2026-07-09');
         await settle(card);
         expect(range(card)).toBe(`Jul 6${TO}12`);
         expect(content(card).scrollLeft).toBe(0);
@@ -1897,9 +1892,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
       expect(content(card).scrollLeft).toBe(70);
       // Pressing the date the page already shows asks for no page at all.
-      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
-      input.value = '2026-06-24';
-      input.dispatchEvent(new Event('change'));
+      pickHeadingDay(card, '2026-06-24');
       await settle(card);
 
       expect(range(card)).toBe(NEXT);
