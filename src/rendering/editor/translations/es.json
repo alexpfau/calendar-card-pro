@@ -1604,8 +1604,6 @@
   "rules.words_hint": "Palabras en el título del evento, sin distinguir mayúsculas. Separa las alternativas con |, como en basura|reciclaje.",
   "rules.field.match": "Coincidir palabras",
   "rules.field.label_mode": "Tipo de etiqueta",
-  "rules.label_mode.icon": "Icono",
-  "rules.label_mode.text": "Texto o emoji",
   "rules.field.label": "Etiqueta",
   "rules.label_hint": "Se muestra en lugar de la etiqueta del calendario. Vacía conserva la del calendario.",
   "rules.field.color": "Color",

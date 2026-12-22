@@ -7,6 +7,7 @@
  * DOM-free, so the tests and the element read the same answers.
  */
 
+import { type LabelMode, labelModeOf } from './label-choices';
 import * as EditorProfiles from './profiles';
 import { deepEqual } from './value';
 import { compiles, fromPattern } from './word-lists';
@@ -22,9 +23,6 @@ type Block = Record<string, unknown>;
 const isBlock = (value: unknown): value is Block =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** How a rule's label is edited: an icon picker, or text such as an emoji. */
-export type LabelMode = 'icon' | 'text';
-
 /**
  * An entry's rules as written, each kept as it stands, a malformed one included, so the editor
  * never drops what it cannot draw.
@@ -37,18 +35,14 @@ export function rulesOf(entry: unknown): ReadonlyArray<unknown> {
 }
 
 /**
- * Whether a rule's label is one the row edits: a single value that is an icon or text. A picture,
- * a person, a list of parts or the `home-assistant` icon stays as written in YAML.
+ * The control for a rule's scalar label. Lists and unfamiliar values stay as written in YAML.
  *
  * @param label - The rule's label
  * @returns The mode that edits it, or undefined where the row only shows it
  */
 export function editableLabelMode(label: unknown): LabelMode | undefined {
   if (label === undefined || label === '') return 'icon';
-  if (typeof label !== 'string') return undefined;
-  const type = getLabelType(label);
-  if (type === 'icon') return label.startsWith('mdi:') ? 'icon' : undefined;
-  return type === 'text' ? 'text' : undefined;
+  return labelModeOf(label);
 }
 
 /**
@@ -86,7 +80,7 @@ export function withChanges(rule: unknown, changed: Readonly<Record<string, unkn
     if (none) delete out[key];
     else out[key] = key === 'color' && typeof value === 'string' ? value.trim() : value;
   }
-  if (out.words === undefined) out.words = '';
+  if (!isBlock(rule) && out.words === undefined) out.words = '';
   return out;
 }
 

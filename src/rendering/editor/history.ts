@@ -7,8 +7,8 @@
  * migration byte for byte. Free of Lit and of the DOM, like every module beside the schemas.
  */
 
+import type { LabelMode } from './label-choices';
 import type { Route } from './navigation';
-import type { LabelMode } from './rules';
 import { equalConfigs } from './value';
 
 /** Whether and how the editor may write a card authored in an earlier format. */

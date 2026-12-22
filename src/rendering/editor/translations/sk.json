@@ -1620,8 +1620,6 @@
   "rules.words_hint": "Slová v názve udalosti bez ohľadu na veľkosť písmen. Alternatívy oddeľte znakom |, napríklad odpad|papier.",
   "rules.field.match": "Zhoda slov",
   "rules.field.label_mode": "Typ štítka",
-  "rules.label_mode.icon": "Ikona",
-  "rules.label_mode.text": "Text alebo emoji",
   "rules.field.label": "Štítok",
   "rules.label_hint": "Zobrazí sa namiesto štítka kalendára. Prázdne ponechá štítok kalendára.",
   "rules.field.color": "Farba",

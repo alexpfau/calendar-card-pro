@@ -160,14 +160,12 @@ export function splitEntry(
   }
   const finish = (part: Types.EntityConfig, given: SplitPart): Types.EntityConfig => {
     const result = { ...part };
-    if (given.label === undefined) {
-      // Kept as the entry has it.
-    } else if (labelParts(given.label).length === 0) delete result.label;
-    else {
-      result.label = given.label;
+    if (given.label !== undefined && !deepEqual(given.label, base.label)) {
+      if (labelParts(given.label).length === 0) delete result.label;
+      else result.label = given.label;
       // A label typed here is read as written: the entry's type was for its own label, and
       // `none` or `image` would draw a typed word as nothing or as a broken picture.
-      if (!deepEqual(given.label, base.label)) delete result.label_type;
+      delete result.label_type;
     }
     if (given.color === undefined || given.color === '') delete result.accent_color;
     else result.accent_color = given.color;

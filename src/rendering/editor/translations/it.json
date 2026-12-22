@@ -1617,8 +1617,6 @@
   "rules.words_hint": "Parole nel titolo dell'evento, maiuscole o minuscole. Separa le alternative con |, come in rifiuti|riciclo.",
   "rules.field.match": "Confronta parole",
   "rules.field.label_mode": "Tipo di etichetta",
-  "rules.label_mode.icon": "Icona",
-  "rules.label_mode.text": "Testo o emoji",
   "rules.field.label": "Etichetta",
   "rules.label_hint": "Mostrata al posto dell'etichetta del calendario. Vuota mantiene quella del calendario.",
   "rules.field.color": "Colore",

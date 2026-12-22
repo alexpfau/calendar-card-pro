@@ -73,6 +73,7 @@ import * as HassKey from './hass-key';
 import { HA_ACTION_LABEL_PREFIX, withCardActionLabels } from './hass-localize';
 import * as HiddenDetails from './hidden-details';
 import { History, type MigrationState, type Snapshot } from './history';
+import * as LabelChoices from './label-choices';
 import * as EditorLocalize from './localize';
 import * as Misplaced from './misplaced';
 import * as MoveCopy from './move-copy';
@@ -444,6 +445,7 @@ interface SplitSession extends Preview.PreviewSession {
   /** The Word fields, as typed. */
   readonly terms: ReadonlyArray<string>;
   readonly parts: readonly [Split.SplitPart, Split.SplitPart];
+  readonly labelModes: readonly [LabelChoices.SplitLabelMode, LabelChoices.SplitLabelMode];
   /** The entry as it was opened on. */
   readonly original: string | Types.EntityConfig;
   /** Part 2's first color, the swatch no calendar uses. */
@@ -1451,7 +1453,7 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _openRules = new Set<string>();
 
   /** How a rule row edits its label, where it was switched, by `<entry key>:<rule key>`. */
-  @state() private _ruleLabelModes = new Map<string, Rules.LabelMode>();
+  @state() private _ruleLabelModes = new Map<string, LabelChoices.LabelMode>();
 
   /**
    * How many times each rule row was removed, by `<entry key>:<rule key>`: a form drawn before a
@@ -14957,6 +14959,10 @@ export class CalendarCardProEditor extends LitElement {
           { label: own.label, color: own.accent_color },
           { label: own.label, color: free },
         ],
+        labelModes: [
+          LabelChoices.splitLabelMode(own.label),
+          LabelChoices.splitLabelMode(own.label),
+        ],
         original: structuredClone(entry),
         free,
       };
@@ -15251,38 +15257,56 @@ export class CalendarCardProEditor extends LitElement {
    * @param ctx - Schema context
    * @returns The field
    */
-  private _renderSplitLabel(session: SplitSession, part: number, ctx: SchemaCtx): TemplateResult {
-    // A label of several parts keeps a line for each, as its page does.
-    const parts = Array.isArray(session.parts[part].label);
-    const schema = this._intern(`split.label.schema.${parts ? 'parts' : 'one'}`, [
-      { name: 'label', selector: { text: parts ? { multiple: true } : {} } },
-    ] as unknown as HaFormSchema[]);
-    const label = this._string(ctx, 'entity.label');
-    return html`<ha-form
-      class="split-form"
-      data-split-label=${part}
-      .hass=${this.hass}
-      .data=${this._intern(`split.label.${part}`, { label: session.parts[part].label ?? '' })}
-      .schema=${schema}
-      .computeLabel=${this._keep('split.label.label', label, () => () => label)}
-      @value-changed=${(event: CustomEvent) => {
-        event.stopPropagation();
-        const value = (event.detail?.value as { label?: unknown } | undefined)?.label;
-        // A form a canceled run left behind may still send a change; it is not this run's.
-        const current = this._split;
-        if (current?.newKey !== session.newKey) return;
-        const given = [...current.parts] as [Split.SplitPart, Split.SplitPart];
-        given[part] = {
-          ...given[part],
-          label: Array.isArray(value)
-            ? value.filter((entry): entry is string => typeof entry === 'string')
-            : typeof value === 'string'
-              ? value
-              : '',
-        };
-        this._splitChange({ parts: given });
-      }}
-    ></ha-form>`;
+  private _renderSplitLabel(session: SplitSession, part: 0 | 1, ctx: SchemaCtx): TemplateResult {
+    const mode = session.labelModes[part];
+    const schema = this._intern(
+      `split.label.schema.${ctx.language}.${mode}`,
+      LabelChoices.labelChoiceFields(ctx.language, mode, true),
+    );
+    const data = this._intern(
+      `split.label.${part}`,
+      LabelChoices.labelChoiceData(mode, session.parts[part].label),
+    );
+    return html`${keyed(
+      `${session.newKey}:${mode}`,
+      html`<ha-form
+        class="split-form"
+        data-split-label=${part}
+        .hass=${this.hass}
+        .data=${data}
+        .schema=${schema}
+        .computeLabel=${(field: { name: string }) =>
+          this._string(
+            ctx,
+            field.name === 'label_mode' ? 'entity.label_type' : `entity.${field.name}`,
+          )}
+        @value-changed=${(event: CustomEvent) => {
+          event.stopPropagation();
+          const current = this._split;
+          if (
+            current?.newKey !== session.newKey ||
+            current.step !== 1 ||
+            current.labelModes[part] !== mode
+          ) {
+            return;
+          }
+          const incoming = event.detail?.value as Record<string, unknown> | undefined;
+          if (incoming === undefined) return;
+          const choice = LabelChoices.labelChoiceChange(data, incoming, true);
+          const labelModes: [LabelChoices.SplitLabelMode, LabelChoices.SplitLabelMode] = [
+            ...current.labelModes,
+          ];
+          labelModes[part] = choice.mode ?? mode;
+          if (choice.write !== undefined) {
+            const parts: [Split.SplitPart, Split.SplitPart] = [...current.parts];
+            parts[part] = { ...parts[part], label: choice.write.label };
+            this._splitChange({ parts, labelModes });
+          } else if (choice.mode !== undefined) {
+            this._split = { ...current, labelModes };
+          }
+        }}
+      ></ha-form>`,
+    )}`;
   }
 
   /**
@@ -15447,7 +15471,7 @@ export class CalendarCardProEditor extends LitElement {
       };
       if (session.step === 1) {
         intro = t('split.colors.intro', { name });
-        body = [0, 1].map((part) =>
+        body = ([0, 1] as const).map((part) =>
           SplitView.partCard(
             head(part, t('split.part_of', { part: part + 1, total: '2' })),
             html`${this._renderSplitColor(session, part, ctx)}
@@ -16717,6 +16741,8 @@ export class CalendarCardProEditor extends LitElement {
       match: this._string(ctx, 'rules.field.match'),
       label_mode: this._string(ctx, 'rules.field.label_mode'),
       label: this._string(ctx, 'rules.field.label'),
+      label_icon_source: this._string(ctx, 'entity.label_icon_source'),
+      label_image_source: this._string(ctx, 'entity.label_image_source'),
     };
     const helpers: Readonly<Record<string, string>> = {
       words: this._string(ctx, 'rules.words_hint'),
@@ -16737,32 +16763,17 @@ export class CalendarCardProEditor extends LitElement {
           },
         },
       },
-      ...(mode === undefined
-        ? []
-        : [
-            {
-              name: 'label_mode',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: [
-                    { value: 'icon', label: this._string(ctx, 'rules.label_mode.icon') },
-                    { value: 'text', label: this._string(ctx, 'rules.label_mode.text') },
-                  ],
-                },
-              },
-            },
-            { name: 'label', selector: mode === 'icon' ? { icon: {} } : { text: {} } },
-          ]),
+      ...(mode === undefined ? [] : LabelChoices.labelChoiceFields(ctx.language, mode, false)),
     ] as unknown as ReadonlyArray<HaFormSchema>);
     const data = this._intern(`rule.data.${id}`, {
       words: stored.words,
       match: stored.match,
-      ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
+      ...(mode === undefined ? {} : LabelChoices.labelChoiceData(mode, label)),
     });
     const frame = {
       data: data as Record<string, unknown>,
       removals: this._ruleRemovals.get(id) ?? 0,
+      mode,
     };
     return html`<div class="field rule-fields" data-rule-fields=${id} tabindex="-1" role="group">
       <ha-form
@@ -16850,8 +16861,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * A change from a rule's form: the fields that moved against what the form last showed, laid
    * over the rule its keys name as it stands now, as one undo step that typing in one field joins.
-   * A form whose rule or entry has left writes nothing. Changing how the label is edited writes
-   * nothing either; it only changes the control.
+   * A form whose rule or entry has left writes nothing. Changing how the label is edited only
+   * changes the control, except when explicitly choosing Home Assistant supplies the label.
    *
    * @param entryKey - The entry's key
    * @param ruleKey - The rule's key
@@ -16861,30 +16872,43 @@ export class CalendarCardProEditor extends LitElement {
   private _ruleChanged(
     entryKey: number,
     ruleKey: number,
-    frame: { data: Record<string, unknown>; readonly removals: number },
+    frame: {
+      data: Record<string, unknown>;
+      readonly removals: number;
+      readonly mode?: LabelChoices.LabelMode;
+    },
     incoming: Record<string, unknown>,
   ): void {
     const id = `${entryKey}:${ruleKey}`;
     // Drawn for a rule since removed: its rule may be back under Undo, but not this form.
     if (frame.removals !== (this._ruleRemovals.get(id) ?? 0)) return;
-    const picked = incoming.label_mode !== frame.data.label_mode;
     const changed: Record<string, unknown> = {};
-    for (const name of ['words', 'match', 'label']) {
-      if (!(name in frame.data)) continue;
+    for (const name of ['words', 'match']) {
       if (!Value.deepEqual(frame.data[name], incoming[name])) changed[name] = incoming[name];
     }
+    const held = this._ruleLabelModes.get(id);
+    const choice =
+      frame.mode !== undefined && (held === undefined || held === frame.mode)
+        ? LabelChoices.labelChoiceChange(frame.data, incoming, false)
+        : {};
+    if (choice.write !== undefined) changed.label = choice.write.label;
     frame.data = incoming;
-    // Held from the first label edit on, so typing or clearing it cannot switch its control; after
-    // that only a pick moves it, so a closed form's late change cannot bring an old one back.
+    const mode =
+      choice.mode ?? (choice.write !== undefined && held === undefined ? frame.mode : undefined);
     const hold = () => {
-      const mode = incoming.label_mode as Rules.LabelMode | undefined;
-      if (mode === undefined || !(picked || ('label' in changed && !this._ruleLabelModes.has(id))))
-        return;
-      this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, mode);
+      if (mode !== undefined && mode !== 'parts') {
+        this._ruleLabelModes = new Map(this._ruleLabelModes).set(id, mode);
+      }
     };
     const field = Object.keys(changed)[0];
-    if (field === undefined) return hold();
-    this._writeRuleFields(entryKey, ruleKey, frame.removals, changed, `rule:${id}:${field}`, hold);
+    this._writeRuleFields(
+      entryKey,
+      ruleKey,
+      frame.removals,
+      changed,
+      field === undefined || choice.mode !== undefined ? undefined : `rule:${id}:${field}`,
+      hold,
+    );
   }
 
   /** Writes only the edited keys on the rule still owned by this editor frame. */
@@ -16899,13 +16923,13 @@ export class CalendarCardProEditor extends LitElement {
     const id = `${entryKey}:${ruleKey}`;
     if (removals !== (this._ruleRemovals.get(id) ?? 0)) return;
     const fields = Object.keys(changed);
-    if (fields.length === 0) return;
     const entry = this._entryOf(entryKey);
     if (entry === undefined) return;
     const rules = Rules.rulesOf(entry);
     const keys = this._ruleKeysFor(entryKey, rules.length);
     const index = keys.indexOf(ruleKey);
     if (index < 0) return;
+    if (fields.length === 0) return inStep?.();
     const next = [...rules];
     next[index] = Rules.withChanges(rules[index], changed);
     const ctx = this._ctx;

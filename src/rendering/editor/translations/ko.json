@@ -1619,8 +1619,6 @@
   "rules.words_hint": "이벤트 제목의 단어이며 대소문자를 구분하지 않습니다. 대안은 |로 구분합니다(예: 쓰레기|재활용).",
   "rules.field.match": "단어 일치",
   "rules.field.label_mode": "레이블 유형",
-  "rules.label_mode.icon": "아이콘",
-  "rules.label_mode.text": "텍스트 또는 이모지",
   "rules.field.label": "레이블",
   "rules.label_hint": "캘린더 레이블 대신 표시됩니다. 비워 두면 캘린더 레이블이 유지됩니다.",
   "rules.field.color": "색상",

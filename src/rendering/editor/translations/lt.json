@@ -1620,8 +1620,6 @@
   "rules.words_hint": "Žodžiai įvykio pavadinime, neatsižvelgiant į raidžių dydį. Alternatyvas atskirkite ženklu |, pvz., šiukšlės|perdirbimas.",
   "rules.field.match": "Žodžių atitikimas",
   "rules.field.label_mode": "Etiketės tipas",
-  "rules.label_mode.icon": "Piktograma",
-  "rules.label_mode.text": "Tekstas arba jaustukas",
   "rules.field.label": "Etiketė",
   "rules.label_hint": "Rodoma vietoj kalendoriaus etiketės. Tuščia palieka kalendoriaus etiketę.",
   "rules.field.color": "Spalva",

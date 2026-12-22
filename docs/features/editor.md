@@ -922,9 +922,12 @@ one, open and ready for its words. The first rule whose words an event's title h
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-**Words** are matched in the title in any capitalization, with `|` between alternatives. **Label
-Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
-kept as written in YAML. Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
+**Words** are matched in the title in any capitalization, with `|` between alternatives. For the
+label, type text or an emoji, pick an icon or have it follow Home Assistant, or choose an image by
+entering a picture path or picking a person. A label with several parts stays as written in YAML.
+Changing the label type or source keeps the current label until you enter or pick another one,
+except **Follow Home Assistant**, which sets it immediately. Open **Color** to choose a swatch,
+follow **Home Assistant**, or enter a
 CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
 its rules do nothing, since a private event keeps the calendar's look.
@@ -1001,6 +1004,11 @@ Splitting all-day from timed events writes `event_type` on each part. Splitting 
 the words as `allowlist` on the first part and adds them to the second part's `blocklist`, with
 `filter_match` on both where they match as whole words. Both
 parts keep every other setting the entry had.
+
+For each part, **Label Type** lets you type text or emoji, pick an icon or follow Home Assistant,
+enter a picture path or pick a person, or enter **Several Parts** in order. Changing the type
+doesn't replace that part's label until you choose or enter a new one. To remove the label,
+clear **Label** under **Text or Emoji**, or remove all lines under **Several Parts**.
 
 Every event the entry shows lands in exactly one part, so nothing shows twice and nothing goes
 missing. Where two entries could not promise that, Split refuses and says why, with a way

@@ -340,16 +340,20 @@ describe('rule rows', () => {
       ),
     ).toEqual({ words: 'swim', extra: 1, color: 'teal' });
     expect(Rules.withChanges(undefined, { match: 'start' })).toEqual({ words: '', match: 'start' });
+    expect(Rules.withChanges({ label: 'mdi:swim' }, { label: 'person.anna' })).toEqual({
+      label: 'person.anna',
+    });
   });
 
-  it('edit an icon or text, and keep any other label as written', () => {
+  it('edit supported single labels and keep mixed or unfamiliar ones in YAML', () => {
     expect(Rules.editableLabelMode(undefined)).toBe('icon');
     expect(Rules.editableLabelMode('mdi:swim')).toBe('icon');
     expect(Rules.editableLabelMode('🏊')).toBe('text');
-    expect(Rules.editableLabelMode('/local/swim.png')).toBeUndefined();
-    expect(Rules.editableLabelMode('person.anna')).toBeUndefined();
-    expect(Rules.editableLabelMode('home-assistant')).toBeUndefined();
+    expect(Rules.editableLabelMode('/local/swim.png')).toBe('image');
+    expect(Rules.editableLabelMode('person.anna')).toBe('person');
+    expect(Rules.editableLabelMode('home-assistant')).toBe('home_assistant');
     expect(Rules.editableLabelMode(['person.anna', 'mdi:run'])).toBeUndefined();
+    expect(Rules.editableLabelMode('other:run')).toBeUndefined();
   });
 
   it('know which rules the card skips', () => {

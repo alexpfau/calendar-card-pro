@@ -1619,8 +1619,6 @@
   "rules.words_hint": "Ord i händelsens titel, oavsett versaler. Skilj alternativ åt med |, som i sopor|återvinning.",
   "rules.field.match": "Matcha ord",
   "rules.field.label_mode": "Etikettyp",
-  "rules.label_mode.icon": "Ikon",
-  "rules.label_mode.text": "Text eller emoji",
   "rules.field.label": "Etikett",
   "rules.label_hint": "Visas i stället för kalenderns etikett. Tom behåller kalenderns.",
   "rules.field.color": "Färg",

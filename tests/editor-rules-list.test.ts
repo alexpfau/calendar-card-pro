@@ -97,6 +97,92 @@ const action = (editor: Editor, at: number, move: 'up' | 'down' | 'remove') =>
     ? rows(editor)[at].querySelector<HTMLElement>('.button-actions .destructive')
     : rows(editor)[at].querySelector<HTMLElement>(`[data-move="${move}"]`);
 
+async function ruleLabelForm(editor: Editor, at: number) {
+  await openRow(editor, at);
+  type Form = HTMLElement & {
+    data: Record<string, unknown>;
+    schema: Array<{ name: string; selector: unknown }>;
+  };
+  return [...rows(editor)[at].querySelectorAll<Form>('[data-rule-fields] ha-form')].find((form) =>
+    form.schema.some((node) => node.name === 'label_mode'),
+  );
+}
+
+describe('advanced rule labels', () => {
+  it('picks a person and types a picture path without rewriting an unrelated key', async () => {
+    const original = {
+      words: 'gym',
+      label: '🏊',
+      style_note: ['keep'],
+      color: 'var(--cyan-color)',
+    };
+    const editor = await opened(card([original]));
+    const form = async () => (await ruleLabelForm(editor, 0))!;
+    await send(editor, await form(), { label_mode: 'image', label: '' });
+    await send(editor, await form(), { label_image_source: 'person', label: '' });
+    expect(reportsOf(editor)).toHaveLength(0);
+    expect((await form()).schema.find((node) => node.name === 'label')?.selector).toEqual({
+      entity: { filter: { domain: 'person' } },
+    });
+    await send(editor, await form(), { label: 'person.anna' });
+    expect(storedRules(editor)).toEqual([{ ...original, label: 'person.anna' }]);
+
+    const count = reportsOf(editor).length;
+    await send(editor, await form(), { label_image_source: 'custom', label: '' });
+    expect(reportsOf(editor)).toHaveLength(count);
+    await send(editor, await form(), { label: '/local/portrait.svg' });
+    expect(storedRules(editor)).toEqual([{ ...original, label: '/local/portrait.svg' }]);
+    expect((storedEntries(lastConfig(editor))[0] as { label: string }).label).toBe('👪');
+  });
+
+  it('writes Follow Home Assistant onto the moved rule and restores its held source on Undo', async () => {
+    const editor = await opened(card([SWIM, MEETING]));
+    const form = (await ruleLabelForm(editor, 1))!;
+    await press(editor, action(editor, 1, 'up'));
+    await send(editor, form, { label_icon_source: 'home_assistant' });
+    expect(storedRules(editor)).toEqual([{ ...MEETING, label: 'home-assistant' }, SWIM]);
+    expect((await ruleLabelForm(editor, 0))!.schema.some((node) => node.name === 'label')).toBe(
+      false,
+    );
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([MEETING, SWIM]);
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:briefcase',
+    });
+
+    const stale = (await ruleLabelForm(editor, 0))!;
+    await press(editor, action(editor, 0, 'remove'));
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    const count = reportsOf(editor).length;
+    await send(editor, stale, { label_icon_source: 'home_assistant' });
+    expect(reportsOf(editor)).toHaveLength(count);
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:briefcase',
+    });
+  });
+
+  it.each([[['mdi:run', '  ⚽  ']], [{ unknown: 'label' }], ['other:run']])(
+    'does not rewrite a YAML-kept label (%j) through Match Words',
+    async (label) => {
+      const original = { words: 'gym', label };
+      const editor = await opened(card([original]));
+      expect(await ruleLabelForm(editor, 0)).toBeUndefined();
+      expect(reportsOf(editor)).toHaveLength(0);
+      const form = [...rows(editor)[0].querySelectorAll('ha-form')].find((node) =>
+        (node as HTMLElement & { schema: Array<{ name: string }> }).schema.some(
+          (field) => field.name === 'match',
+        ),
+      ) as HTMLElement & { data: object };
+      await send(editor, form, { match: 'start' });
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+    },
+  );
+});
+
 describe('the rules list', () => {
   it('draws a row per rule under Name & Look, with Add Rule after them', async () => {
     const editor = await opened();
