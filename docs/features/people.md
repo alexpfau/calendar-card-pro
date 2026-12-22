@@ -131,7 +131,8 @@ profiles:
   and every list's dot under it that sets no color of its own. A
   [template](/features/title-templates#dynamic-calendar-colors) works as on a calendar.
   `home-assistant` gives each calendar under it its own color in Home Assistant, and the chip its
-  first calendar's or list's.
+  first calendar's or list's. In the visual editor, choose **Custom…** under the swatches to
+  type a CSS color, a theme variable such as `var(--primary-color)`, a template, or `home-assistant`.
 - **Every profile has a color.** One that writes none draws an Automatic one: its first
   calendar's own color, or its first list's where it holds no calendar; else, for the first such
   profile holding a calendar, the card's `accent_color`, Home Assistant's primary blue unless you

@@ -149,6 +149,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_nextProfileKey',
     // Each Create request's number, so a late answer finds the dialog that asked for it.
     '_createRequests',
+    // Each Add or Move & Copy palette has its own draft key, never reused by Undo.
+    '_profilePaletteRun',
   ],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
@@ -229,6 +231,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
+    '_escapeDialogColor',
     '_shareUpgraded',
     '_closeMoveCopy',
     '_itemWords',

@@ -346,6 +346,7 @@ export interface Swatch {
  * @param swatches - Each color
  * @param custom - The swatch of a color of the user's own
  * @param onPick - A choice was made: its value, empty for Automatic
+ * @param customColor - The shared Custom row and its open editor
  * @returns The group
  */
 export function swatchChoice(
@@ -355,6 +356,7 @@ export function swatchChoice(
   swatches: ReadonlyArray<Swatch>,
   custom: CustomSwatch,
   onPick: (value: string) => void,
+  customColor: TemplateResult,
 ): TemplateResult {
   return html`<fieldset class="color-panel people-color" data-focus=${name} tabindex="-1">
     <legend class="label">${legend}</legend>
@@ -402,5 +404,6 @@ export function swatchChoice(
       )}
       ${customSwatch(custom, `${name}:custom`)}
     </div>
+    ${customColor}
   </fieldset>`;
 }

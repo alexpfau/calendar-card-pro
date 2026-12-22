@@ -223,7 +223,7 @@
   "color.invalid": "See pole värv, mida kaart oskab joonistada",
   "value.size_held": "See pole suurus, mida kaart kasutada oskab, seega jääb alles {value}.",
   "value.size_held_unset": "See pole suurus, mida kaart kasutada oskab, seega midagi ei salvestata.",
-  "color.kept": "Kasutatakse viimast kehtivat värvi, kuni ülalolev tekst on taas kehtiv värv",
+  "color.kept": "Praegune värv jääb alles, kuni sisestad kehtiva värvi.",
   "color.yaml_none": "YAML-is puudub",
   "color.not_set": "Pole määratud",
   "color.remove": "Eemalda kalendri {name} „{setting}“",
@@ -1625,7 +1625,6 @@
   "rules.field.label": "Silt",
   "rules.label_hint": "Näidatakse kalendri sildi asemel. Tühi jätab kalendri sildi.",
   "rules.field.color": "Värv",
-  "rules.color_hint": "Mis tahes CSS-värv, näiteks #e91e63 või teal. Tühi jätab kalendri värvi.",
   "rules.fold.offer": "Need kirjed ({count}) annavad kalendri {name} sündmustele sõnade järgi sildi või värvi. Koonda reegliteks teeb neist ühe kirje, igaühe jaoks üks reegel: kõik sündmused näevad välja nagu praegu ning kalendri {name} pealkiri ja filtri täpp näitavad seejärel kalendri enda välimust.",
   "rules.fold.button": "Koonda reegliteks",
   "rules.fold.done": "{name} koondatud reegliteks"

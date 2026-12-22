@@ -223,7 +223,7 @@
   "color.invalid": "Nie je to farba, ktorú karta vie vykresliť",
   "value.size_held": "Nie je to veľkosť, ktorú karta vie použiť, preto zostáva {value}.",
   "value.size_held_unset": "Nie je to veľkosť, ktorú karta vie použiť, preto sa nič neuloží.",
-  "color.kept": "Ponechaná, kým text vyššie nie je farba",
+  "color.kept": "Aktuálna farba zostane, kým nezadáte platnú farbu.",
   "color.yaml_none": "Nie je v YAML",
   "color.not_set": "Nie je nastavené",
   "color.remove": "Odstrániť „{setting}“ kalendára {name}",
@@ -1625,7 +1625,6 @@
   "rules.field.label": "Štítok",
   "rules.label_hint": "Zobrazí sa namiesto štítka kalendára. Prázdne ponechá štítok kalendára.",
   "rules.field.color": "Farba",
-  "rules.color_hint": "Ľubovoľná farba CSS, napríklad #e91e63 alebo teal. Prázdne ponechá farbu kalendára.",
   "rules.fold.offer": "Tieto položky ({count}) dávajú udalostiam kalendára {name} štítok alebo farbu podľa ich slov. Zlúčiť do pravidiel z nich urobí jednu položku s pravidlom pre každú: všetky udalosti sa zobrazia ako teraz a nadpis a bodka filtra kalendára {name} potom ukážu jeho vlastný vzhľad.",
   "rules.fold.button": "Zlúčiť do pravidiel",
   "rules.fold.done": "{name} zlúčený do pravidiel"

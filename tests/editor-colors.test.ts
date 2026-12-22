@@ -524,12 +524,14 @@ describe('a draft, not a write', () => {
     at = control(editor, 'card:title_color');
     expect(reports()).toBeUndefined();
     expect(internals(editor)._history.peekUndo()).toBeUndefined();
-    expect(at.querySelector('.color-invalid')?.textContent).toBe('Not a color the card can draw');
+    expect(at.querySelector('.color-invalid > :first-child')?.textContent).toBe(
+      'Not a color the card can draw',
+    );
     expect(at.querySelector('.color-yaml code')?.textContent).toBe(
       'title_color: var(--pink-color)',
     );
     expect(at.querySelector('.color-kept')?.textContent).toBe(
-      'Kept until the text above is a color',
+      'The current color stays until you enter a valid color.',
     );
     expect(textField(at)!.data.title_color).toBe('hot pink');
     // Closing the control and leaving the page keeps it.
@@ -601,7 +603,9 @@ describe('a draft, not a write', () => {
       control(editor, 'card:title_color').querySelector('.color-toggle .color-dot.crossed'),
     ).not.toBeNull();
     const at = await openColor(editor, 'card:title_color');
-    expect(at.querySelector('.color-invalid')?.textContent).toBe('Not a color the card can draw');
+    expect(at.querySelector('.color-invalid > :first-child')?.textContent).toBe(
+      'Not a color the card can draw',
+    );
     expect(at.querySelector('.color-kept')).toBeNull();
 
     await changeField(editor, 'card:title', 'Family');
