@@ -928,8 +928,13 @@ pattern can be represented as literal words. Paste one alternative per line into
 pattern to join them with `|`. A pattern already stored with line breaks opens as written, and an
 invalid pattern is flagged at **Words** without being removed.
 
-**Label Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
-kept as written in YAML. Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
+For the label, type text or an emoji, pick an icon or have it follow Home Assistant, or choose an
+image by entering a picture path or picking a person. A label with several parts stays as written
+in YAML. Choosing a label type or source saves the value the new control starts with. If it
+starts empty, the rule uses the calendar's label until you enter a value or pick a person.
+**Undo** restores both the previous label and its control.
+
+Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
 CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
 its rules do nothing, since a private event keeps the calendar's look.
@@ -1006,6 +1011,10 @@ Splitting all-day from timed events writes `event_type` on each part. Splitting 
 the words as `allowlist` on the first part and adds them to the second part's `blocklist`, with
 `filter_match` on both where they match as whole words. Both
 parts keep every other setting the entry had.
+
+Each part uses the [same label choices as its calendar](#per-calendar-labels): **Text or Emoji**,
+**A Tag**, **An Icon**, **An Image**, or **Several Parts** in order. For example, enter `[Home]`
+on its own line under **Several Parts** to add a tag. Choose **None** to remove a part's label.
 
 Every event the entry shows lands in exactly one part, so nothing shows twice and nothing goes
 missing. Where two entries could not promise that, Split refuses and says why, with a way

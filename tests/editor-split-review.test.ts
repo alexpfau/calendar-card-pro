@@ -89,7 +89,7 @@ describe("Split's review puts each shown event in the first part that keeps it",
   it('lists all-day events under the first part and timed ones under the second', () => {
     const config = buildConfig({ entities: ['calendar.ben'], days_to_show: 7 });
     const original = config.entities[0];
-    const pair = splitEntry(original, { kind: 'type' }, [{}, {}]);
+    const pair = splitEntry(original, { kind: 'type' });
     const window = reviewWindow(config, 'list', hass, reviewNow());
 
     const [allDay, timed] = reviewParts(
@@ -135,10 +135,7 @@ describe("Split's review puts each shown event in the first part that keeps it",
   it('splits by words into the worded part and every other event', () => {
     const config = buildConfig({ entities: ['calendar.ben'], days_to_show: 7 });
     const original = config.entities[0];
-    const pair = splitEntry(original, { kind: 'words', terms: ['training'], field: 'title' }, [
-      {},
-      {},
-    ]);
+    const pair = splitEntry(original, { kind: 'words', terms: ['training'], field: 'title' });
     const window = reviewWindow(config, 'list', hass, reviewNow());
 
     const [worded, other] = reviewParts(reviewEvents(), original, pair, window, 'list', hass, 'en');
@@ -155,7 +152,7 @@ describe("Split's review puts each shown event in the first part that keeps it",
       reviewParts(
         reviewEvents(),
         original,
-        splitEntry(original, { kind: 'words', terms: ['train'], field: 'title', match }, [{}, {}]),
+        splitEntry(original, { kind: 'words', terms: ['train'], field: 'title', match }),
         window,
         'list',
         hass,

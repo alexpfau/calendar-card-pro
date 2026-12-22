@@ -20,6 +20,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { type RowLabel, rowLabel } from './calendars';
 import type { StripAction } from './chips';
 import { icon } from './icon';
+import type { holdPicture } from '../../picture';
 
 /** One rule, as its row draws it. */
 export interface RuleRowModel {
@@ -54,9 +55,10 @@ export interface RulesModel {
  * The rules section: its title and what rules do, the rows, and Add Rule.
  *
  * @param model - What to draw
+ * @param hold - The card's picture holder when the editor has one
  * @returns The section
  */
-export function rulesSection(model: RulesModel): TemplateResult {
+export function rulesSection(model: RulesModel, hold?: typeof holdPicture): TemplateResult {
   const strip = (action: StripAction, destructive = false) =>
     html`<button
       type="button"
@@ -96,7 +98,7 @@ export function rulesSection(model: RulesModel): TemplateResult {
                       aria-expanded=${row.open ? 'true' : 'false'}
                       @click=${row.onToggle}
                     >
-                      ${rowLabel(row.label, slot)}
+                      ${rowLabel(row.label, slot, hold)}
                       <span class="cal-text">
                         <span class="cal-title">${row.title}</span>
                         ${

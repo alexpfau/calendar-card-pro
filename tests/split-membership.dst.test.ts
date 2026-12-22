@@ -157,7 +157,10 @@ function beforeAndAfter(
   view: Types.EffectiveView,
 ): { before: Rows; after: Rows } {
   const original = buildConfig({ ...card, entities: [entry] });
-  const pair = splitEntry(original.entities[0], how, [{ color: 'var(--blue-color)' }, {}]);
+  const pair = splitEntry(entry, how, [
+    { ...entry, accent_color: 'var(--blue-color)' },
+    { ...entry, accent_color: undefined },
+  ]);
   const split = buildConfig({ ...card, entities: [...pair] });
   return { before: draw(original, view), after: draw(split, view) };
 }
@@ -279,7 +282,7 @@ describe('Split This Calendar keeps every row the entry draws, in exactly one pa
         filter_match: match,
       };
 
-      const parts = splitEntry(entry, words(['T'], 'title', match), [{}, {}]);
+      const parts = splitEntry(entry, words(['T'], 'title', match));
 
       expect(shown([entry])).toEqual(['Lunch', 'T Review']);
       expect(shown(parts)).toEqual(['Lunch', 'T Review']);
@@ -378,7 +381,7 @@ describe('Split This Calendar keeps every row the entry draws, in exactly one pa
         );
       };
       const entry: Types.EntityConfig = { entity: CALENDAR };
-      const parts = [...splitEntry(entry, words(['school']), [{}, {}])];
+      const parts = [...splitEntry(entry, words(['school']))];
 
       // The event without the word arrives first, once before the worded one alphabetically and
       // once after it, so neither the parts' order nor the titles' can stand in for arrival.
@@ -421,7 +424,7 @@ describe('Split This Calendar keeps every row the entry draws, in exactly one pa
         _entityId: CALENDAR,
       }));
       const entry: Types.EntityConfig = { entity: CALENDAR };
-      const parts = [...splitEntry(entry, words(['priority'], 'description'), [{}, {}])];
+      const parts = [...splitEntry(entry, words(['priority'], 'description'))];
       const kept = (entities: Types.EntityConfig[], budget: Partial<Types.Config>): string[] => {
         const config = buildConfig({
           ...layout,
