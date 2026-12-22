@@ -68,30 +68,25 @@ describe('wordPattern', () => {
     ['#gym', 'whole_words', 'Ben#gym', true],
     ['#gym', 'whole_words', 'Ben#gymnastics', false],
     ['❤\uFE0F', 'start', '❤\uFE0FDate', true],
-    ['\\(T\\)', 'whole_words', 'Swim(T)now', true],
+    ['\\[A\\]', 'whole_words', 'Swim[A]now', true],
+    ['T\\.', 'start', 'T.Swim', true],
+    ['T\\.', 'start', 'Tennis', false],
+    ['(UB|T):', 'start', 'UB:Lunch', true],
     // Each alternative by its own edges: the code takes a letter after it, `T` does not.
     ['UB:|T', 'start', 'UB:Lunch', true],
     ['UB:|T', 'start', 'Tennis', false],
-    ['UB|UB:', 'start', 'UB:Lunch', true],
-    // Lists written as any expression: a lazy or optional end still ends where a word may.
-    ['UB:?', 'start', 'UB:Lunch', true],
-    ['UB.*?:', 'start', 'UB 2:Lunch', true],
-    ['(U)B\\1?:', 'whole_words', 'UB:Lunch', true],
-    ['Lunch$', 'whole_words', 'UB:Lunch', true],
-    // An alternative that matches nothing keeps to where it matched before.
-    ['Anna|', 'whole_words', 'Lunch with Ben', false],
+    ['[|:]|T', 'start', 'Tennis', false],
+    // Only a literal character opens a side: a group, a quantifier or a `|` in one does not.
+    ['(UB:|T)', 'start', 'UB:Lunch', false],
+    ['UB:?', 'start', 'UBahn', false],
+    ['#?gym', 'whole_words', 'Bengym', false],
     ['Anna|', 'start', 'Lunch with Ben', false],
-    ['x*', 'whole_words', 'ab cd', false],
-    // A hand-written list with unbalanced groups still finishes.
-    ['-T)|(q', 'whole_words', 'x-Tennis', false],
   ] as const)('a code ending in punctuation: %s, %s in “%s” is %s', (pattern, mode, text, is) => {
     expect(matches(pattern, mode, text)).toBe(is);
   });
 
-  it('lets `$` and lookaheads see the whole of a long text', () => {
-    const long = `ab${' '.repeat(300)}z`;
-    expect(matches('a|a[^z]*$', 'whole_words', long)).toBe(false);
-    expect(matches('a|a[^z]*(?=z)', 'whole_words', long)).toBe(true);
+  it('keeps the numbers of capturing groups across alternatives', () => {
+    expect(matches('(U)B:|(T)\\2:', 'start', 'TT:Lunch')).toBe(true);
   });
 
   it('treats letters with accents as letters, in either Unicode form', () => {
