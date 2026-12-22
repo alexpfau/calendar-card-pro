@@ -762,7 +762,7 @@ export class CalendarCardProEditor extends LitElement {
     super.connectedCallback();
     const root = this.getRootNode();
     this._host = root instanceof ShadowRoot ? root.host : undefined;
-    this._watchStackCodeToggle();
+    this._stackDialog = this._watchStackCodeToggle();
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
     // putting it back without a new configuration: Lit draws a reattached element only when
     // asked, and `updated` is where the editor writes an upgrade the code editor's YAML needs,
@@ -1749,19 +1749,19 @@ export class CalendarCardProEditor extends LitElement {
   private _stackDialog?: ShadowRoot;
 
   /** Listen for the outer YAML toggle only when the editor belongs to a stack. */
-  private _watchStackCodeToggle(): void {
+  private _watchStackCodeToggle(): ShadowRoot | undefined {
     if (this._host?.localName !== 'hui-card-element-editor') return;
     const stack = this._host.getRootNode();
     if (!(stack instanceof ShadowRoot) || stack.host.localName !== 'hui-stack-card-editor') return;
     let root = stack.host.getRootNode();
     while (root instanceof ShadowRoot) {
       if (root.host.localName === 'hui-dialog-edit-card') {
-        this._stackDialog = root;
         root.addEventListener('click', this._beforeStackCodeToggle, true);
-        return;
+        return root;
       }
       root = root.host.getRootNode();
     }
+    return undefined;
   }
 
   // The dialog detaches the entire stack. Restore through the still-connected child editor
