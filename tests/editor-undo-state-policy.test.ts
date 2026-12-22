@@ -182,8 +182,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The element holding the editor, where a preview's restore goes once Home Assistant's code
     // editor has taken the editor away.
     '_host',
-    // The dialog where the editor listens for the outer YAML toggle while connected.
-    '_stackDialog',
     '_drawing',
     '_bareUpdatePending',
     '_registryWanted',
@@ -211,7 +209,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_back',
     '_returnBack',
     '_onKeydown',
-    '_beforeStackCodeToggle',
     '_openSwitcher',
     '_previewConfig',
     '_ctxMemos',

@@ -80,8 +80,6 @@ class Dialog {
   readonly editor: Editor;
   private readonly _holder: ShadowRoot;
   private readonly _preview = document.createElement('div');
-  private readonly _outerToggle = document.createElement('button');
-  private _outerYaml?: Raw;
 
   /** Rebuilds the preview a task later, as `hui-card` does in its own update, not at once. */
   private readonly _late: boolean;
@@ -102,9 +100,9 @@ class Dialog {
     const preview = options.preview ?? true;
     this._late = options.late ?? false;
     this.value = structuredClone(config);
-    const host = document.createElement(options.stack ? 'hui-dialog-edit-card' : 'div');
+    const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
-    const element = document.createElement(options.stack ? 'hui-card-element-editor' : 'div');
+    const element = document.createElement('div');
     this._holder = element.attachShadow({ mode: 'open' });
     this.editor = document.createElement(EDITOR_TAG) as Editor;
     this.editor.hass = fakeHass({ states: STATES });
@@ -140,24 +138,7 @@ class Dialog {
       nest.attachShadow({ mode: 'open' }).append(deeper);
       place.append(nest);
     }
-    if (options.stack) {
-      const outer = document.createElement('hui-card-element-editor');
-      const stack = document.createElement('hui-stack-card-editor');
-      outer.attachShadow({ mode: 'open' }).append(stack);
-      stack.attachShadow({ mode: 'open' }).append(element);
-      this._outerToggle.id = 'toggle-editor-mode';
-      this._outerToggle.addEventListener('click', () => {
-        this._outerYaml = {
-          type: 'vertical-stack',
-          cards: [structuredClone(this.value), { type: 'markdown', content: 'Keep this sibling' }],
-        };
-        stack.remove();
-      });
-      root.append(outer, this._outerToggle);
-    } else {
-      root.append(element);
-    }
-    root.append(place);
+    root.append(element, place);
     this._preview.append(buildCard(this.value));
     document.body.append(host);
   }
@@ -232,13 +213,6 @@ class Dialog {
       this.editor.remove();
     }
     await settle(this.editor);
-  }
-
-  /** The dialog's toggle captures the whole stack, then detaches its visual editor. */
-  async toggleOuterMode(): Promise<Raw | undefined> {
-    this._outerToggle.click();
-    await settle(this.editor);
-    return this._outerYaml;
   }
 
   /** What the code editor shows, and what Save stores. */
@@ -502,23 +476,6 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
 });
 
 describe('a preview through Home Assistant, in a stack’s editor (backlog item 874)', () => {
-  it.each([
-    ['Quick Setup', quickSetup],
-    ['Split', split],
-  ] as const)(
-    'takes back a %s preview before the dialog shows the whole stack as YAML',
-    async (_name, preview) => {
-      const dialog = await open(OPENING, { preview: false, stack: true });
-      await preview(dialog);
-      expect(dialog.yaml).not.toEqual(OPENING);
-
-      expect(await dialog.toggleOuterMode()).toEqual({
-        type: 'vertical-stack',
-        cards: [OPENING, { type: 'markdown', content: 'Keep this sibling' }],
-      });
-    },
-  );
-
   // Home Assistant takes the editor away as its code editor opens, before it would take anything
   // from it: a preview sent through it stayed in the YAML, and Save stored it.
   it('takes a Quick Setup preview back when the code editor opens', async () => {
@@ -558,17 +515,6 @@ describe('a preview through Home Assistant, in a stack’s editor (backlog item 
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(dialog.yaml).toEqual(other);
-    expect(dialog.taken).toHaveLength(taken);
-  });
-
-  it('does not replace another card when the outer code editor opens', async () => {
-    const dialog = await open(OPENING, { preview: false, stack: true });
-    await quickSetup(dialog);
-    const other = { type: 'markdown', content: 'Shopping' };
-    dialog.value = other;
-    const taken = dialog.taken.length;
-
-    expect(await dialog.toggleOuterMode()).toMatchObject({ cards: [other, { type: 'markdown' }] });
     expect(dialog.taken).toHaveLength(taken);
   });
 });

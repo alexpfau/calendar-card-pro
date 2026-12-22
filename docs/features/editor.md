@@ -271,9 +271,9 @@ list:
   otherwise it goes with them.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
 - In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
-  answer is a temporary edit in Home Assistant. In a built-in stack, **Show code editor** on
-  either the stack or the card discards the unapplied preview. Before pressing **Save** directly,
-  apply or cancel Quick Setup or Split This Calendar so you keep the intended configuration.
+  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
+  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
+  Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
