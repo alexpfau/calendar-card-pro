@@ -2652,6 +2652,8 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
       // end goes no further, where it would turn into the browser's back gesture. Up and down
       // still reach the page.
       ['.todo-add-pickers', 'contain'],
+      // The List Switcher's row the same (backlog item 904).
+      ['.todo-sb-switcher', 'contain'],
     ]);
     expect(
       todo.find(

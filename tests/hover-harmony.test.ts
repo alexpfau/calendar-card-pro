@@ -277,6 +277,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The add form's Event | To-do switch, a segment over its track as the view switcher's.
       "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover | wash",
       "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):active | wash",
+      // The List Switcher's avatars, on the sidebar's panel (backlog item 904); a mouse dragging the
+      // row sideways presses none.
+      'todos | .todo-sb-switcher:not([data-dragging]) .todo-sb-choice:hover | wash',
+      'todos | .todo-sb-switcher:not([data-dragging]) .todo-sb-choice:active | wash',
       'todos | .todo-sb-head button.todo-route:hover::before | wash',
       'todos | .todo-card-head button.todo-route:hover::before | wash',
       'todos | .todo-fold:hover::before | wash',
@@ -1594,6 +1598,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.todo-sb-head button.todo-route',
       '.todo-card-head button.todo-route',
       '.todo-sb-head .todo-add-to',
+      // An avatar in the List Switcher, in its list's or its profile's color (backlog item 904).
+      '.todo-sb-choice',
       // A narrow card's title menu, in the color of the list its pane shows (backlog item 756).
       '.todo-title-menu',
     ].join(', ');

@@ -252,6 +252,12 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   const drawn: Array<{ name: string; card: Card }> = [];
   const lists = await mount({ ...mixed, todos: { sidebar: 'open' } }, at);
   drawn.push({ name: 'sidebar, Lists', card: lists });
+  const alone = await mount(
+    { ...mixed, todos: { sidebar: 'open', sidebar_list_switcher: true } },
+    at,
+  );
+  await press(alone, `[data-choice="list:${CHORES}"]`);
+  drawn.push({ name: 'sidebar, one list', card: alone });
   const today = await mount({ ...mixed, todos: { sidebar: 'open', sidebar_mode: 'today' } }, at);
   drawn.push({ name: 'sidebar, Today', card: today });
   const view = await mount(mixed, at);
@@ -291,8 +297,8 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   );
   await press(split, '.legend-menu-disclose');
   drawn.push({ name: 'the filter’s menu, a split open', card: split });
-  const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
-  drawn.push({ name: 'lists alone', card: alone });
+  const listsAlone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
+  drawn.push({ name: 'lists alone', card: listsAlone });
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
   // entry on a free track, a "+N more" of to-dos and the date-row mark; a narrow month's Day List
   // and its entry. On lists of their own, so the errands reach no render above. List's events are
@@ -508,15 +514,26 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head ⊃ svg.todo-icon.todo-chevron.todo-list-heading',
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
+        // The List Switcher: its own setting.
+        '.todo-sb-switcher ⊃ span.todo-sb-choice-count',
+        '.todo-sb-switcher ⊃ span.todo-sb-choice-name',
+        '.todo-sb-switcher ⊃ span.todo-sb-choice-overdue',
+        '.todo-sb-switcher ⊃ svg.ccp-avatar-letters',
+        '.todo-sb-switcher ⊃ svg.todo-icon',
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
         '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
+        // What a list shown alone keeps unseen, its heading and the probe it is measured by; and its +,
+        // beside the tabs, below.
+        '.todo-sidebar ⊃ h3.todo-visually-hidden',
+        '.todo-sidebar ⊃ section.todo-sb-block',
         '.todo-sidebar ⊃ span',
         '.todo-sidebar ⊃ span.todo-check',
         '.todo-sidebar ⊃ span.todo-meta',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due-long',
         '.todo-sidebar ⊃ span.todo-title',
+        '.todo-sidebar ⊃ svg.todo-icon',
         '.todo-sort ⊃ span',
         '.todo-sort ⊃ svg.todo-icon',
         '.todo-sort-menu ⊃ span.layout-menu-label',
