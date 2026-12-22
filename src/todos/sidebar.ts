@@ -37,7 +37,7 @@ import {
   showLoneRows,
   todayFloors,
 } from './fill';
-import { ICON_CHEVRON, ICON_PLUS } from './icons';
+import { ICON_CHEVRON, ICON_DOWN, ICON_PLUS } from './icons';
 import { intlLocales } from './intl-locales';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import {
@@ -371,7 +371,12 @@ export function createSidebar(
   let focusMemo: { key: string; block: string; order: string[] } | undefined;
   /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
   let moreFocus: string | undefined;
-  /** The choice in the List Switcher that has focus, or whose + has, which All takes if it goes. */
+  /** The tile whose title, or whose line at the foot, has focus: what is left of it takes it. */
+  let tileFocus: { readonly key: string; readonly line: boolean } | undefined;
+  /**
+   * The choice in the List Switcher that has focus, or whose + or way into its page has, which All
+   * takes if it goes.
+   */
   let choiceFocus: string | undefined;
   /**
    * The block whose "+N more" a peek opened from, and the count it last showed: the line stays that
@@ -391,16 +396,55 @@ export function createSidebar(
   /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
   const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
   /**
-   * Marks the tile scrolled under the scroller's top, whose title stays there: only that title takes
-   * a ground, so none is drawn where nothing passes under it.
+   * Keeps a profile's tiles in step with the scroller: the tile scrolled under its top, whose title
+   * stays there, is marked, and only that title takes a ground, so none is drawn where nothing passes
+   * under it; and of the lines that name a list with something overdue (`aheadLines`), the one for
+   * the nearest tile out of view below shows, none once the scroller's end is in view. Marked here
+   * rather than drawn again, since it changes as the viewer scrolls.
    *
    * @param scroll - The scroller
    */
   const syncTiles = (scroll: HTMLElement) => {
+    const line = scroll.querySelector<HTMLElement>(':scope > .todo-sb-ahead');
+    const end = scroll.scrollTop + scroll.clientHeight;
+    const edge = end - (line?.offsetHeight ?? 0);
+    const more = scroll.scrollHeight - end > 1;
+    let ahead: string | undefined;
     for (const tile of scroll.querySelectorAll<HTMLElement>(':scope > [data-tile]')) {
       const top = tile.offsetTop - scroll.scrollTop;
       tile.toggleAttribute('data-pinned', top < 0 && top + tile.offsetHeight > 0);
+      if (line && more && ahead === undefined && tile.offsetTop > edge) {
+        const key = tile.dataset.blockKey!;
+        if (line.querySelector(`[data-ahead="${CSS.escape(key)}"]`)) ahead = key;
+      }
     }
+    for (const button of line?.querySelectorAll<HTMLElement>('[data-ahead]') ?? []) {
+      const shown = button.dataset.ahead === ahead;
+      // Gone from under the keyboard as its list comes into view: that list's title takes the focus.
+      if (!shown && button.hasAttribute('data-shown') && deepActive() === button) {
+        focusTile(scroll, button.dataset.ahead!);
+      }
+      button.toggleAttribute('data-shown', shown);
+    }
+    scroll.parentElement?.toggleAttribute('data-ahead', ahead !== undefined);
+  };
+  /**
+   * Hands focus to a tile's title, where what follows is that list.
+   *
+   * @param scroll - The scroller
+   * @param key - The tile's key
+   * @returns The tile
+   */
+  const focusTile = (scroll: HTMLElement, key: string): HTMLElement | null => {
+    const tile = scroll.querySelector<HTMLElement>(
+      `:scope > [data-block-key="${CSS.escape(key)}"]`,
+    );
+    const title = tile?.querySelector<HTMLElement>('.todo-sb-tile');
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+    return tile;
   };
   const syncScrollCue = () => {
     const scroll = scroller();
@@ -1583,7 +1627,9 @@ export function createSidebar(
     const s = strings();
     const language = host.language();
     const count = list.available ? list.openCount : 0;
-    const says = listTag(list) || (status === 'allDone' && !count ? s.allDone : '');
+    const says = [listTag(list), status === 'allDone' && !count ? s.allDone : '']
+      .filter(Boolean)
+      .join(' · ');
     const said = [
       ...(count ? [countText(s.todoCount, language, count)] : []),
       ...(count && list.overdueCount
@@ -1599,6 +1645,43 @@ export function createSidebar(
           : nothing
       }
     </h4>`;
+  };
+
+  /**
+   * The lines at the foot of the view that name a list with something overdue further down (backlog
+   * item 912), "School ⊙ 1 ↓": one for each such tile but the first, which stands at the top, and
+   * at most one shown, the nearest below (`syncTiles`). A press scrolls to its tile. First among
+   * what scrolls, so a keyboard and a screen reader meet it before every to-do above that list.
+   *
+   * @param blocks - The tiles
+   * @returns The lines, none where none could show
+   */
+  const aheadLines = (blocks: ReadonlyArray<{ key: string; list?: ListModel }>) => {
+    const late = blocks.slice(1).filter(({ list }) => list?.available && list.overdueCount);
+    if (!late.length) return nothing;
+    const language = host.language();
+    return html`<div class="todo-sb-ahead">
+      ${late.map(
+        ({ key, list }) =>
+          html`<button
+            type="button"
+            class="todo-sb-more"
+            data-ahead=${key}
+            style=${`--calendar-card-todo-ring:${list!.color}`}
+            aria-label=${session.inDirection(
+              `${list!.name}, ${countText(strings().overdueCount, language, list!.overdueCount)}`,
+            )}
+            @click=${() => {
+              const scroll = scroller();
+              const tile = scroll && focusTile(scroll, key);
+              if (tile) scroll.scrollTop = tile.offsetTop;
+            }}
+          >
+            <span class="todo-sb-open-words" dir="auto">${list!.name}</span
+            ><span class="todo-badge">⊙ ${list!.overdueCount}</span>${svg(ICON_DOWN)}
+          </button>`,
+      )}
+    </div>`;
   };
 
   /** A list's tag after its name: Unavailable, Read only, or Add only (R1-10). */
@@ -2570,7 +2653,15 @@ export function createSidebar(
           moreFocus = target.classList.contains('todo-sb-more')
             ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
             : undefined;
-          choiceFocus = target.closest('.todo-sb-top-end') ? alone?.key : target.dataset.choice;
+          choiceFocus = target.closest('.todo-sb-top-end, .todo-sb-end')
+            ? alone?.key
+            : target.dataset.choice;
+          const ahead = target.dataset.ahead;
+          const tile = target.classList.contains('todo-sb-tile')
+            ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
+            : undefined;
+          const key = ahead ?? tile;
+          tileFocus = key === undefined ? undefined : { key, line: ahead !== undefined };
           const row = target.closest<HTMLElement>('[data-key]');
           const block = target.closest<HTMLElement>('[data-block-key]');
           focusMemo =
@@ -2597,7 +2688,7 @@ export function createSidebar(
         }
         <div class="todo-sb-scroll-frame">
           <div class="todo-sb-scroll" ?data-tiles=${tiled()} @scroll=${syncScrollCue}>
-            ${probes(model, mode)}${shown && tiled() ? aloneHeader(shown) : nothing}
+            ${probes(model, mode)}${shown && tiled() ? html`${aloneHeader(shown)}${aheadLines(blocks)}` : nothing}
             ${
               lists.length
                 ? html`${repeat(
@@ -2824,6 +2915,27 @@ export function createSidebar(
             surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
             session.focusTarget()
           ).focus({ preventScroll: true });
+        }
+      }
+      // A line at the foot whose list has nothing overdue any more hands focus to that list's title,
+      // and a tile that left to the choice shown.
+      if (
+        tileFocus &&
+        !surface.querySelector(
+          `[${tileFocus.line ? 'data-ahead' : 'data-block-key'}="${CSS.escape(tileFocus.key)}"]`,
+        )
+      ) {
+        const { key } = tileFocus;
+        tileFocus = undefined;
+        const active = deepActive();
+        if (!active || active === document.body || active === session.focusTarget()) {
+          const scroll = scroller();
+          if (!scroll || !focusTile(scroll, key)) {
+            (
+              surface.querySelector<HTMLElement>(`.${SWITCHER_ITEM}[aria-pressed="true"]`) ??
+              session.focusTarget()
+            ).focus({ preventScroll: true });
+          }
         }
       }
       // Focus after a row leaves (spec §13.3): the next row's details in its block, the

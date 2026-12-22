@@ -430,6 +430,7 @@ describe('the List Switcher', () => {
       { [SCHOOL]: { supported_features: 0 } },
     );
     push(ERRANDS, []);
+    push(SCHOOL, []);
     card.hass = {
       ...card.hass!,
       states: {
@@ -441,14 +442,15 @@ describe('the List Switcher', () => {
     await choose(card, LIST.anna);
     expect(
       $$(card, '[data-tile] > .todo-sb-tile').map((each) => text(each.querySelector('.todo-tag'))),
-    ).toEqual(['· All done', '· Read only', '· Unavailable']);
+    ).toEqual(['· All done', '· Read only · All done', '· Unavailable']);
     // Said once: no row under the title repeats it, and an unavailable list counts nothing.
     expect($(card, '[data-tile] .todo-sb-status')).toBeNull();
     expect($$(card, '[data-tile]:last-of-type .todo-count')).toEqual([]);
-    expect($$(card, '[data-tile] .todo-row')).toHaveLength(2);
+    // Its last snapshot's to-do still shows.
+    expect($$(card, '[data-tile] .todo-row')).toHaveLength(1);
   });
 
-  it('keeps a list still loading, and one that failed, under its title', async () => {
+  it('keeps a list still loading under its title', async () => {
     const card = await mount({}, undefined, {}, [SCHOOL]);
     await choose(card, LIST.anna);
     expect(tiles(card).map(([key]) => key)).toEqual([`list:${ERRANDS}`, `list:${SCHOOL}`]);
@@ -690,6 +692,173 @@ describe('the List Switcher', () => {
     });
     expect($(card, '.todo-sb-switcher')).toBeNull();
     expect(blocks(card)).toEqual([LIST.groceries]);
+  });
+});
+
+describe('a profile’s lists longer than the sidebar', () => {
+  /** Errands and School, and Chores after them, laid out 700, 300 and 300 px tall in a 400 px view. */
+  const CHORES = GROCERIES;
+  const LATE = { due: '2026-11-18' };
+  const heights: Record<string, number> = { [ERRANDS]: 700, [SCHOOL]: 300, [CHORES]: 300 };
+  const kept = ['offsetTop', 'offsetHeight', 'clientHeight', 'scrollHeight'].map(
+    (name) =>
+      [
+        name,
+        Object.getOwnPropertyDescriptor(HTMLElement.prototype, name) ??
+          Object.getOwnPropertyDescriptor(Element.prototype, name)!,
+      ] as const,
+  );
+  beforeEach(() => {
+    heights[CHORES] = 300;
+    const tall = (element: Element) =>
+      heights[(element as HTMLElement).dataset.blockKey?.slice('list:'.length) ?? ''] ?? 0;
+    const read: Record<string, (element: HTMLElement) => number> = {
+      offsetTop: (element) => {
+        const all = [...(element.parentElement?.querySelectorAll(':scope > [data-tile]') ?? [])];
+        return all.slice(0, Math.max(0, all.indexOf(element))).reduce((sum, e) => sum + tall(e), 0);
+      },
+      offsetHeight: (element) => (element.classList.contains('todo-sb-ahead') ? 28 : tall(element)),
+      clientHeight: () => 400,
+      scrollHeight: (element) =>
+        [...element.querySelectorAll(':scope > [data-tile]')].reduce((sum, e) => sum + tall(e), 0),
+    };
+    for (const [name] of kept) {
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return read[name](this);
+        },
+      });
+    }
+  });
+  afterEach(() => {
+    for (const [name, own] of kept) {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+      Object.defineProperty(
+        name in Element.prototype ? Element.prototype : HTMLElement.prototype,
+        name,
+        own,
+      );
+    }
+  });
+
+  const three = {
+    profiles: [
+      PROFILES[0],
+      { id: 'anna', name: 'Anna', todo_lists: [ERRANDS, SCHOOL, CHORES] },
+      PROFILES[3],
+    ],
+  };
+  /** The line at the foot as seen, or none. */
+  const line = (card: Card) => {
+    const shown = $$(card, '.todo-sb-ahead > [data-shown]');
+    expect(shown.length).toBeLessThan(2);
+    expect($(card, '.todo-sb-scroll-frame')!.hasAttribute('data-ahead')).toBe(shown.length === 1);
+    return shown.length ? text(shown[0]) : undefined;
+  };
+  const scrollTo = (card: Card, top: number) => {
+    const scroll = $(card, '.todo-sb-scroll')!;
+    scroll.scrollTop = top;
+    scroll.dispatchEvent(new Event('scroll'));
+  };
+  const pinned = (card: Card) =>
+    $$(card, '[data-tile][data-pinned]').map((t) => t.dataset.blockKey);
+
+  it('names the nearest list with something overdue below, while it is out of view', async () => {
+    const card = await mount(three);
+    await choose(card, LIST.anna);
+    // School's is due today only, and Errands' own overdue one is in view.
+    expect(line(card)).toBeUndefined();
+    expect($(card, '.todo-sb-ahead')).toBeNull();
+    push(CHORES, [pushed('c1', 'Sweep', LATE), pushed('c2', 'Dust', LATE)]);
+    await settle([card]);
+    expect(line(card)).toBe('Groceries⊙ 2');
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    await settle([card]);
+    expect(line(card)).toBe('School⊙ 1');
+    expect($(card, '.todo-sb-ahead > [data-shown]')!.getAttribute('aria-label')).toBe(
+      'School, 1 overdue',
+    );
+    // School at 700: in view once the 372 px above the line reach it, and Chores, at 1000, is next.
+    scrollTo(card, 327);
+    expect(line(card)).toBe('School⊙ 1');
+    scrollTo(card, 328);
+    expect(line(card)).toBe('Groceries⊙ 2');
+    scrollTo(card, 628);
+    expect(line(card)).toBeUndefined();
+    // At the very end nothing is further down, so nothing covers the way into the To-dos view, though
+    // a last list this short starts within the line's own height.
+    heights[CHORES] = 20;
+    scrollTo(card, 610);
+    expect(line(card)).toBe('Groceries⊙ 2');
+    scrollTo(card, 620);
+    expect(line(card)).toBeUndefined();
+  });
+
+  it('grounds only the title rows pass under', async () => {
+    const card = await mount(three);
+    await choose(card, LIST.anna);
+    expect(pinned(card)).toEqual([]);
+    scrollTo(card, 1);
+    expect(pinned(card)).toEqual([`list:${ERRANDS}`]);
+    scrollTo(card, 700);
+    expect(pinned(card)).toEqual([]);
+    scrollTo(card, 750);
+    expect(pinned(card)).toEqual([`list:${SCHOOL}`]);
+  });
+
+  it('goes to the list it names, focus on its title', async () => {
+    const card = await mount({
+      profiles: three.profiles.map((profile) =>
+        profile.id === 'anna'
+          ? {
+              ...profile,
+              todo_lists: [ERRANDS, { entity: SCHOOL, hide_when_empty: true }, CHORES],
+            }
+          : profile,
+      ),
+    });
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    await choose(card, LIST.anna);
+    $(card, '.todo-sb-ahead > [data-shown]')!.click();
+    expect($(card, '.todo-sb-scroll')!.scrollTop).toBe(700);
+    const title = $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`);
+    expect(card.shadowRoot!.activeElement).toBe(title);
+    // Focus let go of is not taken back as the sidebar draws again.
+    title!.blur();
+    push(CHORES, [pushed('c9', 'Sweep')]);
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBeNull();
+    title!.focus();
+    // Its last to-do done elsewhere, the tile goes, and focus stays with the profile shown.
+    push(SCHOOL, []);
+    await settle([card]);
+    expect(tiles(card).map(([key]) => key)).not.toContain(`list:${SCHOOL}`);
+    expect((card.shadowRoot!.activeElement as HTMLElement | null)?.dataset.choice).toBe(LIST.anna);
+  });
+
+  it('hands focus to that list as its line goes, scrolled into view or done elsewhere', async () => {
+    const card = await mount(three);
+    const title = () => $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`);
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    await choose(card, LIST.anna);
+    const focus = () => $(card, '.todo-sb-ahead > [data-shown]')!.focus();
+    focus();
+    scrollTo(card, 400);
+    expect(card.shadowRoot!.activeElement).toBe(title());
+    scrollTo(card, 0);
+    focus();
+    push(SCHOOL, [pushed('s1', 'Sign the form')]);
+    await settle([card]);
+    expect($(card, '.todo-sb-ahead')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(title());
+  });
+
+  it('draws no line for a list shown alone, however much of it is overdue', async () => {
+    const card = await mount();
+    push(GROCERIES, [pushed('g1', 'Milk', LATE)]);
+    await choose(card, LIST.groceries);
+    expect($(card, '.todo-sb-ahead')).toBeNull();
   });
 });
 

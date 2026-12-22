@@ -1276,9 +1276,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        Today mode, a row's list's label leads the line under its title, beside the list's name,
        so every title starts on the titles' column (backlog item 559): a picture round, an icon in
        the list's color, at 14px, centered on the line as a title's label is on its own. Where the
-       row names its list in a source (backlog item 821), the label leads that source alike. */
+       row names its list in a source (backlog item 821), the label leads that source alike, and a
+       tile's title (backlog item 912). */
     .todo-meta > .todo-label,
-    .todo-source > .todo-label {
+    .todo-source > .todo-label,
+    .todo-sb-tile > .todo-label {
       display: inline-flex;
       align-items: center;
       margin-inline-end: 4px;
@@ -1302,7 +1304,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-meta > .todo-label .label-image,
-    .todo-source > .todo-label .label-image {
+    .todo-source > .todo-label .label-image,
+    .todo-sb-tile > .todo-label .label-image {
       inline-size: 14px;
       block-size: 14px;
       margin: 0;
@@ -1311,13 +1314,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-meta > .todo-label .label-icon,
-    .todo-source > .todo-label .label-icon {
+    .todo-source > .todo-label .label-icon,
+    .todo-sb-tile > .todo-label .label-icon {
       --mdc-icon-size: 14px;
       margin: 0;
     }
 
     .todo-meta > .todo-label .calendar-label,
-    .todo-source > .todo-label .calendar-label {
+    .todo-source > .todo-label .calendar-label,
+    .todo-sb-tile > .todo-label .calendar-label {
       margin: 0;
     }
 
@@ -4315,7 +4320,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-sb-tile > .todo-label {
       flex: none;
-      margin-inline-end: 5px;
     }
 
     .todo-sb-tile-name {
@@ -4379,6 +4383,93 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* What takes focus, or a search shows, comes to stand clear of the title. */
     .todo-sb-scroll[data-tiles] {
       scroll-padding-block-start: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top) + 6px);
+    }
+
+    /* The line at the foot of the view that names a list with something overdue further down
+       (backlog item 912), in "+N more"'s type. It scrolls with nothing and takes no room: laid out
+       last, whatever its place in the document, drawn over the rows' last 28px, 44px under a finger,
+       and stuck to the scroller's foot. It is part of the scroller, so a finger on it scrolls the
+       rows, and its ground is opaque and takes a press beside its words, so no row unseen under it
+       is ever pressed. */
+    .todo-sb-scroll[data-tiles] {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .todo-sb-scroll[data-tiles] > * {
+      flex: none;
+    }
+
+    .todo-sb-ahead {
+      --todo-sb-ahead: max(28px, calc(1em * var(--todo-sb-meta-leading) + 8px));
+      position: sticky;
+      z-index: 4;
+      inset-block-end: 0;
+      order: 1;
+      display: grid;
+      align-items: center;
+      box-sizing: border-box;
+      block-size: var(--todo-sb-ahead);
+      margin-block-start: calc(-1 * var(--todo-sb-ahead));
+      padding-inline-start: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
+      font-size: var(--todo-sb-meta-size);
+      visibility: hidden;
+    }
+
+    .todo-sb-ahead > .todo-sb-more {
+      grid-area: 1 / 1;
+      gap: 5px;
+      margin-block: 0;
+      visibility: hidden;
+    }
+
+    .todo-sb-ahead .todo-icon {
+      flex: none;
+      inline-size: 13px;
+      block-size: 13px;
+    }
+
+    [data-ahead] > .todo-sb-scroll > .todo-sb-ahead,
+    .todo-sb-ahead > [data-shown] {
+      visibility: visible;
+    }
+
+    .todo-sb-ahead,
+    .todo-sb-ahead::before {
+      background:
+        linear-gradient(var(--todo-tint) 0 0),
+        linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
+        linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
+    }
+
+    /* The rows fade out above it, in place of the scroller's own fade, which would take it too. */
+    .todo-sb-ahead::before {
+      content: '';
+      position: absolute;
+      inset-block: auto 100%;
+      inset-inline: 0;
+      block-size: 24px;
+      -webkit-mask-image: linear-gradient(transparent, #000);
+      mask-image: linear-gradient(transparent, #000);
+      pointer-events: none;
+    }
+
+    .todo-sb-scroll-frame[data-ahead] > .todo-sb-scroll {
+      scroll-padding-block-end: 68px;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    @media (pointer: coarse) {
+      .todo-sb-ahead {
+        --todo-sb-ahead: 44px;
+      }
+
+      .todo-sb-ahead > .todo-sb-more {
+        min-inline-size: 44px;
+        block-size: 44px;
+      }
     }
 
     /* The way into the profile's page, under its tiles, in line with their rows. */
@@ -7285,7 +7376,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
 
       [data-pinned] > .todo-sb-tile,
-      [data-pinned] > .todo-sb-tile::after {
+      [data-pinned] > .todo-sb-tile::after,
+      .todo-sb-ahead,
+      .todo-sb-ahead::before {
         background: Canvas;
       }
 
@@ -7341,6 +7434,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         inset-block-end: 0;
         border-block-end: 2px dashed CanvasText;
         pointer-events: none;
+      }
+      /* The line that names a list further down says there is more. */
+      .todo-sb-scroll-frame[data-ahead]::after {
+        content: none;
       }
       .todo-ring::before,
       .todo-line-ring.done::before,

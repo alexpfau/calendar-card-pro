@@ -763,6 +763,8 @@ in the order you set: Anna's errands, then her chores, as her page in the To-dos
   done** there, and one that is unavailable, read-only or add-only says so too.
 - **Overdue to-dos come first in each list**, then the others by due. The lists no longer share one
   order, which **Today** still gives you, and no row needs to name its list.
+- **A list with something overdue further down** is named at the foot of the sidebar, such as
+  **School ⊙ 1 ↓**, while it is out of view. Press it to go there. Of several, it names the nearest.
 - **The + beside Today and Lists** still asks which list, and **Open in To-dos**, under the last
   tile, opens the profile's page.
 - **Drag a to-do onto another tile** to move it to that list.

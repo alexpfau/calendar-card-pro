@@ -219,6 +219,8 @@ describe('the rewrite', () => {
       'data-gives-way',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
+      // The sidebar's line naming a list with something overdue further down (backlog item 912).
+      'data-ahead',
       'data-at',
       'data-block-key',
       'data-can-add',
@@ -270,6 +272,7 @@ describe('the rewrite', () => {
       'data-screen',
       'data-scroll-labels',
       'data-sheet-drag',
+      'data-shown',
       'data-stacked',
       'data-stale',
       // A list of a profile shown alone in the sidebar, and its scroller (backlog item 912).

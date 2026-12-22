@@ -550,6 +550,7 @@ To-dos view are drawn inside the card, so card-mod reaches them as it reaches th
 | `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones                   |
 | `.todo-sb-choice`    | an avatar in the [List Switcher](/features/todos#the-list-switcher)'s row, `.todo-sb-switcher`                                                   |
 | `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short, or **Open in To-dos** under a list it shows alone, `.todo-sb-open`    |
+| `.todo-sb-tile`      | a list's small title where a [profile shown alone](/features/todos#each-list-on-its-own) draws each of its lists as a tile                       |
 | `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                                       |
 | `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row                |
 | `.day-axis`          | the day's panel rows and a narrow month's list while the lists put to-dos on calendar days: bars and circles on one line                         |
