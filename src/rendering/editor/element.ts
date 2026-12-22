@@ -504,6 +504,8 @@ interface ColorArgs {
   readonly anchor: FieldId;
   /** What Undo and Redo focus. */
   readonly focusKey: string;
+  /** The form class for a palette outside the indexed card and entry forms. */
+  readonly formClass?: 'people-form';
   /** The field's helper: the color's own, else the mode's. */
   readonly helper?: string;
   /** Its state words (`shown.ts`), in its name and under it. */
@@ -5942,7 +5944,10 @@ export class CalendarCardProEditor extends LitElement {
       ${keyed(
         draftKey,
         html`<ha-form
-          class=${card ? 'field-form' : c.write !== undefined ? 'split-form' : 'entity-form'}
+          class=${
+            c.formClass ??
+            (card ? 'field-form' : c.write !== undefined ? 'split-form' : 'entity-form')
+          }
           data-hass=${feed}
           .hass=${hass}
           .error=${this._templateError(slot, c.valueField, error)}
@@ -13769,6 +13774,7 @@ export class CalendarCardProEditor extends LitElement {
       destination,
       anchor: destination,
       focusKey: name,
+      formClass: 'people-form',
       write: (write, coalesceKey) => {
         const value = write === 'reset' ? undefined : write[spec.value];
         onPick(typeof value === 'string' ? value.trim() : '', coalesceKey);

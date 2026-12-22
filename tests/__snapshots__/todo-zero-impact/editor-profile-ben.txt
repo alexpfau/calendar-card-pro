@@ -565,7 +565,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 <div class="color-text-field">
                   #text "\n      "
                   #comment "?lit$#$"
-                  <ha-form class="field-form" data-hass="steady">
+                  <ha-form class="people-form" data-hass="steady">
                     @schema [{"name":"color","selector":{"text":{}}}]
                     @data {"color":"#64b5f6"}
                   #text "\n    "
