@@ -8,6 +8,7 @@
  */
 
 import type { Route } from './navigation';
+import type { LabelMode } from './rules';
 import { equalConfigs } from './value';
 
 /** Whether and how the editor may write a card authored in an earlier format. */
@@ -40,6 +41,8 @@ export interface Snapshot {
   readonly todoListKeys?: ReadonlyArray<number>;
   /** A key per rule of each entry whose rules the editor has drawn, by the entry's key. */
   readonly ruleKeys?: ReadonlyArray<readonly [number, ReadonlyArray<number>]>;
+  /** The Label Type each rule's form holds, by the rule's `entry:rule` key. */
+  readonly ruleLabelModes?: ReadonlyArray<readonly [string, LabelMode]>;
 }
 
 /** Where a change was made, which Undo and Redo return to. */
