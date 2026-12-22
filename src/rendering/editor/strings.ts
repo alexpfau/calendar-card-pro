@@ -403,7 +403,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
   'value.size_held': 'Not a size the card can use, so it stays {value}.',
   'value.size_held_unset': 'Not a size the card can use, so nothing is saved.',
-  'color.kept': 'Kept until the text above is a color',
+  'color.kept': 'The current color stays until you enter a valid color.',
   'color.yaml_none': 'Not in the YAML',
   'color.not_set': 'Not Set',
   'color.named': '{setting}, {value}',
@@ -1232,7 +1232,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.field.label': 'Label',
   'rules.label_hint': "Shown in place of the calendar's label. Empty keeps the calendar's.",
   'rules.field.color': 'Color',
-  'rules.color_hint': "Any CSS color, such as #e91e63 or teal. Empty keeps the calendar's color.",
   'rules.fold.offer':
     "These {count} entries give {name}'s events a label or a color by their words. Fold Into Rules makes them one entry with a rule each: every event draws as now, and {name}'s lane heading and filter dot then show its own look.",
   'rules.fold.button': 'Fold Into Rules',

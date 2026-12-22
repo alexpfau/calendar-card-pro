@@ -58,7 +58,7 @@ function storedRules(editor: Editor): unknown {
   return typeof entry === 'string' ? undefined : entry.rules;
 }
 
-async function opened(config = card()): Promise<Editor> {
+async function opened(config: Record<string, unknown> = card()): Promise<Editor> {
   const editor = await mountEditor(config);
   await goEntry(editor, keysOf(editor, 'entry')[0]);
   return editor;
@@ -123,18 +123,13 @@ describe('the rules list', () => {
   });
 
   it('writes only what a form changed, and empties a field by leaving it out', async () => {
-    const editor = await opened();
+    const color = '{{ states("sensor.accent") }}';
+    const editor = await opened(card([{ ...SWIM, color }, MEETING]));
     const form = await openRow(editor, 0);
-    await send(editor, form, { words: ['pool'], color: ' teal ' });
-    expect(storedRules(editor)).toEqual([
-      { words: 'pool', label: 'mdi:swim', color: 'teal' },
-      MEETING,
-    ]);
+    await send(editor, form, { words: ['pool'] });
+    expect(storedRules(editor)).toEqual([{ words: 'pool', label: 'mdi:swim', color }, MEETING]);
     await send(editor, await openRow(editor, 0), { label: '', match: 'whole_words' });
-    expect(storedRules(editor)).toEqual([
-      { words: 'pool', color: 'teal', match: 'whole_words' },
-      MEETING,
-    ]);
+    expect(storedRules(editor)).toEqual([{ words: 'pool', color, match: 'whole_words' }, MEETING]);
   });
 
   it('moves a rule, and a change its form sends late still reaches it', async () => {
@@ -143,8 +138,8 @@ describe('the rules list', () => {
     await press(editor, action(editor, 1, 'up'));
     expect(storedRules(editor)).toEqual([MEETING, SWIM]);
     expect(titles(editor)).toEqual(['meeting', 'swim']);
-    await send(editor, meeting, { color: 'navy' });
-    expect(storedRules(editor)).toEqual([{ ...MEETING, color: 'navy' }, SWIM]);
+    await send(editor, meeting, { words: ['team meeting'] });
+    expect(storedRules(editor)).toEqual([{ ...MEETING, words: 'team meeting' }, SWIM]);
   });
 
   it('removes a rule with a line to undo it, and a late change from it writes nothing', async () => {
@@ -154,7 +149,7 @@ describe('the rules list', () => {
     expect(storedRules(editor)).toEqual([MEETING]);
     expect(root(editor).querySelector('[data-rules]')?.textContent).toContain('Removed swim');
     const reports = reportsOf(editor).length;
-    await send(editor, swim, { color: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(reportsOf(editor)).toHaveLength(reports);
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
@@ -169,11 +164,72 @@ describe('the rules list', () => {
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([SWIM, MEETING]);
     const reports = reportsOf(editor).length;
-    await send(editor, swim, { color: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(reportsOf(editor)).toHaveLength(reports);
     // Its row drawn again writes as before.
-    await send(editor, await openRow(editor, 0), { color: 'teal' });
-    expect(storedRules(editor)).toEqual([{ ...SWIM, color: 'teal' }, MEETING]);
+    await send(editor, await openRow(editor, 0), { words: ['pool'] });
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool' }, MEETING]);
+  });
+
+  it('picks a rule color, holds invalid Custom text, and restores the authored color on Undo', async () => {
+    const color = 'var(--training-color)';
+    const editor = await opened(card([{ ...SWIM, color }, MEETING]));
+    await openRow(editor, 0);
+    const panel = () => rows(editor)[0].querySelector<HTMLElement>('.color-control')!;
+    const choose = (choice: string) => press(editor, panel().querySelector(`label${choice} input`));
+    await press(editor, panel().querySelector('.color-toggle'));
+    const custom = () =>
+      panel().querySelector('.color-custom ha-form') as HTMLElement & { data: object };
+    expect(custom().data).toEqual({ color });
+    const n = reportsOf(editor).length;
+    await send(editor, custom(), { color: 'accent' });
+    expect(panel().querySelector('[role="status"]')?.textContent).toContain('Not a color');
+    expect(reportsOf(editor)).toHaveLength(n);
+    await choose('[data-color-row="follow-ha"]');
+    expect(storedRules(editor)).toEqual([{ ...SWIM, color: 'home-assistant' }, MEETING]);
+    await choose('[data-color-row="follow-card"]');
+    expect(storedRules(editor)).toEqual([SWIM, MEETING]);
+    (editor as unknown as Internals)._undo();
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, color }, MEETING]);
+  });
+
+  it.each([
+    ['home-assistant', '#222222', '#222222'],
+    [undefined, 'home-assistant', '#111111'],
+  ])(
+    'paints rule color %s over calendar color %s without a registry color',
+    async (ruleColor, calendarColor, painted) => {
+      const editor = await opened({
+        ...card([{ ...SWIM, color: ruleColor }], { color: calendarColor }),
+        accent_color: '#111111',
+      });
+      await openRow(editor, 0);
+      expect(rows(editor)[0].querySelector('.color-toggle .color-dot')?.getAttribute('style')).toBe(
+        `--dot: ${painted}`,
+      );
+      expect(lastConfig(editor)).toBeUndefined();
+    },
+  );
+
+  it('a delayed Custom edit follows the rule across a move but cannot write after removal and Undo', async () => {
+    const editor = await opened(card([SWIM, { ...MEETING, color: '#123456' }]));
+    await openRow(editor, 1);
+    await press(editor, rows(editor)[1].querySelector('.color-toggle'));
+    const form = rows(editor)[1].querySelector('.color-custom ha-form') as HTMLElement & {
+      data: object;
+    };
+    await press(editor, action(editor, 1, 'up'));
+    await send(editor, form, { color: '#654321' });
+    expect(storedRules(editor)).toEqual([{ ...MEETING, color: '#654321' }, SWIM]);
+    await press(editor, action(editor, 0, 'remove'));
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    const n = reportsOf(editor).length;
+    await send(editor, form, { color: '#abcdef' });
+    expect(reportsOf(editor)).toHaveLength(n);
+    expect(storedRules(editor)).toEqual([{ ...MEETING, color: '#654321' }, SWIM]);
   });
 
   it('keeps a rule the card cannot read as written, with no form to write over it', async () => {
@@ -255,10 +311,11 @@ describe('the rules list', () => {
 
   it('keeps a label the row cannot edit as written', async () => {
     const editor = await opened(card([{ words: 'gym', label: ['person.anna', 'mdi:run'] }]));
-    const form = await openRow(editor, 0);
-    await send(editor, form, { color: 'teal' });
+    await openRow(editor, 0);
+    await press(editor, rows(editor)[0].querySelector('.color-toggle'));
+    await press(editor, rows(editor)[0].querySelector('[data-swatch="teal"] input'));
     expect(storedRules(editor)).toEqual([
-      { words: 'gym', label: ['person.anna', 'mdi:run'], color: 'teal' },
+      { words: 'gym', label: ['person.anna', 'mdi:run'], color: 'var(--teal-color)' },
     ]);
     expect(rows(editor)[0].textContent).toContain('kept as written in YAML');
   });

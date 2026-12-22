@@ -711,7 +711,8 @@ profiles:
   decide which events appear, and rules style what is left.
 
 In the visual editor, a calendar's page lists its rules under **Label & Color by Words**, each with
-its words, label and color, and **Add Rule** after the last. A card built the older way, one entry
+its words, label and color, and **Add Rule** after the last. Choose a color swatch or **Custom…**;
+use **Calendar Color** to leave that rule's color unset. A card built the older way, one entry
 per keyword with an `allowlist` and its own label, shows **Fold Into Rules** on the calendar in
 the editor's overview, which turns those entries into one with rules.
 See [the editor](/features/editor#label-color-by-words).

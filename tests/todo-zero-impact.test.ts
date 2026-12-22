@@ -239,6 +239,11 @@
  * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
  * calendar's dot, in `event-popover-open`; and the editor's, for its swatches, dots and chosen
  * chip, in every editor record.
+ *
+ * Profile Custom colors (backlog item 905) add the Custom row after the swatches in both profile
+ * editor records. Ben's authored custom color opens its field; Anna's Automatic leaves it closed.
+ * The open form reads the steady feed's locale, localize and themes; only those reads change
+ * in editor activity. The card records and other editor places stay unchanged.
  */
 
 import { readFileSync } from 'node:fs';

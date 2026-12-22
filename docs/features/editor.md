@@ -669,7 +669,7 @@ undo step, and opens its page.
 | **Name**                  | What the card calls it. As you type, **Found in Home Assistant** offers matching people, calendars and lists, one press each     |
 | **Home Assistant Person** | Gives it their name and picture; it doesn't change who can see the card                                                          |
 | **Avatar**                | **Automatic**, **A Person’s Picture**, **Picture**, **Icon**, **Emoji**, **Letters** or **None**, and the value the choice needs |
-| **Color**                 | **Automatic**, which picks the color most unlike every other on the card, or one of Home Assistant's colors                      |
+| **Color**                 | **Automatic**, a swatch, or **Custom…** for a CSS color, theme variable, template or `home-assistant`                            |
 | **Calendars & Lists**     | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
 
 - **An offer is one press.** **Link Anna** links a person, **Add Groceries** picks a calendar or a
@@ -728,6 +728,8 @@ First** beside it opens [Move & Copy](#move-copy) with her calendars and lists c
   **Ben already goes by this name on the card.** under it.
 - **Avatar** and **Color** are explained under [Name, Color & Avatar](/features/people#name-color-avatar).
   **Picture Size** appears for **Picture** and **A Person’s Picture**.
+  The profile page, **Add**, and **Move & Copy** when making a new profile all use the same
+  **Custom…** choice below the color swatches.
 - **A calendar's row** names its entity id and what it shows, a lock for a private one, **New** for
   an entry a split wrote, and **Same events as entry 1** for a copy that shows the same events. A
   calendar listed twice under the profile draws its entries together.
@@ -915,7 +917,7 @@ filtering events.
 Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
 each row shows the rule's label as the card draws it, its words, and how they match and its color
 where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
-**Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
+**Input Format**, **Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
 one, open and ready for its words. The first rule whose words an event's title holds gives the event
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
@@ -926,7 +928,8 @@ pattern directly. A pattern that cannot be represented as literal words opens as
 invalid pattern is flagged at **Words** without being removed.
 
 **Label Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is
-kept as written in YAML. **Color** takes any CSS color, and left empty keeps the calendar's color.
+kept as written in YAML. Open **Color** to choose a swatch, follow **Home Assistant**, or enter a
+CSS color, theme variable or template under **Custom…**. **Calendar Color** clears the override.
 A rule whose words the card cannot read says so on its row. On a private calendar the list says
 its rules do nothing, since a private event keeps the calendar's look.
 
@@ -1159,8 +1162,10 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 **Custom…**.
 
 - **Custom…** takes any color the card can draw: a hex value such as `#e91e63`, a CSS color name,
-  or a theme variable such as `var(--primary-color)`. Text the card cannot draw is flagged and
-  not written; the color in use stays until the text is a color.
+  or a theme variable such as `var(--primary-color)`. You can also enter a Home Assistant template
+  or `home-assistant` where the color supports those values, such as a profile's or a rule's color.
+  Text the card cannot draw is flagged and not written; the color in use stays until the text is
+  a color. In **Add** and **Move & Copy**, correct the text or pick another color before continuing.
 - **Own Color** on a calendar or a list reads **Same as Anna**, with its profile's name, until you
   choose one: it draws in its profile's color. **Follow Home Assistant** on a calendar uses the
   color Home Assistant holds for that calendar, under Settings › Devices & Services › Entities,
@@ -1171,7 +1176,7 @@ Home Assistant** or **Calendar Color**, then Home Assistant's named colors as sw
 - **The last swatch** is a color of your own: pressing it opens your browser's color picker, and
   pressing it again closes the picker. The color you pick is written as a hex value. A color
   written in YAML that no swatch is shows there, chosen.
-- **A profile's Color** in Add is **Automatic** or one of the named swatches. **Automatic** names
+- **A profile's Color** in Add offers **Automatic**, the swatches and **Custom…**. **Automatic** names
   the swatch it picks, such as **Automatic · Teal**: the one farthest from every color the card
   already draws, those it takes from Home Assistant included, leaving out the grays and the palest
   yellows. Add writes that color, and a calendar or list new to the card writes none, so it draws in

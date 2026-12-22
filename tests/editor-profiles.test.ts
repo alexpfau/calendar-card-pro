@@ -467,6 +467,247 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     updateComplete: Promise<unknown>;
   };
 
+  async function pickCustom(editor: EditorElement, palette: string) {
+    const section = root(editor).querySelector(`[data-focus="${palette}"]`)!;
+    expect(section.querySelector('.color-custom ha-form')).toBeNull();
+    section.querySelector<HTMLInputElement>('[data-color-row="custom"] input')!.click();
+    await editor.updateComplete;
+    return {
+      section,
+      type: async (color: string) => {
+        const form = section.querySelector('.color-custom ha-form')!;
+        sendColor(form, color);
+        await editor.updateComplete;
+      },
+    };
+  }
+
+  function sendColor(form: Element, color: string) {
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { value: { color } },
+      }),
+    );
+  }
+
+  function escape(target: Element) {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  }
+
+  function escapeColor(section: Element) {
+    escape(section.querySelector('.color-custom ha-form')!);
+  }
+
+  it.each(['title', 'calendar menu'] as const)(
+    'lets Escape reach the %s on a profile with an open stored color',
+    async (from) => {
+      const editor = await mount({
+        ...CARD,
+        profiles: [{ ...CARD.profiles[0], color: '#64b5f6' }, CARD.profiles[1]],
+      });
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+      await editor.updateComplete;
+      const page = root(editor).querySelector('[data-page="profile:anna"]')!;
+      expect(page.querySelector('.color-custom ha-form')).not.toBeNull();
+      if (from === 'title') {
+        escape(page.querySelector('.page-title')!);
+        await editor.updateComplete;
+        expect(root(editor).querySelector('[data-page="profile:anna"]')).toBeNull();
+      } else {
+        const more = page.querySelector<HTMLButtonElement>('[data-focus^="more:child:entry:"]')!;
+        more.click();
+        await editor.updateComplete;
+        expect(more.getAttribute('aria-expanded')).toBe('true');
+        escape(page.querySelector('[data-focus^="strip:child:entry:"]')!);
+        await editor.updateComplete;
+        expect(more.getAttribute('aria-expanded')).toBe('false');
+        expect(page.querySelector('.color-custom ha-form')).not.toBeNull();
+      }
+    },
+  );
+
+  it('keeps an unfinished profile color when Escape closes its field', async () => {
+    const editor = await mount(CARD);
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    const { section, type } = await pickCustom(editor, 'profile-color');
+    await type('accent');
+    escapeColor(section);
+    await editor.updateComplete;
+    const reopened = await pickCustom(editor, 'profile-color');
+    expect(reopened.section.querySelector('.color-custom ha-form')).toHaveProperty('data', {
+      color: 'accent',
+    });
+    expect(reopened.section.querySelector('.color-invalid')).not.toBeNull();
+    expect(lastConfig(editor)).toBeUndefined();
+  });
+
+  it('uses the same Custom draft and Undo on a profile without rewriting its prior color', async () => {
+    const editor = await mount(CARD);
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    const { section, type } = await pickCustom(editor, 'profile-color');
+    await type('accent');
+    expect(section.querySelector('.color-invalid')?.textContent).toContain('Not a color');
+    expect(lastConfig(editor)).toBeUndefined();
+    const template = '{{ states("sensor.accent") }}';
+    await type(template);
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      template,
+    );
+    await type('home-assistant');
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      'home-assistant',
+    );
+    (editor as unknown as { _undo(): void })._undo();
+    await editor.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
+      'var(--teal-color)',
+    );
+    expect(section.querySelector('[data-color-row="custom"] input')).toHaveProperty(
+      'checked',
+      false,
+    );
+    expect(section.querySelector('[data-swatch="var(--teal-color)"] input')).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(section.querySelector('.color-custom')).toBeNull();
+  });
+
+  it('updates Custom selection when YAML changes without writing back over it', async () => {
+    const config = {
+      ...CARD,
+      profiles: [{ ...CARD.profiles[0], color: '#64b5f6' }, CARD.profiles[1]],
+    };
+    const editor = (await mount(config)) as EditorElement & { setConfig(config: unknown): void };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    const section = root(editor).querySelector('[data-focus="profile-color"]')!;
+    expect(section.querySelector('[data-color-row="custom"] input')).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(section.querySelector('.color-custom ha-form')).toHaveProperty('data', {
+      color: '#64b5f6',
+    });
+    expect(section.querySelector('[data-swatch="custom"] .color-dot svg')).not.toBeNull();
+    editor.setConfig(CARD);
+    await editor.updateComplete;
+    expect(section.querySelector('[data-color-row="custom"] input')).toHaveProperty(
+      'checked',
+      false,
+    );
+    expect(section.querySelector('[data-swatch="var(--teal-color)"] input')).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(section.querySelector('.color-custom')).toBeNull();
+    expect(lastConfig(editor)).toBeUndefined();
+  });
+
+  it('keeps Add’s Custom color in its draft until the profile is added', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    await editor.updateComplete;
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await editor.updateComplete;
+    const { type, section } = await pickCustom(editor, 'add-color');
+    await type('accent');
+    expect(section.querySelector('.color-kept')?.textContent).toContain('The current color stays');
+    expect(root(editor).querySelector('[data-focus="add-confirm"]')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    element._confirmAdd();
+    expect(lastConfig(editor)).toBeUndefined();
+    await type(' var(--training-color) ');
+    expect(root(editor).querySelector('[data-focus="add-confirm"]')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    element._confirmAdd();
+    await editor.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[2].color).toBe(
+      'var(--training-color)',
+    );
+  });
+
+  it('closes only Add’s Custom field on Escape and refuses a late write from a canceled Add', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    await editor.updateComplete;
+    const first = await pickCustom(editor, 'add-color');
+    escapeColor(first.section);
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[data-add-dialog]')).not.toBeNull();
+    expect(first.section.querySelector('.color-custom')).toBeNull();
+    const reopened = await pickCustom(editor, 'add-color');
+    await reopened.type('#246813');
+    const old = first.section.querySelector('.color-custom ha-form')!;
+    escape(root(editor).querySelector('[data-focus="add-close"]')!);
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[data-add-dialog]')).toBeNull();
+    element._openAdd('add', ['calendar.work']);
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await editor.updateComplete;
+    sendColor(old, '#123456');
+    await editor.updateComplete;
+    element._confirmAdd();
+    await editor.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[2].color).toBe(
+      'var(--primary-color, #03a9f4)',
+    );
+  });
+
+  it('refuses a late color from a canceled Move & Copy run', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as {
+      _openMoveCopy(options: {
+        opener: string;
+        from: string;
+        action: 'move';
+        step: 'target';
+      }): void;
+    };
+    async function openNewTarget() {
+      element._openMoveCopy({ opener: 'add', from: 'anna', action: 'move', step: 'target' });
+      await editor.updateComplete;
+      root(editor).querySelector<HTMLInputElement>('[data-focus="move-target::new"]')!.click();
+      await editor.updateComplete;
+    }
+
+    await openNewTarget();
+    const first = await pickCustom(editor, 'move-new-color');
+    await first.type('#246813');
+    const old = first.section.querySelector('.color-custom ha-form')!;
+    escape(root(editor).querySelector('[data-focus="move-close"]')!);
+    await editor.updateComplete;
+    expect(root(editor).querySelector('[data-move-dialog]')).toBeNull();
+    await openNewTarget();
+    const palette = root(editor).querySelector('[data-focus="move-new-color"]')!;
+    expect(palette.querySelector('.color-custom')).toBeNull();
+    sendColor(old, '#123456');
+    await editor.updateComplete;
+    expect(palette.querySelector('.color-custom')).toBeNull();
+    expect(palette.querySelector('[data-color-row="automatic"] input')).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(lastConfig(editor)).toBeUndefined();
+  });
+
   it('names the swatch it picks in Add, and writes it with what it adds bare', async () => {
     const editor = await mount(CARD);
     const element = editor as unknown as Adding;
@@ -582,7 +823,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     };
     element._moveCopy = {
       opener: 'x',
-      step: 'review',
+      step: 'target',
       action: 'move',
       picked: [{ kind: 'entry', key: 0 }],
       target: ':new',
@@ -592,12 +833,37 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
       only: 'all',
       acknowledged: false,
     };
+    await element.updateComplete;
+    const { type, section } = await pickCustom(editor, 'move-new-color');
+    await type('accent');
+    expect(root(editor).querySelector('[data-focus="move-next"]')).toHaveProperty('disabled', true);
+    expect(section.querySelector('.color-kept')).not.toBeNull();
+    await type('#123987');
+    expect(root(editor).querySelector('[data-focus="move-next"]')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    escapeColor(section);
+    await element.updateComplete;
+    expect(root(editor).querySelector('[data-move-dialog]')).not.toBeNull();
+    expect(section.querySelector('.color-custom')).toBeNull();
+    const choice = section.querySelector('[data-color-row="custom"] input')!;
+    expect(choice).toHaveProperty('checked', true);
+    choice.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+    );
+    await element.updateComplete;
+    expect(section.querySelector('.color-custom ha-form')).toHaveProperty('data', {
+      color: '#123987',
+    });
+    expect(lastConfig(editor)).toBeUndefined();
+    element._moveCopy = { ...(element._moveCopy as object), step: 'review' };
     element._applyMoveCopy();
     await element.updateComplete;
     expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
       id: 'mia',
       name: 'Mia',
-      color: 'var(--primary-color, #03a9f4)',
+      color: '#123987',
       calendars: ['calendar.anna'],
     });
   });
@@ -633,11 +899,7 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     ).toBe(true);
     expect(pink.querySelector('[data-swatch="custom"]')!.classList).toContain('add');
     const own = await page('#123456');
-    expect(
-      [...own.querySelectorAll<HTMLInputElement>('input[type="radio"]')].some(
-        (each) => each.checked,
-      ),
-    ).toBe(false);
+    expect(own.querySelector('[data-color-row="custom"] input')).toHaveProperty('checked', true);
     const swatch = own.querySelector<HTMLElement>('[data-swatch="custom"]')!;
     expect(swatch.classList).not.toContain('add');
     expect(swatch.getAttribute('style')).toBe('--dot: #123456');
@@ -658,6 +920,14 @@ describe('a new profile’s Automatic color (DESIGN A21)', () => {
     expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].color).toBe(
       '#abcdef',
     );
+    const section = root(editor).querySelector('[data-focus="profile-color"]')!;
+    expect(section.querySelector('[data-color-row="custom"] input')).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(section.querySelector('.color-custom ha-form')).toHaveProperty('data', {
+      color: '#abcdef',
+    });
   });
 });
 

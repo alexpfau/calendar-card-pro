@@ -72,12 +72,20 @@ export interface ColorSpec {
   readonly custom: Readonly<Record<FieldId, unknown>>;
   /** The card's own values valid in this field, which `CSS.supports` does not know. */
   readonly sentinels: ReadonlyArray<string>;
+  /** This color, outside the indexed calendar options, also accepts a template. */
+  readonly templated?: true;
+  /** The named source below this override, also used if the registry has no color. */
+  readonly inheritedSource?: string;
+  /** Whether the separate remove button should be omitted in favor of a source row. */
+  readonly hideRemove?: true;
 }
 
 /** Whether this field stores a Home Assistant color template. */
 export function acceptsTemplate(spec: ColorSpec, value: unknown): value is string {
   return (
-    isTemplate(value) && TEMPLATABLE_ENTITY_OPTIONS.some((key) => spec.value === `calendar:${key}`)
+    isTemplate(value) &&
+    (spec.templated === true ||
+      TEMPLATABLE_ENTITY_OPTIONS.some((key) => spec.value === `calendar:${key}`))
   );
 }
 
@@ -201,6 +209,29 @@ export const TODO_LIST_ICON_COLOR_SPEC: ColorSpec = {
   sources: [{ source: 'default', write: 'reset' }],
   custom: {},
   sentinels: [],
+};
+
+/** A keyword rule is an accent override; unset uses the calendar's own color. */
+export const RULE_COLOR_SPEC: ColorSpec = {
+  value: 'rule:color',
+  sources: [
+    { source: 'follow-card', write: 'reset' },
+    { source: 'follow-ha', write: { 'rule:color': ENTITY_COLOR_SENTINEL } },
+  ],
+  custom: {},
+  sentinels: [ENTITY_COLOR_SENTINEL],
+  templated: true,
+  inheritedSource: 'color.calendar_color',
+  hideRemove: true,
+};
+
+/** Profiles keep their compact palette and share the card's Custom input. */
+export const PROFILE_COLOR_SPEC: ColorSpec = {
+  value: 'profile:color',
+  sources: [{ source: 'automatic', write: 'reset' }],
+  custom: {},
+  sentinels: [ENTITY_COLOR_SENTINEL],
+  templated: true,
 };
 
 /**
@@ -476,9 +507,12 @@ export function sourceLabel(source: ColorSource, spec: ColorSpec, language: stri
       : source === 'automatic'
         ? lookup(language, 'color.automatic')
         : source === 'follow-card'
-          ? lookup(language, 'entity.accent_color_mode.option.inherit.label')
+          ? lookup(
+              language,
+              spec.inheritedSource ?? 'entity.accent_color_mode.option.inherit.label',
+            )
           : source === 'follow-ha'
-            ? entry
+            ? entry || spec.inheritedSource !== undefined
               ? lookup(language, 'entity.accent_color_mode.option.home_assistant.label')
               : lookup(language, 'accent_color_mode.option.home_assistant.label')
             : source === 'row-text'

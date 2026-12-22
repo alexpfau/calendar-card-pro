@@ -447,6 +447,7 @@ export interface MoveCopyDialog {
   };
   /** Escape, ✕ and Cancel: closes it, writing nothing. */
   readonly onClose: () => void;
+  readonly onEscape: (event: KeyboardEvent) => boolean;
 }
 
 /**
@@ -474,7 +475,7 @@ export function moveCopyDialog(dialog: MoveCopyDialog): TemplateResult {
       dialog.onClose();
     }}
     @keydown=${(event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented || dialog.onEscape(event)) return;
       event.preventDefault();
       event.stopPropagation();
       dialog.onClose();

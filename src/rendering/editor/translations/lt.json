@@ -223,7 +223,7 @@
   "color.invalid": "Tokios spalvos kortelė naudoti negali",
   "value.size_held": "Tokio dydžio kortelė naudoti negali, todėl lieka {value}.",
   "value.size_held_unset": "Tokio dydžio kortelė naudoti negali, todėl niekas neišsaugoma.",
-  "color.kept": "Išlaikoma, kol aukščiau esantis tekstas taps spalva",
+  "color.kept": "Dabartinė spalva išlieka, kol įvesite tinkamą spalvą.",
   "color.yaml_none": "YAML konfigūracijoje nėra",
   "color.not_set": "Nenustatyta",
   "color.remove": "Šalinti „{setting}“ ({name})",
@@ -1630,7 +1630,6 @@
   "rules.field.label": "Etiketė",
   "rules.label_hint": "Rodoma vietoj kalendoriaus etiketės. Tuščia palieka kalendoriaus etiketę.",
   "rules.field.color": "Spalva",
-  "rules.color_hint": "Bet kuri CSS spalva, pvz., #e91e63 arba teal. Tuščia palieka kalendoriaus spalvą.",
   "rules.fold.offer": "Šie įrašai ({count}) suteikia kalendoriaus {name} įvykiams etiketę arba spalvą pagal jų žodžius. Sujungti į taisykles paverčia juos vienu įrašu su taisykle kiekvienam: visi įvykiai rodomi kaip dabar, o kalendoriaus {name} antraštė ir filtro taškas tada rodo jo paties išvaizdą.",
   "rules.fold.button": "Sujungti į taisykles",
   "rules.fold.done": "{name} sujungtas į taisykles"
