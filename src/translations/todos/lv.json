@@ -88,6 +88,7 @@
   "comingUp": "Drīzumā",
   "listsHidden": "Filtrs paslēpj visus darāmo lietu sarakstus.",
   "showLists": "Rādīt sarakstus",
+  "openInTodos": "Atvērt skatā „Uzdevumi“",
   "shownCount": {
     "zero": "Parādīti: {count}",
     "one": "Parādīti: {count}",

@@ -88,6 +88,7 @@
   "comingUp": "Urmează",
   "listsHidden": "Filtrul ascunde toate listele de sarcini.",
   "showLists": "Arată listele",
+  "openInTodos": "Deschide în Sarcini",
   "shownCount": {
     "one": "se afișează {count}",
     "few": "se afișează {count}",

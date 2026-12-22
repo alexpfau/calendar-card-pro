@@ -919,7 +919,9 @@ export function createSidebar(
       blocks.length * (alone ? readings.bare : readings.header) +
       rows * rowPx +
       statusCount(blocks) * readings.status +
-      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
+      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more +
+      // The line that ends a block shown alone.
+      (alone && host.setup().reachable ? readings.more : 0);
     return fitRoom(readings.height, used, blocks.length, rows, {
       row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
       head: alone ? 0 : growth.head,
@@ -1486,6 +1488,26 @@ export function createSidebar(
       @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement, count)}
     >
       ${text}
+    </button>`;
+  };
+
+  /**
+   * What ends a block the List Switcher shows alone: a quiet line into its own page in the To-dos
+   * view, where its unseen header would lead.
+   *
+   * @param item - The block
+   * @returns The line
+   */
+  const openLine = (item: SwitcherItem) => {
+    const text = strings().openInTodos;
+    return html`<button
+      type="button"
+      class="todo-sb-more todo-sb-open"
+      style=${item.color ? `--calendar-card-todo-ring:${item.color}` : nothing}
+      aria-label=${session.inDirection(`${item.name}: ${text}`)}
+      @click=${() => route(item.key)}
+    >
+      <span class="todo-sb-open-words">${session.inDirection(text)}</span>${chevron()}
     </button>`;
   };
 
@@ -2548,6 +2570,7 @@ export function createSidebar(
                               )
                             : nothing
                         }
+                        ${shown && reachable ? openLine(shown) : nothing}
                       </section>`;
                     },
                   )

@@ -91,6 +91,7 @@
   "comingUp": "Предстоящие",
   "listsHidden": "Все списки дел скрыты фильтром.",
   "showLists": "Показать списки",
+  "openInTodos": "Открыть в «Задачах»",
   "shownCount": {
     "one": "показана {count}",
     "few": "показаны {count}",

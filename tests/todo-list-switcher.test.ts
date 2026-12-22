@@ -267,7 +267,7 @@ describe('the List Switcher', () => {
     expect(blocks(card)).toEqual([LIST.groceries]);
     // Far more than the 400 px measured hold: the sidebar scrolls rather than say "+N more".
     expect(rows(card)).toBe(20);
-    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toBeNull();
+    expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more:not(.todo-sb-open)')).toBeNull();
     expect($(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-head')).toBeNull();
     expect(text($(card, '.todo-sb-scroll > .todo-sb-block h3.todo-visually-hidden'))).toBe(
       'Groceries, 20 to-dos',
@@ -282,6 +282,36 @@ describe('the List Switcher', () => {
     ]);
     // Today counts every list, whichever is shown.
     expect(text($(card, '.todo-sb-segment[data-mode="today"] .todo-count'))).toBe('2');
+  });
+
+  it('ends a list shown alone with a way into its own page, and All with none', async () => {
+    const card = await mount();
+    const link = () => $(card, '.todo-sb-scroll > .todo-sb-block > button.todo-sb-open');
+    expect(link()).toBeNull();
+    for (const [key, name] of [
+      [LIST.groceries, 'Groceries'],
+      [LIST.anna, 'Anna'],
+    ]) {
+      await choose(card, key);
+      expect(text(link())).toBe('Open in To-dos');
+      expect(link()!.getAttribute('aria-label')).toBe(`${name}: Open in To-dos`);
+      // The last of what scrolls, after every to-do.
+      expect(link()!.nextElementSibling).toBeNull();
+    }
+    link()!.click();
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(400);
+    await settle([card]);
+    expect(
+      $(card, '.todo-rail-row[aria-current="true"], .todo-rail-row.selected')?.dataset.at,
+    ).toBe(LIST.anna);
+  });
+
+  it('offers no way into a To-dos view the card does not have', async () => {
+    const card = await mount({}, { sidebar_list_switcher: true, view_in: 'full_size' });
+    await choose(card, LIST.groceries);
+    expect(rows(card)).toBe(20);
+    expect($(card, '.todo-sb-open')).toBeNull();
   });
 
   it('brings every list back by a second press, or by All', async () => {

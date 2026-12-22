@@ -4572,6 +4572,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       cursor: pointer;
     }
 
+    .todo-sb-open-words {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-sb-open > .todo-chevron {
+      flex: none;
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
     /* A Today heading's Overdue word, and its chevron, in the overdue ink; as specific as
        .todo-route .todo-list-name, which would otherwise win. Today's word and chevron take the
        heading ink, of the primary color: the primary color itself falls short of 4.5:1 as text. */

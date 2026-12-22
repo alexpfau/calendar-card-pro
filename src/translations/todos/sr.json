@@ -88,6 +88,7 @@
   "comingUp": "Предстојеће",
   "listsHidden": "Филтер скрива све листе обавеза.",
   "showLists": "Прикажи листе",
+  "openInTodos": "Отвори у Задацима",
   "shownCount": {
     "one": "{count} приказан",
     "few": "{count} приказана",

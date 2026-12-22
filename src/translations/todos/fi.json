@@ -85,6 +85,7 @@
   "comingUp": "Tulossa",
   "listsHidden": "Suodatin piilottaa kaikki tehtävälistat.",
   "showLists": "Näytä listat",
+  "openInTodos": "Avaa Tehtävät-näkymässä",
   "shownCount": {
     "one": "{count} näkyvissä",
     "other": "{count} näkyvissä"

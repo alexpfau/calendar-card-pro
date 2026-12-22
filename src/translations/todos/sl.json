@@ -91,6 +91,7 @@
   "comingUp": "Prihajajoče",
   "listsHidden": "Filter skriva vse sezname opravil.",
   "showLists": "Prikaži sezname",
+  "openInTodos": "Odpri v Opravilih",
   "shownCount": {
     "one": "{count} prikazano",
     "two": "{count} prikazani",

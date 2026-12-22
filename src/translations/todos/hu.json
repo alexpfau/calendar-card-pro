@@ -85,6 +85,7 @@
   "comingUp": "Hamarosan",
   "listsHidden": "A szűrő minden teendőlistát elrejt.",
   "showLists": "Listák megjelenítése",
+  "openInTodos": "Megnyitás a Teendőkben",
   "shownCount": {
     "one": "{count} látható",
     "other": "{count} látható"

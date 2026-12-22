@@ -82,6 +82,7 @@
   "comingUp": "即将到期",
   "listsHidden": "所有待办事项清单都已被筛选器隐藏。",
   "showLists": "显示清单",
+  "openInTodos": "在“待办”中查看",
   "shownCount": {
     "other": "已显示 {count} 项"
   },

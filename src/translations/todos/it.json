@@ -85,6 +85,7 @@
   "comingUp": "Prossime",
   "listsHidden": "Il filtro nasconde tutte le liste di attività.",
   "showLists": "Mostra le liste",
+  "openInTodos": "Apri in Attività",
   "shownCount": {
     "one": "{count} mostrata",
     "other": "{count} mostrate"

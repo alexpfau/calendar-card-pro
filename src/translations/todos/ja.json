@@ -82,6 +82,7 @@
   "comingUp": "近日中",
   "listsHidden": "フィルターによってすべてのToDoリストが非表示になっています。",
   "showLists": "リストを表示",
+  "openInTodos": "ToDo画面で開く",
   "shownCount": {
     "other": "{count}件を表示中"
   },

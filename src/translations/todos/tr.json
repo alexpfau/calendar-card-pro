@@ -85,6 +85,7 @@
   "comingUp": "Yaklaşanlar",
   "listsHidden": "Filtre tüm yapılacaklar listelerini gizliyor.",
   "showLists": "Listeleri göster",
+  "openInTodos": "Yapılacaklar'da aç",
   "shownCount": {
     "one": "{count} gösteriliyor",
     "other": "{count} gösteriliyor"

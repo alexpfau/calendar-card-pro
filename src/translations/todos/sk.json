@@ -88,6 +88,7 @@
   "comingUp": "Nadchádzajúce",
   "listsHidden": "Filter skrýva všetky zoznamy úloh.",
   "showLists": "Zobraziť zoznamy",
+  "openInTodos": "Otvoriť v Úlohách",
   "shownCount": {
     "one": "{count} zobrazená",
     "few": "{count} zobrazené",

@@ -358,7 +358,8 @@ the card's whole body.
 - **List Switcher.** `list-switcher.ts` draws a choice per Lists-mode block, by the block's key
   (`list:` or `profile:`), and scrolls through the kit's `strip`, the filter chips'
   `chip-strip.ts`. A block shown alone draws every row, so the fill counts nothing for it. Its
-  header is read but not seen, and what the header held at its end stands beside the tabs. The key is
+  header is read but not seen, and what the header held at its end stands beside the tabs, and the way
+  it led, into the list's own page, ends the block. The key is
   a device choice (`TodoChoice.sidebarList`), held by the card as the mode is, and absent for All.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
   `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares

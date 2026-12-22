@@ -85,6 +85,7 @@
   "comingUp": "Hurrengoak",
   "listsHidden": "Iragazkiak egitekoen zerrenda guztiak ezkutatzen ditu.",
   "showLists": "Erakutsi zerrendak",
+  "openInTodos": "Ireki Egitekoak ikuspegian",
   "shownCount": {
     "one": "{count} erakutsita",
     "other": "{count} erakutsita"

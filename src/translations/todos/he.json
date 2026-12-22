@@ -88,6 +88,7 @@
   "comingUp": "בקרוב",
   "listsHidden": "כל רשימות המטלות מוסתרות על ידי המסנן.",
   "showLists": "הצגת רשימות",
+  "openInTodos": "פתיחה בתצוגת משימות",
   "shownCount": {
     "one": "{count} מוצגת",
     "two": "{count} מוצגות",

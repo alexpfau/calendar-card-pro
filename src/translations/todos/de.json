@@ -85,6 +85,7 @@
   "comingUp": "Demnächst",
   "listsHidden": "Alle To-do-Listen sind durch den Filter ausgeblendet.",
   "showLists": "Listen anzeigen",
+  "openInTodos": "In „Aufgaben“ öffnen",
   "shownCount": {
     "one": "{count} angezeigt",
     "other": "{count} angezeigt"

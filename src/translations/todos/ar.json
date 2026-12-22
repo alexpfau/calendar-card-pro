@@ -97,6 +97,7 @@
   "comingUp": "القادمة",
   "listsHidden": "كل قوائم المهام مخفية بواسطة المرشّح.",
   "showLists": "إظهار القوائم",
+  "openInTodos": "فتح في «مهام»",
   "shownCount": {
     "zero": "المعروضة: {count}",
     "one": "المعروضة: {count}",

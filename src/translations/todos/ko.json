@@ -82,6 +82,7 @@
   "comingUp": "다가오는 할 일",
   "listsHidden": "필터로 인해 모든 할 일 목록이 숨겨져 있습니다.",
   "showLists": "목록 표시",
+  "openInTodos": "할 일 탭에서 열기",
   "shownCount": {
     "other": "{count}개 표시됨"
   },

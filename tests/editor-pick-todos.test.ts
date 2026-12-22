@@ -523,8 +523,8 @@ describe('Pick From Preview’s to-do parts', () => {
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
         '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
-        // What a list shown alone keeps unseen, its heading and the probe it is measured by; and its +,
-        // beside the tabs, below.
+        // What a list shown alone keeps unseen, its heading and the probe it is measured by; and its +
+        // beside the tabs and its way into its own page, below.
         '.todo-sidebar ⊃ h3.todo-visually-hidden',
         '.todo-sidebar ⊃ section.todo-sb-block',
         '.todo-sidebar ⊃ span',
@@ -532,8 +532,10 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sidebar ⊃ span.todo-meta',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due',
         '.todo-sidebar ⊃ span.todo-meta.todo-sb-due-long',
+        '.todo-sidebar ⊃ span.todo-sb-open-words',
         '.todo-sidebar ⊃ span.todo-title',
         '.todo-sidebar ⊃ svg.todo-icon',
+        '.todo-sidebar ⊃ svg.todo-icon.todo-chevron',
         '.todo-sort ⊃ span',
         '.todo-sort ⊃ svg.todo-icon',
         '.todo-sort-menu ⊃ span.layout-menu-label',

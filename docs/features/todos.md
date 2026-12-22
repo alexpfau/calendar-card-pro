@@ -675,6 +675,8 @@ todos:
 - **Press an avatar** to see that list alone, with every to-do in it; a long list scrolls. The
   other avatars gray out, and the list's title makes way for to-dos: its **+** moves up beside
   **Today** and **Lists**. Press the avatar again, or **All**, to bring every list back.
+- **Open in To-dos**, after the last to-do, opens the same list in the
+  [To-dos view](#the-to-dos-view), on a card that has one.
 - **On a touchscreen, a swipe moves one step** along **Today**, **All** and then each list, and back,
   stopping at either end. A swipe on the avatars scrolls them, where there are more than fit.
 - **A [profile with several lists](#a-profile-with-several-lists)** has one avatar, which shows them
