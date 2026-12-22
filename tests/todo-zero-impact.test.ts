@@ -242,6 +242,8 @@
  *
  * Stopping the refresh arrow when the load ends changes only the card's stylesheet fingerprint,
  * including in `reconfigured-from-a-list`.
+ * Hiding the empty-day title when no shown calendar answered on a card with to-dos changes that
+ * fingerprint again, without changing the DOM or activity recorded here.
  */
 
 import { readFileSync } from 'node:fs';

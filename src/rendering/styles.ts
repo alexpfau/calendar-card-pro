@@ -4150,6 +4150,11 @@ export const cardStyles = css`
      in one layout never drift apart (backlog item 680). A layout drawing its titles at another
      weight sets the property once on what holds them, as the wide Month does on its weeks. List's
      all-day title pill is the one title that keeps a weight of its own (.allday-title-pill). */
+  /* Keep the line's space (and the date cell in List) without showing or announcing a claim. */
+  .unknown-empty-days .empty-day-title {
+    visibility: hidden;
+  }
+
   .event-title {
     font-weight: var(--calendar-card-font-weight-event, 500);
     line-height: 1.2;

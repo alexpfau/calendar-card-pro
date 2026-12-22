@@ -325,8 +325,70 @@ describe('dated to-dos beside a calendar failure', () => {
     } else {
       expect(text(content)).toContain('Pack the swim bag');
     }
-    expect(text(content)).not.toContain('No events');
+    if (view === 'list' || view === 'column') {
+      const placeholders = $$(card, '.empty-day-title');
+      expect(placeholders.length).toBeGreaterThan(0);
+      for (const placeholder of placeholders) {
+        expect(getComputedStyle(placeholder).visibility).toBe('hidden');
+      }
+    } else {
+      expect(text(content)).not.toContain('No events');
+    }
     expect(content.querySelector('[aria-label*="No events"]')).toBeNull();
+  });
+
+  it.each([
+    ['list', '.date-column .day-add-button'],
+    ['column', '.column-day-header.day-add-button'],
+  ])('keeps the empty date and its add action in %s', async (view, selector) => {
+    failedCalendars = new Set([ANNA, BEN]);
+    lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
+    const card = await mount(
+      { view, show_empty_today: true, day_tap_action: { action: 'add-event' } },
+      900,
+    );
+    const date = $(card, '#calendar-card-day-2026-06-17')!;
+    const add = date.closest<HTMLElement>(selector);
+    expect(add?.getAttribute('role')).toBe('button');
+    expect(add?.getAttribute('aria-label')).toBe('Add to-do');
+    expect(add?.getAttribute('aria-describedby')).toBe(date.id);
+    expect(add?.tabIndex).toBe(0);
+    expect(getComputedStyle($(card, '.empty-day-title')!).visibility).toBe('hidden');
+  });
+
+  it('keeps already loaded events and empty-date rows after a failed refresh', async () => {
+    const card = await mount({
+      view: 'list',
+      show_empty_days: true,
+      days_to_show: 7,
+      toolbar: { show: true, refresh: true },
+    });
+    const date = () => $(card, '.day-table:has(.empty-day-title) .date-column');
+    const before = date();
+    expect(before).not.toBeNull();
+    const event = text($(card, '.event-title:not(.empty-day-title)'));
+    expect(event).not.toBe('');
+    failedCalendars = new Set([ANNA, BEN]);
+    $(card, '.refresh-button')!.click();
+    await play(card);
+    expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Anna, Ben");
+    expect(text($(card, '.event-title:not(.empty-day-title)'))).toBe(event);
+    expect(date()).toBe(before);
+    expect(getComputedStyle($(card, '.empty-day-title')!).visibility).toBe('hidden');
+  });
+
+  it('does not count a calendar hidden by the filter as an answer', async () => {
+    failedCalendars.add(BEN);
+    calendarEvents = [];
+    lists = { [CHORES]: [pushed('bag', 'Pack the swim bag', { due: '2026-06-18' })] };
+    const card = await mount({
+      view: 'list',
+      show_empty_today: true,
+      entities: [{ entity: ANNA, hidden_by_default: true }, BEN],
+      toolbar: { show: true, legend: 'chips' },
+    });
+    expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Ben");
+    expect(getComputedStyle($(card, '.empty-day-title')!).visibility).toBe('hidden');
   });
 
   it('keeps empty-day notices once a shown calendar answers, even with no events', async () => {
@@ -336,6 +398,7 @@ describe('dated to-dos beside a calendar failure', () => {
     const card = await mount({ view: 'list', show_empty_today: true });
     expect(text($(card, '.fetch-error-text'))).toContain("Couldn't load: Ben");
     expect(text($(card, '.content-container'))).toContain('No events');
+    expect(getComputedStyle($(card, '.empty-day-title')!).visibility).not.toBe('hidden');
     expect(text($(card, '.content-container'))).toContain('Pack the swim bag');
   });
 });

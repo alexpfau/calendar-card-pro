@@ -14775,16 +14775,7 @@ class CalendarCardPro extends LitElement {
       const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
-      const ringed = Search.ringIn(
-        unknownEmptyDays
-          ? composed.map((day) =>
-              day.events.some((event) => event._isEmptyDay)
-                ? { ...day, events: day.events.filter((event) => !event._isEmptyDay) }
-                : day,
-            )
-          : composed,
-        ringTarget,
-      );
+      const ringed = Search.ringIn(composed, ringTarget);
       this._searchRingDrawn = ringed.found;
       this._searchRingBehindMore = null;
       this._searchRingPending = false;
@@ -14883,6 +14874,7 @@ class CalendarCardPro extends LitElement {
         Localize.getTranslations(this.effectiveLanguage)[
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
+      unknownEmptyDays,
     );
   }
 
