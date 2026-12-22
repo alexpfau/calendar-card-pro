@@ -21,6 +21,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
 import { DatePicker } from '../src/rendering/date-picker';
+import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { getLocalDateKey } from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
@@ -76,7 +77,6 @@ interface CardUnderTest extends HTMLElement {
   _columnCount: number;
   _failureCountHint: number;
   _newEventDate(): Date;
-  _pickSearchDay(day: string): void;
   requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
 }
@@ -1208,18 +1208,51 @@ describe('the date navigation', () => {
     expect(range(list)).toBe(`Dec 30${TO}Jan 3`);
   });
 
-  it('does not mark Wide Month from paging, search, or a Narrow Month press', async () => {
+  it('does not mark Wide Month after paging in another layout', async () => {
     const card = await mount({ toolbar: { ...BASE.toolbar, view_switcher: true } });
     await measure(card, 900);
     await press(card, 'next');
     await switchTo(card, 'month');
     expect(wideMonthMark(card)).toBeNull();
+  });
 
-    card._pickSearchDay('2026-06-24');
-    await settle(card);
-    expect(wideMonthMark(card)).toBeNull();
+  it('clears a heading pick when selecting a search result on the same Month page', async () => {
+    const card = await mount({ view: 'month', toolbar: { ...BASE.toolbar, search: true } });
+    await measure(card, 900);
+    await pick(card, '2026-06-18');
+    expect(wideMonthMark(card)).toBe('2026-06-18');
+    const page = range(card);
 
+    let panel: SearchPanelParams | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      const { dialogTag, dialogParams } = (
+        event as CustomEvent<{ dialogTag: string; dialogParams: SearchPanelParams }>
+      ).detail;
+      if (dialogTag === SEARCH_PANEL_TAG) panel = dialogParams;
+    });
+    root(card).querySelector<HTMLButtonElement>('.search-button')!.click();
+    expect(panel).toBeDefined();
+    const source = panel!.source;
+    const detach = source.attach({ changed: () => {}, close: () => {} });
+    try {
+      await settle(card);
+      const result = source.find('Event 2026-06-24').groups.flatMap((group) => group.hits);
+      expect(result.map(({ row }) => row.day)).toEqual(['2026-06-24']);
+      source.pick(result[0].row.id);
+      await settle(card);
+      expect(range(card)).toBe(page);
+      expect(wideMonthMark(card)).toBeNull();
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-24');
+    } finally {
+      detach();
+    }
+  });
+
+  it('clears a heading pick when tapping another day in Narrow Month', async () => {
+    const card = await mount({ view: 'month' });
     await measure(card, 320);
+    await pick(card, '2026-06-18');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-18');
     const cell = [
       ...root(card).querySelectorAll<HTMLElement & { calendarCardMonthCell: number }>(
         '.month-narrow .month-day',
@@ -1229,6 +1262,7 @@ describe('the date navigation', () => {
     cell!.click();
     await settle(card);
     expect(cell!.classList).toContain('month-selected');
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-06-25');
     await measure(card, 900);
     expect(wideMonthMark(card)).toBeNull();
   });
