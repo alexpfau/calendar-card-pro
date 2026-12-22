@@ -468,6 +468,8 @@ export function createSidebar(
    * @returns The choices, none where no row is drawn, and the one shown
    */
   const switcherOf = (mode: SidebarMode, lists: readonly ListModel[]) => {
+    // First, so one that draws no row ends it too, and it is gone should this one come back.
+    if (revealed && revealed.config !== host.configKey()) revealed = undefined;
     if (mode !== 'lists' || !session.todos().sidebar_list_switcher) return { items: [] };
     const groups = groupsOf(session);
     const items = switcherItems(
@@ -475,7 +477,6 @@ export function createSidebar(
       listBlocks(lists, (listId) => groupOf(groups, listId)),
     );
     if (items.length < 2) return { items: [] };
-    if (revealed && revealed.config !== host.configKey()) revealed = undefined;
     const wanted = host.inert() ? undefined : (revealed?.key ?? session.sidebarList());
     return { items, shown: items.find((item) => item.key === wanted) };
   };
