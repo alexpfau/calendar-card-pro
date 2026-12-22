@@ -1567,6 +1567,18 @@ export default css`
     flex: 1 1 12em;
   }
 
+  .audit-head > .cal-badge-text + .heading {
+    flex-basis: min(12em, 50%);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .audit-head > .cal-badge-text ~ .text-button {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
   .audit-meta {
     color: var(--secondary-text-color);
     font-size: 12px;
@@ -2541,8 +2553,7 @@ export default css`
     background: var(--cal-dot, var(--primary-color));
   }
 
-  /* One slot on every row of a list where any calendar has a label, so the names align. A text
-     label wider than it is cut. */
+  /* Keep the compact slot for glyphs, pictures and rows without a label. */
   .cal-badge {
     flex: none;
     display: inline-flex;
@@ -2561,6 +2572,21 @@ export default css`
     width: 24px;
     height: 24px;
     object-fit: contain;
+  }
+
+  .cal-badge-text {
+    flex: 0 1 auto;
+    inline-size: auto;
+    min-inline-size: 24px;
+    max-inline-size: min(40%, 7em);
+  }
+
+  .cal-badge-word {
+    min-inline-size: 0;
+    line-height: 24px;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
   }
 
   .cal-text {
@@ -3205,18 +3231,29 @@ export default css`
     gap: 8px;
   }
 
+  .move-prefix {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   .move-prefix .ccp-avatar {
     --ccp-avatar-size: 24px;
     font-size: 11px;
     flex: none;
   }
 
-  .move-prefix .cal-badge {
+  .move-prefix .cal-badge:not(.cal-badge-text) {
     inline-size: auto;
     min-inline-size: 24px;
     max-inline-size: 100%;
+  }
+
+  .move-prefix .cal-badge {
     font-size: 15px;
-    text-overflow: ellipsis;
+  }
+
+  .move-prefix .cal-badge-text {
+    max-inline-size: 100%;
   }
 
   .move-swatch {

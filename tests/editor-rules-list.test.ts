@@ -107,6 +107,43 @@ describe('the rules list', () => {
     expect(root(editor).querySelector('[data-focus="add-rule"]')).not.toBeNull();
   });
 
+  it('lets rule words use the label space without changing the icon and emoji slots', async () => {
+    const editor = await opened(
+      card([
+        { words: 'clinic', label: 'Health' },
+        { words: 'checkup', label: 'مواعيد الرعاية الصحية والوقاية' },
+        { words: 'pool', label: '🏊' },
+        SWIM,
+      ]),
+    );
+    editor.dir = 'rtl';
+    const badges = rows(editor).map((row) => row.querySelector('.cal-badge')!);
+    expect(badges.slice(0, 3).map((badge) => badge.textContent?.trim())).toEqual([
+      'Health',
+      'مواعيد الرعاية الصحية والوقاية',
+      '🏊',
+    ]);
+    for (const badge of badges.slice(0, 2)) {
+      expect(badge.getAttribute('dir')).toBe('auto');
+      const textStyle = getComputedStyle(badge.querySelector('.cal-badge-word')!);
+      expect(textStyle.textAlign).toBe('start');
+      expect(textStyle.textOverflow).toBe('ellipsis');
+      expect(textStyle.lineHeight).toBe('24px');
+    }
+    for (const badge of badges.slice(2)) {
+      expect(badge.hasAttribute('dir')).toBe(false);
+      expect(getComputedStyle(badge).width).toBe('24px');
+      expect(getComputedStyle(badge).justifyContent).toBe('center');
+    }
+  });
+
+  it('keeps the compact slot for single-character words and digits', async () => {
+    const editor = await opened(card(['A', 'W', '1'].map((label) => ({ words: label, label }))));
+    const badges = rows(editor).map((row) => row.querySelector('.cal-badge')!);
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['A', 'W', '1']);
+    for (const badge of badges) expect(getComputedStyle(badge).minInlineSize).toBe('24px');
+  });
+
   it('adds a rule, open for its words, as one step Undo takes back', async () => {
     const editor = await opened();
     await press(editor, root(editor).querySelector('[data-focus="add-rule"]'));
