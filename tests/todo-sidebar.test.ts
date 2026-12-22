@@ -2062,6 +2062,16 @@ describe('the sidebar’s slots and geometry', () => {
       [both, '--todo-sb-tab-height', '44px'],
       [both, '--todo-sb-head', '44px'],
     ]);
+    // A short word such as Lists is widened to it too, by a rule that outweighs the plain one after.
+    const wide = declarations(todoStyles(css).cssText).filter(
+      (decl) =>
+        decl.property === 'min-inline-size' &&
+        decl.selectors.some((x) => x.endsWith('.todo-sb-segment')),
+    );
+    expect(wide.map((decl) => [decl.at.join(), decl.selectors.join(), decl.value])).toEqual([
+      ['@media (pointer: coarse)', '.todo-sb-mode > .todo-sb-segment', '44px'],
+      ['', '.todo-sb-segment', '36px'],
+    ]);
     // A mouse keeps each density's own sizes, pinned above.
     expect(declared('.todo-sb.todo-surface')['--todo-sb-head']).toBe('32px');
     expect(declared('.todo-sb-more')).toMatchObject({

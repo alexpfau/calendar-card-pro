@@ -3623,6 +3623,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         --todo-sb-tab-height: 44px;
         --todo-sb-head: 44px;
       }
+
+      .todo-sb-mode > .todo-sb-segment {
+        min-inline-size: 44px;
+      }
     }
 
     /*
@@ -3649,7 +3653,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        shown one underlined in the chosen ink and the other in the secondary, at 13px, a step under
        the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
        heading rather than as a second switcher beside the toolbar's. Each is a 44px target at
-       least, sized by its words, truncating only as a last resort. The room under it, or under the
+       least under a finger, sized by its words, truncating only as a last resort. The room under it, or under the
        heading that stands in its place, is the density's. */
     .todo-sb-mode {
       display: flex;
