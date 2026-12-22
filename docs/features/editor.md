@@ -271,9 +271,10 @@ list:
   otherwise it goes with them.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
 - In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
-  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
-  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
-  Calendar.
+  answer is a real edit of the card there. The **{ }** button in the stack's own row of buttons
+  takes the preview back before it shows the YAML, but **Show code editor** at the bottom of the
+  dialog and **Save** keep what the preview shows. Apply or cancel Quick Setup before you press
+  either, and the same goes for Split This Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
