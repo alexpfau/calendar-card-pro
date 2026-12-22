@@ -77,6 +77,7 @@ async function press(editor: Editor, control: HTMLElement | null | undefined): P
 async function openRow(
   editor: Editor,
   at: number,
+  form = 'words',
 ): Promise<
   HTMLElement & {
     data: Record<string, unknown>;
@@ -88,7 +89,7 @@ async function openRow(
   if (row.querySelector('[data-rule-fields]') === null) {
     await press(editor, row.querySelector<HTMLElement>('.cal-body'));
   }
-  return rows(editor)[at].querySelector('[data-rule-fields] ha-form') as HTMLElement & {
+  return rows(editor)[at].querySelector(`ha-form[data-rule-${form}]`) as HTMLElement & {
     data: Record<string, unknown>;
     error?: Record<string, string>;
     schema: Array<{ name: string; selector: unknown }>;
@@ -139,7 +140,7 @@ describe('the rules list', () => {
     const form = await openRow(editor, 0);
     await send(editor, form, { words: ['pool'] });
     expect(storedRules(editor)).toEqual([{ words: 'pool', label: 'mdi:swim', color }, MEETING]);
-    await send(editor, await openRow(editor, 0), { label: '', match: 'whole_words' });
+    await send(editor, await openRow(editor, 0, 'settings'), { label: '', match: 'whole_words' });
     expect(storedRules(editor)).toEqual([{ words: 'pool', color, match: 'whole_words' }, MEETING]);
   });
 
@@ -258,7 +259,7 @@ describe('the rules list', () => {
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     expect(root(editor).querySelectorAll('[data-rule-fields]')).toHaveLength(0);
     const before = JSON.stringify(lastConfig(editor));
-    await send(editor, swim, { color: 'red' });
+    await send(editor, swim, { words: ['red'] });
     expect(JSON.stringify(lastConfig(editor))).toBe(before);
   });
 
@@ -312,7 +313,7 @@ describe('the rules list', () => {
       });
       expect(form.error?.words !== undefined).toBe(words === '(swim');
       expect(reportsOf(editor)).toHaveLength(0);
-      await send(editor, form, { match: 'start' });
+      await send(editor, await openRow(editor, 0, 'settings'), { match: 'start' });
       expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
       await send(editor, form, { words: 'pool' });
       expect(storedRules(editor)).toEqual([{ ...original, words: 'pool', match: 'start' }]);
@@ -327,7 +328,10 @@ describe('the rules list', () => {
     const words = String.raw`cycling\/running`;
     const editor = await opened(card([{ words }]));
     const form = await openRow(editor, 0);
+    const settings = await openRow(editor, 0, 'settings');
     expect(wordsToggle(editor, 0)?.textContent).toContain('Use a Pattern');
+    expect(form.nextElementSibling).toBe(wordsToggle(editor, 0));
+    expect(wordsToggle(editor, 0)?.nextElementSibling).toBe(settings);
     await send(editor, form, { words: ['cycling/running', ''] });
     expect(form.data.words).toEqual(['cycling/running', '']);
     expect(reportsOf(editor)).toHaveLength(0);
@@ -335,8 +339,10 @@ describe('the rules list', () => {
     expect(form.data.words).toBe(words);
     expect(wordsToggle(editor, 0)?.textContent).toContain('Use Words');
     expect(root(editor).activeElement).toBe(wordsToggle(editor, 0));
-    // Resending the same pattern with another edit must not change its spelling.
-    await send(editor, form, { words, match: 'start' });
+    expect(form.nextElementSibling).toBe(wordsToggle(editor, 0));
+    expect(wordsToggle(editor, 0)?.nextElementSibling).toBe(settings);
+    // A settings edit leaves the word form's authored spelling and draft alone.
+    await send(editor, settings, { match: 'start' });
     expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
     await press(editor, wordsToggle(editor, 0));
     expect(form.data.words).toEqual(['cycling/running', '']);
@@ -368,13 +374,30 @@ describe('the rules list', () => {
     expect(wordsToggle(editor, 0)).toBeNull();
     await send(editor, form, { words: words.replace('\r\n', '\n') });
     expect(reportsOf(editor)).toHaveLength(0);
-    await send(editor, form, { words: words.replace('\r\n', '\n'), match: 'start' });
+    await send(editor, await openRow(editor, 0, 'settings'), { match: 'start' });
     expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
     await send(editor, form, { words: '^skating\nrunning$' });
     expect(storedRules(editor)).toEqual([{ words: '^skating\nrunning$', match: 'start' }]);
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([{ words, match: 'start' }]);
+  });
+
+  it('keeps late word and settings events scoped to their fields, with separate Undo steps', async () => {
+    const editor = await opened();
+    const words = await openRow(editor, 0);
+    const settings = await openRow(editor, 0, 'settings');
+    await send(editor, settings, { match: 'start' });
+    await send(editor, words, { words: ['pool'], match: 'whole_words' });
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool', match: 'start' }, MEETING]);
+    await send(editor, settings, { label: '', words: 'swim' });
+    expect(storedRules(editor)).toEqual([{ words: 'pool', match: 'start' }, MEETING]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool', match: 'start' }, MEETING]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, match: 'start' }, MEETING]);
   });
 
   it('keeps a label the row cannot edit as written', async () => {
