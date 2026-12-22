@@ -1356,8 +1356,9 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    chip, lane, profile and every button name mean nothing at first mention. Give the visual
    editor's way before the YAML, and put anything a reader must do in numbered steps. Before
    review, have readers who see only the rendered notes retell them in their own words, and
-   rewrite what they get wrong or have to guess, checking each reworded claim against the code
-   again.
+   rewrite what they get wrong, and any guess that could make someone do the wrong thing or
+   miss something on their own card. Compare the rewrite with the old text and the code, since
+   readers cannot report what went missing.
 
    `check:docs` now reads `package.json` and requires all three to name that exact
    version: a `# Calendar Card Pro vX.Y.Z` section in the release notes, a `## vX.Y`
