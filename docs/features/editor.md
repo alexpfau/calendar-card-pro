@@ -991,7 +991,7 @@ It takes three steps:
 | Step       | What it asks                                                                                                                                                                                                                        |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **How**    | **All-Day vs. With a Time**, or **By Words**: the words, whether to look for them in the event's title, location or description, and whether they match anywhere or only as [whole words](/features/filtering#matching-whole-words) |
-| **Colors** | A color and a label for each part; the first keeps the entry's color                                                                                                                                                                |
+| **Colors** | A color and a label for each part; the first keeps the entry's color. If the entry follows its profile's color, the first part previews that color and keeps following the profile unless you pick another source.                  |
 | **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                                                                                                                  |
 
 Splitting all-day from timed events writes `event_type` on each part. Splitting by words writes

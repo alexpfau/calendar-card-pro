@@ -8,7 +8,7 @@
 import { type TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
-import { type StripAction, strip } from './calendars';
+import { type StripAction, rowLabel, strip } from './calendars';
 
 /** One stored line, as its row shows it. */
 export interface AuditRow {
@@ -129,11 +129,7 @@ export function auditGroup(group: AuditGroupView): TemplateResult {
                 aria-hidden="true"
                 style=${styleMap(group.color ? { '--cal-dot': group.color } : {})}
               ></span>
-              ${
-                group.badge
-                  ? html`<span class="cal-badge" aria-hidden="true">${group.badge}</span>`
-                  : nothing
-              }
+              ${rowLabel(group.badge ? { type: 'text', value: group.badge } : undefined, false)}
               <h4 class="heading" tabindex="-1">${group.title}</h4>`
           : html`<h3 class="heading" tabindex="-1">${group.title}</h3>`
       }
