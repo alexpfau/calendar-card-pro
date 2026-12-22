@@ -26,6 +26,7 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   buttonKeys: '_buttonKeys',
   todoListKeys: '_todoListKeys',
   ruleKeys: '_ruleKeys',
+  ruleLabelModes: '_ruleLabelModes',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -36,9 +37,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
   session: [
     // The toolbar buttons' rows open, Add Button's among them.
     '_openButtons',
-    // A calendar entry's rule rows open, and how each edits its label where it was switched.
+    // A calendar entry's rule rows open.
     '_openRules',
-    '_ruleLabelModes',
     // How often each rule row was removed, so a form drawn before cannot write once Undo returns it.
     '_ruleRemovals',
     '_quickSetup',
@@ -304,6 +304,7 @@ describe('the undo state policy', () => {
     state._entryKeys = [99];
     state._buttonKeys = [98];
     state._ruleKeys = new Map([[97, [96]]]);
+    state._ruleLabelModes = new Map([['moved', 'icon']]);
     state._restore(snapshot);
     for (const [member, field] of Object.entries(SNAPSHOT_FIELDS)) {
       expect(asHeld(state[field]), member).toEqual(snapshot[member as keyof Snapshot]);

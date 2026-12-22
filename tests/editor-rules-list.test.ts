@@ -27,6 +27,7 @@ type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 interface Internals {
   _undo(): void;
+  _redo(): void;
 }
 
 const SWIM = { words: 'swim', label: 'mdi:swim' };
@@ -228,6 +229,22 @@ describe('the rules list', () => {
       expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: '👪' });
     },
   );
+
+  it('brings back the type a label was edited under on Undo and Redo', async () => {
+    const editor = await opened(card([{ words: 'gym', label: '👪' }]));
+    await send(editor, await openRow(editor, 0), { label: '/local/pictures/seed.png' });
+    await send(editor, await openRow(editor, 0), { label_mode: 'icon' });
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ words: 'gym', label: '👪' }]);
+    expect((await openRow(editor, 0)).data).toMatchObject({ label_mode: 'text', label: '👪' });
+    (editor as unknown as Internals)._redo();
+    await editor.updateComplete;
+    expect((await openRow(editor, 0)).data).toMatchObject({
+      label_mode: 'text',
+      label: '/local/pictures/seed.png',
+    });
+  });
 
   it('keeps a newly chosen type when a closed form sends a change late', async () => {
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
