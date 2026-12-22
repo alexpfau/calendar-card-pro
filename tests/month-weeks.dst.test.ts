@@ -329,19 +329,31 @@ describe('the weeks Month opens on', () => {
   it.each([
     // Wednesday 25 November: four weeks from Monday 23 hold eight November days and twenty of
     // December's.
-    ['four weeks mostly in the next month', new Date(2026, 10, 25, 10), 4, '2026-11-23'],
+    [
+      'four weeks mostly in the next month',
+      new Date(2026, 10, 25, 10),
+      4,
+      '2026-11-23',
+      '2026-11-25',
+    ],
     // Wednesday 2 December: one week from Monday 30 November holds one November day.
-    ['one week starting on a month’s last day', new Date(2026, 11, 2, 10), 1, '2026-11-30'],
+    [
+      'one week starting on a month’s last day',
+      new Date(2026, 11, 2, 10),
+      1,
+      '2026-11-30',
+      '2026-12-02',
+    ],
   ] as const)(
     'names the month of the first day shown, not the one with most days: %s',
-    async (_name, now, weeks, first) => {
+    async (_name, now, weeks, first, today) => {
       vi.setSystemTime(now);
       const card = await mount({ month: { start: 'week', weeks } });
       expect(month(card)).toMatchObject({
         heading: 'November 2026',
         rows: [first, expect.any(String)],
       });
-      expect(getLocalDateKey(headingDatePicker(card).date)).toBe(first);
+      expect(getLocalDateKey(headingDatePicker(card).date)).toBe(today);
       await press(card, 'next');
       expect(month(card).heading).toBe('December 2026');
     },
@@ -399,8 +411,8 @@ describe('paging the weeks', () => {
 
   it('opens the page holding a picked day, lined up with home', async () => {
     const card = await mount({});
-    // The picker opens on the page's first day.
-    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-11-16');
+    // At home the picker opens on today's date, even though the page starts on Monday.
+    expect(getLocalDateKey(headingDatePicker(card).date)).toBe('2026-11-18');
     await pick(card, '2026-12-25');
     expect(month(card).rows).toEqual(['2026-12-14', '2027-01-10']);
     // 107 days past home's first: three whole pages on, from Monday 8 February.
