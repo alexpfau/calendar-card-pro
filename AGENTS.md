@@ -1351,6 +1351,14 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    words against a 113-word high in v3.5/v3.6. A fix needing 300 words is carrying its own
    post-mortem; that belongs in the commit message, not the notes.
 
+   **Write the notes for a reader who has never seen the feature.** Explain a thing by what
+   the reader sees on screen, and where to find it, before using the card's own word for it:
+   chip, lane, profile and every button name mean nothing at first mention. Give the visual
+   editor's way before the YAML, and put anything a reader must do in numbered steps. Before
+   review, have readers who see only the rendered notes retell them in their own words, and
+   rewrite what they get wrong or have to guess, checking each reworded claim against the code
+   again.
+
    `check:docs` now reads `package.json` and requires all three to name that exact
    version: a `# Calendar Card Pro vX.Y.Z` section in the release notes, a `## vX.Y`
    entry in the archive, and `vX.Y` somewhere in the README's What's New. Before this
@@ -1497,6 +1505,8 @@ does, invited or not:
    body.
 3. Put the notes in the draft with `gh release edit vX.Y.Z-beta.N --notes-file <file>`, then
    publish it. Beta notes stay out of `docs/RELEASE_NOTES.md`, which records what shipped.
+   Write them for a reader who has never seen the feature, as step 2 of _Release process_ asks,
+   and have one such reader retell them before the draft is published.
 
 Any other tag shape fails the job at its first step; delete such a tag with
 `git push origin :refs/tags/<tag>`. Stable tags take the path described above, unchanged.
