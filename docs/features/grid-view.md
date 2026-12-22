@@ -61,7 +61,8 @@ time_grid:
 ```
 
 In the visual editor, open **Grid → Which Events → Hours**. Set **First Hour** and **Last Hour**
-to the minute, or choose **End of Day (24:00)** for the last hour.
+to the minute, or choose **End of Day (24:00)** for the last hour. Choose it again to return to the
+previous clock time. Clear a clock and leave the field to use its default.
 
 - An event partly outside the window is drawn clipped, with a subtle dashed mark on the side
   it runs past. Its accent bar, otherwise rounded at both ends, runs on square to the block's

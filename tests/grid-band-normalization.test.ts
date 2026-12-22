@@ -67,7 +67,6 @@ describe('joint band validation after card normalization', () => {
     { start_time: null, end_time: '19:00' },
     { start_time: true, end_time: '19:00' },
     { start_time: ['08:00'], end_time: '19:00' },
-    { start_time: null, end_time: '19:00' },
     { start_time: {}, end_time: '19:00' },
     { start_time: 'bad', end_time: '19:00' },
     { start_time: '08:00', end_time: 'bad' },
@@ -141,7 +140,7 @@ it.each([
   30_000,
 );
 
-it('writes and undoes End of Day, without converting a reversed pair or confusing it with 00:00', async () => {
+it('toggles End of Day and its clock without moving focus or converting a reversed pair', async () => {
   vi.spyOn(Logger, 'warn').mockImplementation(() => {});
   const editor = await mountEditor({
     config_version: 5,
@@ -158,20 +157,85 @@ it('writes and undoes End of Day, without converting a reversed pair or confusin
     { name: 'time_grid', schema: [{ name: 'end_time', selector: { text: { type: 'time' } } }] },
   ]);
   expect(reportsOf(editor)).toHaveLength(0);
+  midnight.focus();
   midnight.click();
   await editor.updateComplete;
   expect(reportsOf(editor)).toHaveLength(1);
   expect(midnight.getAttribute('aria-pressed')).toBe('true');
+  expect(field.querySelector('ha-form')).toBeNull();
+  expect(editor.shadowRoot!.activeElement).toBe(midnight);
   const endOfDay = lastConfig(editor)!;
   expect(endOfDay.time_grid).toEqual({ start_time: '19:00', end_time: '24:00' });
   expect(draw(endOfDay)).toEqual({ first: '19', last: '0' });
-  await changeField(editor, lastHour, '00:00');
-  const startOfDay = lastConfig(editor)!;
-  expect(startOfDay.time_grid).toEqual({ start_time: '19:00', end_time: '00:00' });
-  expect(draw(startOfDay)).toEqual({ first: '7', last: '22' });
+  midnight.click();
+  await editor.updateComplete;
+  expect(midnight.getAttribute('aria-pressed')).toBe('false');
+  expect(field.querySelector('ha-form')).not.toBeNull();
+  expect(editor.shadowRoot!.activeElement).toBe(midnight);
+  const restored = lastConfig(editor)!;
+  expect(restored.time_grid).toEqual({ start_time: '19:00', end_time: '08:30' });
+  expect(draw(restored)).toEqual({ first: '7', last: '22' });
+  await changeField(editor, lastHour, '23:45');
+  midnight.click();
+  await editor.updateComplete;
   const undo = editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="undo"]');
   expect(undo).not.toBeNull();
-  undo!.click();
-  await editor.updateComplete;
+  for (let step = 0; step < 3; step++) {
+    undo!.click();
+    await editor.updateComplete;
+  }
   expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '19:00', end_time: '24:00' });
+  expect(field.querySelector('ha-form')).toBeNull();
+  midnight.click();
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '19:00', end_time: '08:30' });
+});
+
+it('returns from an authored End of Day to the default end clock', async () => {
+  const editor = await mountEditor({
+    config_version: 5,
+    view: 'grid',
+    entities: ['calendar.anna'],
+    time_grid: { start_time: '08:00', end_time: '24:00' },
+  });
+  await goPage(editor, 'which_events');
+  const last = editor.shadowRoot!.querySelector('[data-field="layout:time_grid.end_time"]')!;
+  expect(last.querySelector('ha-form')).toBeNull();
+  last.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.click();
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '08:00' });
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('end_time', '22:00');
+});
+
+it('holds a focused empty clock, ignores 24:00 in the first clock, and removes only on blur', async () => {
+  const editor = await mountEditor({
+    config_version: 5,
+    view: 'grid',
+    entities: ['calendar.anna'],
+    time_grid: { start_time: '08:30', end_time: '23:30' },
+  });
+  await goPage(editor, 'which_events');
+  const id = 'layout:time_grid.start_time';
+  const form = formOf(editor, id)!;
+  form.tabIndex = 0;
+  form.focus();
+  await changeField(editor, id, '24:00');
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '08:30');
+  await changeField(editor, id, '');
+  expect(editor.shadowRoot!.activeElement).toBe(form);
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '');
+  expect(reportsOf(editor)).toHaveLength(0);
+  await changeField(editor, id, '08:45');
+  form.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '08:45', end_time: '23:30' });
+  await changeField(editor, id, '');
+  expect(reportsOf(editor)).toHaveLength(1);
+  form.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ end_time: '23:30' });
+  expect(valueOf(editor, 'layout:time_grid')).toHaveProperty('start_time', '07:00');
+  editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="undo"]')!.click();
+  await editor.updateComplete;
+  expect(lastConfig(editor)?.time_grid).toEqual({ start_time: '08:45', end_time: '23:30' });
 });

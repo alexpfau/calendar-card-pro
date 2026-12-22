@@ -917,14 +917,15 @@ filtering events.
 Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
 each row shows the rule's label as the card draws it, its words, and how they match and its color
 where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
-**Input Format**, **Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
+**Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
 one, open and ready for its words. The first rule whose words an event's title holds gives the event
 its look, so the order of the rows is the order the rules are tried in. Each change is one step
 **Undo** takes back, and searching for words such as _keyword_ or _label by word_ finds the section.
 
-With **Words & Phrases**, add one alternative per line. Punctuation matches literally, and letter
-case doesn't matter. Choose **Regular Expression** under **Input Format** to write or edit the
-pattern directly. A pattern that cannot be represented as literal words opens as written, and an
+Add one word or phrase per line. Punctuation matches literally, and letter case doesn't matter.
+Choose **Use a Pattern** to edit the regular expression directly, or **Use Words** to go back if the
+pattern can be represented as literal words. Paste one alternative per line into a single-line
+pattern to join them with `|`. A pattern already stored with line breaks opens as written, and an
 invalid pattern is flagged at **Words** without being removed.
 
 **Label Type** chooses an icon or text, such as an emoji; a picture, a person or a label of several parts is

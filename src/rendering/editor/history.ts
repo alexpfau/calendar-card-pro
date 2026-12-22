@@ -31,6 +31,8 @@ export interface Snapshot {
   readonly authoredRootKeys: ReadonlyArray<string>;
   readonly gridResetKeys: ReadonlyArray<string>;
   readonly gridReconciliation: ReadonlyArray<string>;
+  /** The clock time that End of Day replaced in this step, if it replaced one. */
+  readonly previousGridHour?: string;
   /** Text a field holds that does not parse yet, by pending key. */
   readonly pending: Readonly<Record<string, string>>;
   readonly migration: MigrationState;

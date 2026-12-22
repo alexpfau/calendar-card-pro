@@ -1155,6 +1155,8 @@ export class CalendarCardProEditor extends LitElement {
    * stored pattern: a term just added is empty, and writes nothing until it is typed.
    */
   @state() private _wordDrafts: ReadonlyMap<string, ReadonlyArray<string>> = new Map();
+  @state() private _emptyGridHour?: { slot: string; hour: unknown };
+  private _previousGridHour: string | undefined = undefined;
 
   @state() private _filter: Filter.FilterCriteria = { ...Filter.NO_FILTER };
 
@@ -1940,6 +1942,8 @@ export class CalendarCardProEditor extends LitElement {
       this._wordModes = new Map();
       this._avatarKinds = new Map();
       this._wordDrafts = new Map();
+      this._emptyGridHour = undefined;
+      this._previousGridHour = undefined;
       this._entryNotice = undefined;
       this._pending = {};
       this._gridReconciliation = [];
@@ -2369,6 +2373,7 @@ export class CalendarCardProEditor extends LitElement {
       authoredRootKeys: [...this._authoredRootKeys],
       gridResetKeys: [...this._gridResetKeys],
       gridReconciliation: [...this._gridReconciliation],
+      previousGridHour: this._previousGridHour,
       pending: { ...this._pending },
       migration: this._migration,
       entryKeys: config ? [...this._entryKeysFor((config.entities ?? []).length)] : [],
@@ -2440,6 +2445,8 @@ export class CalendarCardProEditor extends LitElement {
     this._authoredRootKeys = new Set(snapshot.authoredRootKeys);
     this._gridResetKeys = new Set(snapshot.gridResetKeys);
     this._gridReconciliation = [...snapshot.gridReconciliation];
+    this._previousGridHour = snapshot.previousGridHour;
+    this._emptyGridHour = undefined;
     this._pending = { ...snapshot.pending };
     this._migration = snapshot.migration;
     this._entryKeys = [...snapshot.entryKeys];
@@ -4119,6 +4126,7 @@ export class CalendarCardProEditor extends LitElement {
     const lastHour = field.id === 'layout:time_grid.end_time';
     const endOfDay = lastHour && hour === '24:00';
     const clock = endOfDay || (hour !== '24:00' && SplitReview.gridMinuteOf(hour) !== null);
+    const heldEmpty = this._emptyGridHour?.slot === slot && this._emptyGridHour.hour === hour;
     const schema = this._intern(
       slot,
       gridHour && !clock
@@ -4133,7 +4141,7 @@ export class CalendarCardProEditor extends LitElement {
       typeof hour === 'string' || typeof hour === 'number' ? String(hour) : JSON.stringify(hour);
     const data = this._intern(
       `${slot}.data`,
-      gridHour ? WriteFrames.withValue(projected, field, endOfDay ? '' : shownHour) : projected,
+      gridHour ? WriteFrames.withValue(projected, field, heldEmpty ? '' : shownHour) : projected,
     );
     const words = this._renderWords(WriteFrames.CARD_OWNER, field, all, ctx, slot, show);
     if (words !== undefined) return this._jumpedCardField(field, ctx, words);
@@ -4166,17 +4174,25 @@ export class CalendarCardProEditor extends LitElement {
                 type="button"
                 class="text-button"
                 aria-pressed=${String(endOfDay)}
-                aria-disabled=${String(endOfDay)}
-                @click=${() =>
-                  !endOfDay &&
+                @click=${() => {
+                  const next = endOfDay
+                    ? (this._previousGridHour ?? ViewConfig.TIME_GRID_DEFAULTS.end_time)
+                    : '24:00';
                   this._commit(
                     this._string(ctx, 'history.change', {
                       setting: fieldLabel(field, ctx.language),
                     }),
                     undefined,
-                    () => this._writeOwned(frame, WriteFrames.withValue(data, field, '24:00')),
+                    () => {
+                      if (!endOfDay) {
+                        this._previousGridHour =
+                          clock && typeof hour === 'string' ? hour : undefined;
+                      }
+                      this._writeOwned(frame, WriteFrames.withValue(data, field, next));
+                    },
                     `field:${field.id}`,
-                  )}
+                  );
+                }}
               >
                 ${endOfDay ? icon(mdiCheck) : nothing}
                 ${this._string(ctx, 'time_grid.end_time.end_of_day')}
@@ -4195,7 +4211,7 @@ export class CalendarCardProEditor extends LitElement {
       aria-label=${groupName(text.group, show)}
       aria-describedby=${describedBy(show)}
     >
-      ${keyed(
+      ${endOfDay ? nothing : keyed(
         // Keyed by scope as well: reusing a form would redirect its pending events into the
         // next scope's frame.
         workspace,
@@ -4213,15 +4229,28 @@ export class CalendarCardProEditor extends LitElement {
           .computeLabel=${text.label}
           .computeHelper=${text.helper}
           .localizeValue=${this._localizeValue}
+          @focusout=${clock ? () => {
+            if (this._emptyGridHour?.slot !== slot) return;
+            const held = this._emptyGridHour;
+            this._emptyGridHour = undefined;
+            if (held.hour !== hour || authoredHour === undefined) return;
+            this._commit(
+              this._string(ctx, 'history.reset', { setting: fieldLabel(field, ctx.language) }),
+              undefined,
+              () => this._applyReset({ kind: 'field', field, workspace }, []),
+              `field:${field.id}`,
+            );
+          } : nothing}
           @value-changed=${(event: CustomEvent) => {
             if (clock) {
               const next = Routing.atPath(event.detail?.value, field.dataPath, name);
-              // A native clock can emit an empty value while its time is incomplete. Reset
-              // remains the explicit way to return to the default.
+              // Keep a partial clock edit off the card until a complete time or a blur.
+              if (next === '' || next === undefined) this._emptyGridHour = { slot, hour };
               if (next === '24:00' || SplitReview.gridMinuteOf(next) === null) {
                 event.stopPropagation();
                 return;
               }
+              if (this._emptyGridHour?.slot === slot) this._emptyGridHour = undefined;
             }
             this._valueChanged(frame, event, field.labelPath, `field:${field.id}`);
           }}
@@ -4366,19 +4395,12 @@ export class CalendarCardProEditor extends LitElement {
     const stored = data[name];
     const terms = this._wordsOf(stored);
     if (terms === undefined || this._wordModes.has(key)) return undefined;
-    const draft = this._wordDrafts.get(key);
-    const pattern = typeof stored === 'string' ? stored : '';
     // A list just added holds one empty box, ready to type in, where Home Assistant's own empty
     // list would offer only a button that adds one.
     const added =
       owner.kind !== 'button' &&
       this._added.has(this._addedKey(field.id, owner.kind === 'card' ? CARD : owner));
-    const shown =
-      draft !== undefined && WordLists.toPattern(draft) === pattern
-        ? draft
-        : terms.length === 0 && draft === undefined && added
-          ? ['']
-          : terms;
+    const shown = WordLists.shownTerms(terms, this._wordDrafts.get(key), added);
     const schema = this._intern(`${slot}.words`, [
       { name, selector: { text: { multiple: true } } },
     ] satisfies HaFormSchema[]);
@@ -4486,6 +4508,24 @@ export class CalendarCardProEditor extends LitElement {
     </button>`;
   }
 
+  /** Retains the rows from the text selector and returns the pattern to store, if it changed. */
+  private _wordDraftPattern(
+    key: string,
+    value: unknown,
+    terms: ReadonlyArray<string> | undefined,
+  ): string | undefined {
+    const drafts = new Map(this._wordDrafts);
+    if (!Array.isArray(value)) {
+      drafts.delete(key);
+      this._wordDrafts = drafts;
+      return typeof value === 'string' ? value : '';
+    }
+    const draft = value.map((term) => (typeof term === 'string' ? term : String(term ?? '')));
+    drafts.set(key, draft);
+    this._wordDrafts = drafts;
+    return WordLists.sameTerms(draft, terms) ? undefined : WordLists.toPattern(draft);
+  }
+
   /**
    * A word list's terms, written as one pattern: coalesced like typing, so a word typed is one
    * undo step. The terms are kept as sent, so a term just added stays shown while it is empty.
@@ -4510,28 +4550,20 @@ export class CalendarCardProEditor extends LitElement {
     if (!incoming) return;
     const value = incoming[field.node.name];
     const key = this._wordKey(owner, field);
-    const drafts = new Map(this._wordDrafts);
-    let pattern: string;
-    if (Array.isArray(value)) {
-      const terms = value.map((term) => (typeof term === 'string' ? term : String(term ?? '')));
-      drafts.set(key, terms);
-      pattern = WordLists.toPattern(terms);
-    } else {
-      drafts.delete(key);
-      pattern = typeof value === 'string' ? value : '';
-    }
-    this._wordDrafts = drafts;
+    const pattern = this._wordDraftPattern(key, value, this._wordsOf(frame.data[field.node.name]));
     const ctx = this._ctx;
     const label =
       ownerName === undefined
         ? this._string(ctx, 'history.change', { setting })
         : this._string(ctx, 'history.change_for', { setting, name: ownerName });
-    this._commit(
-      label,
-      `${key}|words|${workspace}`,
-      () => this._writeOwned(frame, WriteFrames.withValue(frame.data, field, pattern)),
-      `field:${field.id}`,
-    );
+    if (pattern !== undefined) {
+      this._commit(
+        label,
+        `${key}|words|${workspace}`,
+        () => this._writeOwned(frame, WriteFrames.withValue(frame.data, field, pattern)),
+        `field:${field.id}`,
+      );
+    }
     // Edited this session, so it stays where it is once its last term is removed, as any
     // field's form keeps it (`_valueChanged`).
     const added = owner.kind === 'entry' ? `entry:${owner.key}:${field.id}` : field.id;
@@ -16776,15 +16808,14 @@ export class CalendarCardProEditor extends LitElement {
     }
     const stored = Rules.ruleFormData(rule);
     const pattern = stored.words as string;
+    const multiline = /[\r\n]/.test(pattern);
     const terms = Rules.editableWordTerms(pattern);
     const wordsKey = `rule:${id}`;
     const literal = terms !== undefined && !this._wordModes.has(wordsKey);
-    const draft = this._wordDrafts.get(wordsKey);
     const label = rule.label;
     const editable = Rules.editableLabelMode(label);
     const mode = editable === undefined ? undefined : (this._ruleLabelModes.get(id) ?? editable);
     const words: Readonly<Record<string, string>> = {
-      words_mode: this._string(ctx, 'rules.field.input_format'),
       words: this._string(ctx, 'rules.field.words'),
       match: this._string(ctx, 'rules.field.match'),
       label_mode: this._string(ctx, 'rules.field.label_mode'),
@@ -16797,24 +16828,14 @@ export class CalendarCardProEditor extends LitElement {
       label: this._string(ctx, 'rules.label_hint'),
     };
     const schema = this._intern(
-      `rule.schema.${ctx.language}.${mode ?? 'kept'}.${literal}.${terms !== undefined}`,
+      `rule.schema.${ctx.language}.${mode ?? 'kept'}.${literal}.${multiline}`,
       [
         {
-          name: 'words_mode',
-          required: true,
+          name: 'words',
           selector: {
-            select: {
-              mode: 'dropdown',
-              options: [
-                ...(terms === undefined
-                  ? []
-                  : [{ value: 'literal', label: this._string(ctx, 'rules.words_mode.literal') }]),
-                { value: 'regex', label: this._string(ctx, 'rules.words_mode.regex') },
-              ],
-            },
+            text: literal ? { multiple: true } : multiline ? { multiline: true } : { type: 'text' },
           },
         },
-        { name: 'words', selector: { text: literal ? { multiple: true } : { multiline: true } } },
         {
           name: 'match',
           selector: {
@@ -16848,9 +16869,8 @@ export class CalendarCardProEditor extends LitElement {
       ] as unknown as ReadonlyArray<HaFormSchema>,
     );
     const data = this._intern(`rule.data.${id}`, {
-      words_mode: literal ? 'literal' : 'regex',
       words: literal
-        ? [...(draft !== undefined && WordLists.toPattern(draft) === pattern ? draft : terms)]
+        ? [...WordLists.shownTerms(terms, this._wordDrafts.get(wordsKey), false)]
         : pattern,
       match: stored.match,
       ...(mode === undefined ? {} : { label_mode: mode, label: stored.label }),
@@ -16872,6 +16892,8 @@ export class CalendarCardProEditor extends LitElement {
         .schema=${schema}
         .computeLabel=${(field: { name: string }) => words[field.name] ?? field.name}
         .computeHelper=${(field: { name: string }) => helpers[field.name] ?? ''}
+        @paste=${!literal && !multiline ? this._pasteRulePattern : nothing}
+        @keydown=${!literal && !multiline ? this._keyRulePattern : nothing}
         @value-changed=${(event: CustomEvent) => {
           event.stopPropagation();
           this._ruleChanged(
@@ -16883,12 +16905,54 @@ export class CalendarCardProEditor extends LitElement {
         }}
       ></ha-form>
       ${
+        terms === undefined
+          ? nothing
+          : literal
+            ? this._wordButton(wordsKey, 'pattern', this._string(ctx, 'word_list.use_pattern'))
+            : this._wordButton(wordsKey, 'words', this._string(ctx, 'word_list.use_words'))
+      }
+      ${
         mode === undefined
           ? html`<p class="hint">${this._string(ctx, 'rules.label_kept')}</p>`
           : nothing
       }
       ${this._renderRuleColor(entryKey, ruleKey, frame.removals, rule.color, ctx)}
     </div>`;
+  }
+
+  /** Finds the native input for the rule's Words selector, not Label. */
+  private _rulePatternInput(event: Event): HTMLInputElement | undefined {
+    const path = event.composedPath();
+    const selector = path.find(
+      (node): node is HTMLElement & { schema?: { name?: string } } =>
+        node instanceof HTMLElement &&
+        (node.localName === 'ha-selector' || node.localName === 'ha-form-selector'),
+    );
+    const input = path[0];
+    return selector?.schema?.name === 'words' && input instanceof HTMLInputElement
+      ? input
+      : undefined;
+  }
+
+  private _pasteRulePattern(event: ClipboardEvent): void {
+    const input = this._rulePatternInput(event);
+    const text = event.clipboardData?.getData('text/plain');
+    if (!input || text === undefined || !/[\r\n]/.test(text)) return;
+    // The browser would strip the line breaks without leaving separators between the words.
+    event.preventDefault();
+    input.setRangeText(
+      WordLists.pasteAlternatives(text),
+      input.selectionStart ?? input.value.length,
+      input.selectionEnd ?? input.value.length,
+      'end',
+    );
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  }
+
+  private _keyRulePattern(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing || !this._rulePatternInput(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   /** A rule's accent, writing back to that rule by its keys rather than to the calendar. */
@@ -16974,18 +17038,6 @@ export class CalendarCardProEditor extends LitElement {
     const index = keys.indexOf(ruleKey);
     if (index < 0) return;
     const wordsKey = `rule:${id}`;
-    if (incoming.words_mode !== frame.data.words_mode) {
-      const leaving = Rules.ruleFormData(rules[index]).words as string;
-      const modes = new Map(this._wordModes);
-      if (incoming.words_mode === 'regex') modes.set(wordsKey, 'pattern');
-      else if (
-        incoming.words_mode === 'literal' &&
-        Rules.editableWordTerms(leaving) !== undefined
-      ) {
-        modes.delete(wordsKey);
-      }
-      this._wordModes = modes;
-    }
     if (incoming.label_mode !== undefined && incoming.label_mode !== frame.data.label_mode) {
       this._ruleLabelModes = new Map(this._ruleLabelModes).set(
         id,
@@ -17000,19 +17052,24 @@ export class CalendarCardProEditor extends LitElement {
     frame.data = incoming;
     if ('words' in changed) {
       const value = changed.words;
-      const drafts = new Map(this._wordDrafts);
-      if (Array.isArray(value)) {
-        const terms = value.map((term) => (typeof term === 'string' ? term : ''));
-        drafts.set(wordsKey, terms);
-        changed.words = WordLists.toPattern(terms);
-      } else {
-        drafts.delete(wordsKey);
-        const modes = new Map(this._wordModes);
-        modes.set(wordsKey, 'pattern');
-        this._wordModes = modes;
+      const current = Rules.ruleFormData(rules[index]).words as string;
+      const multiline = /[\r\n]/.test(current);
+      const pattern = this._wordDraftPattern(
+        wordsKey,
+        typeof value === 'string' && !multiline ? WordLists.pasteAlternatives(value) : value,
+        Rules.editableWordTerms(current),
+      );
+      if (!Array.isArray(value)) {
+        this._wordModes = new Map(this._wordModes).set(wordsKey, 'pattern');
       }
-      this._wordDrafts = drafts;
-      if (changed.words === Rules.ruleFormData(rules[index]).words) delete changed.words;
+      // Textareas normalize CRLF on input even when the authored expression hasn't changed.
+      if (
+        pattern === undefined ||
+        pattern === current ||
+        (multiline && pattern === current.replace(/\r\n?/g, '\n'))
+      ) {
+        delete changed.words;
+      } else changed.words = pattern;
     }
     const field = Object.keys(changed)[0];
     if (field === undefined) return;
@@ -17144,6 +17201,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         if (!this._writeRules(entryKey, [...rules, { words: '' }], [...keys, key])) return;
         this._openRules = new Set([...this._openRules, `${entryKey}:${key}`]);
+        this._wordDrafts = new Map(this._wordDrafts).set(`rule:${entryKey}:${key}`, ['']);
       },
       `rule:${entryKey}:${key}`,
     );

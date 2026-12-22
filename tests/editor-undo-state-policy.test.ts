@@ -20,6 +20,7 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   authoredRootKeys: '_authoredRootKeys',
   gridResetKeys: '_gridResetKeys',
   gridReconciliation: '_gridReconciliation',
+  previousGridHour: '_previousGridHour',
   pending: '_pending',
   migration: '_migration',
   entryKeys: '_entryKeys',
@@ -92,6 +93,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // A word list's presentation, and the terms its form last sent, as a color draft is kept.
     '_wordModes',
     '_wordDrafts',
+    // A partially typed clock is never written, and Undo drops it before restoring the YAML.
+    '_emptyGridHour',
     '_registryHeld',
     // Home Assistant's error for a title template, which follows the title whatever put it there.
     '_titleCheck',
