@@ -309,8 +309,8 @@ toolbar:
   refresh: false
 ```
 
-While the card loads, the button's icon turns, in place of the small spinner the card otherwise
-shows in its corner. After a press it shows a check for a moment, or an alert where a calendar
+While the card loads, the button's icon turns in place of the small corner spinner, unless the
+device requests reduced motion. After a press it shows a check for a moment, or an alert where a calendar
 could not be loaded, and the card names that calendar at its foot, as it
 [always does](/features/performance#when-a-calendar-fails-to-load). A press does nothing while
 the card is already loading, or until the button is itself again.

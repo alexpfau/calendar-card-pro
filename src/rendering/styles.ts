@@ -1832,6 +1832,17 @@ export const cardStyles = css`
     animation-delay: 150ms;
   }
 
+  /* WebKit can leave the old SVG animation running after its name is removed. */
+  .refresh-button:not(.busy) .toolbar-button-icon {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .refresh-button.busy .toolbar-button-icon {
+      animation: none;
+    }
+  }
+
   /* A refresh someone asked for then shows how it ended, for a moment: a check where it went
      well, an alert where a calendar could not be loaded. Reset shows its check the same way, and
      home a filled house after a press that brought the card back. The button takes the color as

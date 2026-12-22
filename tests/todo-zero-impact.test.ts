@@ -239,6 +239,9 @@
  * record that adopts them, `reconfigured-from-a-list` by hand; the event popover's, for a
  * calendar's dot, in `event-popover-open`; and the editor's, for its swatches, dots and chosen
  * chip, in every editor record.
+ *
+ * Stopping the refresh arrow when the load ends or reduced motion is requested changes only
+ * the card's stylesheet fingerprint, including in `reconfigured-from-a-list`.
  */
 
 import { readFileSync } from 'node:fs';

@@ -3749,6 +3749,18 @@ describe('the legend and refresh', () => {
     );
   });
 
+  it('stops the refresh arrow when a load ends or reduced motion is requested', () => {
+    expect(
+      declared('.refresh-button:not(.busy) .toolbar-button-icon', 'animation-play-state'),
+    ).toBe('paused');
+    expect(
+      bodyIn(
+        atRuleBlock('@media (prefers-reduced-motion: reduce)'),
+        '.refresh-button.busy .toolbar-button-icon',
+      ),
+    ).toBe('animation: none;');
+  });
+
   it('washes the button in the success or error color after a refresh, as strong as a press', () => {
     expect(flat(declared('.toolbar-button.refresh-button.refresh-done', 'background'))).toBe(
       'color-mix(in srgb, var(--success-color, #4caf50) 20%, var(--calendar-card-toolbar-fill))',
