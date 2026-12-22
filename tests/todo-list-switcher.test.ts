@@ -792,7 +792,12 @@ describe('a profile’s lists longer than the sidebar', () => {
         const all = [...(element.parentElement?.querySelectorAll(':scope > [data-tile]') ?? [])];
         return all.slice(0, Math.max(0, all.indexOf(element))).reduce((sum, e) => sum + tall(e), 0);
       },
-      offsetHeight: (element) => (element.classList.contains('todo-sb-ahead') ? 28 : tall(element)),
+      offsetHeight: (element) =>
+        element.matches('.todo-sb-ahead, .todo-sb-ahead-lines')
+          ? 28
+          : element.matches('.todo-sb-tile')
+            ? 30
+            : tall(element),
       clientHeight: () => 400,
       scrollHeight: (element) =>
         [...element.querySelectorAll(':scope > [data-tile]')].reduce((sum, e) => sum + tall(e), 0),
@@ -952,6 +957,56 @@ describe('a profile’s lists longer than the sidebar', () => {
     expect(shown()).toBeNull();
     expect(focused()?.dataset.choice).toBe(LIST.anna);
     expect($(card, '.todo-sb-scroll')!.scrollTop).toBe(0);
+  });
+
+  it('leaves focus on the next line while the title it would go to is behind that line', async () => {
+    const card = await mount(three);
+    push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+    push(CHORES, [pushed('c1', 'Sweep', LATE)]);
+    await choose(card, LIST.anna);
+    const focused = () => card.shadowRoot!.activeElement;
+    const shown = () => $(card, '.todo-sb-ahead-lines > [data-shown]')!;
+    const title = $(card, `[data-block-key="list:${SCHOOL}"] > .todo-sb-tile`);
+    /** Focus on School's line, then its title, at 700 and 30 tall, that far above the view's end. */
+    const scrolled = (above: number) => {
+      scrollTo(card, 0);
+      shown().focus();
+      expect(text(focused() as HTMLElement)).toBe('School⊙ 1');
+      scrollTo(card, 300 + above);
+      expect(line(card)).toBe('Groceries⊙ 1');
+    };
+    // The line takes the view's last 28.
+    for (const above of [28, 57]) {
+      scrolled(above);
+      expect(focused()).toBe(shown());
+    }
+    scrolled(58);
+    expect(focused()).toBe(title);
+  });
+
+  it('brings the avatar shown into view as focus comes to it', async () => {
+    const restore = layOutRow({ value: 100 });
+    try {
+      const card = await mount(three);
+      push(SCHOOL, [pushed('s1', 'Sign the form', LATE)]);
+      await choose(card, LIST.anna);
+      const row = $(card, '.todo-sb-switcher')!;
+      $(card, '.todo-sb-ahead-lines > [data-shown]')!.focus();
+      const away = () => {
+        row.scrollLeft = 120;
+        row.dispatchEvent(new Event('scroll'));
+      };
+      const avatar = $(card, `[data-choice="${LIST.anna}"]`)!;
+      away();
+      expect(avatar.getBoundingClientRect().left).toBeLessThan(0);
+      push(SCHOOL, [pushed('s1', 'Sign the form')]);
+      await settle([card]);
+      expect(card.shadowRoot!.activeElement).toBe(avatar);
+      expect(avatar.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+      expect(avatar.getBoundingClientRect().right).toBeLessThanOrEqual(100);
+    } finally {
+      restore();
+    }
   });
 
   it('keeps its lines out of what scrolls, where focus on one would scroll the rows', async () => {

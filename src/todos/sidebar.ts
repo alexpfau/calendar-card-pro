@@ -457,7 +457,8 @@ export function createSidebar(
   };
   /**
    * Hands on the focus a tile's line or title had when it went: to that list's title where it is in
-   * view, else to the line shown now, else to the choice shown, so it never lands out of sight.
+   * view and clear of the line shown now, else to that line, else to the choice shown, brought into
+   * its row's view, so it never lands out of sight.
    *
    * @param scroll - The scroller
    * @param key - The tile's key
@@ -467,21 +468,26 @@ export function createSidebar(
       `:scope > [data-block-key="${CSS.escape(key)}"]`,
     );
     const title = tile?.querySelector<HTMLElement>('.todo-sb-tile');
+    const line = root()?.querySelector<HTMLElement>('.todo-sb-ahead-lines > [data-shown]');
     const top = (tile?.offsetTop ?? 0) - scroll.scrollTop;
     if (
       tile &&
       title &&
       top + tile.offsetHeight > title.offsetHeight &&
-      top + title.offsetHeight / 2 < scroll.clientHeight
+      (line
+        ? top + title.offsetHeight <= scroll.clientHeight - line.parentElement!.offsetHeight
+        : top + title.offsetHeight / 2 < scroll.clientHeight)
     ) {
       focusTile(scroll, key);
       return;
     }
-    (
-      root()?.querySelector<HTMLElement>('.todo-sb-ahead-lines > [data-shown]') ??
-      root()?.querySelector<HTMLElement>(`.${SWITCHER_ITEM}[aria-pressed="true"]`) ??
-      session.focusTarget()
-    ).focus({ preventScroll: true });
+    const choice = root()?.querySelector<HTMLElement>(`.${SWITCHER_ITEM}[aria-pressed="true"]`);
+    (line ?? choice ?? session.focusTarget()).focus({ preventScroll: true });
+    const row = choice?.closest<HTMLElement>('.todo-sb-switcher');
+    if (!line && row) {
+      revealPressed(row);
+      rowHold.placed(row);
+    }
   };
   const syncScrollCue = () => {
     const scroll = scroller();
