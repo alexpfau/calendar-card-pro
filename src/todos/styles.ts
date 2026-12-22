@@ -1276,9 +1276,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        Today mode, a row's list's label leads the line under its title, beside the list's name,
        so every title starts on the titles' column (backlog item 559): a picture round, an icon in
        the list's color, at 14px, centered on the line as a title's label is on its own. Where the
-       row names its list in a source (backlog item 821), the label leads that source alike. */
+       row names its list in a source (backlog item 821), the label leads that source alike, and a
+       tile's title (backlog item 912). */
     .todo-meta > .todo-label,
-    .todo-source > .todo-label {
+    .todo-source > .todo-label,
+    .todo-sb-tile > .todo-label {
       display: inline-flex;
       align-items: center;
       margin-inline-end: 4px;
@@ -1302,7 +1304,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-meta > .todo-label .label-image,
-    .todo-source > .todo-label .label-image {
+    .todo-source > .todo-label .label-image,
+    .todo-sb-tile > .todo-label .label-image {
       inline-size: 14px;
       block-size: 14px;
       margin: 0;
@@ -1311,13 +1314,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-meta > .todo-label .label-icon,
-    .todo-source > .todo-label .label-icon {
+    .todo-source > .todo-label .label-icon,
+    .todo-sb-tile > .todo-label .label-icon {
       --mdc-icon-size: 14px;
       margin: 0;
     }
 
     .todo-meta > .todo-label .calendar-label,
-    .todo-source > .todo-label .calendar-label {
+    .todo-source > .todo-label .calendar-label,
+    .todo-sb-tile > .todo-label .calendar-label {
       margin: 0;
     }
 
@@ -3576,6 +3581,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-sb-foot: 6px;
       --todo-sb-radius: 10px;
       --todo-sb-head: 32px;
+      --todo-sb-tile: 26px;
       --todo-sb-name-size: 15px;
       --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
@@ -3604,6 +3610,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-sb-pad-inline: 0px;
       --todo-sb-pad-top: 0px;
       --todo-sb-foot: 2px;
+      --todo-sb-tile: 24px;
       --todo-sb-name-size: 13.5px;
       --todo-sb-title-size: max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9));
       --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
@@ -4114,6 +4121,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
     }
 
+    /* Grayed out with its avatar and its number (backlog item 911): being there still says overdue,
+       and amber is left to the one shown, or to all of them under All. */
+    .todo-sb-choice-off .todo-sb-choice-overdue {
+      background: var(--secondary-text-color);
+    }
+
     @media (hover: hover) {
       .todo-sb-switcher:not([data-dragging]) .todo-sb-choice:hover {
         background: var(--todo-row-wash-hover);
@@ -4279,6 +4292,204 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-sb-plain {
       cursor: default;
+    }
+
+    /* A tile's title, where a profile shown alone draws each of its lists as one (backlog item
+       912): the To-dos view's gray heading at the sidebar's size, so it never reads as a block's
+       title under All. It stays at the top while its tile scrolls, on a ground only then
+       (data-pinned, sidebar.ts › syncTiles). */
+    .todo-sb-tile {
+      position: sticky;
+      z-index: 3;
+      inset-block-start: 0;
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-block-size: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top));
+      margin: calc(-1 * var(--todo-sb-pad-top)) 0 0;
+      padding-block-start: var(--todo-sb-pad-top);
+      padding-inline: var(--todo-edge);
+      color: var(--secondary-text-color);
+      font-size: var(--todo-sb-tab-size);
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .todo-sb-tile > .todo-label {
+      flex: none;
+    }
+
+    .todo-sb-tile-name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-sb-tile > .todo-tag {
+      flex: none;
+      margin-inline-start: 0.35em;
+    }
+
+    .todo-sb-tile > .todo-count {
+      flex: none;
+      margin-inline-start: 0.5em;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .todo-sb-tile:focus {
+      outline: none;
+    }
+
+    .todo-sb-tile:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: -2px;
+      border-radius: 6px;
+    }
+
+    /* The ground of a pinned title and of the line at the foot (.todo-sb-ahead): the tints over the
+       card's color, over the page's, over the system's, reaching 6px and 24px past them, where rows
+       fade under it (::after). A theme's value that is no color, a gradient for a card's background
+       above all, voids the declaration it is read in, so under that ground lies one whose color
+       nothing voids (::before), as long as the title or the line and no longer. */
+    [data-pinned] > .todo-sb-tile::before,
+    [data-pinned] > .todo-sb-tile::after,
+    .todo-sb-ahead::before,
+    .todo-sb-ahead::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    [data-pinned] > .todo-sb-tile::before,
+    .todo-sb-ahead::before {
+      background-color: Canvas;
+      background-image:
+        linear-gradient(var(--todo-tile-fill, transparent) 0 0),
+        linear-gradient(var(--todo-tint) 0 0), linear-gradient(var(--primary-background-color) 0 0);
+    }
+
+    [data-pinned] > .todo-sb-tile::after,
+    .todo-sb-ahead::after {
+      background:
+        linear-gradient(var(--todo-tile-fill, transparent) 0 0),
+        linear-gradient(var(--todo-tint) 0 0),
+        linear-gradient(var(--calendar-card-background-color, var(--card-background-color)) 0 0),
+        linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
+    }
+
+    [data-pinned] > .todo-sb-tile::after {
+      inset-block-end: -6px;
+      -webkit-mask-image: linear-gradient(to top, transparent, #000 6px);
+      mask-image: linear-gradient(to top, transparent, #000 6px);
+    }
+
+    .todo-sb-ahead::after {
+      inset-block-start: -24px;
+      -webkit-mask-image: linear-gradient(transparent, #000 24px);
+      mask-image: linear-gradient(transparent, #000 24px);
+    }
+
+    [data-pinned] > .todo-sb-tile {
+      --todo-tile-fill: var(--todo-tint);
+    }
+
+    .todo-sb-block[data-drop-over] > .todo-sb-tile {
+      --todo-tile-fill: var(--todo-selected);
+    }
+
+    /* A tile that is only a title keeps no more than a hair under it. */
+    .todo-sb-scroll > [data-tile='bare'] {
+      padding-block-end: 2px;
+    }
+
+    /* What takes focus, or a search shows, comes to stand clear of the title. */
+    .todo-sb-scroll[data-tiles] {
+      scroll-padding-block-start: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top) + 6px);
+    }
+
+    /* The line at the foot of the view that names a list with something overdue further down
+       (backlog item 912), in "+N more"'s type. Its ground is the last of what scrolls, stuck to the
+       scroller's foot over the rows' last 28px, 44px under a finger, and takes no room: a finger on
+       it moves the rows, and no row unseen under it is ever pressed. Its words lie over the
+       scroller, outside it and over its ground, where the focus they take scrolls nothing. */
+    .todo-sb-ahead,
+    .todo-sb-ahead-lines {
+      --todo-sb-ahead: max(28px, calc(1em * var(--todo-sb-meta-leading) + 8px));
+      block-size: var(--todo-sb-ahead);
+      font-size: var(--todo-sb-meta-size);
+    }
+
+    .todo-sb-ahead {
+      position: sticky;
+      z-index: 4;
+      inset-block-end: 0;
+      margin-block-start: calc(-1 * var(--todo-sb-ahead));
+      visibility: hidden;
+    }
+
+    .todo-sb-ahead-lines {
+      position: absolute;
+      z-index: 5;
+      inset-block-end: 0;
+      inset-inline: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      box-sizing: border-box;
+      padding-inline: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
+      pointer-events: none;
+    }
+
+    .todo-sb-ahead-lines > .todo-sb-more {
+      grid-area: 1 / 1;
+      gap: 5px;
+      margin-block: 0;
+      visibility: hidden;
+      pointer-events: auto;
+    }
+
+    /* Only the name gives way. */
+    .todo-sb-ahead-lines .todo-badge {
+      flex: none;
+    }
+
+    .todo-sb-ahead-lines .todo-icon {
+      flex: none;
+      inline-size: 13px;
+      block-size: 13px;
+    }
+
+    [data-ahead] > .todo-sb-scroll > .todo-sb-ahead,
+    .todo-sb-ahead-lines > [data-shown] {
+      visibility: visible;
+    }
+
+    .todo-sb-scroll-frame[data-ahead] > .todo-sb-scroll {
+      scroll-padding-block-end: 68px;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    @media (pointer: coarse) {
+      .todo-sb-ahead,
+      .todo-sb-ahead-lines {
+        --todo-sb-ahead: 44px;
+      }
+
+      .todo-sb-ahead-lines > .todo-sb-more {
+        min-inline-size: 44px;
+        block-size: 44px;
+      }
+    }
+
+    /* The way into the profile's page, under its tiles, in line with their rows. */
+    .todo-sb-end {
+      display: flow-root;
+      margin-inline: calc(var(--todo-sb-inset) + var(--todo-sb-pad-inline));
     }
 
     /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
@@ -4598,6 +4809,11 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       min-block-size: var(--todo-sb-status);
       padding-inline: var(--todo-edge);
       color: var(--secondary-text-color);
+    }
+
+    /* Over the rows of a profile's other lists, at their size (backlog item 913). */
+    .todo-sb-status-among {
+      font-size: var(--todo-sb-title-size);
     }
 
     /* The same theme color as the calendar's .fetch-error. */
@@ -7178,7 +7394,15 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         color: ButtonText;
       }
 
-      .todo-sb-choice-overdue {
+      [data-pinned] > .todo-sb-tile::before,
+      [data-pinned] > .todo-sb-tile::after,
+      .todo-sb-ahead::before,
+      .todo-sb-ahead::after {
+        background: Canvas;
+      }
+
+      .todo-sb-choice-overdue,
+      .todo-sb-choice-off .todo-sb-choice-overdue {
         background: ButtonText;
         forced-color-adjust: none;
       }
@@ -7229,6 +7453,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         inset-block-end: 0;
         border-block-end: 2px dashed CanvasText;
         pointer-events: none;
+      }
+      /* The line that names a list further down says there is more. */
+      .todo-sb-scroll-frame[data-ahead]::after {
+        content: none;
       }
       .todo-ring::before,
       .todo-line-ring.done::before,

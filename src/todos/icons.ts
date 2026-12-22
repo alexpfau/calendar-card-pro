@@ -23,6 +23,9 @@ export const ICON_COMPLETED =
 /** A route that opens what it names, mirrored on a right-to-left dashboard. */
 export const ICON_CHEVRON = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
 
+/** What scrolls down to the tile it names. */
+export const ICON_DOWN = 'M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z';
+
 /** Add. */
 export const ICON_PLUS = 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z';
 

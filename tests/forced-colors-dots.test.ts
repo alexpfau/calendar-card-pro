@@ -56,6 +56,20 @@ describe('forced colors keep color dots and chip states (backlog item 874)', () 
     }
   });
 
+  it('grays the List Switcher’s overdue dot with its avatar, and keeps it in system colors', () => {
+    const off = '.todo-sb-choice-off .todo-sb-choice-overdue';
+    const plain = (selector: string) =>
+      todos
+        .filter((each) => !each.at.length && each.selectors.includes(selector))
+        .filter((each) => each.property === 'background')
+        .map((each) => each.value);
+    expect(plain(off)).toEqual(['var(--secondary-text-color)']);
+    expect(plain('.todo-sb-choice-overdue')).toEqual([
+      'var(--calendar-card-todo-overdue, var(--todo-dot-ink))',
+    ]);
+    expect(forced(todos, off)).toEqual(['background: ButtonText', 'forced-color-adjust: none']);
+  });
+
   it('draws Only’s dot in the text color, as a list’s dot is', () => {
     expect(forced(identity, '.legend-only-dot')).toEqual([
       'forced-color-adjust: none',

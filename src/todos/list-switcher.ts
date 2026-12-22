@@ -7,7 +7,8 @@
  * Each avatar follows the block's header: its profile's avatar, unless the header draws none or
  * other blocks of the same profile would repeat it, when the list's own label or its initials stand
  * in. Its badge counts the open to-dos as the header does, with the overdue dot ahead of the number
- * where any is overdue. The row scrolls as the calendar filter's chips do (`TodoKit.strip`).
+ * where any is overdue, grayed out with its avatar. The row scrolls as the calendar filter's chips
+ * do (`TodoKit.strip`).
  */
 
 import type { TemplateResult } from 'lit';
