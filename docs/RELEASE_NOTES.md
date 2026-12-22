@@ -4,21 +4,25 @@ title: Release Notes
 
 # Calendar Card Pro v7.2.0
 
-**v7.2 lets you say who each calendar and to-do list belongs to.** A profile holds one person's, one team's or one place's calendars and lists, and gives them one entry in the calendar filter, one lane, one color and one avatar. Every profile can also be handed to-dos, with a priority, and **Only** shows one profile's share of the card in a single press.
+**v7.2 puts everything that belongs to one person in one place.** Calendar Card Pro shows your calendars and to-do lists together on one dashboard card. Now you can put Anna's calendars and her to-do list under her name, in a _profile_: they share one color, one picture and one button that shows or hides them all. To-dos can be assigned to one or several people and given a priority. And on a shared tablet you can see one person's part alone: press the calendar filter, the calendar button at the card's top left, and its menu has an **Only** button beside each name.
 
-Around profiles, events take a label and a color from the words in their titles, the card follows the time zone your Home Assistant profile sets, a new event can go to several calendars at once, a tap on a day can open that day full size, and a Monday-to-Friday card pages by the week.
+Also new: the words in an event's title can give it an icon or a color, a tap on a day can open that day large, a new event can go to several calendars at once, a Monday-to-Friday card moves on a week at a time, and the card can show your home's time while you travel.
 
-**Every card you have keeps working, and the update asks nothing of you.** Some of it looks different, because the card reads your calendars and lists as profiles each time it loads. Your YAML stays as it is until you save the card in the visual editor. **That save writes a format v7.1.0 can't read, so copy your dashboard's YAML first, and reload every tablet and phone that shows the card afterward.** Both are spelled out under ⚠️ Changes to Existing Cards.
+**Every card you have keeps working, though some will look a little different after the update. Read this before you edit one:** the first change you save in the visual editor stores the whole card in a new format that v7.1.0 can't read. So copy your dashboard's settings first, and reload every tablet and phone that shows the card afterward. The steps are under [Updating & Editing a Card](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#updating-editing-a-card).
 
-<a href="https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.webp" alt="A coffee shop's tablet with a lane for each of its staff: a to-do's details open, Kofi and Elif are checked under Assigned to, and their initials show on it; then Only on Elif's row of the calendar filter leaves her shifts and the to-do she shares. Select it to read about Only in the docs" width="600"></a><br>
+<a href="https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.webp" alt="A coffee shop's tablet with a row for each of its staff. A to-do is opened and assigned to Kofi and Elif, and their initials appear on it. Then the calendar filter's menu is opened and Only pressed beside Elif's name, which leaves her shifts and the to-do she shares" width="600"></a><br>
+
+A coffee shop's tablet: a to-do is assigned to Kofi and Elif, then **Only**, pressed beside Elif's name, shows just her shifts and that to-do. It stays in the café's row because it is on the café's list.
 
 ## 🎉 New Features
 
 ### 🪪 Profiles
 
-- **One Chip, One Lane, One Color for Each Person** - `profiles` lists who or what the card's calendars and lists belong to. Anna's own calendar, her work calendar and her to-do list then share one chip that shows and hides all of them, one lane where a layout draws lanes, and one color. The order you write the profiles in is the order of the chips, the lanes and **Assigned to**, and linking a Home Assistant `person` gives a profile their picture, and their name where you write none. See [Profiles](https://calendar-card-pro.alexpfau.com/features/people) (Thanks @Dudinger77 and @peterloeffler, #1335, and @mbratukha, #1410)
+- **One Name for All of a Person's Calendars & Lists** - Anna's own calendar, her work calendar and her to-do list become one profile, and so can a team, a room or the whole family. The calendar filter then has one button for Anna instead of one per calendar, and a card with _lanes_, a row or column of its own for each person, has one lane for her. In the visual editor, press **Add** under **Profiles** and pick Anna from the people Home Assistant knows, and the profile takes her name and picture. In YAML it reads as below. See [Profiles](https://calendar-card-pro.alexpfau.com/features/people) (Thanks @Dudinger77 and @peterloeffler, #1335, and @mbratukha, #1410)
 
 ```yaml
+type: custom:calendar-card-pro
+config_version: 7 # the format v7.2 writes
 profiles:
   - name: Anna
     person: person.anna
@@ -34,23 +38,23 @@ profiles:
       - calendar.family
 ```
 
-- **An Avatar Before Each Title** - See whose event it is before you read it. A title starts with its profile's avatar, always round: the person's picture, an icon, an emoji, or one or two letters. In a lane the profile holds alone, the avatar moves to the lane's header, and an event merged from several profiles' calendars stacks their avatars. A card with a single profile leaves its initials out, since they would tell nothing apart, and `show_avatar: false` on a calendar or list leaves the avatar out there. See [Name, Color & Avatar](https://calendar-card-pro.alexpfau.com/features/people#name-color-avatar) and [Avatars Before a Title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
-- **Who Sees a Profile** - `visibility` on a profile shows everything under it, its chip and its lane included, only while Home Assistant's conditions hold, so one card can show each person their own calendars. See [Who Sees a Profile](https://calendar-card-pro.alexpfau.com/features/people#who-sees-a-profile)
-- **A Shopping List Without a Chip** - `show_in_legend: false` on a profile keeps it out of the calendar filter, its lists included. They stay in the sidebar and the To-dos view whatever the chips hide, unless **Only** shows someone else. See [Leaving a Calendar Out of the Filter](https://calendar-card-pro.alexpfau.com/features/header-toolbar#leaving-a-calendar-out-of-the-filter) (Thanks @gorden-hacks, #1472)
-- **One Person's Lists Together** - Where a profile has two or more lists and another profile has one too, its lists are one block in the sidebar and one group in the To-dos view, each to-do naming its list. See [A Profile With Several Lists](https://calendar-card-pro.alexpfau.com/features/todos#a-profile-with-several-lists)
-- **A Gray Tag as a Label** - `label_type: tag` draws a word such as **Work** as a small gray tag, so it reads as a category rather than part of the title. See [Choosing How a Label Is Read](https://calendar-card-pro.alexpfau.com/features/core-settings#choosing-how-a-label-is-read)
+- **A Face Before Each Title** - See whose event it is before you read it. Each title starts with its profile's _avatar_, a small round picture, icon, emoji or initials. In lanes, it stands at the head of the lane instead. To leave it out for one calendar or list, open that calendar or list in the editor and turn off **Show Avatar**. See [Avatars Before a Title](https://calendar-card-pro.alexpfau.com/features/people#avatars-before-a-title)
+- **Show Each Person Their Own** - Under **Who Sees It** on a profile's page, choose which Home Assistant users see it. Everyone else gets the same card without that person's calendars, lists and button. A wall tablet shows what the user signed in on it may see. This keeps a card tidy; it doesn't protect a calendar. See [Who Sees a Profile](https://calendar-card-pro.alexpfau.com/features/people#who-sees-a-profile)
+- **A Shopping List Without a Button** - Give the shopping list a profile of its own, turn off **Show in Calendar Filter** on its page, and it takes up no room in the filter. The list still shows in the to-do sidebar beside the calendar and in the To-dos view, the card's tab for to-dos. While **Only** is on for someone, just its to-dos assigned to them show. See [Leaving a Calendar Out of the Filter](https://calendar-card-pro.alexpfau.com/features/header-toolbar#leaving-a-calendar-out-of-the-filter) (Thanks @gorden-hacks, #1472)
+- **One Person's Lists Together** - If Anna has two lists and Ben has one, Anna's two now come under one heading, her name, in the sidebar and the To-dos view, and each to-do says which list it is on. See [A Profile With Several Lists](https://calendar-card-pro.alexpfau.com/features/todos#a-profile-with-several-lists)
+- **A Gray Tag as a Label** - A calendar can also put a word or icon of its own after the face, its label. To draw the word **Work** as a small gray tag, set **Label Type** to **A Tag** on the calendar's page. See [Choosing How a Label Is Read](https://calendar-card-pro.alexpfau.com/features/core-settings#choosing-how-a-label-is-read)
 
 ### ☑️ Assigning To-dos
 
-- **Who Does What** - Hand a to-do to one profile or several, from its details, the add form or the row you edit in place, and their faces show on it in the calendar, the sidebar and the To-dos view. A profile needs no calendar or list of its own, so a café's staff can take jobs straight from the café's list. It turns on by itself on a card with two or more profiles, for lists whose integration keeps notes; a Shopping List keeps none. See [Assignees & Priority](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority) (Thanks @tambu50, #1370)
-- **Priority** - A to-do can be low, medium or high, shown as `!` to `!!!` before its title. It comes with assigning, and `todos → priority: true` turns it on without. (Thanks @tambu50, #1370)
-- **Kept in the To-do's Notes** - Home Assistant's to-dos have no field for either, so the card keeps both in one line at the end of the notes, starting `CCP-META/1:`. The card hides that line; other apps show it as text.
-- **Only Me** - On a wall tablet everyone shares, each person sees their share in one press. Each profile's row in the calendar filter's menu ends in **Only**: Maya's shows her calendars, every to-do assigned to her and the unassigned ones on her own lists, and hides the rest. **Not assigned** shows what nobody has taken yet. It is offered on a card that shows the filter and has to-do lists and two or more profiles. See [Showing One Profile With Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only)
-- **A Coffee Shop's Card** - A new Example Story puts a small team's shifts, bookings and shared jobs on one card. See [Coffee Shop](https://calendar-card-pro.alexpfau.com/guide/coffee-shop)
+- **Who Does What** - Tap a to-do and choose one or several people under **Assigned to**, and their faces show on it wherever the card draws it. You can also choose them while adding or editing one. Each name is a profile on the card, and a profile needs no calendar or list, so a café's staff can be assigned to-dos from the café's one list. Any card with two or more profiles has this, on every list whose to-dos can have notes: a Local To-do list can, Home Assistant's own Shopping List can't. See [Assignees & Priority](https://calendar-card-pro.alexpfau.com/features/todos#assignees-priority) (Thanks @tambu50, #1370)
+- **Priority** - A to-do can be low, medium or high, shown as `!`, `!!` or `!!!` before its title. It appears together with **Assigned to**. (Thanks @tambu50, #1370)
+- **Other Apps Show an Extra Line** - Home Assistant has no place for either, so the card writes both into the to-do's notes, as a last line starting `CCP-META/1:`. The card hides that line, but Home Assistant's own to-do page and other apps show it. If someone deletes it there, the people and the priority are gone.
+- **The Only Button** - On a tablet everyone shares, open the calendar filter's menu and press **Only** at the end of Anna's row. The card then shows her calendars, every to-do assigned to her and those on her own lists that nobody is assigned to. All else is hidden, a shared family calendar included. Press **Only** again, or **Show all**, to see everyone. **Not assigned**, at the end of the menu, shows the to-dos nobody has yet. You get the button on a card with calendars, a to-do list and two or more profiles, when **Show Toolbar** and **Calendar Filter** are on in the editor. See [Showing One Profile With Only](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-one-profile-with-only)
+- **An Example to Start From** - The [Coffee Shop](https://calendar-card-pro.alexpfau.com/guide/coffee-shop) example puts a small team's shifts, bookings and shared to-dos on one card, with its YAML to copy.
 
 ### 🏷️ Labels & Colors by Words
 
-- **Rules on a Calendar** - Give swim practice a swimmer and collection day a bin without touching your calendar. `rules` name the words to look for, and the first rule whose words are in a title gives that event its label, its color, or both. Until now, each look took a copy of the calendar. Rules only style events and never hide them. In the visual editor they are on a calendar's page, under **Label & Color by Words**. See [Labels & Colors by Words](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words) (Requested by @AlexanderTurnowsky, #104, @matejek, #134, and @countrock, #244, with ideas from the forks by @immortalserg, @LordCoon and @cumechatronics)
+- **An Icon for Swim Practice, a Color for Birthdays** - Tell a calendar a word such as "swim", and each of its events with that word in the title gets the icon, text or color you pick. On the calendar's page in the editor, press **Add Rule** under **Label & Color by Words**; `|` between words means either one. If several rules fit an event, the first is used, and no event is ever hidden. Until now you had to add the same calendar to the card once per word. See [Labels & Colors by Words](https://calendar-card-pro.alexpfau.com/features/filtering#labels-colors-by-words) (Requested by @AlexanderTurnowsky, #104, @matejek, #134, and @countrock, #244, with ideas from the forks by @immortalserg, @LordCoon and @cumechatronics)
 
 ```yaml
 profiles:
@@ -68,18 +72,19 @@ profiles:
             color: '#43a047'
 ```
 
-- **Fold Into Rules** - If your card already lists a calendar once per word, the editor offers to turn those entries into one with rules, wherever every event would look the same as before. Nothing changes until you press it, and Undo takes it back.
-- **Match Whole Words** - A short tag such as `T` can pick out "T: Dentist" without catching "Tennis". `filter_match` on a calendar, and `match` on a rule, take `whole_words` or `start` as well as `anywhere`, the default. See [Matching Whole Words](https://calendar-card-pro.alexpfau.com/features/filtering#matching-whole-words)
+- **If You Had Added a Calendar Once per Word** - The editor offers to turn those copies into one calendar with rules, as long as every event keeps its look.
+- **Match Whole Words** - A rule for the word `T` can now catch "T: Dentist" and leave "Tennis" alone: set **Match Words**, in the rule, to **As Whole Words**. The words that decide which events a calendar shows have the same setting. See [Matching Whole Words](https://calendar-card-pro.alexpfau.com/features/filtering#matching-whole-words)
 
 ### 🕰️ Your Home's Time Zone
 
-- **Times Follow Your Home Assistant Profile** - Set **Time zone** in your Home Assistant profile to **Use server time zone**, and a laptop or tablet in another zone shows your calendar in your home's time: which day is today, every event's day and time, Grid's rows and the line marking now, countdowns, to-dos' due times, and the times you enter for an event. The card follows a change of the setting without a reload, and there is no card option to set. See [Which Time Zone the Card Uses](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) (Thanks @Vartkat, #1496)
+- **Your Home's Time, Wherever You Are** - Abroad with your laptop, or with a tablet set to another time zone, you can see and enter every event in your home's time. This is a Home Assistant setting: open your user page, by your name at the bottom of the side menu, and set **Time zone** to **Use server time zone**, the time zone Home Assistant itself is set to. See [Which Time Zone the Card Uses](https://calendar-card-pro.alexpfau.com/features/start-date-offset#which-time-zone-the-card-uses) (Thanks @Vartkat, #1496)
 
 ### 📆 Opening a Day, Paging & Adding Events
 
-- **A Month With the Day Behind It** - Tap a day in Month and see it hour by hour, a lane per person, on the whole screen. `day_tap_action` accepts `action: overlay`, which opens the card full size on the day you pressed, and `size: screen` under `overlay` draws it edge to edge, over Home Assistant's sidebar and header. Close takes you back to the month. On a narrow Month, a tap selects the day, and a tap on its name over the list opens it. If the card's own `start_date` follows the week, add `start_date: today` under `overlay`, or the day opens at the start of its week. See [Opening a Day Full Size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size) (Thanks @dougtreder, #1453)
+- **Tap a Day in Month to See It Large** - The day opens hour by hour, over the whole screen if you like, and Close takes you back to the month. In the editor, set **Day Tap Action** under **Taps & Refresh** to **Open Full Size**, then under **Full-Size Settings** choose **Grid**, 1 day and the size. In YAML, as below, you can also give each person a lane there. On a phone it takes two taps: one on the day, which lists it under the month, and one on the date above that list. See [Opening a Day Full Size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size) (Thanks @dougtreder, #1453)
 
 ```yaml
+# Added to a card that already has its calendars
 view: month
 day_tap_action:
   action: overlay
@@ -88,102 +93,113 @@ overlay:
   days_to_show: 1
   lanes: true
   size: screen
+  start_date: today # here it means the day you tap; only needed with start_date: start_of_week on the card
 ```
 
-- **Start on the Day in the Page's Address** - Prefer a dashboard page of its own for the day? `start_date: url` starts a card on the date in the page's `?date=`, so a day tap that navigates to `?date={date}` opens it on that day. The card follows the browser's back and forward buttons, and its own arrows keep working. See [Starting on the Day in the Page URL](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url) (Thanks @dougtreder, #1453)
-- **Monday to Friday, Week by Week** - A card with `start_date: start_of_week` and fewer than seven days now pages by the week, with the arrows and with a swipe: Monday to Friday is followed by the next Monday to Friday, where it went on to Saturday. Too narrow for all five days, it walks through the week a few days at a time first, so no weekday is skipped. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @christoph-ng, #1473)
-- **One Event, Several Calendars** - For a parents' evening both parents go to, check both calendars in the new event's **Calendar** picker and each gets a copy. The picker still opens with one calendar checked. With `filter_duplicates` on, matching copies show as one event, though each lane keeps its own timed copy, and the event's details now open each calendar's copy, to change or delete there where that calendar allows it. If one calendar refuses it, the others keep theirs and the form names the one to retry. See [Adding to Several Calendars](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars) (Thanks @yfridelance, #1432)
+- **Or a Dashboard Page That Opens on That Day** - For those who build dashboards: a card with **Start Date** set to **From the Page URL** shows the date at the end of its page's address, such as `?date=2026-12-22`. So a tap on a day in one card can open a second dashboard page on that day. See [Starting on the Day in the Page URL](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url) (Thanks @dougtreder, #1453)
+- **Monday to Friday, Week by Week** - On a card that shows Monday to Friday, the next arrow or a swipe now brings the next Monday to Friday, where it used to bring Saturday. This goes for any card with **Start Date** set to **Start of Week** and fewer than seven days. A phone that shows only some of those days at once goes through them first. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @christoph-ng, #1473)
+- **One Event, Several Calendars** - For a parents' evening both parents go to, check both calendars under **Calendar** when you add the event, and each gets a copy. If one calendar refuses it, the others keep theirs and the form names the one to try again. With **Filter Duplicates** on, on the editor's **Which Events** page, the card shows the copies as one event, and a tap on that event lets you change or delete each copy. See [Adding to Several Calendars](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars) (Thanks @yfridelance, #1432)
 
 ### ⚙️ The Visual Editor
 
-- **Built Around Profiles** - The overview lists each profile with its avatar and what it holds. **Add** asks who or what the profile is, offers matching people, calendars and lists from Home Assistant in one press each, and lets an administrator create a Local To-do list or a Local Calendar in Home Assistant on the spot. See [Profiles in the editor](https://calendar-card-pro.alexpfau.com/features/editor#profiles)
-- **Drag Calendars & Lists Between Profiles** - **All Calendars & Lists** shows everything on the card under its profile, to drag by mouse, finger or keyboard, and **Move & Copy** moves several at once, shows a calendar a second time or copies settings, with a before-and-after review first. See [All Calendars & Lists](https://calendar-card-pro.alexpfau.com/features/editor#all-calendars-lists) and [Move & Copy](https://calendar-card-pro.alexpfau.com/features/editor#move-copy)
-- **Pick Any Color** - The last swatch of a color setting opens your browser's color picker, for a color that is not among the named ones. See [Colors](https://calendar-card-pro.alexpfau.com/features/editor#colors)
+- **Built Around Profiles** - The editor's first page lists each profile and what it holds. **Add** asks who or what it is for and offers the matching people, calendars and lists from Home Assistant. An administrator can create a new to-do list or calendar in Home Assistant right there. See [Profiles in the editor](https://calendar-card-pro.alexpfau.com/features/editor#profiles)
+- **Drag Calendars & Lists Between Profiles** - Under the profiles, **All Calendars & Lists** shows everything on the card, to drag where it belongs. **Move & Copy** there moves several at once or copies settings from one to another, with a preview of the result before you accept it. See [All Calendars & Lists](https://calendar-card-pro.alexpfau.com/features/editor#all-calendars-lists) and [Move & Copy](https://calendar-card-pro.alexpfau.com/features/editor#move-copy)
+- **Pick Any Color** - The last circle in a row of colors opens a color picker. See [Colors](https://calendar-card-pro.alexpfau.com/features/editor#colors)
 
 ### 🚀 Starting a Card
 
-- **Start From a To-do List** - Pick a to-do list under **Add card** → **By entity** and the card offers the list alone or, where you have a calendar, together with your calendars. In a home with lists and no calendar, the card's preview shows the lists. See [Your First Card](https://calendar-card-pro.alexpfau.com/guide/usage#your-first-card)
-- **Suggestions in Your Language** - What the card suggests under **By entity** is named in Home Assistant's language.
-- **A Hint Instead of an Error** - A card with no calendar and no list now says "Choose a calendar or to-do list in the card settings." It showed an error in red.
-- **Example Stories, Tidied** - Quick Setup's Small Card and Now & Next start with less on them, and Today & Tomorrow is now a variation of the [Family Hub](https://calendar-card-pro.alexpfau.com/guide/family-calendar#today-tomorrow-by-the-hour) rather than a choice of its own. Under By entity its card is called **Two Days by the Hour**.
+- **Start From a To-do List** - On a dashboard, choose **Add card** → **By entity** and pick a to-do list, and Calendar Card Pro offers a card with that list, alone or beside your calendars. See [Your First Card](https://calendar-card-pro.alexpfau.com/guide/usage#your-first-card)
+- **Lighter Starting Points** - Two of the editor's ready-made starting cards, Small Card and Now & Next, start with fewer calendars and settings, and Today & Tomorrow has moved into the documentation's [Family Hub](https://calendar-card-pro.alexpfau.com/guide/family-calendar#today-tomorrow-by-the-hour) example.
 
 ### ✨ Smaller Changes
 
-- **Chips That Scroll** - Where the calendar filter's chips don't all fit, they scroll sideways as long as three whole chips do, by finger, mouse wheel or a drag, and fold into the filter button only on narrower cards. See [Showing & Hiding Calendars](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-hiding-calendars)
-- **Faces in Search & Event Details** - Search results show whose each event is and who each to-do is for, and an event's details show the avatars its row does.
-- **Lanes Fade at Both Edges** - Where List's lanes scroll sideways, a fade beside the dates now says some lie under them, as the one at the far edge already did.
+- **Names That Scroll** - Where the names in the calendar filter don't all fit, you can now swipe through them. A narrow card still puts them all behind the one calendar button. See [Showing & Hiding Calendars](https://calendar-card-pro.alexpfau.com/features/header-toolbar#showing-hiding-calendars)
+- **Faces in Search & Event Details** - Search results and an event's details show whose each event is, and who a to-do is assigned to.
+- **More Lanes Than Fit** - Where a card in List has more lanes than fit, both edges fade while there is more to swipe to.
 
 ## ⚠️ Changes to Existing Cards
 
-### Before You Save a Card in the Visual Editor
+### Updating & Editing a Card
 
-- **Copy the YAML First** - While editing the dashboard, open its ⋮ menu → **Raw configuration editor** and copy everything. That copy is your way back. A card's own **Show code editor** works too, unless the visual editor upgraded the card as it opened (see the next point).
-- **Your First Change Rewrites the Card** - Opening a card in the editor writes nothing. Your first change turns `entities`, `todo_lists` and `link_calendar` into `profiles` with `config_version: 7`, the colors v7.2 picked for your calendars included, and **Save** keeps it. **Cancel**, or Undo back to the start, leaves the card as it was. Some cards from before v6, and some written by hand without a `config_version`, are upgraded as soon as the editor opens them, so close such a card with **Cancel** if you only came to look.
-- **v7.1.0 Can't Read a Saved Card** - It shows a notice asking you to update in the card's place, and v7.0.0 and earlier show an error. So once you have saved a card, reload every tablet and phone that shows it, since one still holding the old card in its cache shows that notice too.
-- **Going Back** - A card you never saved from the v7.2 editor goes back to v7.1.0 with its YAML as it is; for one you did, paste back the YAML you copied. Either way, a device that has shown the card on v7.2 starts over with what it remembered, such as hidden calendars and the layout. Assignees and priorities you set stay in those to-dos' notes as a line of text. See [Upgrading to Profiles in v7.2](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72)
+1. **Update** as usual, through Home Assistant's Marketplace or HACS, and reload the page. Your cards and their settings stay as they are.
+2. **Copy each dashboard that has the card**, before you edit it in the visual editor. This is easiest on a computer: open the dashboard, press the pencil, then ⋮ → **Raw configuration editor**. Select everything, copy it into a note or a file, and close the editor without saving. This copy is your way back.
+3. **Edit your card.** Even if you change one small thing, **Save** stores the whole card in the new format: each calendar becomes a profile, together with the to-do lists linked to it, as does a list linked to none, and you can then drag Anna's calendars together under one. If you only came to look, leave with **Cancel**.
+4. **Reload every tablet and phone that shows the card** once you have saved it. One still running the old version shows a notice in the card's place. The notice asks you to update, but there is nothing to install on that device: refresh the page, or close the app and open it again, and if the notice stays, clear the cache of the browser or app.
+
+**To go back to v7.1.0**, install it again:
+
+- **Home Assistant 2026.11 or later** (**Settings → About** shows yours): **Settings → Marketplace → Calendar Card Pro → ⋮ → Install another version → v7.1.0**
+- **An older Home Assistant:** **HACS → Calendar Card Pro → ⋮ → Redownload → Need a different version? → v7.1.0**
+
+If you saved a card in v7.2, open the Raw configuration editor again, replace everything in it with your copy and press **Save**. That brings back the whole dashboard, so later changes to its other cards go too. Then reload each device. Hidden calendars and the layout last picked on a device start over, and the people and priorities you set stay in the to-dos' notes as a line of text. See [Upgrading to Profiles in v7.2](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-to-profiles-in-v72)
 
 ### What Looks Different After the Update
 
-This is what a card you never touch shows on v7.2. A card of one calendar without a label looks almost as it did. [Older Configurations](https://calendar-card-pro.alexpfau.com/features/people#older-configurations) has the full list for profiles.
+You see these on cards you never edit too, because v7.2 shows each of their calendars as a profile. A card with one calendar and no label looks almost as it did. [Older Configurations](https://calendar-card-pro.alexpfau.com/features/people#older-configurations) has the full list.
 
-- **Calendars Without a Color Get One** - Each calendar becomes a profile, and every profile has a color. Colors you wrote are kept, and a card whose `accent_color` is `home-assistant` keeps Home Assistant's. Of the other calendars that set none, the first keeps the card's accent, unless another calendar is written in it, and each later one takes the color most unlike the others, so its events, chip and lane change. To choose it yourself, set `accent_color` on the calendar under `entities`, or its profile's **Color** in the editor, which YAML then calls `color`.
-- **Faces on the Chips, & Round Everywhere** - Each chip leads with an avatar: the picture, person, icon or emoji the calendar had as its label, else its initials, which stay off its events' titles. A label that became an avatar is now drawn round before titles too: an icon or emoji on a disc of the profile's color, where `label_icon_color` no longer applies, and a person without a picture as their initials. Text labels, labels of several parts and a label its linked list doesn't share stay as they are.
-- **Lists Follow Their Calendars** - To-do lists come in the order of the calendars they were linked to, then the unlinked ones, rather than in the order `todo_lists` gave.
-- **The Filter's Menu & Its Button** - Its rows are profiles, and one holding several calendars and lists opens to each of them. On a card with to-do lists and two or more profiles, the filter's button is drawn beside the chips too, for **Only**, and chips that folded into it may now scroll instead.
-- **Assigned To & Priority Appear** - On a card with two or more profiles, two plain lists included, to-dos on lists that keep notes offer both. `todos → assignees: false` turns both off, unless `todos → priority: true` keeps Priority.
-- **Shared Lanes Are Headed by Their Name** - Where calendars shared a lane by name, such as `lane: Anna`, its header reads the name alone, and each row keeps its own label.
-- **A Card Without a Calendar or List** - It says how to choose one instead of showing an error.
+- **Calendars Without a Color Get One** - Colors you chose stay. The first calendar without one keeps the card's usual color, unless another calendar has it already. Every other calendar without one gets a color of its own, on its events and its button in the filter. If you don't like one, copy your dashboard as above, then set **Color** on that profile's page. A card set to use the colors your calendars have in Home Assistant still does.
+- **Faces on the Filter's Buttons** - Each button starts with a picture, icon or emoji if the calendar had one as its label, or else with its initials. Before event titles, that picture, icon or emoji is now round too, an icon on a circle in the calendar's color, whatever its **Label Icon Color** was. Labels made of words stay as they are.
+- **To-do Lists in a New Order** - In the filter, the sidebar and the To-dos view, a list linked to a calendar now follows the order of the calendars, and lists linked to none come last.
+- **The Calendar Filter** - Its menu has a row for each profile, and one with several calendars or lists opens to show them. On a card that offers the **Only** button, the calendar button is there even where the names are, because **Only** is in its menu.
+- **Assigned To & Priority Appear** - If your card has a to-do list and two or more calendars, or one calendar and a list not linked to it, its to-dos now have both wherever the list keeps notes, with your calendars and lists as the names to choose from. The editor has no switch for this. In YAML, `assignees: false` under `todos:` turns both off.
+- **Lanes Two Calendars Share** - Where two calendars shared a lane named Anna, the first one's label stood in its heading and was left off its events. Now the heading is just **Anna**, and every event has its calendar's label.
 
 ### What Else Changes
 
-- **Event & To-do Details Have a New Layout** - The title and the notes share one tile at the top, each field below is a row with its icon, name and value, and every choice opens the same menu. A to-do is checked off by the ring beside its title.
-- **A New To-do From + Has No Date** - The calendar toolbar's **+** made it due today. A pressed day still makes it due that day, and so do the To-dos view's Today and Scheduled.
-- **Overdue & Completed To-dos Look the Same in Every Layout** - On calendar days, an overdue to-do's title takes the overdue color, without the ⊙ before its time, and Grid and Month draw no clock for one due earlier today. A completed to-do is lighter, with a gray avatar. Today's ⊙ count is unchanged.
-- **Add to-do Follows the To-dos** - In the To-dos view, **Add item** is now called **Add to-do** and comes after the open to-dos: on a list's page, where it stood at the top, and on a list's card under All, where it was a **+** in the header.
-- **Hover Boxes on Every List & Columns Card** - Untinted events now light up in the box v7.1.0 gave cards with to-dos on their days: it starts before the accent bar, with round corners.
-- **Full Size Opens on the Day You Pressed** - A tap or a hold that opens the card full size opened it on the days in view. On a day, it now opens on that day.
-- **Fewer Than Seven Days From the Start of the Week** - Such a card's arrows and swipes now move by the week, as described above.
-- **Server Time, if You Chose It** - If your Home Assistant profile is already set to **Use server time zone** and your device is in another zone, the card's days and times move to Home Assistant's zone. They followed the device.
-- **Full-Size Overrides on `overlay.entities`** - A `lane`, `show_in_legend` or `hidden_by_default` written there, on a calendar the card itself holds, is no longer read; its profile decides. A `visibility` there adds to the profile's, and a `text_scale` there no longer resizes that calendar's linked list.
-- **Named Groups From the v7.1 Betas** - `group:` is still ignored, so each calendar in a group becomes a profile of its own. Put them under one profile in YAML, or drag them together in the editor.
-- **Manual Installs Get One More File** - Replace every file you have, and add `zone.js` beside them. The card asks for it only to show a time zone other than your device's; without it, it shows the device's. See [Manual Installation](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation)
+- **Event & To-do Details** - The box that opens when you tap one has a new layout, with the title and notes together at the top and a row for each other field. Check off a to-do with the ring beside its title.
+- **A To-do Added With + Has No Date** - Until now it was due today. One you add under Today in the To-dos view, or by tapping a day, still gets a date.
+- **Overdue & Completed To-dos** - They now look the same in every layout: an overdue one has its title in color, without the small ⊙ before its time, and a completed one is lighter, its avatar gray.
+- **"Add Item" Is Now "Add To-do"** - In the To-dos view, this line now comes below a list's open to-dos. It was above them, or a **+** beside the list's name.
+- **Full Size Opens on the Day You Tapped** - If a tap on a day already opens your card large, it now starts on that day rather than on the days in view.
+- **Boxes Under the Mouse** - In List and Columns, an event without a background color now lights up in a rounded box when you point at it, as on cards with to-dos since v7.1.0.
+- **Your Server's Time, if You Chose It** - If your Home Assistant user page already says **Use server time zone**, the card now follows it on a device in another zone, where it showed the device's time.
+- **An Empty Card Tells You What to Do** - A card with no calendar or list says to choose one, where it showed an error in red.
+
+### If You Write YAML or Installed by Hand
+
+If neither is you, skip this part.
+
+- **Installed by Hand** - Replace all the card's files and add the new `zone.js` beside them. It is needed only to show a time zone other than the device's. See [Manual Installation](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation)
+- **Calendars Under `overlay`** - For a calendar the card itself shows, `lane`, `show_in_legend` and `hidden_by_default` under `overlay.entities` are no longer read; its profile decides. A `visibility` there adds to the profile's, and a `text_scale` there no longer resizes the calendar's linked list.
+- **Named Groups From the v7.1 Betas** - `group:` does nothing, as in v7.1.0, so put a group's calendars under one profile.
+- **Priority Alone** - `priority: true` under `todos:` shows **Priority** without **Assigned to**: on a card with a single profile, or together with `assignees: false`.
 
 ## 🐛 Bug Fixes
 
 ### Panels & Loading
 
-- **Panels Opened Off Screen Under Pinch Zoom** - On a page zoomed in with two fingers, the event and to-do details, the add form, the menus, search and the Day Panel opened outside the part in view, or in Safari as a sheet at the foot of the page. They now open where you are looking.
-- **Empty Days Beside "Couldn't Load"** - When a calendar failed to load, the card could draw empty days that looked like a free week, where the only events it held had ended or were from a calendar hidden in the filter. It now shows the notice alone. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
-- **To-dos Vanished When Every Calendar Failed** - Dated to-dos had loaded but went with the days. The days that hold them are now drawn beside the notice.
+- **Details Opened Off Screen on a Zoomed Page** - After zooming in with two fingers, the box for an event or to-do, the menus and search opened outside the part you see. They now open where you are looking.
+- **Empty Days Beside "Couldn't Load"** - When a calendar failed to load, the card could draw empty days that looked like a free week. With nothing to show, it now shows the notice alone. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
+- **To-dos Vanished When Every Calendar Failed** - To-dos with a date had loaded but disappeared with the calendars. The card now shows the days that have to-dos, beside the notice.
 
 ### Grid, Columns & To-dos
 
-- **Dragging in Grid When the Clocks Go Back** - Where clocks go back at midnight, as in Chile, an event dropped late that evening moved to an earlier time even where it fit before midnight. It no longer does.
-- **Two Rings in Columns** - In Columns with to-dos on its days, a `day_spacing` or separator written with `var()` or as a bare `0` could draw two focus rings on a to-do, or let its hover box cross the separator.
-- **One-Line To-dos Sat Too High in Safari** - In the To-dos view, a to-do without a date or notes stood about 10 px above the middle of its row.
+- **Dragging an Event When the Clocks Go Back** - Where clocks go back at midnight, as in Chile, an event dropped late that evening in Grid, the hour-by-hour layout, moved to an earlier time. It now stays where you drop it.
+- **Outlines Around To-dos in Columns** - With some day spacings or separators written in YAML, a to-do could get two outlines, or its box could cross the separator.
+- **To-dos Sat Too High in Safari** - In the To-dos view, a to-do without a date or notes was not in the middle of its row.
 
 ### High Contrast & Screen Readers
 
-- **Lost in Windows' High Contrast** - The dots of calendars and lists in the details, which chips are on, the selected layout, and the filter button's dot all disappeared. Each now has a shape or an outline.
-- **Overdue Went Unsaid on Read-Only Lists** - A screen reader now hears that an overdue to-do on a list you can't change is overdue, as it does on any other list.
+- **Lost in Windows' High Contrast** - You couldn't tell which of the filter's buttons were on or which layout was selected, and the colored dots were gone. Each now has a shape or an outline.
+- **Overdue Went Unsaid on Read-Only Lists** - On a list you can't change, a screen reader didn't say that a to-do was overdue. It now does.
 
 ### The Visual Editor
 
-- **A Preview Could Stay in a Stack's YAML** - For a card inside a stack, switching to the code editor while Quick Setup or Split This Calendar showed a preview left the preview in the YAML. It is now taken back.
-- **No Forecast With Two Weather Entities** - Where one of them was unavailable, the starting cards left the forecast out. They now use the one that works.
+- **A Preview Could Stay in the YAML** - For a card inside a stack, switching to the code editor while the editor showed a preview, in Quick Setup or Split This Calendar, left the preview in your YAML. It is now taken back.
+- **No Forecast With Two Weather Entities** - Where one of them was unavailable, the ready-made starting cards left out the weather forecast. They now use the one that works.
 
 ## Related Issues
 
-- [#1410](https://github.com/alexpfau/calendar-card-pro/issues/1410) - Profiles, one place for a person's or a team's calendars, to-do lists, color, avatar and assigned to-dos, answered
-- [#1335](https://github.com/alexpfau/calendar-card-pro/issues/1335) - Several calendars on one chip in the calendar filter by @Dudinger77, answered by profiles
+- [#1410](https://github.com/alexpfau/calendar-card-pro/issues/1410) - One place for a person's calendars, to-do lists, color and assigned to-dos, answered by profiles
+- [#1335](https://github.com/alexpfau/calendar-card-pro/issues/1335) - Several calendars on one button in the calendar filter by @Dudinger77, answered by profiles
 - [#1370](https://github.com/alexpfau/calendar-card-pro/issues/1370) - Assign to-dos to a person, and show their priority, by @tambu50, answered by **Assigned to**, **Priority** and **Only**
 - [#1432](https://github.com/alexpfau/calendar-card-pro/issues/1432) - Add an event to several calendars at once by @yfridelance, answered
-- [#1472](https://github.com/alexpfau/calendar-card-pro/issues/1472) - Hide a to-do list from the calendar filter by @gorden-hacks, answered by `show_in_legend: false` on its profile
+- [#1472](https://github.com/alexpfau/calendar-card-pro/issues/1472) - Hide a to-do list from the calendar filter by @gorden-hacks, answered by **Show in Calendar Filter** on its profile
 - [#1473](https://github.com/alexpfau/calendar-card-pro/issues/1473) - Page a weekday-only view by whole weeks by @christoph-ng, answered
-- [#1453](https://github.com/alexpfau/calendar-card-pro/issues/1453) - Take the start date from the page URL by @dougtreder, answered by `start_date: url` and a day tap that opens the day full size
+- [#1453](https://github.com/alexpfau/calendar-card-pro/issues/1453) - Take the start date from the page URL by @dougtreder, answered, along with a day tap that opens the day large
 - [#1496](https://github.com/alexpfau/calendar-card-pro/issues/1496) - Follow the time zone setting of the Home Assistant profile by @Vartkat, answered
-- [#104](https://github.com/alexpfau/calendar-card-pro/issues/104), [#134](https://github.com/alexpfau/calendar-card-pro/issues/134) and [#244](https://github.com/alexpfau/calendar-card-pro/issues/244) - Icons and colors by the words in an event's title by @AlexanderTurnowsky, @matejek and @countrock, now an option of their own, `rules`
-- [#1305](https://github.com/alexpfau/calendar-card-pro/issues/1305) - Filter Google events by their color or private flag by @twoodtli-coder, helped along but not answered: a profile per calendar, `filter_match` and `rules` tell business from private by calendar or by a word in the title, but Home Assistant passes neither the color nor the flag to cards, so it **stays open**
+- [#104](https://github.com/alexpfau/calendar-card-pro/issues/104), [#134](https://github.com/alexpfau/calendar-card-pro/issues/134) and [#244](https://github.com/alexpfau/calendar-card-pro/issues/244) - Icons and colors by the words in an event's title by @AlexanderTurnowsky, @matejek and @countrock, answered by rules
+- [#1305](https://github.com/alexpfau/calendar-card-pro/issues/1305) - Filter Google events by their color or private flag by @twoodtli-coder, helped along but not answered: you can tell business from private by calendar or by a word in the title, but Home Assistant passes neither the color nor the flag to cards, so it **stays open**
 
 **Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v7.1.0...v7.2.0
 

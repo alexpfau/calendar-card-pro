@@ -3,19 +3,19 @@
 A small coffee shop keeps one card on a tablet in the back room and the same card on the staff's
 phones. It answers the question each of Sami, Kofi and Elif asks at the start of a shift: what is
 mine today? The shift schedule and the bookings are two calendars, the shop's jobs are one to-do list, and any
-job on it can be handed to one person or to two.
+job on it can be assigned to one person or to two.
 
 ## 🖼️ See It
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop.png" alt="A coffee shop's back-room tablet in Columns from Wednesday to Sunday: a lane each for Sami, Kofi and Elif headed by their initials on discs in their colors, with their shifts, and a lane for the café headed by a coffee cup, with Wednesday's jobs, the birthday party for 14 guests, and the week's deliveries and toddler group; chips for Sami, Kofi, Elif and Café beside the month, and the to-do sidebar on Today, where the oat milk order shows S, the party's set-up K and E, and the espresso machine's backflush, coming up, K"><br>
 
 The back-room tablet on the week: a lane each for Sami, Kofi and Elif with their shifts, a lane
-for the shop with its bookings and deliveries, and the sidebar with today's jobs. A job handed to
+for the shop with its bookings and deliveries, and the sidebar with today's jobs. A job assigned to
 someone shows their face; the party's set-up shows two.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside the chips"></video><br>
 
-A job's details hand it out: **Assigned to** checks Kofi and Elif, **Save** puts both faces on
+A job is assigned in its details: **Assigned to** checks Kofi and Elif, **Save** puts both faces on
 it, and **Only** on Elif's row shows what is hers.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_coffee_shop_only.png" alt="The same tablet under Only Elif: every chip but hers gray and Reset beside the toolbar's buttons, her lane with her late shift on Wednesday, her early shift on Friday and her late shift on Saturday, the café's lane with only Set up the birthday party, marked K and E, and the sidebar's Today with that one job"><br>
@@ -118,7 +118,7 @@ and the jobs list. See [Adding a Profile](/features/people#adding-a-profile).
   [Name, Color & Avatar](/features/people#name-color-avatar).
 - **Assigning is on by itself.** A card with two or more profiles and a list that keeps notes
   assigns without a setting. In a job's details, **Assigned to** offers None, Sami, Kofi, Elif and
-  the Café, each led by its avatar. A press hands the job to that profile, or takes it back.
+  the Café, each led by its avatar. A press assigns the job to that profile, or takes it back.
   **Save** writes it. See [Assignees & Priority](/features/todos#assignees-priority).
 - **A job two people share.** Check both in **Assigned to**, and both faces show on the job, as
   Kofi and Elif set up the party together. It is one job: either of them checking it off checks it
@@ -169,7 +169,7 @@ that is each profile's own [Who Sees It](/features/people#who-sees-a-profile).
   profile's `id`, so another card in the building that gives Kofi the profile `id: kofi` reads his
   jobs as his too.
 - **A list each instead.** Each person can have a list of their own under their profile, with
-  their face and color. Handing a job over is then a move to another list, and unassigned work needs
+  their face and color. Giving a job to someone else is then a move to another list, and unassigned work needs
   a list of its own; one shared list keeps that to one list.
 - **Lock the tablet.** `allow_delete: false` under `todos:` keeps jobs from being deleted by
   accident, while checking off, adding and assigning still work. `allow_edit: false` also stops
