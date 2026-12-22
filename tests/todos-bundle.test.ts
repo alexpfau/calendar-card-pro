@@ -214,7 +214,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   73: ['858d72c6ee424583'],
   // The List Switcher: the block shown alone, held by the card, its row's strip, and what an avatar
   // as written draws (backlog item 904).
-  74: ['173f2238efa5671d'],
+  74: ['f59494a178ca5df9'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

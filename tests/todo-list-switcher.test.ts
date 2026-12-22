@@ -517,6 +517,59 @@ describe('the List Switcher', () => {
     }
   });
 
+  it('leaves the row to whoever moves it, or has moved it, as an avatar joins', async () => {
+    const restore = layOutRow({ value: 100 });
+    try {
+      const card = await mount();
+      await choose(card, LIST.garden);
+      const row = $(card, '.todo-sb-switcher')!;
+      const legend = '.legend-menu-row[data-calendar="todo.groceries"]';
+      const quiet = () => vi.advanceTimersByTimeAsync(1000);
+      const touch = (type: string) =>
+        row.lastElementChild!.dispatchEvent(new Event(type, { bubbles: true }));
+      const drag = (on: boolean) => row.toggleAttribute('data-dragging', on);
+      /** Groceries off the row, Garden in view at 80, then back on it while something holds. */
+      const joins = async (hold: () => void, letGo: () => void, at = 80): Promise<number> => {
+        await press(card, legend);
+        row.scrollLeft = at;
+        row.dispatchEvent(new Event('scroll'));
+        await quiet();
+        hold();
+        await press(card, legend);
+        letGo();
+        expect(offered(card)).toHaveLength(4);
+        return row.scrollLeft;
+      };
+      const nothing = () => {};
+      // Nobody moves it: Garden, in view before, is brought back.
+      expect(await joins(nothing, nothing)).toBeGreaterThan(80);
+      // A mouse drags it, a finger rests on it, or it still moves after either.
+      expect(
+        await joins(
+          () => drag(true),
+          () => drag(false),
+        ),
+      ).toBe(80);
+      expect(
+        await joins(
+          () => touch('touchstart'),
+          () => touch('touchend'),
+        ),
+      ).toBe(80);
+      const moves = () => {
+        row.scrollLeft = 82;
+        row.dispatchEvent(new Event('scroll'));
+      };
+      expect(await joins(moves, nothing)).toBe(82);
+      // Scrolled away from Garden on purpose, it stays there.
+      expect(await joins(nothing, nothing, 0)).toBe(0);
+      // Let go again, the row follows as before.
+      expect(await joins(nothing, nothing)).toBeGreaterThan(80);
+    } finally {
+      restore();
+    }
+  });
+
   it('draws no row for a single list', async () => {
     const card = await mount({
       profiles: [{ id: 'a', name: 'A', calendars: [CALENDAR], todo_lists: [GROCERIES] }],
@@ -600,11 +653,12 @@ describe('what the device keeps of it', () => {
 });
 
 describe('a search result', () => {
-  it('shows its own list in place of another shown alone, without changing what is kept', async () => {
-    const card = await mount({
-      toolbar: { show: true, search: true, view_switcher_layouts: ['list', 'month'] },
-    });
-    await choose(card, LIST.groceries);
+  const SEARCH = {
+    toolbar: { show: true, search: true, view_switcher_layouts: ['list', 'month'] },
+  };
+
+  /** Finds Garden's to-do and picks it. */
+  async function pickSeeds(card: Card): Promise<void> {
     const asked: SearchPanelParams[] = [];
     card.addEventListener('show-dialog', (ev) => {
       const { dialogTag, dialogParams } = (ev as CustomEvent).detail;
@@ -620,6 +674,27 @@ describe('a search result', () => {
       vi.advanceTimersByTime(1);
       await settle([card]);
     }
+  }
+
+  it('keeps its list as an equal configuration is set again, read afresh or not', async () => {
+    // A profile that holds nothing has the card read the device's choices once more.
+    const card = await mount({
+      ...SEARCH,
+      profiles: [...PROFILES, { id: 'guest', name: 'Guest' }],
+    });
+    await choose(card, LIST.groceries);
+    await pickSeeds(card);
+    expect(pressed(card)).toEqual([LIST.garden]);
+    card.setConfig(structuredClone(written));
+    await settle([card]);
+    expect(pressed(card)).toEqual([LIST.garden]);
+    expect(stored()?.sidebarList).toBe(LIST.groceries);
+  });
+
+  it('shows its own list in place of another shown alone, without changing what is kept', async () => {
+    const card = await mount(SEARCH);
+    await choose(card, LIST.groceries);
+    await pickSeeds(card);
     expect(pressed(card)).toEqual([LIST.garden]);
     expect(stored()?.sidebarList).toBe(LIST.groceries);
     // A new configuration starts over, as it does for a list chosen by its avatar.

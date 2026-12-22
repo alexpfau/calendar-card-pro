@@ -292,6 +292,8 @@ export interface TodoHost {
   setup(): TodoSetup;
   /** The card's configuration, merged. */
   config(): Config;
+  /** Names the configuration by what it says, the same for an equal one set again. */
+  configKey(): string | null;
   /** The overlay's frame for its card: the opener's to-do state, which it takes whole. */
   frame(): OverlayTodos | undefined;
   /** The color the card resolves, or undefined while a template has no usable result. */

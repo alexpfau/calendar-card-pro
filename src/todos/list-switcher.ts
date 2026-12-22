@@ -122,6 +122,7 @@ export function switcherItems(session: Session, blocks: readonly SidebarBlock[])
  * @param items - The choices
  * @param shown - The one shown alone, or undefined under All
  * @param strip - The row's listeners as it scrolls
+ * @param hold - Its listeners that tell whether a viewer moves it
  * @param choose - What a press does: a choice's key, or undefined for All
  * @returns The row
  */
@@ -130,6 +131,7 @@ export function renderSwitcher(
   items: readonly SwitcherItem[],
   shown: SwitcherItem | undefined,
   strip: ChipStrip,
+  hold: RowHold,
   choose: (key: string | undefined, button: HTMLElement) => void,
 ): TemplateResult {
   const { html, nothing, repeat } = session.kit.lit;
@@ -186,7 +188,11 @@ export function renderSwitcher(
     class="todo-sb-switcher scrolls"
     role="group"
     aria-label=${s.lists}
-    @scroll=${strip.scroll}
+    @scroll=${(ev: Event) => {
+      strip.scroll.handleEvent(ev);
+      hold.scroll(ev);
+    }}
+    @touchstart=${hold.touchstart}
     @wheel=${strip.wheel}
     @pointerdown=${strip.pointerdown}
     @pointermove=${strip.pointermove}
@@ -198,6 +204,72 @@ export function renderSwitcher(
   >
     ${choice()}${repeat(items, (item) => item.key, choice)}
   </div>`;
+}
+
+/** How long after its last scroll the row counts as still moving, in ms: a fling's frames are closer. */
+const MOVING_MS = 150;
+
+/** Whether a viewer is moving the row, which nothing here moves under them. */
+export interface RowHold {
+  /** Listeners the row binds beside its strip's. */
+  readonly scroll: (ev: Event) => void;
+  readonly touchstart: { handleEvent: (ev: TouchEvent) => void; passive: boolean };
+  /** Tells it of a scroll made here, which is no viewer's. */
+  placed(row: HTMLElement): void;
+  /** Whether a mouse drags the row, a finger is on it, or it still moves after either or a wheel. */
+  held(row: HTMLElement): boolean;
+}
+
+/**
+ * Follows who moves the row.
+ *
+ * @returns The row's hold
+ */
+export function createRowHold(): RowHold {
+  let touching = false;
+  let movedAt = 0;
+  let own: number | undefined;
+  return {
+    scroll: (ev) => {
+      const { scrollLeft } = ev.currentTarget as HTMLElement;
+      if (own === undefined || Math.abs(scrollLeft - own) > 1) movedAt = Date.now();
+      own = undefined;
+    },
+    touchstart: {
+      // Its end is heard on what was touched, which an avatar that leaves takes with it.
+      handleEvent: ({ target }) => {
+        touching = true;
+        const end = (ev: Event) => {
+          if ((ev as TouchEvent).touches?.length) return;
+          touching = false;
+          target?.removeEventListener('touchend', end);
+          target?.removeEventListener('touchcancel', end);
+        };
+        target?.addEventListener('touchend', end);
+        target?.addEventListener('touchcancel', end);
+      },
+      passive: true,
+    },
+    placed: (row) => {
+      own = row.scrollLeft;
+    },
+    held: (row) =>
+      touching || row.hasAttribute('data-dragging') || Date.now() - movedAt < MOVING_MS,
+  };
+}
+
+/**
+ * Whether the pressed choice stands whole within the row.
+ *
+ * @param row - The row
+ * @returns Whether it does
+ */
+export function pressedInView(row: HTMLElement): boolean {
+  const pressed = row.querySelector(`.${SWITCHER_ITEM}[aria-pressed="true"]`);
+  if (!pressed) return false;
+  const box = row.getBoundingClientRect();
+  const at = pressed.getBoundingClientRect();
+  return at.left >= box.left - 1 && at.right <= box.right + 1;
 }
 
 /**

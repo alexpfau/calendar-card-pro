@@ -2261,6 +2261,7 @@ class CalendarCardPro extends LitElement {
       hass: () => this.hass,
       setup: () => this._todoSetup,
       config: () => this.config,
+      configKey: () => this._configFingerprint ?? this._overlayFingerprint,
       frame: () => this.overlayFrame?.todos,
       templateColor: (value) => TemplateValues.colorOf(value, this.hass),
       templateVersion: () => this._templateVersion,
