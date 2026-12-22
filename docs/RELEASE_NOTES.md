@@ -200,6 +200,7 @@ If neither is you, skip this part.
 ### The Visual Editor
 
 - **A Preview Could Stay in the YAML** - For a card inside a stack, switching to the code editor while the editor showed a preview, in Quick Setup or Split This Calendar, left the preview in your YAML. It no longer does.
+- **Labels Were Cut Off in Two Places** - In the editor's **Split This Calendar** and **Stored Settings**, a word used as a calendar's label was cut off on both sides, so "Health" read "ealt". You now see it from its beginning, with "…" at the end only if it is too long to fit. On the card itself, labels were fine.
 - **No Forecast With Two Weather Entities** - Where one of them was unavailable, the ready-made starting cards left out the weather forecast. They now use the one that works.
 
 ## Related Issues
