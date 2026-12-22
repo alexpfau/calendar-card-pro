@@ -116,6 +116,9 @@ it.each([
     expect(formOf(editor, 'layout:time_grid.start_time')).toBeDefined();
     const axis = valueOf(editor, 'layout:time_grid');
     const invalidKey = time_grid.start_time === '08:00' ? 'end_time' : 'start_time';
+    expect(formOf(editor, `layout:time_grid.${invalidKey}`)?.schema).toMatchObject([
+      { name: 'time_grid', schema: [{ name: invalidKey, selector: { text: { type: 'text' } } }] },
+    ]);
     const authored = time_grid[invalidKey];
     expect(axis).toHaveProperty(
       invalidKey,

@@ -4111,7 +4111,10 @@ export class CalendarCardProEditor extends LitElement {
     const schema = this._intern(
       slot,
       gridHour && !clock
-        ? Routing.nestedSchema({ ...field.node, selector: { text: {} } }, field.dataPath)
+        ? Routing.nestedSchema(
+            { ...field.node, selector: { text: { type: 'text' } } },
+            field.dataPath,
+          )
         : this._yamlSchema(field, all, ctx),
     );
     const projected = Routing.formDataFor(all, schema);
@@ -4171,6 +4174,8 @@ export class CalendarCardProEditor extends LitElement {
         }`
       : this._wordToggle(WriteFrames.CARD_OWNER, field, data, ctx);
     // Focus goes to a field's wrapper, never into its form.
+    // Keep the action helper on its own line so other controls retain their existing DOM whitespace.
+    // prettier-ignore
     const wrapper = html`<div
       class="field"
       data-field=${field.id}
@@ -4211,7 +4216,8 @@ export class CalendarCardProEditor extends LitElement {
           }}
         ></ha-form>`,
       )}
-      ${actionHelper(field, text.helper(field.node))} ${afterForm} ${show?.line ?? nothing}
+      ${actionHelper(field, text.helper(field.node))}
+      ${afterForm} ${show?.line ?? nothing}
     </div>`;
     return this._jumpedCardField(field, ctx, wrapper);
   }
