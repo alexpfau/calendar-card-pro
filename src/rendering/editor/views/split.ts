@@ -192,7 +192,7 @@ export interface PartHead {
   /** "Part 1 of 2", or the rule and color in Review. */
   readonly sub: string;
   readonly color?: string;
-  readonly badge?: string;
+  readonly badge?: TemplateResult | typeof nothing;
 }
 
 /**
@@ -210,7 +210,7 @@ export function partCard(head: PartHead, body: unknown): TemplateResult {
         aria-hidden="true"
         style=${styleMap(head.color ? { '--cal-dot': head.color } : {})}
       ></span>
-      ${head.badge ? html`<span class="cal-badge" aria-hidden="true">${head.badge}</span>` : nothing}
+      ${head.badge ?? nothing}
       <span class="cal-text">
         <span class="cal-title">${head.title}</span>
         <span class="cal-summary">${head.sub}</span>

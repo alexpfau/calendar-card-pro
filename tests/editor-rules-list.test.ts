@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   chooseResult,
+  fakeHass,
   goEntry,
   goOverview,
   keysOf,
@@ -112,6 +113,264 @@ const action = (editor: Editor, at: number, move: 'up' | 'down' | 'remove') =>
   move === 'remove'
     ? rows(editor)[at].querySelector<HTMLElement>('.button-actions .destructive')
     : rows(editor)[at].querySelector<HTMLElement>(`[data-move="${move}"]`);
+
+async function ruleLabelForm(editor: Editor, at: number) {
+  const form = await openRow(editor, at, 'settings');
+  return form.schema.some((node) => node.name === 'label_mode') ? form : undefined;
+}
+
+describe('advanced rule labels', () => {
+  it.each([
+    { mode: 'image', original: '/local/gym.png', drafts: ['person.a', 'person.anna'] },
+    { mode: 'icon', original: 'mdi:run', drafts: ['run'] },
+  ])(
+    'keeps the typed draft visible in the selected $mode picker',
+    async ({ mode, original, drafts }) => {
+      const editor = await opened(card([{ words: 'gym', label: original }]));
+      for (const label of drafts) {
+        await send(editor, await openRow(editor, 0, 'settings'), { label });
+        expect(storedRules(editor)).toEqual([{ words: 'gym', label }]);
+        expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+          label_mode: mode,
+          [mode === 'image' ? 'label_image_source' : 'label_icon_source']: 'custom',
+          label,
+        });
+      }
+    },
+  );
+
+  it('keeps label sources and drafts on the settings frame, separately from Words', async () => {
+    const editor = await opened();
+    const words = await openRow(editor, 0);
+    const settings = await openRow(editor, 0, 'settings');
+    await send(editor, words, { words: ['pool', ''], label_mode: 'text', label: 'Ignored' });
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool' }, MEETING]);
+    expect(settings.data).toMatchObject({ label_mode: 'icon', label_icon_source: 'custom' });
+
+    await send(editor, settings, { label_icon_source: 'home_assistant', words: ['Ignored'] });
+    expect(storedRules(editor)).toEqual([
+      { ...SWIM, words: 'pool', label: 'home-assistant' },
+      MEETING,
+    ]);
+    expect(words.data.words).toEqual(['pool', '']);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ ...SWIM, words: 'pool' }, MEETING]);
+    expect(settings.data).toMatchObject({ label_mode: 'icon', label_icon_source: 'custom' });
+  });
+
+  it('picks a person and types a picture path without rewriting an unrelated key', async () => {
+    const original = {
+      words: 'gym',
+      label: '🏊',
+      style_note: ['keep'],
+      color: 'var(--cyan-color)',
+    };
+    const editor = await mountEditor(card([original]), {
+      hass: fakeHass({
+        states: {
+          'person.anna': {
+            entity_id: 'person.anna',
+            state: 'home',
+            attributes: { friendly_name: 'Anna' },
+          },
+        },
+      }),
+    });
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    const withoutLabel = { words: 'gym', style_note: ['keep'], color: 'var(--cyan-color)' };
+    const form = async () => (await ruleLabelForm(editor, 0))!;
+    await send(editor, await form(), { label_mode: 'icon' });
+    expect(storedRules(editor)).toEqual([withoutLabel]);
+    expect((await form()).data).toMatchObject({ label_mode: 'icon', label: '' });
+    await send(editor, await form(), { label_mode: 'image', label: '' });
+    expect((await form()).data.label).toBe('');
+    await send(editor, await form(), { label_image_source: 'person', label: '' });
+    expect(reportsOf(editor)).toHaveLength(1);
+    expect(storedRules(editor)).toEqual([withoutLabel]);
+    expect((await form()).schema.find((node) => node.name === 'label')?.selector).toEqual({
+      entity: { filter: { domain: 'person' } },
+    });
+    await send(editor, await form(), { label: 'person.anna' });
+    expect(storedRules(editor)).toEqual([{ ...original, label: 'person.anna' }]);
+
+    await send(editor, await form(), { label_image_source: 'custom', label: '' });
+    expect(storedRules(editor)).toEqual([withoutLabel]);
+    expect((await form()).data.label).toBe('');
+    await send(editor, await form(), { label: '/local/portrait.svg' });
+    expect(storedRules(editor)).toEqual([{ ...original, label: '/local/portrait.svg' }]);
+    expect((storedEntries(lastConfig(editor))[0] as { label: string }).label).toBe('👪');
+  });
+
+  it('previews resolved sources and reopens custom icon namespaces without changing YAML', async () => {
+    if (!customElements.get('ha-icon'))
+      customElements.define('ha-icon', class extends HTMLElement {});
+    const labels = ['home-assistant', 'person.anna', 'phu:pool', 'fas:person-swimming'];
+    const editor = await mountEditor(card(labels.map((label) => ({ words: 'gym', label }))), {
+      hass: fakeHass({
+        states: {
+          'calendar.family': {
+            entity_id: 'calendar.family',
+            state: 'off',
+            attributes: { icon: 'mdi:calendar' },
+          },
+          'person.anna': {
+            entity_id: 'person.anna',
+            state: 'home',
+            attributes: { entity_picture: '/local/anna.png' },
+          },
+        },
+      }),
+    });
+    await goEntry(editor, keysOf(editor, 'entry')[0]);
+    const iconAt = (at: number) =>
+      rows(editor)[at].querySelector<HTMLElement & { icon: string }>('.cal-badge ha-icon')?.icon;
+    expect(iconAt(0)).toBe('mdi:calendar');
+    expect(rows(editor)[1].querySelector('.cal-badge img')?.getAttribute('src')).toBe(
+      '/local/anna.png',
+    );
+    expect(iconAt(2)).toBe('phu:pool');
+    expect(iconAt(3)).toBe('fas:person-swimming');
+    for (const at of [2, 3]) {
+      const form = await ruleLabelForm(editor, at);
+      expect(form?.data.label).toBe(labels[at]);
+      expect(form?.schema.find((field) => field.name === 'label')?.selector).toEqual({ icon: {} });
+    }
+    const followed = (await ruleLabelForm(editor, 0))!;
+    await send(editor, followed, { label_icon_source: 'custom' });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:calendar',
+    });
+    expect((storedRules(editor) as unknown[])[0]).toEqual({
+      words: 'gym',
+      label: 'mdi:calendar',
+    });
+    await send(editor, (await ruleLabelForm(editor, 0))!, { label: 'phu:pool' });
+    expect((storedRules(editor) as unknown[])[0]).toEqual({ words: 'gym', label: 'phu:pool' });
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect((storedRules(editor) as unknown[])[0]).toEqual({
+      words: 'gym',
+      label: 'mdi:calendar',
+    });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:calendar',
+    });
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect((storedRules(editor) as unknown[])[0]).toEqual({
+      words: 'gym',
+      label: 'home-assistant',
+    });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'home_assistant',
+    });
+    (editor as unknown as Internals)._redo();
+    await editor.updateComplete;
+    expect((storedRules(editor) as unknown[])[0]).toEqual({ words: 'gym', label: 'mdi:calendar' });
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:calendar',
+    });
+  });
+
+  it.each(['text', 'image'])(
+    'removes a followed icon when the %s picker starts empty',
+    async (mode) => {
+      const original = { words: 'gym', label: 'home-assistant' };
+      const editor = await opened(card([original]));
+      const settings = () => openRow(editor, 0, 'settings');
+      await send(editor, await settings(), { label_mode: mode });
+      expect(reportsOf(editor)).toHaveLength(1);
+      expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
+      expect((await settings()).data).toMatchObject({ label_mode: mode, label: '' });
+      (editor as unknown as Internals)._undo();
+      await editor.updateComplete;
+      expect(storedRules(editor)).toEqual([original]);
+      expect((await settings()).data).toMatchObject({
+        label_mode: 'icon',
+        label_icon_source: 'home_assistant',
+      });
+      (editor as unknown as Internals)._redo();
+      await editor.updateComplete;
+      expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
+      expect((await settings()).data).toMatchObject({ label_mode: mode, label: '' });
+    },
+  );
+
+  it('undoes each empty type or source choice without emitting YAML', async () => {
+    const editor = await opened(card([{ words: 'gym' }]));
+    const settings = () => openRow(editor, 0, 'settings');
+    await send(editor, await settings(), { label_mode: 'text' });
+    await send(editor, await settings(), { label_mode: 'image' });
+    await send(editor, await settings(), { label_image_source: 'person' });
+    expect(reportsOf(editor)).toHaveLength(0);
+    await send(editor, await settings(), { match: 'start' });
+    expect(storedRules(editor)).toEqual([{ words: 'gym', match: 'start' }]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
+    expect((await settings()).data).toMatchObject({ label_image_source: 'person', label: '' });
+    const reports = reportsOf(editor).length;
+    for (const [step, shown] of [
+      ['_undo', { label_mode: 'image', label_image_source: 'custom' }],
+      ['_undo', { label_mode: 'text' }],
+      ['_undo', { label_mode: 'icon' }],
+      ['_redo', { label_mode: 'text' }],
+      ['_redo', { label_mode: 'image', label_image_source: 'custom' }],
+      ['_redo', { label_mode: 'image', label_image_source: 'person' }],
+    ] as const) {
+      (editor as unknown as Internals)[step]();
+      await editor.updateComplete;
+      expect((await settings()).data).toMatchObject({ ...shown, label: '' });
+      expect(reportsOf(editor)).toHaveLength(reports);
+    }
+  });
+
+  it('writes Follow Home Assistant onto the moved rule and restores its held source on Undo', async () => {
+    const editor = await opened(card([SWIM, MEETING]));
+    const form = (await ruleLabelForm(editor, 1))!;
+    await press(editor, action(editor, 1, 'up'));
+    await send(editor, form, { label_icon_source: 'home_assistant' });
+    expect(storedRules(editor)).toEqual([{ ...MEETING, label: 'home-assistant' }, SWIM]);
+    expect((await ruleLabelForm(editor, 0))!.schema.some((node) => node.name === 'label')).toBe(
+      false,
+    );
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([MEETING, SWIM]);
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:briefcase',
+    });
+
+    const stale = (await ruleLabelForm(editor, 0))!;
+    await press(editor, action(editor, 0, 'remove'));
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    const count = reportsOf(editor).length;
+    await send(editor, stale, { label_icon_source: 'home_assistant' });
+    expect(reportsOf(editor)).toHaveLength(count);
+    expect((await ruleLabelForm(editor, 0))!.data).toMatchObject({
+      label_icon_source: 'custom',
+      label: 'mdi:briefcase',
+    });
+  });
+
+  it.each([[['mdi:run', '  ⚽  ']], [{ unknown: 'label' }]])(
+    'does not rewrite a YAML-kept label (%j) through Match Words',
+    async (label) => {
+      const original = { words: 'gym', label };
+      const editor = await opened(card([original]));
+      expect(await ruleLabelForm(editor, 0)).toBeUndefined();
+      expect(reportsOf(editor)).toHaveLength(0);
+      await send(editor, await openRow(editor, 0, 'settings'), { match: 'start' });
+      expect(storedRules(editor)).toEqual([{ ...original, match: 'start' }]);
+    },
+  );
+});
 
 describe('the rules list', () => {
   it('draws a row per rule under Name & Look, with Add Rule after them', async () => {
@@ -457,6 +716,14 @@ describe('the rules list', () => {
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
     await send(editor, await openRow(editor, 0, 'settings'), { label: '/local/pictures/seed.png' });
     await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
+    expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
+    (editor as unknown as Internals)._undo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ words: 'gym', label: '/local/pictures/seed.png' }]);
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+      label_mode: 'text',
+      label: '/local/pictures/seed.png',
+    });
     (editor as unknown as Internals)._undo();
     await editor.updateComplete;
     expect(storedRules(editor)).toEqual([{ words: 'gym', label: '👪' }]);
@@ -470,29 +737,39 @@ describe('the rules list', () => {
       label_mode: 'text',
       label: '/local/pictures/seed.png',
     });
+    (editor as unknown as Internals)._redo();
+    await editor.updateComplete;
+    expect(storedRules(editor)).toEqual([{ words: 'gym' }]);
+    expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
+      label_mode: 'icon',
+      label: '',
+    });
   });
 
-  it('holds the label type across a color change made between a label edit and Undo', async () => {
+  it('restores a picker choice and label separately from a later color change', async () => {
     const path = '/local/pictures/seed.png';
     const teal = 'var(--teal-color)';
     const editor = await opened(card([{ words: 'gym', label: '👪' }]));
     await send(editor, await openRow(editor, 0, 'settings'), { label: path });
+    await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
     await press(editor, rows(editor)[0].querySelector('.color-toggle'));
     await press(editor, rows(editor)[0].querySelector('[data-swatch="teal"] input'));
-    expect(storedRules(editor)).toEqual([{ words: 'gym', label: path, color: teal }]);
-    await send(editor, await openRow(editor, 0, 'settings'), { label_mode: 'icon' });
-    // The color is its own step, and every step brings back the type held when it was made.
-    for (const [step, label, color] of [
-      ['_undo', path, undefined],
-      ['_undo', '👪', undefined],
-      ['_redo', path, undefined],
-      ['_redo', path, teal],
+    expect(storedRules(editor)).toEqual([{ words: 'gym', color: teal }]);
+    for (const [step, label, color, mode] of [
+      ['_undo', '', undefined, 'icon'],
+      ['_undo', path, undefined, 'text'],
+      ['_undo', '👪', undefined, 'text'],
+      ['_redo', path, undefined, 'text'],
+      ['_redo', '', undefined, 'icon'],
+      ['_redo', '', teal, 'icon'],
     ] as const) {
       (editor as unknown as Internals)[step]();
       await editor.updateComplete;
-      expect(storedRules(editor)).toEqual([{ words: 'gym', label, ...(color && { color }) }]);
+      expect(storedRules(editor)).toEqual([
+        { words: 'gym', ...(label && { label }), ...(color && { color }) },
+      ]);
       expect((await openRow(editor, 0, 'settings')).data).toMatchObject({
-        label_mode: 'text',
+        label_mode: mode,
         label,
       });
     }
@@ -507,6 +784,7 @@ describe('the rules list', () => {
     await send(editor, closedWords, { words: ['pool'], label_mode: 'text' });
     await send(editor, closedSettings, { label: 'mdi:pool' });
     expect(storedRules(editor)).toEqual([{ words: 'pool', label: 'mdi:pool' }]);
+    await send(editor, closedSettings, { label_mode: 'image' });
     expect((await openRow(editor, 0, 'settings')).data).toMatchObject({ label_mode: 'icon' });
   });
 

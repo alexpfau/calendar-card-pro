@@ -498,7 +498,7 @@ export function budgetDisagreements(
     rows += before.length;
     if (before.length < whole) cut++;
     for (const how of BUDGET_SPLITS) {
-      const pair = splitEntry(card.entities[0] as Types.EntityConfig, how, [{}, {}]);
+      const pair = splitEntry(card.entities[0] as Types.EntityConfig, how);
       const after = draw(buildConfig({ ...card, entities: [...pair] }));
       const said = `${JSON.stringify(budget)} · ${how.kind}`;
       if (after.map((row) => row.key).join('\n') !== before.map((row) => row.key).join('\n')) {

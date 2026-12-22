@@ -1223,9 +1223,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'rules.words_hint':
     "Words in the event's title, in any capitalization. Separate alternatives with |, as in garbage|recycling.",
   'rules.field.match': 'Match Words',
-  'rules.field.label_mode': 'Label Type',
-  'rules.label_mode.icon': 'Icon',
-  'rules.label_mode.text': 'Text or Emoji',
   'rules.field.label': 'Label',
   'rules.label_hint': "Shown in place of the calendar's label. Empty keeps the calendar's.",
   'rules.field.color': 'Color',
