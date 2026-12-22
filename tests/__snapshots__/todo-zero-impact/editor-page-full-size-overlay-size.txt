@@ -3,7 +3,7 @@
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 76541 f84a1af066a9232f
+      #adopted 76808 961fae36ac67bc83
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""

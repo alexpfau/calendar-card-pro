@@ -158,7 +158,7 @@ export function rowLabel(
     class="cal-badge${word ? ' cal-badge-text' : ''}"
     dir=${word ? 'auto' : nothing}
     aria-hidden="true"
-    >${drawn}</span
+    >${word ? html`<span class="cal-badge-word">${drawn}</span>` : drawn}</span
   >`;
 }
 

@@ -5677,6 +5677,7 @@ export class CalendarCardProEditor extends LitElement {
   private _entryColorContext(
     key: number,
     entityId: string,
+    colorConfig?: Readonly<Record<string, unknown>>,
   ): Pick<ColorArgs, 'inherited' | 'follows'> {
     const profile = Profiles.ownerOfEntry(
       this._config as unknown as Record<string, unknown>,
@@ -5684,7 +5685,10 @@ export class CalendarCardProEditor extends LitElement {
     );
     return profile === undefined
       ? {}
-      : { inherited: this._profileColorOf(profile, entityId), follows: this._profileName(profile) };
+      : {
+          inherited: this._profileColor(profile, entityId, colorConfig),
+          follows: this._profileName(profile),
+        };
   }
 
   /**
@@ -15044,9 +15048,15 @@ export class CalendarCardProEditor extends LitElement {
    * @param session - The run
    * @param part - Which part, 0 or 1
    * @param ctx - Schema context
+   * @param inheritance - The profile color and name in the draft both parts preview
    * @returns The control
    */
-  private _renderSplitColor(session: SplitSession, part: number, ctx: SchemaCtx): TemplateResult {
+  private _renderSplitColor(
+    session: SplitSession,
+    part: number,
+    ctx: SchemaCtx,
+    inheritance: Pick<ColorArgs, 'inherited' | 'follows'>,
+  ): TemplateResult {
     const colors = this._entryColors(ctx);
     const spec = colors.specs.get('calendar:accent_color')!;
     const color = session.parts[part].color;
@@ -15071,7 +15081,7 @@ export class CalendarCardProEditor extends LitElement {
       focusKey: `split-color:${part}`,
       helper,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
-      ...this._entryColorContext(session.key, entityId),
+      ...inheritance,
       write: (write) => {
         const next =
           write === 'reset'
@@ -15274,7 +15284,8 @@ export class CalendarCardProEditor extends LitElement {
       };
     } else {
       const spec = this._entryColors(ctx).specs.get('calendar:accent_color')!;
-      const { inherited } = this._entryColorContext(session.key, entityId);
+      // Automatic colors can move when the draft uses or frees a swatch.
+      const inheritance = this._entryColorContext(session.key, entityId, Preview.shownBy(session));
       const colorWords = (color: string | undefined): string => {
         const choice = Colors.choiceOf(color, spec);
         return choice.kind === 'source'
@@ -15286,7 +15297,10 @@ export class CalendarCardProEditor extends LitElement {
         return {
           title: `${name}${Summary.SUMMARY_SEPARATOR}${this._splitPartTitle(session, part, ctx)}`,
           sub,
-          color: this._rowColor({ entity: entityId, accent_color: given.color }, inherited),
+          color: this._rowColor(
+            { entity: entityId, accent_color: given.color },
+            inheritance.inherited,
+          ),
           badge:
             Entities.labelTypeOf(session.original) === 'text' && typeof given.label === 'string'
               ? given.label || undefined
@@ -15298,7 +15312,7 @@ export class CalendarCardProEditor extends LitElement {
         body = [0, 1].map((part) =>
           SplitView.partCard(
             head(part, t('split.part_of', { part: part + 1, total: '2' })),
-            html`${this._renderSplitColor(session, part, ctx)}
+            html`${this._renderSplitColor(session, part, ctx, inheritance)}
             ${this._renderSplitLabel(session, part, ctx)}`,
           ),
         );

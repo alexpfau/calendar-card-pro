@@ -1567,6 +1567,18 @@ export default css`
     flex: 1 1 12em;
   }
 
+  .audit-head > .cal-badge-text + .heading {
+    flex-basis: min(12em, 50%);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .audit-head > .cal-badge-text ~ .text-button {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
   .audit-meta {
     color: var(--secondary-text-color);
     font-size: 12px;
@@ -2563,12 +2575,15 @@ export default css`
   }
 
   .cal-badge-text {
-    display: block;
     flex: 0 1 auto;
     inline-size: auto;
+    min-inline-size: 24px;
+    max-inline-size: min(40%, 7em);
+  }
+
+  .cal-badge-word {
     min-inline-size: 0;
-    max-inline-size: 50%;
-    line-height: 24px;
+    overflow: hidden;
     text-align: start;
     text-overflow: ellipsis;
   }
@@ -3221,12 +3236,14 @@ export default css`
     flex: none;
   }
 
-  .move-prefix .cal-badge {
+  .move-prefix .cal-badge:not(.cal-badge-text) {
     inline-size: auto;
     min-inline-size: 24px;
     max-inline-size: 100%;
+  }
+
+  .move-prefix .cal-badge {
     font-size: 15px;
-    text-overflow: ellipsis;
   }
 
   .move-swatch {

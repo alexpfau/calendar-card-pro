@@ -125,14 +125,22 @@ describe('the rules list', () => {
     ]);
     for (const badge of badges.slice(0, 2)) {
       expect(badge.getAttribute('dir')).toBe('auto');
-      expect(getComputedStyle(badge).textAlign).toBe('start');
-      expect(getComputedStyle(badge).textOverflow).toBe('ellipsis');
+      const textStyle = getComputedStyle(badge.querySelector('.cal-badge-word')!);
+      expect(textStyle.textAlign).toBe('start');
+      expect(textStyle.textOverflow).toBe('ellipsis');
     }
     for (const badge of badges.slice(2)) {
       expect(badge.hasAttribute('dir')).toBe(false);
       expect(getComputedStyle(badge).width).toBe('24px');
       expect(getComputedStyle(badge).justifyContent).toBe('center');
     }
+  });
+
+  it('keeps the compact slot for single-character words and digits', async () => {
+    const editor = await opened(card(['A', 'W', '1'].map((label) => ({ words: label, label }))));
+    const badges = rows(editor).map((row) => row.querySelector('.cal-badge')!);
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['A', 'W', '1']);
+    for (const badge of badges) expect(getComputedStyle(badge).minInlineSize).toBe('24px');
   });
 
   it('adds a rule, open for its words, as one step Undo takes back', async () => {
