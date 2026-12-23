@@ -652,7 +652,7 @@ describe('Stored Settings, its groups', () => {
     expect(all.day_tap_action.value).toBe('Add Event');
   });
 
-  it('marks one of the card’s actions a day does not take as from YAML, and resets it', async () => {
+  it('words a day’s `overlay`, which v7.2’s betas took, as from YAML, and resets it', async () => {
     const editor = await mountEditor({
       ...LISTED,
       tap_action: { action: 'overlay' },

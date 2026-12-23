@@ -7584,10 +7584,8 @@ export class CalendarCardProEditor extends LitElement {
       }
       const action = Helpers.isConfigBlock(value) ? value.action : undefined;
       if (typeof action !== 'string') return undefined;
-      // One of the card's own actions this dropdown does not offer runs nothing here, so it is not
-      // named as though it did.
-      const offered = selector.ui_action?.actions;
-      if (offered && LABELED_ACTIONS.includes(action) && !offered.includes(action)) {
+      // A day's `overlay`, which v7.2's betas took, runs nothing: not named as though it did.
+      if (field.node.name === 'day_tap_action' && action === Constants.OVERLAY_ACTION) {
         return this._string(ctx, 'value.from_yaml', { value: action });
       }
       const key = `${HA_ACTION_LABEL_PREFIX}${action}`;
