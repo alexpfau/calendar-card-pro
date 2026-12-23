@@ -34,6 +34,7 @@ import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popo
 import type { resolveAvatar } from '../rendering/avatar-shape';
 import type { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
 import type { renderChoice } from '../rendering/choice-menu';
+import type { renderDateField } from '../rendering/date-field';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { holdPicture, renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
@@ -43,7 +44,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 74;
+export const KIT_VERSION = 76;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -81,6 +82,8 @@ export interface TodoKit {
     /** That menu's look, which the to-do stylesheet carries for the card's own surfaces. */
     readonly choiceStyles: CSSResult;
   };
+  /** The event popover's date field, also used for a to-do's Due. */
+  readonly dateField: typeof renderDateField;
   /** The calendar switcher's motion and direction, shared with the sidebar. */
   readonly arriveFrom: typeof arriveFrom;
   readonly switchSide: typeof switchSide;
@@ -352,6 +355,14 @@ export interface TodoHost {
   holdSidebarList(key: TodoChoice['sidebarList'] | null): void;
   /** Opens the card's popover on a to-do session, beside a control. */
   openPopover(session: TodoPopoverSession, anchor?: Element): void;
+  /** Opens the card's picker beside an inline row and returns a function to discard the modal. */
+  openDatePicker(
+    field: HTMLButtonElement,
+    value: string,
+    pick: (value: string) => void,
+    didClose: () => void,
+    openerRect: DOMRectReadOnly,
+  ): (() => void) | undefined;
   /** Whether the card can add an event now, which draws the add form's switch (spec §10.1). */
   addsEvents(): boolean;
   /**

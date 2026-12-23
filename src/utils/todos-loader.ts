@@ -33,6 +33,7 @@ import type * as Types from '../config/types';
 import { resolveAvatar } from '../rendering/avatar-shape';
 import { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
+import { renderDateField } from '../rendering/date-field';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
 import { holdPicture, renderPicture } from '../rendering/picture';
@@ -143,6 +144,7 @@ const cardKit = (): TodoKit => ({
     choice: renderChoice,
     choiceStyles,
   },
+  dateField: renderDateField,
   arriveFrom,
   switchSide,
   swipe: {

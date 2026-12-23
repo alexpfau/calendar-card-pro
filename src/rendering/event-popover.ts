@@ -30,7 +30,8 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
-import { DatePicker } from './date-picker';
+import { type OpenDateField, openDateFieldPicker, renderDateField } from './date-field';
+import type { DatePicker } from './date-picker';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
@@ -44,7 +45,6 @@ import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
-import { intlLocales } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { formatNameList } from '../utils/format';
@@ -548,6 +548,7 @@ export class EventPopover extends Shell.PopoverShell {
   //---------------------------------------------------------------------------
 
   protected updated(changed: PropertyValues): void {
+    if (this._fieldPicker && !this._fieldPicker.field.isConnected) this._removeFieldPicker();
     if (this._zoneMoved && this._params && !this._busy && !this._closing) {
       this._requestClose('discard');
     }
@@ -1299,60 +1300,29 @@ export class EventPopover extends Shell.PopoverShell {
     opened?.picker.remove();
   }
 
-  private _openFieldPicker(event: MouseEvent, kind: DateField): void {
-    const field = event.currentTarget;
+  private readonly _openFieldPicker: OpenDateField = (field, pick) => {
     const params = this._params;
-    if (
-      !(field instanceof HTMLButtonElement) ||
-      !params ||
-      !this._editable ||
-      this._busy ||
-      this._fieldPicker
-    )
-      return;
-    const date = Times.parseDate(field.value);
-    if (!date) {
-      Logger.warn('Event popover: the date field has no readable day', kind);
-      return;
-    }
-
-    // Keep the focus return and Back local. A sibling modal lets the form stay open without
-    // treating the picker's pointer and keyboard events as events inside the form's dialog.
-    if (this._focused !== field) this._focusOnPurpose(field);
-    const picker = new DatePicker();
-    const opened = { field, picker };
-    this._fieldPicker = opened;
-    picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
-    const rect = field.getBoundingClientRect();
-    picker.showDialog({
-      anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
+    if (!params || this._busy || this._fieldPicker) return;
+    const picker = openDateFieldPicker(field, field.value, {
       dark: params.dark,
       feedback: params.feedback,
-      language: params.cardLanguage ?? params.language,
-      date,
-      ...(params.datePickerCalendar?.() ?? {
+      language: this._cardLanguage,
+      calendar: params.datePickerCalendar?.() ?? {
         firstDay: getFirstDayOfWeek('system', this.hass?.locale),
         todayColor: 'var(--primary-color, #03a9f4)',
         tints: {},
         isWeekend: (day: Date) => isWeekendDate(day, this.hass),
-      }),
-      pick: (day) => {
-        if (this._fieldPicker !== opened) return;
-        const value = Times.dateValue(day);
-        if (value === field.value) return;
-        if (kind === 'start') this._setStartDate(value);
-        else if (kind === 'end') this._setEndDate(value);
-        else this._setRule({ end: { kind: 'on', until: value } });
       },
-      embedded: true,
+      focus: (button) => this._focusOnPurpose(button),
+      pick: (day) => {
+        if (day !== field.value) pick(day);
+      },
       didClose: () => {
-        if (this._fieldPicker !== opened) return;
-        if (field.isConnected && this._focused !== field) this._focusOnPurpose(field);
-        this._removeFieldPicker();
+        this._fieldPicker = undefined;
       },
     });
-    this.shadowRoot!.append(picker);
-  }
+    if (picker) this._fieldPicker = { field, picker };
+  };
 
   private _setStartDate(value: string): void {
     const from = this._startHeld ?? this._draft;
@@ -1577,6 +1547,7 @@ export class EventPopover extends Shell.PopoverShell {
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+            data-guard-press
             type=${details ? 'button' : nothing}
             aria-label=${details ? exitLabel : nothing}
             title=${details ? exitLabel : nothing}
@@ -1603,7 +1574,11 @@ export class EventPopover extends Shell.PopoverShell {
     const session = params.todo!;
     if (this._todoAttached !== session) {
       this._todoAttached = session;
-      session.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+      session.attach?.(
+        this.renderRoot as ShadowRoot,
+        () => this.requestUpdate(),
+        this._openFieldPicker,
+      );
     }
     const place = this._place;
     return html`
@@ -1640,6 +1615,7 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<button
       type="button"
       class=${this._detailsExitClass(back)}
+      data-guard-press
       aria-label=${label}
       title=${label}
       @click=${() => this._requestClose('discard')}
@@ -1689,7 +1665,11 @@ export class EventPopover extends Shell.PopoverShell {
   ): TemplateResult {
     if (this._todoAttached !== shared.todo) {
       this._todoAttached = shared.todo;
-      shared.todo.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+      shared.todo.attach?.(
+        this.renderRoot as ShadowRoot,
+        () => this.requestUpdate(),
+        this._openFieldPicker,
+      );
     }
     const todo = this._addMode === 'todo' && this._todo === shared.todo ? shared.todo : undefined;
     const color = todo
@@ -1735,7 +1715,11 @@ export class EventPopover extends Shell.PopoverShell {
                   >
                     ${titleText || this._titleName}
                   </h2>
-                  <button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                  <button
+                    class="btn reveal"
+                    data-guard-press
+                    @click=${() => this._requestClose('discard')}
+                  >
                     ${this._t('close')}
                   </button>
                   ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
@@ -2080,65 +2064,30 @@ export class EventPopover extends Shell.PopoverShell {
     </div>`;
   }
 
-  /** Matches Home Assistant's numeric date input without changing the form's stored day. */
-  private _numericEventDate(date: Date, language: string, format: string | undefined): string {
-    const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
-    if (format === 'system')
-      return new Intl.DateTimeFormat(undefined, Zone.intl(options)).format(date);
-    const formatter = new Intl.DateTimeFormat(intlLocales(language), Zone.intl(options));
-    if (format !== 'DMY' && format !== 'MDY' && format !== 'YMD') return formatter.format(date);
-
-    const parts = formatter.formatToParts(date);
-    const find = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find((part) => part.type === type)?.value;
-    const values = { D: find('day'), M: find('month'), Y: find('year') };
-    if (!values.D || !values.M || !values.Y) return formatter.format(date);
-    const last = parts[parts.length - 1];
-    const suffix =
-      last?.type === 'literal' && !(language === 'bg' && format === 'YMD') ? last.value : '';
-    const order =
-      format === 'DMY'
-        ? [values.D, values.M, values.Y]
-        : format === 'MDY'
-          ? [values.M, values.D, values.Y]
-          : [values.Y, values.M, values.D];
-    return order.join(find('literal') ?? '') + suffix;
-  }
-
   private _dateField(kind: DateField, value: string): TemplateResult {
-    const language = this._cardLanguage;
     const locale = this.hass?.locale;
-    const numericLanguage = locale?.language ?? this._params!.language;
-    const format = locale?.date_format;
-    const date = Times.parseDate(value);
-    const short = date ? this._numericEventDate(date, numericLanguage, format) : value;
-    const full = date
-      ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(
-          date,
-        )
-      : value;
-    const label = kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind);
-    return html`<button
-      type="button"
-      class="date-field"
-      value=${value}
-      aria-labelledby=${`event-date-label-${kind} event-date-value-${kind}`}
-      aria-haspopup="dialog"
-      @focus=${kind === 'start' ? this._holdStart : nothing}
-      @blur=${
-        kind === 'start'
-          ? (ev: FocusEvent) => {
-              if (this._fieldPicker?.field !== ev.currentTarget) this._startHeld = undefined;
-            }
-          : nothing
-      }
-      @click=${(ev: MouseEvent) => this._openFieldPicker(ev, kind)}
-    >
-      <span class="visually-hidden" id=${`event-date-label-${kind}`}>${label}</span>
-      <span class="visually-hidden" id=${`event-date-value-${kind}`} lang=${language}>${full}</span>
-      <bdi aria-hidden="true" lang=${format === 'system' ? nothing : numericLanguage}>${short}</bdi
-      >${fieldEnd(mdiCalendarBlankOutline)}
-    </button>`;
+    return renderDateField({
+      ids: [`event-date-label-${kind}`, `event-date-value-${kind}`],
+      label: kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind),
+      value,
+      language: this._cardLanguage,
+      numericLanguage: locale?.language ?? this._params!.language,
+      format: locale?.date_format,
+      ...(kind === 'start' && {
+        onFocus: this._holdStart,
+        onBlur: (ev: FocusEvent) => {
+          if (this._fieldPicker?.field !== ev.currentTarget) this._startHeld = undefined;
+        },
+      }),
+      onOpen: (field) => {
+        if (!this._editable) return;
+        this._openFieldPicker(field, (picked) => {
+          if (kind === 'start') this._setStartDate(picked);
+          else if (kind === 'end') this._setEndDate(picked);
+          else this._setRule({ end: { kind: 'on', until: picked } });
+        });
+      },
+    });
   }
 
   /**
@@ -2613,7 +2562,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (!this._recurring) {
       return html`<div class="ask" role="group" aria-label=${this._t('deletePrompt')}>
         <b>${this._t('deletePrompt')}</b>
-        <button class="btn danger" @click=${() => void this._delete('')}>
+        <button class="btn danger" data-guard-press @click=${() => void this._delete('')}>
           ${this._t('delete')}
         </button>
         <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
@@ -2660,17 +2609,29 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn words" @click=${() => (this._phase = 'delete')}>
+          ? html`<button
+              class="btn words"
+              data-guard-press
+              @click=${() => (this._phase = 'delete')}
+            >
               ${this._t('delete')}
             </button>`
           : nothing
       }
       ${
         changed
-          ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
+          ? html`<button
+                class="btn end words cancel"
+                data-guard-press
+                @click=${() => this._requestClose('discard')}
+              >
                 ${this._t('cancel')}
               </button>
-              <button class="btn primary" @click=${() => this._requestClose('save')}>
+              <button
+                class="btn primary"
+                data-guard-press
+                @click=${() => this._requestClose('save')}
+              >
                 ${this._t(params.mode === 'new' ? 'add' : 'save')}
               </button>`
           : nothing

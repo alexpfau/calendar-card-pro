@@ -63,6 +63,7 @@ import { drawAvatar, profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
+import { openDateFieldPicker } from './rendering/date-field';
 import * as DatePicker from './rendering/date-picker';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
@@ -1833,7 +1834,7 @@ class CalendarCardPro extends LitElement {
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
-      ...(!params.todo && { datePickerCalendar: () => this._datePickerCalendar() }),
+      datePickerCalendar: () => this._datePickerCalendar(),
       ...this._panelFeedback,
     };
   }
@@ -2289,6 +2290,18 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
+      openDatePicker: (field, value, pick, didClose, openerRect) => {
+        const picker = openDateFieldPicker(field, value, {
+          dark: this._panelsDark(),
+          language: this.effectiveLanguage,
+          calendar: this._datePickerCalendar(),
+          openerRect,
+          ...this._panelFeedback,
+          pick,
+          didClose,
+        });
+        return picker && (() => picker.remove());
+      },
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
         this._openCreateEventDialog(
@@ -3128,6 +3141,17 @@ class CalendarCardPro extends LitElement {
   private _homeWindowCache: { key: string; start: Date } | null = null;
 
   private _effectiveView: Types.EffectiveView = 'list';
+
+  /**
+   * What Home Assistant configured the card with, the very object, in a holder made anew each time
+   * it does. Never read here: the editor finds its own card among a stack's by the object
+   * (`views/pick.ts` › `findEditedCard`), and tells by the holder whether Home Assistant
+   * configured the card since (`views/scope-preview.ts`).
+   */
+  given?: { readonly config: unknown };
+
+  /** Whether the card was a preview, or on a dashboard being edited, when it last said so. */
+  private _saidEdited = false;
 
   private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
@@ -9826,6 +9850,12 @@ class CalendarCardPro extends LitElement {
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
     this._syncDockRadius();
+
+    // Last, as an editor that hears it may configure the card there and then.
+    if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
+      this._saidEdited = this._isBeingEdited;
+      this.dispatchEvent(new Event(Constants.PREVIEW_CHANGED_EVENT, { bubbles: true }));
+    }
   }
 
   //-----------------------------------------------------------------------------
@@ -13201,6 +13231,7 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
+    this.given = { config };
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
     if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
@@ -15847,7 +15878,7 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Builds the Month conventions both the heading and event forms use for date picking. */
+  /** Builds the Month conventions the heading, event and to-do pickers share. */
   private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
     const month =
       this.effectiveView === 'month'

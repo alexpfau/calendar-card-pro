@@ -233,7 +233,7 @@ describe('a press in a list’s own lane', () => {
     const lists = listOf(root);
     expect(lists.chosen).toBe(CHORES);
     expect(lists.offered).toEqual(expect.arrayContaining([CHORES, GROCERIES]));
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-21',
     );
 
@@ -446,7 +446,9 @@ describe('a tap in a list’s own slice of Grid', () => {
   }
 
   const due = (root: ShadowRoot, type: 'date' | 'time') =>
-    root.querySelector<HTMLInputElement>(`.todo-due input[type="${type}"]`)?.value;
+    root.querySelector<HTMLInputElement | HTMLButtonElement>(
+      type === 'date' ? '.todo-due .date-field' : '.todo-due input[type="time"]',
+    )?.value;
 
   it('opens the to-do form at the quarter hour pressed, on a list that keeps times', async () => {
     const at = home();

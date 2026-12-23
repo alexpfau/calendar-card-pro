@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  besidePreview,
   changeField,
   factsOf,
   goOverview,
@@ -530,6 +531,7 @@ describe('the preview on Full-Size Settings', () => {
 
   it('draws the card as full size opens it, and says so, while the page is open', async () => {
     const editor = await mountEditor(LEAN);
+    await besidePreview(editor);
     expect(previewed(editor)).toBeUndefined();
     await goPage(editor, 'full_size');
     // Grid, with the toolbar's own defaults over the card's, and no Open Full Size: the editor's

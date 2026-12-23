@@ -115,11 +115,12 @@ const UNMEASURED_HEIGHT = 420;
 export const GHOST_MS = 700;
 
 const DOUBLE_PRESS_MS = 500;
+const DOUBLE_PRESS_MOUSE_RADIUS = 4;
+const DOUBLE_PRESS_TOUCH_RADIUS = 12;
 const PRESS_EVENTS = [
   'pointerdown',
   'pointerup',
-  'touchstart',
-  'touchend',
+  'pointercancel',
   'mousedown',
   'mouseup',
   'click',
@@ -2130,24 +2131,89 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Keeps a repeat press off the controls just revealed by a panel transition. Capture above
-   * both surfaces so the guard can outlive a closed modal. Keyboard and assistive clicks pass.
+   * Keeps a repeat press near the transition off the controls just revealed. A form's backdrop
+   * and buttons that write or dismiss it are guarded at any distance. A press on a departing
+   * picker stays guarded if it lifts over the form. Leave native touch events free to scroll.
    */
-  protected _guardRepeatPress(): void {
+  protected _guardRepeatPress(origin: MouseEvent, guardClosingSurface = false): void {
+    if (!origin.detail) return;
     const view = this.ownerDocument.defaultView;
     if (!view) return;
+    const { clientX, clientY } = origin;
     const until = Date.now() + DOUBLE_PRESS_MS;
+    const root = this.getRootNode();
+    const form = root instanceof ShadowRoot && root.host instanceof PopoverShell ? root.host : this;
+    const onFormAction = (ev: MouseEvent): boolean => {
+      const dialog = form._dialog;
+      if (!dialog?.open) return false;
+      const path = ev.composedPath();
+      const index = path.indexOf(dialog);
+      return (
+        index === 0 ||
+        (index > 0 &&
+          path
+            .slice(0, index)
+            .some((node) => node instanceof Element && node.hasAttribute('data-guard-press')))
+      );
+    };
+    const nearOrigin = (ev: MouseEvent): boolean => {
+      const radius =
+        ev instanceof PointerEvent && ev.pointerType === 'touch'
+          ? DOUBLE_PRESS_TOUCH_RADIUS
+          : DOUBLE_PRESS_MOUSE_RADIUS;
+      return Math.hypot(ev.clientX - clientX, ev.clientY - clientY) <= radius;
+    };
+    const blockedPointers = new Set<number>();
+    let pressBlocked: boolean | undefined;
+    let clickUntil = until;
+    let timer: ReturnType<typeof setTimeout>;
+    const clear = (): void => {
+      clearTimeout(timer);
+      for (const type of PRESS_EVENTS) view.removeEventListener(type, stop, true);
+      view.removeEventListener('blur', clear);
+    };
+    const expire = (): void => {
+      if (!blockedPointers.size) clear();
+    };
     const stop = (ev: Event): void => {
-      if (Date.now() >= until || (ev.type === 'click' && ev instanceof MouseEvent && !ev.detail))
-        return;
+      if (!(ev instanceof MouseEvent) || (ev.type === 'click' && !ev.detail)) return;
+      const now = Date.now();
+      if (ev instanceof PointerEvent && ev.type === 'pointerdown') {
+        blockedPointers.delete(ev.pointerId);
+        if (now >= until) {
+          pressBlocked = false;
+          expire();
+          return;
+        }
+        pressBlocked =
+          nearOrigin(ev) ||
+          onFormAction(ev) ||
+          (guardClosingSurface && this._closing && ev.composedPath().includes(this));
+        if (pressBlocked) blockedPointers.add(ev.pointerId);
+      } else if (
+        ev instanceof PointerEvent &&
+        (ev.type === 'pointerup' || ev.type === 'pointercancel')
+      ) {
+        pressBlocked = blockedPointers.delete(ev.pointerId);
+        if (ev.type === 'pointercancel') {
+          if (now >= clickUntil) expire();
+          return;
+        }
+        if (pressBlocked) {
+          // WebKit can deliver a touch tap's click as a mouse event with a different pointer ID.
+          clickUntil = now + DOUBLE_PRESS_MS;
+          clearTimeout(timer);
+          timer = setTimeout(expire, DOUBLE_PRESS_MS);
+        }
+      }
+      if (!(pressBlocked ?? (now < until && (nearOrigin(ev) || onFormAction(ev))))) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };
     for (const type of PRESS_EVENTS)
       view.addEventListener(type, stop, { capture: true, passive: false });
-    setTimeout(() => {
-      for (const type of PRESS_EVENTS) view.removeEventListener(type, stop, true);
-    }, DOUBLE_PRESS_MS);
+    view.addEventListener('blur', clear);
+    timer = setTimeout(expire, DOUBLE_PRESS_MS);
   }
 
   /**

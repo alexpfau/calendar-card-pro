@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { pickDatePickerDay, readDatePicker } from './helpers/event-date-picker';
 import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -155,6 +156,15 @@ async function tap(card: Card, target: Element): Promise<void> {
     new PointerEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
   );
   await settle([card]);
+}
+
+async function openInlineDatePicker(card: Card) {
+  await tap(card, $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!);
+  const option = $$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row').find(
+    (each) => text(each.querySelector('.layout-menu-label')) === 'Pick a Date…',
+  )!;
+  await tap(card, option);
+  return readDatePicker(card.shadowRoot!);
 }
 
 /** Types into a field of the open row. */
@@ -390,7 +400,95 @@ describe('leaving the open row', () => {
     ]);
   });
 
-  it('discards everything on Escape, a native picker first', async () => {
+  it('lets the date picker borrow focus without committing an inline edit', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Something else');
+    const field = $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!;
+    const canceled = await openInlineDatePicker(card);
+    const cancel =
+      canceled.shadowRoot!.querySelector<HTMLButtonElement>('.foot button:last-child')!;
+    field.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: canceled }),
+    );
+    await pressOutside(card, cancel);
+    await tap(card, cancel);
+    expect([
+      canceled.isConnected,
+      card.shadowRoot!.activeElement,
+      title(card).value,
+      updates(at),
+    ]).toEqual([false, field, 'Something else', []]);
+
+    await vi.advanceTimersByTimeAsync(350);
+    await tap(card, field);
+    expect($(card, '.todo-edit-row dialog[data-menu="date"][open]')).toBeNull();
+    expect(updates(at)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(150);
+    await pickDatePickerDay(await openInlineDatePicker(card), '2026-11-25');
+    await settle([card]);
+    expect(updates(at)).toEqual([]);
+    await key(card, title(card), 'Enter');
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Something else', due_date: '2026-11-25' }]);
+  });
+
+  it('discards the picker immediately when the edit is closed', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const picker = await openInlineDatePicker(card);
+    title(card).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(picker.isConnected).toBe(false);
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([]);
+  });
+
+  it('discards the picker when the server removes the to-do', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const picker = await openInlineDatePicker(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+    );
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(picker.isConnected).toBe(false);
+    expect(updates(at)).toEqual([]);
+  });
+
+  it('returns focus to the replacement date pill when the server moves the edited row', async () => {
+    const at = home();
+    const card = await onTodos(at, 'today');
+    const snapshot = (due: string) => [
+      pushed('w1', 'Water the plants', { due }),
+      ...CHORE_ITEMS.slice(1),
+    ];
+    at.fake.push(CHORES, snapshot('2026-11-20'));
+    await settle([card]);
+    await tap(card, row(card, CHORES, 'w1')!.querySelector('.todo-title')!);
+    const old = $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!;
+    const picker = await openInlineDatePicker(card);
+    const section = old.closest('[data-section]');
+    expect(section?.getAttribute('data-section')).toBe('anyTime');
+
+    at.fake.push(CHORES, snapshot('2026-11-19'));
+    await settle([card]);
+    const replacement = $(card, '.todo-edit-row .todo-picker[data-picker="date"]');
+    expect(replacement?.closest('[data-section]')?.getAttribute('data-section')).toBe('overdue');
+    expect(replacement?.closest('[data-section]')).not.toBe(section);
+    expect(old.isConnected).toBe(false);
+    expect(picker.isConnected).toBe(false);
+    expect(card.shadowRoot!.activeElement).toBe(replacement);
+    expect(updates(at)).toEqual([]);
+  });
+
+  it('discards everything on Escape from the row', async () => {
     const at = home();
     const card = await onTodos(at);
     await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
