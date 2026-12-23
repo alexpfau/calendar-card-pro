@@ -44,8 +44,8 @@ import {
   changeFields,
   fakeHass,
   formsOf,
-  lastConfig,
   mountEditor,
+  shownConfig,
   valueOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
@@ -360,9 +360,9 @@ beforeAll(async () => {
     for (const start of [first, changed]) {
       for (const { node, id } of fields) {
         await changeFields(editor, start);
-        const before = lastConfig(editor);
+        const before = shownConfig(editor);
         await changeField(editor, id, another(node, start[id]));
-        for (const option of changedOptions(before, lastConfig(editor))) {
+        for (const option of changedOptions(before, shownConfig(editor))) {
           writes.get(id)!.add(option);
         }
       }
