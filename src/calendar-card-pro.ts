@@ -11253,7 +11253,7 @@ class CalendarCardPro extends LitElement {
         const extent = event && GridUtils.segmentMinutes(event);
         if (slot.kind !== 'time' || !plane || !event || !extent) continue;
         const band = { startMin: slot.startMin, endMin: slot.endMin, usedFallback: false };
-        // As the grid draws the line over the block under way, on today's column only.
+        // As the grid marks the block under way, on today's column only.
         const nowMin =
           showNowLine &&
           day === GridDraft.dayOf(now.getTime()) &&
@@ -11294,6 +11294,8 @@ class CalendarCardPro extends LitElement {
       } else {
         litRender(template, host, { host: this });
       }
+      // While a drag carries an event it floats over the now line (.grid-new-event).
+      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();

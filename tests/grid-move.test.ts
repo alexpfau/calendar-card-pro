@@ -294,6 +294,8 @@ describe('moving an event in a grid by drag', () => {
     // Lifted: drawn as itself where it is, its own block faded under it.
     expect(drawn(card)).toEqual([bodies(card)[0]]);
     expect(origin(card, 'Dentist')).toBe('lifted');
+    // Marked as lifted, which is what draws it over the now line.
+    expect(all(card, '.grid-new-event[data-lifted]')).toHaveLength(1);
 
     // Down two hours and seven minutes, which rounds to two hours, and a day across.
     pointer(dentist, 'pointermove', X(1), Y(16, 37));
@@ -317,6 +319,7 @@ describe('moving an event in a grid by drag', () => {
     expect(dialogs).toEqual([]);
     // Where it was dropped until the refresh brings it there; gone from where it was.
     expect(drawn(card)).toEqual([bodies(card)[1]]);
+    expect(all(card, '.grid-new-event[data-lifted]')).toHaveLength(0);
     expect(origin(card, 'Dentist')).toBe('dropped');
 
     await refresh();

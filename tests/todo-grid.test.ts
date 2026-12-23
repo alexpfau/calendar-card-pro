@@ -1102,16 +1102,15 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mark().classList.contains('below')).toBe(true);
   });
 
+  const zIndex = (sheet: string, selector: string) =>
+    Number(
+      declarations(sheet).find(
+        (each) =>
+          each.at.length === 0 && each.selectors.includes(selector) && each.property === 'z-index',
+      )?.value,
+    );
+
   it('paints the entry over its date’s box, which spans the header, so a press reaches it', () => {
-    const zIndex = (sheet: string, selector: string) =>
-      Number(
-        declarations(sheet).find(
-          (each) =>
-            each.at.length === 0 &&
-            each.selectors.includes(selector) &&
-            each.property === 'z-index',
-        )?.value,
-      );
     expect(zIndex(todoStyles(css).cssText, '.todo-grid-mark')).toBeGreaterThan(
       zIndex(cardStyles.cssText, '.column-date-content'),
     );
