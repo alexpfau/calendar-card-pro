@@ -673,12 +673,18 @@ describe('a tap in a list’s own slice of Grid', () => {
         .click();
       await settle([popover, card]);
     };
+    const redraw = async () => {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle([card]);
+    };
+    // Read once drawn again, as the switch back has it: happy-dom writes a style set on an element
+    // differently from one the element was made with.
+    await redraw();
     const drawn = block()?.outerHTML;
     expect(drawn).toBeDefined();
     await switchTo('To-do');
     expect(block()).toBeNull();
-    (card as unknown as { requestUpdate(): void }).requestUpdate();
-    await settle([card]);
+    await redraw();
     expect(block()).toBeNull();
     expect(listOf(root).chosen).toBe(CHORES);
     expect(due(root, 'date')).toBe('2026-11-21');

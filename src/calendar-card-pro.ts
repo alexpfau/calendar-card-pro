@@ -4073,7 +4073,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _laneHiddenIds(): ReadonlySet<string> {
     const hidden = this._drawnHidden;
-    const veiled = this._todos?.veiledLists?.(this._todoHost);
+    const veiled = this._todos?.veiledLists?.(this._todoHost, this.effectiveView);
     if (!veiled?.size) return hidden;
     const cache = this._laneHiddenCache;
     if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;
@@ -4095,7 +4095,9 @@ class CalendarCardPro extends LitElement {
       ? new Map((this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list]))
       : undefined;
     // A list `hide_when_empty` takes off (#1365) names and colors no lane it shares with another.
-    const veiled = listed ? this._todos?.veiledLists?.(this._todoHost) : undefined;
+    const veiled = listed
+      ? this._todos?.veiledLists?.(this._todoHost, this.effectiveView)
+      : undefined;
     const heads = veiled?.size
       ? lanes.map((lane) =>
           lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
@@ -10967,7 +10969,9 @@ class CalendarCardPro extends LitElement {
    */
   private _syncNewShown(): void {
     const shown = this._newShown;
-    if (!shown) return;
+    // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
+    // is held to the days and lanes shown again once it is back.
+    if (!shown || shown.aside) return;
     if ((this._draft && !this._drawsNewEvents) || this._draftContext() !== shown.context) {
       if (this._drawingPress) this._draftStillShown();
       else this._dropNew();
@@ -11539,10 +11543,14 @@ class CalendarCardPro extends LitElement {
    * that takes one, since a length drawn is an event's.
    */
   private get _drawsNewEvents(): boolean {
+    return this._gridDaysAdd && this._canAddEvents;
+  }
+
+  /** Whether a press on this card's day adds in Grid, which shows there what the form is adding. */
+  private get _gridDaysAdd(): boolean {
     return (
       this.effectiveView === 'grid' &&
-      DayActions.dayActionKind(this.config.day_tap_action) === 'add' &&
-      this._canAddEvents
+      DayActions.dayActionKind(this.config.day_tap_action) === 'add'
     );
   }
 
@@ -15404,15 +15412,19 @@ class CalendarCardPro extends LitElement {
     const inGrid = hit !== undefined && (hit.minute !== undefined || hit.allDay === true);
     // Only a pressed day dates the to-do (backlog item 844).
     const pressed = hit !== undefined || dayTimestamp !== undefined;
+    // A press on a day's date shows the to-do too, in the band where Grid draws a day's; the Day
+    // Panel's + (`last`) shows nothing under the panel.
+    const showTodo = pressed && form === 'press';
     const add =
       form === 'event'
         ? undefined
         : this._sharedAdd(pressed ? times.start : undefined, hit?.minute !== undefined, form);
     if (add && !add.renderSwitch) {
       this._openTodoPopover(add.todo, undefined, origin);
+      if (showTodo && this._gridDaysAdd) add.todo.preview?.(true);
       return;
     }
-    this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
+    this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add, showTodo);
   }
 
   /**
@@ -15472,8 +15484,12 @@ class CalendarCardPro extends LitElement {
       timed: hit!.minute !== undefined,
     });
     if (!add) return false;
-    if (add.renderSwitch) this._openCreateEventDialog(times, origin, false, undefined, add);
-    else this._openTodoPopover(add.todo, undefined, origin);
+    const inGrid = hit!.minute !== undefined || hit!.allDay === true;
+    if (add.renderSwitch) this._openCreateEventDialog(times, origin, inGrid, undefined, add, true);
+    else {
+      this._openTodoPopover(add.todo, undefined, origin);
+      if (this._gridDaysAdd) add.todo.preview?.(true);
+    }
     return true;
   }
 
@@ -15490,6 +15506,8 @@ class CalendarCardPro extends LitElement {
    * @param lane - The lane the press was in, where the grid draws lanes, whose calendars the
    *   popover starts in
    * @param shared - The to-do half and the switch, for the form shared with a to-do (spec §10.1)
+   * @param showTodo - Whether a grid shows the to-do half's to-do while the form shows that half
+   *   (`TodoPopoverSession.preview`)
    */
   private _openCreateEventDialog(
     times: Times.EventTimes,
@@ -15497,6 +15515,7 @@ class CalendarCardPro extends LitElement {
     showNew = false,
     lane?: string,
     shared?: PopoverModel.SharedAdd,
+    showTodo = showNew,
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a new event while the card is being edited');
@@ -15533,11 +15552,13 @@ class CalendarCardPro extends LitElement {
       shown.times = times;
       shown.calendarId = calendarId;
       shown.lane ??= lane;
+      shown.aside = shared?.mode === 'todo';
       shown.inPopover = true;
       this._newShown = shown;
       this._paintNew();
     }
     const follows = shown !== null && shown.inPopover;
+    const todo = showTodo && this._gridDaysAdd ? shared?.todo : undefined;
 
     this._openPopover({
       mode: 'new',
@@ -15548,14 +15569,16 @@ class CalendarCardPro extends LitElement {
       canEdit: true,
       canDelete: false,
       anchor: origin,
-      // The block stands for the event half: it leaves the grid while the form shows a to-do, and
-      // comes back with the length it had.
-      ...(follows &&
-        shared && {
+      // The block stands for the event half: while the form shows a to-do, the grid shows that
+      // to-do in its place, and the block comes back with the length it had.
+      ...(shared &&
+        (follows || todo) && {
           modeShown: (mode) => {
+            todo?.preview?.(mode === 'todo');
             if (!shown || this._newShown !== shown) return;
             shown.aside = mode === 'todo';
             this._paintNew();
+            this.requestUpdate();
           },
         }),
       // The popover names the calendar it wrote to; one that does not is any that accepts
@@ -15586,6 +15609,7 @@ class CalendarCardPro extends LitElement {
           }
         : undefined,
     });
+    if (shared?.mode === 'todo') todo?.preview?.(true);
   }
 
   //-----------------------------------------------------------------------------

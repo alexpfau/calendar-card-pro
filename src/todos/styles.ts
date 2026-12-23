@@ -6746,6 +6746,13 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       pointer-events: auto;
     }
 
+    /* The to-do an open add form is adding, drawn as it will be: no press lands on it, as none
+       lands on the new event's block in its place (backlog item 930). */
+    .todo-grid-pill[data-add-draft],
+    .todo-grid-marker[data-add-draft] {
+      pointer-events: none;
+    }
+
     /* A marker's height, and its probe's: the box a measurement reads is the one drawn. */
     .todo-grid-marker,
     .todo-grid-probe-box {

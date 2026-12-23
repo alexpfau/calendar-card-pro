@@ -25,7 +25,7 @@ import {
   ICON_UPDOWN,
 } from './icons';
 import type { TodoKit } from './kit';
-import { type ListModel, type Model, type RowModel, notesOf } from './model';
+import { type ListModel, type Model, type RowModel, metaOf, notesOf } from './model';
 import {
   type MoveDraft,
   type MoveOffer,
@@ -36,7 +36,7 @@ import {
   repeats,
 } from './move';
 import { type Priority, sameAssigneeOrder, sameAssignees } from './notes-line';
-import type { AddOperation, Operation, Outcome, Reason } from './ops';
+import { type AddOperation, type Operation, type Outcome, type Reason, folded } from './ops';
 import { faces, peopleNames, personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
@@ -1977,6 +1977,93 @@ export function addSession(
   followTime();
   requireTime();
 
+  // The notes it is added with. A line typed into new notes stays notes; the assignee and priority
+  // picked go in the notes line, on a list that takes them (backlog item 817, DESIGN A3).
+  const notesFor = (list: ListModel) =>
+    notesToSend(
+      null,
+      {
+        body: list.keeps.notes && notes.trim() ? notes.trim() : null,
+        ...(list.assigns && assignees.length && { assignees }),
+        ...(list.prioritizes && priority !== undefined && { priority }),
+      },
+      list.keeps.notes,
+    );
+
+  // Grid's preview (backlog item 930): the to-do as it will read once added, for Grid to draw as
+  // one of its list's own (`Session.previewed`), as the event's half shows its block there.
+  let previews = false;
+  let sent: AddOperation | undefined;
+  /** The uids its list held as it was sent, and how many of its title there had none. */
+  let before: { readonly uids: ReadonlySet<string | null>; readonly unnamed: number } | undefined;
+  const titled = (list: ListModel, text: string) =>
+    list.rows.filter(({ item }) => folded(item.summary) === folded(text)).map(({ item }) => item);
+  const unnamed = (items: readonly TodoItem[]) => items.filter((item) => !item.uid).length;
+  /** Whether a to-do of the title sent stands in its list that was not there as it was sent. */
+  const landed = (list: ListModel): boolean => {
+    if (!sent || !before) return false;
+    const { uids, unnamed: were } = before;
+    const items = titled(list, sent.title);
+    return items.some((item) => item.uid && !uids.has(item.uid)) || unnamed(items) > were;
+  };
+  /** The last whole time, which stands in while the time field is typed in. */
+  let wholeTime = due.time;
+  const previewed = (): RowModel | undefined => {
+    // Its list shows the real one from the moment an item is known as this add's, or a new one of
+    // its title stands there: an item without a uid, or two of a title at once, is never given to
+    // an add (`TodoOps`). Closed, it waits for that only where Home Assistant took the add.
+    if (!previews || sent?.uid !== undefined) return undefined;
+    if (disposed && sent?.outcome !== 'acknowledged') return undefined;
+    const model = session.model();
+    const list = model.lists.find((each) => each.id === listId);
+    if (list && landed(list)) return undefined;
+    const value = list && dueFrom(due.time ? due : { ...due, time: wholeTime }, list);
+    if (!list || !value || value.kind === 'none') return undefined;
+    const description = notesFor(list);
+    return {
+      key: `add\n${list.id}`,
+      listId: list.id,
+      item: {
+        listId: list.id,
+        uid: null,
+        identity: false,
+        // After every other of its list, where Home Assistant puts a new one.
+        providerIndex: Infinity,
+        summary: title.trim() || session.strings().newTodo,
+        description,
+        state: 'open',
+        noStatus: false,
+        due: value,
+        seq: 0,
+      },
+      done: false,
+      due: dueState(value, true, model.now),
+      checkable: false,
+      meta: metaOf(description),
+      adding: true,
+    };
+  };
+  let painted = '';
+  /** Has the card draw its Grid again where what it draws of the to-do changed: never its notes. */
+  const repaint = () => {
+    if (due.time) wholeTime = due.time;
+    if (session.adding !== previewed) return;
+    const row = previewed();
+    const next = row
+      ? JSON.stringify([
+          row.listId,
+          row.item.summary,
+          row.item.due,
+          row.meta?.assignees,
+          row.meta?.priority,
+        ])
+      : '';
+    if (disposed && !row) session.adding = undefined;
+    if (next === painted) return;
+    painted = next;
+    session.host.requestUpdate();
+  };
+
   const submit = (closeIt: () => void) => {
     // Once sent, never again from this form: an uncertain add may have landed (spec §3.5).
     if (phase !== 'edit') return;
@@ -1989,26 +2076,18 @@ export function addSession(
       update();
       return;
     }
-    const kept = list.keeps.notes && notes.trim() ? notes.trim() : null;
-    // A line typed into new notes stays notes; the assignee and priority picked go in the notes
-    // line, on a list that takes them (backlog item 817, DESIGN A3).
-    const fields = addData(
-      value,
-      notesToSend(
-        null,
-        {
-          body: kept,
-          ...(list.assigns && assignees.length && { assignees }),
-          ...(list.prioritizes && priority !== undefined && { priority }),
-        },
-        list.keeps.notes,
-      ),
-    );
+    const fields = addData(value, notesFor(list));
+    before = {
+      uids: new Set(list.rows.map(({ item }) => item.uid)),
+      unnamed: unnamed(titled(list, title)),
+    };
     phase = 'sending';
     error = '';
     update();
     const later = laterOutcome(session, title.trim());
     const follow = (add: AddOperation) => {
+      sent = add;
+      repaint();
       const result = writeSettlement(add.outcome, !disposed && phase === 'sending', true);
       if (result === 'pending') return;
       // Closed, on Home Assistant's result or by the viewer: a later refusal or an add nothing
@@ -2028,6 +2107,7 @@ export function addSession(
       if (result === 'uncertain') phase = 'unknown';
       else {
         phase = 'edit';
+        sent = undefined;
         error = fill(session.strings().saveFailed, {
           reason: reasonText(add.reason, session.strings()),
         });
@@ -2053,10 +2133,18 @@ export function addSession(
 
   return {
     attach(root, redraw, picker) {
-      update = redraw;
+      update = () => {
+        redraw();
+        repaint();
+      };
       openDate = picker;
       drawnIn = root;
       session.attach(root);
+    },
+    preview(shown) {
+      previews = shown;
+      if (shown) session.adding = previewed;
+      repaint();
     },
     get label() {
       return session.strings().addTodo;
@@ -2087,6 +2175,7 @@ export function addSession(
       session.watchers.delete(watch);
       session.filterWatchers.delete(watch);
       update = () => {};
+      repaint();
       openDate = undefined;
       held.input = undefined;
       held.step = undefined;

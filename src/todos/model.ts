@@ -116,6 +116,11 @@ export interface RowModel {
    * move ends (backlog item 606): busy, and nothing in it can be pressed.
    */
   readonly moving?: boolean;
+  /**
+   * Whether it stands for the to-do an open add form is adding (`Session.previewed`), drawn on Grid
+   * as it will be once added: no control, and nothing assistive technology reads.
+   */
+  readonly adding?: boolean;
   /** Its notes line, read; absent only on a row built by hand, whose notes are drawn as stored. */
   readonly meta?: RowMeta;
 }

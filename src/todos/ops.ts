@@ -440,7 +440,7 @@ class ClaimEntry implements Claim {
 }
 
 /** Text as an add's title compares with an item's: trimmed and case-folded. */
-const folded = (text: string) => text.trim().toLocaleLowerCase();
+export const folded = (text: string) => text.trim().toLocaleLowerCase();
 
 /**
  * The key of an item's reservation.

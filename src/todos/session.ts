@@ -21,7 +21,7 @@ import {
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
 import { listAvatar } from './list-avatar';
-import type { ListModel } from './model';
+import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
 import { rowShown } from './only';
@@ -29,7 +29,7 @@ import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
 import type { Clock } from './text';
-import type { ResolvedTodoList, Translations } from '../config/types';
+import type { EffectiveView, ResolvedTodoList, Translations } from '../config/types';
 import type { TodoChoice } from '../utils/todo-choice';
 
 /** No lists, kept as one set so a model built against it stays current. */
@@ -72,6 +72,7 @@ export class Session {
     emptied: ReadonlySet<string>;
   };
   private veiledMemo?: { model: Model; veiled: ReadonlySet<string> };
+  private laneVeiledMemo?: { veiled: ReadonlySet<string>; own: string; lists: ReadonlySet<string> };
   private displayedMemo?: { shown: Model; drop: string; displayed: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
   private filterKey?: string;
@@ -94,6 +95,8 @@ export class Session {
    * the To-dos view lets go of an unconfirmed add (backlog item 670).
    */
   readonly filterWatchers = new Set<() => void>();
+  /** The to-do an add form shows on Grid while it is open (`addSession`), read as Grid is drawn. */
+  adding?: () => RowModel | undefined;
   /** What runs once the host goes, with its lists. */
   private readonly releases = new Set<() => void>();
 
@@ -414,6 +417,25 @@ export class Session {
   }
 
   /**
+   * The lists a layout's lanes leave out: {@link veiled}, but in Grid for the one whose first to-do
+   * an open add form shows there ({@link previewed}), whose lane opens for it as it will once it is
+   * added.
+   *
+   * @param view - The layout on screen, asked of the caller: a host's `calendar()` reads its lanes
+   * @returns The lists, by entity id
+   */
+  laneVeiled(view: EffectiveView): ReadonlySet<string> {
+    const veiled = this.veiled();
+    const own = view === 'grid' && veiled.size ? this.previewed()?.row.listId : undefined;
+    if (own === undefined || !veiled.has(own)) return veiled;
+    const memo = this.laneVeiledMemo;
+    if (memo?.veiled === veiled && memo.own === own) return memo.lists;
+    const lists = new Set([...veiled].filter((id) => id !== own));
+    this.laneVeiledMemo = { veiled, own, lists };
+    return lists;
+  }
+
+  /**
    * The lists the display leaves out: those the filter hides, those the people filter emptied
    * (backlog item 823) and those `hide_when_empty` takes off (#1365). What the calendar's days, the
    * sidebar and search leave out; the add form and a move read the filter alone (`shown`), so a
@@ -427,6 +449,34 @@ export class Session {
     const emptied = this.emptied();
     if (veiled.size === 0 && emptied.size === 0) return hidden;
     return [...new Set([...hidden, ...emptied, ...veiled])];
+  }
+
+  /**
+   * The model with the to-do an open add form shows on Grid ({@link adding}) as its list's last
+   * row, for Grid to draw it by every rule it draws the list's others by, and the lists the display
+   * then leaves out: one emptied or hidden empty comes back with its first to-do, as it will once
+   * that is added. None where the form shows none, or where the filters would hide it.
+   *
+   * @returns The model, the lists left out and the to-do, or undefined
+   */
+  previewed(): { model: Model; hidden: ReadonlyArray<string>; row: RowModel } | undefined {
+    const row = this.adding?.();
+    if (!row || this.host.hiddenLists().includes(row.listId)) return undefined;
+    const model = this.filtered();
+    const list = model.lists.find((each) => each.id === row.listId);
+    const filter = this.host.peopleFilter?.();
+    if (!list || (filter && !rowShown(list, row, filter, model.notesLine?.roster)))
+      return undefined;
+    return {
+      model: {
+        ...model,
+        lists: model.lists.map((each) =>
+          each === list ? { ...list, rows: [...list.rows, row] } : each,
+        ),
+      },
+      hidden: this.screened().filter((id) => id !== row.listId),
+      row,
+    };
   }
 
   /**

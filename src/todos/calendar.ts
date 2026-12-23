@@ -423,6 +423,42 @@ export function createCalendar(
   };
 
   /**
+   * A projection with the to-do an open add form shows on Grid (`Session.previewed`, backlog item
+   * 930), as the card will draw it once added: among its day's to-dos, and counted by today's
+   * overdue entry where it is due on an earlier day. Only on days Grid draws anyway, so it never
+   * adds a column, and the projection itself where there is none to show.
+   *
+   * @param session - The session
+   * @param plain - The projection of the saved to-dos
+   * @param drawn - Whether Grid draws a day, by its key
+   * @returns The projection to draw
+   */
+  const withPreview = (
+    session: Session,
+    plain: Projection,
+    drawn: (key: string) => boolean,
+  ): Projection => {
+    const preview = session.previewed();
+    const key = preview?.row.due.dayKey;
+    if (!preview || !key || !drawn(key)) return plain;
+    const days = projectTodos({
+      model: preview.model,
+      lists: session.lists(),
+      showCompleted: session.todos().show_completed,
+      hidden: new Set(preview.hidden),
+    });
+    if (!days.get(key)?.some((todo) => todo.row === preview.row)) return plain;
+    const more = preview.row.due.overdue && drawn(plain.today) ? 1 : 0;
+    return {
+      ...plain,
+      days,
+      overdue: plain.overdue + more,
+      settled: plain.settled + more,
+      entryPlace: plain.entryPlace || more > 0,
+    };
+  };
+
+  /**
    * A day's to-dos the calendar draws: on a laned layout, a list in no lane drawn is on no day,
    * its panel's included (spec §5, amended), so it adds no day and no "+N more" counts it; the
    * overdue entry still counts every list. Its lane is the effective one, its profile's included
@@ -1542,9 +1578,28 @@ export function createCalendar(
       const calendar = host.calendar();
       // compact_events_to_show: 0 holds every row back until the card is unfolded, a to-do's too.
       if (calendar.compact?.events === 0) return days;
-      const projection = project(session);
+      const saved = project(session);
+      const first = calendar.first;
+      const last = Zone.at(
+        Zone.year(first),
+        Zone.month(first),
+        Zone.date(first) + calendar.days - 1,
+      );
       const attached = new Map<string, CalendarDay>();
       const drawn = drawnOn(session, calendar);
+      const projection =
+        calendar.view === 'grid'
+          ? withPreview(
+              session,
+              saved,
+              (key) =>
+                key >= dayKey(first) &&
+                key <= dayKey(last) &&
+                (days.some((day) => dayKey(new Date(day.timestamp)) === key) ||
+                  drawn(saved.days.get(key) ?? []).length > 0 ||
+                  (key === saved.today && (saved.overdue > 0 || saved.entryPlace))),
+            )
+          : saved;
       for (const [key, all] of projection.days) {
         const todos = drawn(all);
         if (todos.length > 0) {
@@ -1562,12 +1617,6 @@ export function createCalendar(
           calendarDay(session, projection.today, [], projection, calendar),
         );
       }
-      const first = calendar.first;
-      const last = Zone.at(
-        Zone.year(first),
-        Zone.month(first),
-        Zone.date(first) + calendar.days - 1,
-      );
       if (calendar.view === 'grid') {
         // Only the days Grid draws: a to-do leaving one it does not draw moves nothing it draws.
         const from = dayKey(first);

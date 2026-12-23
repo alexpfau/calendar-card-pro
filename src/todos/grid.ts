@@ -302,8 +302,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       title=${status || nothing}
       aria-label=${h.denseName(session, todo)}
       data-todo-day=${day.key}
-      data-todo-focus="grid"
+      data-todo-focus=${todo.row.adding ? nothing : 'grid'}
       data-key=${todo.row.key}
+      data-add-draft=${todo.row.adding ? '' : nothing}
+      aria-hidden=${todo.row.adding ? 'true' : nothing}
+      ?inert=${todo.row.adding}
       data-gives-way=${givesWay(session, todo, input.showLabels) ? '' : nothing}
       @pointerdown=${ringDown}
       @pointermove=${ringHover}
@@ -423,8 +426,11 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         title=${status || nothing}
         aria-label=${h.denseName(session, first.todo)}
         data-todo-day=${day.key}
-        data-todo-focus="grid"
+        data-todo-focus=${first.todo.row.adding ? nothing : 'grid'}
         data-key=${first.todo.row.key}
+        data-add-draft=${first.todo.row.adding ? '' : nothing}
+        aria-hidden=${first.todo.row.adding ? 'true' : nothing}
+        ?inert=${first.todo.row.adding}
         data-gives-way=${givesWay(session, first.todo, input.showLabels) ? '' : nothing}
         @pointerdown=${ringDown}
         @pointermove=${ringHover}
