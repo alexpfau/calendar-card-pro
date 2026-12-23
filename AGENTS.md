@@ -714,7 +714,8 @@ Three things make the split work, and each constrains new tests:
   shard has its file and that the shards take each state once, so a deleted or renamed shard
   fails rather than leaving states unwalked. Split a new long walk the same way; shards as
   tests of one file, as the warm-up's were, run one after another and save nothing. A test
-  nearing its time limit on a slow runner is split the same way, never given a longer limit.
+  nearing its time limit on a slow runner is split the same way, never given a longer limit. The
+  default is 15 s on CI already (`testTimeout` in `vitest.config.mjs`).
 - **`lint-build` fails unless the shares add up to the suite.** Each job deals out the same
   files and keeps its own share, so a job missing from the matrix, or a deal that dropped a
   file, would leave files run nowhere while every job that ran is green.
