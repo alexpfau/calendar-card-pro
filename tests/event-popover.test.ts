@@ -1478,6 +1478,34 @@ describe('a repeating event', () => {
     }),
   );
 
+  it(
+    'goes back once for a double press on the question’s Cancel, keeping the change',
+    onFakeClock(async () => {
+      const { el, root, type, button, closed, writes } = await open({ entry: WEEKLY, display });
+      await type('textarea.title', 'Swim lesson');
+      await clickOn(el, button('Save'));
+      // A second tap of Save that drifts onto Cancel goes nowhere either.
+      vi.advanceTimersByTime(90);
+      await clickOn(el, button('Cancel'), 1, 436);
+      expect(root.querySelector('.ask')).not.toBeNull();
+
+      vi.advanceTimersByTime(600);
+      await clickOn(el, button('Cancel'));
+      expect(root.querySelector('.ask')).toBeNull();
+      vi.advanceTimersByTime(90);
+      // The form's own Cancel now, which would throw the change away.
+      await clickOn(el, button('Cancel'), 1, 402);
+      expect(closed).not.toHaveBeenCalled();
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe('Swim lesson');
+      expect(writes()).toEqual([]);
+
+      vi.advanceTimersByTime(600);
+      await clickOn(el, button('Cancel'));
+      vi.advanceTimersByTime(600);
+      expect(closed).toHaveBeenCalledOnce();
+    }),
+  );
+
   it('forgets an answer the question stopped offering a choice of', async () => {
     const { el, root, press, button, answers, chooseScope, confirm } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },

@@ -686,9 +686,10 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Runs a button that raises or answers a question, and drops the rest of the same press. What it
    * does may change what lies under the pointer: a panel growing downward as it asks puts an
-   * answer where Save was, and a write that fails at once puts the same button back. The keyboard
-   * and a press elsewhere go through at once, but on a button marked `data-guard-press`, which
-   * writes, or on the backdrop (`_guardRepeatPress`). A save that asks nothing holds nothing.
+   * answer where Save was, a write that fails at once puts the same button back, and going back
+   * puts the form's Cancel, which discards, where the question's was. The keyboard and a press
+   * elsewhere go through at once, but on the backdrop or a button marked `data-guard-press`, which
+   * writes or dismisses (`_guardRepeatPress`). A save that asks nothing holds nothing.
    *
    * @param run - What the button does
    * @returns The button's click
@@ -2663,7 +2664,9 @@ export class EventPopover extends Shell.PopoverShell {
               ${this._t('thisEvent')}
             </button>`
       }
-      <button class="btn words cancel" @click=${() => this._backOut()}>${this._t('cancel')}</button>
+      <button class="btn words cancel" data-guard-press @click=${this._once(() => this._backOut())}>
+        ${this._t('cancel')}
+      </button>
     </div>`;
   }
 
@@ -2689,7 +2692,11 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._choosesScope) {
       const asksDelete = this._phase === 'delete';
       return html`<div class="foot">
-        <button class="btn end words cancel" @click=${() => this._backOut()}>
+        <button
+          class="btn end words cancel"
+          data-guard-press
+          @click=${this._once(() => this._backOut())}
+        >
           ${this._t('cancel')}
         </button>
         <button
