@@ -1833,6 +1833,7 @@ class CalendarCardPro extends LitElement {
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
+      ...(!params.todo && { datePickerCalendar: () => this._datePickerCalendar() }),
       ...this._panelFeedback,
     };
   }
@@ -15862,6 +15863,24 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /** Builds the Month conventions both the heading and event forms use for date picking. */
+  private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
+    const month =
+      this.effectiveView === 'month'
+        ? this.effectiveConfig
+        : this._drawnConfig(this._pageRequested, 'month', now);
+    return {
+      firstDay: this._firstDayOfWeek,
+      todayColor: this._resolvedColor(month.today_indicator_color),
+      tints: MonthRender.monthTintProperties(month),
+      isWeekend: (day) => FormatUtils.isWeekendDate(day, this.hass),
+      weekNumber:
+        month.show_week_numbers === null
+          ? undefined
+          : (start, row) => MonthDay.monthWeekNumber(start, row, month),
+    };
+  }
+
   /** Opens the card's date panel without changing the page until a day is chosen. */
   private _openDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void {
     if (this._isBeingEdited || this._datePicker) return;
@@ -15870,14 +15889,13 @@ class CalendarCardPro extends LitElement {
     const view = this.effectiveView;
     const config = this.config;
     const language = this.effectiveLanguage;
-    const firstDay = this._firstDayOfWeek;
+    const calendar = this._datePickerCalendar(now);
     const zone = Zone.currentRevision();
     const page = this._pageRange(requested, now);
     const date =
       this._headingDayOnPage(requested, now) ??
       (view === 'month' || this._carriedDay !== null ? this._dateInView(now) : null) ??
       (view === 'month' ? this._monthOwnDay(requested, now) : this._headerMonth(page));
-    const month = view === 'month' ? this.effectiveConfig : this._drawnConfig(requested, 'month');
     const current = () =>
       button.isConnected &&
       this.isConnected &&
@@ -15888,13 +15906,13 @@ class CalendarCardPro extends LitElement {
       this.effectiveView === view &&
       this._pageRequested === requested &&
       this.effectiveLanguage === language &&
-      this._firstDayOfWeek === firstDay &&
+      this._firstDayOfWeek === calendar.firstDay &&
       Zone.currentRevision() === zone;
     button.focus({ preventScroll: true });
     const anchor = originOf(button);
     const params: DatePicker.DatePickerParams = {
       date,
-      firstDay,
+      ...calendar,
       language,
       anchor: anchor && {
         ...anchor,
@@ -15903,13 +15921,6 @@ class CalendarCardPro extends LitElement {
       },
       dark: this._panelsDark(),
       ...this._panelFeedback,
-      todayColor: this._resolvedColor(month.today_indicator_color),
-      tints: MonthRender.monthTintProperties(month),
-      isWeekend: (day) => FormatUtils.isWeekendDate(day, this.hass),
-      weekNumber:
-        month.show_week_numbers === null
-          ? undefined
-          : (start, row) => MonthDay.monthWeekNumber(start, row, month),
       pick: (day) => {
         if (!current()) return;
         this._slidePage(() => this._pickDate(Paging.pageKey(day)));

@@ -26,7 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
-import { spanText } from '../src/interaction/popover-model';
+import { spanParts } from '../src/interaction/popover-model';
 import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import * as EventUtils from '../src/utils/events';
 import { formatEventTime } from '../src/utils/format';
@@ -329,7 +329,9 @@ describe('the night the clocks change', () => {
 
 describe("the popover's span", () => {
   const span = (start: Date, end: Date) =>
-    spanText({ allDay: false, start, end }, 'en', true).replace(/\u202f/g, ' ');
+    spanParts({ allDay: false, start, end }, 'en', true)
+      .join(' ')
+      .replace(/\u202f/g, ' ');
 
   it('writes one date for an end at the midnight after the start', () => {
     expect(span(at(14, 22), at(15, 0))).toBe('Jan 14, 2026  22:00 – 00:00');

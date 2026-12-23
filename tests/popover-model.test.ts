@@ -10,7 +10,7 @@ import {
   isDirty,
   rebaseRepeat,
   seriesMovable,
-  spanText,
+  spanParts,
   toggleCalendar,
   writtenRule,
 } from '../src/interaction/popover-model';
@@ -264,7 +264,7 @@ describe('eventWrite', () => {
   });
 });
 
-describe('spanText', () => {
+describe('spanParts', () => {
   const span = (start: string, end: string, allDay = false) => ({
     allDay,
     start: new Date(start),
@@ -309,7 +309,11 @@ describe('spanText', () => {
       'Nov 3, 2026 – Nov 5, 2026',
     ],
   ])('words %s', (_name, times, hour24, text) => {
-    expect(spanText(times, 'en', hour24).replace(/\u202f/g, ' ')).toBe(text);
+    expect(
+      spanParts(times, 'en', hour24)
+        .join(' ')
+        .replace(/\u202f/g, ' '),
+    ).toBe(text);
   });
 });
 
