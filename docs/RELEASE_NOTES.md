@@ -185,8 +185,8 @@ If neither is you, skip this part.
 ### Panels & Loading
 
 - **Details Opened Off Screen on a Zoomed Page** - If you had zoomed in with two fingers, the box for an event or to-do, the menus and search opened outside the part you were looking at. They now open where you can see them.
-- **Empty Days Beside "Couldn't Load"** - When your calendars failed to load, the card could draw empty days that looked like a free week. If it has nothing else to show, you now see only the "Couldn't load" message. If only some of your calendars fail, you still see the days with the others' events, and the message names the ones that are missing. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
-- **The Refresh Arrow Kept Turning** - After the card had loaded, the arrow on the refresh button could keep turning until you pressed it, as if the card were still loading. We saw this in WebKit, the engine Safari is built on. The arrow now stops when loading ends.
+- **Empty Days Beside "Couldn't Load"** - When your calendars failed to load, the card could draw empty days that looked like a free week. If it has nothing else to show, you now see only the "Couldn't load" message. If only some of your calendars fail, you still see the days with the events that did load, and the message names the ones that are missing. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
+- **The Refresh Arrow Kept Turning** - On an iPhone, in the Home Assistant app, the arrow on the refresh button sometimes kept turning after the card had loaded, until you pressed it. It could happen in Safari too. The arrow now stops when loading ends.
 - **To-dos Vanished When Every Calendar Failed** - To-dos with a date disappeared along with the calendars, although their lists had loaded. You now see the days that have to-dos, along with the "Couldn't load" message.
 
 ### Grid, Columns & To-dos
