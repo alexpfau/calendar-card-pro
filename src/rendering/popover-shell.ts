@@ -1140,8 +1140,9 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
  * field, as typing leaves it, they are stopped everywhere. A field of several lines that grows
  * with its words rather than scrolling, as the popovers' titles do, has nothing of its own to
  * scroll, so the page scrolled under it just the same; it is taken as a one-line field. A button,
- * a switch and the like take Space; a link takes nothing, and Space scrolls the page from one. A
- * date, a time, a number, a choice or text that scrolls takes them all.
+ * a switch and the like take Space, and a radio button the arrows that move its choice as well; a
+ * link takes nothing, and Space scrolls the page from one. A date, a time, a number, a choice or
+ * text that scrolls takes them all.
  *
  * @param target - Where the key was pressed
  * @param key - The key
@@ -1157,6 +1158,7 @@ function controlTakes(target: EventTarget | undefined, key: string): boolean {
   if (target instanceof HTMLInputElement) {
     const type = target.type.toLowerCase();
     if (LINE_FIELDS.has(type)) return lineTakes(target, key);
+    if (type === 'radio' && (key === 'ArrowDown' || key === 'ArrowUp')) return true;
     if (PRESSED_FIELDS.has(type)) return key === ' ';
     return true;
   }
@@ -2206,7 +2208,13 @@ export abstract class PopoverShell extends LitElement {
           timer = setTimeout(expire, DOUBLE_PRESS_MS);
         }
       }
-      if (!(pressBlocked ?? (now < until && (nearOrigin(ev) || onFormAction(ev))))) return;
+      // WebKit can send a touch tap's click to a button beside where the finger landed, so a click
+      // is judged by its own target too.
+      const onAction = now < until && onFormAction(ev);
+      const blocked =
+        (ev.type === 'click' && onAction) ||
+        (pressBlocked ?? (onAction || (now < until && nearOrigin(ev))));
+      if (!blocked) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };

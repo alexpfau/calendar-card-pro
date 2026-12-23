@@ -865,8 +865,8 @@ repeating one asks first, as below.
 
 A repeating event opens the popover at its new times when you let go, and moves its repeat with it
 as a change of times in the popover does. One occurrence of a series asks whether the move is for
-**Only this event** or for **This and all future events**; a series the calendar returns whole
-shows **Save**. **Cancel** puts it back.
+**Only this event** or for **This and all future events**, and **Save** waits until you choose; a
+series the calendar returns whole shows **Save** alone. **Cancel** puts it back.
 
 If Home Assistant refuses the change, the event goes back where it was, and Home Assistant shows
 why at the bottom of the screen.

@@ -291,6 +291,11 @@ export class EventPopover extends Shell.PopoverShell {
   @state() private _draft?: Model.Draft;
   @state() private _editing?: Cell;
   @state() private _phase: Phase = 'edit';
+  /**
+   * The occurrences chosen in a repeating event's question, undefined until one is. Kept through a
+   * delete that failed, so trying again takes one press.
+   */
+  @state() private _scope?: Writes.RecurrenceRange;
   @state() private _error?: string;
   @state() private _map?: {
     tiles: EventMap.MapTile[];
@@ -473,6 +478,7 @@ export class EventPopover extends Shell.PopoverShell {
     const pressedWith = params.anchor?.pointerType;
     this._touched = pressedWith === 'touch' || pressedWith === 'pen';
     this._ghostPossible = this._touched;
+    this._scope = undefined;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
     this._zoneMoved = false;
     this._error = undefined;
@@ -539,7 +545,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._fieldPicker.picker.closeDialog();
       return false;
     }
-    if (this._phase === 'update' || this._phase === 'delete') return this._backOut();
+    if (this._asks) return this._backOut();
     return this._requestClose('discard');
   }
 
@@ -570,12 +576,29 @@ export class EventPopover extends Shell.PopoverShell {
     const phases = changed as Map<string, unknown>;
     if (phases.has('_phase')) {
       const before = phases.get('_phase');
-      if (this._phase === 'update' || this._phase === 'delete') {
-        this.renderRoot.querySelector<HTMLElement>('.ask button')?.focus();
+      if (this._asks) {
+        this._focusAnswer();
       } else if (this._phase === 'edit' && (before === 'update' || before === 'delete')) {
         this._focusStart();
       }
     }
+  }
+
+  /**
+   * Brings the question into sight and focuses the answer chosen, else the first. On a panel that
+   * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
+   * its top or its foot has come to rest under the answers, with a refusal above it in sight too.
+   */
+  private _focusAnswer(): void {
+    const ask = this.renderRoot.querySelector('.ask');
+    const panel = this._panel;
+    const from = this.renderRoot.querySelector('.error') ?? ask;
+    if (!ask || !panel || !from) return;
+    panel.scrollTop += from.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    this._focusOnPurpose(
+      ask.querySelector<HTMLElement>('input:checked') ??
+        ask.querySelector<HTMLElement>('input, button'),
+    );
   }
 
   /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
@@ -632,6 +655,61 @@ export class EventPopover extends Shell.PopoverShell {
     return false;
   }
 
+  /**
+   * Asks which occurrences a change or a delete covers, or whether to delete a single event, with
+   * nothing chosen yet.
+   *
+   * @param phase - What is asked about
+   */
+  private _ask(phase: 'update' | 'delete'): void {
+    this._scope = undefined;
+    this._phase = phase;
+  }
+
+  /**
+   * Whether the question is a choice confirmed by its own Save or Delete: a repeating event's,
+   * where both answers apply. A move to another calendar takes the series' future along only where
+   * it can do so whole; elsewhere it moves the occurrence pressed alone, the one answer left.
+   */
+  private get _choosesScope(): boolean {
+    if (!this._recurring) return false;
+    if (this._phase === 'delete') return true;
+    if (this._phase !== 'update') return false;
+    return this._draft?.calendarId === this._params?.calendarId || this._seriesMovable;
+  }
+
+  /** Whether it asks something before it writes: which occurrences, or whether to delete. */
+  private get _asks(): boolean {
+    return this._phase === 'update' || this._phase === 'delete';
+  }
+
+  /**
+   * Runs a button that raises or answers a question, and drops the rest of the same press. What it
+   * does may change what lies under the pointer: a panel growing downward as it asks puts an
+   * answer where Save was, a write that fails at once puts the same button back, and going back
+   * puts the form's Cancel, which discards, where the question's was. The keyboard and a press
+   * elsewhere go through at once, but on the backdrop or a button marked `data-guard-press`, which
+   * writes or dismisses (`_guardRepeatPress`). A save that asks nothing holds nothing.
+   *
+   * @param run - What the button does
+   * @returns The button's click
+   */
+  private _once(run: () => void): (ev: MouseEvent) => void {
+    return (ev) => {
+      const asked = this._asks;
+      run();
+      if (asked || this._asks) this._guardRepeatPress(ev);
+    };
+  }
+
+  /** Saves or deletes the occurrences chosen; nothing while none are. */
+  private _confirmScope(): void {
+    const range = this._scope;
+    if (range === undefined || !this._choosesScope) return;
+    if (this._phase === 'delete') void this._delete(range);
+    else this._requestClose('save', range);
+  }
+
   /** Whether a save or a delete is waiting on Home Assistant. */
   private get _busy(): boolean {
     return this._phase === 'saving';
@@ -672,7 +750,7 @@ export class EventPopover extends Shell.PopoverShell {
       return false;
     }
     if (params.mode === 'event' && this._recurring && range === undefined) {
-      this._phase = 'update';
+      this._ask('update');
       this._editing = undefined;
       return false;
     }
@@ -963,7 +1041,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private readonly _onCancel = (ev: Event): void => {
     ev.preventDefault();
-    if (this._phase === 'update' || this._phase === 'delete') {
+    if (this._asks) {
       this._backOut();
       return;
     }
@@ -1158,9 +1236,14 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Puts focus where the panel starts, on purpose (`_focusOnPurpose`): `_ghostFocus` never takes
    * it for a derived event's. A to-do's add form starts in its title field however it opened, and
-   * opened by a finger, that guard blurred the title only to focus it again, over and over.
+   * opened by a finger, that guard blurred the title only to focus it again, over and over. Opened
+   * on a question, as by a drop in a grid, it starts on the answers.
    */
   protected _focusStart(): void {
+    if (this._asks) {
+      this._focusAnswer();
+      return;
+    }
     this._focusing = true;
     try {
       super._focusStart();
@@ -1265,7 +1348,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _update(changes: Partial<Model.Draft>): void {
     if (!this._draft || this._busy) return;
+    const chose = this._choosesScope;
     this._draft = { ...this._draft, ...changes };
+    // Changed under its question so that one answer is left, or both are again: chosen afresh.
+    if (chose !== this._choosesScope) this._scope = undefined;
     this._error = undefined;
     this._params?.changed?.(this._draft);
   }
@@ -2532,53 +2618,53 @@ export class EventPopover extends Shell.PopoverShell {
     return this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing;
   }
 
+  /**
+   * The question a change or a delete asks before anything is written. A repeating event's is a
+   * choice of occurrences, neither chosen for the viewer, that the foot's Save or Delete confirms
+   * (`_renderFoot`): a slip only changes the choice, and a second press or Return meant for the
+   * form answers nothing. Where one answer is left, that answer is the button.
+   */
   private _renderQuestion(): TemplateResult | typeof nothing {
-    if (this._phase === 'update') {
-      // A move takes the series' future along only where it can do so whole; elsewhere it
-      // moves the occurrence pressed alone, the one choice left.
-      const moving = this._draft?.calendarId !== this._params?.calendarId;
-      const future = !moving || this._seriesMovable;
-      return html`<div class="ask" role="group" aria-label=${this._t('updateRecurring')}>
-        <b>${this._t('updateRecurring')}</b>
-        ${
-          future
-            ? html`<button
-                class="btn primary"
-                @click=${() => void this._requestClose('save', 'THISANDFUTURE')}
-              >
-                ${this._t('future')}
-              </button>`
-            : nothing
-        }
-        <button class="btn" @click=${() => void this._requestClose('save', '')}>
-          ${this._t('thisEvent')}
-        </button>
-        <button class="btn words cancel" @click=${() => this._backOut()}>
-          ${this._t('cancel')}
-        </button>
+    const asksDelete = this._phase === 'delete';
+    if (!asksDelete && this._phase !== 'update') return nothing;
+    if (this._choosesScope) {
+      const question = this._t(asksDelete ? 'deleteRecurring' : 'updateRecurring');
+      const answer = (range: Writes.RecurrenceRange, text: string) =>
+        html`<label class="btn scope">
+          <input
+            type="radio"
+            name="scope"
+            .checked=${this._scope === range}
+            @change=${() => (this._scope = range)}
+          />
+          <span>${text}</span>
+        </label>`;
+      return html`<div class="ask" role="radiogroup" aria-label=${question}>
+        <b>${question}</b>
+        ${answer('', this._t('thisEvent'))} ${answer('THISANDFUTURE', this._t('future'))}
       </div>`;
     }
-    if (this._phase !== 'delete') return nothing;
-    if (!this._recurring) {
-      return html`<div class="ask" role="group" aria-label=${this._t('deletePrompt')}>
-        <b>${this._t('deletePrompt')}</b>
-        <button class="btn danger" data-guard-press @click=${() => void this._delete('')}>
-          ${this._t('delete')}
-        </button>
-        <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
-          ${this._t('cancel')}
-        </button>
-      </div>`;
-    }
-    return html`<div class="ask" role="group" aria-label=${this._t('deleteRecurring')}>
-      <b>${this._t('deleteRecurring')}</b>
-      <button class="btn danger" @click=${() => void this._delete('')}>
-        ${this._t('thisEvent')}
-      </button>
-      <button class="btn danger" @click=${() => void this._delete('THISANDFUTURE')}>
-        ${this._t('future')}
-      </button>
-      <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+    const question = this._t(asksDelete ? 'deletePrompt' : 'updateRecurring');
+    return html`<div class="ask" role="group" aria-label=${question}>
+      <b>${question}</b>
+      ${
+        asksDelete
+          ? html`<button
+              class="btn danger"
+              data-guard-press
+              @click=${this._once(() => void this._delete(''))}
+            >
+              ${this._t('delete')}
+            </button>`
+          : html`<button
+              class="btn"
+              data-guard-press
+              @click=${this._once(() => this._requestClose('save', ''))}
+            >
+              ${this._t('thisEvent')}
+            </button>`
+      }
+      <button class="btn words cancel" data-guard-press @click=${this._once(() => this._backOut())}>
         ${this._t('cancel')}
       </button>
     </div>`;
@@ -2588,7 +2674,8 @@ export class EventPopover extends Shell.PopoverShell {
    * The row under the cells: Delete for a stored event, on the left, and once anything was
    * changed Cancel and Save on the right, Add for a new event. Cancel throws the changes away
    * and closes, as Escape, Back, Close and a press on the backdrop do; Save, or Return in the
-   * title, is the one way to write a change. A new event has nothing to delete.
+   * title, is the one way to write a change. A new event has nothing to delete. Under a repeating
+   * event's question, Cancel goes back to the form, and Save or Delete waits for a choice.
    */
   private _renderFoot(): TemplateResult | typeof nothing {
     const params = this._params!;
@@ -2602,6 +2689,26 @@ export class EventPopover extends Shell.PopoverShell {
         </button>
       </div>`;
     }
+    if (this._choosesScope) {
+      const asksDelete = this._phase === 'delete';
+      return html`<div class="foot">
+        <button
+          class="btn end words cancel"
+          data-guard-press
+          @click=${this._once(() => this._backOut())}
+        >
+          ${this._t('cancel')}
+        </button>
+        <button
+          class="btn ${asksDelete ? 'danger' : 'primary'} confirm"
+          data-guard-press
+          ?disabled=${this._scope === undefined}
+          @click=${this._once(() => this._confirmScope())}
+        >
+          ${this._t(asksDelete ? 'delete' : 'save')}
+        </button>
+      </div>`;
+    }
     if (this._phase !== 'edit') return nothing;
     const canDelete = params.mode === 'event' && params.canDelete;
     const changed = this._editable && this._dirty;
@@ -2612,7 +2719,7 @@ export class EventPopover extends Shell.PopoverShell {
           ? html`<button
               class="btn words"
               data-guard-press
-              @click=${() => (this._phase = 'delete')}
+              @click=${this._once(() => this._ask('delete'))}
             >
               ${this._t('delete')}
             </button>`
@@ -2630,7 +2737,7 @@ export class EventPopover extends Shell.PopoverShell {
               <button
                 class="btn primary"
                 data-guard-press
-                @click=${() => this._requestClose('save')}
+                @click=${this._once(() => this._requestClose('save'))}
               >
                 ${this._t(params.mode === 'new' ? 'add' : 'save')}
               </button>`
@@ -3217,7 +3324,8 @@ export class EventPopover extends Shell.PopoverShell {
       padding: 0 12px;
       border-radius: 18px;
     }
-    .foot .btn.primary {
+    .foot .btn.primary,
+    .foot .btn.danger {
       padding: 0 16px;
     }
     .ask .btn {
@@ -3249,6 +3357,53 @@ export class EventPopover extends Shell.PopoverShell {
        Its box still meets the answer's above without reaching into it. */
     .ask .btn.words {
       margin-top: -6px;
+    }
+    /* A repeating event's answers are choices, not buttons that act: a ring at the start of each,
+       filled once chosen, and the row outlined in the accent's ink, as "Which list?" outlines its
+       choice. The radio button covers its row, so the row is the press, the ring drawn round the
+       row the focus's, and its state is read without color. */
+    .ask .btn.scope {
+      position: relative;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      padding-block: 6px;
+      padding-inline: 42px 14px;
+      text-align: start;
+    }
+    .scope input {
+      appearance: none;
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      border: 1.5px solid transparent;
+      border-radius: inherit;
+      cursor: pointer;
+      /* Clear of the foot, which stays over a scrolling panel's last rows. */
+      scroll-margin-block-end: calc(56px + var(--panel-end));
+    }
+    .scope input::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 12.5px;
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      margin-block-start: -9px;
+      border: 2px solid var(--dim-text);
+      border-radius: 50%;
+    }
+    .scope input:checked {
+      border-color: var(--accent-ink);
+    }
+    .scope input:checked::before {
+      border: 5.5px solid var(--accent-ink);
+    }
+    /* Waiting for a choice: it answers neither the pointer nor a press. */
+    .foot .confirm:disabled {
+      opacity: 0.4;
+      pointer-events: none;
     }
     .btn.primary {
       background: var(--accent);
