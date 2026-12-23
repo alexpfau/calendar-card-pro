@@ -4446,11 +4446,17 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-sb-ahead-lines > .todo-sb-more {
-      grid-area: 1 / 1;
       gap: 5px;
       margin-block: 0;
-      visibility: hidden;
       pointer-events: auto;
+    }
+
+    /* By display, never by visibility: a clipped box that is not positioned, as a line and the name
+       in it are, is not painted again by WebKit (26.5) when visibility brings it back. The count and
+       the arrow, not clipped, came back and the name did not, until a hover painted the line.
+       A screenshot paints anew, so only a recording of the screen shows it. */
+    .todo-sb-ahead-lines > :not([data-shown]) {
+      display: none;
     }
 
     /* Only the name gives way. */
@@ -4464,8 +4470,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       block-size: 13px;
     }
 
-    [data-ahead] > .todo-sb-scroll > .todo-sb-ahead,
-    .todo-sb-ahead-lines > [data-shown] {
+    [data-ahead] > .todo-sb-scroll > .todo-sb-ahead {
       visibility: visible;
     }
 
