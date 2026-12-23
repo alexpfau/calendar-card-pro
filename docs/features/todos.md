@@ -1273,7 +1273,8 @@ day_tap_action:
   `tap_action` or `hold_action`.
 - In Grid, a pressed hour dates the to-do too: press Thursday at 16:00, switch to **To-do**, and it
   is due then, on a list that keeps times. A press on a day's date or in the all-day band gives it
-  the day alone.
+  the day alone. While the form is open, the grid shows the to-do where it will be, and moves it as
+  you change its date, time or list.
 - Switching keeps the title, the notes and a day you chose: the event's start day becomes the
   to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
   to-do's time.

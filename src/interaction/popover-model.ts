@@ -115,6 +115,14 @@ export interface TodoPopoverSession {
     read(): AddCarry;
     write(carry: AddCarry): void;
   };
+  /**
+   * Shows the to-do being added on the card's Grid at its due, following the form, or takes it off
+   * (backlog item 930): an event's block stands for the form's event half, and this for the other.
+   * Added, it stays until its list shows the real one. Only the add form has it.
+   *
+   * @param shown - Whether Grid shows it
+   */
+  preview?(shown: boolean): void;
 }
 
 /** The fields the Event | To-do switch carries from one mode to the other (spec §10.2). */

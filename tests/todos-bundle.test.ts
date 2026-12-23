@@ -220,6 +220,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // To-do forms and inline rows use the card's date field and picker.
   75: ['6dfa0a861f56e434'],
   76: ['395d06225205c34f'],
+  // Grid shows the to-do an add form is adding (`TodoPopoverSession.preview`), titled "New to-do"
+  // until it has one (backlog item 930).
+  77: ['5674b50deccb7d91'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).

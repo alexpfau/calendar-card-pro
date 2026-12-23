@@ -471,7 +471,9 @@ time_grid:
   [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
   the event rung there.
 - A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
-  day's all-day events leave free, and one with a time is a marker at its time.
+  day's all-day events leave free, and one with a time is a marker at its time. One you are
+  [adding](/features/todos#adding-events-to-dos) from a press in the grid shows there while its
+  form is open.
 
 ::: details Filters & Duplicate Calendars
 

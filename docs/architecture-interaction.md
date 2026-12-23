@@ -421,8 +421,12 @@ form for an event or a to-do (`todos/add.ts` › `sharedAdd`, drawn by the popov
 `_renderShared`). The card decides what a press opens (`_addEventAt`, `AddForm`): a length drawn in
 Grid and an `add-event` toolbar button of the author's own add events only, and where the card can
 add to-dos alone, the to-do form opens by itself. In Grid's time area the to-do takes the time
-pressed on each list chosen that keeps times (`AddSeed.time`), and the "New event" block leaves the
-grid while the form shows its to-do half (`PopoverParams.modeShown`). A press in a list's own lane,
+pressed on each list chosen that keeps times (`AddSeed.time`). While the form shows its to-do half,
+the "New event" block leaves the grid (`PopoverParams.modeShown`) and the to-do stands there instead
+(`TodoPopoverSession.preview`, backlog item 930). It is no drawing of its own: the draft joins its
+list's rows as Grid's days are composed (`Session.previewed`, `calendar.ts` › `withPreview`), so it
+is placed, gathered, counted and colored as the saved one will be. After an Add it stays until a
+snapshot shows the real one, so the two never stand together. A press in a list's own lane,
 by `day_tap_action` or the card's `add-event` action, opens it in To-do mode on that lane's lists
 (`_addTodoInLane`, `laneList`) and remembers no mode; so does a hold in Grid lifted there without
 moving. The card's own `add-event` runs wherever either can be added (`_addsOnDay`), and the control
