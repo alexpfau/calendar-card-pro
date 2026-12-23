@@ -126,6 +126,10 @@ describe('focus', () => {
     const editor = await mount({ entities: [ANNA] });
 
     await press(editor, 'add');
+    // As long as the editor itself looks for a field drawn late (`focusInto`), then on, so focus
+    // that lands and moves away fails too.
+    const until = Date.now() + 1000;
+    while (deepFocus(editor)?.className !== 'late-input' && Date.now() < until) await frames(1);
     await frames();
 
     expect(deepFocus(editor)?.className).toBe('late-input');
