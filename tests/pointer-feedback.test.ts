@@ -255,6 +255,8 @@ describe('the rewrite', () => {
       'data-lanes-beyond',
       // The sides of the chips' strip with more chips beyond them, which it fades.
       'data-left',
+      // An event a drag carries in Grid, drawn over the now line.
+      'data-lifted',
       'data-list-head',
       'data-month',
       'data-more-below',
