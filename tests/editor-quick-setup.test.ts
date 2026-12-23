@@ -2,15 +2,11 @@
  * Quick Setup in the editor (backlog item 188): a card started from an Example Story, with the
  * preview following every answer and Cancel putting the card back exactly as it was.
  *
- * The hard part is the echo. Mounted alone, as in a stack card's editor, the editor finds no
- * preview beside it, so every answer is a real write, which Home Assistant hands back through
- * `setConfig`, sometimes after a later write has gone out. Beside the card's preview in Home
- * Assistant's dialog, the card draws the answers and nothing is written until Apply:
- * `editor-preview-host.test.ts`. So these tests run the editor
- * against a host that echoes, and against one that echoes late or not at all, and pin that:
- * an echo of any preview leaves Quick Setup open; anything else closes it; Cancel restores the
- * card and the authorship it was opened with; Apply makes the result the authored truth, so the
- * next unrelated edit keeps every line the story wrote.
+ * Nothing is written before Apply; that the card in Home Assistant's dialog draws the answers is
+ * `editor-preview-host.test.ts`'s. These tests run the editor against a host that echoes, and
+ * against one that echoes late or not at all, and pin that: a change to the YAML closes Quick
+ * Setup; Cancel leaves the card and the authorship it was opened with; Apply makes the result the
+ * authored truth, so the next unrelated edit keeps every line the story wrote.
  */
 import { mdiCreation } from '@mdi/js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,6 +22,7 @@ import {
   lastConfig,
   mountEditor,
   openPanels,
+  shownConfig,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
@@ -288,8 +285,7 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
 
-    expect(reports).toHaveLength(1);
-    expect(reports[0]).toMatchObject({
+    expect(shownConfig(editor)).toMatchObject({
       title: 'Our Week',
       view: 'grid',
       weather_entity: 'weather.home',
@@ -297,7 +293,7 @@ describe('Quick Setup', () => {
       grid_options: { columns: 'full', rows: 'auto' },
       profiles: STORY_PROFILES,
     });
-    // The echo of its own preview leaves Quick Setup where it was.
+    expect(reports).toEqual([]);
     expect(step(editor)).toBe('story');
   });
 
@@ -320,16 +316,16 @@ describe('Quick Setup', () => {
     });
     // Ben keeps his own color; Anna, with none, takes the story's first, on her profile. The
     // profiles keep their order, which is their chips', whatever order the calendars are picked.
-    expect(lastConfig(editor)).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
+    expect(shownConfig(editor)).toMatchObject({ title: 'Hall', profiles: STORY_PROFILES });
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:weather_entity', 'weather.home');
     // A story without a forecast of its own shows it in the layout it starts in.
-    expect(lastConfig(editor)).toMatchObject({
+    expect(shownConfig(editor)).toMatchObject({
       weather_entity: 'weather.home',
       list: { weather: { position: 'date' } },
     });
-    expect(lastConfig(editor)).not.toHaveProperty('weather');
+    expect(shownConfig(editor)).not.toHaveProperty('weather');
 
     await click(editor, '[data-quick-setup-next]');
     await changeFields(editor, {
@@ -337,13 +333,13 @@ describe('Quick Setup', () => {
       'quick_setup:event_details': true,
       'quick_setup:day_adds': false,
     });
-    expect(lastConfig(editor)).toMatchObject({
+    expect(shownConfig(editor)).toMatchObject({
       toolbar: { show: true },
       tap_action: { action: 'expand' },
     });
     // Yes to event details is the default, so Now & Next's Nothing goes and no line replaces it.
-    expect(lastConfig(editor)).not.toHaveProperty('event_tap_action');
-    expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
+    expect(shownConfig(editor)).not.toHaveProperty('event_tap_action');
+    expect(shownConfig(editor)).not.toHaveProperty('day_tap_action');
   });
 
   it('holds after Apply what it sent, before any echo comes back', async () => {
@@ -374,7 +370,8 @@ describe('Quick Setup', () => {
     await click(editor, '[data-quick-setup-cancel]');
 
     expect(step(editor)).toBeUndefined();
-    expect(lastConfig(editor)).toEqual(OPENING);
+    expect(lastConfig(editor)).toBeUndefined();
+    expect(shownConfig(editor)).toEqual(OPENING);
 
     // `show_empty_days: false` equals the default; it stays because the YAML holds it.
     // The panels come back closed, each mounting no form until it is opened.
@@ -511,11 +508,11 @@ describe('Quick Setup', () => {
       root(editor).querySelector('[data-quick-setup-replaced]')!.textContent!.replace(/\s+/g, ' '),
     ).toBe(' Apply replaces 1 setting: Show Empty Days: Off → Default ');
 
-    const written = reports.length;
+    const previewed = shownConfig(editor);
+    expect(reports).toEqual([]);
     await click(editor, '[data-quick-setup-apply]');
-    // Apply always writes the result, here once more what the last preview already held.
-    expect(reports).toHaveLength(written + 1);
-    expect(reports[reports.length - 1]).toEqual(reports[written - 1]);
+    // What the card showed, in one write.
+    expect(reports).toEqual([previewed]);
     expect(step(editor)).toBeUndefined();
 
     // The panels come back closed, each mounting no form until it is opened.
@@ -872,46 +869,6 @@ describe('Quick Setup', () => {
     );
   });
 
-  it('keeps going when an earlier preview’s echo arrives after a later one', async () => {
-    const { editor, reports } = await mount(OPENING, false);
-    await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="family_hub"]');
-    await click(editor, '[data-story="now_and_next"]');
-    expect(reports).toHaveLength(2);
-
-    editor.setConfig(structuredClone(reports[0]));
-    await editor.updateComplete;
-    expect(step(editor)).toBe('story');
-
-    editor.setConfig(structuredClone(reports[1]));
-    await editor.updateComplete;
-    expect(step(editor)).toBe('story');
-  });
-
-  it('writes the result on Apply after a genuine restore of an earlier preview', async () => {
-    const { editor, reports } = await mount(OPENING, false);
-    await click(editor, '[data-quick-setup-open]');
-    await click(editor, '[data-story="family_hub"]');
-    await click(editor, '[data-story="now_and_next"]');
-    expect(reports).toHaveLength(2);
-    editor.setConfig(structuredClone(reports[1]));
-
-    // Home Assistant's Undo puts the first preview back. It reads as an echo of that preview, so
-    // the run goes on, and Home Assistant holds a preview that is not the last one sent.
-    editor.setConfig(structuredClone(reports[0]));
-    await editor.updateComplete;
-    expect(step(editor)).toBe('story');
-
-    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
-    expect(step(editor)).toBe('review');
-    const written = reports.length;
-    await click(editor, '[data-quick-setup-apply]');
-
-    expect(reports).toHaveLength(written + 1);
-    expect(reports[written]).toEqual(reports[1]);
-    expect(reports[written]).not.toEqual(reports[0]);
-  });
-
   it('closes, restoring nothing, when the YAML changes underneath it', async () => {
     const { editor, reports } = await mount(OPENING, false);
     await click(editor, '[data-quick-setup-open]');
@@ -921,7 +878,7 @@ describe('Quick Setup', () => {
     await editor.updateComplete;
 
     expect(step(editor)).toBeUndefined();
-    expect(reports).toHaveLength(1);
+    expect(reports).toEqual([]);
     // The panels come back closed, each mounting no form until it is opened.
     await openPanels(editor);
     expect(formsOf(editor, CARD)).not.toHaveLength(0);
@@ -931,16 +888,16 @@ describe('Quick Setup', () => {
     const { editor } = await mount({ ...OPENING, title: undefined });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="family_hub"]');
-    expect(lastConfig(editor)!.title).toBe('Family');
+    expect(shownConfig(editor).title).toBe('Family');
 
     await click(editor, '[data-story="birthdays_and_holidays"]');
-    expect(lastConfig(editor)!.title).toBe('Coming Up');
+    expect(shownConfig(editor).title).toBe('Coming Up');
 
     await click(editor, '[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:card_title', 'Hall');
     await click(editor, '[data-quick-setup-back]');
     await click(editor, '[data-story="house_log"]');
-    expect(lastConfig(editor)!.title).toBe('Hall');
+    expect(shownConfig(editor).title).toBe('Hall');
   });
 });
 
@@ -966,7 +923,7 @@ async function mountLikeHomeAssistant(config: Record<string, unknown> = OPENING)
 }
 
 describe('Quick Setup against Home Assistant’s echo', () => {
-  it('ends on the last story picked when picks outrun their echoes, and applies it', async () => {
+  it('ends on the last of two stories picked in one turn, and applies it', async () => {
     const { editor, reports, current } = await mountLikeHomeAssistant();
     await click(editor, '[data-quick-setup-open]');
     root(editor).querySelector<HTMLButtonElement>('[data-story="family_hub"]')!.click();
@@ -975,7 +932,7 @@ describe('Quick Setup against Home Assistant’s echo', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await editor.updateComplete;
 
-    expect(reports).toHaveLength(2);
+    expect(reports).toEqual([]);
     expect(step(editor)).toBe('story');
 
     for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
@@ -992,7 +949,7 @@ describe('Quick Setup against Home Assistant’s echo', () => {
     expect(lastConfig(editor)).toMatchObject({ title: 'Hall', days_to_show: 2 });
   });
 
-  it('cancels back to the card as it was when Cancel outruns the previews’ echoes', async () => {
+  it('cancels back to the card as it was in the turn two stories were picked', async () => {
     const { editor, current } = await mountLikeHomeAssistant();
     await click(editor, '[data-quick-setup-open]');
     root(editor).querySelector<HTMLButtonElement>('[data-story="family_hub"]')!.click();

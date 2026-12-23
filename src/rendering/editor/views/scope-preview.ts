@@ -5,12 +5,15 @@
  *
  * Nothing is sent to Home Assistant, so nothing a Save could keep changes. The editor hands the
  * preview's own card the configuration with `view` replaced, through the card's `setConfig`, which
- * is the one method every card has. The card is found as Pick From Preview finds it
- * (`pick.ts` › `findPreviewCard`). Home Assistant builds a new card element for every change in
+ * is the one method every card has. The card is found as Pick From Preview finds it (`pick.ts` ›
+ * `findPreviewCard`), or, for the previews below, paired with the editor in a stack too
+ * (`findEditedCard`). Home Assistant builds a new card element for every change in
  * preview mode and configures it before putting it in place, and on a sections dashboard it builds
- * the element around the card anew as well. So this watches every shadow root from the card up to
- * the one it shares with the editor, Home Assistant's dialog, each with its whole subtree, and
- * configures whatever card it finds after a change there. Once the card is to show the layout it
+ * the element around the card anew as well. So this watches every shadow root the finder names, from
+ * the card up to the one it shares with the editor, Home Assistant's dialog, each with its whole
+ * subtree, and configures whatever card it finds after a change there. A stack puts its cards in
+ * place a moment after itself, so there the roots are named, and watched, before any card is
+ * found. Once the card is to show the layout it
  * opens in again, it hands the card the configuration as written, unless Home Assistant has
  * already replaced it.
  *
@@ -26,12 +29,14 @@
  * picker tile.
  */
 
+import type { PreviewPlace } from './pick';
 import type * as Types from '../../../config/types';
 import { toNested } from '../profiles';
 
 /** A card that takes a configuration. */
 type ConfigurableCard = HTMLElement & {
   setConfig?: (config: unknown) => void;
+  givenConfig?: unknown;
   setLayoutPreviewSwitching?: (enabled: boolean) => void;
 };
 
@@ -59,19 +64,15 @@ export class ScopePreview {
   private _card?: ConfigurableCard;
   private _shown?: ScopePreviewWant;
   private _watch?: MutationObserver;
-  /** The roots watched, the card's own first. */
-  private _roots: Node[] = [];
+  /** The second look after a change (`_changed`), while it waits. */
+  private _again?: ReturnType<typeof setTimeout>;
+  /** The roots watched. */
+  private _roots: ReadonlyArray<Node> = [];
   /** Whether the card's slot was last sized for a configuration other than the one written. */
   private _resizedAway = false;
 
-  /**
-   * @param _find - The preview's card, where it is found
-   * @param _editor - The editor, whose dialog is as far up as anything is watched
-   */
-  constructor(
-    private readonly _find: () => HTMLElement | undefined,
-    private readonly _editor?: Element,
-  ) {}
+  /** @param _find - The preview's card, where it is found, and the shadow roots to watch */
+  constructor(private readonly _find: () => PreviewPlace) {}
 
   /**
    * Shows the preview in a layout, or as Home Assistant configured it.
@@ -101,13 +102,14 @@ export class ScopePreview {
   private _release(): void {
     const card = this._card;
     const shown = this._shown;
+    clearTimeout(this._again);
     this._watch?.disconnect();
     this._watch = this._card = this._shown = undefined;
     this._roots = [];
     // A card Home Assistant has already replaced is gone, and its replacement was never touched.
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) {
-      card.setConfig?.(toNested(this._written ?? shown.authored));
+      configure(card, this._written ?? shown.authored);
       if (this._resizedAway) resized(card);
     }
     this._resizedAway = false;
@@ -118,15 +120,12 @@ export class ScopePreview {
   private _apply = (): void => {
     const want = this._want;
     if (want === undefined && !this._switching) return;
-    const card = this._find() as ConfigurableCard | undefined;
+    const { card, roots }: { card?: ConfigurableCard; roots: ReadonlyArray<Node> } = this._find();
+    // A card still in place that is no longer the one, or no longer certainly so, goes back to what
+    // is written.
+    if (card !== this._card && this._card?.isConnected) this._release();
+    this._observe(roots);
     if (card === undefined || typeof card.setConfig !== 'function') return;
-    const roots = shadowRoots(card, this._editor);
-    if (roots.length !== this._roots.length || roots.some((root, at) => root !== this._roots[at])) {
-      this._watch?.disconnect();
-      this._roots = roots;
-      this._watch = new MutationObserver(this._apply);
-      for (const root of roots) this._watch.observe(root, { childList: true, subtree: true });
-    }
     const sameCard = card === this._card;
     if (!sameCard) this._card?.setLayoutPreviewSwitching?.(false);
     // Home Assistant sized a card it built for the configuration as written.
@@ -134,7 +133,7 @@ export class ScopePreview {
     const shown = sameCard ? this._shown : undefined;
     if (want === undefined) {
       if (shown !== undefined) {
-        card.setConfig(toNested(this._written ?? shown.authored));
+        configure(card, this._written ?? shown.authored);
         if (this._resizedAway) resized(card);
         this._resizedAway = false;
       }
@@ -145,10 +144,9 @@ export class ScopePreview {
       shown.authored !== want.authored ||
       shown.start !== want.start
     ) {
-      card.setConfig(
-        toNested(
-          want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
-        ),
+      configure(
+        card,
+        want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
       );
       if (want.view === undefined || this._resizedAway) {
         resized(card);
@@ -159,6 +157,46 @@ export class ScopePreview {
     this._card = card;
     this._shown = want;
   };
+
+  /**
+   * Looks for the card after a change in the preview, and once more when it settles: a stack puts
+   * its cards in place before it tells them they are a preview, which changes no node, and only
+   * then is one found.
+   */
+  private _changed = (): void => {
+    this._apply();
+    clearTimeout(this._again);
+    if (!this._card?.isConnected) this._again = setTimeout(this._apply);
+  };
+
+  /**
+   * Watches the roots named, where they are others than now. None named keeps the ones watched, as
+   * while Home Assistant swaps a card and none is in place.
+   *
+   * @param roots - The shadow roots
+   */
+  private _observe(roots: ReadonlyArray<Node>): void {
+    if (roots.length === 0) return;
+    if (roots.length === this._roots.length && roots.every((root, at) => root === this._roots[at]))
+      return;
+    this._watch?.disconnect();
+    this._roots = roots;
+    this._watch = new MutationObserver(this._changed);
+    for (const root of roots) this._watch.observe(root, { childList: true, subtree: true });
+  }
+}
+
+/**
+ * Configures the card, leaving it the object Home Assistant gave it, by which it is found again
+ * (`pick.ts` › `findEditedCard`).
+ *
+ * @param card - The card
+ * @param config - The configuration, in the working form
+ */
+function configure(card: ConfigurableCard, config: Readonly<Record<string, unknown>>): void {
+  const given = card.givenConfig;
+  card.setConfig?.(toNested(config));
+  card.givenConfig = given;
 }
 
 /**
@@ -170,29 +208,4 @@ export class ScopePreview {
  */
 function resized(card: HTMLElement): void {
   card.dispatchEvent(new Event('card-updated', { bubbles: true }));
-}
-
-/**
- * The shadow roots an element sits in, its own first, up to and including the first one that also
- * holds `near`; the document is never one of them.
- *
- * @param element - The element
- * @param near - The element whose roots end the climb, where given
- * @returns The roots
- */
-function shadowRoots(element: Element, near?: Element): ShadowRoot[] {
-  const stops = new Set<Node>();
-  for (let root = near?.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
-    stops.add(root);
-  }
-  const roots: ShadowRoot[] = [];
-  for (
-    let root = element.getRootNode();
-    root instanceof ShadowRoot;
-    root = root.host.getRootNode()
-  ) {
-    roots.push(root);
-    if (stops.has(root)) break;
-  }
-  return roots;
 }

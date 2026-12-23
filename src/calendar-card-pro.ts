@@ -3134,6 +3134,12 @@ class CalendarCardPro extends LitElement {
 
   private _effectiveView: Types.EffectiveView = 'list';
 
+  /**
+   * The object Home Assistant configured the card with, as it is and never read here: the editor
+   * finds its own card among a stack's by it (`views/pick.ts` › `findEditedCard`).
+   */
+  givenConfig?: unknown;
+
   private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
   private _previewFit?: ViewConfig.ColumnFit;
@@ -13209,6 +13215,7 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
+    this.givenConfig = config;
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
     if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {

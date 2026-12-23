@@ -2395,6 +2395,15 @@ style, an outline and capture-phase listeners to the card's shadow root. The car
 of it. A dashboard's own cards also run with `preview` set while it is edited, so the search must
 never reach further.
 
+Quick Setup's and Split's previews are drawn in a stack's editor as well, where the preview shows
+every card of the stack, so there the card is told by the configuration object it was given
+(`views/pick.ts` › `findEditedCard`): the dialog hands its preview the object its outermost editor
+holds, the card keeps its part of it as `givenConfig`, and the editors in between say which part is
+edited. What this editor itself was given is no use for it, since card-mod hands every editor a copy
+without its own key; test against such copies. Where that does not settle it, nothing is drawn.
+Never pair by title or looks, and never send a preview through `config-changed`: in a stack nothing
+can take it back.
+
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails
 on a selector that matches nothing, on a drawn leaf that reaches only a catch-all, and on any change to what each
 part takes in from inside it, which is pinned by value. So a markup change that renames or adds a

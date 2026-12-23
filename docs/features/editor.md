@@ -236,7 +236,7 @@ list:
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
   after it, then **Done** to leave the dashboard's edit mode. Until **Apply**, only the preview
   shows your answers: Home Assistant's code editor shows the card as it was, and **Save** keeps
-  that, except in a stack or grid card's editor (below).
+  that, for a card in a stack or grid card too.
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
@@ -270,10 +270,10 @@ list:
   and so could still assign it a to-do, or where it has settings of its own beside its color;
   otherwise it goes with them.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
-- In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
-  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
-  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
-  Calendar.
+- In a stack or grid card's editor, the preview draws your answers on the card you are editing and
+  leaves the others alone. In some custom container cards it cannot tell which card that is, and
+  then the preview stays as it was: the review still says what will change, and **Apply** still sets
+  up the card you are editing. The same goes for Split This Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
@@ -992,7 +992,7 @@ other entries, because the first entry decides how a duplicated event looks.
 
 **Split This Calendar** turns one entry into two, each with its own color and label, and writes
 both in one step that **Undo** takes back. From its Colors step on, the preview draws the two
-parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
+parts, which reach the YAML only once you split, as with
 [Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
 row under an entry page's **Which Events**, and the first action in its row's ⋮ on its profile's
@@ -1330,7 +1330,8 @@ a search result opens one.
 ::: details When Pick From Preview Is Not Offered
 
 The button appears only where the editor can find the card's preview beside it, which is Home
-Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Anywhere else the
+Assistant's card editor dialog, on a sections dashboard and a masonry one alike, for a card on its
+own rather than in a stack or grid card. Anywhere else the
 editor opens, it draws no button, and the section rows and **Search** reach every setting there as
 before.
 Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.

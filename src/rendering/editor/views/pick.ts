@@ -8,8 +8,11 @@
  * dashboard, and one shadow root further down on a sections dashboard, where the preview is a
  * section holding the card. So the search looks two shadow roots up from the editor at most, and
  * one down from each; a dashboard's own cards, which also run in preview while it is edited, sit
- * far deeper and are never reached. Where no card is found, the editor draws no Pick From Preview
- * button at all.
+ * far deeper and are never reached. Where no card is found, as in a stack's editor, the editor
+ * draws no Pick From Preview button at all.
+ *
+ * Quick Setup's and Split's previews are drawn in a stack too, where the preview shows every card of
+ * it, so there the card is paired rather than found: `findEditedCard`.
  *
  * Home Assistant rebuilds the preview's card element on every change in preview mode, so the
  * picker never holds on to one: it watches the card's parent and follows the replacement.
@@ -20,6 +23,7 @@ import { type TemplateResult, css, html } from 'lit';
 
 import { icon } from './icon';
 import { PICK_ORDER, type PickTarget } from '../pick';
+import { equalConfigs } from '../value';
 
 /** The card's own tag, which the build renames with the card (`rollup.config.mjs`). */
 export const CARD_TAG = 'calendar-card-pro-dev';
@@ -120,6 +124,183 @@ function previewIn(root: ShadowRoot, tag: string, skip: Node, down = 1): HTMLEle
     if (card) return card;
   }
   return undefined;
+}
+
+/** Where the preview's card is. */
+export interface PreviewPlace {
+  /** The card, where it is found for certain. */
+  readonly card?: HTMLElement;
+  /** The shadow roots to watch for the next one, as Home Assistant builds cards anew. */
+  readonly roots: ReadonlyArray<ShadowRoot>;
+}
+
+/** An element as this file reads it, a card of ours and an editor of Home Assistant's alike. */
+type Peer = HTMLElement & {
+  preview?: boolean;
+  editMode?: boolean;
+  givenConfig?: unknown;
+  value?: unknown;
+  _selectedCard?: unknown;
+};
+
+type Raw = Readonly<Record<string, unknown>>;
+
+/**
+ * The card found beside the editor, and the shadow roots it sits in up to the one it shares with
+ * the editor, Home Assistant's dialog; the document is never one of them.
+ *
+ * @param from - The editor
+ * @param card - The card, where one is found
+ * @returns The place
+ */
+export function placeOf(from: Element, card: HTMLElement | undefined): PreviewPlace {
+  const shared = new Set(rootsOf(from));
+  const roots: ShadowRoot[] = [];
+  for (const root of card === undefined ? [] : rootsOf(card)) {
+    roots.push(root);
+    if (shared.has(root)) break;
+  }
+  return { card, roots };
+}
+
+/**
+ * The shadow roots an element sits in, its own first.
+ *
+ * @param element - The element
+ * @returns The roots
+ */
+function rootsOf(element: Element): ShadowRoot[] {
+  const roots: ShadowRoot[] = [];
+  let root = element.getRootNode();
+  while (root instanceof ShadowRoot) {
+    roots.push(root);
+    root = root.host.getRootNode();
+  }
+  return roots;
+}
+
+/**
+ * The card in the dialog's preview that is the one being edited, a stack's child included.
+ *
+ * 🚨 Told by the object it was configured with, never by its title or its place in the preview. The
+ * dialog configures its preview with the very object its outermost editor holds as `value`, and a
+ * stack hands each card its own part of it (`hui-stack-card` › `setConfig`), from 2023.12 on. So
+ * the card is the one whose `givenConfig` is this card's part of that object. Which part is this
+ * card's is followed up the editors that hold this one (`placeIn`), each of which shows its card in
+ * `value`; what this editor itself was given says nothing, as card-mod hands every editor a copy,
+ * without its own key.
+ *
+ * One object standing in two places, as a YAML anchor makes one, could be either card. A preview
+ * that was handed copies has no such object, so an equal card is the one only where the dialog
+ * holds one such card and draws one. In any other case there is no card, and nothing is drawn.
+ *
+ * The dialog is the shadow root holding that outermost editor. Nothing further up is searched: the
+ * dashboard's own card behind the dialog was configured with the very same object.
+ *
+ * @param from - The editor
+ * @param tag - The card's tag
+ * @returns The card, where it is certain, and what to watch
+ */
+export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
+  // The outermost editor so far, what it holds, and where this card stands in that.
+  let outermost: Peer | undefined;
+  let held: Raw | undefined;
+  let place: ReadonlyArray<string> = [];
+  let selected: unknown;
+  for (const host of rootsOf(from).map((root) => root.host as Peer)) {
+    if (!isPlain(host.value)) {
+      selected ??= host._selectedCard;
+      continue;
+    }
+    if (held !== undefined) {
+      const above = placeIn(host.value, held, selected);
+      if (above === undefined) return { roots: [] };
+      place = [...above, ...place];
+    }
+    outermost = host;
+    held = host.value;
+    selected = undefined;
+  }
+  // A container's editor may hold this one with no editor of Home Assistant's around it.
+  if (held !== undefined && place.length === 0 && held.type !== `custom:${tag}`)
+    return { roots: [] };
+  if (place.length === 0) {
+    const card = findPreviewCard(from, tag);
+    if (card !== undefined) return placeOf(from, card);
+  }
+  const dialog = outermost?.getRootNode();
+  if (held === undefined || !(dialog instanceof ShadowRoot)) return { roots: [] };
+
+  const roots: ShadowRoot[] = [];
+  const drawn: Peer[] = [];
+  const search = (root: ShadowRoot): void => {
+    roots.push(root);
+    for (const each of root.querySelectorAll<Peer>('*')) {
+      if (each === outermost || each.shadowRoot === null) continue;
+      if (each.localName !== tag) search(each.shadowRoot);
+      // `editMode` alone is how Home Assistant marked a preview before mid-2024.
+      else if (each.preview === true || each.editMode === true) drawn.push(each);
+    }
+  };
+  search(dialog);
+
+  const mine = place.reduce<unknown>((each, key) => (each as Raw)[key], held);
+  const same = (each: unknown): boolean => each === mine;
+  const equal = (each: unknown): boolean => isPlain(each) && equalConfigs(each, mine as Raw);
+  const by = drawn.some((each) => same(each.givenConfig)) ? same : equal;
+  const [card, another] = drawn.filter((each) => by(each.givenConfig));
+  const certain = another === undefined && placesOf(held, by).length === 1;
+  return { card: certain ? card : undefined, roots };
+}
+
+/**
+ * Where a configuration holds the card, or the stack, that the editor below it shows.
+ *
+ * A stack's editor names the tab it shows, `_selectedCard`, by which it also writes the card back,
+ * so an Apply lands there too; its card has to be equal, or nothing is told. Any other container
+ * tells nothing of the kind, so there the card has to be the only equal one.
+ *
+ * @param config - The configuration that holds the card
+ * @param card - The card, as the editor below holds it
+ * @param selected - The tab the editor between the two shows, where it says
+ * @returns The keys that lead to it, or `undefined` where it is not certain
+ */
+function placeIn(config: Raw, card: Raw, selected: unknown): ReadonlyArray<string> | undefined {
+  const equal = (each: unknown): boolean => isPlain(each) && equalConfigs(each, card);
+  if (typeof selected === 'number' && Array.isArray(config.cards)) {
+    return equal(config.cards[selected]) ? ['cards', `${selected}`] : undefined;
+  }
+  const places = placesOf(config, equal);
+  return places.length === 1 ? places[0] : undefined;
+}
+
+/**
+ * Whether a value is a plain object, as a configuration is; an editor may keep anything else under
+ * `value`.
+ *
+ * @param value - The value
+ * @returns True for one
+ */
+function isPlain(value: unknown): value is Raw {
+  return (
+    value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+/**
+ * Every place in a configuration that holds what is looked for, as often as it stands there.
+ *
+ * @param value - The configuration, or a part of it
+ * @param wanted - What is looked for
+ * @returns The keys that lead to each place
+ */
+function placesOf(value: unknown, wanted: (each: unknown) => boolean): string[][] {
+  if (wanted(value)) return [[]];
+  return Array.isArray(value) || isPlain(value)
+    ? Object.entries(value).flatMap(([key, each]) =>
+        placesOf(each, wanted).map((place) => [key, ...place]),
+      )
+    : [];
 }
 
 /** A part found under the pointer. */

@@ -88,7 +88,7 @@ import {
 } from '../../src/rendering/editor/pages';
 import { type SchemaCtx, walkSchema } from '../../src/rendering/editor/panels';
 import { PREFS_KEY } from '../../src/rendering/editor/prefs';
-import { toWorking } from '../../src/rendering/editor/profiles';
+import { toNested, toWorking } from '../../src/rendering/editor/profiles';
 import * as Routing from '../../src/rendering/editor/routing';
 import {
   TOOLBAR_BUTTON_PATH,
@@ -2543,6 +2543,24 @@ export function lastConfig(editor: EditorElement): Record<string, unknown> | und
     throw new Error('lastConfig reads what an editor reported since mountEditor mounted it.');
   }
   return reported[reported.length - 1];
+}
+
+/**
+ * What the card beside the editor shows: the preview of an open Quick Setup or Split, which Home
+ * Assistant is never sent (`rendering/editor/preview.ts`), and else the configuration it holds.
+ *
+ * @param editor - An editor `mountEditor` mounted
+ * @returns The configuration, in the profile shape
+ */
+export function shownConfig(editor: EditorElement): Record<string, unknown> {
+  type Run = { drawn?: Record<string, unknown> };
+  const { _quickSetup, _split, _rawConfig } = editor as unknown as {
+    _quickSetup?: Run;
+    _split?: Run;
+    _rawConfig: Record<string, unknown>;
+  };
+  const drawn = (_quickSetup ?? _split)?.drawn;
+  return drawn === undefined ? (lastConfig(editor) ?? toNested(_rawConfig)) : toNested(drawn);
 }
 
 /**

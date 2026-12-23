@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { placeOf } from '../src/rendering/editor/views/pick';
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 
 type FakeCard = HTMLElement & {
@@ -32,6 +33,17 @@ function fakeCard(): FakeCard {
   return card;
 }
 
+/**
+ * A finder of the card first in an element, watching nothing.
+ *
+ * @param parent - The element
+ * @returns The finder
+ */
+const firstIn = (parent: Element) => () => ({
+  card: (parent.firstElementChild as HTMLElement | null) ?? undefined,
+  roots: [],
+});
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the preview of the layout being edited', () => {
@@ -43,7 +55,7 @@ describe('the preview of the layout being edited', () => {
     document.body.append(parent);
     const card = fakeCard();
     parent.append(card);
-    const preview = new ScopePreview(() => parent.firstElementChild as HTMLElement);
+    const preview = new ScopePreview(firstIn(parent));
 
     preview.sync({ view: 'list', config: written, authored: written });
     expect(card.calls).toEqual([{ ...written, view: 'list' }]);
@@ -66,7 +78,7 @@ describe('the preview of the layout being edited', () => {
     document.body.append(parent);
     const card = fakeCard();
     parent.append(card);
-    const preview = new ScopePreview(() => parent.firstElementChild as HTMLElement);
+    const preview = new ScopePreview(firstIn(parent));
     const authored = {
       ...written,
       toolbar: { show: true, view_switcher_layouts: ['grid', 'list'] },
@@ -101,14 +113,14 @@ describe('the preview of the layout being edited', () => {
       preview.replaceChildren(wrapper);
       return card;
     };
-    const find = () => preview.querySelector<HTMLElement>('.card') ?? undefined;
-    return { editor, build, find };
+    const find = () => placeOf(editor, preview.querySelector<HTMLElement>('.card') ?? undefined);
+    return { build, find };
   }
 
   it('follows Home Assistant’s rebuild of the card, and leaves alone a card it replaced', async () => {
-    const { editor, build, find } = dialog();
+    const { build, find } = dialog();
     const first = build();
-    const preview = new ScopePreview(find, editor);
+    const preview = new ScopePreview(find);
     preview.sync(undefined, true);
     expect(first.switching).toBe(true);
     preview.sync({ view: 'column', config: written, authored: written });
@@ -147,7 +159,7 @@ describe('the preview of the layout being edited', () => {
     parent.append(card);
     let updated = 0;
     parent.addEventListener('card-updated', () => updated++);
-    const preview = new ScopePreview(() => parent.firstElementChild as HTMLElement);
+    const preview = new ScopePreview(firstIn(parent));
     const story = { ...written, view: 'month' };
 
     preview.sync({ view: 'list', config: written, authored: written });
@@ -180,7 +192,7 @@ describe('the preview of the layout being edited', () => {
   });
 
   it('does nothing where no preview is found', () => {
-    const preview = new ScopePreview(() => undefined);
+    const preview = new ScopePreview(() => ({ roots: [] }));
     expect(() => preview.sync({ view: 'list', config: written, authored: written })).not.toThrow();
     expect(() => preview.sync(undefined)).not.toThrow();
   });
