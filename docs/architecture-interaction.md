@@ -67,7 +67,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   container whose days fit counts as resting at both edges. A contact that starts away from an
   edge, or while it is bouncing past one, cannot page. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
-- **Drawing.** With `day_tap_action: add-event`, a hold on an empty grid slot, or a mouse dragged
+- **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
+  (`_drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
   there, draws a new event (`_startDraft`), and the popover opens on it at release; Escape, a second
   contact or a render showing other days (`_draftStillShown`) throws it away. Only such a card binds
   a non-passive `touchmove` (`_touchMove`) for drawing, which refuses the scroll while a finger draws.
@@ -124,8 +125,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   nothing, as `eventActionKind` reads an event's. `_runDayTap` runs both through one path, from a
   press, a day's button or the day panel's title: `_addEventAt` opens the popover on a new event,
   as the add button does, and a Home Assistant action is forwarded filled under the first calendar
-  the card shows (`handleDayAction`). Only `add` draws in a grid (`_dayTapsAdd`) and names a day's
-  button "Add event"; another action leaves the button named by its date.
+  the card shows (`handleDayAction`). Only `add` draws in a grid, and only where a
+  calendar takes new events (`_drawsNewEvents`); it also names a day's button as + is named
+  (`_dayTapsAdd`, `_addName`), and another action leaves the button named by its date.
 
 `eventFields` reads the event from `_source`, not the row, with the calendar's text replacement
 applied, and `fillEventAction` fills `{title}`, `{start}` and the rest into the action's strings.
@@ -414,16 +416,17 @@ path changes.
 
 ### The Shared Add Form
 
-Where a card can add both, its + and a pressed day open one form for an event or a to-do
-(`todos/add.ts` › `sharedAdd`, drawn by the popover's `_renderShared`). The card decides where a
-press opens it (`_addEventAt`): Grid's own presses and the `add-event` action add events only, and
-where the card can add to-dos alone, the to-do form opens by itself. A press in a list's own lane,
-by `day_tap_action` or the card's `add-event` action and in Grid too, opens it in To-do mode on
-that lane's lists (`_addTodoInLane`, `laneList`), with the time pressed on each list chosen that
-keeps times (`AddSeed.time`), and remembers no mode. Grid takes such a press even where no
-calendar takes new events (`_tapsAddTodoIn`), and so does the card's `add-event` action in every
-layout, one press at a time: it then runs nowhere else, so nothing advertises the card as pressable,
-and only a press in such a lane arms for it (`_addContextAt`, `_pressAddsTodo`).
+Where a card can add both, its +, a pressed day and its own `add-event` on tap or hold open one
+form for an event or a to-do (`todos/add.ts` › `sharedAdd`, drawn by the popover's
+`_renderShared`). The card decides what a press opens (`_addEventAt`, `AddForm`): a length drawn in
+Grid and an `add-event` toolbar button of the author's own add events only, and where the card can
+add to-dos alone, the to-do form opens by itself. In Grid's time area the to-do takes the time
+pressed on each list chosen that keeps times (`AddSeed.time`), and the "New event" block leaves the
+grid while the form shows its to-do half (`PopoverParams.modeShown`). A press in a list's own lane,
+by `day_tap_action` or the card's `add-event` action, opens it in To-do mode on that lane's lists
+(`_addTodoInLane`, `laneList`) and remembers no mode; so does a hold in Grid lifted there without
+moving. The card's own `add-event` runs wherever either can be added (`_addsOnDay`), and the control
+standing in for it is named as a day's button is (`_tapControl`).
 
 - **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
   the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day
@@ -432,5 +435,7 @@ and only a press in such a lane arms for it (`_addContextAt`, `_pressAddsTodo`).
   across, and the day only where the viewer changed it (`TodoPopoverSession.carry`).
 - **The mode.** Event the first time; after that, the mode of this device's last successful Add
   (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
-  switch drawn. The To-dos view's + opens in To-do mode and remembers nothing, and the overlay opens
-  in its opener's mode and remembers nothing.
+  switch drawn. A press in Grid opens on Event and remembers nothing, since a pressed hour is where
+  an appointment goes and Grid often hangs on a shared wall; + and the Day Panel's + keep the last
+  mode there too. The To-dos view's + opens in To-do mode and remembers nothing, and the overlay
+  opens in its opener's mode, its Grid's presses aside, and remembers nothing.

@@ -104,8 +104,8 @@ own script, with the day you tapped filled in. The card's other own actions read
 visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
 and Home Assistant's actions. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
-[to-do lists](/features/todos#adding-events-to-dos) a tap on a day outside grid view can add a to-do
-too.
+[to-do lists](/features/todos#adding-events-to-dos) a tap on a day can add a to-do too, or a to-do
+alone where no calendar takes new events.
 
 ### Where You Can Tap a Day
 
@@ -193,8 +193,8 @@ anywhere else, on an event included, still runs that action.
 ### From the Keyboard
 
 While `day_tap_action` adds events, each day's date in list view, and each day's header in column
-and grid view, is a button named with Home Assistant's own "Add event" and described by its
-date. Tab to it and press Enter or Space to add on that day, at the hour it is now. A month is
+and grid view, is a button named with Home Assistant's own "Add event", or as **+** is on a card
+with to-do lists, and described by its date. Tab to it and press Enter or Space to add on that day, at the hour it is now. A month is
 one stop whose arrow keys move between days: Enter or Space opens a day, and the day's name over
 it, in a narrow month's list or at the top of a wide month's panel, is the button that adds.
 While `day_tap_action` runs another action, the same buttons are named by their date and run it.
@@ -301,7 +301,7 @@ Tapping an event opens it and does **not** run the card's `tap_action`, which st
 :::
 
 ::: details The Card's Own Tap From the Keyboard
-While its events are buttons, the card no longer announces itself as one. Its `tap_action` moves to a button of its own instead, the first stop in the card's Tab order: focused, it rings the card, and Enter or Space runs the `tap_action`, so a card whose `tap_action` is `expand` still expands from the keyboard. Screen readers announce it by the action's name where the card has a button for that action (Refresh, Reset, Back, Add event), and by the card's title otherwise, or its first calendar's name where it has no title. For `expand`, they also say whether the card is expanded. The same holds while the [header toolbar](/features/header-toolbar) or a link in an event is shown. A card with nothing inside it to press, such as one showing only "No events", stays a button itself.
+While its events are buttons, the card no longer announces itself as one. Its `tap_action` moves to a button of its own instead, the first stop in the card's Tab order: focused, it rings the card, and Enter or Space runs the `tap_action`, so a card whose `tap_action` is `expand` still expands from the keyboard. Screen readers announce it by the action's name where the card has a button for that action (Refresh, Reset, Back, and Add event, which reads Add or Add to-do where it [adds to-dos](/features/todos#adding-events-to-dos)), and by the card's title otherwise, or its first calendar's name where it has no title. For `expand`, they also say whether the card is expanded. The same holds while the [header toolbar](/features/header-toolbar) or a link in an event is shown. A card with nothing inside it to press, such as one showing only "No events", stays a button itself.
 :::
 
 ### Holding an Event
@@ -474,7 +474,7 @@ The custom integration [CalDAV Complete](https://github.com/ivenos/ha_caldav) co
 :::
 
 ::: details When No Calendar Accepts New Events
-On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. In a [to-do list's own lane](/features/todos#in-a-profiles-lane), a tap on a day with `day_tap_action: add-event` and the `add-event` action still add a to-do to that list. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
+On a card without a calendar that accepts new events, the add button is not drawn even with the toolbar shown, a tap on a day stays a tap on the card, and `add-event` does nothing and offers no tap or hold. Where one of the card's [to-do lists](/features/todos#adding-events-to-dos) can take a to-do, all three add a to-do instead; a toolbar button of your own that runs `add-event` still adds events only. A calendar failing to load is left out of the new event's calendar picker; where it is the card's only one, the button returns once it loads again.
 :::
 
 ::: details Checking What a Calendar Declares
@@ -760,8 +760,8 @@ hold_action:
 A hold on an event starts it on the event's day, and one anywhere without a day, such as the
 title, on the date the add button uses. Otherwise the day, the hour and the calendar follow
 [the rules for tapping a day](#which-day-hour-calendar), the grid's quarter hour and all-day band
-included. It needs a calendar that [accepts new events](#what-each-integration-allows), but in a
-[to-do list's own lane](/features/todos#in-a-profiles-lane), where it adds a to-do to that list.
+included. It needs a calendar that [accepts new events](#what-each-integration-allows), or a
+[to-do list](/features/todos#adding-events-to-dos), where it can add a to-do too, or a to-do alone.
 
 To add with a tap on a day while a tap elsewhere on the card does something else, use
 [`day_tap_action`](#tapping-a-day-to-add-an-event) instead.

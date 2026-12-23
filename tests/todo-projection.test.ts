@@ -4191,24 +4191,26 @@ describe('a to-do’s 12-hour time on a right-to-left dashboard', () => {
     return texts;
   };
 
-  it.each(['he', 'ar'])('reads whole in %s, in every layout', async (language) => {
+  // A case per layout: five cards in one came within its time limit on a slow runner.
+  it.each(
+    ['he', 'ar'].flatMap((language) =>
+      ['list', 'column', 'grid', 'month', 'todos'].map((view) => [language, view]),
+    ),
+  )('reads whole in %s, in %s', async (language, view) => {
     lists[CHORES] = BUSY;
+    const card = await mount({ language, view, time_24h: false, days_to_show: 3 }, 1200, {
+      language,
+      isRTL: true,
+    });
     let found = 0;
-    for (const view of ['list', 'column', 'grid', 'month', 'todos']) {
-      const card = await mount({ language, view, time_24h: false, days_to_show: 3 }, 1200, {
-        language,
-        isRTL: true,
-      });
-      for (const text of drawnTexts(card)) {
-        for (const match of text.matchAll(READING)) {
-          expect(match[0], `${language}, ${view}`).toContain('\u00a0');
-          expect(text[match.index! - 1], `${language}, ${view}: ${match[0]}`).toBe('\u2068');
-          found++;
-        }
+    for (const text of drawnTexts(card)) {
+      for (const match of text.matchAll(READING)) {
+        expect(match[0]).toContain('\u00a0');
+        expect(text[match.index! - 1], match[0]).toBe('\u2068');
+        found++;
       }
-      card.remove();
     }
-    expect(found).toBeGreaterThanOrEqual(5);
+    expect(found).toBeGreaterThan(0);
   });
 });
 

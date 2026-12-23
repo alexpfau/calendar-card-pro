@@ -47,6 +47,9 @@ export default defineConfig({
     // rather than by a hash of its name. See the module for why.
     sequence: { sequencer: CostSequencer },
 
+    // A slow CI runner takes past Vitest's 5 s for tests that take a second or two here.
+    testTimeout: process.env.CI ? 15_000 : 5_000,
+
     // CI splits `npm test` across its test jobs, `1/4` to `4/4`, and has each write what it ran,
     // so that the job CI requires can check that the jobs ran every file between them
     // (`scripts/check-shards.mjs`). Both unset, as anywhere else, run and report as before. Set

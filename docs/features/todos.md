@@ -535,15 +535,15 @@ profiles:
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 lane of lists alone adds a to-do to its list instead of an event: the add form opens on **To-do**,
 on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
-list you pick that keeps times, and it adds a to-do there even where no calendar takes new events.
-`add-event` in `tap_action` or `hold_action` does the same in the lane, even on a card where no
-calendar takes new events and the action adds nothing anywhere else.
+list you pick that keeps times. `add-event` in `tap_action` or `hold_action` does the same in the
+lane.
 
 - Where several lists share the lane, the form starts on the first one the
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.
 - **Event | To-do** is there where the card can add events too, and switching to **Event** adds
   the event where a tap outside the lanes would. A tap in the lane remembers no mode.
-- A lane that holds a calendar still adds an event, even one that holds a list's to-dos.
+- A lane that holds a calendar opens the form a tap opens anywhere else, even one that holds a
+  list's to-dos.
 - Where none of the lane's lists can take a new to-do, a tap there adds as it would anywhere else.
 
 ## 🗂️ The Sidebar
@@ -1268,13 +1268,19 @@ day_tap_action:
 
 - **+** is named **Add** where it adds both, **Add event** where no list takes a new to-do, and
   **Add to-do** where no calendar takes a new event; then it opens the to-do form alone.
-- With `day_tap_action: add-event`, a pressed day opens the same form, as do the Day List's header
-  and the Day Panel's **+**.
+- With `day_tap_action: add-event`, a pressed day opens the same form in every layout, as do the Day
+  List's header and the Day Panel's **+**. So does a press on the card with `add-event` in
+  `tap_action` or `hold_action`.
+- In Grid, a pressed hour dates the to-do too: press Thursday at 16:00, switch to **To-do**, and it
+  is due then, on a list that keeps times. A press on a day's date or in the all-day band gives it
+  the day alone.
 - Switching keeps the title, the notes and a day you chose: the event's start day becomes the
   to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
-  device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+  device. When both can be added, a press in Grid opens it
+  on **Event**, except in a [lane of lists alone](#in-a-profiles-lane), and changes nothing about
+  what **+** opens on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
   no due date, so a to-do with only a title takes one press; from a pressed day it is due that
   day. Pick another list the filter shows in the form; one that cannot keep a
@@ -1287,12 +1293,12 @@ day_tap_action:
   it to be filled or switched off, so emptying one never removes the due by accident.
 
 ::: details Where Only Events Are Added
-In Grid, a press in the time area or the all-day band and drawing an event add events only, as do
-`add-event` in `tap_action`, `hold_action` or a toolbar button of your own. A press in a
-[lane of lists alone](#in-a-profiles-lane) adds a to-do instead, but drawing there still adds an
-event. While the card is edited, nothing adds. In the
+[Drawing an event](/features/actions#drawing-an-event-in-grid-view) in Grid adds an event only,
+since a to-do has no length, and so does a toolbar button of your own that runs `add-event`. While the
+card is edited, nothing adds. In the
 [full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
-the card it came from would open on, and what you add with there is not remembered.
+the card it came from would open on, Grid's days aside, and what you add with there is not
+remembered.
 :::
 
 ## ✅ Checking Off & Editing
