@@ -306,9 +306,10 @@ time_grid:
 - The pill reads the time as the card writes it, `14:50`, or `2:50` with a 12-hour clock, where
   the hour labels beside it already say AM or PM. The hour label it covers is hidden while it
   does.
-- The faint line runs under events, so it marks the hour and not the events. Today's line is a thin
-  line over everything in its day, the text of events and to-dos included, and only an event you
-  drag is drawn over it. A press on it reaches the event under it.
+- Both lines are thin and run over everything in the hours, the text of events and to-dos
+  included, so they never break where events overlap. The faint one is mostly transparent, so what
+  it crosses stays easy to read. Only an event you drag is drawn over them, and a press on a line
+  reaches the event under it.
 - Nothing is drawn while the days shown do not include today, or the current time falls outside
   the hours shown.
 - The pill takes no room of its own: it sits in the card's padding beside the hour labels, and

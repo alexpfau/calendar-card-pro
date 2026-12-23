@@ -2280,14 +2280,14 @@ describe('card stylesheet', () => {
         expect(declared(part, 'position'), part).toBe('absolute');
         expect(declared(part, 'pointer-events'), part).toBe('none');
       }
-      // The faint line stays under the events, but for its part on that rule.
-      expect(declared('.grid-now-rail', 'z-index')).toBe('');
-      expect(declared('.grid-now-rail::before', 'z-index')).toBe('');
-      const overRule = '.grid-boundary-body-end ~ .grid-now-rail::after';
-      expect(declared(overRule, 'z-index')).toBe('3');
-      expect(declared(overRule, 'clip-path')).toBe(
-        'inset(calc(100% - var(--calendar-card-grid-rule-width)) 0 0)',
+      // The faint line on its rung, over every event: beneath them an event drawn over another,
+      // on an opaque ground, hid it. It is one line, with no part of its own for that rule.
+      expect(declared('.grid-now-rail', 'z-index')).toBe('3');
+      expect(declared('.grid-now-rail', 'pointer-events')).toBe('none');
+      expect(declared('.grid-now-rail::before', 'opacity')).toBe(
+        'var(--calendar-card-grid-now-faint)',
       );
+      expect(cardStyles.cssText).not.toContain('.grid-now-rail::after');
       // An event a drag lifts floats over the line, by the mark the card sets: without :has(),
       // which Safari before 15.4 does not know.
       for (const part of ['.grid-event', '.grid-event-backdrop']) {
@@ -2399,6 +2399,7 @@ describe('card stylesheet', () => {
         '.grid-allday-band',
         '.grid-boundary',
         '.grid-now-line',
+        '.grid-now-rail',
         '.grid-now-dot',
         '.grid-day-body',
       ].map((selector) => Number(declared(selector, 'z-index') || 0));

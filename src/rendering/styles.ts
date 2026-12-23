@@ -9284,7 +9284,8 @@ export const cardStyles = css`
        .grid-now-dot    z-index 2         today's now dot, above both
        .grid-allday-band z-index 2        banners paint over the rules crossing the band
        .grid-boundary   z-index 3         the band's own rules, never covered by a banner
-       .grid-now-line   z-index 3         today's now line, over the rule closing the hours
+       .grid-now-line   z-index 3         both now lines, over the rule closing the hours
+       .grid-now-rail
        .grid-head       z-index 4         the rows above the hours while pinned, over all
                                           of the above as the hours scroll under it; the
                                           band, its rules and their pieces of the tints and
@@ -9371,7 +9372,7 @@ export const cardStyles = css`
      would be left little or nothing of the hours to scroll through.
 
      z-index 4 and 5 put them above every rung of the painting ladder in the body (the separators
-     at 1, the now dot at 2, the closing rule and the now line at 3), which scroll under them, and the head above
+     at 1, the now dot at 2, the closing rule and the now lines at 3), which scroll under them, and the head above
      the band's box, which spans its rows. Each also becomes a stacking context, in which its own
      children keep the same ladder among themselves.
 
@@ -11450,6 +11451,7 @@ export const cardStyles = css`
      a screen at about 1 it is the one it would be, written as such so it is centered. */
   .grid-container {
     --calendar-card-grid-now-width: 1.5px;
+    --calendar-card-grid-now-faint: 0.15;
     --calendar-card-grid-now-pill-height: 1.26em;
   }
 
@@ -11462,6 +11464,7 @@ export const cardStyles = css`
   @media (max-resolution: 1.19dppx) {
     .grid-container {
       --calendar-card-grid-now-width: 1px;
+      --calendar-card-grid-now-faint: 0.2;
     }
   }
 
@@ -11557,35 +11560,29 @@ export const cardStyles = css`
   }
 
   /* The faint line across every day, one element over all of them, from where the pill ends, the
-     first day's leading rule (below). Beneath the blocks and the day rules, so an event's fill
-     covers it: it marks the hour, not the events. A tenth of the color, the same
-     on past and future days. */
+     first day's leading rule (below). On today's line's rung, over the events, the to-dos and the
+     rule closing the hours: beneath the events it was gone wherever one lay over another, since
+     such a block is drawn on an opaque ground. A small share of the color, so the text it crosses
+     stays easy to read, the same on past and future days, and a little more where the line is a
+     single pixel wide. Before the day bodies in
+     the grid, so today's line and an event a drag moves are over it. */
   .grid-now-rail {
     grid-column: 2 / -1;
     grid-row: 4;
     position: relative;
     pointer-events: none;
+    z-index: 3;
   }
 
-  .grid-now-rail::before,
-  .grid-boundary-body-end ~ .grid-now-rail::after {
+  .grid-now-rail::before {
     content: '';
     position: absolute;
     inset-inline: 0;
     top: var(--calendar-card-grid-now-top);
     margin-top: calc(-0.5 * var(--calendar-card-grid-now-width));
     border-top: var(--calendar-card-grid-now-width) solid var(--calendar-card-grid-now-ink);
-    opacity: 0.1;
+    opacity: var(--calendar-card-grid-now-faint);
     pointer-events: none;
-  }
-
-  /* In the last minute the line falls on the rule closing the hours, which is over the blocks, and
-     this one is under them. So the part of it on that rule is drawn once more over the rule: the
-     same line in a box that ends with the hours, cut to the rule's height at its foot. */
-  .grid-boundary-body-end ~ .grid-now-rail::after {
-    bottom: 0;
-    clip-path: inset(calc(100% - var(--calendar-card-grid-rule-width)) 0 0);
-    z-index: 3;
   }
 
   /* The time, bold at the hour labels' size, in the page's color on the ink, as tall as a
