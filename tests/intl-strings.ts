@@ -44,7 +44,7 @@ export async function intlStrings(
   const Paging = await import('../src/utils/paging');
   const Format = await import('../src/utils/format');
   const Presentation = await import('../src/rendering/presentation');
-  const { spanText } = await import('../src/interaction/popover-model');
+  const { spanParts } = await import('../src/interaction/popover-model');
   const { describeRRule } = await import('../src/interaction/rrule');
   const { getTimeFormat24h } = await import('../src/utils/helpers');
   const { formatList } = await import('../src/rendering/editor/localize');
@@ -63,11 +63,11 @@ export async function intlStrings(
     today: Paging.todayWord(language),
     dayName: Paging.dayName(tuesday, language),
     monthHeading: Paging.monthHeadingText(Paging.monthHeadingParts(tuesday, language)),
-    popoverSpan: spanText(
+    popoverSpan: spanParts(
       { allDay: false, start: new Date(2026, 5, 16, 13, 0), end: new Date(2026, 5, 16, 14, 0) },
       language,
       true,
-    ),
+    ).join(' '),
     rrule: describeRRule('FREQ=WEEKLY;BYDAY=TU;UNTIL=20260714', localizeRRule, language) ?? null,
     // Ends on a Friday, which Nynorsk and Bokmål both call "fredag": the weekday in this
     // phrase is the card's own word, and the rest of the date is the browser's.

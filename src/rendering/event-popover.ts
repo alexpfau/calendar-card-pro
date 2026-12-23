@@ -1941,13 +1941,16 @@ export class EventPopover extends Shell.PopoverShell {
   private _renderTime(): TemplateResult {
     const params = this._params!;
     const draft = this._draft!;
-    const span = Model.spanText(draft.times, params.language, params.hour24);
+    const span = Model.spanParts(draft.times, params.language, params.hour24);
+    const words = html`<span class="time-part">${span[0]}</span>${
+        span[1] ? html` <span class="time-part">${span[1]}</span>` : nothing
+      }`;
     const rule = Model.writtenRule(draft);
     const ruleText =
       draft.repeat.kind === 'custom' ? this._ruleText(draft.repeat.raw) : this._ruleText(rule);
 
     if (this._editing !== 'time') {
-      const summary = html`<div class="when">${span}</div>
+      const summary = html`<div class="when">${words}</div>
         ${draft.times.allDay ? html`<div class="sub">${this._t('allDay')}</div>` : nothing}
         ${ruleText ? html`<div class="sub">${ruleText}</div>` : nothing}`;
       return this._editable
@@ -2010,7 +2013,7 @@ export class EventPopover extends Shell.PopoverShell {
       endTime(ev);
       letStepGo();
     };
-    return html`<div class="cell time open" role="group" aria-label=${span}>
+    return html`<div class="cell time open" role="group" aria-label=${span.join(' ')}>
       <label class="row">
         ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
         <input
@@ -2029,6 +2032,7 @@ export class EventPopover extends Shell.PopoverShell {
             times.allDay
               ? nothing
               : html`<input
+                  class="clock-field"
                   type="time"
                   step=${step('start')}
                   aria-label=${this._t('start')}
@@ -2052,6 +2056,7 @@ export class EventPopover extends Shell.PopoverShell {
             times.allDay
               ? nothing
               : html`<input
+                  class="clock-field"
                   type="time"
                   step=${step('end')}
                   aria-label=${this._t('end')}
@@ -2067,23 +2072,24 @@ export class EventPopover extends Shell.PopoverShell {
       <div class="divider"></div>
       ${this._renderRepeat()}
       <button class="done" aria-expanded="true" @click=${() => this._closeTime()}>
-        ${span}${fieldEnd(mdiChevronUp)}
+        <span>${words}</span>${fieldEnd(mdiChevronUp)}
       </button>
     </div>`;
   }
 
   private _dateField(kind: DateField, value: string): TemplateResult {
     const language = this._cardLanguage;
-    const locales = intlLocales(language);
     const date = Times.parseDate(value);
     const short = date
       ? new Intl.DateTimeFormat(
-          locales,
+          intlLocales(language),
           Zone.intl({ year: 'numeric', month: '2-digit', day: '2-digit' }),
         ).format(date)
       : value;
     const full = date
-      ? new Intl.DateTimeFormat(locales, Zone.intl({ dateStyle: 'full' })).format(date)
+      ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(
+          date,
+        )
       : value;
     const label = kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind);
     return html`<button
@@ -2745,7 +2751,10 @@ export class EventPopover extends Shell.PopoverShell {
     .when {
       font-weight: 600;
       font-size: 16px;
-      white-space: pre-wrap;
+    }
+    .time-part {
+      display: inline-block;
+      white-space: pre;
     }
     .sub {
       margin-top: 5px;
@@ -2813,7 +2822,7 @@ export class EventPopover extends Shell.PopoverShell {
       inline-size: 16px;
       block-size: 16px;
     }
-    .open input[type='time'],
+    .open input.clock-field,
     .date-field {
       height: auto;
       min-height: 28px;
@@ -2908,11 +2917,14 @@ export class EventPopover extends Shell.PopoverShell {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      max-inline-size: 100%;
+      padding-inline: 0;
       border: 0;
       background: transparent;
       color: var(--dim-text);
       font: inherit;
       font-size: 13px;
+      text-align: end;
       cursor: pointer;
     }
     .with-pin {

@@ -372,11 +372,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // one's red.
       'event popover | .cell:hover | var(--cell-hover)',
       'event popover | button.cell:active | wash',
-      // The one menu every choice opens, and a repeat row's button (backlog item 843).
+      // Choices and dates use the same wash on their field buttons.
       "event popover | .choice-option:not([aria-disabled='true']):hover | wash",
       "event popover | .choice-option:not([aria-disabled='true']):active | wash",
       'event popover | .row-choice:hover | wash',
+      'event popover | .date-field:hover | wash',
       'event popover | .row-choice:active | wash',
+      'event popover | .date-field:active | wash',
       // A merged duplicate's calendar, which opens its own copy (backlog item 861).
       'event popover | .calendar .one.copy:hover | wash',
       'event popover | .calendar .one.copy:active | wash',

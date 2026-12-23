@@ -1742,6 +1742,33 @@ describe('its fields, in a to-do’s order', () => {
     expect(root.querySelector('button.cell.time')!.getAttribute('aria-expanded')).toBe('false');
     expect(writes()).toEqual([]);
   });
+
+  it.each([true, false])(
+    'keeps the dates with their times and the dash with the start (editable: %s)',
+    async (canEdit) => {
+      const { root, press } = await open({
+        entry: { ...SWIM, dtend: '2026-11-04T17:00:00+00:00' },
+        canEdit,
+        hour24: false,
+      });
+      const parts = (where: string) =>
+        [...root.querySelectorAll(`${where} .time-part`)].map((part) =>
+          part.textContent?.replace(/\u202f/g, ' '),
+        );
+      const expected = ['Nov 3, 2026 4:00 PM –', 'Nov 4, 2026 5:00 PM'];
+      expect(parts('.when')).toEqual(expected);
+      if (canEdit) {
+        await press(root.querySelector('button.cell.time')!);
+        expect(parts('button.done')).toEqual(expected);
+        expect(
+          root
+            .querySelector('.time.open')
+            ?.getAttribute('aria-label')
+            ?.replace(/\u202f/g, ' '),
+        ).toBe(expected.join(' '));
+      }
+    },
+  );
 });
 
 describe('links', () => {
