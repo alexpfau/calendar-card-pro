@@ -1784,6 +1784,8 @@ describe('the dialog’s buttons (backlog item 757)', () => {
       'Cancel: btn end words cancel',
       'Delete: btn danger confirm',
     ]);
+    expect(button('Delete').disabled).toBe(true);
+    expect(getComputedStyle(button('Delete')).opacity).toBe('0.5');
     await press(button('Cancel'));
     await type('textarea.title', 'Swim lesson');
     await press(button('Save'));
@@ -1791,8 +1793,9 @@ describe('the dialog’s buttons (backlog item 757)', () => {
       'Cancel: btn end words cancel',
       'Save: btn primary confirm',
     ]);
-    // Waiting, it is dimmed and takes no press; a row is one press, its radio button covering it.
-    expect(rules('.foot .confirm:disabled')).toEqual(['opacity: 0.4', 'pointer-events: none']);
+    expect(button('Save').disabled).toBe(true);
+    expect(getComputedStyle(button('Save')).opacity).toBe('0.5');
+    expect(rules('.foot .confirm:disabled')).toEqual(['pointer-events: none']);
     expect(rules('.scope input')).toEqual(
       expect.arrayContaining(['position: absolute', 'inset: 0', 'appearance: none']),
     );

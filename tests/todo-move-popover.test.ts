@@ -133,12 +133,14 @@ describe('before Save', () => {
     expect(held().labels[held().keys.indexOf(SHOPPING)]).toBe('Shopping · Unavailable');
     expect(text(trigger.querySelector('.field-value'))).toBe('Shopping · Unavailable');
     expect(button('Save')!.disabled).toBe(true);
+    expect(getComputedStyle(button('Save')!).opacity).toBe('0.5');
     await listState(SHOPPING, '2');
     at.fake.push(SHOPPING, []);
     await draw();
     expect(held().trigger).toBe(trigger);
     expect(held().value).toBe(SHOPPING);
     expect(text(trigger.querySelector('.field-value'))).toBe('Shopping');
+    expect(getComputedStyle(button('Save')!).opacity).not.toBe('0.5');
     await press('Save');
     expect(adds(at)[0]?.message.target).toEqual({ entity_id: SHOPPING });
   });
