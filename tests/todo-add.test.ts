@@ -698,10 +698,10 @@ describe('the add form shared with a to-do', () => {
     const popover = await shown(card, at);
     modeButton(popover.shadowRoot!, 'To-do').click();
     await settle([popover, card]);
-    const due = (type: string) =>
-      popover.shadowRoot!.querySelector<HTMLInputElement>(`.todo-due input[type="${type}"]`);
-    expect(due('date')?.value).toBe('2026-11-21');
-    expect(due('time')).toBeNull();
+    const due = (selector: string) =>
+      popover.shadowRoot!.querySelector<HTMLInputElement>(`.todo-due :is(${selector})`);
+    expect(due('.date-field, input[type="date"]')?.value).toBe('2026-11-21');
+    expect(due('input[type="time"]')).toBeNull();
   });
 
   it('opens the card’s own add-event on both, on what was added last outside Grid', async () => {
