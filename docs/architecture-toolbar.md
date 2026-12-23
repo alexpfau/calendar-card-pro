@@ -79,14 +79,19 @@ the configuration.
   Full Size in Month can carry both the page and the chosen day. Start, End, and Repeat Until in
   the event form and Due in the to-do form use the same date field, with the heading's first
   weekday, week numbers, and Today color. The inline to-do row's Pick a Date also opens that
-  calendar. A pick changes only the draft; time still uses native fields. For one second after
+  calendar. A pick changes only the draft; time still uses native fields. A picker opened in an
+  earlier time zone cannot apply a date. If a server update redraws an inline row in another
+  section, its picker closes and focus returns to the replacement date pill. For one second after
   opening, a pointer click on a day or Today is
   ignored only within the opener's bounds plus 4px; choices elsewhere and keyboard choices are
   available immediately. A pointer click that closes the picker starts the shell's 500ms press
   guard (`_guardRepeatPress` in `popover-shell.ts`) at that click's viewport coordinates. A
-  repeat within 4px for a mouse or 12px for touch stays guarded through its click, even if it
-  ends later. A press elsewhere works immediately, including one that ends near the closing
-  point. Touch scrolling, keyboard, and assistive clicks still work.
+  press starting within 4px for a mouse or 12px for touch stays guarded through its click,
+  even if it ends later. During the same window, the underlying form also blocks presses on
+  its backdrop and its Add, Save, and Delete buttons, at any distance. Once the picker leaves
+  the modal layer (after its 180ms closing animation, or at once with reduced motion), other
+  presses work outside the radius, including ones ending inside it. The guard does not cancel
+  native touch scrolling or keyboard and assistive clicks.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen

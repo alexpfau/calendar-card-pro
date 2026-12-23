@@ -23,6 +23,7 @@ type Popover = HTMLElement & {
   hass?: Types.Hass;
   showDialog(params: PopoverParams): void;
   closeDialog(): boolean;
+  requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
 };
 
@@ -187,6 +188,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.dispatchEvent(new Event('blur'));
   document.body.innerHTML = '';
   resetMapTilesToken();
   vi.useRealTimers();
@@ -972,9 +974,9 @@ describe('saving and closing', () => {
       const received = vi.fn();
       dialog.addEventListener('pointerdown', received);
       vi.advanceTimersByTime(250);
-      dialog.dispatchEvent(mouse('pointerdown'));
-      dialog.dispatchEvent(mouse('pointerup'));
-      dialog.dispatchEvent(mouse('click'));
+      dialog.dispatchEvent(mouse('pointerdown', 126));
+      dialog.dispatchEvent(mouse('pointerup', 126));
+      dialog.dispatchEvent(mouse('click', 126));
       allDay.dispatchEvent(mouse('pointerdown', 124));
       allDay.dispatchEvent(mouse('pointerup', 124));
       const repeated = mouse('click', 124);
@@ -1011,6 +1013,80 @@ describe('saving and closing', () => {
       expect(received).toHaveBeenCalledTimes(1);
     },
   );
+
+  it.each(['Save', 'Delete'] as const)(
+    'blocks an off-origin press on %s through its late click, but allows keyboard activation',
+    async (label) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const { root, type, press, button, writes } = await open({});
+      await type('textarea.title', 'Swim practice');
+      await press(root.querySelector('button.time')!);
+      const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+      const picker = await openEventDatePicker(end);
+      const cancel = picker.shadowRoot!.querySelector('.foot button:last-child')!;
+      const pointer = (kind: string, clientX: number) =>
+        new PointerEvent(kind, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          pointerId: 5,
+          pointerType: 'touch',
+          clientX,
+          clientY: 180,
+          detail: kind === 'click' ? 1 : 0,
+        });
+      cancel.dispatchEvent(pointer('click', 120));
+      await picker.updateComplete;
+      const action = button(label);
+      vi.advanceTimersByTime(490);
+      expect(action.dispatchEvent(pointer('pointerdown', 138))).toBe(false);
+      vi.advanceTimersByTime(140);
+      action.dispatchEvent(pointer('pointerup', 138));
+      expect(action.dispatchEvent(pointer('click', 138))).toBe(false);
+      expect(writes()).toEqual([]);
+      expect(root.querySelector('.ask')).toBeNull();
+
+      await press(action);
+      if (label === 'Save') expect(writes()[0]?.type).toBe('calendar/event/update');
+      else expect(root.querySelector('.ask')).not.toBeNull();
+    },
+  );
+
+  it('discards the picker when the form updates after its field is disconnected', async () => {
+    const { el, root, press, writes } = await open({});
+    await press(root.querySelector('button.time')!);
+    const [start, end] = root.querySelectorAll<HTMLButtonElement>('.date-field');
+    const picker = await openEventDatePicker(start);
+    start.remove();
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(picker.isConnected).toBe(false);
+    expect(writes()).toEqual([]);
+    expect((await openEventDatePicker(end)).isConnected).toBe(true);
+  });
+
+  it('releases the repeat press guard on window blur even if a blocked pointer never lifts', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const { root, press } = await open({});
+    await press(root.querySelector('button.time')!);
+    const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+    const picker = await openEventDatePicker(end);
+    const point = { bubbles: true, cancelable: true, clientX: 120, clientY: 180 };
+    picker
+      .shadowRoot!.querySelector('.foot button:last-child')!
+      .dispatchEvent(new MouseEvent('click', { ...point, detail: 1 }));
+    await picker.updateComplete;
+    expect(picker.isConnected).toBe(false);
+
+    const target = document.createElement('button');
+    document.body.append(target);
+    const down = () => new PointerEvent('pointerdown', { ...point, pointerId: 1 });
+    expect(target.dispatchEvent(down())).toBe(false);
+    window.dispatchEvent(new Event('blur'));
+    expect(target.dispatchEvent(down())).toBe(true);
+    expect(target.dispatchEvent(new MouseEvent('click', { ...point, detail: 1 }))).toBe(true);
+    target.remove();
+  });
 
   it.each(['release', 'scroll', 'off-origin release'] as const)(
     'lets touch events pass through %s after 500 ms and guards by where the press began',
@@ -1362,8 +1438,9 @@ describe('a repeating event', () => {
         // A failed save is back on the form, a failed delete still on its question.
         const asks = () => root.querySelector('.ask') !== null;
         expect(asks()).toBe(name === 'Delete');
+        // The second tap of a quick pair drifts: 36 px off, and still on the button.
         vi.advanceTimersByTime(65);
-        await clickOn(el, button(name));
+        await clickOn(el, button(name), 1, 436);
         expect(writes()).toHaveLength(1);
         expect(asks(), 'the second press asks nothing').toBe(name === 'Delete');
 
@@ -1376,6 +1453,29 @@ describe('a repeating event', () => {
         }
         expect(writes()).toHaveLength(2);
       })(),
+  );
+
+  it(
+    'takes no drifted second tap of Save for the one answer left, and that answer once meant',
+    onFakeClock(async () => {
+      const { el, root, type, button, writes } = await open({
+        entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
+        display,
+        calendars: [BEN, ANNA],
+      });
+      await type('textarea.title', 'Swim lesson');
+      choose(root, '.cell.calendar', 'calendar.anna');
+      await el.updateComplete;
+      await clickOn(el, button('Save'));
+      expect(root.querySelectorAll('.ask button')).toHaveLength(2);
+      vi.advanceTimersByTime(90);
+      await clickOn(el, button('Only this event'), 1, 436);
+      expect(writes()).toEqual([]);
+      expect(root.querySelector('.ask')).not.toBeNull();
+      vi.advanceTimersByTime(600);
+      await clickOn(el, button('Only this event'));
+      expect(writes().length).toBeGreaterThan(0);
+    }),
   );
 
   it('forgets an answer the question stopped offering a choice of', async () => {

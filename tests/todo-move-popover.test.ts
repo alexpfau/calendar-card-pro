@@ -9,6 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { choiceAt } from './helpers/choice';
+import { pickEventDate } from './helpers/event-date-picker';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -482,7 +483,11 @@ describe('what a move draft carries', () => {
     await type('textarea.title', 'Post both letters');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
-    await type('.todo-due input[type="date"]', '2026-11-27');
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-11-27',
+    );
+    await draw();
     await pick(INBOX);
     // Inbox takes neither: its own title and due are shown, and there is nothing to save.
     expect(root.querySelector('textarea.title')).toBeNull();
@@ -495,7 +500,7 @@ describe('what a move draft carries', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe(
       'Post both letters',
     );
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-27',
     );
   });
@@ -552,7 +557,11 @@ describe('what a move draft carries', () => {
     await type('textarea.title', 'Water the ferns');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
-    await type('.todo-due input[type="date"]', '2026-11-24');
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-11-24',
+    );
+    await draw();
     await features(opened, CHORES, 127 - 16 - 32);
     await press('Save');
     expect(at.fake.calls.filter((call) => call.message.service === 'update_item')).toEqual([]);
@@ -591,7 +600,11 @@ describe('what a move draft carries', () => {
     await pick(CHORES);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
-    await type('.todo-due input[type="date"]', '2026-11-24');
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-11-24',
+    );
+    await draw();
     await pick(SHOPPING);
     await type('textarea.title', 'Oat milk');
     await press('Save');
@@ -601,14 +614,18 @@ describe('what a move draft carries', () => {
   });
 
   it('shows the due it sent once a move settles', async () => {
-    const { at, root, draw, pick, type, press } = await details('d1');
+    const { at, root, draw, pick, press } = await details('d1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
     const on = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
     on.checked = true;
     on.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     await draw();
-    await type('.todo-due input[type="date"]', '2026-12-09');
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-12-09',
+    );
+    await draw();
     await pick(ERRANDS);
     await press('Save');
     expect(adds(at).map(data)).toEqual([{ item: 'Dust the shelves', due_date: '2026-12-09' }]);

@@ -9,6 +9,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { pickEventDate } from './helpers/event-date-picker';
 import { details, useMoveCard } from './helpers/todo-move-card';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
@@ -84,10 +85,11 @@ describe('a time a clock change skips', () => {
 
   it('is kept as typed in a to-do’s details until the field is left, then shown moved', async () => {
     const gap = skipped();
-    const { at, root, draw, press, type } = await details('b1');
+    const { at, root, draw, press } = await details('b1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await draw();
-    await type('.todo-due input[type="date"]', gap.date);
+    await pickEventDate(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!, gap.date);
+    await draw();
     const timeSwitch = root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1];
     timeSwitch.checked = true;
     timeSwitch.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
