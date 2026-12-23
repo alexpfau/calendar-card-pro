@@ -1547,6 +1547,7 @@ export class EventPopover extends Shell.PopoverShell {
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+            data-guard-press
             type=${details ? 'button' : nothing}
             aria-label=${details ? exitLabel : nothing}
             title=${details ? exitLabel : nothing}
@@ -1614,6 +1615,7 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<button
       type="button"
       class=${this._detailsExitClass(back)}
+      data-guard-press
       aria-label=${label}
       title=${label}
       @click=${() => this._requestClose('discard')}
@@ -1713,7 +1715,11 @@ export class EventPopover extends Shell.PopoverShell {
                   >
                     ${titleText || this._titleName}
                   </h2>
-                  <button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                  <button
+                    class="btn reveal"
+                    data-guard-press
+                    @click=${() => this._requestClose('discard')}
+                  >
                     ${this._t('close')}
                   </button>
                   ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
@@ -2614,7 +2620,11 @@ export class EventPopover extends Shell.PopoverShell {
       }
       ${
         changed
-          ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
+          ? html`<button
+                class="btn end words cancel"
+                data-guard-press
+                @click=${() => this._requestClose('discard')}
+              >
                 ${this._t('cancel')}
               </button>
               <button
