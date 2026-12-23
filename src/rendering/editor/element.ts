@@ -2869,15 +2869,15 @@ export class CalendarCardProEditor extends LitElement {
     // Off the card at once, as it may still be there and no longer the one.
     this._picker.detach();
     // One look waits at a time, and none while the editor is closed, so none outlives it.
-    if (this._pickLooks === 0 || this._pickRetry !== undefined || !this.isConnected) return;
+    if (this._pickRetry !== undefined || !this.isConnected) return;
+    if (this._pickLooks < PICK_LOOKS) {
+      this._canPick = false;
+      this._endPick(false);
+    }
+    if (this._pickLooks === 0) return;
     this._pickLooks--;
     this._pickRetry = setTimeout(() => {
       this._pickRetry = undefined;
-      if (!this.isConnected) return;
-      if (PickView.findEditedCard(this).card === undefined) {
-        this._canPick = false;
-        this._endPick(false);
-      }
       this._syncPreview();
     }, 500);
   }
@@ -2895,6 +2895,8 @@ export class CalendarCardProEditor extends LitElement {
     }
     this._pickingAt = Navigation.routeKey(this._nav.route);
     this._picker.attach(card);
+    // Safari focuses no button on a press, and Escape would then close the dialog, not the pick.
+    Focus.focusFirst(this.renderRoot, [Focus.byFocusKey('pick')]);
     // In a tall stack the card may be far down. Not where the preview sits below the editor, as on
     // a phone, where the line saying a pick is on would scroll away.
     const [mine, its] = [this.getBoundingClientRect(), card.getBoundingClientRect()];

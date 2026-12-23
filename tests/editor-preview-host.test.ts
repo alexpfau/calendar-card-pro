@@ -10,9 +10,10 @@
  * from that value on every change, configured before it is put in place, as `hui-card` does. A
  * test that fired the event at a host without the guard would pass where Home Assistant fails.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { answerNullForFocusElsewhere } from './helpers/active-element';
 import {
   fakeHass,
   goEntry,
@@ -215,27 +216,11 @@ async function split(dialog: { editor: Editor }): Promise<void> {
 /** The calendar entries a configuration holds, across its profiles. */
 const entityCount = (config: Raw): number => storedEntries(config).length;
 
-const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
-
-beforeEach(() => {
-  // happy-dom's `ShadowRoot.activeElement` throws while focus is in another shadow tree, where a
-  // browser answers null; the card asks it as it draws.
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', {
-    ...activeElement,
-    get(this: ShadowRoot) {
-      try {
-        return activeElement.get!.call(this);
-      } catch {
-        return null;
-      }
-    },
-  });
-});
+answerNullForFocusElsewhere();
 
 afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   document.body.replaceChildren();
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
 });
 
 describe('a preview on the card, with Home Assistant’s editor beside it', () => {
@@ -1041,6 +1026,28 @@ describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
     // The very button, so it was never away in between, when the stack had no cards yet.
     expect(button(dialog)).toBe(kept);
     expect(kept!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('ends on Escape though the press that started it focused nothing, as Safari’s', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    const start = button(dialog)!;
+    const focused = vi.spyOn(start, 'focus');
+    start.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle(dialog.editor);
+    expect(dialog.editor.shadowRoot!.activeElement).toBe(start);
+    expect(focused).toHaveBeenCalledWith({ preventScroll: true });
+
+    const heard = vi.fn();
+    dialog.outer.addEventListener('keydown', heard);
+    const escape = { key: 'Escape', bubbles: true, composed: true, cancelable: true };
+    start.dispatchEvent(new KeyboardEvent('keydown', escape));
+    await settle(dialog.editor);
+    expect(layers(dialog)).toEqual([false, false]);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('false');
+    // The dialog never hears of it, so it stays open.
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it('comes off a card still there the moment it is no longer certain', async () => {

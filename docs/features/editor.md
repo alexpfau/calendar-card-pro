@@ -336,7 +336,8 @@ takes over the preview and shows the layout you are editing, even if the dashboa
 back at that width. The editor notes when this differs from the starting layout, as in
 **Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
 offer the layout being edited. Layout Defaults previews the configured start until you switch.
-Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
+Where the editor cannot tell which card in the preview you are editing, the preview stays as the
+dashboard has it, and the note stays away. Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
 a responsive fallback, open List. [Search](#search) finds the settings only another layout offers.
 
 Hiding a control does not delete its stored value. For example, these empty-day options remain
@@ -1320,7 +1321,8 @@ a search result opens one.
   page's name under its header, which returns there.
 - The preview's own taps, holds and Grid's drag do nothing while it is on.
 - In a stack, grid or conditional card, only the card you are editing answers, and the others stay
-  as they are. If it is further down the stack, turning the pick on brings it into view.
+  as they are. Where the preview sits beside the editor, turning the pick on brings a card further
+  down the stack into view.
 - A profile's chip, its row in the filter's menu, the row heading its split there, and the header
   of its lane open the profile's page; a list's row in that split opens the list's page. A lane
   several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
@@ -1339,8 +1341,8 @@ The button appears only where the editor can find the card's preview beside it, 
 Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Beside other cards
 it has to tell for certain which one you are editing, which it can in Home Assistant's own stack,
 grid and conditional cards, and may not be able to in custom container cards. Anywhere else the
-editor opens, it draws no button, and the section rows and **Search** reach every setting there as
-before.
+editor opens, and where it cannot tell, it draws no button, and the section rows and **Search**
+reach every setting there as before.
 Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.
 
 :::
