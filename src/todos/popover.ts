@@ -19,6 +19,7 @@ import {
   ICON_CHEVRON,
   ICON_CLOCK,
   ICON_DUE,
+  ICON_FOLD,
   ICON_LIST,
   ICON_PERSON,
   ICON_PRIORITY,
@@ -434,20 +435,21 @@ interface Parts {
 }
 
 /**
- * A due in a popover's words: "Today, 18:00", or "Today · 18:00 has passed" for a time gone by.
+ * A due in a popover's words: "Today, 18:00", as an event says its time, whether it has gone by or
+ * not. Its name adds that: "Due date, Today · 18:00 has passed".
  *
  * @param session - The host's session
  * @param due - The due
  * @param state - Its flags
- * @returns The words, "No date" where undated
+ * @returns What is drawn, "No date" where undated, and the row's accessible name
  */
-function dueInWords(session: Session, due: Due, state: DueState): string {
+function dueInWords(session: Session, due: Due, state: DueState): { words: string; name: string } {
   const clock = session.clock();
   const strings = session.strings();
+  const words = dueLong(due, clock) || strings.noDate;
   const passed = timePassedText(due, state, clock, strings.timePassed);
-  return passed
-    ? `${relativeDay(clock.language, 0)} · ${passed}`
-    : dueLong(due, clock) || strings.noDate;
+  const said = passed ? `${relativeDay(clock.language, 0)} · ${passed}` : words;
+  return { words, name: `${session.ha('ui.components.todo.item.due', 'Due date')}, ${said}` };
 }
 
 /**
@@ -473,27 +475,23 @@ function dueRow(
   const { lit } = session.kit;
   const { html, nothing } = lit;
   const label = session.ha('ui.components.todo.item.due', 'Due date');
-  const words = dueInWords(session, due, state);
+  const { words, name } = dueInWords(session, due, state);
   const dated = due.kind !== 'none';
   const look = `cell${dated ? ' time' : ''} todo-due-summary field`;
   const inner = html`${fieldIcon(lit, ICON_DUE)}${
     dated
       ? html`<span class="field-label"
-          >${open ? nothing : html`<span class="visually-hidden">${label}, </span>`}<span
+          >${open ? nothing : html`<span class="visually-hidden">${name}</span>`}<span
             class=${`when${state.overdue ? ' todo-overdue' : ''}`}
-            ><span class="time-part">${laidOut(words)}</span></span
+            aria-hidden=${open ? nothing : 'true'}
+            ><span class="time-part">${session.inDirection(laidOut(words))}</span></span
           >${tag ?? nothing}</span
         >`
       : html`<span class="key field-label">${label}${tag ?? nothing}</span>
           <span class="field-value"><span>${words}</span></span>`
   }`;
   return open
-    ? html`<button
-        class=${look}
-        aria-expanded="false"
-        aria-label=${`${label}, ${words}`}
-        @click=${open}
-      >
+    ? html`<button class=${look} aria-expanded="false" aria-label=${name} @click=${open}>
         ${inner}${fieldEnd(lit, ICON_CHEVRON)}
       </button>`
     : html`<div class=${look}>${inner}</div>`;
@@ -501,7 +499,8 @@ function dueRow(
 
 /**
  * The due editor: the date's switch and value, the time's where the list keeps it, and a required
- * time on a list that keeps no date alone (mask 103).
+ * time on a list that keeps no date alone (mask 103). At its foot stands the due it holds, which
+ * folds it again as an event's time does, once that can be saved: until then it stays open.
  *
  * @param parts - The session
  * @param list - The list it writes to
@@ -509,6 +508,7 @@ function dueRow(
  * @param set - Takes a new draft
  * @param touched - Marks a field left empty while it is required or switched on, for its error ink
  * @param wasTouched - Whether one was
+ * @param fold - Folds it to its row; absent where no row stands for it, as in the add form undated
  * @returns The rows
  */
 function dueEditor(
@@ -518,8 +518,10 @@ function dueEditor(
   set: (change: (current: DueDraft) => DueDraft) => void,
   touched: () => void,
   wasTouched: boolean,
+  fold?: () => void,
 ): TemplateResult {
   const { html, nothing } = parts.session.kit.lit;
+  const held = dueFrom(draft, list);
   const label = parts.session.ha('ui.components.todo.item.due', 'Due date');
   const needsTime = requiresTime(list);
   const timeShown = draft.on && ((draft.timeOn && list.keeps.time) || needsTime);
@@ -649,7 +651,7 @@ function dueEditor(
                 : nothing
             }
             ${
-              dueFrom(draft, list) === null
+              held === null
                 ? html`<div
                     class=${wasTouched ? 'sub todo-required todo-error' : 'sub todo-required'}
                   >
@@ -659,7 +661,17 @@ function dueEditor(
             }`
         : nothing
     }
+    ${fold && held ? foldButton(parts.session, held, fold) : nothing}
   </div>`;
+}
+
+/** The due at the foot of its open editor, which folds it: an event's (`button.done`), its own. */
+function foldButton(session: Session, due: Due, fold: () => void): TemplateResult {
+  const { lit } = session.kit;
+  const { words, name } = dueInWords(session, due, dueState(due, true, session.clock().now));
+  return lit.html`<button class="done" aria-expanded="true" aria-label=${name} @click=${fold}>
+    <span>${session.inDirection(laidOut(words))}</span>${fieldEnd(lit, ICON_FOLD)}
+  </button>`;
 }
 
 //-----------------------------------------------------------------------------
@@ -1482,7 +1494,8 @@ export function itemSession(
           ? submitted.due
           : target
             ? (moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE)
-            : item.due;
+            : // Folded over a change, the row says the change (`dueEditor`'s fold).
+              ((draft.due && dueFrom(draft.due, shape)) ?? item.due);
       const shownState = dueState(shownDue, !row.done, clock.now);
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
@@ -1636,6 +1649,10 @@ export function itemSession(
                     update();
                   },
                   touched,
+                  () => {
+                    dueOpen = false;
+                    updateFocusing('button.todo-due-summary');
+                  },
                 )
               : canDue
                 ? dueRow(session, shownDue, shownState, () => {
@@ -2336,6 +2353,12 @@ export function addSession(
                     update();
                   },
                   touched,
+                  due.on
+                    ? () => {
+                        dueOpen = false;
+                        updateFocusing('button.todo-due-summary');
+                      }
+                    : undefined,
                 )
               : nothing
         }

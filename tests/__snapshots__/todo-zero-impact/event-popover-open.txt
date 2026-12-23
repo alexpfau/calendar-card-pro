@@ -1470,7 +1470,7 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 29,
+    "language": 31,
     "locale": 72,
     "locale.first_weekday": 53,
     "locale.language": 2,
@@ -1491,7 +1491,7 @@ todos: policy and lock: dom 1, activity 1
     "states.todo.chores": 1,
     "themes": 7,
     "themes.darkMode": 7,
-    "translationMetadata": 29
+    "translationMetadata": 31
   },
   "messages": [
     "connection.addEventListener \"ready\"",

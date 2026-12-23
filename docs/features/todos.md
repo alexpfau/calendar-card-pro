@@ -1336,7 +1336,9 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
   of its own that leads with an icon, its name at the start and its value at the end. **Delete**
   stays at the foot. The add form takes the same order, without the ring.
 - A due already set, from a pressed day or in Details, is that one tile: press it to change the
-  date or the time. In the add form without one, turn on **Due date**. The date opens the same
+  date or the time, and press the due at the foot of what opens to fold it again; folding saves
+  nothing. It opens by itself where a list requires a time that is missing or that the form
+  started for you. On a read-only list it only says the due. In the add form without one, turn on **Due date**. The date opens the same
   calendar picker as an event's. The date field follows your Home Assistant profile's date
   format. Picking a day changes only the draft; **Add** or **Save** writes it. Time is still a
   separate field, and you can turn **Due date** off to leave the to-do undated.

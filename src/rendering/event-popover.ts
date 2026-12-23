@@ -50,6 +50,7 @@ import { getLocalDateKey } from '../utils/dates';
 import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
+import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { connectionLost } from '../utils/websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
 import * as Zone from '../utils/zone';
@@ -2052,11 +2053,18 @@ export class EventPopover extends Shell.PopoverShell {
       now: new Date(),
       separator: Localize.getTranslations(language).separator,
     });
-    const words = html`<span class="time-part">${isolateClockReadings(first)}</span>${
+    // In the card's language, so in its direction where the dashboard runs the other way: each part
+    // between two of its marks, and the two parts between two more, which order them on the line.
+    const mark = languageMark(language, this.hass);
+    const own = (text: string): string => inLanguageDirection(text, mark);
+    const parts = html`<span class="time-part">${own(isolateClockReadings(first))}</span>${
         last
-          ? html`${gap}<span class="time-part">${isolateClockReadings(last, first + gap)}</span>`
+          ? html`${gap}<span class="time-part"
+                >${own(isolateClockReadings(last, first + gap))}</span
+              >`
           : nothing
       }`;
+    const words = mark ? html`${mark}${parts}${mark}` : parts;
     const rule = Model.writtenRule(draft);
     const ruleText =
       draft.repeat.kind === 'custom' ? this._ruleText(draft.repeat.raw) : this._ruleText(rule);

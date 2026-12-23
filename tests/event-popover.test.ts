@@ -55,6 +55,8 @@ interface Options {
   states?: Record<string, unknown>;
   write?: (message: Record<string, unknown>) => Promise<unknown>;
   tiles?: boolean;
+  /** Home Assistant's interface language, with the metadata that says which way it runs. */
+  dashboard?: 'en' | 'he';
 }
 
 /**
@@ -78,6 +80,10 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
   el.hass = {
     locale: options.locale,
     states: options.states ?? {},
+    ...(options.dashboard && {
+      language: options.dashboard,
+      translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+    }),
     callWS,
     localize: (key: string) => options.strings?.[key] ?? '',
   } as unknown as Types.Hass;
@@ -2467,6 +2473,55 @@ describe('its fields, in a to-do’s order', () => {
     ]);
     expect(when.textContent).toBe('Sat, Jan 9, 2027, 13:00 – 14:00');
   });
+
+  /**
+   * The bidi algorithm orders digits by the line's direction, so "9:00 – 10:00" read end first on a
+   * dashboard running the other way; between two marks of the language it reads as written. The two
+   * parts are boxes of their own, which only marks outside both of them order.
+   */
+  it.each([
+    ['en', 'he', '\u200e'],
+    ['he', 'en', '\u200f'],
+    ['en', 'en', ''],
+    ['he', 'he', ''],
+  ] as const)(
+    'keeps the range in its language’s direction: a card in %s on a dashboard in %s',
+    async (cardLanguage, dashboard, mark) => {
+      const { root, press } = await open(
+        {
+          entry: { ...SWIM, dtstart: '2026-11-08T09:00:00Z', dtend: '2026-11-08T10:00:00Z' },
+          cardLanguage,
+        },
+        { dashboard },
+      );
+      const check = (words: Element) => {
+        const parts = [...words.querySelectorAll('.time-part')];
+        expect(parts).toHaveLength(2);
+        for (const part of parts) {
+          const text = part.textContent!;
+          expect([text.startsWith(mark), text.endsWith(mark)]).toEqual([true, true]);
+          expect(/[\u200e\u200f]/.test(text)).toBe(mark !== '');
+        }
+        const own = [...words.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
+        const outside = (at: 'before' | 'after') =>
+          own
+            .filter((node) => {
+              const place = parts[at === 'before' ? 0 : 1].compareDocumentPosition(node);
+              return Boolean(place & (at === 'before' ? 2 : 4));
+            })
+            .map((node) => node.textContent!.trim())
+            .join('');
+        expect([outside('before'), outside('after')]).toEqual([mark, mark]);
+        expect(words.closest('[dir]')).toBeNull();
+      };
+      check(root.querySelector('.when')!);
+      await press(root.querySelector('button.cell.time')!);
+      check(root.querySelector('button.done > span')!);
+      expect(root.querySelector('.time.open')!.getAttribute('aria-label')).not.toMatch(
+        /[\u200e\u200f]/,
+      );
+    },
+  );
 
   it('moves Tomorrow on to Today at midnight, while it is open', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });

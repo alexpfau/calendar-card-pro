@@ -22,6 +22,8 @@ export const ICON_COMPLETED =
 
 /** A route that opens what it names, mirrored on a right-to-left dashboard. */
 export const ICON_CHEVRON = 'M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z';
+/** A due's open editor, folded from its foot, as an event's time is (mdi:chevron-up). */
+export const ICON_FOLD = 'M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z';
 
 /** What scrolls down to the tile it names. */
 export const ICON_DOWN = 'M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z';

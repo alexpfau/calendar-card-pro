@@ -672,6 +672,92 @@ describe('the add form shared with a to-do', () => {
     expect(eventOpen()).toBe(true);
   });
 
+  it('folds the due again from its foot, as the event’s time does, keeping what was changed', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, view: 'grid', day_tap_action: { action: 'add-event' } },
+      at,
+    );
+    (card as unknown as { _runDayTap(hit: object): void })._runDayTap({
+      timestamp: Date.UTC(2026, 10, 21),
+      minute: 9 * 60,
+    });
+    await settle([card]);
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const fold = () => root.querySelector<HTMLButtonElement>('.cell.open > button.done:last-child');
+    const chevron = () => fold()!.querySelector('svg.field-end path')!.getAttribute('d');
+    const click = async (element: HTMLElement) => {
+      element.click();
+      await settle([popover, card]);
+    };
+    await click(root.querySelector<HTMLElement>('button.cell.time')!);
+    const events = chevron();
+    await click(modeButton(root, 'To-do'));
+    await click(dueRow(root)!);
+    expect(chevron()).toBe(events);
+    expect(fold()!.getAttribute('aria-expanded')).toBe('true');
+    expect(text(fold())).toBe('Tomorrow, 9:00');
+
+    const time = async (value: string) => {
+      const field = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await settle([popover, card]);
+    };
+    // A due that cannot be saved stays open.
+    await time('');
+    expect(fold()).toBeNull();
+    await time('15:30');
+    await click(fold()!);
+    expect(dueWords(root)).toBe('Tomorrow, 15:30');
+    expect(root.activeElement).toBe(dueRow(root));
+
+    // Undated, the row with the switch is all there is.
+    await click(dueRow(root)!);
+    const toggle = root.querySelector<HTMLInputElement>('.todo-due .switch')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    expect(root.querySelector('.todo-due.open')).not.toBeNull();
+    expect(fold()).toBeNull();
+  });
+
+  it.each([
+    ['en', 'he', '\u200e', 'Tomorrow, 9:00'],
+    ['he', 'en', '\u200f', 'מחר, 9:00'],
+    ['en', 'en', '', 'Tomorrow, 9:00'],
+  ])(
+    'keeps the due in its language’s direction: a card in %s on a dashboard in %s',
+    async (language, dashboard, mark, words) => {
+      const at = home();
+      Object.assign(at.hass, {
+        language: dashboard,
+        translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+      });
+      const card = await mount(
+        { ...LIST_CARD, language, view: 'grid', day_tap_action: { action: 'add-event' } },
+        at,
+      );
+      (card as unknown as { _runDayTap(hit: object): void })._runDayTap({
+        timestamp: Date.UTC(2026, 10, 21),
+        minute: 9 * 60,
+      });
+      await settle([card]);
+      const popover = await shown(card, at);
+      const root = popover.shadowRoot!;
+      root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')[1].click();
+      await settle([popover, card]);
+      expect(dueRow(root)!.querySelector('.time-part')!.textContent).toBe(mark + words + mark);
+      expect(dueRow(root)!.getAttribute('aria-label')).toMatch(new RegExp(`${words}$`));
+      dueRow(root)!.click();
+      await settle([popover, card]);
+      expect(root.querySelector('.todo-due button.done > span')!.textContent).toBe(
+        mark + words + mark,
+      );
+    },
+  );
+
   it('dates an undated to-do with a day chosen in the event’s form', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
