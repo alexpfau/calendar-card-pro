@@ -24,12 +24,32 @@ export let cardReadings: (text: string) => string = () => {
 };
 
 /**
+ * A day and its time as the event popover's closed date row says them
+ * (`utils/paging.ts` › `dayTime`), once {@link useCardTime} ran.
+ */
+export let cardDayTime: (
+  day: Date,
+  time: string,
+  language: string,
+  now: Date,
+  separator: string,
+) => string = () => {
+  throw new Error('todos.js wrote a day before its kit arrived');
+};
+
+/**
  * Takes the card's rules from its kit.
  *
  * @param rule - `formatTime` from the card
  * @param readings - `isolateClockReadings` from the card
+ * @param dayTime - `dayTime` from the card
  */
-export function useCardTime(rule: typeof cardTime, readings: typeof cardReadings): void {
+export function useCardTime(
+  rule: typeof cardTime,
+  readings: typeof cardReadings,
+  dayTime: typeof cardDayTime,
+): void {
   cardTime = rule;
   cardReadings = readings;
+  cardDayTime = dayTime;
 }

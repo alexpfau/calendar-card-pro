@@ -1801,6 +1801,7 @@ class CalendarCardPro extends LitElement {
       language: hass?.locale?.language ?? this._language ?? 'en',
       cardLanguage: this.effectiveLanguage,
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
+      twoDigitHours: Boolean(this.effectiveConfig.time_two_digit_hours),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
       datePickerCalendar: () => this._datePickerCalendar(),
@@ -15408,23 +15409,21 @@ class CalendarCardPro extends LitElement {
       timestamp === undefined
         ? AddEvent.newEventTimes(this._newEventDate())
         : AddEvent.newEventTimesOn(timestamp, hit?.allDay ? 'all-day' : hit?.minute);
-    // A press in a grid's time area or all-day band shows the event being added there.
-    const inGrid = hit !== undefined && (hit.minute !== undefined || hit.allDay === true);
     // Only a pressed day dates the to-do (backlog item 844).
     const pressed = hit !== undefined || dayTimestamp !== undefined;
-    // A press on a day's date shows the to-do too, in the band where Grid draws a day's; the Day
-    // Panel's + (`last`) shows nothing under the panel.
-    const showTodo = pressed && form === 'press';
+    // A press on a grid's hours, its all-day band or a day's date shows what is being added, where
+    // the grid will draw it; the Day Panel's + (`last`) shows nothing under the panel.
+    const inGrid = pressed && form !== 'last';
     const add =
       form === 'event'
         ? undefined
         : this._sharedAdd(pressed ? times.start : undefined, hit?.minute !== undefined, form);
     if (add && !add.renderSwitch) {
       this._openTodoPopover(add.todo, undefined, origin);
-      if (showTodo && this._gridDaysAdd) add.todo.preview?.(true);
+      if (inGrid && this._gridDaysAdd) add.todo.preview?.(true);
       return;
     }
-    this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add, showTodo);
+    this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
   }
 
   /**
@@ -15484,8 +15483,7 @@ class CalendarCardPro extends LitElement {
       timed: hit!.minute !== undefined,
     });
     if (!add) return false;
-    const inGrid = hit!.minute !== undefined || hit!.allDay === true;
-    if (add.renderSwitch) this._openCreateEventDialog(times, origin, inGrid, undefined, add, true);
+    if (add.renderSwitch) this._openCreateEventDialog(times, origin, true, undefined, add);
     else {
       this._openTodoPopover(add.todo, undefined, origin);
       if (this._gridDaysAdd) add.todo.preview?.(true);
@@ -15501,13 +15499,12 @@ class CalendarCardPro extends LitElement {
    *
    * @param times - The span the new event starts with
    * @param origin - Where the press was, for the popover to open beside
-   * @param showNew - Whether a grid shows the new event as a block while the popover is open
-   *   (`_newShown`): one a press drew, or a tap in the grid adds
+   * @param showNew - Whether a grid shows what is added while the popover is open, one a press drew
+   *   or a tap adds: a new event as a block (`_newShown`), and the to-do half's to-do while the form
+   *   shows that half (`TodoPopoverSession.preview`)
    * @param lane - The lane the press was in, where the grid draws lanes, whose calendars the
    *   popover starts in
    * @param shared - The to-do half and the switch, for the form shared with a to-do (spec §10.1)
-   * @param showTodo - Whether a grid shows the to-do half's to-do while the form shows that half
-   *   (`TodoPopoverSession.preview`)
    */
   private _openCreateEventDialog(
     times: Times.EventTimes,
@@ -15515,7 +15512,6 @@ class CalendarCardPro extends LitElement {
     showNew = false,
     lane?: string,
     shared?: PopoverModel.SharedAdd,
-    showTodo = showNew,
   ): void {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a new event while the card is being edited');
@@ -15558,7 +15554,7 @@ class CalendarCardPro extends LitElement {
       this._paintNew();
     }
     const follows = shown !== null && shown.inPopover;
-    const todo = showTodo && this._gridDaysAdd ? shared?.todo : undefined;
+    const todo = showNew && this._gridDaysAdd ? shared?.todo : undefined;
 
     this._openPopover({
       mode: 'new',

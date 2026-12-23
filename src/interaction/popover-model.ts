@@ -15,9 +15,9 @@ import * as RRule from './rrule';
 import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
-import { intlLocales } from '../translations/intl-locales';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
-import { endsAtNextMidnight } from '../utils/format';
+import { endsAtNextMidnight, formatTime } from '../utils/format';
+import { dayTime } from '../utils/paging';
 import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
@@ -247,6 +247,8 @@ export interface PopoverParams {
   cardLanguage?: string;
   /** Whether times read on a 24-hour clock, as the card's rows read them. */
   hour24: boolean;
+  /** Whether hours have two digits, as in the card's rows (`time_two_digit_hours`). */
+  twoDigitHours?: boolean;
   /** How many minutes a step of the time fields moves (`minute_step`); unset, its default. */
   minuteStep?: number;
   /** Whether the popover is drawn dark. */
@@ -558,33 +560,38 @@ export function eventWrite(
 // WORDS
 //-----------------------------------------------------------------------------
 
+/** What the popover's time range is written with: the card's own language, clock and separator. */
+export interface SpanClock {
+  readonly language: string;
+  readonly hour24: boolean;
+  readonly twoDigitHours: boolean;
+  readonly now: Date;
+  /** What joins a day and a time, the card's own string. */
+  readonly separator: string;
+}
+
 /**
- * The popover's time range, with a wrap allowed after the dash and nowhere inside either part.
+ * The popover's time range in the parts it wraps between, whole ones as long as each fits a line:
+ * the day and its time range for an event within one day, and either end for one over several. Its
+ * days and times read as a to-do's due does (`dayTime`, backlog item 932).
  *
  * @param times - The span
- * @param language - Home Assistant's language
- * @param hour24 - Whether times read on a 24-hour clock
- * @returns The first part and, for a range, the part after the dash
+ * @param clock - What to write it with
+ * @returns The first part and, where there are two, the space between them and the second; joined,
+ *   they are the range
  */
 export function spanParts(
   times: Times.EventTimes,
-  language: string,
-  hour24: boolean,
-): [first: string, last?: string] {
-  const day = new Intl.DateTimeFormat(
-    intlLocales(language),
-    Zone.intl({ month: 'short', day: 'numeric', year: 'numeric' }),
-  );
-  const time = new Intl.DateTimeFormat(
-    intlLocales(language),
-    Zone.intl({ hour: 'numeric', minute: '2-digit', hour12: !hour24 }),
-  );
-  const sameDay = getLocalDateKey(times.start) === getLocalDateKey(times.end);
+  clock: SpanClock,
+): [first: string, gap?: string, last?: string] {
+  const { language, now, separator } = clock;
+  const time = (at: Date) => formatTime(at, clock.hour24, clock.twoDigitHours, language);
+  const day = (at: Date) => dayTime(at, times.allDay ? '' : time(at), language, now, separator);
 
   if (times.allDay) {
-    return sameDay
-      ? [day.format(times.start)]
-      : [`${day.format(times.start)} –`, day.format(times.end)];
+    return getLocalDateKey(times.start) === getLocalDateKey(times.end)
+      ? [day(times.start)]
+      : [`${day(times.start)} –`, ' ', day(times.end)];
   }
   // An end at the midnight after the start is the end of the day before, as a reader counts
   // days; one at 0:00:30, or at a 0:00 the clocks repeat, is not.
@@ -592,10 +599,12 @@ export function spanParts(
     ? addDaysKeepingTime(times.end, -1)
     : times.end;
   if (getLocalDateKey(times.start) === getLocalDateKey(lastDay)) {
-    return [`${day.format(times.start)}  ${time.format(times.start)} –`, time.format(times.end)];
+    const joint = separator.trimEnd();
+    return [
+      `${dayTime(times.start, '', language, now, separator)}${joint}`,
+      separator.slice(joint.length),
+      `${time(times.start)} – ${time(times.end)}`,
+    ];
   }
-  return [
-    `${day.format(times.start)} ${time.format(times.start)} –`,
-    `${day.format(times.end)} ${time.format(times.end)}`,
-  ];
+  return [`${day(times.start)} –`, ' ', day(times.end)];
 }

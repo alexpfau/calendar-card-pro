@@ -22,7 +22,7 @@ import { formatTime, isolateClockReadings } from './format';
 import * as Helpers from './helpers';
 import { linkText } from './links';
 import * as Logger from './logger';
-import { monthHeading } from './paging';
+import { dayTime, monthHeading } from './paging';
 import { foldText } from './search';
 import { arriveFrom, switchSide } from './switch-motion';
 import { dashboardDirection, languageMark } from './text-direction';
@@ -165,6 +165,7 @@ const cardKit = (): TodoKit => ({
   zone: Zone,
   formatTime,
   isolateClockReadings,
+  dayTime,
   supportsColorMix,
   entityColors,
   label: todoListLabel,

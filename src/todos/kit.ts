@@ -44,7 +44,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 77;
+export const KIT_VERSION = 78;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -140,6 +140,11 @@ export interface TodoKit {
    * `isolateClockReadings`), so "9:00 AM" reads as one unit beside right-to-left words.
    */
   isolateClockReadings(text: string): string;
+  /**
+   * A day and its time as the event popover's closed date row says them (`utils/paging.ts` ›
+   * `dayTime`), so a to-do's reads the same.
+   */
+  dayTime(day: Date, time: string, language: string, now: Date, separator: string): string;
   /** Whether the browser has color-mix(), as the card measures it (`utils/color-mix.ts`). */
   supportsColorMix(): boolean;
   /**

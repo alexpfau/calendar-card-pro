@@ -276,44 +276,82 @@ describe('spanParts', () => {
       'a timed event on one day, 24-hour',
       span('2026-11-03T16:00:00Z', '2026-11-03T17:30:00Z'),
       true,
-      'Nov 3, 2026  16:00 – 17:30',
+      'Tomorrow, 16:00 – 17:30',
     ],
     [
       'the same on a 12-hour clock',
       span('2026-11-03T16:00:00Z', '2026-11-03T17:30:00Z'),
       false,
-      'Nov 3, 2026  4:00 PM – 5:30 PM',
+      'Tomorrow, 4:00 PM – 5:30 PM',
     ],
     [
       'an event ending at midnight, on its own day',
       span('2026-11-03T22:00:00Z', '2026-11-04T00:00:00Z'),
       true,
-      'Nov 3, 2026  22:00 – 00:00',
+      'Tomorrow, 22:00 – 0:00',
     ],
     [
       'a timed event over two days',
       span('2026-11-03T22:00:00Z', '2026-11-04T02:00:00Z'),
       true,
-      'Nov 3, 2026 22:00 – Nov 4, 2026 02:00',
+      'Tomorrow, 22:00 – Wed, Nov 4, 2:00',
     ],
     [
       'an all-day event',
       span('2026-11-03T00:00:00Z', '2026-11-03T00:00:00Z', true),
       true,
-      'Nov 3, 2026',
+      'Tomorrow',
     ],
     [
       'an all-day event over three days',
       span('2026-11-03T00:00:00Z', '2026-11-05T00:00:00Z', true),
       true,
-      'Nov 3, 2026 – Nov 5, 2026',
+      'Tomorrow – Thu, Nov 5',
+    ],
+    [
+      'an event today',
+      span('2026-11-02T09:00:00Z', '2026-11-02T10:00:00Z'),
+      true,
+      'Today, 9:00 – 10:00',
+    ],
+    [
+      'an event yesterday, by its date',
+      span('2026-11-01T09:00:00Z', '2026-11-01T10:00:00Z'),
+      true,
+      'Sun, Nov 1, 9:00 – 10:00',
+    ],
+    [
+      'an event running into another year, with the year on that end alone',
+      span('2026-12-31T22:00:00Z', '2027-01-01T02:00:00Z'),
+      true,
+      'Thu, Dec 31, 22:00 – Fri, Jan 1, 2027, 2:00',
     ],
   ])('words %s', (_name, times, hour24, text) => {
     expect(
-      spanParts(times, 'en', hour24)
-        .join(' ')
-        .replace(/\u202f/g, ' '),
+      spanParts(times, {
+        language: 'en',
+        hour24,
+        twoDigitHours: false,
+        now: new Date('2026-11-02T12:00:00Z'),
+        separator: ', ',
+      }).join(''),
     ).toBe(text);
+  });
+
+  it.each([
+    ['ja', '、', ['明日、', '', '16:00 – 17:30']],
+    ['en', ', ', ['Tomorrow,', ' ', '16:00 – 17:30']],
+    ['th', ' ', ['พรุ่งนี้', ' ', '16:00 – 17:30']],
+  ])('parts a one-day event in %s before its times, joined by %j', (language, separator, parts) => {
+    expect(
+      spanParts(span('2026-11-03T16:00:00Z', '2026-11-03T17:30:00Z'), {
+        language,
+        hour24: true,
+        twoDigitHours: false,
+        now: new Date('2026-11-02T12:00:00Z'),
+        separator,
+      }),
+    ).toEqual(parts);
   });
 });
 

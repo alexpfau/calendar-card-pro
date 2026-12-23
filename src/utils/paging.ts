@@ -800,25 +800,59 @@ export function dayName(date: Date, language: string): string {
   return dateFormat(language, false, true).format(utcCalendarDay(date));
 }
 
-const todayWords = intlCache<string, string>();
+const nearDayWords = intlCache<string, string>();
 
 /**
- * The language's own word for "today", capitalized, from `Intl.RelativeTimeFormat`, which
- * knows it in every card language; a browser without data for one answers in English, or for
- * Nynorsk in Bokmål ({@link intlLocales}).
+ * The language's own word for today or tomorrow, capitalized, from `Intl.RelativeTimeFormat`,
+ * which knows both in every card language; a browser without data for one answers in English, or
+ * for Nynorsk in Bokmål ({@link intlLocales}).
  *
  * @param language - Card language
+ * @param days - 0 for today, 1 for tomorrow
  * @returns "Today", "Heute", "Aujourd’hui", …
  */
-export function todayWord(language: string): string {
-  let word = todayWords.get(language);
+function nearDayWord(language: string, days: 0 | 1): string {
+  const key = `${language}|${days}`;
+  let word = nearDayWords.get(key);
   if (word === undefined) {
     const format = new Intl.RelativeTimeFormat(intlLocales(language), { numeric: 'auto' });
-    const raw = format.format(0, 'day');
+    const raw = format.format(days, 'day');
     word = raw.charAt(0).toLocaleUpperCase(format.resolvedOptions().locale) + raw.slice(1);
-    todayWords.set(language, word);
+    nearDayWords.set(key, word);
   }
   return word;
+}
+
+/** The language's own word for "today", capitalized ({@link nearDayWord}). */
+export function todayWord(language: string): string {
+  return nearDayWord(language, 0);
+}
+
+/**
+ * A day, with a time where it has one, as the popover's closed date rows say it, an event's and a
+ * to-do's alike (backlog item 932): "Today", "Tomorrow, 13:00", "Sat, Dec 26, 13:00", and the year
+ * as well where it is another one. The to-dos reach it through their kit (`TodoKit.dayTime`).
+ *
+ * @param day - The day, as any moment of it
+ * @param time - Its time, already written (`formatTime`), or empty for the day alone
+ * @param language - Card language
+ * @param now - The current moment, which today and tomorrow are read from
+ * @param separator - What the card joins a day and a time with, its own string
+ * @returns The words
+ */
+export function dayTime(
+  day: Date,
+  time: string,
+  language: string,
+  now: Date,
+  separator: string,
+): string {
+  const days = getCalendarDayDiff(now, day);
+  const date =
+    days === 0 || days === 1
+      ? nearDayWord(language, days)
+      : dateFormat(language, Zone.year(day) !== Zone.year(now), true).format(utcCalendarDay(day));
+  return time ? `${date}${separator}${time}` : date;
 }
 
 /**

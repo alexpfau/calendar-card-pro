@@ -55,6 +55,8 @@ interface Options {
   states?: Record<string, unknown>;
   write?: (message: Record<string, unknown>) => Promise<unknown>;
   tiles?: boolean;
+  /** Home Assistant's interface language, with the metadata that says which way it runs. */
+  dashboard?: 'en' | 'he';
 }
 
 /**
@@ -78,6 +80,10 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
   el.hass = {
     locale: options.locale,
     states: options.states ?? {},
+    ...(options.dashboard && {
+      language: options.dashboard,
+      translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+    }),
     callWS,
     localize: (key: string) => options.strings?.[key] ?? '',
   } as unknown as Types.Hass;
@@ -2441,7 +2447,7 @@ describe('its fields, in a to-do’s order', () => {
         [...root.querySelectorAll(`${where} .time-part`)].map((part) =>
           part.textContent?.replace(/\u202f/g, ' '),
         );
-      const expected = ['Nov 3, 2026 4:00 PM –', 'Nov 4, 2026 5:00 PM'];
+      const expected = ['Tue, Nov 3, 4:00\u00a0PM –', 'Wed, Nov 4, 5:00\u00a0PM'];
       expect(parts('.when')).toEqual(expected);
       if (canEdit) {
         await press(root.querySelector('button.cell.time')!);
@@ -2451,10 +2457,95 @@ describe('its fields, in a to-do’s order', () => {
             .querySelector('.time.open')
             ?.getAttribute('aria-label')
             ?.replace(/\u202f/g, ' '),
-        ).toBe(expected.join(' '));
+        ).toBe(expected.join(' ').replace(/\u00a0/g, ' '));
       }
     },
   );
+
+  it('keeps a one-day event’s times together, its day before them', async () => {
+    const { root } = await open({
+      entry: { ...SWIM, dtstart: '2027-01-09T13:00:00Z', dtend: '2027-01-09T14:00:00Z' },
+    });
+    const when = root.querySelector('.when')!;
+    expect([...when.querySelectorAll('.time-part')].map((part) => part.textContent)).toEqual([
+      'Sat, Jan 9, 2027,',
+      '13:00 – 14:00',
+    ]);
+    expect(when.textContent).toBe('Sat, Jan 9, 2027, 13:00 – 14:00');
+  });
+
+  /**
+   * The bidi algorithm orders digits by the line's direction, so "9:00 – 10:00" read end first on a
+   * dashboard running the other way; between two marks of the language it reads as written. The two
+   * parts are boxes of their own, which only marks outside both of them order.
+   */
+  it.each([
+    ['en', 'he', '\u200e'],
+    ['he', 'en', '\u200f'],
+    ['en', 'en', ''],
+    ['he', 'he', ''],
+  ] as const)(
+    'keeps the range in its language’s direction: a card in %s on a dashboard in %s',
+    async (cardLanguage, dashboard, mark) => {
+      const { root, press } = await open(
+        {
+          entry: { ...SWIM, dtstart: '2026-11-08T09:00:00Z', dtend: '2026-11-08T10:00:00Z' },
+          cardLanguage,
+        },
+        { dashboard },
+      );
+      const check = (words: Element) => {
+        const parts = [...words.querySelectorAll('.time-part')];
+        expect(parts).toHaveLength(2);
+        for (const part of parts) {
+          const text = part.textContent!;
+          expect([text.startsWith(mark), text.endsWith(mark)]).toEqual([true, true]);
+          expect(/[\u200e\u200f]/.test(text)).toBe(mark !== '');
+        }
+        const own = [...words.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
+        const outside = (at: 'before' | 'after') =>
+          own
+            .filter((node) => {
+              const place = parts[at === 'before' ? 0 : 1].compareDocumentPosition(node);
+              return Boolean(place & (at === 'before' ? 2 : 4));
+            })
+            .map((node) => node.textContent!.trim())
+            .join('');
+        expect([outside('before'), outside('after')]).toEqual([mark, mark]);
+        expect(words.closest('[dir]')).toBeNull();
+      };
+      check(root.querySelector('.when')!);
+      await press(root.querySelector('button.cell.time')!);
+      check(root.querySelector('button.done > span')!);
+      expect(root.querySelector('.time.open')!.getAttribute('aria-label')).not.toMatch(
+        /[\u200e\u200f]/,
+      );
+    },
+  );
+
+  it('moves Tomorrow on to Today at midnight, while it is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      vi.setSystemTime(new Date('2026-11-02T23:58:00Z'));
+      const { el, root } = await open({});
+      const when = () => root.querySelector('.when')!.textContent;
+      expect(when()).toBe('Tomorrow, 16:00 – 17:00');
+      await vi.advanceTimersByTimeAsync(119_000);
+      await el.updateComplete;
+      expect(when()).toBe('Tomorrow, 16:00 – 17:00');
+      await vi.advanceTimersByTimeAsync(1_000);
+      await el.updateComplete;
+      expect(when()).toBe('Today, 16:00 – 17:00');
+      // The next midnight too: the timer is set again.
+      await vi.advanceTimersByTimeAsync(86_400_000);
+      await el.updateComplete;
+      expect(when()).toBe('Tue, Nov 3, 16:00 – 17:00');
+      el.remove();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
     const { root } = await open({});

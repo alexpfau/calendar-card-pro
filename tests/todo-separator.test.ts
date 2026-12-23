@@ -23,10 +23,11 @@ import {
 import { intlLocales } from '../src/translations/intl-locales';
 import { getTranslations } from '../src/translations/localize';
 import { formatTime, isolateClockReadings } from '../src/utils/format';
+import { dayTime } from '../src/utils/paging';
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
-  useCardTime(formatTime, isolateClockReadings);
+  useCardTime(formatTime, isolateClockReadings, dayTime);
 });
 
 /** Wednesday 11 November 2026, 10:00. */

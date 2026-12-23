@@ -65,9 +65,14 @@ export async function intlStrings(
     monthHeading: Paging.monthHeadingText(Paging.monthHeadingParts(tuesday, language)),
     popoverSpan: spanParts(
       { allDay: false, start: new Date(2026, 5, 16, 13, 0), end: new Date(2026, 5, 16, 14, 0) },
-      language,
-      true,
-    ).join(' '),
+      {
+        language,
+        hour24: true,
+        twoDigitHours: false,
+        now: new Date(2026, 5, 13, 12),
+        separator: ', ',
+      },
+    ).join(''),
     rrule: describeRRule('FREQ=WEEKLY;BYDAY=TU;UNTIL=20260714', localizeRRule, language) ?? null,
     // Ends on a Friday, which Nynorsk and Bokmål both call "fredag": the weekday in this
     // phrase is the card's own word, and the rest of the date is the browser's.

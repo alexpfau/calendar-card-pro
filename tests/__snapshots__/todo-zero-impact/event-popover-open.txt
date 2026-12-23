@@ -1386,12 +1386,13 @@ todos: policy and lock: dom 1, activity 1
                 #comment "?lit$#$"
                 <span class="time-part">
                   #comment "?lit$#$"
-                  #text "Jun 17, 2026  15:00 –"
+                  #text "Today,"
+                #comment "?lit$#$"
                 #comment "?lit$#$"
                 #text " "
                 <span class="time-part">
                   #comment "?lit$#$"
-                  #text "16:00"
+                  #text "15:00 – 16:00"
                 #comment "?"
               #text "\n        "
               #comment "?lit$#$"
@@ -1469,9 +1470,9 @@ todos: policy and lock: dom 1, activity 1
     "connection.addEventListener": 1,
     "connection.connected": 3,
     "connection.subscribeMessage": 10,
-    "language": 29,
-    "locale": 71,
-    "locale.first_weekday": 52,
+    "language": 31,
+    "locale": 72,
+    "locale.first_weekday": 53,
     "locale.language": 2,
     "locale.time_format": 15,
     "locale.time_zone": 2,
@@ -1490,7 +1491,7 @@ todos: policy and lock: dom 1, activity 1
     "states.todo.chores": 1,
     "themes": 7,
     "themes.darkMode": 7,
-    "translationMetadata": 29
+    "translationMetadata": 31
   },
   "messages": [
     "connection.addEventListener \"ready\"",
@@ -1533,12 +1534,14 @@ todos: policy and lock: dom 1, activity 1
     "#18 setTimeout(18000900) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#14) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "#19 setTimeout(50400900) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#20 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
+    "#20 setTimeout(50398900) by EventPopover._watchMidnight @ src/rendering/event-popover.ts",
+    "#21 setTimeout(0) by PopoverShell._onFocusMove @ src/rendering/popover-shell.ts",
     "clearTimeout(#11) by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts",
     "clearTimeout(#17) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#18) by CalendarCardPro._stopNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
-    "clearTimeout(#20) by EventPopover._watchRoom @ src/rendering/popover-shell.ts"
+    "clearTimeout(#21) by EventPopover._watchRoom @ src/rendering/popover-shell.ts",
+    "clearTimeout(#20) by EventPopover._stopMidnight @ src/rendering/event-popover.ts"
   ],
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",

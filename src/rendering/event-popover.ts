@@ -47,9 +47,10 @@ import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
-import { formatNameList } from '../utils/format';
+import { formatNameList, isolateClockReadings } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
+import { inLanguageDirection, languageMark } from '../utils/text-direction';
 import { connectionLost } from '../utils/websocket-errors';
 import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
 import * as Zone from '../utils/zone';
@@ -377,6 +378,8 @@ export class EventPopover extends Shell.PopoverShell {
   /** The half a shared add form shows (`PopoverParams.shared`). */
   @state() private _addMode: Model.AddMode = 'event';
 
+  /** Whether the event's time was open as the form turned to its to-do half (`_switchMode`). */
+  private _timeLeftOpen = false;
   /** The event's day when the halves of a shared add form last agreed on it (`_switchMode`). */
   private _carriedDay?: string;
 
@@ -398,6 +401,29 @@ export class EventPopover extends Shell.PopoverShell {
     this._timedBefore = undefined;
     this._startHeld = undefined;
     this._stepHeld = undefined;
+    this._stopMidnight();
+  }
+
+  /** The timer for the next midnight, while the popover is open. */
+  private _midnight?: number;
+
+  /**
+   * Draws the popover again at midnight, an event's and a to-do's alike: its closed date row says
+   * Today and Tomorrow, which are then another day's.
+   */
+  private _watchMidnight(): void {
+    if (this._midnight !== undefined || !this._params) return;
+    const now = new Date();
+    const next = Zone.at(Zone.year(now), Zone.month(now), Zone.date(now) + 1);
+    this._midnight = window.setTimeout(() => {
+      this._midnight = undefined;
+      this.requestUpdate();
+    }, next.getTime() - now.getTime());
+  }
+
+  private _stopMidnight(): void {
+    window.clearTimeout(this._midnight);
+    this._midnight = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -454,6 +480,7 @@ export class EventPopover extends Shell.PopoverShell {
     // A shared add keeps its to-do half for the whole showing, ended as a to-do's session is.
     this._todo = params.shared?.todo;
     this._addMode = params.shared?.mode ?? 'event';
+    this._timeLeftOpen = false;
     this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
     // Dropped by a drag: the move is the change, and the only question left is which
@@ -568,6 +595,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
+    this._watchMidnight();
     // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
     this._fitContent();
 
@@ -1158,6 +1186,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
     this._followPress(false);
+    this._stopMidnight();
     this._endTodo();
   }
 
@@ -1859,7 +1888,8 @@ export class EventPopover extends Shell.PopoverShell {
       const now = this._draft;
       this._carriedDay = now ? getLocalDateKey(now.times.start) : agreed;
     }
-    this._editing = undefined;
+    if (mode === 'todo') this._timeLeftOpen = this._editing === 'time';
+    this._editing = mode === 'event' && this._timeLeftOpen ? 'time' : undefined;
     this._error = undefined;
     this._addMode = mode;
     this._params?.modeShown?.(mode);
@@ -2015,10 +2045,26 @@ export class EventPopover extends Shell.PopoverShell {
   private _renderTime(): TemplateResult {
     const params = this._params!;
     const draft = this._draft!;
-    const span = Model.spanParts(draft.times, params.language, params.hour24);
-    const words = html`<span class="time-part">${span[0]}</span>${
-        span[1] ? html` <span class="time-part">${span[1]}</span>` : nothing
+    const language = this._cardLanguage;
+    const [first, gap = '', last] = Model.spanParts(draft.times, {
+      language,
+      hour24: params.hour24,
+      twoDigitHours: params.twoDigitHours === true,
+      now: new Date(),
+      separator: Localize.getTranslations(language).separator,
+    });
+    // In the card's language, so in its direction where the dashboard runs the other way: each part
+    // between two of its marks, and the two parts between two more, which order them on the line.
+    const mark = languageMark(language, this.hass);
+    const own = (text: string): string => inLanguageDirection(text, mark);
+    const parts = html`<span class="time-part">${own(isolateClockReadings(first))}</span>${
+        last
+          ? html`${gap}<span class="time-part"
+                >${own(isolateClockReadings(last, first + gap))}</span
+              >`
+          : nothing
       }`;
+    const words = mark ? html`${mark}${parts}${mark}` : parts;
     const rule = Model.writtenRule(draft);
     const ruleText =
       draft.repeat.kind === 'custom' ? this._ruleText(draft.repeat.raw) : this._ruleText(rule);
@@ -2087,7 +2133,7 @@ export class EventPopover extends Shell.PopoverShell {
       endTime(ev);
       letStepGo();
     };
-    return html`<div class="cell time open" role="group" aria-label=${span.join(' ')}>
+    return html`<div class="cell time open" role="group" aria-label=${first + gap + (last ?? '')}>
       <label class="row">
         ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
         <input
@@ -2844,6 +2890,7 @@ export class EventPopover extends Shell.PopoverShell {
       font-size: 12px;
       color: var(--dim-text);
     }
+    /* A date and time on a closed row: an event's, and a to-do's due (todos/popover.ts, dueRow). */
     .when {
       font-weight: 600;
       font-size: 16px;

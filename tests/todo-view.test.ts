@@ -2271,6 +2271,35 @@ describe('the to-do popover', () => {
     expect(root.querySelector('.todo-done-row')).toBeNull();
   });
 
+  it('leads a due’s row in Details with its day and time, and No date with its label', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [
+      pushed('t1', 'Bins out', { due: '2026-11-18T09:00:00Z' }),
+      pushed('t2', 'Sweep the attic'),
+    ]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const row = async (uid: string) => {
+      await press(card, `[data-key="${CSS.escape(key(CHORES, uid))}"] .todo-info`);
+      return (await popover(card, at)).querySelector('.todo-due-summary')!;
+    };
+    const late = await row('t1');
+    expect(late.classList.contains('time')).toBe(true);
+    expect(late.querySelector('.field-label > .when.todo-overdue')?.textContent).toBe(
+      'Wed, Nov 18, 9:00',
+    );
+    expect(late.querySelector('.key')).toBeNull();
+    expect(late.getAttribute('aria-label')).toBe('Due date, Wed, Nov 18, 9:00');
+
+    const none = await row('t2');
+    expect(none.classList.contains('time')).toBe(false);
+    expect(none.querySelector('.key')?.textContent).toBe('Due date');
+    expect(none.querySelector('.field-value')?.textContent).toBe('No date');
+    expect(none.querySelector('.when')).toBeNull();
+  });
+
   it('keeps Today in Details when the due time has passed', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
@@ -2281,8 +2310,77 @@ describe('the to-do popover', () => {
     await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
     const root = await popover(card, at);
     const due = root.querySelector('.todo-due-summary')!;
+    // Drawn as an event's time is; that it has passed is said in the row's name.
+    expect(due.querySelector('.when')!.textContent).toBe('Today, 9:00');
     expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed');
     expect(due.querySelector('.todo-overdue')).toBeNull();
+  });
+
+  it('folds a due in Details from its foot, keeping the change for Save, and undated too', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [pushed('t1', 'Bins out', { due: '2026-11-21T09:00:00Z' })]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
+    const root = await popover(card, at);
+    const row = () => root.querySelector<HTMLButtonElement>('button.todo-due-summary')!;
+    const fold = () => root.querySelector<HTMLButtonElement>('.todo-due.open > button.done');
+    row().click();
+    await settle([card]);
+    fold()!.click();
+    await settle([card]);
+    expect(root.activeElement).toBe(row());
+    expect(button(root, 'Save')).toBeUndefined();
+
+    row().click();
+    await settle([card]);
+    await typeIn(card, root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!, '');
+    expect(fold()).toBeNull();
+    await typeIn(
+      card,
+      root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!,
+      '15:30',
+    );
+    fold()!.click();
+    await settle([card]);
+    expect(row().querySelector('.when')!.textContent).toBe('Tomorrow, 15:30');
+    expect(button(root, 'Save')).toBeDefined();
+
+    row().click();
+    await settle([card]);
+    await flip(
+      card,
+      root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!,
+      false,
+    );
+    expect(fold()!.textContent!.trim()).toBe('No date');
+    fold()!.click();
+    await settle([card]);
+    expect(row().querySelector('.field-value')!.textContent).toBe('No date');
+    button(root, 'Save')!.click();
+    await settle([card]);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
+      { item: 't1', due_date: null },
+    ]);
+  });
+
+  it('says a passed time in a read-only due’s name alone', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, todos: { allow_edit: false } }, at);
+    at.fake.push(CHORES, [pushed('t1', 'Bins out', { due: '2026-11-20T09:00:00Z' })]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
+    const due = (await popover(card, at)).querySelector('.todo-due-summary')!;
+    expect(due.localName).toBe('div');
+    expect(due.querySelector('.visually-hidden')!.textContent).toBe(
+      'Due date, Today · 9:00 has passed',
+    );
+    expect(due.querySelector('.when')!.getAttribute('aria-hidden')).toBe('true');
+    expect(due.querySelector('.when')!.textContent).toBe('Today, 9:00');
   });
 
   it('leaves the Return that commits an input method candidate alone, as Safari sends it with keyCode 229', async () => {

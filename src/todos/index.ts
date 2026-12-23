@@ -60,7 +60,7 @@ export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
   useZone(kit.zone);
-  useCardTime(kit.formatTime, kit.isolateClockReadings);
+  useCardTime(kit.formatTime, kit.isolateClockReadings, kit.dayTime);
   useTodoLanguages({
     table: kit.todoLanguage,
     fingerprint: kit.keyFingerprint,

@@ -231,6 +231,57 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a press on a date in a grid', () => {
+  /** Presses Thursday's date, June 18, as a mouse or a finger does. */
+  const pressDate = async (card: Card) => {
+    const date = all(card, '.grid-day-header')[1].querySelector<HTMLElement>('.day-add-button')!;
+    pointer(date, 'pointerdown', X(1), 20, 'mouse');
+    pointer(date, 'pointerup', X(1), 20, 'mouse');
+    await settle();
+  };
+
+  it('shows the event it adds in the hours, following the popover until it closes', async () => {
+    vi.setSystemTime(AT(17, 10, 20));
+    const { card, dialogs } = await mount(ADD);
+    await pressDate(card);
+    expect(adds(dialogs)).toEqual([[false, AT(18, 10), AT(18, 11)]]);
+    expect(drawn(card)).toEqual([bodies(card)[1]]);
+    expect(label(bodies(card)[1])).toBe('New event\n10:00 - 11:00');
+
+    const { changed, closed, times } = dialogs[0].dialogParams;
+    const draft = { calendarId: ANNA, summary: 'Swimming', location: '', description: '' };
+    const day = { allDay: true, start: JUNE(18), end: JUNE(18) };
+    changed!({ ...draft, times: day, repeat: { kind: 'none' } } as never);
+    await settle();
+    expect(bar(card)?.[1]).toBe('Swimming');
+    changed!({ ...draft, times: times!, repeat: { kind: 'none' } } as never);
+    await settle();
+    expect(label(bodies(card)[1])).toBe('Swimming\n10:00 - 11:00');
+    closed!();
+    await settle();
+    expect(drawn(card)).toEqual([]);
+  });
+
+  it('shows none at an hour the grid does not draw, until the event is moved to one it does', async () => {
+    vi.setSystemTime(AT(17, 23, 10));
+    const { card, dialogs } = await mount(ADD);
+    await pressDate(card);
+    expect(adds(dialogs)).toEqual([[false, AT(18, 23), AT(19, 0)]]);
+    expect(drawn(card).filter((holder) => newBlock(holder))).toEqual([]);
+
+    dialogs[0].dialogParams.changed!({
+      calendarId: ANNA,
+      summary: '',
+      location: '',
+      description: '',
+      times: { allDay: false, start: AT(18, 21, 30), end: AT(18, 22, 30) },
+      repeat: { kind: 'none' },
+    } as never);
+    await settle();
+    expect(label(bodies(card)[1])).toBe('New event\n21:30 - 22:30');
+  });
+});
+
 describe('drawing a new event in a grid', () => {
   it('draws with a finger held and dragged, and opens the popover on what it drew', async () => {
     const { card, dialogs } = await mount(ADD);
