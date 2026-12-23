@@ -240,9 +240,10 @@ describe('now_color', () => {
       Styles.cardStyles.cssText.match(
         new RegExp(`\\n\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`),
       )?.[1];
-    for (const selector of ['.grid-now-line', '.grid-now-dot', '.grid-now-pill']) {
+    for (const selector of ['.grid-now-dot', '.grid-now-pill']) {
       expect(rule(selector), selector).toContain('background: var(--calendar-card-grid-now-ink);');
     }
+    expect(rule('.grid-now-line')).toContain('solid var(--calendar-card-grid-now-ink);');
     // The page's background first, as the filled all-day pill's ink: on a transparent card the
     // card's color would draw the time in nothing.
     expect(rule('.grid-now-pill')?.replace(/\s+/g, ' ')).toContain(

@@ -688,7 +688,7 @@
       #comment "?lit$#$"
       <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top:20%;">
       #text "\n      "
-      <div class=" grid-day-plane grid-day-plane-now " style="--calendar-card-grid-now-y:20cqh;">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
@@ -945,7 +945,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
@@ -1608,7 +1608,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -1625,7 +1625,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -1642,7 +1642,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -1659,7 +1659,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -1676,7 +1676,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -2410,7 +2410,7 @@
       #comment "?lit$#$"
       <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top: 20%">
       #text "\n      "
-      <div class=" grid-day-plane grid-day-plane-now " style="--calendar-card-grid-now-y: 20cqh">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
@@ -2667,7 +2667,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
@@ -3330,7 +3330,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -3347,7 +3347,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -3364,7 +3364,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -3381,7 +3381,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
@@ -3398,7 +3398,7 @@
       #text "\n      "
       #comment "?lit$#$"
       #text "\n      "
-      <div class=" grid-day-plane " style="">
+      <div class="grid-day-plane">
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "

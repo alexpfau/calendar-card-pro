@@ -91,8 +91,10 @@ the configuration.
   the closing picker, or on the underlying form's backdrop or any button that writes or
   dismisses the form, at any distance. Once the picker leaves
   the modal layer (after its 180ms closing animation, or at once with reduced motion), other
-  presses work outside the radius, including ones ending inside it. The guard does not cancel
-  native touch scrolling or keyboard and assistive clicks.
+  presses work outside the radius, including ones ending inside it. Within the same 500ms a click
+  is also judged by its own target, since WebKit can send a tap's click to a button beside where
+  the finger landed. The guard does not cancel native touch scrolling or keyboard and assistive
+  clicks.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen
