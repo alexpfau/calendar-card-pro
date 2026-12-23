@@ -800,7 +800,7 @@ describe('the new event while the popover adds it', () => {
       draftOf(dialogs, { times: { allDay: false, start: AT(17, 9), end: AT(18, 11) } }) as never,
     );
     const [today, tomorrow] = bodies(card);
-    // Under way today, so today's block repeats the now line and runs a progress bar; the
+    // Under way today, so today's block is marked as such and runs a progress bar; the
     // piece tomorrow has not begun.
     expect(newBlock(today)!.classList.contains('grid-event-now')).toBe(true);
     expect(newBlock(today)!.querySelector('.progress-bar')).not.toBeNull();

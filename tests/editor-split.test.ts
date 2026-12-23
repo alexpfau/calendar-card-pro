@@ -8,9 +8,8 @@
  * card, an own compact budget, an own allowlist and an unreadable pattern (refused by words,
  * allowed by type); the blocklist merge; the Match Against lock; the two parts in the entry's place,
  * All-Day first, with their labels and colors; one undo step; and the preview the card is shown on
- * the way, which Cancel and Escape take back. Mounted alone, the editor finds no preview beside it
- * and sends each preview to Home Assistant; beside the card's preview it draws them on the card
- * and writes nothing until Split (`editor-preview-host.test.ts`).
+ * the way, which Cancel and Escape take back. Nothing is written until Split; that the card in
+ * Home Assistant's dialog draws the preview is `editor-preview-host.test.ts`'s.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,13 +24,12 @@ import {
   lastConfig,
   mountEditor,
   openEntryMenu,
-  reportsOf,
+  shownConfig,
   storedEntries,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { freeSwatch } from '../src/rendering/editor/colors';
-import { toNested } from '../src/rendering/editor/profiles';
 import { refusals, splitEntry, splitInList } from '../src/rendering/editor/split';
 import { getEntityAccentColorWithOpacity } from '../src/utils/events';
 import * as Zone from '../src/utils/zone';
@@ -312,8 +310,8 @@ function asChild(entry: Types.EntityConfig): Record<string, unknown> {
   };
 }
 
-/** The calendars a configuration the editor reported holds, in the entry's spelling. */
-const written = (editor: Editor): unknown[] => storedEntries(lastConfig(editor));
+/** The calendars the card shows, in the entry's spelling: a preview's, or the ones written. */
+const written = (editor: Editor): unknown[] => storedEntries(shownConfig(editor));
 
 /**
  * The editor on a card with Ben and Anna, each a profile of their own, on Ben's calendar's page.
@@ -566,7 +564,7 @@ describe('Split This Calendar on an entry’s page', () => {
 
       const asDrawn = () => {
         const card = document.createElement('calendar-card-pro-dev');
-        card.setConfig(lastConfig(editor)! as unknown as Types.Config);
+        card.setConfig(shownConfig(editor) as unknown as Types.Config);
         return getEntityAccentColorWithOpacity(entity, card.config);
       };
       const expected = asDrawn();
@@ -731,7 +729,7 @@ describe('Split This Calendar on an entry’s page', () => {
     await press(editor, 'split-row');
     const reported = (): number => (lastConfig(editor) === undefined ? 1 : written(editor).length);
 
-    // How: All-Day vs. With a Time is chosen; nothing is sent yet.
+    // How: All-Day vs. With a Time is chosen.
     expect(
       root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:type"]')?.checked,
     ).toBe(true);
@@ -755,11 +753,8 @@ describe('Split This Calendar on an entry’s page', () => {
     expect(text(task(editor))).toContain("Ben's color now.".replace(/'/g, '’'));
     expect(text(task(editor))).toContain('Not used by another calendar on this card.');
 
-    // An echo of the preview changes nothing in the editor.
-    editor.setConfig(lastConfig(editor) as unknown as Types.Config);
-    await editor.updateComplete;
-    expect(keysOf(editor, 'entry')).toEqual([benKey, annaKey]);
-    expect(task(editor)).not.toBeNull();
+    // Nothing is sent before Split.
+    expect(lastConfig(editor)).toBeUndefined();
 
     // Review: Ben's events, read over the card's REST path, under the part that keeps each.
     await press(editor, 'split-next');
@@ -988,53 +983,6 @@ describe('Split This Calendar on an entry’s page', () => {
       'calendar.anna',
     ]);
     expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('split-row');
-  });
-
-  it('writes the split on Apply after a genuine restore of an earlier preview was passed over', async () => {
-    const { editor } = await onBensPage();
-    await press(editor, 'split-row');
-    await press(editor, 'split-next');
-    const earlier = structuredClone(lastConfig(editor)!);
-    // Back to How: the preview becomes the entry as it was, a later one.
-    await press(editor, 'split-back');
-    expect(reportsOf(editor).length).toBeGreaterThanOrEqual(2);
-
-    // The earlier preview comes back: it reads as an echo, so the task stays as it is.
-    editor.setConfig(structuredClone(earlier) as unknown as Types.Config);
-    await editor.updateComplete;
-    expect(task(editor)).not.toBeNull();
-
-    await press(editor, 'split-next');
-    await press(editor, 'split-next');
-    await settle(editor);
-    const before = reportsOf(editor).length;
-    await press(editor, 'split-apply');
-
-    const sent = reportsOf(editor);
-    expect(sent.length).toBe(before + 1);
-    expect(sent[sent.length - 1]).toEqual(earlier);
-    expect(root(editor).querySelector('.split-done')).not.toBeNull();
-  });
-
-  it('ends on the card as it was when its preview and Cancel are both answered late, in order', async () => {
-    const { editor } = await onBensPage();
-    await press(editor, 'split-row');
-    await press(editor, 'split-next');
-    await press(editor, 'split-next');
-    await press(editor, 'split-close');
-    const sent = reportsOf(editor).map((config) => structuredClone(config));
-    expect(sent.length).toBeGreaterThanOrEqual(2);
-
-    for (const config of sent) {
-      editor.setConfig(structuredClone(config) as unknown as Types.Config);
-      await editor.updateComplete;
-    }
-
-    expect(
-      storedEntries(
-        toNested((editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig),
-      ),
-    ).toEqual([{ entity: 'calendar.ben', accent_color: 'var(--blue-color)' }, 'calendar.anna']);
   });
 
   it('is canceled by any other change, which then writes over the entry as it was', async () => {

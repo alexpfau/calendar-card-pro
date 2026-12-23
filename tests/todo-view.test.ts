@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -2493,7 +2494,7 @@ describe('the to-do popover', () => {
     await settle([card]);
   }
 
-  /** Types into a date or a time field as Safari reports it: `input` alone, no `change`. */
+  /** Types into a time field as Safari reports it: `input` alone, no `change`. */
   async function typeIn(card: Card, field: HTMLInputElement, value: string): Promise<void> {
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -2523,8 +2524,8 @@ describe('the to-do popover', () => {
     time.dispatchEvent(new Event('blur'));
     await settle([card]);
     expect([time.value, time.className]).toEqual(['', 'todo-blank']);
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.className).toBe(
-      '',
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
+      '2026-11-20',
     );
     // Safari sends `change` only once the field is left, which a press outside does as it closes.
     await typeIn(card, time, '18:30');
@@ -2542,7 +2543,7 @@ describe('the to-do popover', () => {
     ]);
   });
 
-  it('saves no due while a date or time switched on is empty, and says it is required', async () => {
+  it('saves no due while Time is switched on and empty, and says it is required', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -2555,14 +2556,11 @@ describe('the to-do popover', () => {
       const line = root.querySelector('.todo-due .todo-required');
       return line ? `${text(line)}${line.classList.contains('todo-error') ? ' (error)' : ''}` : '';
     };
-    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
-    // The date emptied with Due date on: Save keeps the due, and says why.
-    await typeIn(card, date, '');
-    expect(required()).toBe('Required');
-    button(root, 'Save')!.click();
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-11-24',
+    );
     await settle([card]);
-    expect([at.fake.calls.length, required()]).toEqual([0, 'Required (error)']);
-    await typeIn(card, date, '2026-11-24');
     expect(required()).toBe('');
     // The time emptied with Time on: the same, where it would have saved the date alone.
     await flip(
@@ -2604,7 +2602,7 @@ describe('the to-do popover', () => {
     ).toEqual(['15:00', '15:00', '23:00', '00:00', '14:00', '14:00', '']);
   });
 
-  it('takes a date and a time key by key as Chromium sends them, never moving what is typed', async () => {
+  it('keeps the typed time when picking a different date in Details', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -2618,24 +2616,28 @@ describe('the to-do popover', () => {
       root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]')[1],
       true,
     );
-    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
-    // Each key a value of its own, `input` then `change`: the year passes 0002, 0020 and 0202, the
-    // minutes 09:03. Each is drawn back as typed, and only the last is saved.
-    for (const [field, typed] of [
-      [date, '0002-11-21'],
-      [date, '0020-11-21'],
-      [date, '0202-11-21'],
-      [date, '2026-11-21'],
-      [time, '09:03'],
-      [time, '09:30'],
-    ] as const) {
-      field.value = typed;
-      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      field.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    for (const typed of ['09:03', '09:30']) {
+      time.value = typed;
+      time.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
       await settle([card]);
-      expect(field.value).toBe(typed);
+      expect(time.value).toBe(typed);
     }
+    const picker = await openEventDatePicker(date);
+    picker
+      .shadowRoot!.querySelector('dialog')!
+      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    await settle([card]);
+    expect([picker.isConnected, root.activeElement, time.value, at.fake.calls.length]).toEqual([
+      false,
+      date,
+      '09:30',
+      0,
+    ]);
+    await pickEventDate(date, '2026-11-21');
+    await settle([card]);
     button(root, 'Save')!.click();
     await settle([card]);
     expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([
@@ -3056,16 +3058,15 @@ describe('the to-do popover', () => {
     expect(button(root, 'Add')!.disabled).toBe(false);
   });
 
-  it('adds the date and time typed, though neither field was left', async () => {
+  it('adds the date picked and time typed without leaving the time field', async () => {
     const at = home();
     const { card, root, enter } = await addForm(at, 'Bins in');
     await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
-    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
-    // A date cleared is drawn as blank, as a blank time is.
-    await typeIn(card, date, '');
-    expect(date.className).toBe('todo-blank');
-    await typeIn(card, date, '2026-11-24');
-    expect(date.className).toBe('');
+    await pickEventDate(
+      root.querySelector<HTMLButtonElement>('.todo-due .date-field')!,
+      '2026-11-24',
+    );
+    await settle([card]);
     const switches = root.querySelectorAll<HTMLInputElement>('.todo-due input[role="switch"]');
     await flip(card, switches[1], true);
     await typeIn(

@@ -18,7 +18,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 186119 8beaaae7d62981e8
+      #adopted 187252 4b1a2f6a79300eaf
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -1322,7 +1322,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 23226 268905be7218c47e
+      #adopted 24217 9226d496c1ff443c
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
@@ -1337,7 +1337,7 @@ todos: policy and lock: dom 1, activity 1
             #text "Dentist"
             #text "\n          "
           #text "\n          "
-          <button class="btn details-exit" type="button" aria-label="Close" title="Close">
+          <button data-guard-press="" class="btn details-exit" type="button" aria-label="Close" title="Close">
             #text "\n            "
             #comment "?lit$#$"
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

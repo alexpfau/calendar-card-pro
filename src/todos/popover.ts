@@ -56,6 +56,7 @@ import {
 import { Zone } from './zone';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { ChoiceOption } from '../rendering/choice-menu';
+import type { OpenDateField } from '../rendering/date-field';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
 export interface DueDraft {
@@ -429,6 +430,7 @@ interface Parts {
   readonly session: Session;
   readonly update: () => void;
   readonly held: HeldStep;
+  readonly openDate?: OpenDateField;
 }
 
 /**
@@ -447,7 +449,7 @@ function dueEditor(
   parts: Parts,
   list: ListModel,
   draft: DueDraft,
-  set: (draft: DueDraft) => void,
+  set: (change: (current: DueDraft) => DueDraft) => void,
   touched: () => void,
   wasTouched: boolean,
 ): TemplateResult {
@@ -470,18 +472,18 @@ function dueEditor(
     const at = Zone.at(y, m - 1, d, hh, mm);
     return `${pad(Zone.hours(at))}:${pad(Zone.minutes(at))}`;
   };
-  // Both fields are read as they are typed into (`input`) and as the browser commits them
+  // Time is read as it is typed into (`input`) and as the browser commits it
   // (`change`, with every key in Chromium, only once the field is left in Safari): read on `change`
   // alone, Safari showed no Save while the viewer was still in the field, and a press outside, which
   // leaves the field and closes the popover in one gesture, threw it away. The draft holds what the
   // field holds, so drawing it again never moves what is being typed.
-  const setDate = (ev: Event) => set({ ...draft, date: (ev.target as HTMLInputElement).value });
-  const setTime = (ev: Event) => set({ ...draft, time: (ev.target as HTMLInputElement).value });
-  // A field with no value in the secondary ink. Safari draws an empty time as a time ("12:30 PM")
-  // and an empty date as today, in an ink it derives from the text and the background, which on the
-  // popover's translucent field is the text's own: a blank time read as one already set.
+  const setTime = (ev: Event) =>
+    set((current) => ({ ...current, time: (ev.target as HTMLInputElement).value }));
+  // Safari's empty time reads as one already set on the popover's translucent field.
   const blank = (value: string) => (value ? nothing : 'todo-blank');
   const lit = parts.session.kit.lit;
+  const language = parts.session.host.language();
+  const locale = parts.session.host.hass()?.locale;
   return html`<div class="cell todo-due open" role="group" aria-label=${label}>
     <label class="row">
       ${fieldIcon(lit, ICON_DUE)}<span class="key">${label}</span>
@@ -491,9 +493,9 @@ function dueEditor(
         class="switch"
         .checked=${draft.on}
         @change=${(ev: Event) =>
-          set(
+          set((current) =>
             withRequiredTime(
-              { ...draft, on: (ev.target as HTMLInputElement).checked },
+              { ...current, on: (ev.target as HTMLInputElement).checked },
               list,
               parts.session.clock().now,
             ),
@@ -505,17 +507,21 @@ function dueEditor(
         ? html`<div class="row">
               ${fieldIcon(lit)}<span class="key"></span>
               <span class="fields">
-                <input
-                  type="date"
-                  class=${blank(draft.date)}
-                  aria-label=${label}
-                  .value=${draft.date}
-                  @input=${setDate}
-                  @change=${setDate}
-                  @blur=${(ev: Event) => {
-                    if (!(ev.target as HTMLInputElement).value) touched();
-                  }}
-                />
+                ${parts.session.kit.dateField({
+                  ids: ['todo-due-label', 'todo-due-value'],
+                  label,
+                  value: draft.date,
+                  language,
+                  numericLanguage: locale?.language ?? language,
+                  format: locale?.date_format,
+                  onOpen: (field) => {
+                    if (!parts.openDate) {
+                      parts.session.kit.Logger.warn('To-do due date: no attached popover');
+                      return;
+                    }
+                    parts.openDate(field, (date) => set((current) => ({ ...current, date })));
+                  },
+                })}
                 ${
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
@@ -545,7 +551,7 @@ function dueEditor(
                           // typed in, the next key went into the hour it moved to: "2" then "P"
                           // on a spring day read 3 PM.
                           const shown = resolve((ev.target as HTMLInputElement).value);
-                          if (shown !== draft.time) set({ ...draft, time: shown });
+                          if (shown !== draft.time) set((current) => ({ ...current, time: shown }));
                           if (!draft.time) touched();
                           parts.update();
                         }}
@@ -570,7 +576,7 @@ function dueEditor(
                           on && !draft.time
                             ? startTime(draft.date, parts.session.clock().now)
                             : draft.time;
-                        set({ ...draft, timeOn: on, time });
+                        set((current) => ({ ...current, timeOn: on, time }));
                       }}
                     />
                   </label>`
@@ -805,6 +811,7 @@ export function itemSession(
   seed?: ItemSeed,
 ): TodoPopoverSession {
   let update = () => {};
+  let openDate: OpenDateField | undefined;
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
@@ -1239,8 +1246,9 @@ export function itemSession(
   };
 
   return {
-    attach(root, redraw) {
+    attach(root, redraw, picker) {
       update = redraw;
+      openDate = picker;
       open = true;
       drawnIn = root;
       session.attach(root);
@@ -1260,6 +1268,7 @@ export function itemSession(
       session.watchers.delete(watch);
       session.filterWatchers.delete(watch);
       update = () => {};
+      openDate = undefined;
       open = false;
       held.input = undefined;
       held.step = undefined;
@@ -1553,11 +1562,11 @@ export function itemSession(
             ? nothing
             : canDue && dueOpen
               ? dueEditor(
-                  { session, update, held },
+                  { session, update, held, openDate },
                   shape,
                   dueDraft,
-                  (next) => {
-                    draft = { ...draft, due: next };
+                  (change) => {
+                    draft = { ...draft, due: change(draft.due ?? dueDraft) };
                     update();
                   },
                   () => {
@@ -1694,7 +1703,7 @@ export function itemSession(
                   >${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}</b
                 >
                 <span dir="auto">${item.summary}</span>
-                <button class="btn danger" @click=${() => remove(closeIt)}>
+                <button class="btn danger" data-guard-press @click=${() => remove(closeIt)}>
                   ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
                 </button>
                 <button
@@ -1742,6 +1751,7 @@ export function itemSession(
                             list.can.delete && item.identity && !gone
                               ? html`<button
                                   class="btn words"
+                                  data-guard-press
                                   @click=${() => {
                                     phase = 'delete';
                                     // Cancel, which the question draws last as the event's do
@@ -1757,6 +1767,7 @@ export function itemSession(
                             dirty && !gone
                               ? html`<button
                                   class="btn end words cancel"
+                                  data-guard-press
                                   @click=${() => close(closeIt)}
                                 >
                                   ${session.ha('ui.common.cancel', 'Cancel')}
@@ -1766,6 +1777,7 @@ export function itemSession(
                             saves && !gone
                               ? html`<button
                                   class="btn primary"
+                                  data-guard-press
                                   ?disabled=${chosenGone || (!!target && moveDue === null)}
                                   @click=${() => save(closeIt)}
                                 >
@@ -1898,6 +1910,7 @@ export function addSession(
   added?: (add: AddOperation) => void,
 ): TodoPopoverSession {
   let update = () => {};
+  let openDate: OpenDateField | undefined;
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
@@ -2039,8 +2052,9 @@ export function addSession(
   };
 
   return {
-    attach(root, redraw) {
+    attach(root, redraw, picker) {
       update = redraw;
+      openDate = picker;
       drawnIn = root;
       session.attach(root);
     },
@@ -2073,6 +2087,7 @@ export function addSession(
       session.watchers.delete(watch);
       session.filterWatchers.delete(watch);
       update = () => {};
+      openDate = undefined;
       held.input = undefined;
       held.step = undefined;
     },
@@ -2104,7 +2119,7 @@ export function addSession(
       queueMicrotask(() => growAll(drawnIn));
       return html`
         <h2 id="popover-title" class="visually-hidden" tabindex="-1">${strings.addTodo}</h2>
-        <button class="btn reveal" @click=${() => closeIt()}>
+        <button class="btn reveal" data-guard-press @click=${() => closeIt()}>
           ${session.ha('ui.common.close', 'Close')}
         </button>
         <div class="group todo-pop-head">
@@ -2155,10 +2170,11 @@ export function addSession(
         ${
           form?.keeps.date
             ? dueEditor(
-                { session, update, held },
+                { session, update, held, openDate },
                 form,
                 due,
-                (next) => {
+                (change) => {
+                  const next = change(due);
                   timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
                   due = next;
                   dueSet = true;
@@ -2258,10 +2274,15 @@ export function addSession(
               busy || title.trim()
               ? html`<div class="foot">
                   ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
-                  <button class="btn end words cancel" @click=${() => closeIt()}>
+                  <button class="btn end words cancel" data-guard-press @click=${() => closeIt()}>
                     ${session.ha('ui.common.cancel', 'Cancel')}
                   </button>
-                  <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
+                  <button
+                    class="btn primary"
+                    data-guard-press
+                    ?disabled=${!ready}
+                    @click=${() => submit(closeIt)}
+                  >
                     ${session.ha('ui.common.add', 'Add')}
                   </button>
                 </div>`

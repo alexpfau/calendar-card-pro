@@ -6,9 +6,12 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { pickDatePickerDay, readDatePicker } from './helpers/event-date-picker';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { settle } from './helpers/zero-impact';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
+import * as TodoLoader from '../src/utils/todos-loader';
 import * as Zone from '../src/utils/zone';
 import { SERVER_ZONE, setZoneImporter } from '../src/utils/zone-loader';
 import * as ZoneModule from '../src/zone/index';
@@ -26,6 +29,14 @@ vi.mock('../src/utils/logger', () => ({
   initializeLogger: vi.fn(),
   printVersionInfo: vi.fn(),
 }));
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof TodoLoader>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
@@ -94,6 +105,7 @@ afterEach(() => {
   document.body.replaceChildren();
   SERVER_ZONE.enabled = SHIPPED;
   setZoneImporter(undefined);
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -229,6 +241,67 @@ it('closes the Day Panel, whose day is a midnight of the old zone', async () => 
   card.hass = hass('server');
   await quiet(card);
   expect(close).toHaveBeenCalled();
+});
+
+it('cannot save a day from an inline Due picker opened in the old zone', async () => {
+  vi.stubEnv('TZ', 'Europe/Berlin');
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+  const list = 'todo.chores';
+  const fake = fakeTodoHass({ lists: { [list]: '1' } });
+  const locale = { language: 'en', time_format: '24' };
+  const local: Types.Hass = {
+    ...fake.hass,
+    locale: { ...locale, time_zone: 'local' },
+    config: { ...fake.hass.config, time_zone: 'America/New_York' },
+  };
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({ todo_lists: [list] });
+  card.hass = local;
+  document.body.appendChild(card);
+  await Promise.all(vi.mocked(TodoLoader.loadTodos).mock.results.map(({ value }) => value));
+  await quiet(card);
+  fake.push(list, [pushed('dust', 'Dust the shelves')]);
+  await quiet(card);
+  const root = card.shadowRoot!;
+  const open = async () => {
+    root.querySelector<HTMLElement>('.todo-title')!.click();
+    await quiet(card);
+    root.querySelector<HTMLButtonElement>('.todo-edit-row [data-picker="date"]')!.click();
+    await quiet(card);
+    [...root.querySelectorAll<HTMLButtonElement>('dialog[data-menu="date"] .layout-menu-row')]
+      .find((button) => button.textContent?.includes('Pick a Date'))!
+      .click();
+    return readDatePicker(root);
+  };
+  const save = async () => {
+    root
+      .querySelector('.todo-edit-row .todo-add-field')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+    await quiet(card);
+  };
+
+  expect(new Date().getTimezoneOffset()).toBe(-60);
+  expect(Zone.key()).toBe('');
+  const stale = await open();
+  const dec30 = stale.shadowRoot!.querySelector<HTMLButtonElement>('.day[data-key="2026-12-30"]')!;
+  expect(dec30).not.toBeNull();
+  card.hass = { ...local, locale: { ...locale, time_zone: 'server' } };
+  await quiet(card);
+  expect(Zone.key()).toBe('America/New_York');
+  dec30.click();
+  await quiet(card);
+  expect(stale.isConnected).toBe(false);
+  await save();
+  expect(fake.calls.map(({ message }) => message.service_data)).toEqual([]);
+
+  await pickDatePickerDay(await open(), '2026-12-30');
+  await quiet(card);
+  await save();
+  expect(fake.calls.map(({ message }) => message.service_data)).toEqual([
+    { item: 'dust', due_date: '2026-12-30' },
+  ]);
 });
 
 it('moves its zone for a change of either setting, and for nothing else', async () => {

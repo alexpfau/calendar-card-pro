@@ -2996,56 +2996,33 @@ describe('the now line (#325)', () => {
   });
 
   it('puts the line before the blocks and the dot after them', () => {
-    // Paint order is document order for positioned boxes without a z-index, so this order is
-    // what puts the line beneath the blocks — a line over a block at text height read as a
-    // strikethrough — while the dot, which carries a z-index of its own, stays above. Today is
-    // the second day, since a first day that is today starts its line at the pill, dotless.
+    // Both are drawn over the blocks by a z-index, which the stylesheet tests pin. The line comes
+    // first, so that without its z-index, as while an event under way shows a focus ring, it lies
+    // beneath the blocks. Today is the second day, since a first day that is today starts its
+    // line at the pill, dotless.
     const body = renderGrid(
       [timed(17, '09:30', '11:00', 'Quarterly review')],
       buildConfig({ view: 'grid', days_to_show: 3, start_date: '2026-06-16' }),
     ).querySelector('.grid-day-body.today')!;
     const children = [...body.children].map((child) => [...child.classList].join(' '));
 
-    expect(children).toEqual([
-      'grid-now-line',
-      'grid-day-plane grid-day-plane-now',
-      'grid-now-dot',
-    ]);
+    expect(children).toEqual(['grid-now-line', 'grid-day-plane', 'grid-now-dot']);
     const line = body.querySelector<HTMLElement>('.grid-now-line')!;
     const dot = body.querySelector<HTMLElement>('.grid-now-dot')!;
     expect(dot.style.top).toBe(line.style.top);
     expect(dot.getAttribute('aria-hidden')).toBe('true');
   });
 
-  // The line beneath the blocks shows only where no block is. The block under way draws it
-  // again as its own background, over its fill and under its text, which keeps every block one
-  // piece in the paint order. See `.grid-event-now` in the stylesheet.
-  describe('drawn again inside the block under way', () => {
-    const property = (element: Element | null | undefined, name: string) =>
-      (element as HTMLElement | null | undefined)?.style.getPropertyValue(name) ?? '';
-    // Any block under way in the plane: its own, or the new event the card is adding, which
-    // sits in an element of its own there (`.grid-new-event`).
-    const COPY = '.grid-day-plane-now .grid-event-now';
-    // The stylesheet without its comments and with its whitespace collapsed, so a rule is
-    // found by its whole selector list and a declaration matched whatever Prettier did to it.
-    const CSS = cardStyles.cssText
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\s+/g, ' ')
-      .replace(/\(\s+/g, '(')
-      .replace(/\s+\)/g, ')');
-    const ruleBody = (selectorList: string) => {
-      const escaped = selectorList.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(?:^|[{}])\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(CSS)?.[1] ?? '';
-    };
-    const declared = (selectorList: string, name: string) =>
-      new RegExp(`(?:^|;)\\s*${name}:\\s*([^;]+)`).exec(ruleBody(selectorList))?.[1].trim() ?? '';
-    const swap = (text: string, from: string, to: string) => text.split(from).join(to);
+  // The class a theme styles the event under way by, and the one whose focus ring the line goes
+  // beneath.
+  describe('marks the block under way', () => {
+    const titleOf = (block: Element) => block.querySelector('.event-title')?.textContent?.trim();
 
-    it('gives today a plane carrying the line position, and the block under way its top', () => {
+    it('by its own time, on today alone', () => {
       // FROZEN_NOW is 10:00 on the 17th. Review and Interview are under way; Standup ended
       // just before, close enough that the 14px floor draws it across the line; Check-in ends
       // exactly now, the boundary a test in percentages got wrong for some times; and Retro
-      // has not begun. Only a block whose own time holds now repeats the line.
+      // has not begun.
       const container = renderGrid([
         timed(17, '09:00', '12:00', 'Review'),
         timed(17, '09:30', '11:00', 'Interview'),
@@ -3054,50 +3031,15 @@ describe('the now line (#325)', () => {
         timed(17, '10:30', '11:00', 'Retro'),
         timed(18, '09:00', '12:00', 'Workshop'),
       ]);
-      const today = container.querySelector('.grid-day-body.today')!;
-      const plane = today.querySelector(':scope > .grid-day-plane')!;
-      const linePct = /^([\d.]+)%$/.exec(
-        today.querySelector<HTMLElement>('.grid-now-line')!.style.top,
-      )?.[1];
 
-      expect(linePct, 'no percentage top on the line').toBeDefined();
-      expect(plane.classList.contains('grid-day-plane-now')).toBe(true);
-      // The same number the line is placed by, so the copy cannot sit apart from the original.
-      expect(property(plane, '--calendar-card-grid-now-y')).toBe(`${linePct}cqh`);
-
-      const titleOf = (block: Element) => block.querySelector('.event-title')?.textContent?.trim();
-      const blocks = [...plane.querySelectorAll(':scope > .grid-event')];
-      expect(blocks.map(titleOf).sort()).toEqual([
-        'Check-in',
+      expect(container.querySelectorAll('.grid-day-body.today .grid-event')).toHaveLength(5);
+      expect([...container.querySelectorAll('.grid-event-now')].map(titleOf).sort()).toEqual([
         'Interview',
-        'Retro',
         'Review',
-        'Standup',
       ]);
-      for (const block of blocks) {
-        const underWay = ['Review', 'Interview'].includes(titleOf(block) ?? '');
-        const top = /^([\d.]+)%$/.exec(property(block, '--calendar-card-grid-block-top'))?.[1];
-        expect(top, 'no percentage top on the block').toBeDefined();
-        expect(block.classList.contains('grid-event-now'), titleOf(block)).toBe(underWay);
-        expect(property(block, '--calendar-card-grid-block-top-cqh'), titleOf(block)).toBe(
-          underWay ? `${top}cqh` : '',
-        );
-      }
-
-      // Another day carries neither: no line there, so nothing to repeat.
-      const other = [...container.querySelectorAll('.grid-day-body:not(.today) .grid-day-plane')];
-      expect(other.length).toBeGreaterThan(0);
-      for (const otherPlane of other) {
-        expect(otherPlane.classList.contains('grid-day-plane-now')).toBe(false);
-        expect(property(otherPlane, '--calendar-card-grid-now-y')).toBe('');
-        for (const block of otherPlane.querySelectorAll('.grid-event')) {
-          expect(block.classList.contains('grid-event-now')).toBe(false);
-          expect(property(block, '--calendar-card-grid-block-top-cqh')).toBe('');
-        }
-      }
     });
 
-    it('never marks a +N strip: it has no fill, so the line beneath already shows through', () => {
+    it('never a +N strip', () => {
       const container = renderGrid(
         [1, 2, 3, 4].map((n) => timed(17, '09:30', '11:00', `Call ${n}`)),
         buildConfig({
@@ -3106,103 +3048,27 @@ describe('the now line (#325)', () => {
           time_grid: { overlap_layout: 'columns', max_simultaneous_events: 2 },
         }),
       );
-      const strips = container.querySelectorAll('.grid-day-body.today .grid-event-overflow');
 
-      expect(strips.length).toBeGreaterThan(0);
-      for (const strip of strips) {
-        expect(strip.classList.contains('grid-event-now')).toBe(false);
-      }
-      expect(container.querySelectorAll('.grid-day-body.today .grid-event-now').length).toBe(2);
+      expect(container.querySelector('.grid-day-body.today .grid-event-overflow')).not.toBeNull();
+      expect(container.querySelector('.grid-event-overflow.grid-event-now')).toBeNull();
+      expect(container.querySelectorAll('.grid-event-now')).toHaveLength(2);
     });
 
-    it('repeats nothing when the line is switched off or the time is outside the band', () => {
+    it('nowhere when the line is switched off or the time is outside the band', () => {
       // Under way at 10:00 and reaching into the 14:00-18:00 band, so both cases draw a block
       // that a renderer ignoring the band could wrongly mark.
-      const events = [timed(17, '09:00', '15:00', 'Review')];
       for (const time_grid of [
         { show_now_line: false },
         { start_time: '14:00', end_time: '18:00' },
       ]) {
         const container = renderGrid(
-          events,
+          [timed(17, '09:00', '15:00', 'Review')],
           buildConfig({ view: 'grid', days_to_show: 3, time_grid }),
         );
 
-        expect(container.querySelectorAll('.grid-day-plane-now')).toHaveLength(0);
-        expect(container.querySelectorAll('.grid-event-now')).toHaveLength(0);
-        expect(container.querySelectorAll('.grid-day-body.today .grid-event').length).toBe(1);
-        for (const block of container.querySelectorAll('.grid-event')) {
-          expect(property(block, '--calendar-card-grid-block-top-cqh')).toBe('');
-        }
+        expect(container.querySelectorAll('.grid-day-body.today .grid-event')).toHaveLength(1);
+        expect(container.querySelector('.grid-event-now')).toBeNull();
       }
-    });
-
-    it('paints the copy in the color and thickness of the line, as the block background', () => {
-      // A background, because that is what puts it over the block's fill and under
-      // everything the block draws on top; and the same color and height as `.grid-now-line`.
-      // The stylesheet states both twice, so this checks the two copies against each other.
-      // Over a band of the card's own color a pixel wider each side, so the line stands off a
-      // dark event's fill.
-      const color = declared('.grid-now-line', 'background');
-      const height = declared('.grid-now-line', 'height');
-      const card = 'var(--calendar-card-background-color, var(--card-background-color))';
-
-      expect(color).toBe('var(--calendar-card-grid-now-ink)');
-      expect(height).toBe('2px');
-      expect(declared(COPY, 'background-image').replace(/\s+/g, ' ')).toBe(
-        `linear-gradient(${color}, ${color}), linear-gradient(${card}, ${card})`,
-      );
-      expect(declared(COPY, 'background-size').replace(/\s+/g, ' ')).toBe(
-        `100% ${height}, 100% 4px`,
-      );
-      expect(declared(COPY, 'background-repeat')).toBe('no-repeat');
-    });
-
-    it('keeps the copy behind a feature check, so an engine without container units skips it', () => {
-      // Without the guard such an engine drops only the position, and draws the copy at the
-      // top of the block instead. The guard tests the very construct the position uses.
-      expect(CSS).toContain(
-        `@supports (background-position: 0 calc(1cqh - clamp(0px, 1cqh, 100cqh))) { ${COPY} {`,
-      );
-    });
-
-    it('positions the copy by the very clamp that places the block', () => {
-      // The copy has to land where the block's own top puts the block, or the line steps at
-      // every block edge. So the block's top is restated in container units, and this
-      // reconciles the two expressions term for term: a change to the block's placement that
-      // is not carried over to the copy fails here.
-      // Both layers are placed from one property, centered on the time as the line is.
-      expect(declared(COPY, 'background-position').replace(/\s+/g, ' ')).toBe(
-        '0 calc(var(--calendar-card-grid-now-in-block) - 1px), ' +
-          '0 calc(var(--calendar-card-grid-now-in-block) - 2px)',
-      );
-      const position = declared(COPY, '--calendar-card-grid-now-in-block').replace(/\s+/g, ' ');
-      const prefix = 'calc(var(--calendar-card-grid-now-y) - ';
-      expect(position.startsWith(prefix), position).toBe(true);
-      expect(position.endsWith(')')).toBe(true);
-      const copied = position.slice(prefix.length, -1).trim();
-      const blockTop = declared('.grid-event, .grid-event-backdrop', 'top');
-
-      expect(blockTop).toContain('clamp(');
-      expect(
-        swap(
-          swap(
-            swap(
-              copied,
-              'var(--calendar-card-grid-block-top-cqh)',
-              'var(--calendar-card-grid-block-top)',
-            ),
-            'min(var(--calendar-card-grid-block-floor), 100cqh)',
-            'var(--calendar-card-grid-block-min-height)',
-          ),
-          '100cqh',
-          '100%',
-        ),
-      ).toBe(blockTop);
-      // ...and the substitution above is honest: the block's min-height is the same `min()`.
-      expect(
-        declared('.grid-event, .grid-event-backdrop', '--calendar-card-grid-block-min-height'),
-      ).toBe('min(var(--calendar-card-grid-block-floor), 100%)');
     });
   });
 });

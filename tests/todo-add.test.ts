@@ -109,6 +109,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.dispatchEvent(new Event('blur'));
   document.body.replaceChildren();
   vi.useRealTimers();
   recorder.uninstall();
@@ -346,16 +347,14 @@ describe('the add form shared with a to-do', () => {
       'Pack the swim bag',
     );
     expect(text(root.querySelector('.cell.calendar'))).toContain('Chores');
-    expect(root.querySelector('.todo-due input[type="date"]')).toBeNull();
+    expect(root.querySelector('.todo-due .date-field')).toBeNull();
     await dueOn(root, popover, card);
-    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
+    const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
     expect(date.value).toBe('2026-11-20');
     // A to-do's are Notes, an event's its Description, Home Assistant's word (backlog item 505).
     expect(root.querySelector('textarea.cell.notes')?.getAttribute('aria-label')).toBe('Notes');
     type(root.querySelector<HTMLTextAreaElement>('textarea.cell.notes')!, 'Goggles are in the car');
-    date.value = '2026-11-23';
-    date.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-    date.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await pickEventDate(date, '2026-11-23');
     await settle([popover, card]);
 
     modeButton(root, 'Event').click();
@@ -476,9 +475,17 @@ describe('the add form shared with a to-do', () => {
     ]);
   });
 
-  it('waits to add while its date is switched on and empty', async () => {
+  it('uses the Home Assistant date format and heading calendar in Due, and guards Add after Cancel', async () => {
     const at = home();
-    const card = await mount(LIST_CARD, at);
+    at.hass.locale = { language: 'en', date_format: 'YMD', first_weekday: 'saturday' };
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        first_day_of_week: 'system',
+        month: { show_week_numbers: 'iso', today_indicator_color: 'rebeccapurple' },
+      },
+      at,
+    );
     await press(card, '.add-event-button');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
@@ -488,13 +495,68 @@ describe('the add form shared with a to-do', () => {
     await settle([popover, card]);
     expect(footButton(root, 'Add')?.disabled).toBe(false);
     await dueOn(root, popover, card);
-    const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
-    date.value = '';
-    date.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    const date = root.querySelector<HTMLButtonElement>('.todo-due .date-field')!;
+    expect(text(date.querySelector('bdi'))).toBe('2026/11/20');
+    const picker = await openEventDatePicker(date);
+    const calendar = picker.shadowRoot!;
+    expect(
+      calendar
+        .querySelector('.weekdays [role="columnheader"]:nth-child(2)')
+        ?.getAttribute('aria-label'),
+    ).toBe('Saturday');
+    expect(
+      calendar.querySelectorAll('.week:not(.weekdays) [role="rowheader"]').length,
+    ).toBeGreaterThan(0);
+    expect(
+      calendar
+        .querySelector<HTMLElement>('.picker-choices')
+        ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
+    ).toBe('rebeccapurple');
+    const pointer = (kind: string, clientX: number) =>
+      new PointerEvent(kind, {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        pointerType: 'touch',
+        pointerId: 5,
+        clientX,
+        clientY: 400,
+        detail: kind === 'click' ? 1 : 0,
+      });
+    const tap = (target: Element, clientX: number) => {
+      for (const kind of ['pointerdown', 'pointerup', 'click'])
+        target.dispatchEvent(pointer(kind, clientX));
+    };
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    Object.defineProperty(calendar.querySelector('.panel')!, 'animate', {
+      value: () => ({ finished, cancel: vi.fn() }),
+    });
+    tap(calendar.querySelector('.foot button:last-child')!, 120);
     await settle([popover, card]);
-    expect([footButton(root, 'Add')?.disabled, text(root.querySelector('.todo-required'))]).toEqual(
-      [true, 'Required'],
-    );
+    vi.advanceTimersByTime(145);
+    expect(picker.isConnected).toBe(true);
+    const down = pointer('pointerdown', 136);
+    calendar.querySelector('dialog')!.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    finish();
+    await settle([picker, popover, card]);
+    vi.advanceTimersByTime(255);
+    const add = footButton(root, 'Add');
+    add.dispatchEvent(pointer('pointerup', 136));
+    expect(add.dispatchEvent(pointer('click', 136))).toBe(false);
+    tap(footButton(root, 'Add'), 134);
+    tap(footButton(root, 'Cancel'), 134);
+    await settle([popover, card]);
+    expect(picker.isConnected).toBe(false);
+    expect(root.activeElement).toBe(date);
+    expect(root.querySelector('dialog')?.open).toBe(true);
+    expect(date.value).toBe('2026-11-20');
+    expect(at.fake.calls).toEqual([]);
+    vi.advanceTimersByTime(110);
+    tap(footButton(root, 'Add'), 134);
+    await settle([popover, card]);
+    expect(at.fake.calls.map(({ message }) => message.service)).toEqual(['add_item']);
   });
 
   it('seeds a pressed day, which a list without dates then says it does not keep', async () => {
@@ -511,7 +573,7 @@ describe('the add form shared with a to-do', () => {
     const root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-21',
     );
     choose(root, '.cell.calendar', SHOPPING);
@@ -528,7 +590,7 @@ describe('the add form shared with a to-do', () => {
     expect(eventStart(popover)).toContain('Nov 25, 2026');
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    const due = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    const due = () => root.querySelector<HTMLButtonElement>('.todo-due .date-field');
     expect(due()).toBeNull();
     // Unmoved, each half keeps its own day; a day chosen in one carries to the other.
     modeButton(root, 'Event').click();
@@ -548,7 +610,7 @@ describe('the add form shared with a to-do', () => {
     await press(card, '.toolbar-start .add-event-button');
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    const date = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    const date = () => root.querySelector<HTMLButtonElement>('.todo-due .date-field');
     expect(date()).toBeNull();
     modeButton(root, 'Event').click();
     await settle([popover, card]);
@@ -637,10 +699,9 @@ describe('the add form shared with a to-do', () => {
     await setEventStart(popover, card, '2026-11-21');
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    const date = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    const date = () => root.querySelector<HTMLButtonElement>('.todo-due .date-field');
     expect(date()?.value).toBe('2026-11-21');
-    date()!.value = '2026-11-22';
-    date()!.dispatchEvent(new Event('change'));
+    await pickEventDate(date()!, '2026-11-22');
     await settle([popover, card]);
     const toggle = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
     toggle.checked = false;
@@ -823,7 +884,7 @@ describe('the add form shared with a to-do', () => {
     const root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-21',
     );
   });
@@ -963,7 +1024,7 @@ describe('a card whose calendars take no new events', () => {
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
     expect(root.querySelector('.todo-add-switch')).toBeNull();
-    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-20',
     );
     // The form says what + said: its title field, its heading and the dialog all read Add to-do.

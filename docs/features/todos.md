@@ -1114,15 +1114,16 @@ pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add
 - Once a day is set, **Add Time**, a clock until a time is picked, opens the times **Morning**, **Noon**, **Afternoon**,
   **Evening** and **Night** (9:00, 12:00, 15:00, 18:00 and 21:00, in the card's clock), and
   **Pick a Time…**.
-- **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place, set to
-  the date or time already chosen, so you only change what differs. Without one, the date starts
-  at today, and the time at the next full hour still on that day, else the current hour.
-  The time's minutes move in steps of 5, as [`minute_step`](/features/actions#minute-steps) sets,
-  in the browsers whose picker follows it; so does the time in a to-do's details.
-- What you type or pick there counts once you press **Return** or move on, so 09:30 is never taken
-  as 09:03 halfway through. **Return** and **Add** also take the field as it opened. Moving on
-  without changing it keeps what you had before. Some browsers hand over a pick from their own
-  calendar at once.
+- **Pick a Date…** opens the card's calendar picker on the chosen date, or on today with no date
+  selected. Pick a day to set the draft's date. **Cancel** or **Escape** returns to the date
+  button without changing the draft.
+- **Pick a Time…** opens your browser's time field in the button's place. It starts at the time
+  already chosen or the next full hour still on that day, else the current hour. The minutes move
+  in steps of 5, as [`minute_step`](/features/actions#minute-steps) sets, in the browsers whose
+  picker follows it; so does the time in a to-do's details.
+- A typed time counts once you press **Return** or move on, so 09:30 is never taken as 09:03
+  halfway through. **Return** and **Add** also take the time as it opened. Moving on without
+  changing it keeps what you had before.
 - It offers only what the list keeps: notes where it keeps them, a date where it keeps dates, and a
   time where it keeps times. A list that keeps a date only with a time opens the times as soon as a
   day is picked. A shopping list that keeps titles alone shows **Cancel**, **Add** and its **ⓘ**.
@@ -1331,6 +1332,10 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
   [**Priority** and **Assigned to**](#assignees-priority) where the list takes them, each a tile
   of its own that leads with an icon, its name at the start and its value at the end. **Delete**
   stays at the foot. The add form takes the same order, without the ring.
+- In the add form or Details, turn on **Due date** and press the date to open the same calendar
+  picker. The date field follows your Home Assistant profile's date format. Picking a day changes
+  only the draft; **Add** or **Save** writes it. Time is still a separate field, and you can turn
+  **Due date** off to leave the to-do undated.
 - In a to-do's details, the ring beside its title checks it off or reopens it, with the same 3
   seconds to take that back. Where the list records when it was completed, a line under the title
   and notes says when, such as **Completed today, 9:12**.

@@ -2272,11 +2272,76 @@ describe('card stylesheet', () => {
       expect(declared('.grid-weekend', 'z-index')).toBe('');
       expect(declared('.grid-today', 'z-index')).toBe('');
       expect(declared('.grid-rules', 'z-index')).toBe('');
-      // The now line rides on the same rule: no z-index puts it under the blocks, which
-      // follow it in the day body, and its dot climbs back above the day rules.
-      expect(declared('.grid-now-line', 'z-index')).toBe('');
-      expect(declared('.grid-now-line', 'position')).toBe('absolute');
+      // Today's now line and its dot are drawn over the blocks and the day rules, and take no
+      // press; the line over the rule closing the hours too, which it falls on in the last minute.
+      expect(declared('.grid-now-line', 'z-index')).toBe('3');
       expect(declared('.grid-now-dot', 'z-index')).toBe('2');
+      for (const part of ['.grid-now-line', '.grid-now-dot']) {
+        expect(declared(part, 'position'), part).toBe('absolute');
+        expect(declared(part, 'pointer-events'), part).toBe('none');
+      }
+      // The faint line on its rung, over every event: beneath them an event drawn over another,
+      // on an opaque ground, hid it. It is one line, with no part of its own for that rule.
+      expect(declared('.grid-now-rail', 'z-index')).toBe('3');
+      expect(declared('.grid-now-rail', 'pointer-events')).toBe('none');
+      expect(declared('.grid-now-rail::before', 'opacity')).toBe(
+        'var(--calendar-card-grid-now-faint)',
+      );
+      expect(cardStyles.cssText).not.toContain('.grid-now-rail::after');
+      // An event a drag lifts floats over the line, by the mark the card sets: without :has(),
+      // which Safari before 15.4 does not know.
+      for (const part of ['.grid-event', '.grid-event-backdrop']) {
+        expect(declared(`.grid-new-event[data-lifted] > ${part}`, 'z-index'), part).toBe('3');
+      }
+    });
+
+    it('draws none of the now indicator under the pinned rows, whatever their ground', () => {
+      // A transparent card's pinned rows hide nothing. The line's own place in the scrolling area
+      // times every part, so none is left behind.
+      const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+      const gated = css.slice(css.indexOf('@supports (timeline-scope: --a)'));
+      expect(gated).toContain('.grid-container { timeline-scope: --calendar-card-now; }');
+      expect(gated).toContain(
+        'view-timeline-inset: var(--calendar-card-pinned-head-height, 0px) 0px;',
+      );
+      const parts = /([^{}]*)\{ animation: calendar-card-now-under-head/.exec(gated)?.[1] ?? '';
+      expect(parts.split(',').map((part) => part.trim())).toEqual([
+        '.grid-head[data-pinned] ~ .grid-now-pill-track',
+        '.grid-head[data-pinned] ~ .grid-now-rail',
+        '.grid-head[data-pinned] ~ .grid-day-body > .grid-now-line',
+        '.grid-head[data-pinned] ~ .grid-day-body > .grid-now-dot',
+      ]);
+    });
+
+    it('draws the now line and the faint line alike, so they meet without a step', () => {
+      // One border each, of one width, centered on the time: a border's width is rounded to device
+      // pixels once, where a filled box's two edges round apart, so the line kept no one thickness
+      // from minute to minute. Nothing else draws the line, the event under way included.
+      const width = 'var(--calendar-card-grid-now-width)';
+      const ink = 'var(--calendar-card-grid-now-ink)';
+      for (const part of ['.grid-now-line', '.grid-now-rail::before']) {
+        expect(declared(part, 'border-top'), part).toBe(`${width} solid ${ink}`);
+        expect(declared(part, 'margin-top'), part).toBe(`calc(-0.5 * ${width})`);
+        expect(declared(part, 'height'), part).toBe('');
+        expect(declared(part, 'background'), part).toBe('');
+      }
+      expect(cardStyles.cssText).not.toMatch(/\.grid-event-now\s*\{/);
+
+      // The dot and the pill stand over the line by a multiple of 2px, so they round as it does.
+      const css = cardStyles.cssText.replace(/\s+/g, ' ');
+      expect(css).toContain(`--calendar-card-grid-now-dot: calc(${width} + 8px);`);
+      expect(css).toContain(
+        `--calendar-card-grid-now-pill-height: calc( ${width} + round(1.26em - ${width}, 2px) );`,
+      );
+      // The widths a border is drawn at: 1 device pixel at 1x, 2 from 1.2 to 1.34, where 1.5px
+      // alone would be one, and never thinner than a CSS pixel above that.
+      const widths = [...css.matchAll(/--calendar-card-grid-now-width: ([\d.]+)px;/g)].map((m) =>
+        Number(m[1]),
+      );
+      expect(widths).toEqual([1.5, 1.7, 1]);
+      const at = (dpr: number) =>
+        Math.floor((dpr <= 1.19 ? widths[2] : dpr <= 1.34 ? widths[1] : widths[0]) * dpr);
+      expect([1, 1.2, 1.25, 1.33125, 1.5, 2, 3].map(at)).toEqual([1, 2, 2, 2, 2, 3, 4]);
     });
 
     it('pins the rows above the hours over them, and only while the card marks them pinned', () => {
@@ -2333,6 +2398,8 @@ describe('card stylesheet', () => {
         '.grid-separator',
         '.grid-allday-band',
         '.grid-boundary',
+        '.grid-now-line',
+        '.grid-now-rail',
         '.grid-now-dot',
         '.grid-day-body',
       ].map((selector) => Number(declared(selector, 'z-index') || 0));

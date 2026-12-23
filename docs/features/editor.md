@@ -127,7 +127,9 @@ days and its toolbar, and changes as you do. A line says **Preview shows the ful
 wide as this dialog. Full size adds Close.** It is as wide as the dialog, so Columns and Grid
 draw as many days as fit there, and it leaves out Close. On a card with to-do lists, the preview
 has the lists, the To-dos entry and the starting body the full-size card gets from the card
-itself, so `overlay` never changes them. Leaving the page shows the card as it opens again.
+itself, so `overlay` never changes them. Leaving the page shows the card as it opens again. Where
+the editor cannot tell which card in the preview you are editing, the preview stays as the
+dashboard has it, and the line stays away.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for
@@ -236,7 +238,7 @@ list:
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
   after it, then **Done** to leave the dashboard's edit mode. Until **Apply**, only the preview
   shows your answers: Home Assistant's code editor shows the card as it was, and **Save** keeps
-  that, except in a stack or grid card's editor (below).
+  that, for a card in a stack or grid card too.
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
@@ -270,10 +272,11 @@ list:
   and so could still assign it a to-do, or where it has settings of its own beside its color;
   otherwise it goes with them.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
-- In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
-  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
-  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
-  Calendar.
+- In a stack or grid card's editor, the preview draws your answers on the card you are editing and
+  leaves the others alone. Where it cannot tell for certain which card that is, the preview stays as
+  it was: the review still says what will change, and **Apply** still sets up the card you are
+  editing. That can happen in custom container cards, and between two cards that share one YAML
+  anchor you have just written in the code editor. The same goes for Split This Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
 - A new card from **By card** starts with a three-day List, the toolbar, and up to three
@@ -335,7 +338,8 @@ takes over the preview and shows the layout you are editing, even if the dashboa
 back at that width. The editor notes when this differs from the starting layout, as in
 **Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
 offer the layout being edited. Layout Defaults previews the configured start until you switch.
-Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
+Where the editor cannot tell which card in the preview you are editing, the preview stays as the
+dashboard has it, and the note stays away. Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
 a responsive fallback, open List. [Search](#search) finds the settings only another layout offers.
 
 Hiding a control does not delete its stored value. For example, these empty-day options remain
@@ -995,7 +999,7 @@ other entries, because the first entry decides how a duplicated event looks.
 
 **Split This Calendar** turns one entry into two, each with its own color and label, and writes
 both in one step that **Undo** takes back. From its Colors step on, the preview draws the two
-parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
+parts, which reach the YAML only once you split, as with
 [Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
 row under an entry page's **Which Events**, and the first action in its row's ⋮ on its profile's
@@ -1318,6 +1322,9 @@ a search result opens one.
   anywhere else in the editor. Picked from another page, its page says **Back to** and that
   page's name under its header, which returns there.
 - The preview's own taps, holds and Grid's drag do nothing while it is on.
+- In a stack, grid or conditional card, only the card you are editing answers, and the others stay
+  as they are. Where the preview sits beside the editor, turning the pick on brings a card further
+  down the stack into view.
 - A profile's chip, its row in the filter's menu, the row heading its split there, and the header
   of its lane open the profile's page; a list's row in that split opens the list's page. A lane
   several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
@@ -1333,9 +1340,11 @@ a search result opens one.
 ::: details When Pick From Preview Is Not Offered
 
 The button appears only where the editor can find the card's preview beside it, which is Home
-Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Anywhere else the
-editor opens, it draws no button, and the section rows and **Search** reach every setting there as
-before.
+Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Beside other cards
+it has to tell for certain which one you are editing, which it can in Home Assistant's own stack,
+grid and conditional cards, and may not be able to in custom container cards. Anywhere else the
+editor opens, and where it cannot tell, it draws no button, and the section rows and **Search**
+reach every setting there as before.
 Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.
 
 :::

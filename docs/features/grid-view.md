@@ -306,9 +306,10 @@ time_grid:
 - The pill reads the time as the card writes it, `14:50`, or `2:50` with a 12-hour clock, where
   the hour labels beside it already say AM or PM. The hour label it covers is hidden while it
   does.
-- The faint line runs under events, so it marks the hour and not the events. Today's line runs
-  across the event under way, over its color and under everything drawn on it, so it never
-  strikes through an event's text.
+- Both lines are thin and run over everything in the hours, the text of events and to-dos
+  included, so they never break where events overlap. The faint one is mostly transparent, so what
+  it crosses stays easy to read. Only an event you drag is drawn over them, and a press on a line
+  reaches the event under it.
 - Nothing is drawn while the days shown do not include today, or the current time falls outside
   the hours shown.
 - The pill takes no room of its own: it sits in the card's padding beside the hour labels, and
@@ -317,7 +318,8 @@ time_grid:
   or without today shown, so paging never moves the days.
 - A fixed [`axis_width`](#ruling-the-axis) too narrow for the whole pill, 44px at the default
   label size, or `show_axis_labels: false`, keeps the lines and draws no pill.
-- The line moves on as each minute begins.
+- The line moves on as each minute begins. At the first and last minutes shown the pill stays
+  inside the hours, so it can stand a little off its line.
 
 ### Coloring the Now Line
 
@@ -344,8 +346,7 @@ time_grid:
 ::: details High Contrast & Forced Colors
 
 With your system's forced colors on, the pill takes the highlight color, and today's line and
-dot the text color. Today's line runs over events there instead of under them, since an event's
-own color is replaced, and the faint line is left out.
+dot the text color. The faint line is left out.
 
 :::
 
@@ -864,8 +865,8 @@ repeating one asks first, as below.
 
 A repeating event opens the popover at its new times when you let go, and moves its repeat with it
 as a change of times in the popover does. One occurrence of a series asks whether the move is for
-**Only this event** or for **This and all future events**; a series the calendar returns whole
-shows **Save**. **Cancel** puts it back.
+**Only this event** or for **This and all future events**, and **Save** waits until you choose; a
+series the calendar returns whole shows **Save** alone. **Cancel** puts it back.
 
 If Home Assistant refuses the change, the event goes back where it was, and Home Assistant shows
 why at the bottom of the screen.

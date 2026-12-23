@@ -8,11 +8,13 @@
  * dashboard, and one shadow root further down on a sections dashboard, where the preview is a
  * section holding the card. So the search looks two shadow roots up from the editor at most, and
  * one down from each; a dashboard's own cards, which also run in preview while it is edited, sit
- * far deeper and are never reached. Where no card is found, the editor draws no Pick From Preview
- * button at all.
+ * far deeper and are never reached. In a stack's editor, whose preview shows every card of the
+ * stack, the card is paired rather than found: `findEditedCard`, which everything drawn on the
+ * preview goes through. Where no card is certain, the editor draws no Pick From Preview button.
  *
  * Home Assistant rebuilds the preview's card element on every change in preview mode, so the
- * picker never holds on to one: it watches the card's parent and follows the replacement.
+ * picker never holds on to one: the editor hands it the replacement as it is found
+ * (`scope-preview.ts`).
  */
 
 import { mdiCursorDefaultClickOutline } from '@mdi/js';
@@ -20,6 +22,7 @@ import { type TemplateResult, css, html } from 'lit';
 
 import { icon } from './icon';
 import { PICK_ORDER, type PickTarget } from '../pick';
+import { equalConfigs } from '../value';
 
 /** The card's own tag, which the build renames with the card (`rollup.config.mjs`). */
 export const CARD_TAG = 'calendar-card-pro-dev';
@@ -122,6 +125,204 @@ function previewIn(root: ShadowRoot, tag: string, skip: Node, down = 1): HTMLEle
   return undefined;
 }
 
+/** Where the preview's card is. */
+export interface PreviewPlace {
+  /** The card, where it is found for certain. */
+  readonly card?: HTMLElement;
+  /** The shadow roots to watch for the next one, as Home Assistant builds cards anew. */
+  readonly roots: ReadonlyArray<ShadowRoot>;
+}
+
+/** An element as this file reads it, a card of ours and an editor of Home Assistant's alike. */
+type Peer = HTMLElement & {
+  preview?: boolean;
+  editMode?: boolean;
+  given?: { readonly config: unknown };
+  value?: unknown;
+  _selectedCard?: unknown;
+};
+
+type Raw = Readonly<Record<string, unknown>>;
+
+/**
+ * The card found beside the editor, and the shadow roots it sits in up to the one it shares with
+ * the editor, Home Assistant's dialog; the document is never one of them.
+ *
+ * @param from - The editor
+ * @param card - The card, where one is found
+ * @returns The place
+ */
+export function placeOf(from: Element, card: HTMLElement | undefined): PreviewPlace {
+  const shared = new Set(rootsOf(from));
+  const roots: ShadowRoot[] = [];
+  for (const root of card === undefined ? [] : rootsOf(card)) {
+    roots.push(root);
+    if (shared.has(root)) break;
+  }
+  return { card, roots };
+}
+
+/**
+ * The shadow roots an element sits in, its own first.
+ *
+ * @param element - The element
+ * @returns The roots
+ */
+function rootsOf(element: Element): ShadowRoot[] {
+  const roots: ShadowRoot[] = [];
+  let root = element.getRootNode();
+  while (root instanceof ShadowRoot) {
+    roots.push(root);
+    root = root.host.getRootNode();
+  }
+  return roots;
+}
+
+/**
+ * The card in the dialog's preview that is the one being edited, a stack's child included.
+ *
+ * 🚨 Told by the object it was configured with, never by its title or its place in the preview. The
+ * dialog configures its preview with the very object its outermost editor holds as `value`, and a
+ * stack hands each card its own part of it (`hui-stack-card` › `setConfig`), from 2023.12 on. So
+ * the card is the one whose `given` is this card's part of that object. Which part is this
+ * card's is followed up the editors that hold this one (`placeIn`), each of which shows its card in
+ * `value`; what this editor itself was given says nothing, as card-mod hands every editor a copy,
+ * without its own key.
+ *
+ * In any other case there is no card, and nothing is drawn. One object standing in two places, as
+ * a YAML anchor makes one, could be either card. And a drawn card that is only equal says nothing
+ * of its place, not even as the only one: the preview may still draw a sibling as it was before
+ * the change that is about to rebuild it.
+ *
+ * The dialog is the shadow root holding that outermost editor. Nothing further up is searched: the
+ * dashboard's own card behind the dialog was configured with the very same object.
+ *
+ * @param from - The editor
+ * @param tag - The card's tag
+ * @returns The card, where it is certain, and what to watch
+ */
+export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
+  // The outermost editor so far, what it holds, and where this card stands in that.
+  let outermost: Peer | undefined;
+  let held: Raw | undefined;
+  let place: ReadonlyArray<string> = [];
+  let selected: unknown;
+  for (const host of rootsOf(from).map((root) => root.host as Peer)) {
+    if (!isPlain(host.value)) {
+      selected ??= host._selectedCard;
+      continue;
+    }
+    if (held !== undefined) {
+      const above = placeIn(host.value, held, selected);
+      if (above === undefined) return { roots: [] };
+      place = [...above, ...place];
+    }
+    outermost = host;
+    held = host.value;
+    selected = undefined;
+  }
+  // A container's editor may hold this one with no editor of Home Assistant's around it.
+  if (held !== undefined && place.length === 0 && held.type !== `custom:${tag}`)
+    return { roots: [] };
+  if (place.length === 0) {
+    const card = findPreviewCard(from, tag);
+    if (card !== undefined) return placeOf(from, card);
+  }
+  const dialog = outermost?.getRootNode();
+  if (held === undefined || !(dialog instanceof ShadowRoot)) return { roots: [] };
+
+  const roots: ShadowRoot[] = [];
+  const drawn: Peer[] = [];
+  const search = (root: ShadowRoot): void => {
+    roots.push(root);
+    for (const each of root.querySelectorAll<Peer>('*')) {
+      if (each === outermost || each.shadowRoot === null) continue;
+      if (each.localName !== tag) search(each.shadowRoot);
+      // `editMode` alone is how Home Assistant marked a preview before mid-2024.
+      else if (each.preview === true || each.editMode === true) drawn.push(each);
+    }
+  };
+  search(dialog);
+
+  const mine = partAt(held, place);
+  const [card, another] = drawn.filter((each) => each.given?.config === mine);
+  const certain = another === undefined && placesOf(held, (each) => each === mine).length === 1;
+  return { card: certain ? card : undefined, roots };
+}
+
+/**
+ * Where a configuration holds the card, or the stack, that the editor below it shows.
+ *
+ * Told by the slot that editor stands for. A stack's editor names the tab it shows, `_selectedCard`,
+ * by which it also writes the card back, so an Apply lands there too, and a container of one card,
+ * as a conditional card is, has one slot. That slot has to hold the very object the editor below
+ * holds, or, where that object stands nowhere, as with a copy, an equal one: a slot that
+ * contradicts the object tells nothing. Any other container says nothing of its slots, so there
+ * only the object will do.
+ *
+ * @param config - The configuration that holds the card
+ * @param card - The card, as the editor below holds it
+ * @param selected - The tab the editor between the two shows, where it says
+ * @returns The keys that lead to it, or `undefined` where it is not certain
+ */
+function placeIn(config: Raw, card: Raw, selected: unknown): ReadonlyArray<string> | undefined {
+  const slots = Object.entries(config).flatMap(([key, each]) =>
+    placesOf(each, (part) => isPlain(part) && typeof part.type === 'string').map((place) => [
+      key,
+      ...place,
+    ]),
+  );
+  const own = slots.filter((slot) => partAt(config, slot) === card);
+  const slot =
+    typeof selected === 'number' && Array.isArray(config.cards)
+      ? ['cards', `${selected}`]
+      : (slots.length === 1 ? slots : own.length === 1 ? own : [])[0];
+  if (slot === undefined) return undefined;
+  const part = partAt(config, slot);
+  const holds = own.length > 0 ? part === card : isPlain(part) && equalConfigs(part, card);
+  return holds ? slot : undefined;
+}
+
+/**
+ * What stands at a place in a configuration.
+ *
+ * @param config - The configuration
+ * @param place - The keys that lead there
+ * @returns The part
+ */
+function partAt(config: Raw, place: ReadonlyArray<string>): unknown {
+  return place.reduce<unknown>((each, key) => (each as Raw)[key], config);
+}
+
+/**
+ * Whether a value is a plain object, as a configuration is; an editor may keep anything else under
+ * `value`.
+ *
+ * @param value - The value
+ * @returns True for one
+ */
+function isPlain(value: unknown): value is Raw {
+  return (
+    value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+/**
+ * Every place in a configuration that holds what is looked for, as often as it stands there.
+ *
+ * @param value - The configuration, or a part of it
+ * @param wanted - What is looked for
+ * @returns The keys that lead to each place
+ */
+function placesOf(value: unknown, wanted: (each: unknown) => boolean): string[][] {
+  if (wanted(value)) return [[]];
+  return Array.isArray(value) || isPlain(value)
+    ? Object.entries(value).flatMap(([key, each]) =>
+        placesOf(each, wanted).map((place) => [key, ...place]),
+      )
+    : [];
+}
+
 /** A part found under the pointer. */
 export interface PickedPart {
   readonly target: PickTarget;
@@ -202,8 +403,6 @@ export interface PickerHooks {
   pick(part: PickedPart): void;
   /** Escape in the preview. */
   cancel(): void;
-  /** Where the preview is now, for when Home Assistant replaces the card. */
-  find(): HTMLElement | undefined;
 }
 
 /**
@@ -212,13 +411,21 @@ export interface PickerHooks {
  */
 export class PreviewPicker {
   private _card?: HTMLElement;
+  /** The dialog's shadow root, which the card and the editor share. */
+  private _dialog?: ShadowRoot;
   private _layer?: HTMLElement;
   private _style?: HTMLStyleElement;
-  private _watch?: MutationObserver;
   private _shown?: Element;
   private _touch = false;
 
-  constructor(private readonly _hooks: PickerHooks) {}
+  /**
+   * @param _editor - The editor
+   * @param _hooks - What the picker asks of it
+   */
+  constructor(
+    private readonly _editor: Element,
+    private readonly _hooks: PickerHooks,
+  ) {}
 
   /**
    * Starts on a card, or moves to it from the one it was on.
@@ -241,10 +448,9 @@ export class PreviewPicker {
     root.addEventListener('pointermove', this._move, { capture: true, passive: true });
     card.addEventListener('pointerleave', this._leave);
     window.addEventListener('scroll', this._scrolled, { capture: true, passive: true });
-    if (card.parentNode) {
-      this._watch = new MutationObserver(this._replaced);
-      this._watch.observe(card.parentNode, { childList: true });
-    }
+    const { roots } = placeOf(this._editor, card);
+    this._dialog = roots[roots.length - 1];
+    this._dialog?.addEventListener('keydown', this._escape, true);
   }
 
   /** Ends the pick, leaving the card as it was. */
@@ -257,17 +463,38 @@ export class PreviewPicker {
     root.removeEventListener('pointermove', this._move, true);
     card.removeEventListener('pointerleave', this._leave);
     window.removeEventListener('scroll', this._scrolled, true);
-    this._watch?.disconnect();
+    this._dialog?.removeEventListener('keydown', this._escape, true);
     this._style?.remove();
     this._layer?.remove();
-    this._card = this._layer = this._style = this._watch = this._shown = undefined;
+    this._card = this._dialog = this._layer = this._style = this._shown = undefined;
   }
+
+  /**
+   * Ends the pick on Escape wherever focus sits in the dialog, as a click beside the card puts it
+   * on the dialog itself, which would close. Heard on the way down, since Home Assistant's dialog
+   * lets no key back up. The editor hears its own, and whatever is open on top in the dialog, a
+   * list of choices or a second dialog, closes first; another dialog has a root of its own.
+   */
+  private _escape = (event: Event): void => {
+    if ((event as KeyboardEvent).key !== 'Escape') return;
+    const path = event.composedPath();
+    const inside = path
+      .slice(0, path.indexOf(this._dialog!))
+      .filter((each): each is Element => each instanceof Element);
+    const onTop =
+      !inside.includes(this._card!) &&
+      (inside.some((each) => each.matches('[popover], [aria-expanded="true"]')) ||
+        inside.filter((each) => each.localName === 'dialog').length > 1);
+    if (onTop || inside.includes(this._editor)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this._hooks.cancel();
+  };
 
   private _swallow = (event: Event): void => {
     if (event.type === 'pointerdown') this._touch = (event as PointerEvent).pointerType === 'touch';
     // A key's default still runs, so Tab moves through the preview and Enter on a button clicks
-    // it, which picks; only the card's own key handling is kept out.
-    if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') this._hooks.cancel();
+    // it, which picks; only the card's own key handling is kept out. Escape never gets here.
     event.stopPropagation();
     if (PREVENTED.has(event.type)) event.preventDefault();
   };
@@ -302,11 +529,6 @@ export class PreviewPicker {
       const part = partOn([this._shown], this._card);
       if (part) this._show(part);
     }
-  };
-
-  private _replaced = (): void => {
-    const card = this._hooks.find();
-    if (card && card !== this._card) this.attach(card);
   };
 
   private _hide(): void {

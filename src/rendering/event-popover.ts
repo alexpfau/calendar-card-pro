@@ -30,7 +30,8 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
-import { DatePicker } from './date-picker';
+import { type OpenDateField, openDateFieldPicker, renderDateField } from './date-field';
+import type { DatePicker } from './date-picker';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
@@ -44,7 +45,6 @@ import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
-import { intlLocales } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { formatNameList } from '../utils/format';
@@ -291,6 +291,11 @@ export class EventPopover extends Shell.PopoverShell {
   @state() private _draft?: Model.Draft;
   @state() private _editing?: Cell;
   @state() private _phase: Phase = 'edit';
+  /**
+   * The occurrences chosen in a repeating event's question, undefined until one is. Kept through a
+   * delete that failed, so trying again takes one press.
+   */
+  @state() private _scope?: Writes.RecurrenceRange;
   @state() private _error?: string;
   @state() private _map?: {
     tiles: EventMap.MapTile[];
@@ -473,6 +478,7 @@ export class EventPopover extends Shell.PopoverShell {
     const pressedWith = params.anchor?.pointerType;
     this._touched = pressedWith === 'touch' || pressedWith === 'pen';
     this._ghostPossible = this._touched;
+    this._scope = undefined;
     this._phase = this._recurring && this._dropped ? 'update' : 'edit';
     this._zoneMoved = false;
     this._error = undefined;
@@ -539,7 +545,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._fieldPicker.picker.closeDialog();
       return false;
     }
-    if (this._phase === 'update' || this._phase === 'delete') return this._backOut();
+    if (this._asks) return this._backOut();
     return this._requestClose('discard');
   }
 
@@ -548,6 +554,7 @@ export class EventPopover extends Shell.PopoverShell {
   //---------------------------------------------------------------------------
 
   protected updated(changed: PropertyValues): void {
+    if (this._fieldPicker && !this._fieldPicker.field.isConnected) this._removeFieldPicker();
     if (this._zoneMoved && this._params && !this._busy && !this._closing) {
       this._requestClose('discard');
     }
@@ -569,12 +576,29 @@ export class EventPopover extends Shell.PopoverShell {
     const phases = changed as Map<string, unknown>;
     if (phases.has('_phase')) {
       const before = phases.get('_phase');
-      if (this._phase === 'update' || this._phase === 'delete') {
-        this.renderRoot.querySelector<HTMLElement>('.ask button')?.focus();
+      if (this._asks) {
+        this._focusAnswer();
       } else if (this._phase === 'edit' && (before === 'update' || before === 'delete')) {
         this._focusStart();
       }
     }
+  }
+
+  /**
+   * Brings the question into sight and focuses the answer chosen, else the first. On a panel that
+   * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
+   * its top or its foot has come to rest under the answers, with a refusal above it in sight too.
+   */
+  private _focusAnswer(): void {
+    const ask = this.renderRoot.querySelector('.ask');
+    const panel = this._panel;
+    const from = this.renderRoot.querySelector('.error') ?? ask;
+    if (!ask || !panel || !from) return;
+    panel.scrollTop += from.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    this._focusOnPurpose(
+      ask.querySelector<HTMLElement>('input:checked') ??
+        ask.querySelector<HTMLElement>('input, button'),
+    );
   }
 
   /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
@@ -631,6 +655,61 @@ export class EventPopover extends Shell.PopoverShell {
     return false;
   }
 
+  /**
+   * Asks which occurrences a change or a delete covers, or whether to delete a single event, with
+   * nothing chosen yet.
+   *
+   * @param phase - What is asked about
+   */
+  private _ask(phase: 'update' | 'delete'): void {
+    this._scope = undefined;
+    this._phase = phase;
+  }
+
+  /**
+   * Whether the question is a choice confirmed by its own Save or Delete: a repeating event's,
+   * where both answers apply. A move to another calendar takes the series' future along only where
+   * it can do so whole; elsewhere it moves the occurrence pressed alone, the one answer left.
+   */
+  private get _choosesScope(): boolean {
+    if (!this._recurring) return false;
+    if (this._phase === 'delete') return true;
+    if (this._phase !== 'update') return false;
+    return this._draft?.calendarId === this._params?.calendarId || this._seriesMovable;
+  }
+
+  /** Whether it asks something before it writes: which occurrences, or whether to delete. */
+  private get _asks(): boolean {
+    return this._phase === 'update' || this._phase === 'delete';
+  }
+
+  /**
+   * Runs a button that raises or answers a question, and drops the rest of the same press. What it
+   * does may change what lies under the pointer: a panel growing downward as it asks puts an
+   * answer where Save was, a write that fails at once puts the same button back, and going back
+   * puts the form's Cancel, which discards, where the question's was. The keyboard and a press
+   * elsewhere go through at once, but on the backdrop or a button marked `data-guard-press`, which
+   * writes or dismisses (`_guardRepeatPress`). A save that asks nothing holds nothing.
+   *
+   * @param run - What the button does
+   * @returns The button's click
+   */
+  private _once(run: () => void): (ev: MouseEvent) => void {
+    return (ev) => {
+      const asked = this._asks;
+      run();
+      if (asked || this._asks) this._guardRepeatPress(ev);
+    };
+  }
+
+  /** Saves or deletes the occurrences chosen; nothing while none are. */
+  private _confirmScope(): void {
+    const range = this._scope;
+    if (range === undefined || !this._choosesScope) return;
+    if (this._phase === 'delete') void this._delete(range);
+    else this._requestClose('save', range);
+  }
+
   /** Whether a save or a delete is waiting on Home Assistant. */
   private get _busy(): boolean {
     return this._phase === 'saving';
@@ -671,7 +750,7 @@ export class EventPopover extends Shell.PopoverShell {
       return false;
     }
     if (params.mode === 'event' && this._recurring && range === undefined) {
-      this._phase = 'update';
+      this._ask('update');
       this._editing = undefined;
       return false;
     }
@@ -962,7 +1041,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private readonly _onCancel = (ev: Event): void => {
     ev.preventDefault();
-    if (this._phase === 'update' || this._phase === 'delete') {
+    if (this._asks) {
       this._backOut();
       return;
     }
@@ -1157,9 +1236,14 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Puts focus where the panel starts, on purpose (`_focusOnPurpose`): `_ghostFocus` never takes
    * it for a derived event's. A to-do's add form starts in its title field however it opened, and
-   * opened by a finger, that guard blurred the title only to focus it again, over and over.
+   * opened by a finger, that guard blurred the title only to focus it again, over and over. Opened
+   * on a question, as by a drop in a grid, it starts on the answers.
    */
   protected _focusStart(): void {
+    if (this._asks) {
+      this._focusAnswer();
+      return;
+    }
     this._focusing = true;
     try {
       super._focusStart();
@@ -1264,7 +1348,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _update(changes: Partial<Model.Draft>): void {
     if (!this._draft || this._busy) return;
+    const chose = this._choosesScope;
     this._draft = { ...this._draft, ...changes };
+    // Changed under its question so that one answer is left, or both are again: chosen afresh.
+    if (chose !== this._choosesScope) this._scope = undefined;
     this._error = undefined;
     this._params?.changed?.(this._draft);
   }
@@ -1299,60 +1386,29 @@ export class EventPopover extends Shell.PopoverShell {
     opened?.picker.remove();
   }
 
-  private _openFieldPicker(event: MouseEvent, kind: DateField): void {
-    const field = event.currentTarget;
+  private readonly _openFieldPicker: OpenDateField = (field, pick) => {
     const params = this._params;
-    if (
-      !(field instanceof HTMLButtonElement) ||
-      !params ||
-      !this._editable ||
-      this._busy ||
-      this._fieldPicker
-    )
-      return;
-    const date = Times.parseDate(field.value);
-    if (!date) {
-      Logger.warn('Event popover: the date field has no readable day', kind);
-      return;
-    }
-
-    // Keep the focus return and Back local. A sibling modal lets the form stay open without
-    // treating the picker's pointer and keyboard events as events inside the form's dialog.
-    if (this._focused !== field) this._focusOnPurpose(field);
-    const picker = new DatePicker();
-    const opened = { field, picker };
-    this._fieldPicker = opened;
-    picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
-    const rect = field.getBoundingClientRect();
-    picker.showDialog({
-      anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
+    if (!params || this._busy || this._fieldPicker) return;
+    const picker = openDateFieldPicker(field, field.value, {
       dark: params.dark,
       feedback: params.feedback,
-      language: params.cardLanguage ?? params.language,
-      date,
-      ...(params.datePickerCalendar?.() ?? {
+      language: this._cardLanguage,
+      calendar: params.datePickerCalendar?.() ?? {
         firstDay: getFirstDayOfWeek('system', this.hass?.locale),
         todayColor: 'var(--primary-color, #03a9f4)',
         tints: {},
         isWeekend: (day: Date) => isWeekendDate(day, this.hass),
-      }),
-      pick: (day) => {
-        if (this._fieldPicker !== opened) return;
-        const value = Times.dateValue(day);
-        if (value === field.value) return;
-        if (kind === 'start') this._setStartDate(value);
-        else if (kind === 'end') this._setEndDate(value);
-        else this._setRule({ end: { kind: 'on', until: value } });
       },
-      embedded: true,
+      focus: (button) => this._focusOnPurpose(button),
+      pick: (day) => {
+        if (day !== field.value) pick(day);
+      },
       didClose: () => {
-        if (this._fieldPicker !== opened) return;
-        if (field.isConnected && this._focused !== field) this._focusOnPurpose(field);
-        this._removeFieldPicker();
+        this._fieldPicker = undefined;
       },
     });
-    this.shadowRoot!.append(picker);
-  }
+    if (picker) this._fieldPicker = { field, picker };
+  };
 
   private _setStartDate(value: string): void {
     const from = this._startHeld ?? this._draft;
@@ -1577,6 +1633,7 @@ export class EventPopover extends Shell.PopoverShell {
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+            data-guard-press
             type=${details ? 'button' : nothing}
             aria-label=${details ? exitLabel : nothing}
             title=${details ? exitLabel : nothing}
@@ -1603,7 +1660,11 @@ export class EventPopover extends Shell.PopoverShell {
     const session = params.todo!;
     if (this._todoAttached !== session) {
       this._todoAttached = session;
-      session.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+      session.attach?.(
+        this.renderRoot as ShadowRoot,
+        () => this.requestUpdate(),
+        this._openFieldPicker,
+      );
     }
     const place = this._place;
     return html`
@@ -1640,6 +1701,7 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<button
       type="button"
       class=${this._detailsExitClass(back)}
+      data-guard-press
       aria-label=${label}
       title=${label}
       @click=${() => this._requestClose('discard')}
@@ -1689,7 +1751,11 @@ export class EventPopover extends Shell.PopoverShell {
   ): TemplateResult {
     if (this._todoAttached !== shared.todo) {
       this._todoAttached = shared.todo;
-      shared.todo.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+      shared.todo.attach?.(
+        this.renderRoot as ShadowRoot,
+        () => this.requestUpdate(),
+        this._openFieldPicker,
+      );
     }
     const todo = this._addMode === 'todo' && this._todo === shared.todo ? shared.todo : undefined;
     const color = todo
@@ -1735,7 +1801,11 @@ export class EventPopover extends Shell.PopoverShell {
                   >
                     ${titleText || this._titleName}
                   </h2>
-                  <button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                  <button
+                    class="btn reveal"
+                    data-guard-press
+                    @click=${() => this._requestClose('discard')}
+                  >
                     ${this._t('close')}
                   </button>
                   ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
@@ -2081,65 +2151,30 @@ export class EventPopover extends Shell.PopoverShell {
     </div>`;
   }
 
-  /** Matches Home Assistant's numeric date input without changing the form's stored day. */
-  private _numericEventDate(date: Date, language: string, format: string | undefined): string {
-    const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
-    if (format === 'system')
-      return new Intl.DateTimeFormat(undefined, Zone.intl(options)).format(date);
-    const formatter = new Intl.DateTimeFormat(intlLocales(language), Zone.intl(options));
-    if (format !== 'DMY' && format !== 'MDY' && format !== 'YMD') return formatter.format(date);
-
-    const parts = formatter.formatToParts(date);
-    const find = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find((part) => part.type === type)?.value;
-    const values = { D: find('day'), M: find('month'), Y: find('year') };
-    if (!values.D || !values.M || !values.Y) return formatter.format(date);
-    const last = parts[parts.length - 1];
-    const suffix =
-      last?.type === 'literal' && !(language === 'bg' && format === 'YMD') ? last.value : '';
-    const order =
-      format === 'DMY'
-        ? [values.D, values.M, values.Y]
-        : format === 'MDY'
-          ? [values.M, values.D, values.Y]
-          : [values.Y, values.M, values.D];
-    return order.join(find('literal') ?? '') + suffix;
-  }
-
   private _dateField(kind: DateField, value: string): TemplateResult {
-    const language = this._cardLanguage;
     const locale = this.hass?.locale;
-    const numericLanguage = locale?.language ?? this._params!.language;
-    const format = locale?.date_format;
-    const date = Times.parseDate(value);
-    const short = date ? this._numericEventDate(date, numericLanguage, format) : value;
-    const full = date
-      ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(
-          date,
-        )
-      : value;
-    const label = kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind);
-    return html`<button
-      type="button"
-      class="date-field"
-      value=${value}
-      aria-labelledby=${`event-date-label-${kind} event-date-value-${kind}`}
-      aria-haspopup="dialog"
-      @focus=${kind === 'start' ? this._holdStart : nothing}
-      @blur=${
-        kind === 'start'
-          ? (ev: FocusEvent) => {
-              if (this._fieldPicker?.field !== ev.currentTarget) this._startHeld = undefined;
-            }
-          : nothing
-      }
-      @click=${(ev: MouseEvent) => this._openFieldPicker(ev, kind)}
-    >
-      <span class="visually-hidden" id=${`event-date-label-${kind}`}>${label}</span>
-      <span class="visually-hidden" id=${`event-date-value-${kind}`} lang=${language}>${full}</span>
-      <bdi aria-hidden="true" lang=${format === 'system' ? nothing : numericLanguage}>${short}</bdi
-      >${fieldEnd(mdiCalendarBlankOutline)}
-    </button>`;
+    return renderDateField({
+      ids: [`event-date-label-${kind}`, `event-date-value-${kind}`],
+      label: kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind),
+      value,
+      language: this._cardLanguage,
+      numericLanguage: locale?.language ?? this._params!.language,
+      format: locale?.date_format,
+      ...(kind === 'start' && {
+        onFocus: this._holdStart,
+        onBlur: (ev: FocusEvent) => {
+          if (this._fieldPicker?.field !== ev.currentTarget) this._startHeld = undefined;
+        },
+      }),
+      onOpen: (field) => {
+        if (!this._editable) return;
+        this._openFieldPicker(field, (picked) => {
+          if (kind === 'start') this._setStartDate(picked);
+          else if (kind === 'end') this._setEndDate(picked);
+          else this._setRule({ end: { kind: 'on', until: picked } });
+        });
+      },
+    });
   }
 
   /**
@@ -2584,53 +2619,53 @@ export class EventPopover extends Shell.PopoverShell {
     return this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing;
   }
 
+  /**
+   * The question a change or a delete asks before anything is written. A repeating event's is a
+   * choice of occurrences, neither chosen for the viewer, that the foot's Save or Delete confirms
+   * (`_renderFoot`): a slip only changes the choice, and a second press or Return meant for the
+   * form answers nothing. Where one answer is left, that answer is the button.
+   */
   private _renderQuestion(): TemplateResult | typeof nothing {
-    if (this._phase === 'update') {
-      // A move takes the series' future along only where it can do so whole; elsewhere it
-      // moves the occurrence pressed alone, the one choice left.
-      const moving = this._draft?.calendarId !== this._params?.calendarId;
-      const future = !moving || this._seriesMovable;
-      return html`<div class="ask" role="group" aria-label=${this._t('updateRecurring')}>
-        <b>${this._t('updateRecurring')}</b>
-        ${
-          future
-            ? html`<button
-                class="btn primary"
-                @click=${() => void this._requestClose('save', 'THISANDFUTURE')}
-              >
-                ${this._t('future')}
-              </button>`
-            : nothing
-        }
-        <button class="btn" @click=${() => void this._requestClose('save', '')}>
-          ${this._t('thisEvent')}
-        </button>
-        <button class="btn words cancel" @click=${() => this._backOut()}>
-          ${this._t('cancel')}
-        </button>
+    const asksDelete = this._phase === 'delete';
+    if (!asksDelete && this._phase !== 'update') return nothing;
+    if (this._choosesScope) {
+      const question = this._t(asksDelete ? 'deleteRecurring' : 'updateRecurring');
+      const answer = (range: Writes.RecurrenceRange, text: string) =>
+        html`<label class="btn scope">
+          <input
+            type="radio"
+            name="scope"
+            .checked=${this._scope === range}
+            @change=${() => (this._scope = range)}
+          />
+          <span>${text}</span>
+        </label>`;
+      return html`<div class="ask" role="radiogroup" aria-label=${question}>
+        <b>${question}</b>
+        ${answer('', this._t('thisEvent'))} ${answer('THISANDFUTURE', this._t('future'))}
       </div>`;
     }
-    if (this._phase !== 'delete') return nothing;
-    if (!this._recurring) {
-      return html`<div class="ask" role="group" aria-label=${this._t('deletePrompt')}>
-        <b>${this._t('deletePrompt')}</b>
-        <button class="btn danger" @click=${() => void this._delete('')}>
-          ${this._t('delete')}
-        </button>
-        <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
-          ${this._t('cancel')}
-        </button>
-      </div>`;
-    }
-    return html`<div class="ask" role="group" aria-label=${this._t('deleteRecurring')}>
-      <b>${this._t('deleteRecurring')}</b>
-      <button class="btn danger" @click=${() => void this._delete('')}>
-        ${this._t('thisEvent')}
-      </button>
-      <button class="btn danger" @click=${() => void this._delete('THISANDFUTURE')}>
-        ${this._t('future')}
-      </button>
-      <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+    const question = this._t(asksDelete ? 'deletePrompt' : 'updateRecurring');
+    return html`<div class="ask" role="group" aria-label=${question}>
+      <b>${question}</b>
+      ${
+        asksDelete
+          ? html`<button
+              class="btn danger"
+              data-guard-press
+              @click=${this._once(() => void this._delete(''))}
+            >
+              ${this._t('delete')}
+            </button>`
+          : html`<button
+              class="btn"
+              data-guard-press
+              @click=${this._once(() => this._requestClose('save', ''))}
+            >
+              ${this._t('thisEvent')}
+            </button>`
+      }
+      <button class="btn words cancel" data-guard-press @click=${this._once(() => this._backOut())}>
         ${this._t('cancel')}
       </button>
     </div>`;
@@ -2640,7 +2675,8 @@ export class EventPopover extends Shell.PopoverShell {
    * The row under the cells: Delete for a stored event, on the left, and once anything was
    * changed Cancel and Save on the right, Add for a new event. Cancel throws the changes away
    * and closes, as Escape, Back, Close and a press on the backdrop do; Save, or Return in the
-   * title, is the one way to write a change. A new event has nothing to delete.
+   * title, is the one way to write a change. A new event has nothing to delete. Under a repeating
+   * event's question, Cancel goes back to the form, and Save or Delete waits for a choice.
    */
   private _renderFoot(): TemplateResult | typeof nothing {
     const params = this._params!;
@@ -2654,6 +2690,26 @@ export class EventPopover extends Shell.PopoverShell {
         </button>
       </div>`;
     }
+    if (this._choosesScope) {
+      const asksDelete = this._phase === 'delete';
+      return html`<div class="foot">
+        <button
+          class="btn end words cancel"
+          data-guard-press
+          @click=${this._once(() => this._backOut())}
+        >
+          ${this._t('cancel')}
+        </button>
+        <button
+          class="btn ${asksDelete ? 'danger' : 'primary'} confirm"
+          data-guard-press
+          ?disabled=${this._scope === undefined}
+          @click=${this._once(() => this._confirmScope())}
+        >
+          ${this._t(asksDelete ? 'delete' : 'save')}
+        </button>
+      </div>`;
+    }
     if (this._phase !== 'edit') return nothing;
     const canDelete = params.mode === 'event' && params.canDelete;
     const changed = this._editable && this._dirty;
@@ -2661,17 +2717,29 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn words" @click=${() => (this._phase = 'delete')}>
+          ? html`<button
+              class="btn words"
+              data-guard-press
+              @click=${this._once(() => this._ask('delete'))}
+            >
               ${this._t('delete')}
             </button>`
           : nothing
       }
       ${
         changed
-          ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
+          ? html`<button
+                class="btn end words cancel"
+                data-guard-press
+                @click=${() => this._requestClose('discard')}
+              >
                 ${this._t('cancel')}
               </button>
-              <button class="btn primary" @click=${() => this._requestClose('save')}>
+              <button
+                class="btn primary"
+                data-guard-press
+                @click=${this._once(() => this._requestClose('save'))}
+              >
                 ${this._t(params.mode === 'new' ? 'add' : 'save')}
               </button>`
           : nothing
@@ -3257,7 +3325,8 @@ export class EventPopover extends Shell.PopoverShell {
       padding: 0 12px;
       border-radius: 18px;
     }
-    .foot .btn.primary {
+    .foot .btn.primary,
+    .foot .btn.danger {
       padding: 0 16px;
     }
     .ask .btn {
@@ -3289,6 +3358,53 @@ export class EventPopover extends Shell.PopoverShell {
        Its box still meets the answer's above without reaching into it. */
     .ask .btn.words {
       margin-top: -6px;
+    }
+    /* A repeating event's answers are choices, not buttons that act: a ring at the start of each,
+       filled once chosen, and the row outlined in the accent's ink, as "Which list?" outlines its
+       choice. The radio button covers its row, so the row is the press, the ring drawn round the
+       row the focus's, and its state is read without color. */
+    .ask .btn.scope {
+      position: relative;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      padding-block: 6px;
+      padding-inline: 42px 14px;
+      text-align: start;
+    }
+    .scope input {
+      appearance: none;
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      border: 1.5px solid transparent;
+      border-radius: inherit;
+      cursor: pointer;
+      /* Clear of the foot, which stays over a scrolling panel's last rows. */
+      scroll-margin-block-end: calc(56px + var(--panel-end));
+    }
+    .scope input::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 12.5px;
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      margin-block-start: -9px;
+      border: 2px solid var(--dim-text);
+      border-radius: 50%;
+    }
+    .scope input:checked {
+      border-color: var(--accent-ink);
+    }
+    .scope input:checked::before {
+      border: 5.5px solid var(--accent-ink);
+    }
+    /* Waiting for a choice: it answers neither the pointer nor a press. */
+    .foot .confirm:disabled {
+      opacity: 0.4;
+      pointer-events: none;
     }
     .btn.primary {
       background: var(--accent);

@@ -115,11 +115,12 @@ const UNMEASURED_HEIGHT = 420;
 export const GHOST_MS = 700;
 
 const DOUBLE_PRESS_MS = 500;
+const DOUBLE_PRESS_MOUSE_RADIUS = 4;
+const DOUBLE_PRESS_TOUCH_RADIUS = 12;
 const PRESS_EVENTS = [
   'pointerdown',
   'pointerup',
-  'touchstart',
-  'touchend',
+  'pointercancel',
   'mousedown',
   'mouseup',
   'click',
@@ -1139,8 +1140,9 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
  * field, as typing leaves it, they are stopped everywhere. A field of several lines that grows
  * with its words rather than scrolling, as the popovers' titles do, has nothing of its own to
  * scroll, so the page scrolled under it just the same; it is taken as a one-line field. A button,
- * a switch and the like take Space; a link takes nothing, and Space scrolls the page from one. A
- * date, a time, a number, a choice or text that scrolls takes them all.
+ * a switch and the like take Space, and a radio button the arrows that move its choice as well; a
+ * link takes nothing, and Space scrolls the page from one. A date, a time, a number, a choice or
+ * text that scrolls takes them all.
  *
  * @param target - Where the key was pressed
  * @param key - The key
@@ -1156,6 +1158,7 @@ function controlTakes(target: EventTarget | undefined, key: string): boolean {
   if (target instanceof HTMLInputElement) {
     const type = target.type.toLowerCase();
     if (LINE_FIELDS.has(type)) return lineTakes(target, key);
+    if (type === 'radio' && (key === 'ArrowDown' || key === 'ArrowUp')) return true;
     if (PRESSED_FIELDS.has(type)) return key === ' ';
     return true;
   }
@@ -2130,24 +2133,95 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Keeps a repeat press off the controls just revealed by a panel transition. Capture above
-   * both surfaces so the guard can outlive a closed modal. Keyboard and assistive clicks pass.
+   * Keeps a repeat press near the transition off the controls just revealed. A form's backdrop
+   * and buttons that write or dismiss it are guarded at any distance. A press on a departing
+   * picker stays guarded if it lifts over the form. Leave native touch events free to scroll.
    */
-  protected _guardRepeatPress(): void {
+  protected _guardRepeatPress(origin: MouseEvent, guardClosingSurface = false): void {
+    if (!origin.detail) return;
     const view = this.ownerDocument.defaultView;
     if (!view) return;
+    const { clientX, clientY } = origin;
     const until = Date.now() + DOUBLE_PRESS_MS;
+    const root = this.getRootNode();
+    const form = root instanceof ShadowRoot && root.host instanceof PopoverShell ? root.host : this;
+    const onFormAction = (ev: MouseEvent): boolean => {
+      const dialog = form._dialog;
+      if (!dialog?.open) return false;
+      const path = ev.composedPath();
+      const index = path.indexOf(dialog);
+      return (
+        index === 0 ||
+        (index > 0 &&
+          path
+            .slice(0, index)
+            .some((node) => node instanceof Element && node.hasAttribute('data-guard-press')))
+      );
+    };
+    const nearOrigin = (ev: MouseEvent): boolean => {
+      const radius =
+        ev instanceof PointerEvent && ev.pointerType === 'touch'
+          ? DOUBLE_PRESS_TOUCH_RADIUS
+          : DOUBLE_PRESS_MOUSE_RADIUS;
+      return Math.hypot(ev.clientX - clientX, ev.clientY - clientY) <= radius;
+    };
+    const blockedPointers = new Set<number>();
+    let pressBlocked: boolean | undefined;
+    let clickUntil = until;
+    let timer: ReturnType<typeof setTimeout>;
+    const clear = (): void => {
+      clearTimeout(timer);
+      for (const type of PRESS_EVENTS) view.removeEventListener(type, stop, true);
+      view.removeEventListener('blur', clear);
+    };
+    const expire = (): void => {
+      if (!blockedPointers.size) clear();
+    };
     const stop = (ev: Event): void => {
-      if (Date.now() >= until || (ev.type === 'click' && ev instanceof MouseEvent && !ev.detail))
-        return;
+      if (!(ev instanceof MouseEvent) || (ev.type === 'click' && !ev.detail)) return;
+      const now = Date.now();
+      if (ev instanceof PointerEvent && ev.type === 'pointerdown') {
+        blockedPointers.delete(ev.pointerId);
+        if (now >= until) {
+          pressBlocked = false;
+          expire();
+          return;
+        }
+        pressBlocked =
+          nearOrigin(ev) ||
+          onFormAction(ev) ||
+          (guardClosingSurface && this._closing && ev.composedPath().includes(this));
+        if (pressBlocked) blockedPointers.add(ev.pointerId);
+      } else if (
+        ev instanceof PointerEvent &&
+        (ev.type === 'pointerup' || ev.type === 'pointercancel')
+      ) {
+        pressBlocked = blockedPointers.delete(ev.pointerId);
+        if (ev.type === 'pointercancel') {
+          if (now >= clickUntil) expire();
+          return;
+        }
+        if (pressBlocked) {
+          // WebKit can deliver a touch tap's click as a mouse event with a different pointer ID.
+          clickUntil = now + DOUBLE_PRESS_MS;
+          clearTimeout(timer);
+          timer = setTimeout(expire, DOUBLE_PRESS_MS);
+        }
+      }
+      // WebKit can send a touch tap's click to a button beside where the finger landed, so a click
+      // is judged by its own target too.
+      const onAction = now < until && onFormAction(ev);
+      const blocked =
+        (ev.type === 'click' && onAction) ||
+        (pressBlocked ?? (onAction || (now < until && nearOrigin(ev))));
+      if (!blocked) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };
     for (const type of PRESS_EVENTS)
       view.addEventListener(type, stop, { capture: true, passive: false });
-    setTimeout(() => {
-      for (const type of PRESS_EVENTS) view.removeEventListener(type, stop, true);
-    }, DOUBLE_PRESS_MS);
+    view.addEventListener('blur', clear);
+    timer = setTimeout(expire, DOUBLE_PRESS_MS);
   }
 
   /**

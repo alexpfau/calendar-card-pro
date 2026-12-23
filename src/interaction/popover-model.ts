@@ -83,8 +83,12 @@ export interface PopoverAnchor {
  * and keeps its own state; the popover places it, frames it and closes it.
  */
 export interface TodoPopoverSession {
-  /** The popover's root, where its styles go, and how to draw it again. */
-  attach?(root: ShadowRoot, update: () => void): void;
+  /** The popover's root, how to draw it again, and how to open its nested date picker. */
+  attach?(
+    root: ShadowRoot,
+    update: () => void,
+    openDate: import('../rendering/date-field').OpenDateField,
+  ): void;
   /**
    * The panel's content.
    *

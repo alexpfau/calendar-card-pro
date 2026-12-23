@@ -20,6 +20,7 @@ import { UI, VERSION } from '../src/config/constants';
 import { resolveAvatar } from '../src/rendering/avatar-shape';
 import { ChipStrip, syncStripEdges } from '../src/rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
+import { renderDateField } from '../src/rendering/date-field';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -58,6 +59,7 @@ const kit = (): TodoKit => ({
     choice: renderChoice,
     choiceStyles,
   },
+  dateField: renderDateField,
   arriveFrom,
   switchSide,
   swipe: {
@@ -215,6 +217,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The List Switcher: the block shown alone, held by the card, its row's strip, and what an avatar
   // as written draws (backlog item 904).
   74: ['f59494a178ca5df9'],
+  // To-do forms and inline rows use the card's date field and picker.
+  75: ['6dfa0a861f56e434'],
+  76: ['395d06225205c34f'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
