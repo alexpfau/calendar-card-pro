@@ -11264,6 +11264,8 @@ class CalendarCardPro extends LitElement {
       } else {
         litRender(template, host, { host: this });
       }
+      // While a drag carries an event it floats over the now line (.grid-new-event).
+      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
     }
     this._fitNewBlocks();
     this._markMoveOrigin();

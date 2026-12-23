@@ -9281,9 +9281,10 @@ export const cardStyles = css`
        .grid-rules      plain grid item   the hour lines
        .grid-day-body   position relative the blocks, above all three (in .grid-day-plane)
        .grid-separator  z-index 1         the vertical day rules, above the blocks
-       .grid-now-line   z-index 2         today's now line and its dot, above both
+       .grid-now-dot    z-index 2         today's now dot, above both
        .grid-allday-band z-index 2        banners paint over the rules crossing the band
        .grid-boundary   z-index 3         the band's own rules, never covered by a banner
+       .grid-now-line   z-index 3         today's now line, over the rule closing the hours
        .grid-head       z-index 4         the rows above the hours while pinned, over all
                                           of the above as the hours scroll under it; the
                                           band, its rules and their pieces of the tints and
@@ -9370,7 +9371,7 @@ export const cardStyles = css`
      would be left little or nothing of the hours to scroll through.
 
      z-index 4 and 5 put them above every rung of the painting ladder in the body (the separators
-     at 1, the now dot at 2, the closing rule at 3), which scroll under them, and the head above
+     at 1, the now dot at 2, the closing rule and the now line at 3), which scroll under them, and the head above
      the band's box, which spans its rows. Each also becomes a stacking context, in which its own
      children keep the same ladder among themselves.
 
@@ -9769,8 +9770,8 @@ export const cardStyles = css`
      A wrapper rather than the body itself, so the now line and its dot stay out of whatever
      the container does to painting. Chrome 155 makes no stacking context of a size
      container, but the specification once applied layout containment with it, which does;
-     on the body that would trap their z-index 2 under the vertical day rules at
-     z-index 1, which they are meant to cross. Here it could trap only the blocks, which carry
+     on the body that would trap both under the vertical day rules at z-index 1,
+     which they are meant to cross. Here it could trap only the blocks, which carry
      no z-index of their own and already paint below those rules. */
   .grid-day-plane {
     position: absolute;
@@ -11473,10 +11474,12 @@ export const cardStyles = css`
     }
   }
 
-  /* Over everything the hours draw: the blocks with their text, accent bars and faces, the
-     to-dos, and the vertical day rules at z-index 1. One line, so nothing of it can stand a pixel
-     off the rest. Under what opens over the grid: the rows pinned above the hours, a crammed
-     grid's pinned axis, and an event while a drag moves it (below). It takes no press.
+  /* Over everything the hours draw: the blocks with their text, accent bars, faces and rings, the
+     to-dos, the vertical day rules at z-index 1, and at z-index 3 with the rule closing the hours,
+     which comes before it in the grid and would cover it in the last minute. One line, so nothing
+     of it can stand a pixel off the rest. Under what opens over the grid: the rows pinned above the
+     hours, a crammed grid's pinned axis, and an event while a drag moves it (below). It takes no
+     press.
 
      It starts at the dot's center, half the gutter before the column, which on the first day is
      the pill's end, and runs past the column's end across the gutter and over the next day's
@@ -11489,24 +11492,49 @@ export const cardStyles = css`
     margin-top: calc(-0.5 * var(--calendar-card-grid-now-width));
     border-top: var(--calendar-card-grid-now-width) solid var(--calendar-card-grid-now-ink);
     pointer-events: none;
-    z-index: 2;
-  }
-
-  /* A keyboard focus ring, or a search result's, on an event under way is whole: the line goes
-     beneath the blocks while one is drawn, which it precedes in the day body. */
-  .grid-day-body:has(.grid-event-now:is(:focus-visible, .search-ring)) > .grid-now-line {
-    z-index: auto;
-  }
-
-  /* An event a drag moves floats over the line, as it does over the events, until it is dropped. */
-  .grid-container:has([data-move-origin='lifted'])
-    .grid-new-event
-    > :is(.grid-event, .grid-event-backdrop) {
     z-index: 3;
   }
 
+  /* An event a drag moves floats over the line until it is dropped, coming after it in the day.
+     The card marks what it draws it into (_paintNewBlocks). */
+  .grid-new-event[data-lifted] > .grid-event,
+  .grid-new-event[data-lifted] > .grid-event-backdrop {
+    z-index: 3;
+  }
+
+  /* Under the pinned rows none of it is drawn, whatever their ground: a transparent card's hides
+     nothing, and the line would run through the all-day events. The line's own place in the
+     scrolling area, less the pinned rows' height, times all four parts, so they go together as the
+     line meets the rows. Without named scroll timelines (Safari before 26) it is as hidden as what
+     else scrolls there. */
+  @supports (timeline-scope: --a) {
+    .grid-container {
+      timeline-scope: --calendar-card-now;
+    }
+
+    .grid-now-line {
+      view-timeline: --calendar-card-now block;
+      view-timeline-inset: var(--calendar-card-pinned-head-height, 0px) 0px;
+    }
+
+    .grid-head[data-pinned] ~ .grid-now-pill-track,
+    .grid-head[data-pinned] ~ .grid-now-rail,
+    .grid-head[data-pinned] ~ .grid-day-body > .grid-now-line,
+    .grid-head[data-pinned] ~ .grid-day-body > .grid-now-dot {
+      animation: calendar-card-now-under-head linear both;
+      animation-timeline: --calendar-card-now;
+      animation-range: exit 0% exit 100%;
+    }
+  }
+
+  @keyframes calendar-card-now-under-head {
+    to {
+      visibility: hidden;
+    }
+  }
+
   /* The dot that marks which column the line belongs to, centered on the day's leading rule:
-     the gutter's middle, half the gutter before the column. On the line's rung and after it.
+     the gutter's middle, half the gutter before the column. Over the blocks and the day rules.
      8px taller than the line, so the two round alike. */
   .grid-now-dot {
     --calendar-card-grid-now-dot: calc(var(--calendar-card-grid-now-width) + 8px);
@@ -11519,6 +11547,8 @@ export const cardStyles = css`
     margin-top: calc(-0.5 * var(--calendar-card-grid-now-dot));
     border-radius: 50%;
     background: var(--calendar-card-grid-now-ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     /* A hairline of the card's own color around it, so the dot stands off the day rule it sits
        on and off an event's fill. */
     box-shadow: 0 0 0 1px var(--calendar-card-background-color, var(--card-background-color));
@@ -11537,7 +11567,8 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  .grid-now-rail::before {
+  .grid-now-rail::before,
+  .grid-boundary-body-end ~ .grid-now-rail::after {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -11546,6 +11577,15 @@ export const cardStyles = css`
     border-top: var(--calendar-card-grid-now-width) solid var(--calendar-card-grid-now-ink);
     opacity: 0.1;
     pointer-events: none;
+  }
+
+  /* In the last minute the line falls on the rule closing the hours, which is over the blocks, and
+     this one is under them. So the part of it on that rule is drawn once more over the rule: the
+     same line in a box that ends with the hours, cut to the rule's height at its foot. */
+  .grid-boundary-body-end ~ .grid-now-rail::after {
+    bottom: 0;
+    clip-path: inset(calc(100% - var(--calendar-card-grid-rule-width)) 0 0);
+    z-index: 3;
   }
 
   /* The time, bold at the hour labels' size, in the page's color on the ink, as tall as a
@@ -11632,6 +11672,9 @@ export const cardStyles = css`
     );
     border-radius: 0.63em;
     background: var(--calendar-card-grid-now-ink);
+    /* Printed without backgrounds too, as the lines are, which are borders. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     /* The page's background rather than the card's, as the filled all-day pill's ink: the card's
        may be transparent, and the time would be drawn in nothing. */
     color: var(

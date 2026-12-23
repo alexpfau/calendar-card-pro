@@ -1116,15 +1116,6 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     );
   });
 
-  it('keeps a marker’s focus ring whole, over today’s now line', () => {
-    const line = zIndex(cardStyles.cssText, '.grid-now-line');
-    const todos = todoStyles(css).cssText;
-    expect(zIndex(todos, '.todo-grid-day')).toBeLessThan(line);
-    expect(zIndex(todos, '.todo-grid-day:has(.todo-grid-marker:focus-visible)')).toBeGreaterThan(
-      line,
-    );
-  });
-
   it('opens the Day Panel from the band’s "+N more" on a card without lists, and keeps it open', async () => {
     moreEvents = [
       {

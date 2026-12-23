@@ -2778,9 +2778,9 @@ function renderDayBody(
     ? styleMap({ top: `${nowPct}%`, '--calendar-card-grid-now-end': '0px' })
     : nowTop;
 
-  // The line and the dot are drawn over the blocks by a z-index. The line still goes before the
-  // plane, so that without its z-index it lies beneath them, as it does while an event under way
-  // shows a focus ring. See `.grid-now-line` in the stylesheet.
+  // The line and the dot are drawn over the blocks by a z-index. The line goes before the plane, so
+  // an event a drag moves, on the same rung, is drawn over it. See `.grid-now-line` in the
+  // stylesheet.
   return html`
     <div
       class=${classMap({

@@ -307,8 +307,8 @@ time_grid:
   the hour labels beside it already say AM or PM. The hour label it covers is hidden while it
   does.
 - The faint line runs under events, so it marks the hour and not the events. Today's line is a thin
-  line over everything in its day, the text of events and to-dos included, so it is one unbroken
-  line from the pill or the dot to the end of the day. A press on it reaches the event under it.
+  line over everything in its day, the text of events and to-dos included, and only an event you
+  drag is drawn over it. A press on it reaches the event under it.
 - Nothing is drawn while the days shown do not include today, or the current time falls outside
   the hours shown.
 - The pill takes no room of its own: it sits in the card's padding beside the hour labels, and
@@ -317,7 +317,8 @@ time_grid:
   or without today shown, so paging never moves the days.
 - A fixed [`axis_width`](#ruling-the-axis) too narrow for the whole pill, 44px at the default
   label size, or `show_axis_labels: false`, keeps the lines and draws no pill.
-- The line moves on as each minute begins.
+- The line moves on as each minute begins. At the first and last minutes shown the pill stays
+  inside the hours, so it can stand a little off its line.
 
 ### Coloring the Now Line
 

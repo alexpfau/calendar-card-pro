@@ -6728,12 +6728,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --calendar-card-grid-block-min-height: 0px;
     }
 
-    /* A marker's focus ring is whole: today's now line, over the markers at z-index 2, goes under
-       them while one shows its ring. */
-    .todo-grid-day:has(.todo-grid-marker:focus-visible) {
-      z-index: 3;
-    }
-
     .todo-grid-at {
       position: absolute;
     }

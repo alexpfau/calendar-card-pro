@@ -2272,24 +2272,45 @@ describe('card stylesheet', () => {
       expect(declared('.grid-weekend', 'z-index')).toBe('');
       expect(declared('.grid-today', 'z-index')).toBe('');
       expect(declared('.grid-rules', 'z-index')).toBe('');
-      // Today's now line and its dot are drawn over the blocks and the day rules, and take no press.
+      // Today's now line and its dot are drawn over the blocks and the day rules, and take no
+      // press; the line over the rule closing the hours too, which it falls on in the last minute.
+      expect(declared('.grid-now-line', 'z-index')).toBe('3');
+      expect(declared('.grid-now-dot', 'z-index')).toBe('2');
       for (const part of ['.grid-now-line', '.grid-now-dot']) {
         expect(declared(part, 'position'), part).toBe('absolute');
-        expect(declared(part, 'z-index'), part).toBe('2');
         expect(declared(part, 'pointer-events'), part).toBe('none');
       }
-      // The faint line stays under the events: positioned, and before them in the grid.
+      // The faint line stays under the events, but for its part on that rule.
       expect(declared('.grid-now-rail', 'z-index')).toBe('');
       expect(declared('.grid-now-rail::before', 'z-index')).toBe('');
-      // An event a drag lifts floats over the line, and a focus ring on the event under way is
-      // whole, since the line then drops beneath the blocks.
-      const css = cardStyles.cssText.replace(/\s+/g, ' ');
-      expect(css).toContain(
-        ".grid-container:has([data-move-origin='lifted']) .grid-new-event > :is(.grid-event, .grid-event-backdrop) { z-index: 3; }",
+      const overRule = '.grid-boundary-body-end ~ .grid-now-rail::after';
+      expect(declared(overRule, 'z-index')).toBe('3');
+      expect(declared(overRule, 'clip-path')).toBe(
+        'inset(calc(100% - var(--calendar-card-grid-rule-width)) 0 0)',
       );
-      expect(css).toContain(
-        '.grid-day-body:has(.grid-event-now:is(:focus-visible, .search-ring)) > .grid-now-line { z-index: auto; }',
+      // An event a drag lifts floats over the line, by the mark the card sets: without :has(),
+      // which Safari before 15.4 does not know.
+      for (const part of ['.grid-event', '.grid-event-backdrop']) {
+        expect(declared(`.grid-new-event[data-lifted] > ${part}`, 'z-index'), part).toBe('3');
+      }
+    });
+
+    it('draws none of the now indicator under the pinned rows, whatever their ground', () => {
+      // A transparent card's pinned rows hide nothing. The line's own place in the scrolling area
+      // times every part, so none is left behind.
+      const css = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+      const gated = css.slice(css.indexOf('@supports (timeline-scope: --a)'));
+      expect(gated).toContain('.grid-container { timeline-scope: --calendar-card-now; }');
+      expect(gated).toContain(
+        'view-timeline-inset: var(--calendar-card-pinned-head-height, 0px) 0px;',
       );
+      const parts = /([^{}]*)\{ animation: calendar-card-now-under-head/.exec(gated)?.[1] ?? '';
+      expect(parts.split(',').map((part) => part.trim())).toEqual([
+        '.grid-head[data-pinned] ~ .grid-now-pill-track',
+        '.grid-head[data-pinned] ~ .grid-now-rail',
+        '.grid-head[data-pinned] ~ .grid-day-body > .grid-now-line',
+        '.grid-head[data-pinned] ~ .grid-day-body > .grid-now-dot',
+      ]);
     });
 
     it('draws the now line and the faint line alike, so they meet without a step', () => {
