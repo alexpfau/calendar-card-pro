@@ -2398,14 +2398,18 @@ never reach further.
 Quick Setup's and Split's previews are drawn in a stack's editor as well, where the preview shows
 every card of the stack, so there the card is told by the configuration object it was given
 (`views/pick.ts` › `findEditedCard`): the dialog hands its preview the object its outermost editor
-holds, and the card keeps its part of it as `givenConfig`. Which part is edited is told by the slot
-each editor in between stands for, a stack's tab or a container's only card, and else by the very
-object. What this editor itself was given is no use for it, since card-mod hands every editor a copy
-without its own key; test against such copies. A drawn card is never the one because it is equal,
-not even as the only one: a sibling not built anew yet can be. Where nothing settles it, nothing is
-drawn. A card let go of gets back its own configuration, never the editor's, and only while Home
-Assistant has not configured it since (`views/scope-preview.ts`). Never send a preview through
-`config-changed`: in a stack nothing can take it back.
+holds, and the card keeps its part of it as `given.config`. Which part is edited is told by the slot
+each editor in between stands for, a stack's tab or a container's only card, as long as it holds the
+very object that editor holds, or an equal one where that object stands nowhere. What this editor
+itself was given is no use for it, since card-mod hands every editor a copy without its own key;
+test against such copies. A drawn card is never the one because it is equal, not even as the only
+one: a sibling not built anew yet can be. Where nothing settles it, nothing is drawn.
+
+A card let go of gets the configuration the editor last sent for it, an Apply Home Assistant has not
+built yet, or else the very object Home Assistant gave it, never what the editor holds by then. It
+gets nothing once Home Assistant has replaced it or called its `setConfig` again, even with the same
+object: each such call makes a new `given`, and that is what is compared (`views/scope-preview.ts`).
+Never send a preview through `config-changed`: in a stack nothing can take it back.
 
 `tests/editor-pick-map.test.ts` renders the card in every layout, Month wide and compact, and fails
 on a selector that matches nothing, on a drawn leaf that reaches only a catch-all, and on any change to what each

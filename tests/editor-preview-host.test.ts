@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { fakeHass, goEntry, keysOf, storedEntries } from './helpers/editor-host';
 import * as Config from '../src/config/config';
+import { PREVIEW_CHANGED_EVENT } from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
 import { equalConfigs } from '../src/rendering/editor/value';
@@ -634,7 +635,7 @@ class StackDialog {
   get shows(): string[] {
     return this.cards.map((card) => {
       const last = shown.get(card)!.slice(-1)[0] as Raw;
-      return equalConfigs(last, card.givenConfig as Raw) ? 'written' : 'preview';
+      return equalConfigs(last, card.given!.config as Raw) ? 'written' : 'preview';
     });
   }
 }
@@ -934,7 +935,48 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     // Told much later, by a `hass` that draws nothing new in the editor.
     await new Promise((resolve) => setTimeout(resolve, 50));
     dialog.nextHass!();
+    await dialog.cards[1].updateComplete;
     expect(dialog.shows).toEqual(['written', 'preview']);
+
+    // The mark taken away again takes the preview with it.
+    dialog.cards[1].editMode = false;
+    await dialog.cards[1].updateComplete;
+    expect(dialog.shows).toEqual(['written', 'written']);
+    expect(dialog.taken).toEqual([]);
+  });
+
+  it('is told once of a card marked again as it is configured', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    const [card] = dialog.cards;
+    let told = 0;
+    card.addEventListener(PREVIEW_CHANGED_EVENT, () => told++);
+    card.addEventListener('card-updated', () => (card.preview = true));
+    const before = shown.get(card)!.length;
+    await quickSetup(dialog);
+    card.preview = false;
+    card.preview = true;
+    await settle(dialog.editor);
+    expect(told).toBe(0);
+    expect(shown.get(card)).toHaveLength(before + 1);
+  });
+
+  it('draws nothing where the tab named contradicts the object the editor holds', async () => {
+    // A host that keeps one editor for every tab: on an equal card it keeps the first one's object.
+    const dialog = await openStack(stackOf(ours(), ours()));
+    await quickSetup(dialog);
+    expect(dialog.shows).toEqual(['preview', 'written']);
+    const { stack } = dialog;
+    for (const [tab, shows] of [
+      [1, ['written', 'written']],
+      [0, ['preview', 'written']],
+    ] as const) {
+      stack._selectedCard = tab;
+      stack.inner.value = stack.config.cards[tab];
+      expect(stack.inner.value).toBe(stack.config.cards[0]);
+      dialog.editor.requestUpdate();
+      await settle(dialog.editor);
+      expect(dialog.shows).toEqual(shows);
+    }
     expect(dialog.taken).toEqual([]);
   });
 });

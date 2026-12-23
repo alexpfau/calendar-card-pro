@@ -3129,10 +3129,15 @@ class CalendarCardPro extends LitElement {
   private _effectiveView: Types.EffectiveView = 'list';
 
   /**
-   * The object Home Assistant configured the card with, as it is and never read here: the editor
-   * finds its own card among a stack's by it (`views/pick.ts` › `findEditedCard`).
+   * What Home Assistant configured the card with, the very object, in a holder made anew each time
+   * it does. Never read here: the editor finds its own card among a stack's by the object
+   * (`views/pick.ts` › `findEditedCard`), and tells by the holder whether Home Assistant
+   * configured the card since (`views/scope-preview.ts`).
    */
-  givenConfig?: unknown;
+  given?: { readonly config: unknown };
+
+  /** Whether the card was a preview, or on a dashboard being edited, when it last said so. */
+  private _saidEdited = false;
 
   private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
@@ -7232,8 +7237,7 @@ class CalendarCardPro extends LitElement {
    * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
    * marks any bare request as pending for `shouldUpdate`. A `hass` set before the first draw asks
    * for the language's file at once, so a card whose draw already waits, for `todos.js`, waits for
-   * its language under the same hold. A card marked as a preview once it is on the page says so
-   * (`Constants.PREVIEW_READY_EVENT`).
+   * its language under the same hold.
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
    * the `?? 0`.
@@ -7247,12 +7251,6 @@ class CalendarCardPro extends LitElement {
     }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
-    if (
-      (args[0] === 'preview' || args[0] === 'editMode') &&
-      this.isConnected &&
-      this._isBeingEdited
-    )
-      this.dispatchEvent(new Event(Constants.PREVIEW_READY_EVENT, { bubbles: true }));
     if (args[0] === 'hass') this._askZone();
   }
 
@@ -9838,6 +9836,12 @@ class CalendarCardPro extends LitElement {
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
     this._syncDockRadius();
+
+    // Last, as an editor that hears it may configure the card there and then.
+    if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
+      this._saidEdited = this._isBeingEdited;
+      this.dispatchEvent(new Event(Constants.PREVIEW_CHANGED_EVENT, { bubbles: true }));
+    }
   }
 
   //-----------------------------------------------------------------------------
@@ -13211,7 +13215,7 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
-    this.givenConfig = config;
+    this.given = { config };
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
     if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {

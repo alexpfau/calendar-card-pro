@@ -138,7 +138,7 @@ export interface PreviewPlace {
 type Peer = HTMLElement & {
   preview?: boolean;
   editMode?: boolean;
-  givenConfig?: unknown;
+  given?: { readonly config: unknown };
   value?: unknown;
   _selectedCard?: unknown;
 };
@@ -185,7 +185,7 @@ function rootsOf(element: Element): ShadowRoot[] {
  * 🚨 Told by the object it was configured with, never by its title or its place in the preview. The
  * dialog configures its preview with the very object its outermost editor holds as `value`, and a
  * stack hands each card its own part of it (`hui-stack-card` › `setConfig`), from 2023.12 on. So
- * the card is the one whose `givenConfig` is this card's part of that object. Which part is this
+ * the card is the one whose `given` is this card's part of that object. Which part is this
  * card's is followed up the editors that hold this one (`placeIn`), each of which shows its card in
  * `value`; what this editor itself was given says nothing, as card-mod hands every editor a copy,
  * without its own key.
@@ -246,7 +246,7 @@ export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
   search(dialog);
 
   const mine = partAt(held, place);
-  const [card, another] = drawn.filter((each) => each.givenConfig === mine);
+  const [card, another] = drawn.filter((each) => each.given?.config === mine);
   const certain = another === undefined && placesOf(held, (each) => each === mine).length === 1;
   return { card: certain ? card : undefined, roots };
 }
@@ -254,10 +254,12 @@ export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
 /**
  * Where a configuration holds the card, or the stack, that the editor below it shows.
  *
- * Told by the slot that editor stands for, whose card then has to be equal, as the editor may hold
- * a copy. A stack's editor names the tab it shows, `_selectedCard`, by which it also writes the
- * card back, so an Apply lands there too. A container of one card, as a conditional card is, has
- * one slot. Any other container tells nothing of the kind, so there only the very object will do.
+ * Told by the slot that editor stands for. A stack's editor names the tab it shows, `_selectedCard`,
+ * by which it also writes the card back, so an Apply lands there too, and a container of one card,
+ * as a conditional card is, has one slot. That slot has to hold the very object the editor below
+ * holds, or, where that object stands nowhere, as with a copy, an equal one: a slot that
+ * contradicts the object tells nothing. Any other container says nothing of its slots, so there
+ * only the object will do.
  *
  * @param config - The configuration that holds the card
  * @param card - The card, as the editor below holds it
@@ -265,19 +267,21 @@ export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
  * @returns The keys that lead to it, or `undefined` where it is not certain
  */
 function placeIn(config: Raw, card: Raw, selected: unknown): ReadonlyArray<string> | undefined {
-  const equal = (each: unknown): boolean => isPlain(each) && equalConfigs(each, card);
-  if (typeof selected === 'number' && Array.isArray(config.cards)) {
-    return equal(config.cards[selected]) ? ['cards', `${selected}`] : undefined;
-  }
   const slots = Object.entries(config).flatMap(([key, each]) =>
     placesOf(each, (part) => isPlain(part) && typeof part.type === 'string').map((place) => [
       key,
       ...place,
     ]),
   );
-  if (slots.length === 1) return equal(partAt(config, slots[0])) ? slots[0] : undefined;
   const own = slots.filter((slot) => partAt(config, slot) === card);
-  return own.length === 1 ? own[0] : undefined;
+  const slot =
+    typeof selected === 'number' && Array.isArray(config.cards)
+      ? ['cards', `${selected}`]
+      : (slots.length === 1 ? slots : own.length === 1 ? own : [])[0];
+  if (slot === undefined) return undefined;
+  const part = partAt(config, slot);
+  const holds = own.length > 0 ? part === card : isPlain(part) && equalConfigs(part, card);
+  return holds ? slot : undefined;
 }
 
 /**

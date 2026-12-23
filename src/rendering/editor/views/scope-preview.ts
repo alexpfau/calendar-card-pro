@@ -37,7 +37,7 @@ import { toNested } from '../profiles';
 /** A card that takes a configuration. */
 type ConfigurableCard = HTMLElement & {
   setConfig?: (config: unknown) => void;
-  givenConfig?: unknown;
+  given?: { readonly config: unknown };
   setLayoutPreviewSwitching?: (enabled: boolean) => void;
 };
 
@@ -61,8 +61,8 @@ export class ScopePreview {
   private _switching = false;
   /** The card last configured, and with what, so a render that changes nothing does nothing. */
   private _card?: ConfigurableCard;
-  /** What Home Assistant configured that card with, while which it is this preview's to change. */
-  private _given?: unknown;
+  /** What Home Assistant configured that card with, a holder of its own each time it does. */
+  private _given?: { readonly config: unknown };
   /** What the editor wrote over it since, before Home Assistant built the card anew. */
   private _wrote?: Readonly<Record<string, unknown>>;
   private _shown?: ScopePreviewWant;
@@ -104,24 +104,26 @@ export class ScopePreview {
     if (this._card !== undefined && find() === this._card) this._wrote = config;
   }
 
-  /** Whether the card is still as this preview left it: Home Assistant configured it no further. */
+  /**
+   * Whether the card is still as this preview left it: Home Assistant has not configured it since,
+   * not even with the same object.
+   */
   private get _owned(): boolean {
-    return this._card?.isConnected === true && this._card.givenConfig === this._given;
+    return this._card?.isConnected === true && this._card.given === this._given;
   }
 
   /**
    * Gives the card back what is written for it: what the editor wrote since, else the very object
    * Home Assistant gave it, never what the editor holds now, which may be another card by then.
-   * One that Home Assistant has replaced, or configured since, is its alone.
+   * One that Home Assistant has replaced, or configured since, with whatever, is its alone.
    */
   private _restore(): void {
-    const card = this._card;
-    if (card !== undefined && this._shown !== undefined && this._owned) {
-      configure(card, this._wrote ?? this._given ?? toNested(this._shown.authored));
-      if (this._resizedAway) resized(card);
-    }
+    const { _card: card, _shown: shown, _resizedAway: away } = this;
     this._shown = undefined;
     this._resizedAway = false;
+    if (card === undefined || shown === undefined || !this._owned) return;
+    configure(card, this._wrote ?? this._given?.config ?? toNested(shown.authored));
+    if (away) resized(card);
   }
 
   /** Lets go of the card, giving it back what is written for it. */
@@ -143,7 +145,7 @@ export class ScopePreview {
     if (card === undefined || typeof card.setConfig !== 'function') return;
     if (this._card === undefined) {
       this._card = card;
-      this._given = card.givenConfig;
+      this._given = card.given;
     }
     const shown = this._shown;
     if (want === undefined) {
@@ -155,6 +157,8 @@ export class ScopePreview {
       shown.authored !== want.authored ||
       shown.start !== want.start
     ) {
+      // Noted first, so whatever hears of the change below finds it made.
+      this._shown = want;
       configure(
         card,
         toNested(
@@ -162,17 +166,17 @@ export class ScopePreview {
         ),
       );
       if (want.view === undefined || this._resizedAway) {
-        resized(card);
         this._resizedAway = true;
+        resized(card);
       }
-      this._shown = want;
     }
     card.setLayoutPreviewSwitching?.(this._switching);
   };
 
   /**
    * Watches the roots named, where they are others than now: for cards put in place, and for one
-   * marked as a preview after it was, which changes no node (`Constants.PREVIEW_READY_EVENT`).
+   * marked as a preview after it was, or no longer marked, which changes no node
+   * (`Constants.PREVIEW_CHANGED_EVENT`).
    *
    * @param roots - The shadow roots, or none to stop
    */
@@ -181,27 +185,27 @@ export class ScopePreview {
       return;
     this._watch?.disconnect();
     for (const root of this._roots)
-      root.removeEventListener(Constants.PREVIEW_READY_EVENT, this._apply);
+      root.removeEventListener(Constants.PREVIEW_CHANGED_EVENT, this._apply);
     this._roots = roots;
     this._watch = roots.length > 0 ? new MutationObserver(this._apply) : undefined;
     for (const root of roots) {
       this._watch!.observe(root, { childList: true, subtree: true });
-      root.addEventListener(Constants.PREVIEW_READY_EVENT, this._apply);
+      root.addEventListener(Constants.PREVIEW_CHANGED_EVENT, this._apply);
     }
   }
 }
 
 /**
- * Configures the card, leaving it the object Home Assistant gave it, by which it is found again
- * (`pick.ts` › `findEditedCard`).
+ * Configures the card, leaving it what Home Assistant gave it, by which it is found again
+ * (`pick.ts` › `findEditedCard`) and known to be untouched since.
  *
  * @param card - The card
  * @param config - The configuration, nested as Home Assistant holds it
  */
 function configure(card: ConfigurableCard, config: unknown): void {
-  const given = card.givenConfig;
+  const { given } = card;
   card.setConfig?.(config);
-  card.givenConfig = given;
+  card.given = given;
 }
 
 /**
