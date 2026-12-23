@@ -25,6 +25,8 @@ const MONTHS = 12;
 const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 const WIDTH = 420;
+const REPEAT_PRESS_MS = 1000;
+const REPEAT_PRESS_SLOP = 4;
 
 /** The calendar conventions shared by the heading and form pickers. */
 export interface DatePickerCalendar {
@@ -141,12 +143,16 @@ export class DatePicker extends Shell.PopoverShell {
 
   private _pick(day: Date, event: MouseEvent): void {
     if (!this._params || this._closing) return;
-    const openingPointer = this._params.anchor?.pointerType;
-    // A second tap can land on a day as the sheet appears. A keyboard click has no detail.
+    const rect = this._params.anchor?.rect;
+    // The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere.
     if (
       event.detail > 0 &&
-      (this._sheet || openingPointer === 'touch' || openingPointer === 'pen') &&
-      Date.now() - this._openedAt < Shell.GHOST_MS
+      rect &&
+      Date.now() - this._openedAt < REPEAT_PRESS_MS &&
+      event.clientX >= rect.left - REPEAT_PRESS_SLOP &&
+      event.clientX <= rect.right + REPEAT_PRESS_SLOP &&
+      event.clientY >= rect.top - REPEAT_PRESS_SLOP &&
+      event.clientY <= rect.bottom + REPEAT_PRESS_SLOP
     )
       return;
     this._params.pick(day);

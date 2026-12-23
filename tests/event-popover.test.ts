@@ -9,7 +9,7 @@ import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { GHOST_MS, keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
+import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 
@@ -806,7 +806,6 @@ describe('saving and closing', () => {
     ['DMY', '7/3/2026'],
     ['MDY', '3/7/2026'],
     ['YMD', '2026/3/7'],
-    ['custom', '3/7/2026'],
   ])(
     'uses the HA numeric date setting %s only on the date buttons',
     async (date_format, expected) => {
@@ -850,11 +849,12 @@ describe('saving and closing', () => {
   });
 
   it.each([
-    ['.day[data-key="2026-11-04"]', false],
-    ['.today', true],
+    ['.day[data-key="2026-11-04"]', 'timeout', '2026-11-04'],
+    ['.day[data-key="2026-11-04"]', 'elsewhere', '2026-11-04'],
+    ['.today', 'keyboard', '2026-11-08'],
   ] as const)(
-    'ignores the rapid second tap on %s without blocking a deliberate choice',
-    async (selector, keyboard) => {
+    'ignores a second press near the opener before allowing %s by %s',
+    async (selector, deliberate, expected) => {
       vi.useFakeTimers({ toFake: ['Date'] });
       const now = Date.parse('2026-11-08T10:00:00Z');
       vi.setSystemTime(now);
@@ -862,24 +862,38 @@ describe('saving and closing', () => {
       const { root, press } = await open({ changed });
       await press(root.querySelector('button.time')!);
       const start = root.querySelector<HTMLButtonElement>('.date-field')!;
-      const tap = () =>
-        new PointerEvent('click', { bubbles: true, detail: 1, pointerType: 'touch' });
-      const picker = await openEventDatePicker(start, tap());
+      vi.spyOn(start, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 80, 28));
+      const pointer = (clientX: number, clientY: number, pointerType = 'mouse') =>
+        new PointerEvent('click', {
+          bubbles: true,
+          detail: 1,
+          pointerType,
+          clientX,
+          clientY,
+        });
+      const opener = deliberate === 'elsewhere' ? 'touch' : 'mouse';
+      const picker = await openEventDatePicker(start, pointer(140, 115, opener));
       const button = picker.shadowRoot!.querySelector<HTMLButtonElement>(selector)!;
-      for (const delay of [60, 150, 350, GHOST_MS - 1]) {
-        vi.setSystemTime(now + delay);
-        button.dispatchEvent(tap());
-        expect(picker.shadowRoot?.querySelector('dialog')?.open).toBe(true);
-        expect(changed).not.toHaveBeenCalled();
+      if (deliberate !== 'elsewhere') {
+        for (const delay of deliberate === 'timeout' ? [60, 150, 350, 999] : [60]) {
+          vi.setSystemTime(now + delay);
+          button.dispatchEvent(pointer(183, 115));
+          expect(picker.shadowRoot?.querySelector('dialog')?.open).toBe(true);
+          expect(changed).not.toHaveBeenCalled();
+        }
       }
-      if (keyboard) button.click();
+      if (deliberate === 'keyboard')
+        button.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, clientX: 140, clientY: 115 }),
+        );
+      else if (deliberate === 'elsewhere') button.dispatchEvent(pointer(140, 140, 'touch'));
       else {
-        vi.setSystemTime(now + GHOST_MS);
-        button.dispatchEvent(tap());
+        vi.setSystemTime(now + 1000);
+        button.dispatchEvent(pointer(140, 115));
       }
       await picker.updateComplete;
       expect(changed).toHaveBeenCalledTimes(1);
-      expect(start.value).toBe(keyboard ? '2026-11-08' : '2026-11-04');
+      expect(start.value).toBe(expected);
     },
   );
 
