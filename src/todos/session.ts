@@ -29,7 +29,7 @@ import type { Reason } from './ops';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
 import type { Clock } from './text';
-import type { ResolvedTodoList, Translations } from '../config/types';
+import type { EffectiveView, ResolvedTodoList, Translations } from '../config/types';
 import type { TodoChoice } from '../utils/todo-choice';
 
 /** No lists, kept as one set so a model built against it stays current. */
@@ -417,14 +417,16 @@ export class Session {
   }
 
   /**
-   * The lists a grid's lanes leave out: {@link veiled}, but for one whose first to-do an open add
-   * form shows on Grid ({@link previewed}), whose lane opens for it as it will once it is added.
+   * The lists a layout's lanes leave out: {@link veiled}, but in Grid for the one whose first to-do
+   * an open add form shows there ({@link previewed}), whose lane opens for it as it will once it is
+   * added.
    *
+   * @param view - The layout on screen, asked of the caller: a host's `calendar()` reads its lanes
    * @returns The lists, by entity id
    */
-  laneVeiled(): ReadonlySet<string> {
+  laneVeiled(view: EffectiveView): ReadonlySet<string> {
     const veiled = this.veiled();
-    const own = veiled.size ? this.previewed()?.row.listId : undefined;
+    const own = view === 'grid' && veiled.size ? this.previewed()?.row.listId : undefined;
     if (own === undefined || !veiled.has(own)) return veiled;
     const memo = this.laneVeiledMemo;
     if (memo?.veiled === veiled && memo.own === own) return memo.lists;

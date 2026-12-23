@@ -280,8 +280,8 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     // Asked by the card for its lanes on every draw: never the one to make a session, which a card
     // whose lists were just taken off has let go of.
-    veiledLists(host) {
-      return sessions.get(host)?.laneVeiled() ?? NO_VEILED;
+    veiledLists(host, view) {
+      return sessions.get(host)?.laneVeiled(view) ?? NO_VEILED;
     },
     sync(host) {
       if (onPage(host)) sessionOf(host).sync();

@@ -311,6 +311,18 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(todos()).toEqual(['+19@band Water the plants']);
   });
 
+  it('has the card draw again for what Grid shows of it, never for its notes', async () => {
+    await mount();
+    await press(18, 13);
+    await show('To-do');
+    const asked = vi.spyOn(card as unknown as { requestUpdate(): void }, 'requestUpdate');
+    await type('textarea.notes', 'The ones on the balcony');
+    expect(asked).not.toHaveBeenCalled();
+    await type('textarea.title', 'Water the plants');
+    expect(asked).toHaveBeenCalled();
+    expect(todos()).toEqual(['+18@13:00 Water the plants']);
+  });
+
   it('shows nothing with no due date, nor on a day the card does not show', async () => {
     await mount();
     await press(18, 13);
@@ -541,6 +553,23 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(todos()).toEqual([]);
     expect(lanes()).toBe(before);
     expect(events()).toEqual([expect.stringContaining('13:00 - 14:00')]);
+  });
+
+  it('opens that lane in Grid alone', async () => {
+    const config = {
+      lanes: true,
+      todo_lists: [{ entity: CHORES, lane: 'chores', hide_when_empty: true }],
+    };
+    await mount(config);
+    const lanes = () => (card as unknown as { _shownLanes: unknown[] })._shownLanes.length;
+    const before = lanes();
+    await press(18, 13);
+    await show('To-do');
+    expect(lanes()).toBe(before + 1);
+    card.setConfig({ ...CONFIG, ...config, view: 'column' });
+    await play(1000);
+    expect(drawn('.column-grid')).toHaveLength(1);
+    expect(lanes()).toBe(before);
   });
 
   it('shows from a press on a card whose calendars take no new events', async () => {

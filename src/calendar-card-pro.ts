@@ -4073,7 +4073,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _laneHiddenIds(): ReadonlySet<string> {
     const hidden = this._drawnHidden;
-    const veiled = this._todos?.veiledLists?.(this._todoHost);
+    const veiled = this._todos?.veiledLists?.(this._todoHost, this.effectiveView);
     if (!veiled?.size) return hidden;
     const cache = this._laneHiddenCache;
     if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;
@@ -4095,7 +4095,9 @@ class CalendarCardPro extends LitElement {
       ? new Map((this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list]))
       : undefined;
     // A list `hide_when_empty` takes off (#1365) names and colors no lane it shares with another.
-    const veiled = listed ? this._todos?.veiledLists?.(this._todoHost) : undefined;
+    const veiled = listed
+      ? this._todos?.veiledLists?.(this._todoHost, this.effectiveView)
+      : undefined;
     const heads = veiled?.size
       ? lanes.map((lane) =>
           lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,

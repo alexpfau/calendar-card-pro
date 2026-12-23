@@ -425,8 +425,11 @@ pressed on each list chosen that keeps times (`AddSeed.time`). While the form sh
 the "New event" block leaves the grid (`PopoverParams.modeShown`) and the to-do stands there instead
 (`TodoPopoverSession.preview`, backlog item 930). It is no drawing of its own: the draft joins its
 list's rows as Grid's days are composed (`Session.previewed`, `calendar.ts` › `withPreview`), so it
-is placed, gathered, counted and colored as the saved one will be. After an Add it stays until a
-snapshot shows the real one, so the two never stand together. A press in a list's own lane,
+is placed, gathered, counted and colored as the saved one will be. Home Assistant answers an Add
+before or after the list's snapshot holds the new to-do, so there is a short hand-over: the draft
+outlives the closed form until a snapshot shows the real one, told by the add's uid or by a new to-do
+of its title (`landed` in `addSession`), and at the latest until the add is given up as unconfirmed
+(`CONFIRM_TIMEOUT`, 15 seconds). A press in a list's own lane,
 by `day_tap_action` or the card's `add-event` action, opens it in To-do mode on that lane's lists
 (`_addTodoInLane`, `laneList`) and remembers no mode; so does a hold in Grid lifted there without
 moving. The card's own `add-event` runs wherever either can be added (`_addsOnDay`), and the control

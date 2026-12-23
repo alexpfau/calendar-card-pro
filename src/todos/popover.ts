@@ -2044,13 +2044,20 @@ export function addSession(
     };
   };
   let painted = '';
-  /** Has the card draw its Grid again where the preview changed. */
+  /** Has the card draw its Grid again where what it draws of the to-do changed: never its notes. */
   const repaint = () => {
     if (due.time) wholeTime = due.time;
     if (session.adding !== previewed) return;
     const row = previewed();
-    const { listId: on, item } = row ?? {};
-    const next = item ? JSON.stringify([on, item.summary, item.description, item.due]) : '';
+    const next = row
+      ? JSON.stringify([
+          row.listId,
+          row.item.summary,
+          row.item.due,
+          row.meta?.assignees,
+          row.meta?.priority,
+        ])
+      : '';
     if (disposed && !row) session.adding = undefined;
     if (next === painted) return;
     painted = next;

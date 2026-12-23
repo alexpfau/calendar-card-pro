@@ -472,8 +472,8 @@ time_grid:
   the event rung there.
 - A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
   day's all-day events leave free, and one with a time is a marker at its time. One you are
-  [adding](/features/todos#adding-events-to-dos) from a press in the grid shows there while its
-  form is open.
+  [adding](/features/todos#adding-events-to-dos) from a press in the grid is drawn the same way
+  while the form shows it, if it is due on a day the grid shows.
 
 ::: details Filters & Duplicate Calendars
 
