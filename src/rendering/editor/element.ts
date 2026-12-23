@@ -1259,7 +1259,7 @@ export class CalendarCardProEditor extends LitElement {
   private _pickRetry?: ReturnType<typeof setTimeout>;
 
   /** Pick From Preview in the preview (`views/pick.ts`). */
-  private _picker = new PickView.PreviewPicker({
+  private _picker = new PickView.PreviewPicker(this, {
     label: (part, touch) =>
       this._string(this._ctx, touch ? 'pick.tap' : 'pick.click', {
         label: this._pickName(part),
@@ -18002,6 +18002,8 @@ export class CalendarCardProEditor extends LitElement {
     this._quickSetupAnswer(
       QuickSetup.answersForStory(session.answers, id, session.opening, this.hass?.states),
     );
+    // Safari focuses no radio on a press, so Escape would close the dialog, not Quick Setup.
+    this._keepFocusInQuickSetup();
   }
 
   /**

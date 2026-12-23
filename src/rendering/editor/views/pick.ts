@@ -411,12 +411,21 @@ export interface PickerHooks {
  */
 export class PreviewPicker {
   private _card?: HTMLElement;
+  /** The dialog's shadow root, which the card and the editor share. */
+  private _dialog?: ShadowRoot;
   private _layer?: HTMLElement;
   private _style?: HTMLStyleElement;
   private _shown?: Element;
   private _touch = false;
 
-  constructor(private readonly _hooks: PickerHooks) {}
+  /**
+   * @param _editor - The editor
+   * @param _hooks - What the picker asks of it
+   */
+  constructor(
+    private readonly _editor: Element,
+    private readonly _hooks: PickerHooks,
+  ) {}
 
   /**
    * Starts on a card, or moves to it from the one it was on.
@@ -439,6 +448,9 @@ export class PreviewPicker {
     root.addEventListener('pointermove', this._move, { capture: true, passive: true });
     card.addEventListener('pointerleave', this._leave);
     window.addEventListener('scroll', this._scrolled, { capture: true, passive: true });
+    const { roots } = placeOf(this._editor, card);
+    this._dialog = roots[roots.length - 1];
+    this._dialog?.addEventListener('keydown', this._escape, true);
   }
 
   /** Ends the pick, leaving the card as it was. */
@@ -451,16 +463,38 @@ export class PreviewPicker {
     root.removeEventListener('pointermove', this._move, true);
     card.removeEventListener('pointerleave', this._leave);
     window.removeEventListener('scroll', this._scrolled, true);
+    this._dialog?.removeEventListener('keydown', this._escape, true);
     this._style?.remove();
     this._layer?.remove();
-    this._card = this._layer = this._style = this._shown = undefined;
+    this._card = this._dialog = this._layer = this._style = this._shown = undefined;
   }
+
+  /**
+   * Ends the pick on Escape wherever focus sits in the dialog, as a click beside the card puts it
+   * on the dialog itself, which would close. Heard on the way down, since Home Assistant's dialog
+   * lets no key back up. The editor hears its own, and whatever is open on top in the dialog, a
+   * list of choices or a second dialog, closes first; another dialog has a root of its own.
+   */
+  private _escape = (event: Event): void => {
+    if ((event as KeyboardEvent).key !== 'Escape') return;
+    const path = event.composedPath();
+    const inside = path
+      .slice(0, path.indexOf(this._dialog!))
+      .filter((each): each is Element => each instanceof Element);
+    const onTop =
+      !inside.includes(this._card!) &&
+      (inside.some((each) => each.matches('[popover], [aria-expanded="true"]')) ||
+        inside.filter((each) => each.localName === 'dialog').length > 1);
+    if (onTop || inside.includes(this._editor)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this._hooks.cancel();
+  };
 
   private _swallow = (event: Event): void => {
     if (event.type === 'pointerdown') this._touch = (event as PointerEvent).pointerType === 'touch';
     // A key's default still runs, so Tab moves through the preview and Enter on a button clicks
-    // it, which picks; only the card's own key handling is kept out.
-    if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') this._hooks.cancel();
+    // it, which picks; only the card's own key handling is kept out. Escape never gets here.
     event.stopPropagation();
     if (PREVENTED.has(event.type)) event.preventDefault();
   };

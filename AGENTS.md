@@ -2407,6 +2407,9 @@ test against such copies. A drawn card is never the one because it is equal, not
 one: a sibling not built anew yet can be. Where nothing settles it, nothing is drawn, the pick is not
 offered, and no line says what the preview shows. A card further down a stack is scrolled into view
 as a pick starts only where the preview sits beside the editor, not below it as on a phone.
+A pick hears Escape on the way down at the shadow root the dialog and the card share, since a click
+beside the card moves focus to Home Assistant's dialog, which would close and lets no key back up;
+anything open on top keeps its own.
 
 A card let go of gets the configuration the editor last sent for it, an Apply Home Assistant has not
 built yet, or else the very object Home Assistant gave it, never what the editor holds by then. It

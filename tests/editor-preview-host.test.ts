@@ -1050,6 +1050,99 @@ describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
+  describe('Escape with focus elsewhere', () => {
+    /** Presses Escape on an element, and says whether anything past the editor's dialog heard of it. */
+    const escapeOn = (target: Element): boolean => {
+      const heard = vi.fn();
+      // Where Home Assistant's dialog closes from, and the browser its own.
+      window.addEventListener('keydown', heard);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      window.removeEventListener('keydown', heard);
+      expect(event.defaultPrevented).toBe(heard.mock.calls.length === 0);
+      return heard.mock.calls.length > 0;
+    };
+    const picking = (dialog: StackDialog) =>
+      button(dialog)!.getAttribute('aria-pressed') === 'true';
+    const within = (dialog: StackDialog, markup: string): Element => {
+      const place = document.createElement('div');
+      place.innerHTML = markup;
+      (dialog.outer.getRootNode() as ShadowRoot).append(place);
+      return place.querySelector('[data-focused]')!;
+    };
+
+    it.each([
+      ['on the dialog itself', '<dialog open data-focused></dialog>'],
+      ['on a button of the dialog’s', '<dialog open><button data-focused></button></dialog>'],
+    ])('ends the pick alone, %s, and then lets go', async (_, markup) => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      const focused = within(dialog, markup);
+      expect(escapeOn(focused)).toBe(true);
+
+      await press(dialog.editor, '[data-focus="pick"]');
+      expect(escapeOn(focused)).toBe(false);
+      await settle(dialog.editor);
+      expect(picking(dialog)).toBe(false);
+      expect(layers(dialog)).toEqual([false, false]);
+      expect(escapeOn(focused)).toBe(true);
+    });
+
+    it('ends it from a sibling and from the card edited, whatever it says of itself', async () => {
+      for (const at of [0, 1]) {
+        const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+        await press(dialog.editor, '[data-focus="pick"]');
+        const header = dialog.cards[at].shadowRoot!.querySelector('.card-header')!;
+        if (at === 0) header.setAttribute('aria-expanded', 'true');
+        expect(escapeOn(header)).toBe(false);
+        await settle(dialog.editor);
+        expect(picking(dialog)).toBe(false);
+      }
+    });
+
+    it.each([
+      ['a popover', '<div popover="manual"><button data-focused></button></div>'],
+      ['the button of an open list', '<button aria-expanded="true" data-focused></button>'],
+      [
+        'a dialog in the dialog',
+        '<dialog open><dialog open><button data-focused></button></dialog></dialog>',
+      ],
+    ])('leaves it to %s on top', async (_, markup) => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      expect(escapeOn(within(dialog, markup))).toBe(true);
+      expect(picking(dialog)).toBe(true);
+    });
+
+    it('leaves it to a control of the editor that takes it for itself', async () => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      const control = dialog.editor.shadowRoot!.querySelector('[data-focus="add"]')!;
+      const taken = vi.fn((event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      control.addEventListener('keydown', taken);
+      expect(escapeOn(control)).toBe(false);
+      expect(taken).toHaveBeenCalledTimes(1);
+      expect(picking(dialog)).toBe(true);
+    });
+
+    it('leaves it to another dialog', async () => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      const other = document.body.appendChild(document.createElement('div'));
+      const focused = document.createElement('button');
+      other.attachShadow({ mode: 'open' }).append(focused);
+      expect(escapeOn(focused)).toBe(true);
+      expect(picking(dialog)).toBe(true);
+    });
+  });
+
   it('comes off a card still there the moment it is no longer certain', async () => {
     const dialog = await openStack(stackOf(ours(), ours()));
     await press(dialog.editor, '[data-focus="pick"]');
