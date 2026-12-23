@@ -14,7 +14,7 @@
  * notes starts a line. A press elsewhere neither sends nor discards: a draft stays in view, its
  * outline quieter, and an empty row closes. Cancel discards the draft and closes the row. After
  * Return in the title the row stays open, emptied, its title focused, for the next one; Add and
- * Ctrl or Cmd+Return close it, as Cancel does. Escape steps back: a native picker first, then the
+ * Ctrl or Cmd+Return close it, as Cancel does. Escape steps back: a picker first, then the
  * draft, then the row; an open menu closes itself first.
  *
  * Drafts outlive the view: they are kept by card and row for as long as the card, so a draft
@@ -130,8 +130,8 @@ interface Draft {
 interface RowState {
   /** Whether the row is open: it took focus and was not closed since. */
   open: boolean;
-  /** Which native field a menu's last row opened, until it is set or left. */
-  picking?: 'date' | 'time';
+  /** Whether Pick a Time opened the native field, until it is set or left. */
+  picking?: boolean;
   /** What that field opened holding, fixed as it opened, so a draw never writes over typing. */
   start?: string;
   /** Whether that field was typed in or picked from since it opened (backlog item 562). */
@@ -491,6 +491,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const { host, kit } = session;
   const { html, nothing } = kit.lit;
   const states = new Map<string, RowState>();
+  let datePicker: { rowKey: string; field: HTMLButtonElement; discard: () => void } | undefined;
+  const discardDatePicker = (rowKey: string) => {
+    if (datePicker?.rowKey !== rowKey) return;
+    datePicker.discard();
+    datePicker = undefined;
+  };
   const seeds = new Map<string, DueDraft>();
   /** The list each section's row was last drawn on, by row, which a draft begun there keeps. */
   const sectionLists = new Map<string, string>();
@@ -539,10 +545,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   let pressing = 0;
   /**
-   * Set while a key is handled in a native date or time field, until the task after it. Chromium
-   * takes a field's value at every key once each part holds a number, firing `change` inside the
-   * key's own handling: typing 09:30 reads 09:03 after its third key, and a year typed reads 0002
-   * after its first. A value with no key behind it is one the browser's picker chose.
+   * Set while a key is handled in the time field, until the task after it. Chromium fires
+   * `change` inside the key's own handling: typing 09:30 reads 09:03 after its third key.
+   * A value with no key behind it is one the browser's picker chose.
    */
   let typing = false;
   let typingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -621,6 +626,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     redrawAll();
   };
   const clear = (rowKey: string) => {
+    discardDatePicker(rowKey);
     write(rowKey, {
       title: '',
       notes: '',
@@ -807,27 +813,24 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ? due.time
       : '';
 
-  /** Whether a native field's value is whole: a date or a time, as its type gives it. */
-  const whole = (which: 'date' | 'time', value: string) =>
-    which === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(value) : /^\d{2}:\d{2}$/.test(value);
+  /** Whether the time input's value is whole, as its type gives it. */
+  const wholeTime = (value: string) => /^\d{2}:\d{2}$/.test(value);
 
   /**
-   * What a native field opens holding: the draft's day or time where it has one, else today, or the
-   * hour `startTime` gives on the draft's day. WebKit keeps a field's value empty, with no `input`,
+   * What the time input opens holding: the draft's time where it has one, else the hour
+   * `startTime` gives on the draft's day. WebKit keeps a field's value empty, with no `input`,
    * until every part of it is set, and draws the parts not set as a placeholder: a time typed into
    * an empty field read "09:30 PM" with its PM never set, and was never taken (measured in Safari
    * 27.2). A field that opens whole stays whole whatever is typed into it.
    *
    * @param list - The list
    * @param rowKey - The row
-   * @param which - Which field
    * @returns Its value, whole
    */
-  const startOf = (list: ListModel, rowKey: string, which: 'date' | 'time') => {
+  const startOf = (list: ListModel, rowKey: string) => {
     const due = draftOfRow(rowKey).due;
     const now = Date.now();
-    const day = due.on && whole('date', due.date) ? due.date : dateValue(new Date(now));
-    if (which === 'date') return day;
+    const day = due.on && due.date ? due.date : dateValue(new Date(now));
     return setTime(due, list) || startTime(day, now);
   };
 
@@ -884,7 +887,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const pressed = stateOf(rowKey);
     pressed.pressingAdd = undefined;
     pressed.leave = undefined;
-    takeTyped(list, rowKey);
+    takeTyped(rowKey);
     const draft = draftOfRow(rowKey);
     const state = stateOf(rowKey);
     const title = draft.title.trim();
@@ -1088,6 +1091,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const leave = (row: HTMLElement, state: RowState) => {
     const rowKey = row.dataset.row;
+    if (datePicker && datePicker.rowKey === rowKey) return;
     if (rowKey !== undefined && edits.has(rowKey)) {
       if (pressing > 0 || outside > 0) return;
       if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
@@ -1134,7 +1138,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     if (dialog) kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
     run();
-    if (ev.detail === 0 && !stateOf(rowKey).picking) {
+    if (ev.detail === 0 && !stateOf(rowKey).picking && datePicker?.rowKey !== rowKey) {
       focusLater(rowKey, `.todo-picker[data-picker="${which}"]`);
     }
   };
@@ -1187,19 +1191,45 @@ export function createAddRows(parts: AddRowParts): AddRows {
     </dialog>`;
 
   /**
-   * Sets a draft's date, its time kept; a list that needs a time opens its time menu next, unless
-   * focus is on its way elsewhere.
+   * Sets a draft's date, its time kept; a list that needs a time opens its time menu next.
    *
    * @param list - The list
    * @param rowKey - The row
    * @param date - The date, `YYYY-MM-DD`
-   * @param next - Whether the time menu may open
    */
-  const setDate = (list: ListModel, rowKey: string, date: string, next = true) => {
+  const setDate = (list: ListModel, rowKey: string, date: string) => {
     const draft = draftOfRow(rowKey);
     stateOf(rowKey).picking = undefined;
     write(rowKey, { due: { ...draft.due, on: true, date } });
-    if (next && requiresTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
+    if (requiresTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
+  };
+
+  /** The date pill stays mounted as the picker borrows focus, even on an empty row. */
+  const openDatePicker = (
+    list: ListModel,
+    rowKey: string,
+    value: string,
+    openerRect: DOMRectReadOnly,
+  ) => {
+    const field = rowOf(rowKey)?.querySelector<HTMLButtonElement>(
+      '.todo-picker[data-picker="date"]',
+    );
+    if (!field || datePicker) return;
+    let chosen: string | undefined;
+    const discard = host.openDatePicker(
+      field,
+      value,
+      (day) => {
+        chosen = day;
+      },
+      () => {
+        datePicker = undefined;
+        // The next menu must not take focus until the picker has finished closing.
+        if (chosen && field.isConnected) setDate(list, rowKey, chosen);
+      },
+      openerRect,
+    );
+    if (discard) datePicker = { rowKey, field, discard };
   };
 
   /** The date menu: No date, the four days, then Pick a Date…, the chosen one checked. */
@@ -1241,15 +1271,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
           svg(ICON_DOTS),
           s.pickDate,
           own ? shortDate(Zone.at(y, m - 1, d), language, now) : '',
-          (ev) =>
-            pick(ev, rowKey, 'date', () => {
-              const state = stateOf(rowKey);
-              state.picking = 'date';
-              state.start = startOf(list, rowKey, 'date');
-              state.edited = false;
-              host.requestUpdate();
-              focusLater(rowKey, '.todo-add-date', true);
-            }),
+          (ev) => {
+            const openerRect = (ev.currentTarget as HTMLButtonElement).getBoundingClientRect();
+            pick(ev, rowKey, 'date', () => openDatePicker(list, rowKey, chosen, openerRect));
+          },
         )}`,
     );
   };
@@ -1297,8 +1322,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
           (ev) =>
             pick(ev, rowKey, 'time', () => {
               const state = stateOf(rowKey);
-              state.picking = 'time';
-              state.start = startOf(list, rowKey, 'time');
+              state.picking = true;
+              state.start = startOf(list, rowKey);
               state.edited = false;
               host.requestUpdate();
               focusLater(rowKey, '.todo-add-time', true);
@@ -1594,23 +1619,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /**
    * Takes a native field's value into the draft and draws its button again.
    *
-   * @param list - The list
    * @param rowKey - The row
-   * @param which - Which field
    * @param value - Its value, whole
-   * @param next - Whether a list that needs a time may open its time menu next
    */
-  const take = (
-    list: ListModel,
-    rowKey: string,
-    which: 'date' | 'time',
-    value: string,
-    next: boolean,
-  ) => {
-    if (which === 'date') {
-      setDate(list, rowKey, value, next);
-      return;
-    }
+  const take = (rowKey: string, value: string) => {
     const state = stateOf(rowKey);
     state.picking = undefined;
     state.touched = false;
@@ -1620,14 +1632,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /**
    * Takes what a native field still open holds, as leaving it would, where it is whole.
    *
-   * @param list - The list
    * @param rowKey - The row
    */
-  const takeTyped = (list: ListModel, rowKey: string) => {
-    const which = stateOf(rowKey).picking;
-    if (!which) return;
-    const value = rowOf(rowKey)?.querySelector<HTMLInputElement>(`input.todo-add-${which}`)?.value;
-    if (value && whole(which, value)) take(list, rowKey, which, value, false);
+  const takeTyped = (rowKey: string) => {
+    if (!stateOf(rowKey).picking) return;
+    const value = rowOf(rowKey)?.querySelector<HTMLInputElement>('input.todo-add-time')?.value;
+    if (value && wholeTime(value)) take(rowKey, value);
   };
 
   /**
@@ -1638,28 +1648,28 @@ export function createAddRows(parts: AddRowParts): AddRows {
    *
    * It opens whole (`startOf`), on a value nobody chose yet: Return takes it, and Add or Ctrl+Return
    * sends what it shows, but focus leaving a field nobody typed in or picked from backs out of it,
-   * so a press elsewhere never gives a draft a time or a day it was not meant to have (backlog item
+   * so a press elsewhere never gives a draft a time it was not meant to have (backlog item
    * 562).
    *
-   * It is marked blank while its value is not whole: WebKit draws an empty field with a time or
-   * today's date in a gray derived from the text color, which on the field's see-through fill reads
+   * It is marked blank while its value is not whole: WebKit draws an empty field with a time in a
+   * gray derived from the text color, which on the field's see-through fill reads
    * as the text color, so a part cleared would look set. The mark is the field's own, set as it
    * changes; Lit leaves a class it drew once alone, and the value it opened with, which does not
    * change while it is open.
    */
-  const nativeField = (list: ListModel, rowKey: string, which: 'date' | 'time', label: string) => {
+  const nativeTime = (rowKey: string, label: string) => {
     const start = stateOf(rowKey).start ?? '';
-    const blank = whole(which, start) ? '' : ' todo-blank';
+    const blank = wholeTime(start) ? '' : ' todo-blank';
     return html`<input
-      type=${which}
-      step=${which === 'time' ? timeFieldStep(start, host.config().minute_step) : nothing}
-      class=${`todo-picker todo-add-${which}${blank}`}
+      type="time"
+      step=${timeFieldStep(start, host.config().minute_step)}
+      class=${`todo-picker todo-add-time${blank}`}
       .value=${start}
       aria-label=${label}
       @input=${(ev: Event) => {
         const field = ev.currentTarget as HTMLInputElement;
         stateOf(rowKey).edited = true;
-        field.classList.toggle('todo-blank', !whole(which, field.value));
+        field.classList.toggle('todo-blank', !wholeTime(field.value));
       }}
       @keydown=${{
         capture: true,
@@ -1669,10 +1679,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
             return;
           }
           const value = (ev.currentTarget as HTMLInputElement).value;
-          if (!whole(which, value)) return;
+          if (!wholeTime(value)) return;
           ev.preventDefault();
-          take(list, rowKey, which, value, true);
-          focusLater(rowKey, `.todo-picker[data-picker="${which}"]`);
+          take(rowKey, value);
+          focusLater(rowKey, '.todo-picker[data-picker="time"]');
         },
       }}
       @keypress=${{ capture: true, handleEvent: keyed }}
@@ -1682,19 +1692,19 @@ export function createAddRows(parts: AddRowParts): AddRows {
         // A task later, once a change that came as focus left has been followed by its blur, which
         // takes the value or closes the field itself: a field still open is the picker's.
         setTimeout(() => {
-          if (stateOf(rowKey).picking !== which || !whole(which, field.value)) return;
-          take(list, rowKey, which, field.value, true);
-          focusLater(rowKey, `.todo-picker[data-picker="${which}"]`);
+          if (!stateOf(rowKey).picking || !wholeTime(field.value)) return;
+          take(rowKey, field.value);
+          focusLater(rowKey, '.todo-picker[data-picker="time"]');
         }, 0);
       }}
       @blur=${(ev: FocusEvent) => {
         const state = stateOf(rowKey);
-        if (state.picking !== which) return;
+        if (!state.picking) return;
         const value = (ev.currentTarget as HTMLInputElement).value;
         const leave = () => {
-          if (state.picking !== which) return;
-          if (whole(which, value) && (state.edited || value !== state.start)) {
-            take(list, rowKey, which, value, false);
+          if (!state.picking) return;
+          if (wholeTime(value) && (state.edited || value !== state.start)) {
+            take(rowKey, value);
             return;
           }
           state.picking = undefined;
@@ -1730,18 +1740,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const date = dated ? dateWords(draft.due.date) : undefined;
     const dateButton = section
       ? nothing
-      : state.picking === 'date'
-        ? nativeField(list, rowKey, 'date', dueLabel)
-        : pickerButton(
-            rowKey,
-            'date',
-            date
-              ? `todo-picker is-set todo-picker-clears${date.overdue ? ' todo-overdue' : ''}`
-              : 'todo-picker',
-            ICON_DATE,
-            date?.text ?? s.addDate,
-            date ? { label: session.inDirection(`${dueLabel}, ${date.text}`) } : {},
-          );
+      : pickerButton(
+          rowKey,
+          'date',
+          date
+            ? `todo-picker is-set todo-picker-clears${date.overdue ? ' todo-overdue' : ''}`
+            : 'todo-picker',
+          ICON_DATE,
+          date?.text ?? s.addDate,
+          date ? { label: session.inDirection(`${dueLabel}, ${date.text}`) } : {},
+        );
     // One template whatever is drawn, so the date button stays the element a menu it opened gives
     // focus back to, as its first date is picked or cleared.
     const timed = dated && list.keeps.time && (!section || section.timed);
@@ -1750,11 +1758,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const error = required && !time && state.touched;
     const describe = `todo-add-req-${encodeId(rowKey)}`;
     // A time clears only where its menu offers No time.
-    const timeClears = !!time && !required && state.picking !== 'time';
+    const timeClears = !!time && !required && !state.picking;
     const timeButton = !timed
       ? nothing
-      : state.picking === 'time'
-        ? nativeField(list, rowKey, 'time', s.time)
+      : state.picking
+        ? nativeTime(rowKey, s.time)
         : pickerButton(
             rowKey,
             'time',
@@ -1773,11 +1781,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
               ...(required && !time && { describedBy: describe }),
             },
           );
-    const dateClears = !!date && state.picking !== 'date';
     return html`${clearable(
       rowKey,
       dateButton,
-      dateClears
+      date
         ? {
             field: dueLabel,
             focus: '.todo-picker[data-picker="date"]',
@@ -2259,7 +2266,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param ev - The press
    */
   const pressOutside = (ev: PointerEvent) => {
-    if (!openKey) return;
+    if (!openKey || datePicker?.rowKey === openKey) return;
     const row = rowOf(openKey);
     if (row && ev.composedPath().includes(row)) return;
     outside += 1;
@@ -2286,6 +2293,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const closeEdit = (rowKey: string) => {
     const edit = edits.get(rowKey);
     if (!edit) return;
+    discardDatePicker(rowKey);
     noteGlide(edit.key);
     parts.swapping?.();
     edits.delete(rowKey);
@@ -2409,7 +2417,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const state = stateOf(rowKey);
     state.pressingAdd = undefined;
     state.leave = undefined;
-    if (list) takeTyped(list, rowKey);
+    if (list) takeTyped(rowKey);
     const draft = edit.draft;
     closeEdit(rowKey);
     if (how === 'key') focusBody(edit.key);
@@ -2492,7 +2500,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const carry = (list: ListModel, row: RowModel, rowKey: string) => {
     const edit = edits.get(rowKey);
     if (!edit) return;
-    takeTyped(list, rowKey);
+    takeTyped(rowKey);
     const draft = edit.draft;
     const title = draft.title.trim();
     const seed: { -readonly [K in keyof ItemSeed]: ItemSeed[K] } = {};
@@ -2733,6 +2741,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       }
     },
     updated() {
+      if (datePicker && !datePicker.field.isConnected) discardDatePicker(datePicker.rowKey);
       host
         .root()
         ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')
@@ -2783,6 +2792,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     },
     refused: (key) => sent.get(key)?.state === 'failed',
     dispose() {
+      if (datePicker) discardDatePicker(datePicker.rowKey);
       // The view going away saves the row open in it, as leaving it does.
       commitEdit();
       watchOutside(false);

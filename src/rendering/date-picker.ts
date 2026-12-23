@@ -40,10 +40,14 @@ export interface DatePickerCalendar {
 /** The date in view and the card's date conventions, captured when the picker opens. */
 export interface DatePickerParams extends DatePickerCalendar {
   anchor?: PopoverAnchor;
+  /** The activating control when it differs from the anchor used for positioning. */
+  openerRect?: DOMRectReadOnly;
   dark: boolean;
   feedback?: PointerFeedback;
   language: string;
   date: Date;
+  /** Focus the opening date without presenting it as picked in an empty field. */
+  unselected?: boolean;
   pick: (day: Date) => void;
   attach?: (close: () => void) => () => undefined;
   /** Draws over another dialog, whose text must not show through the picker. */
@@ -143,7 +147,7 @@ export class DatePicker extends Shell.PopoverShell {
 
   private _pick(day: Date, event: MouseEvent): void {
     if (!this._params || this._closing) return;
-    const rect = this._params.anchor?.rect;
+    const rect = this._params.openerRect ?? this._params.anchor?.rect;
     // The picker can open over its trigger. Ignore a repeat press there, not a choice elsewhere.
     if (
       event.detail > 0 &&
@@ -208,7 +212,7 @@ export class DatePicker extends Shell.PopoverShell {
     const offset = getCalendarDayDiff(first, monthStart);
     const weeks = monthRows(first, Math.ceil((offset + daysInMonth(year, month)) / 7));
     const today = getLocalDateKey(new Date());
-    const selected = getLocalDateKey(params.date);
+    const selected = params.unselected ? '' : getLocalDateKey(params.date);
     const focus = getLocalDateKey(this._day);
     const full = this._format({ dateStyle: 'full' });
     const number = new Intl.NumberFormat(intlLocales(params.language), { useGrouping: false });

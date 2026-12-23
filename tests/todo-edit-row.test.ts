@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { pickDatePickerDay, readDatePicker } from './helpers/event-date-picker';
 import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -390,7 +391,44 @@ describe('leaving the open row', () => {
     ]);
   });
 
-  it('discards everything on Escape, a native picker first', async () => {
+  it('lets the date picker borrow focus without committing an inline edit', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Something else');
+    const field = $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!;
+    const open = async () => {
+      await tap(card, field);
+      const option = $$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row').find(
+        (each) => text(each.querySelector('.layout-menu-label')) === 'Pick a Date…',
+      )!;
+      await tap(card, option);
+      return readDatePicker(card.shadowRoot!);
+    };
+    const canceled = await open();
+    const cancel =
+      canceled.shadowRoot!.querySelector<HTMLButtonElement>('.foot button:last-child')!;
+    field.dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: canceled }),
+    );
+    await pressOutside(card, cancel);
+    cancel.click();
+    await settle([card]);
+    expect([
+      canceled.isConnected,
+      card.shadowRoot!.activeElement,
+      title(card).value,
+      updates(at),
+    ]).toEqual([false, field, 'Something else', []]);
+
+    await pickDatePickerDay(await open(), '2026-11-25');
+    await settle([card]);
+    expect(updates(at)).toEqual([]);
+    await key(card, title(card), 'Enter');
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Something else', due_date: '2026-11-25' }]);
+  });
+
+  it('discards everything on Escape from the row', async () => {
     const at = home();
     const card = await onTodos(at);
     await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);

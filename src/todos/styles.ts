@@ -2578,8 +2578,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: inherit;
     }
 
-    /* A native field with nothing whole in it, which WebKit fills with a time or today's date in a
-       gray it derives from the text color: on the toolbar's see-through fill that gray is the text
+    /* A time field with nothing whole in it, which WebKit fills with a time in a gray it derives
+       from the text color: on the toolbar's see-through fill that gray is the text
        color itself, so the field is drawn in the secondary text color until its value is whole, as
        the row's placeholders are. */
     input.todo-picker.todo-blank {
@@ -3497,11 +3497,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--todo-error-ink);
     }
 
-    /* A date or a time field with no value, in the prompt's ink (dueEditor). Safari draws an empty
+    /* A time field with no value, in the prompt's ink (dueEditor). Safari draws an empty
        time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
        popover's translucent field that is the text's own, so a blank time read as set. Three
        classes, so it outweighs the popover's own field rule whichever sheet comes last. */
-    .todo-due.open input.todo-blank {
+    .todo-due.open input.todo-blank,
+    .todo-due.open .date-field[value=''] {
       color: var(--dim-text);
     }
 

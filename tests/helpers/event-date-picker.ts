@@ -1,13 +1,7 @@
 import { DATE_PICKER_TAG, type DatePicker } from '../../src/rendering/date-picker';
 
-/** Opens an event date field and returns the shared picker's rendered panel. */
-export async function openEventDatePicker(
-  field: HTMLButtonElement,
-  activation?: MouseEvent,
-): Promise<DatePicker> {
-  if (activation) field.dispatchEvent(activation);
-  else field.click();
-  const form = field.getRootNode() as ShadowRoot;
+/** Reads the rendered picker after a field or an inline row opened it. */
+export async function readDatePicker(form: ShadowRoot): Promise<DatePicker> {
   const picker = form.querySelector<DatePicker>(DATE_PICKER_TAG)!;
   const root = picker.shadowRoot!;
   const activeElement = Object.getOwnPropertyDescriptor(
@@ -24,16 +18,32 @@ export async function openEventDatePicker(
   return picker;
 }
 
-/** Chooses a day through the picker, paging to it if it is in an adjacent month. */
-export async function pickEventDate(field: HTMLButtonElement, day: string): Promise<void> {
-  const picker = await openEventDatePicker(field);
+/** Opens a form's date field and returns the shared picker's rendered panel. */
+export async function openEventDatePicker(
+  field: HTMLButtonElement,
+  activation?: MouseEvent,
+): Promise<DatePicker> {
+  if (activation) field.dispatchEvent(activation);
+  else field.click();
+  return readDatePicker(field.getRootNode() as ShadowRoot);
+}
+
+/** Chooses a day through an open picker, paging to it if necessary. */
+export async function pickDatePickerDay(picker: DatePicker, day: string): Promise<void> {
   const root = picker.shadowRoot!;
   const selector = `.day[data-key="${day}"]`;
-  if (!root.querySelector(selector)) {
+  for (let stepsLeft = 24; stepsLeft > 0 && !root.querySelector(selector); stepsLeft--) {
+    const focused = root.querySelector<HTMLButtonElement>('.day[tabindex="0"]')!.dataset.key!;
     const steps = root.querySelectorAll<HTMLButtonElement>('.step');
-    steps[day < field.value ? 0 : 1].click();
+    steps[day < focused ? 0 : 1].click();
     await picker.updateComplete;
   }
+
   root.querySelector<HTMLButtonElement>(selector)!.click();
   await picker.updateComplete;
+}
+
+/** Chooses a day through a form's field. */
+export async function pickEventDate(field: HTMLButtonElement, day: string): Promise<void> {
+  await pickDatePickerDay(await openEventDatePicker(field), day);
 }
