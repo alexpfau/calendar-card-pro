@@ -77,13 +77,15 @@ the configuration.
   choosing a date uses the usual paging path. The heading selection is separate from the page's
   resize anchor: while the page holds it, it marks Wide Month and travels to another layout.
   Full Size in Month can carry both the page and the chosen day. Start, End, and Repeat Until in
-  the event form open the same calendar above the form, with the same first weekday, week numbers,
-  and Today color. Picking a date there changes only the draft; the native time fields and To-do
-  Due use their own controls. For one second after opening, a pointer click on a day or Today is
+  the event form and Due in the to-do form use the same date field, with the heading's first
+  weekday, week numbers, and Today color. The inline to-do row's Pick a Date also opens that
+  calendar. A pick changes only the draft; time still uses native fields. For one second after
+  opening, a pointer click on a day or Today is
   ignored only within the opener's bounds plus 4px; choices elsewhere and keyboard choices are
   available immediately. A pointer click that closes the picker starts the shell's 500ms press
   guard (`_guardRepeatPress` in `popover-shell.ts`) so a repeat cannot reach the form, its backdrop,
-  or the card underneath. Keyboard and assistive clicks still pass.
+  or the card underneath. A press that starts within the window stays guarded through its click,
+  even if it ends later. Touch scrolling, keyboard, and assistive clicks still work.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen

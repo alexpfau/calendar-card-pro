@@ -957,6 +957,67 @@ describe('saving and closing', () => {
     },
   );
 
+  it.each(['release', 'scroll'] as const)(
+    'lets touch events pass and handles a guarded press that ends by %s after 500 ms',
+    async (endBy) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const { el, root, press } = await open({});
+      await press(root.querySelector('button.time')!);
+      const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+      const picker = await openEventDatePicker(end);
+      const pointer = (type: string, detail = 0) =>
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType: 'touch',
+          detail,
+        });
+      picker
+        .shadowRoot!.querySelector('.foot button:last-child')!
+        .dispatchEvent(pointer('click', 1));
+      await picker.updateComplete;
+      expect(picker.isConnected).toBe(false);
+
+      const control = root.querySelector<HTMLInputElement>('.time.open input[type="checkbox"]')!;
+      const touch = (type: string) => {
+        const finger = { identifier: 7, target: control, clientX: 100, clientY: 100 } as Touch;
+        const event = new TouchEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          touches: type === 'touchstart' ? [finger] : [],
+          changedTouches: [finger],
+        });
+        const received = vi.fn();
+        control.addEventListener(type, received, { once: true });
+        expect(control.dispatchEvent(event)).toBe(true);
+        expect(received).toHaveBeenCalledOnce();
+      };
+      vi.advanceTimersByTime(499);
+      expect(control.dispatchEvent(pointer('pointerdown'))).toBe(false);
+      touch('touchstart');
+
+      vi.advanceTimersByTime(101);
+      const scrolled = endBy === 'scroll';
+      expect(control.dispatchEvent(pointer(scrolled ? 'pointercancel' : 'pointerup'))).toBe(
+        scrolled,
+      );
+      touch(scrolled ? 'touchcancel' : 'touchend');
+      if (!scrolled) {
+        expect(control.dispatchEvent(pointer('click', 1))).toBe(false);
+        expect(control.checked).toBe(false);
+      }
+
+      expect(control.dispatchEvent(pointer('pointerdown'))).toBe(true);
+      expect(control.dispatchEvent(pointer('pointerup'))).toBe(true);
+      expect(control.dispatchEvent(pointer('click', 1))).toBe(true);
+      await el.updateComplete;
+      expect(control.checked).toBe(true);
+    },
+  );
+
   it('cleans up an open embedded picker when the Day Panel discards its form', async () => {
     let discard!: () => void;
     const detach = vi.fn();
