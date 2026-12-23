@@ -477,11 +477,6 @@ function tap(target: Element, clientX = 0): void {
   }
 }
 
-/** Lets go of the overlay the dialog manager's stand-in made, so the next one is made afresh. */
-const resetOverlay = (): void => {
-  overlay = null;
-};
-
 /** The month's cell for a day of November 2026. */
 const monthCell = (card: CardUnderTest, day: number): HTMLElement =>
   [...card.shadowRoot!.querySelectorAll<HTMLElement>('.month-day')].find(
@@ -521,28 +516,6 @@ describe('opening on the day pressed', () => {
     expect(lastParams().day).toEqual(new Date(2026, 10, 19));
   });
 
-  it('opens the Month recipe’s one day on the tapped day, a week-relative start set again for it', async () => {
-    const recipe = { view: 'grid', days_to_show: 1, lanes: true, size: 'screen' };
-    const page = async (overlay: Record<string, unknown>) => {
-      document.body.replaceChildren();
-      resetOverlay();
-      const card = await mount({
-        view: 'month',
-        start_date: 'start_of_week',
-        tap_action: { action: 'none' },
-        day_tap_action: { action: 'overlay' },
-        overlay,
-      });
-      tap(monthCell(card, 26));
-      await settle();
-      expect(lastParams().day).toEqual(new Date(2026, 10, 26));
-      return (inner() as unknown as { _pageRequested: string | null })._pageRequested;
-    };
-    // The card's week-relative start pages one day a week: Thursday the 26th opens its Monday.
-    expect(await page(recipe)).toBe('2026-11-23');
-    expect(await page({ ...recipe, start_date: 'today' })).toBe('2026-11-26');
-  });
-
   it('opens on the day a list’s day tap lands on', async () => {
     const card = await mount({ show_empty_days: true });
     tap(card.shadowRoot!.querySelectorAll('.day-table')[2]);
@@ -550,56 +523,19 @@ describe('opening on the day pressed', () => {
     expect(lastParams().day).toEqual(new Date(2026, 10, 20));
   });
 
-  it('opens from `day_tap_action: overlay` on the day tapped, and adds an event there inside', async () => {
-    const card = await mount({
-      view: 'month',
-      tap_action: { action: 'none' },
-      day_tap_action: { action: 'overlay' },
-    });
-    tap(monthCell(card, 27));
-    await settle();
-
-    expect(lastParams().day).toEqual(new Date(2026, 10, 27));
-    expect(inner()!.config.view).toBe('grid');
-    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
-  });
-
-  it('names each day’s button as the toolbar’s Open Full Size, and opens on it from the keyboard', async () => {
-    const card = await mount({
-      show_empty_days: true,
-      tap_action: { action: 'none' },
-      day_tap_action: { action: 'overlay' },
-    });
-    const buttons = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')];
-    expect(buttons.length).toBeGreaterThan(1);
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(
-      buttons.map(() => 'Open full size'),
-    );
-    buttons[1].focus();
-    buttons[1].dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'Enter',
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
-    await settle();
-    expect(lastParams().day).toEqual(new Date(2026, 10, 19));
-  });
-
-  it('opens nothing from a day while the card is being edited, and draws no day buttons', async () => {
-    const card = await mount({
-      show_empty_days: true,
-      tap_action: { action: 'none' },
-      day_tap_action: { action: 'overlay' },
-    });
-    card.preview = true;
-    await card.updateComplete;
-    expect(card.shadowRoot!.querySelector('.day-add-button')).toBe(null);
-    tap(card.shadowRoot!.querySelectorAll('.day-table')[1]);
+  it('leaves a day to the card’s tap where `day_tap_action` says `overlay`, which is nothing on a day', async () => {
+    const day_tap_action = { action: 'overlay' };
+    const still = await mount({ view: 'month', tap_action: { action: 'none' }, day_tap_action });
+    tap(monthCell(still, 27));
     await settle();
     expect(dialogs).toEqual([]);
+
+    document.body.replaceChildren();
+    const opening = await mount({ view: 'month', day_tap_action });
+    tap(monthCell(opening, 27));
+    await settle();
+    expect(lastParams().day).toEqual(new Date(2026, 10, 27));
+    expect(inner()!.config.day_tap_action).toEqual({ action: 'add-event' });
   });
 });
 

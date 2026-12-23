@@ -527,7 +527,6 @@ describe('opensFullSize', () => {
 
     expect(opensFullSize({ tap_action: overlay })).toBe(true);
     expect(opensFullSize({ hold_action: overlay })).toBe(true);
-    expect(opensFullSize({ day_tap_action: overlay })).toBe(true);
     expect(opensFullSize({ toolbar: { show: true, overlay: true } })).toBe(true);
     expect(opensFullSize({ toolbar: { show: true, buttons: [own] } })).toBe(true);
     // A hidden toolbar draws neither button.
