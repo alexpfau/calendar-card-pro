@@ -296,6 +296,7 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * focus, which gives it a tab stop as scrolling sideways does
  * @param areaName What the events area is called where it takes a tab stop: the card's title, or
  * else the layout's name
+ * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -346,6 +347,7 @@ export function renderMainCardStructure(
   daysScroll: boolean = false,
   scrollsAlone: boolean = false,
   areaName?: string,
+  unknownEmptyDays: boolean = false,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -389,7 +391,7 @@ export function renderMainCardStructure(
   const headerClass = toolbarBlock ? 'header-container has-toolbar' : 'header-container';
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
-  const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
+  const contentClass = `content-container${contentPending ? ' page-pending' : ''}${unknownEmptyDays ? ' unknown-empty-days' : ''}`;
   // The area takes a tab stop of its own where a keyboard user could otherwise not scroll it, as
   // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
