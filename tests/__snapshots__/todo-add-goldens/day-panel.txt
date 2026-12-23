@@ -40,7 +40,8 @@
   "cardLanguage": "en",
   "hour24": true,
   "minuteStep": 5,
-  "dark": false
+  "dark": false,
+  "datePickerCalendar": "[function]"
 }
 ## popover
 <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
@@ -107,7 +108,15 @@
         #comment "?lit$#$"
         <div class="when">
           #comment "?lit$#$"
-          #text "Jun 18, 2026  10:00 – 11:00"
+          <span class="time-part">
+            #comment "?lit$#$"
+            #text "Jun 18, 2026  10:00 –"
+          #comment "?lit$#$"
+          #text " "
+          <span class="time-part">
+            #comment "?lit$#$"
+            #text "11:00"
+          #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "

@@ -20,7 +20,8 @@
  * from before the calendar to after it. The card's one dropdown (backlog item 843) then changed
  * every record the same way again, and nothing else in them: the calendar row is a button opening
  * a listbox menu beside it, its options the same calendars in the same order, the one held
- * checked, where a label laid an invisible select over itself.
+ * checked, where a label laid an invisible select over itself. The event date picker added
+ * the card's calendar conventions to the parameters without changing the closed form.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

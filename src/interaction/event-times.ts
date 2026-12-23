@@ -115,8 +115,7 @@ export function timeValue(date: Date): string {
 }
 
 /**
- * `YYYY-MM-DD` for a date's local day, as a date input takes it: the year in four digits, since a
- * field given `202-12-01` while 0202 is typed on the way to 2027 rejects it and empties.
+ * `YYYY-MM-DD` for a date's local day, as Home Assistant stores an all-day bound.
  *
  * @param date - A date
  * @returns The local day

@@ -1329,10 +1329,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a tap on a day, where it shows no event, runs something there: `day_tap_action` adds
-   * an event and the card can add one now, opens the card full size on it and the card is neither
-   * being edited nor full size already, or it is one of Home Assistant's actions and the card is
-   * not being edited. Every other value reads as `none`, which leaves such a tap to `tap_action`,
-   * as `event_tap_action` does for events (`dayActionKind`).
+   * an event and the card can add one now, or it is one of Home Assistant's actions and the card
+   * is not being edited. Every other value reads as `none`, which leaves such a tap to
+   * `tap_action`, as `event_tap_action` does for events (`dayActionKind`).
    */
   private get _dayTapsActive(): boolean {
     return this._dayTapsActiveOn();
@@ -1347,7 +1346,6 @@ class CalendarCardPro extends LitElement {
   private _dayTapsActiveOn(panel = false): boolean {
     const kind = DayActions.dayActionKind(this.config.day_tap_action);
     if (kind === 'add') return this._addsOnDay(panel);
-    if (kind === 'overlay') return !this._isBeingEdited && !this.overlayFrame;
     return kind === 'forward' && !this._isBeingEdited;
   }
 
@@ -1371,9 +1369,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * How this render draws each day as a button that runs `day_tap_action` on it, or undefined
-   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), as the toolbar's
-   * Open Full Size button is where it opens the card full size, the day its description in both,
-   * and by the day itself where it runs another action.
+   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), and by the day
+   * itself where it runs another action.
    */
   private get _dayAddButtons(): Activation.DayAddButtons | undefined {
     return this._dayAddButtonsFor();
@@ -1387,9 +1384,6 @@ class CalendarCardPro extends LitElement {
    */
   private _dayAddButtonsFor(panel = false): Activation.DayAddButtons | undefined {
     if (!this._dayTapsActiveOn(panel)) return undefined;
-    if (DayActions.dayActionKind(this.config.day_tap_action) === 'overlay') {
-      return { label: Localize.getTranslations(this.effectiveLanguage).openFullSize };
-    }
     if (!this._dayTapsAddOn(panel)) return {};
     const todos = (panel || this.effectiveView !== 'grid') && this._listsTakeTodos;
     return { label: this._addName(todos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME };
@@ -1839,6 +1833,7 @@ class CalendarCardPro extends LitElement {
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
+      ...(!params.todo && { datePickerCalendar: () => this._datePickerCalendar() }),
       ...this._panelFeedback,
     };
   }
@@ -13016,11 +13011,10 @@ class CalendarCardPro extends LitElement {
    * Runs `day_tap_action` on a day: a press on it where it shows no event, its button from the
    * keyboard, or the day panel's title.
    *
-   * `add-event` opens a new event there (`_addEventAt`), and `overlay` opens the card full size on
-   * the day (`_openOverlay`). One of Home Assistant's actions goes to Home Assistant with the day's
-   * fields filled in (`fillDayAction`): the day, and in a grid's time area the quarter hour
-   * pressed, as `add-event` would start a new event there. Nothing runs while the card is being
-   * edited.
+   * `add-event` opens a new event there (`_addEventAt`). One of Home Assistant's actions goes to
+   * Home Assistant with the day's fields filled in (`fillDayAction`): the day, and in a grid's
+   * time area the quarter hour pressed, as `add-event` would start a new event there. Nothing runs
+   * while the card is being edited.
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for a new event's popover to open beside
@@ -13041,7 +13035,7 @@ class CalendarCardPro extends LitElement {
       this._addEventAt(hit, origin, dayTimestamp, panel || this.effectiveView !== 'grid');
       return;
     }
-    if ((kind !== 'forward' && kind !== 'overlay') || !action || this._isBeingEdited) return;
+    if (kind !== 'forward' || !action || this._isBeingEdited) return;
 
     // A narrow month runs on the day it lists, wherever nothing names another, as it adds.
     const timestamp =
@@ -13049,10 +13043,6 @@ class CalendarCardPro extends LitElement {
       dayTimestamp ??
       (this._drawsNarrowMonth ? this._monthSelectedDay().getTime() : undefined);
     if (timestamp === undefined) return;
-    if (kind === 'overlay') {
-      this._openOverlay(origin, timestamp);
-      return;
-    }
 
     const filled = DayActions.fillDayAction(
       action,
@@ -15855,6 +15845,24 @@ class CalendarCardPro extends LitElement {
     };
   }
 
+  /** Builds the Month conventions both the heading and event forms use for date picking. */
+  private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
+    const month =
+      this.effectiveView === 'month'
+        ? this.effectiveConfig
+        : this._drawnConfig(this._pageRequested, 'month', now);
+    return {
+      firstDay: this._firstDayOfWeek,
+      todayColor: this._resolvedColor(month.today_indicator_color),
+      tints: MonthRender.monthTintProperties(month),
+      isWeekend: (day) => FormatUtils.isWeekendDate(day, this.hass),
+      weekNumber:
+        month.show_week_numbers === null
+          ? undefined
+          : (start, row) => MonthDay.monthWeekNumber(start, row, month),
+    };
+  }
+
   /** Opens the card's date panel without changing the page until a day is chosen. */
   private _openDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void {
     if (this._isBeingEdited || this._datePicker) return;
@@ -15863,14 +15871,13 @@ class CalendarCardPro extends LitElement {
     const view = this.effectiveView;
     const config = this.config;
     const language = this.effectiveLanguage;
-    const firstDay = this._firstDayOfWeek;
+    const calendar = this._datePickerCalendar(now);
     const zone = Zone.currentRevision();
     const page = this._pageRange(requested, now);
     const date =
       this._headingDayOnPage(requested, now) ??
       (view === 'month' || this._carriedDay !== null ? this._dateInView(now) : null) ??
       (view === 'month' ? this._monthOwnDay(requested, now) : this._headerMonth(page));
-    const month = view === 'month' ? this.effectiveConfig : this._drawnConfig(requested, 'month');
     const current = () =>
       button.isConnected &&
       this.isConnected &&
@@ -15881,13 +15888,13 @@ class CalendarCardPro extends LitElement {
       this.effectiveView === view &&
       this._pageRequested === requested &&
       this.effectiveLanguage === language &&
-      this._firstDayOfWeek === firstDay &&
+      this._firstDayOfWeek === calendar.firstDay &&
       Zone.currentRevision() === zone;
     button.focus({ preventScroll: true });
     const anchor = originOf(button);
     const params: DatePicker.DatePickerParams = {
       date,
-      firstDay,
+      ...calendar,
       language,
       anchor: anchor && {
         ...anchor,
@@ -15896,13 +15903,6 @@ class CalendarCardPro extends LitElement {
       },
       dark: this._panelsDark(),
       ...this._panelFeedback,
-      todayColor: this._resolvedColor(month.today_indicator_color),
-      tints: MonthRender.monthTintProperties(month),
-      isWeekend: (day) => FormatUtils.isWeekendDate(day, this.hass),
-      weekNumber:
-        month.show_week_numbers === null
-          ? undefined
-          : (start, row) => MonthDay.monthWeekNumber(start, row, month),
       pick: (day) => {
         if (!current()) return;
         this._slidePage(() => this._pickDate(Paging.pageKey(day)));

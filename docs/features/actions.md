@@ -100,10 +100,9 @@ day_tap_action:
 
 Left at `none`, the default, a tap on a day is a tap on the card and runs `tap_action`. A day can
 also [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
-own script, with the day you tapped filled in, or [open the card full size on that
-day](#opening-the-card-full-size) with `overlay`. The card's other own actions read as `none`. The
-visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Open
-Full Size, Nothing and Home Assistant's actions. Like the add button, adding needs a calendar that
+own script, with the day you tapped filled in. The card's other own actions read as `none`. The
+visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
+and Home Assistant's actions. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
 [to-do lists](/features/todos#adding-events-to-dos) a tap on a day outside grid view can add a to-do
 too.
@@ -407,7 +406,7 @@ Tap the date line to open it, switch on All day, and save: the event moves into 
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
+- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
 - **Location.** Tap it to type.
 
@@ -808,7 +807,9 @@ tap_action:
 - **It opens on the day you pressed,** where the press was on a day, and otherwise where the card
   is. Paged a month ahead, it opens a month ahead, as the layout switcher keeps your place, and on
   the full month in Month. Calendars hidden with the
-  [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it.
+  [calendar filter](/features/header-toolbar#showing-hiding-calendars) stay hidden in it. With
+  fewer than seven days and a `start_date` relative to the week, such as `start_of_week`, it opens
+  on that week's days instead of starting on the one you pressed.
 - **It shows a week** in List, Columns and Grid: seven days, whatever the card shows. Where
   Columns or Grid has no room for seven, as on a phone, it draws as many as fit and the arrows
   page by those, as on [a narrow Grid card](/features/grid-view#fitting-narrow-cards). Month
@@ -853,28 +854,6 @@ tap_action:
   draws it as on a phone on every screen: the whole screen, edge to edge, over Home Assistant's
   sidebar and header, with no corners or margin. The browser's own bars stay, and Close, Back and
   Escape close it as before.
-
-A tap on a day opens it on that day with `day_tap_action: overlay`, while the rest of the card
-keeps its own `tap_action`. With one day in Grid and the card's [lanes](/features/lanes), a day of
-a month opens large, and Close brings you back to the month. `size: screen` gives the day the whole
-screen:
-
-```yaml
-view: month
-day_tap_action:
-  action: overlay
-overlay:
-  view: grid
-  days_to_show: 1
-  lanes: true
-  size: screen
-```
-
-Month View's [Opening a Day Full Size](/features/month-view#opening-a-day-full-size) says what to
-add on a card whose start date is relative to the week, or that sets lanes for Grid alone. It runs
-from [the same places](#where-you-can-tap-a-day) Add Event does, the keyboard included, so
-on a narrow month a tap selects the day and a tap on its name over the list opens it. Inside, a tap
-on a day adds an event there, as above.
 
 The toolbar's own [Open Full Size button](/features/header-toolbar#opening-the-card-full-size)
 opens it too, as can a [button of your own](/features/header-toolbar#your-own-buttons). The

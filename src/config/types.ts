@@ -2323,6 +2323,8 @@ export interface Hass {
   locale?: {
     language: string;
     time_format?: string;
+    /** Home Assistant's numeric date-format preference. */
+    date_format?: string;
     /** Home Assistant's first-weekday profile setting: a weekday name, or 'language'. */
     first_weekday?: string;
     /**
