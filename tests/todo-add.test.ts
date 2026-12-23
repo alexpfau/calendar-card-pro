@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { pickEventDate } from './helpers/event-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -185,15 +186,12 @@ function type(field: HTMLInputElement | HTMLTextAreaElement, value: string): voi
   field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
 }
 
-/** This card's entry in what the device stores for to-dos. */
 /** Opens the event's times and sets its start date, as a viewer picks one. */
 async function setEventStart(popover: Popover, card: Card, day: string): Promise<void> {
   const root = popover.shadowRoot!;
   root.querySelector<HTMLButtonElement>('button.time')?.click();
   await settle([popover, card]);
-  const [start] = [...root.querySelectorAll<HTMLInputElement>('input[type="date"]')];
-  start.value = day;
-  start.dispatchEvent(new Event('change'));
+  await pickEventDate(root.querySelector<HTMLButtonElement>('.date-field')!, day);
   await settle([popover, card]);
 }
 
@@ -209,7 +207,7 @@ async function dueOn(root: ShadowRoot, popover: Popover, card: Card): Promise<vo
 function eventStart(popover: Popover): string | undefined {
   const root = popover.shadowRoot!;
   return (
-    root.querySelector<HTMLInputElement>('input[type="date"]')?.value ??
+    root.querySelector<HTMLButtonElement>('.date-field')?.value ??
     root.querySelector('button.time')?.textContent?.replace(/\s+/g, ' ').trim()
   );
 }

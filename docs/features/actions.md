@@ -407,7 +407,7 @@ Tap the date line to open it, switch on All day, and save: the event moves into 
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
+- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Tap Start, End, or the date a repeat ends on to open the card's date picker. From the keyboard, press Enter or Space on a date; dates are chosen in the picker rather than typed. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
 - **Location.** Tap it to type.
 

@@ -17,7 +17,7 @@ import { dayInMonth, daysInMonth, monthGridDay, monthRows } from '../utils/month
 import * as Paging from '../utils/paging';
 import * as Zone from '../utils/zone';
 
-/** The heading's picker is built into the card, in both build variants. */
+/** The date picker is built into the card, in both build variants. */
 export const DATE_PICKER_TAG = 'calendar-card-pro-dev-date-picker';
 
 type Level = 'days' | 'months' | 'years';
@@ -26,7 +26,7 @@ const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 const WIDTH = 420;
 
-/** The date in view and the card's date conventions, captured when the heading is pressed. */
+/** The date in view and the card's date conventions, captured when the picker opens. */
 export interface DatePickerParams {
   anchor?: PopoverAnchor;
   dark: boolean;
@@ -39,10 +39,14 @@ export interface DatePickerParams {
   isWeekend: (day: Date) => boolean;
   weekNumber?: (start: Date, row: number) => number | null;
   pick: (day: Date) => void;
-  attach: (close: () => void) => () => undefined;
+  attach?: (close: () => void) => () => undefined;
+  /** Draws over another dialog, whose text must not show through the picker. */
+  embedded?: boolean;
+  /** Runs once the modal is gone, including its closing motion and focus return. */
+  didClose?: () => void;
 }
 
-/** The toolbar's calendar, with one day tab stop and a direct choice of month or year. */
+/** The card's calendar picker, with one day tab stop and a direct choice of month or year. */
 export class DatePicker extends Shell.PopoverShell {
   @state() private _params?: DatePickerParams;
   @state() private _day = new Date();
@@ -61,16 +65,20 @@ export class DatePicker extends Shell.PopoverShell {
   }
 
   protected _clear(): void {
+    const didClose = this._params?.didClose;
     this._params = undefined;
+    if (didClose) queueMicrotask(didClose);
   }
 
-  /** Opens afresh on the heading's date, even if the manager is reusing the element. */
+  /** Opens afresh on the supplied date, even if the manager is reusing the element. */
   public showDialog(params: DatePickerParams): void {
     if (this._closing) this._closeNow();
     this._params = params;
-    this._day = params.date;
+    // Older event dates can be stored outside the picker's range. Open on a usable day without
+    // changing the stored date unless another day is chosen.
+    this._day = this._inRange(params.date) ? params.date : startOfDay(new Date());
     this._level = 'days';
-    this._onClosed = params.attach(() => this.closeDialog());
+    this._onClosed = params.attach?.(() => this.closeDialog());
     this._wantOpen = true;
     this.requestUpdate();
   }
@@ -306,7 +314,7 @@ export class DatePicker extends Shell.PopoverShell {
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path}></path></svg>
       </button>`;
     return html` <dialog
-      class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}"
+      class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${params.embedded ? ' embedded' : ''}"
       ?data-placed=${this._sheet || !!this._place}
       style=${Shell.placedStyle(this._sheet, this._place, this._lift)}
       aria-labelledby="picker-title"
@@ -365,6 +373,12 @@ export class DatePicker extends Shell.PopoverShell {
     Shell.shellStyles,
     Shell.cellStyles,
     css`
+      .embedded.light {
+        --pop-bg: rgb(246, 246, 246);
+      }
+      .embedded.dark {
+        --pop-bg: rgb(44, 44, 46);
+      }
       .panel {
         width: ${WIDTH}px;
         gap: 8px;
