@@ -109,7 +109,15 @@
         #comment "?lit$#$"
         <div class="when">
           #comment "?lit$#$"
-          #text "Jun 18, 2026  10:00 – 11:00"
+          <span class="time-part">
+            #comment "?lit$#$"
+            #text "Jun 18, 2026  10:00 –"
+          #comment "?lit$#$"
+          #text " "
+          <span class="time-part">
+            #comment "?lit$#$"
+            #text "11:00"
+          #comment "?"
         #text "\n        "
         #comment "?lit$#$"
         #text "\n        "
