@@ -1319,6 +1319,8 @@ a search result opens one.
   anywhere else in the editor. Picked from another page, its page says **Back to** and that
   page's name under its header, which returns there.
 - The preview's own taps, holds and Grid's drag do nothing while it is on.
+- In a stack, grid or conditional card, only the card you are editing answers, and the others stay
+  as they are. If it is further down the stack, turning the pick on brings it into view.
 - A profile's chip, its row in the filter's menu, the row heading its split there, and the header
   of its lane open the profile's page; a list's row in that split opens the list's page. A lane
   several profiles share by name opens **Calendar Lanes** on Event Appearance. The filter's button or row of chips,
@@ -1334,8 +1336,9 @@ a search result opens one.
 ::: details When Pick From Preview Is Not Offered
 
 The button appears only where the editor can find the card's preview beside it, which is Home
-Assistant's card editor dialog, on a sections dashboard and a masonry one alike, for a card on its
-own rather than in a stack or grid card. Anywhere else the
+Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Beside other cards
+it has to tell for certain which one you are editing, which it can in Home Assistant's own stack,
+grid and conditional cards, and may not be able to in custom container cards. Anywhere else the
 editor opens, it draws no button, and the section rows and **Search** reach every setting there as
 before.
 Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.

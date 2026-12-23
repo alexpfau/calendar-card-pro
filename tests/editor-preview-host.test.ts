@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeHass, goEntry, keysOf, storedEntries } from './helpers/editor-host';
+import { fakeHass, goEntry, goOverview, keysOf, storedEntries } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { PREVIEW_CHANGED_EVENT } from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -652,6 +652,16 @@ async function openStack(config: StackConfig, options?: StackOptions): Promise<S
 const ours = (title = 'Our Week'): Raw => ({ ...structuredClone(OPENING), title });
 const stackOf = (...cards: Raw[]): StackConfig => ({ type: 'vertical-stack', cards });
 
+/** Opens a layout's Which Events page, from wherever the editor is. */
+async function openLayout(dialog: StackDialog, scope: Types.EffectiveView): Promise<void> {
+  (dialog.editor as unknown as { _nav: unknown })._nav = {
+    route: { kind: 'page', page: 'which_events', scope },
+    trail: [{ route: { kind: 'overview' } }],
+  };
+  dialog.editor.requestUpdate();
+  await settle(dialog.editor);
+}
+
 describe('a preview in a stack’s editor (backlog item 914)', () => {
   it.each([
     ['Quick Setup', quickSetup],
@@ -722,25 +732,19 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     expect(dialog.shows).toEqual(['written', 'preview']);
   });
 
-  it('puts the card back on Cancel, and as a move to a layout’s page ends a split', async () => {
+  it('puts the card back on Cancel, and draws the layout of the page a split is left for', async () => {
     const dialog = await openStack(stackOf(ours(), ours('Sibling')));
     await quickSetup(dialog);
     await press(dialog.editor, '[data-quick-setup-cancel]');
     expect(dialog.shows).toEqual(['written', 'written']);
 
-    // A layout is previewed only on a card on its own, so the page asks nothing of this one, whose
-    // split preview has to go all the same.
     await split(dialog);
     expect(dialog.shows).toEqual(['preview', 'written']);
-    (dialog.editor as unknown as { _nav: unknown })._nav = {
-      route: { kind: 'page', page: 'which_events', scope: 'grid' },
-      trail: [],
-    };
-    dialog.editor.requestUpdate();
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['preview', 'written']);
+    expect(shown.get(dialog.cards[0])!.slice(-1)[0]).toEqual({ ...ours(), view: 'grid' });
+    await goOverview(dialog.editor);
     await settle(dialog.editor);
-    expect(
-      (dialog.editor as unknown as { _previewedScope(): unknown })._previewedScope(),
-    ).toMatchObject({ view: 'grid' });
     expect(dialog.shows).toEqual(['written', 'written']);
     expect(dialog.taken).toEqual([]);
   });
@@ -977,6 +981,130 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
       await settle(dialog.editor);
       expect(dialog.shows).toEqual(shows);
     }
+    expect(dialog.taken).toEqual([]);
+  });
+});
+
+describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
+  const button = (dialog: StackDialog) =>
+    dialog.editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="pick"]');
+  const layers = (dialog: StackDialog) =>
+    dialog.cards.map((card) => card.shadowRoot!.querySelector('.ccp-pick-layer') !== null);
+  const pointAt = (card: Card, type: string) =>
+    card
+      .shadowRoot!.querySelector('.card-header')!
+      .dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, cancelable: true }));
+
+  it('works on the card edited alone, and opens what is clicked on it', async () => {
+    const dialog = await openStack(stackOf(ours(), ours(), ours('Sibling')), { path: [1] });
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([false, true, false]);
+
+    // Nothing on the others opens anything.
+    pointAt(dialog.cards[0], 'click');
+    pointAt(dialog.cards[2], 'click');
+    await settle(dialog.editor);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('true');
+
+    pointAt(dialog.cards[1], 'click');
+    await settle(dialog.editor);
+    expect(
+      dialog.editor.shadowRoot!.querySelector('.page[data-page="card_header"]'),
+    ).not.toBeNull();
+    expect(layers(dialog)).toEqual([false, false, false]);
+    expect(dialog.taken).toEqual([]);
+  });
+
+  it.each([
+    ['the overview', undefined],
+    // The page of the layout the card opens in, where the preview is asked for nothing.
+    ['a page that draws nothing of its own', 'list'],
+  ] as const)('goes on in the card that takes its place, on %s', async (_, scope) => {
+    const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1] });
+    if (scope !== undefined) await openLayout(dialog, scope);
+    await press(dialog.editor, '[data-focus="pick"]');
+    const [, before] = dialog.cards;
+    const kept = button(dialog);
+    dialog.outer.value = { ...dialog.held, title: 'Today' };
+    await settle(dialog.editor);
+    expect(dialog.cards[1]).not.toBe(before);
+    expect(layers(dialog)).toEqual([false, true]);
+    // The very button, so it was never away in between, when the stack had no cards yet.
+    expect(button(dialog)).toBe(kept);
+    expect(kept!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('comes off a card still there the moment it is no longer certain', async () => {
+    const dialog = await openStack(stackOf(ours(), ours()));
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([true, false]);
+    // One editor for both tabs, which keeps the first card's object on the equal second.
+    dialog.stack._selectedCard = 1;
+    dialog.editor.requestUpdate();
+    await dialog.editor.updateComplete;
+    expect(layers(dialog)).toEqual([false, false]);
+  });
+
+  it('ends with the tab, and is offered for the next', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    await press(dialog.editor, '[data-focus="pick"]');
+    dialog.stack.select(1);
+    expect(layers(dialog)).toEqual([false, false]);
+    await settle(dialog.editor);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('false');
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([false, true]);
+  });
+
+  it('is not offered where the card is not certain, nor is a layout drawn', async () => {
+    const shared = ours();
+    const dialog = await openStack(stackOf(shared, shared), { path: [1] });
+    expect(button(dialog)).toBeNull();
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['written', 'written']);
+  });
+
+  it('goes once the card is gone for good', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    await press(dialog.editor, '[data-focus="pick"]');
+    dialog.cards[0].remove();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle(dialog.editor);
+    expect(button(dialog)).toBeNull();
+    expect(dialog.editor.shadowRoot!.querySelector('[data-pick-banner]')).toBeNull();
+  });
+
+  it.each([
+    ['beside the editor, brought into view', 600, 1],
+    ['below it, as on a phone, left where it is', 0, 0],
+  ])('starts with the card %s', async (_, left, times) => {
+    const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1] });
+    const at = (x: number) => () => ({ left: x, right: x + 400 }) as DOMRect;
+    dialog.editor.getBoundingClientRect = at(0);
+    dialog.cards[1].getBoundingClientRect = at(left);
+    const scrolled = vi.fn();
+    dialog.cards[1].scrollIntoView = scrolled;
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(scrolled).toHaveBeenCalledTimes(times);
+  });
+
+  it('draws the layout of the page open on the card edited, and lets it try others elsewhere', async () => {
+    const toolbar = { show: true, view_switcher: true, view_switcher_layouts: ['list', 'grid'] };
+    const dialog = await openStack(stackOf(ours('Sibling'), { ...ours(), toolbar }), { path: [1] });
+    // As Home Assistant marks a preview: with both.
+    for (const card of dialog.cards) card.editMode = true;
+    dialog.editor.requestUpdate();
+    await settle(dialog.editor);
+    const switching = () =>
+      dialog.cards.map(
+        (card) => (card as unknown as { _previewSwitching: boolean })._previewSwitching,
+      );
+    expect(switching()).toEqual([false, true]);
+
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['written', 'preview']);
+    expect(dialog.cards[1].effectiveView).toBe('grid');
+    expect(switching()).toEqual([false, false]);
     expect(dialog.taken).toEqual([]);
   });
 });

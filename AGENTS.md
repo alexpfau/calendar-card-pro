@@ -2395,8 +2395,8 @@ style, an outline and capture-phase listeners to the card's shadow root. The car
 of it. A dashboard's own cards also run with `preview` set while it is edited, so the search must
 never reach further.
 
-Quick Setup's and Split's previews are drawn in a stack's editor as well, where the preview shows
-every card of the stack, so there the card is told by the configuration object it was given
+All of it, the pick, the layout being edited and Quick Setup's and Split's previews, works in a
+stack's editor as well, where the preview shows every card of the stack, so there the card is told by the configuration object it was given
 (`views/pick.ts` › `findEditedCard`): the dialog hands its preview the object its outermost editor
 holds, and the card keeps its part of it as `given.config`. Which part is edited is told by the slot
 each editor in between stands for, a stack's tab or a container's only card, as long as it holds the

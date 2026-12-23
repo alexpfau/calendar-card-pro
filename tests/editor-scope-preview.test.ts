@@ -234,7 +234,7 @@ describe('the preview of the layout being edited', () => {
     const again = two();
     again.preview.sync({ config: story, authored: { ...written, title: 'A' } });
     again.edit(again.b);
-    again.preview.wrote({ ...written, title: 'B, edited' }, () => again.b);
+    again.preview.wrote({ ...written, title: 'B, edited' });
     again.preview.sync(undefined);
     expect(again.a.calls).toEqual([story, again.a.given.config]);
     expect(again.b.calls).toEqual([]);
@@ -260,7 +260,7 @@ describe('the preview of the layout being edited', () => {
   it('knows that Home Assistant configured the card again even with the same object', () => {
     const { a, preview } = two();
     preview.sync({ config: story, authored: written });
-    preview.wrote(story, () => a);
+    preview.wrote(story);
     // Configured with another and back, each call a holder of its own.
     const { config } = a.given;
     a.given = { config: { ...written, title: 'A, edited' } };
@@ -285,7 +285,7 @@ describe('the preview of the layout being edited', () => {
   it('hands the card what the editor wrote for it, until Home Assistant builds it anew', () => {
     const { a, preview } = two();
     preview.sync({ config: story, authored: written });
-    preview.wrote(story, () => a);
+    preview.wrote(story);
     preview.sync(undefined);
     expect(a.calls).toEqual([story, story]);
   });
