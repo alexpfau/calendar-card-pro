@@ -897,6 +897,66 @@ describe('saving and closing', () => {
     },
   );
 
+  it.each(['day', 'cancel', 'backdrop'] as const)(
+    'keeps a repeat press after closing the picker by %s off the edited form',
+    async (closeBy) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      const { el, root, closed, press, type } = await open({});
+      await type('textarea.title', 'Swim practice');
+      await press(root.querySelector('button.time')!);
+      const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+      const picker = await openEventDatePicker(end);
+      const calendar = picker.shadowRoot!;
+      const pickerDialog = calendar.querySelector('dialog')!;
+      const target =
+        closeBy === 'day'
+          ? calendar.querySelector('.day[data-key="2026-11-04"]')!
+          : closeBy === 'cancel'
+            ? calendar.querySelector('.foot button:last-child')!
+            : pickerDialog;
+      const mouse = (event: string) =>
+        new PointerEvent(event, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          pointerType: 'mouse',
+          detail: event === 'click' ? 1 : 0,
+        });
+      vi.advanceTimersByTime(1000);
+      target.dispatchEvent(mouse('pointerdown'));
+      target.dispatchEvent(mouse('click'));
+      await picker.updateComplete;
+      expect(picker.isConnected).toBe(false);
+      expect(end.value).toBe(closeBy === 'day' ? '2026-11-04' : '2026-11-03');
+
+      const dialog = root.querySelector('dialog')!;
+      const allDay = root.querySelector<HTMLInputElement>('.time.open input[type="checkbox"]')!;
+      const received = vi.fn();
+      dialog.addEventListener('pointerdown', received);
+      vi.advanceTimersByTime(250);
+      dialog.dispatchEvent(mouse('pointerdown'));
+      dialog.dispatchEvent(mouse('click'));
+      allDay.dispatchEvent(mouse('pointerdown'));
+      const repeated = mouse('click');
+      allDay.dispatchEvent(repeated);
+      expect(received).not.toHaveBeenCalled();
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(allDay.checked).toBe(false);
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.title')?.value).toBe(
+        'Swim practice',
+      );
+      expect(closed).not.toHaveBeenCalled();
+
+      allDay.click();
+      await el.updateComplete;
+      expect(allDay.checked).toBe(true);
+
+      vi.advanceTimersByTime(250);
+      allDay.dispatchEvent(mouse('pointerdown'));
+      expect(received).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('cleans up an open embedded picker when the Day Panel discards its form', async () => {
     let discard!: () => void;
     const detach = vi.fn();

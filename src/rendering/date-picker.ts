@@ -155,9 +155,16 @@ export class DatePicker extends Shell.PopoverShell {
       event.clientY <= rect.bottom + REPEAT_PRESS_SLOP
     )
       return;
+    if (event.detail > 0) this._guardRepeatPress();
     this._params.pick(day);
     this._finish();
   }
+
+  private readonly _cancel = (event: MouseEvent): void => {
+    if (this._closing) return;
+    if (event.detail > 0) this._guardRepeatPress();
+    this.closeDialog();
+  };
 
   private _key(event: KeyboardEvent): void {
     this._keepKeys(event);
@@ -345,7 +352,7 @@ export class DatePicker extends Shell.PopoverShell {
         this._backdropDown = event.target === this._dialog;
       }}
       @click=${(event: MouseEvent) => {
-        if (this._isBackdropPress(event)) this.closeDialog();
+        if (this._isBackdropPress(event)) this._cancel(event);
       }}
       @keydown=${this._key}
     >
@@ -384,7 +391,7 @@ export class DatePicker extends Shell.PopoverShell {
           >
             ${Paging.todayWord(params.language)}
           </button>
-          <button type="button" @click=${this.closeDialog}>${words.datePickerCancel}</button>
+          <button type="button" @click=${this._cancel}>${words.datePickerCancel}</button>
         </div>
       </div>
       ${Shell.renderBeak(this._place?.arrow)}

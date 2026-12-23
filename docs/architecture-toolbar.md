@@ -79,8 +79,11 @@ the configuration.
   Full Size in Month can carry both the page and the chosen day. Start, End, and Repeat Until in
   the event form open the same calendar above the form, with the same first weekday, week numbers,
   and Today color. Picking a date there changes only the draft; the native time fields and To-do
-  Due use their own controls. On a sheet or after a touch or pen opens the picker, an immediate
-  second pointer press cannot choose a day or Today; keyboard picks are available from the start.
+  Due use their own controls. For one second after opening, a pointer click on a day or Today is
+  ignored only within the opener's bounds plus 4px; choices elsewhere and keyboard choices are
+  available immediately. A pointer click that closes the picker starts the shell's 500ms press
+  guard (`_guardRepeatPress` in `popover-shell.ts`) so a repeat cannot reach the form, its backdrop,
+  or the card underneath. Keyboard and assistive clicks still pass.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen
