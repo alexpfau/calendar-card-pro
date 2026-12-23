@@ -3400,10 +3400,13 @@ export class EventPopover extends Shell.PopoverShell {
     .scope input:checked::before {
       border: 5.5px solid var(--accent-ink);
     }
-    /* Waiting for a choice: it answers neither the pointer nor a press. */
     .foot .confirm:disabled {
-      opacity: 0.4;
       pointer-events: none;
+    }
+    .foot .btn:is(.primary, .confirm):disabled {
+      background-image: none;
+      cursor: default;
+      opacity: 0.5;
     }
     .btn.primary {
       background: var(--accent);

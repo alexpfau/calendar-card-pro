@@ -165,6 +165,9 @@ and borrows nothing from its frontend beyond the public dialog contract.
   or Return in the title. Every other close throws the draft away: Cancel, Escape, Back
   (`closeDialog()`), Close, and a press that starts and ends on the backdrop. A write in progress
   makes the panel `inert` and refuses every close.
+- **Repeating events.** Save and Delete stay disabled until a scope is picked. They use the
+  same faded footer style as disabled Add and Save in a to-do popover, without a hover or press
+  highlight.
 - **Text.** Fields show the card's display text until edited, then the stored text, which is what a
   save writes.
 - **Placement.** Beside a pressed event's or to-do's row (`detailsBox`), at a pressed day's point,
@@ -394,9 +397,8 @@ path changes.
 - **List selection.** The Add and Move pickers keep the draft's list when availability changes.
   `listPicker` keys options by list and sets the native select's value after the options update,
   so the shown choice is also the destination the form writes to. An unavailable choice stays
-  visible, but blocks the write until it recovers or the viewer picks another list. Add and Save
-  use the same faded style whenever the form leaves them disabled, including while “Which list?”
-  has no choice selected.
+  visible, but blocks the write until it recovers or the viewer picks another list. Add also
+  stays disabled while "Which list?" has no choice selected.
 - **Above the Day Panel.** Details opened from the Day Panel stack above it and close with it
   (`TodoRuntime.panelClosed`). An event's details and the add form opened from it do the same
   (backlog item 604): the card runs the press with the panel's `DayPanelStack` at hand
