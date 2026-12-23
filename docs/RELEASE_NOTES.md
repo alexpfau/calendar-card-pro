@@ -183,9 +183,9 @@ If neither is you, skip this part.
 ### Panels & Loading
 
 - **Details Opened Off Screen on a Zoomed Page** - If you had zoomed in with two fingers, the box for an event or to-do, the menus and search opened outside the part you were looking at. They now open where you can see them.
-- **Empty Days Beside "Couldn't Load"** - When a calendar failed to load, the card could draw empty days that looked like a free week. If the card has nothing else to show, you now see only the notice. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
+- **Empty Days Beside "Couldn't Load"** - When your calendars failed to load, the card could draw empty days that looked like a free week. If it has nothing else to show, you now see only the "Couldn't load" message. If only some of your calendars fail, you still see the days with the others' events, and the message names the ones that are missing. See [When a Calendar Fails to Load](https://calendar-card-pro.alexpfau.com/features/performance#when-a-calendar-fails-to-load)
 - **The Refresh Arrow Kept Turning** - After the card had loaded, the arrow on the refresh button could keep turning until you pressed it, as if the card were still loading. We saw this in WebKit, the engine Safari is built on. The arrow now stops when loading ends.
-- **To-dos Vanished When Every Calendar Failed** - To-dos with a date disappeared along with the calendars, although their lists had loaded. You now see the days that have to-dos, beside the notice.
+- **To-dos Vanished When Every Calendar Failed** - To-dos with a date disappeared along with the calendars, although their lists had loaded. You now see the days that have to-dos, along with the "Couldn't load" message.
 
 ### Grid, Columns & To-dos
 
@@ -200,7 +200,7 @@ If neither is you, skip this part.
 
 ### The Visual Editor
 
-- **A Preview Could Stay in the YAML** - For a card inside a stack or grid card, switching to the code editor while **Quick Setup** or **Split This Calendar** showed a preview left the preview in your YAML. The stack's own **{ }** button no longer does that. **Show code editor** at the bottom of the dialog still does, and so does **Save**, so apply or cancel Quick Setup or the split first.
+- **An Unapplied Preview Could Stay in a Stack** - If your calendar card is inside a Home Assistant stack or grid card, the kind that holds several cards, apply or cancel **Quick Setup** or **Split This Calendar** before you leave it. There, the preview is already a change to your card. **Save** keeps it even if you never applied it, and so does **Show code editor** at the bottom of the dialog. The stack's own code button, **{ }**, used to keep it as well, and now takes it back. If your calendar card isn't inside another card, only what you apply is kept, whichever button you press.
 - **Labels Were Cut Off in Two Places** - In the editor's **Split This Calendar** and **Stored Settings**, a word used as a calendar's label was cut off on both sides, so "Health" read "ealt". You now see it from its beginning, with "…" at the end only if it is too long to fit. On the card itself, labels were fine.
 - **No Forecast With Two Weather Entities** - Where one of them was unavailable, the ready-made starting cards left out the weather forecast. They now use the one that works.
 
