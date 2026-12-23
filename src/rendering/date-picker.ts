@@ -159,14 +159,14 @@ export class DatePicker extends Shell.PopoverShell {
       event.clientY <= rect.bottom + REPEAT_PRESS_SLOP
     )
       return;
-    if (event.detail > 0) this._guardRepeatPress();
+    this._guardRepeatPress(event);
     this._params.pick(day);
     this._finish();
   }
 
   private readonly _cancel = (event: MouseEvent): void => {
     if (this._closing) return;
-    if (event.detail > 0) this._guardRepeatPress();
+    this._guardRepeatPress(event);
     this.closeDialog();
   };
 

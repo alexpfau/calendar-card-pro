@@ -914,12 +914,15 @@ describe('saving and closing', () => {
           : closeBy === 'cancel'
             ? calendar.querySelector('.foot button:last-child')!
             : pickerDialog;
-      const mouse = (event: string) =>
+      const mouse = (event: string, clientX = 120) =>
         new PointerEvent(event, {
           bubbles: true,
           composed: true,
           cancelable: true,
+          pointerId: 1,
           pointerType: 'mouse',
+          clientX,
+          clientY: 180,
           detail: event === 'click' ? 1 : 0,
         });
       vi.advanceTimersByTime(1000);
@@ -935,9 +938,11 @@ describe('saving and closing', () => {
       dialog.addEventListener('pointerdown', received);
       vi.advanceTimersByTime(250);
       dialog.dispatchEvent(mouse('pointerdown'));
+      dialog.dispatchEvent(mouse('pointerup'));
       dialog.dispatchEvent(mouse('click'));
-      allDay.dispatchEvent(mouse('pointerdown'));
-      const repeated = mouse('click');
+      allDay.dispatchEvent(mouse('pointerdown', 124));
+      allDay.dispatchEvent(mouse('pointerup', 124));
+      const repeated = mouse('click', 124);
       allDay.dispatchEvent(repeated);
       expect(received).not.toHaveBeenCalled();
       expect(repeated.defaultPrevented).toBe(true);
@@ -946,6 +951,21 @@ describe('saving and closing', () => {
         'Swim practice',
       );
       expect(closed).not.toHaveBeenCalled();
+
+      const other = document.createElement('button');
+      document.body.append(other);
+      const clicked = vi.fn();
+      other.addEventListener('click', clicked);
+      other.dispatchEvent(mouse('pointerdown', 240));
+      other.dispatchEvent(mouse('pointerup', 240));
+      other.dispatchEvent(mouse('click', 240));
+      expect(clicked).toHaveBeenCalledOnce();
+      other.remove();
+
+      allDay.dispatchEvent(mouse('pointerdown'));
+      allDay.dispatchEvent(mouse('pointerup'));
+      expect(allDay.dispatchEvent(mouse('click'))).toBe(false);
+      expect(allDay.checked).toBe(false);
 
       allDay.click();
       await el.updateComplete;
@@ -957,32 +977,36 @@ describe('saving and closing', () => {
     },
   );
 
-  it.each(['release', 'scroll'] as const)(
-    'lets touch events pass and handles a guarded press that ends by %s after 500 ms',
+  it.each(['release', 'scroll', 'off-origin release'] as const)(
+    'lets touch events pass through %s after 500 ms and guards by where the press began',
     async (endBy) => {
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
       const { el, root, press } = await open({});
       await press(root.querySelector('button.time')!);
       const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
       const picker = await openEventDatePicker(end);
-      const pointer = (type: string, detail = 0) =>
+      const pointer = (type: string, clientX = 100) =>
         new PointerEvent(type, {
           bubbles: true,
           composed: true,
           cancelable: true,
           pointerId: 7,
           pointerType: 'touch',
-          detail,
+          detail: type === 'click' ? 1 : 0,
+          clientX,
+          clientY: 100,
         });
       picker
         .shadowRoot!.querySelector('.foot button:last-child')!
-        .dispatchEvent(pointer('click', 1));
+        .dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 100, clientY: 100 }),
+        );
       await picker.updateComplete;
       expect(picker.isConnected).toBe(false);
 
       const control = root.querySelector<HTMLInputElement>('.time.open input[type="checkbox"]')!;
-      const touch = (type: string) => {
-        const finger = new Touch({ identifier: 7, target: control, clientX: 100, clientY: 100 });
+      const touch = (type: string, clientX: number) => {
+        const finger = new Touch({ identifier: 7, target: control, clientX, clientY: 100 });
         const event = new TouchEvent(type, {
           bubbles: true,
           composed: true,
@@ -996,25 +1020,36 @@ describe('saving and closing', () => {
         expect(received).toHaveBeenCalledOnce();
       };
       vi.advanceTimersByTime(499);
-      expect(control.dispatchEvent(pointer('pointerdown'))).toBe(false);
-      touch('touchstart');
+      const near = endBy !== 'off-origin release';
+      const startX = near ? 112 : 113;
+      const endX = near ? 125 : 100;
+      expect(control.dispatchEvent(pointer('pointerdown', startX))).toBe(!near);
+      touch('touchstart', startX);
 
       vi.advanceTimersByTime(101);
       const scrolled = endBy === 'scroll';
-      expect(control.dispatchEvent(pointer(scrolled ? 'pointercancel' : 'pointerup'))).toBe(
-        scrolled,
+      expect(control.dispatchEvent(pointer(scrolled ? 'pointercancel' : 'pointerup', endX))).toBe(
+        scrolled || !near,
       );
-      touch(scrolled ? 'touchcancel' : 'touchend');
+      touch(scrolled ? 'touchcancel' : 'touchend', endX);
       if (!scrolled) {
-        expect(control.dispatchEvent(pointer('click', 1))).toBe(false);
-        expect(control.checked).toBe(false);
+        const click = new MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          detail: 1,
+          clientX: endX,
+          clientY: 100,
+        });
+        expect(control.dispatchEvent(click)).toBe(!near);
+        expect(control.checked).toBe(!near);
       }
 
       expect(control.dispatchEvent(pointer('pointerdown'))).toBe(true);
       expect(control.dispatchEvent(pointer('pointerup'))).toBe(true);
-      expect(control.dispatchEvent(pointer('click', 1))).toBe(true);
+      expect(control.dispatchEvent(pointer('click'))).toBe(true);
       await el.updateComplete;
-      expect(control.checked).toBe(true);
+      expect(control.checked).toBe(near);
     },
   );
 

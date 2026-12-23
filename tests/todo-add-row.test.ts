@@ -775,6 +775,8 @@ describe('sending', () => {
       composed: true,
       cancelable: true,
       detail: 1,
+      clientX: 140,
+      clientY: 114,
     });
     expect(morning.dispatchEvent(repeat)).toBe(false);
     expect(menu(card, 'time')?.open).toBe(true);

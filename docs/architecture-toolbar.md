@@ -83,9 +83,10 @@ the configuration.
   opening, a pointer click on a day or Today is
   ignored only within the opener's bounds plus 4px; choices elsewhere and keyboard choices are
   available immediately. A pointer click that closes the picker starts the shell's 500ms press
-  guard (`_guardRepeatPress` in `popover-shell.ts`) so a repeat cannot reach the form, its backdrop,
-  or the card underneath. A press that starts within the window stays guarded through its click,
-  even if it ends later. Touch scrolling, keyboard, and assistive clicks still work.
+  guard (`_guardRepeatPress` in `popover-shell.ts`) at that click's viewport coordinates. A
+  repeat within 4px for a mouse or 12px for touch stays guarded through its click, even if it
+  ends later. A press elsewhere works immediately, including one that ends near the closing
+  point. Touch scrolling, keyboard, and assistive clicks still work.
 - **The page.** A page is a fixed first day (`_pageRequested`, null at home), fetched with
   `start_date` replaced by it and `show_past_events` forced on. List, Columns and Grid start on
   it; Month draws the weeks of the month holding it. Arrows and swipes step by the days on screen

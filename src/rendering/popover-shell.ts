@@ -115,6 +115,8 @@ const UNMEASURED_HEIGHT = 420;
 export const GHOST_MS = 700;
 
 const DOUBLE_PRESS_MS = 500;
+const DOUBLE_PRESS_MOUSE_RADIUS = 4;
+const DOUBLE_PRESS_TOUCH_RADIUS = 12;
 const PRESS_EVENTS = [
   'pointerdown',
   'pointerup',
@@ -2129,15 +2131,25 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Keeps a repeat press off the controls just revealed by a panel transition. Capture above
-   * both surfaces so the guard can outlive a closed modal. Leave native touch events alone so
-   * the press can become a scroll. Keyboard and assistive clicks pass.
+   * Keeps a repeat press near the transition point off the controls just revealed. Capture
+   * above both surfaces so the guard can outlive a closed modal. Leave native touch events
+   * alone so the press can become a scroll.
    */
-  protected _guardRepeatPress(): void {
+  protected _guardRepeatPress(origin: MouseEvent): void {
+    if (!origin.detail) return;
     const view = this.ownerDocument.defaultView;
     if (!view) return;
+    const { clientX, clientY } = origin;
     const until = Date.now() + DOUBLE_PRESS_MS;
-    let pointer: number | undefined;
+    const nearOrigin = (ev: MouseEvent): boolean => {
+      const radius =
+        ev instanceof PointerEvent && ev.pointerType === 'touch'
+          ? DOUBLE_PRESS_TOUCH_RADIUS
+          : DOUBLE_PRESS_MOUSE_RADIUS;
+      return Math.hypot(ev.clientX - clientX, ev.clientY - clientY) <= radius;
+    };
+    const blockedPointers = new Set<number>();
+    let pressBlocked: boolean | undefined;
     let clickUntil = until;
     let timer: ReturnType<typeof setTimeout>;
     const clear = (): void => {
@@ -2146,32 +2158,37 @@ export abstract class PopoverShell extends LitElement {
       view.removeEventListener('blur', clear);
     };
     const expire = (): void => {
-      if (pointer === undefined) clear();
+      if (!blockedPointers.size) clear();
     };
     const stop = (ev: Event): void => {
+      if (!(ev instanceof MouseEvent) || (ev.type === 'click' && !ev.detail)) return;
       const now = Date.now();
-      if (ev.type === 'click' && ev instanceof MouseEvent && !ev.detail) return;
-      if (ev.type === 'pointerdown' && ev instanceof PointerEvent) {
+      if (ev instanceof PointerEvent && ev.type === 'pointerdown') {
+        blockedPointers.delete(ev.pointerId);
         if (now >= until) {
-          clear();
+          pressBlocked = false;
+          expire();
           return;
         }
-        pointer = ev.pointerId;
-      } else if (ev instanceof PointerEvent && ev.pointerId === pointer) {
+        pressBlocked = nearOrigin(ev);
+        if (pressBlocked) blockedPointers.add(ev.pointerId);
+      } else if (
+        ev instanceof PointerEvent &&
+        (ev.type === 'pointerup' || ev.type === 'pointercancel')
+      ) {
+        pressBlocked = blockedPointers.delete(ev.pointerId);
         if (ev.type === 'pointercancel') {
-          pointer = undefined;
-          if (now >= clickUntil) clear();
+          if (now >= clickUntil) expire();
           return;
         }
-        if (ev.type === 'pointerup') {
-          pointer = undefined;
-          // A touch release can precede its compatibility mouse events and click.
+        if (pressBlocked) {
+          // WebKit can deliver a touch tap's click as a mouse event with a different pointer ID.
           clickUntil = now + DOUBLE_PRESS_MS;
           clearTimeout(timer);
           timer = setTimeout(expire, DOUBLE_PRESS_MS);
         }
       }
-      if (now >= clickUntil && pointer === undefined) return;
+      if (!(pressBlocked ?? (now < until && nearOrigin(ev)))) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };
