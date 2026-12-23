@@ -464,6 +464,31 @@ describe('Quick Setup', () => {
     );
   });
 
+  it('takes Escape right after a story is picked, though the press focused nothing, as Safari’s', async () => {
+    const { editor } = await mount();
+    await click(editor, '[data-quick-setup-open]');
+    document.body.appendChild(document.createElement('button')).focus();
+    root(editor).querySelector<HTMLElement>('[data-story="family_hub"]')!.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    const active = root(editor).activeElement;
+    expect(active?.matches('.quick-setup-title')).toBe(true);
+
+    active!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+    );
+    await editor.updateComplete;
+    expect(step(editor)).toBeUndefined();
+
+    // Focus the press did leave in the editor stays where it is.
+    await click(editor, '[data-quick-setup-open]');
+    const next = root(editor).querySelector<HTMLElement>('[data-quick-setup-cancel]')!;
+    next.focus();
+    await click(editor, '[data-story="now_and_next"]');
+    await editor.updateComplete;
+    expect(root(editor).activeElement).toBe(next);
+  });
+
   it('applies, and the next unrelated edit keeps every line the story wrote', async () => {
     const { editor, reports } = await mount();
     await click(editor, '[data-quick-setup-open]');

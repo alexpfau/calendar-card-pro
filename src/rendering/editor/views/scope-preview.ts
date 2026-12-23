@@ -5,15 +5,14 @@
  *
  * Nothing is sent to Home Assistant, so nothing a Save could keep changes. The editor hands the
  * preview's own card the configuration with `view` replaced, through the card's `setConfig`, which
- * is the one method every card has. The card is found as Pick From Preview finds it (`pick.ts` ›
- * `findPreviewCard`), or, for the previews below, paired with the editor in a stack too
- * (`findEditedCard`). Home Assistant builds a new card element for every change in
- * preview mode and configures it before putting it in place, and on a sections dashboard it builds
- * the element around the card anew as well. So this watches every shadow root the finder names, from
- * the card up to the one it shares with the editor, Home Assistant's dialog, each with its whole
- * subtree, and configures whatever card it finds after a change there. A stack puts its cards in
- * place a moment after itself, so there the roots are named, and watched, before any card is
- * found. Once the card is to show the layout it
+ * is the one method every card has. The card is the one Pick From Preview works on (`pick.ts` ›
+ * `findEditedCard`), which hears of it from here. Home Assistant builds a new card element for every
+ * change in preview mode and configures it before putting it in place, and on a sections dashboard
+ * it builds the element around the card anew as well. So this watches every shadow root the finder
+ * names, from the card up to the one it shares with the editor, Home Assistant's dialog, each with
+ * its whole subtree, and configures whatever card it finds after a change there. A stack puts its
+ * cards in place a moment after itself, so there the roots are named, and watched, before any card
+ * is found. Once the card is to show the layout it
  * opens in again, it hands the card the configuration as written, unless Home Assistant has
  * already replaced it.
  *
@@ -72,8 +71,14 @@ export class ScopePreview {
   /** Whether the card's slot was last sized for a configuration other than the one written. */
   private _resizedAway = false;
 
-  /** @param _find - The preview's card, where it is found, and the shadow roots to watch */
-  constructor(private readonly _find: () => PreviewPlace) {}
+  /**
+   * @param _find - The preview's card, where it is found, and the shadow roots to watch
+   * @param _seen - Told what each look found, for whatever else works on the preview's card
+   */
+  constructor(
+    private readonly _find: () => PreviewPlace,
+    private readonly _seen?: (card: HTMLElement | undefined) => void,
+  ) {}
 
   /**
    * Shows the preview in a layout, or as Home Assistant configured it.
@@ -84,12 +89,15 @@ export class ScopePreview {
   sync(want: ScopePreviewWant | undefined, switching = false): void {
     this._want = want;
     this._switching = switching;
-    if (want === undefined && !switching) {
-      this._letGo();
-      this._observe([]);
-      return;
-    }
     this._apply();
+  }
+
+  /** Lets go of the preview, watching nothing more. */
+  stop(): void {
+    this._want = undefined;
+    this._switching = false;
+    this._letGo();
+    this._observe([]);
   }
 
   /**
@@ -98,10 +106,9 @@ export class ScopePreview {
    * otherwise fall back to what it was until Home Assistant builds it anew.
    *
    * @param config - The configuration, as sent
-   * @param find - The card the editor edits, asked for only while one is paired
    */
-  wrote(config: Readonly<Record<string, unknown>>, find: () => HTMLElement | undefined): void {
-    if (this._card !== undefined && find() === this._card) this._wrote = config;
+  wrote(config: Readonly<Record<string, unknown>>): void {
+    if (this._card !== undefined && this._find().card === this._card) this._wrote = config;
   }
 
   /**
@@ -136,13 +143,17 @@ export class ScopePreview {
   /** Configures the card found now, where it is not already showing what is wanted. */
   private _apply = (): void => {
     const want = this._want;
-    if (want === undefined && !this._switching) return;
     const { card, roots }: { card?: ConfigurableCard; roots: ReadonlyArray<Node> } = this._find();
     // A card that is no longer the one, or no longer certainly so, goes back to what is written.
     if (this._card !== undefined && (card !== this._card || !this._owned)) this._letGo();
     // None named keeps the ones watched, as while Home Assistant swaps a card and none is in place.
     if (roots.length > 0) this._observe(roots);
+    this._seen?.(card);
     if (card === undefined || typeof card.setConfig !== 'function') return;
+    if (want === undefined && !this._switching) {
+      this._letGo();
+      return;
+    }
     if (this._card === undefined) {
       this._card = card;
       this._given = card.given;

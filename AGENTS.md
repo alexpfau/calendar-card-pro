@@ -2395,15 +2395,21 @@ style, an outline and capture-phase listeners to the card's shadow root. The car
 of it. A dashboard's own cards also run with `preview` set while it is edited, so the search must
 never reach further.
 
-Quick Setup's and Split's previews are drawn in a stack's editor as well, where the preview shows
-every card of the stack, so there the card is told by the configuration object it was given
+All of it, the pick, the layout being edited and Quick Setup's and Split's previews, works in a
+stack's editor as well, where the preview shows every card of the stack, so there the card is told
+by the configuration object it was given
 (`views/pick.ts` › `findEditedCard`): the dialog hands its preview the object its outermost editor
 holds, and the card keeps its part of it as `given.config`. Which part is edited is told by the slot
 each editor in between stands for, a stack's tab or a container's only card, as long as it holds the
 very object that editor holds, or an equal one where that object stands nowhere. What this editor
 itself was given is no use for it, since card-mod hands every editor a copy without its own key;
 test against such copies. A drawn card is never the one because it is equal, not even as the only
-one: a sibling not built anew yet can be. Where nothing settles it, nothing is drawn.
+one: a sibling not built anew yet can be. Where nothing settles it, nothing is drawn, the pick is not
+offered, and no line says what the preview shows. A card further down a stack is scrolled into view
+as a pick starts only where the preview sits beside the editor, not below it as on a phone.
+A pick hears Escape on the way down at the shadow root the dialog and the card share, since a click
+beside the card moves focus to Home Assistant's dialog, which would close and lets no key back up;
+anything open on top keeps its own.
 
 A card let go of gets the configuration the editor last sent for it, an Apply Home Assistant has not
 built yet, or else the very object Home Assistant gave it, never what the editor holds by then. It

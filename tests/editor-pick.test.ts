@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { answerNullForFocusElsewhere } from './helpers/active-element';
 import { fakeHass } from './helpers/editor-host';
 import { overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
@@ -127,6 +128,8 @@ function fire(target: Element, type: string, init: Record<string, unknown> = {})
   target.dispatchEvent(event);
   return event;
 }
+
+answerNullForFocusElsewhere();
 
 afterEach(() => {
   document.body.replaceChildren();
