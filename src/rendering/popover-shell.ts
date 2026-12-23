@@ -114,6 +114,18 @@ const UNMEASURED_HEIGHT = 420;
  */
 export const GHOST_MS = 700;
 
+const DOUBLE_PRESS_MS = 500;
+const PRESS_EVENTS = [
+  'pointerdown',
+  'pointerup',
+  'touchstart',
+  'touchend',
+  'mousedown',
+  'mouseup',
+  'click',
+  'dblclick',
+];
+
 /**
  * Whether a key belongs to an input method that is composing, so a field must leave it alone.
  * Safari delivers the keydown that commits a candidate with `isComposing` already false and
@@ -2115,6 +2127,27 @@ export abstract class PopoverShell extends LitElement {
     if (ev.target !== this._dialog || !this._backdropDown) return false;
     this._backdropDown = false;
     return Date.now() - this._openedAt >= 300;
+  }
+
+  /**
+   * Keeps a repeat press off the controls just revealed by a panel transition. Capture above
+   * both surfaces so the guard can outlive a closed modal. Keyboard and assistive clicks pass.
+   */
+  protected _guardRepeatPress(): void {
+    const view = this.ownerDocument.defaultView;
+    if (!view) return;
+    const until = Date.now() + DOUBLE_PRESS_MS;
+    const stop = (ev: Event): void => {
+      if (Date.now() >= until || (ev.type === 'click' && ev instanceof MouseEvent && !ev.detail))
+        return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    };
+    for (const type of PRESS_EVENTS)
+      view.addEventListener(type, stop, { capture: true, passive: false });
+    setTimeout(() => {
+      for (const type of PRESS_EVENTS) view.removeEventListener(type, stop, true);
+    }, DOUBLE_PRESS_MS);
   }
 
   /**

@@ -12,6 +12,7 @@
 import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
+import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
@@ -150,6 +151,8 @@ export interface SharedAdd {
 export interface PopoverParams {
   /** An existing event, or a new one. */
   mode: 'event' | 'new';
+  /** Reads the card's calendar conventions when an event date field opens its picker. */
+  datePickerCalendar?: () => DatePickerCalendar;
   /**
    * A to-do's session, from `todos.js`, which the popover draws in place of an event's and
    * disposes when it closes (spec §11).
@@ -542,15 +545,18 @@ export function eventWrite(
 //-----------------------------------------------------------------------------
 
 /**
- * The span in words, as the popover's time cell shows it: the date and the times on one line,
- * or two dates for an event that ends on a later day.
+ * The popover's time range, with a wrap allowed after the dash and nowhere inside either part.
  *
  * @param times - The span
  * @param language - Home Assistant's language
  * @param hour24 - Whether times read on a 24-hour clock
- * @returns The line
+ * @returns The first part and, for a range, the part after the dash
  */
-export function spanText(times: Times.EventTimes, language: string, hour24: boolean): string {
+export function spanParts(
+  times: Times.EventTimes,
+  language: string,
+  hour24: boolean,
+): [first: string, last?: string] {
   const day = new Intl.DateTimeFormat(
     intlLocales(language),
     Zone.intl({ month: 'short', day: 'numeric', year: 'numeric' }),
@@ -563,8 +569,8 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
 
   if (times.allDay) {
     return sameDay
-      ? day.format(times.start)
-      : `${day.format(times.start)} – ${day.format(times.end)}`;
+      ? [day.format(times.start)]
+      : [`${day.format(times.start)} –`, day.format(times.end)];
   }
   // An end at the midnight after the start is the end of the day before, as a reader counts
   // days; one at 0:00:30, or at a 0:00 the clocks repeat, is not.
@@ -572,7 +578,10 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
     ? addDaysKeepingTime(times.end, -1)
     : times.end;
   if (getLocalDateKey(times.start) === getLocalDateKey(lastDay)) {
-    return `${day.format(times.start)}  ${time.format(times.start)} – ${time.format(times.end)}`;
+    return [`${day.format(times.start)}  ${time.format(times.start)} –`, time.format(times.end)];
   }
-  return `${day.format(times.start)} ${time.format(times.start)} – ${day.format(times.end)} ${time.format(times.end)}`;
+  return [
+    `${day.format(times.start)} ${time.format(times.start)} –`,
+    `${day.format(times.end)} ${time.format(times.end)}`,
+  ];
 }
