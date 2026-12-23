@@ -63,6 +63,7 @@ import { drawAvatar, profileAvatar } from './rendering/avatar';
 import { avatarPerson } from './rendering/avatar-shape';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
+import { openDateFieldPicker } from './rendering/date-field';
 import * as DatePicker from './rendering/date-picker';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
@@ -1833,7 +1834,7 @@ class CalendarCardPro extends LitElement {
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
-      ...(!params.todo && { datePickerCalendar: () => this._datePickerCalendar() }),
+      datePickerCalendar: () => this._datePickerCalendar(),
       ...this._panelFeedback,
     };
   }
@@ -2289,6 +2290,18 @@ class CalendarCardPro extends LitElement {
         this._heldSidebarList = key;
       },
       openPopover: (session, anchor) => this._openTodoPopover(session, anchor),
+      openDatePicker: (field, value, pick, didClose, openerRect) => {
+        const picker = openDateFieldPicker(field, value, {
+          dark: this._panelsDark(),
+          language: this.effectiveLanguage,
+          calendar: this._datePickerCalendar(),
+          openerRect,
+          ...this._panelFeedback,
+          pick,
+          didClose,
+        });
+        return picker && (() => picker.remove());
+      },
       addsEvents: () => this._canAddEvents,
       openShared: (add, day, anchor) =>
         this._openCreateEventDialog(
@@ -15863,7 +15876,7 @@ class CalendarCardPro extends LitElement {
     };
   }
 
-  /** Builds the Month conventions both the heading and event forms use for date picking. */
+  /** Builds the Month conventions the heading, event and to-do pickers share. */
   private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
     const month =
       this.effectiveView === 'month'
