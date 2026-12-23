@@ -1277,8 +1277,9 @@ day_tap_action:
   to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
-  device. A press in Grid opens it on **Event** except in a
-  [lane of lists alone](#in-a-profiles-lane), and changes nothing about what **+** opens on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+  device. When both can be added, a press in Grid opens it
+  on **Event**, except in a [lane of lists alone](#in-a-profiles-lane), and changes nothing about
+  what **+** opens on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
   no due date, so a to-do with only a title takes one press; from a pressed day it is due that
   day. Pick another list the filter shows in the form; one that cannot keep a
