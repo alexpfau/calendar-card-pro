@@ -689,6 +689,20 @@ describe('Add', () => {
     await editor.updateComplete;
   }
 
+  it('names the source in each picked row’s Remove button without changing its tooltip', async () => {
+    const shared = 'calendar.anna_shared';
+    const editor = await mountProfiles(home([BEN]), states({ [ANNA]: 'Anna', [shared]: 'Anna' }));
+    await press(editor, 'add');
+    await pick(editor, ANNA);
+    await pick(editor, shared);
+
+    for (const entity of [ANNA, shared]) {
+      const button = control(editor, `picked-remove:${entity}`);
+      expect(button?.getAttribute('aria-label')).toBe(`Remove Anna from this (${entity})`);
+      expect(button?.title).toBe('Remove Anna from this');
+    }
+  });
+
   it('offers every calendar and list, those on the card included, and adds nothing until Add', async () => {
     const editor = await mount([ANNA, { entity: BEN, label: 'B' }, BEN]);
     await press(editor, 'add');
