@@ -615,6 +615,106 @@ describe('re-pointing an entry', () => {
 });
 
 describe('Add', () => {
+  async function typeName(editor: Editor, name: string): Promise<void> {
+    editor.shadowRoot!.querySelector('[data-focus="add-name"] ha-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { name } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+  }
+
+  it.each([
+    ['en', 'Add calendar: Anna', 'Add to-do list: Anna', 'Add calendar: Anna Work'],
+    [
+      'de',
+      'Kalender „Anna“ hinzufügen',
+      'To-do-Liste „Anna“ hinzufügen',
+      'Kalender „Anna Work“ hinzufügen',
+    ],
+  ])(
+    'distinguishes matching sources in %s without changing what a press picks',
+    async (language, calendar, list, work) => {
+      const shared = 'calendar.anna_shared';
+      const workId = 'calendar.anna_work';
+      const listId = 'todo.anna';
+      const editor = await mountProfiles(
+        home([BEN]),
+        states({ [ANNA]: 'Anna', [shared]: 'Anna', [workId]: 'Anna Work', [listId]: 'Anna' }),
+        { language },
+      );
+      await press(editor, 'add');
+      await typeName(editor, 'Anna');
+
+      const offers = () =>
+        [
+          ...editor.shadowRoot!.querySelectorAll<HTMLButtonElement>('[data-focus^="add-offer:"]'),
+        ].map((button) => [button.dataset.focus, button.textContent?.trim()]);
+      expect(offers()).toEqual([
+        [`add-offer:${ANNA}`, `${calendar} (${ANNA})`],
+        [`add-offer:${shared}`, `${calendar} (${shared})`],
+        [`add-offer:${workId}`, work],
+        [`add-offer:${listId}`, list],
+      ]);
+
+      await press(editor, `add-offer:${shared}`);
+      expect(offers()).toEqual([
+        [`add-offer:${ANNA}`, calendar],
+        [`add-offer:${workId}`, work],
+        [`add-offer:${listId}`, list],
+      ]);
+      expect(lastConfig(editor)).toBeUndefined();
+      await press(editor, 'add-confirm');
+      expect(stored(editor)).toEqual([
+        ...home([BEN]),
+        expect.objectContaining({ id: 'anna', calendars: [shared] }),
+      ]);
+    },
+  );
+
+  it('identifies a matching calendar even when its twin falls below the offer limit', async () => {
+    const shared = 'calendar.anna_shared';
+    const editor = await mountProfiles(
+      home([BEN]),
+      states({
+        'person.anna': 'Anna',
+        'calendar.anna_work': 'Anna Work',
+        'calendar.anna_school': 'Anna School',
+        [ANNA]: 'Anna',
+        [shared]: 'Anna',
+      }),
+    );
+    await press(editor, 'add');
+    await typeName(editor, 'Anna');
+
+    expect(control(editor, `add-offer:${shared}`)).toBeNull();
+    expect(control(editor, `add-offer:${ANNA}`)?.textContent?.trim()).toBe(
+      `Add calendar: Anna (${ANNA})`,
+    );
+  });
+
+  it.each(['anna Work', 'Anna  Work'])(
+    'identifies calendars named Anna Work and %j without changing their text',
+    async (otherName) => {
+      const shared = 'calendar.anna_shared';
+      const editor = await mountProfiles(
+        home([BEN]),
+        states({ [ANNA]: 'Anna Work', [shared]: otherName }),
+      );
+      await press(editor, 'add');
+      await typeName(editor, 'Anna');
+
+      expect(control(editor, `add-offer:${ANNA}`)?.textContent?.trim()).toBe(
+        `Add calendar: Anna Work (${ANNA})`,
+      );
+      expect(control(editor, `add-offer:${shared}`)?.textContent?.trim()).toBe(
+        `Add calendar: ${otherName} (${shared})`,
+      );
+    },
+  );
+
   /**
    * Picks a calendar or list in the open Add dialog, as its picker sends it.
    *
@@ -633,6 +733,29 @@ describe('Add', () => {
       );
     await editor.updateComplete;
   }
+
+  it('gives each picked Remove button one name and never repeats an ID', async () => {
+    const shared = 'calendar.anna_shared';
+    const unnamed = 'calendar.unnamed';
+    const editor = await mountProfiles(
+      home([BEN]),
+      states({ [ANNA]: 'Anna', [shared]: 'Anna', [unnamed]: '' }),
+    );
+    await press(editor, 'add');
+    await pick(editor, ANNA);
+    await pick(editor, shared);
+    await pick(editor, unnamed);
+
+    for (const [entity, label] of [
+      [ANNA, `Remove Anna from this (${ANNA})`],
+      [shared, `Remove Anna from this (${shared})`],
+      [unnamed, `Remove ${unnamed} from this`],
+    ]) {
+      const button = control(editor, `picked-remove:${entity}`);
+      expect(button?.getAttribute('aria-label')).toBe(label);
+      expect(button?.title).toBe(label);
+    }
+  });
 
   it('offers every calendar and list, those on the card included, and adds nothing until Add', async () => {
     const editor = await mount([ANNA, { entity: BEN, label: 'B' }, BEN]);

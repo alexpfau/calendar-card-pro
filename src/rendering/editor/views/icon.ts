@@ -8,7 +8,11 @@
  * the frontend's `src/components/ha-svg-icon.ts`), set in `styles.ts` under `.icon`.
  */
 
+import { mdiCalendarBlankOutline, mdiFormatListChecks } from '@mdi/js';
 import { type TemplateResult, html } from 'lit';
+
+/** Source icons shared by the editor's calendar and to-do list rows and offers. */
+export const SOURCE_KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListChecks };
 
 /**
  * An inline icon, hidden from assistive technology: whatever it sits in carries the name.

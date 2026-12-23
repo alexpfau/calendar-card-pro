@@ -156,7 +156,7 @@ import * as CreateView from './views/create-in-ha';
 import * as Focus from './views/focus';
 import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
-import { icon } from './views/icon';
+import { SOURCE_KIND_ICONS, icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
 import * as MenuView from './views/menu';
 import * as MoveCopyView from './views/move-copy';
@@ -10266,17 +10266,20 @@ export class CalendarCardProEditor extends LitElement {
         ? nothing
         : html`<div class="add-offers" data-add-offers>
             <span class="hint">${this._string(ctx, 'profiles.add.found')}</span>
-            ${offers.map((offer) =>
-              CalendarView.textButton(
+            ${offers.map((offer) => {
+              const label = this._string(ctx, Subforms.OFFER_KEYS[offer.kind], {
+                name: offer.name,
+              });
+              return CalendarView.textButton(
                 {
-                  label: this._string(ctx, Subforms.OFFER_KEYS[offer.kind], { name: offer.name }),
+                  label: offer.ambiguous ? `${label} (${offer.entity})` : label,
                   focus: `add-offer:${offer.entity}`,
-                  iconPath: mdiPlus,
+                  iconPath: offer.kind === 'person' ? mdiPlus : SOURCE_KIND_ICONS[offer.kind],
                   onPress: () => update(AddProfile.take(draft, offer)),
                 },
                 ' link-button add-offer',
-              ),
-            )}
+              );
+            })}
             ${
               offers.length > 1
                 ? CalendarView.textButton(
@@ -10296,6 +10299,7 @@ export class CalendarCardProEditor extends LitElement {
       const name = list
         ? TodoList.listName(entity, hass)
         : Entities.entityDisplayName(entity, this.hass);
+      const removeName = this._string(ctx, 'profiles.sources.remove', { name });
       return {
         key: entity,
         kind: list ? ('list' as const) : ('calendar' as const),
@@ -10306,7 +10310,7 @@ export class CalendarCardProEditor extends LitElement {
             ? undefined
             : this._string(ctx, 'profiles.add.moves', { owner: this._profileName(from) }),
         remove: {
-          name: this._string(ctx, 'profiles.sources.remove', { name }),
+          name: name === entity ? removeName : `${removeName} (${entity})`,
           onRemove: () => update({ ...draft, sources: draft.sources.filter((e) => e !== entity) }),
         },
       };
