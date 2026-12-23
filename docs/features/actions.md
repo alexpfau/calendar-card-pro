@@ -178,7 +178,9 @@ anywhere else, on an event included, still runs that action.
 - The block is titled New event, in the calendar the popover will offer, with that calendar's
   colors, accent bar, text and time. It takes the title as you type it, moves when you change
   the times, and takes on the calendar you pick. After a save it stays until the card shows the
-  real event a moment later. A tap in the grid shows the hour it adds the same way.
+  real event a moment later. A tap in the grid, or on a day's date above it, shows what it adds
+  the same way, unless its time is outside the [hours the grid
+  shows](/features/grid-view#choosing-the-hours-the-card-shows).
 - On a touch screen, a second finger on the screen also throws a block away, and so does the
   card turning to other days while you draw.
 - A finger held or tapped just beside an event, even a few pixels from its edge, draws or adds
@@ -406,7 +408,7 @@ Tap the date line to open it, switch on All day, and save: the event moves into 
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
+- **Date & time.** The date line says **Today**, **Tomorrow** or the day, with its year when that is not this one, then the times. Tap it to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
 - **Location.** Tap it to type.
 
@@ -532,9 +534,9 @@ While it is open, the page behind it does not scroll. It is light or dark as you
 
 ### Words & Language
 
-Nearly every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
+Nearly every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. The date fields and a repeat's weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
 
-The exceptions are the card's own words, which follow the card's `language`, as the add form's to-do half does: **Title**, **Notes** and **Add event**, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in place of. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
+The exceptions are the card's own words, which follow the card's `language`, as the add form's to-do half does: **Title**, **Notes** and **Add event**, the date line, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in place of. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 

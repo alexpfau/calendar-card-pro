@@ -2441,7 +2441,7 @@ describe('its fields, in a to-do’s order', () => {
         [...root.querySelectorAll(`${where} .time-part`)].map((part) =>
           part.textContent?.replace(/\u202f/g, ' '),
         );
-      const expected = ['Nov 3, 2026 4:00 PM –', 'Nov 4, 2026 5:00 PM'];
+      const expected = ['Tue, Nov 3, 4:00\u00a0PM –', 'Wed, Nov 4, 5:00\u00a0PM'];
       expect(parts('.when')).toEqual(expected);
       if (canEdit) {
         await press(root.querySelector('button.cell.time')!);
@@ -2451,10 +2451,46 @@ describe('its fields, in a to-do’s order', () => {
             .querySelector('.time.open')
             ?.getAttribute('aria-label')
             ?.replace(/\u202f/g, ' '),
-        ).toBe(expected.join(' '));
+        ).toBe(expected.join(' ').replace(/\u00a0/g, ' '));
       }
     },
   );
+
+  it('keeps a one-day event’s times together, its day before them', async () => {
+    const { root } = await open({
+      entry: { ...SWIM, dtstart: '2027-01-09T13:00:00Z', dtend: '2027-01-09T14:00:00Z' },
+    });
+    const when = root.querySelector('.when')!;
+    expect([...when.querySelectorAll('.time-part')].map((part) => part.textContent)).toEqual([
+      'Sat, Jan 9, 2027,',
+      '13:00 – 14:00',
+    ]);
+    expect(when.textContent).toBe('Sat, Jan 9, 2027, 13:00 – 14:00');
+  });
+
+  it('moves Tomorrow on to Today at midnight, while it is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      vi.setSystemTime(new Date('2026-11-02T23:58:00Z'));
+      const { el, root } = await open({});
+      const when = () => root.querySelector('.when')!.textContent;
+      expect(when()).toBe('Tomorrow, 16:00 – 17:00');
+      await vi.advanceTimersByTimeAsync(119_000);
+      await el.updateComplete;
+      expect(when()).toBe('Tomorrow, 16:00 – 17:00');
+      await vi.advanceTimersByTimeAsync(1_000);
+      await el.updateComplete;
+      expect(when()).toBe('Today, 16:00 – 17:00');
+      // The next midnight too: the timer is set again.
+      await vi.advanceTimersByTimeAsync(86_400_000);
+      await el.updateComplete;
+      expect(when()).toBe('Tue, Nov 3, 16:00 – 17:00');
+      el.remove();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
     const { root } = await open({});

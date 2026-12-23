@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { choiceAt, choose } from './helpers/choice';
+import { dueRow, dueWords } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -233,9 +234,7 @@ describe('a press in a list’s own lane', () => {
     const lists = listOf(root);
     expect(lists.chosen).toBe(CHORES);
     expect(lists.offered).toEqual(expect.arrayContaining([CHORES, GROCERIES]));
-    expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
-      '2026-11-21',
-    );
+    expect(dueWords(root)).toBe('Tomorrow');
 
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Descale the kettle';
@@ -446,11 +445,6 @@ describe('a tap in a list’s own slice of Grid', () => {
     return { card, plane: bodies[1].querySelector('.grid-day-plane')! };
   }
 
-  const due = (root: ShadowRoot, type: 'date' | 'time') =>
-    root.querySelector<HTMLInputElement | HTMLButtonElement>(
-      type === 'date' ? '.todo-due .date-field' : '.todo-due input[type="time"]',
-    )?.value;
-
   it('opens the to-do form at the quarter hour pressed, on a list that keeps times', async () => {
     const at = home();
     const { card, plane } = await grid(at);
@@ -460,8 +454,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(card.shadowRoot!.querySelector('.grid-new-event')).toBeNull();
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
-    expect(due(root, 'date')).toBe('2026-11-21');
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
   });
 
   it('opens it on the day alone for a list that keeps no times', async () => {
@@ -470,8 +463,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     await tap(card, plane, X.Household, Y(10, 20));
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(GROCERIES);
-    expect(due(root, 'date')).toBe('2026-11-21');
-    expect(due(root, 'time')).toBeUndefined();
+    expect(dueWords(root)).toBe('Tomorrow');
     expect(root.querySelector('#todo-kept')).toBeNull();
   });
 
@@ -492,14 +484,16 @@ describe('a tap in a list’s own slice of Grid', () => {
     const root = popover.shadowRoot!;
     choose(root, '.cell.calendar', CHORES);
     await settle([popover, card]);
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
     choose(root, '.cell.calendar', GROCERIES);
     await settle([popover, card]);
-    expect(due(root, 'time')).toBeUndefined();
+    expect(dueWords(root)).toBe('Tomorrow');
     expect(root.querySelector('#todo-kept')).toBeNull();
 
     // A time set by hand is the viewer's: a list picked after keeps it.
     choose(root, '.cell.calendar', CHORES);
+    await settle([popover, card]);
+    dueRow(root)!.click();
     await settle([popover, card]);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
     time.value = '11:00';
@@ -509,7 +503,9 @@ describe('a tap in a list’s own slice of Grid', () => {
       choose(root, '.cell.calendar', id);
       await settle([popover, card]);
     }
-    expect(due(root, 'time')).toBe('11:00');
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')?.value).toBe(
+      '11:00',
+    );
   });
 
   it('adds a to-do anywhere where no calendar takes a new event, the lane’s own in its lane', async () => {
@@ -522,12 +518,12 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(last().dialogParams.shared).toBeUndefined();
     const elsewhere = (await shown(card, at)).shadowRoot!;
     expect(listOf(elsewhere).chosen).toBe(GROCERIES);
-    expect(due(elsewhere, 'date')).toBe('2026-11-21');
+    expect(dueWords(elsewhere)).toMatch(/^Tomorrow/);
     await tap(card, plane, X.Household, Y(10, 20));
     expect(last().dialogParams.todo).toBeDefined();
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
   });
 
   it('adds a to-do for the card’s own add-event in the slice, at the quarter hour pressed', async () => {
@@ -537,12 +533,12 @@ describe('a tap in a list’s own slice of Grid', () => {
       tap_action: { action: 'add-event' },
     });
     await tap(card, plane, X[BEN], Y(10, 20));
-    expect(due((await shown(card, at)).shadowRoot!, 'time')).toBe('10:15');
+    expect(dueWords((await shown(card, at)).shadowRoot!)).toBe('Tomorrow, 10:15');
     await tap(card, plane, X.Household, Y(10, 20));
     expect(requests).toHaveLength(2);
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
   });
 
   it('adds the lane’s own to-do for a hold lifted where it began, as a tap there does', async () => {
@@ -558,8 +554,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(card.shadowRoot!.querySelector('.grid-new-event')).toBeNull();
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
-    expect(due(root, 'date')).toBe('2026-11-21');
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
   });
 
   it('adds events alone once a draft in the all-day band has left its first day', async () => {
@@ -687,8 +682,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     await redraw();
     expect(block()).toBeNull();
     expect(listOf(root).chosen).toBe(CHORES);
-    expect(due(root, 'date')).toBe('2026-11-21');
-    expect(due(root, 'time')).toBe('10:15');
+    expect(dueWords(root)).toBe('Tomorrow, 10:15');
     await switchTo('Event');
     expect(block()?.outerHTML).toBe(drawn);
     // An add from Grid leaves what + opens on as it was.

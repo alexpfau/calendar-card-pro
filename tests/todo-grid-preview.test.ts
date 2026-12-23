@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose } from './helpers/choice';
 import { pickEventDate } from './helpers/event-date-picker';
 import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
+import { dueRow } from './helpers/todo-due';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -178,6 +179,12 @@ async function type(selector: string, value: string): Promise<void> {
   await settle(shown());
 }
 
+/** Opens the due's fields from its closed row. */
+async function openDue(): Promise<void> {
+  dueRow(popover!.shadowRoot!)!.click();
+  await settle(shown());
+}
+
 /** Turns the due date, or its time, on or off. */
 async function flip(which: 'date' | 'time'): Promise<void> {
   const toggles = popover!.shadowRoot!.querySelectorAll<HTMLInputElement>('.todo-due .switch');
@@ -273,6 +280,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     await show('To-do');
     expect(todos()).toEqual(['+18@13:00 New to-do']);
     expect(events()).toEqual([]);
+    await openDue();
     await type('.todo-due input[type="time"]', '15:30');
     expect(todos()).toEqual(['+18@15:30 New to-do']);
 
@@ -296,6 +304,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     await pickList(ERRANDS);
     expect(ring()).not.toBe(chores);
 
+    await openDue();
     await pickDay('2026-06-19');
     expect(todos()).toEqual(['+19@13:00 Water the plants']);
     // A time field being typed in holds no time for a moment: the last whole one stands.
@@ -327,6 +336,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     await mount();
     await press(18, 13);
     await show('To-do');
+    await openDue();
     await flip('date');
     expect(todos()).toEqual([]);
     await flip('date');
@@ -345,6 +355,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     // Thursday alone is drawn, in the first column.
     expect(todos()).toEqual(['+15@13:00 New to-do']);
     expect(drawn('.grid-day-body')).toHaveLength(1);
+    await openDue();
     await pickDay('2026-06-19');
     expect(todos()).toEqual([]);
     expect(drawn('.grid-day-body')).toHaveLength(1);
@@ -371,16 +382,17 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(events()).toEqual([]);
   });
 
-  it('shows a day’s in the band from a press on its date, which draws no event', async () => {
+  it('shows a day’s in the band from a press on its date, and its event in the hours', async () => {
     await mount();
     drawn('.grid-day-header .day-add-button, .grid-day-header.day-add-button')[3].click();
     await play();
-    expect(events()).toEqual([]);
+    expect(events()).toEqual([expect.stringContaining('10:00 - 11:00')]);
     await show('To-do');
     expect(todos()).toEqual(['+18@band New to-do']);
+    expect(events()).toEqual([]);
     await show('Event');
     expect(todos()).toEqual([]);
-    expect(events()).toEqual([]);
+    expect(events()).toEqual([expect.stringContaining('10:00 - 11:00')]);
   });
 
   it('is no control and is not read out, as the event’s block is not', async () => {
@@ -517,6 +529,7 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(entry()).toEqual(['1 overdue']);
     await press(18, 13);
     await show('To-do');
+    await openDue();
     await pickDay('2026-06-16');
     expect(drawn('[data-add-draft]')).toEqual([]);
     expect(entry()).toEqual(['1 overdue']);

@@ -329,22 +329,29 @@ describe('the night the clocks change', () => {
 
 describe("the popover's span", () => {
   const span = (start: Date, end: Date) =>
-    spanParts({ allDay: false, start, end }, 'en', true)
-      .join(' ')
-      .replace(/\u202f/g, ' ');
+    spanParts(
+      { allDay: false, start, end },
+      {
+        language: 'en',
+        hour24: true,
+        twoDigitHours: false,
+        now: new Date(2026, 6, 1),
+        separator: ', ',
+      },
+    ).join('');
 
   it('writes one date for an end at the midnight after the start', () => {
-    expect(span(at(14, 22), at(15, 0))).toBe('Jan 14, 2026  22:00 – 00:00');
+    expect(span(at(14, 22), at(15, 0))).toBe('Wed, Jan 14, 22:00 – 0:00');
   });
 
   it('writes two dates for an end half a minute past it', () => {
     expect(span(at(14, 22), new Date(at(15, 0).getTime() + 30_000))).toBe(
-      'Jan 14, 2026 22:00 – Jan 15, 2026 00:00',
+      'Wed, Jan 14, 22:00 – Thu, Jan 15, 0:00',
     );
   });
 
   it('writes two dates for midnight to midnight', () => {
-    expect(span(at(14, 0), at(15, 0))).toBe('Jan 14, 2026 00:00 – Jan 15, 2026 00:00');
+    expect(span(at(14, 0), at(15, 0))).toBe('Wed, Jan 14, 0:00 – Thu, Jan 15, 0:00');
   });
 
   it('writes two dates for an end at the second 0:00 of the autumn day', () => {
@@ -352,6 +359,6 @@ describe("the popover's span", () => {
     const start = new Date(2026, day.month, day.date - 1, 22);
     const end = new Date(new Date(2026, day.month, day.date).getTime() + 3_600_000);
 
-    expect(span(start, end)).toMatch(/ – [A-Z][a-z]{2} \d+, 2026 \d\d:\d\d$/);
+    expect(span(start, end)).toMatch(/ – [A-Z][a-z]{2}, [A-Z][a-z]{2} \d+, \d+:\d\d$/);
   });
 });

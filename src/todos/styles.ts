@@ -3484,8 +3484,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* A field row's value in the details steps back, as Reminders' do; the List's keeps the text
-       color beside its dot. */
-    .todo-due-summary > .field-value:not(.todo-overdue) {
+       color beside its dot, and a date and time are drawn as an event's (.when, backlog item 932),
+       so only No date is left to. */
+    .todo-due-summary > .field-value {
       color: var(--dim-text);
     }
 

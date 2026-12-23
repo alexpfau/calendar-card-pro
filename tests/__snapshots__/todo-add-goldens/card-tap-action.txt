@@ -38,6 +38,7 @@
   "language": "en",
   "cardLanguage": "en",
   "hour24": true,
+  "twoDigitHours": false,
   "minuteStep": 5,
   "dark": false,
   "datePickerCalendar": "[function]"
@@ -109,12 +110,13 @@
           #comment "?lit$#$"
           <span class="time-part">
             #comment "?lit$#$"
-            #text "Jun 17, 2026  10:00 –"
+            #text "Today,"
+          #comment "?lit$#$"
           #comment "?lit$#$"
           #text " "
           <span class="time-part">
             #comment "?lit$#$"
-            #text "11:00"
+            #text "10:00 – 11:00"
           #comment "?"
         #text "\n        "
         #comment "?lit$#$"

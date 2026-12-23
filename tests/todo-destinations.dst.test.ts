@@ -40,6 +40,7 @@ import {
 } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
 import { formatTime, isolateClockReadings } from '../src/utils/format';
+import { dayTime } from '../src/utils/paging';
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FORMAT = new Intl.DateTimeFormat('en-CA', {
@@ -149,7 +150,7 @@ function model(rows: RowModel[], now: number): Model {
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
-  useCardTime(formatTime, isolateClockReadings);
+  useCardTime(formatTime, isolateClockReadings, dayTime);
 });
 
 describe(`the To-dos destinations under ${ZONE}`, () => {

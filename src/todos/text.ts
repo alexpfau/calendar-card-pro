@@ -6,7 +6,7 @@
  * card: the kit's translator and Home Assistant's strings reach the surfaces another way.
  */
 
-import { cardReadings, cardTime } from './card-time';
+import { cardDayTime, cardReadings, cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
 import type { TodoStrings } from './strings';
@@ -382,7 +382,8 @@ export function shortDue(
 }
 
 /**
- * A due as the popover says it: "Today, 18:00", "Wed, Nov 25", or none.
+ * A due as the popover says it: "Today, 18:00", "Wed, Nov 25", or none; an event's time row says
+ * its day and time the same way, through the same function (`cardDayTime`).
  *
  * @param due - The due
  * @param clock - The card's language, hour cycle and moment
@@ -391,17 +392,8 @@ export function shortDue(
 export function dueLong(due: Due, clock: Clock): string {
   const day = dueDay(due);
   if (!day) return '';
-  const days = daysFrom(day, clock.now);
-  const date =
-    days === 0 || days === 1
-      ? relativeDay(clock.language, days)
-      : format(clock.language, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          ...(Zone.year(day) !== Zone.year(new Date(clock.now)) && { year: 'numeric' }),
-        }).format(calendarDay(day));
-  return due.kind === 'datetime' ? `${date}${clock.separator}${timeText(due.at, clock)}` : date;
+  const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
+  return cardDayTime(day, time, clock.language, new Date(clock.now), clock.separator);
 }
 
 /**

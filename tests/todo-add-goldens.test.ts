@@ -21,7 +21,10 @@
  * every record the same way again, and nothing else in them: the calendar row is a button opening
  * a listbox menu beside it, its options the same calendars in the same order, the one held
  * checked, where a label laid an invisible select over itself. The event date picker added
- * the card's calendar conventions to the parameters without changing the closed form.
+ * the card's calendar conventions to the parameters without changing the closed form. The time row
+ * then took a to-do's words for its day (backlog item 932): in every record "Today," and
+ * "10:00 – 11:00" stand where the full date and the start did, or "Tomorrow," on the next day, and
+ * the parameters gained `twoDigitHours`, which its times now follow.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

@@ -257,6 +257,12 @@
  * stylesheet fingerprint in `event-popover-open`.
  * The size a repeating event's choices state for iOS (backlog item 929) changes only that
  * fingerprint again.
+ *
+ * An event's time row says its day as a to-do's due does (backlog item 932): on purpose, for every
+ * card. `event-popover-open` alone moves: the row reads "Today," and "15:00 – 16:00" where it read
+ * "Jun 17, 2026  15:00 –" and "16:00", opening it reads whether hours have two digits, which reads
+ * the locale once more, and the open popover holds a timer for midnight, when Today is another
+ * day, which it clears as it closes.
  */
 
 import { readFileSync } from 'node:fs';

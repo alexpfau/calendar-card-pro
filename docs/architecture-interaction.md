@@ -439,7 +439,13 @@ standing in for it is named as a day's button is (`_tapControl`).
   the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day
   seeds that day; + seeds today.
 - **The switch.** Event | To-do switches between two halves of one dialog. The title and notes go
-  across, and the day only where the viewer changed it (`TodoPopoverSession.carry`).
+  across, and the day only where the viewer changed it (`TodoPopoverSession.carry`). Each half
+  remembers whether its date row is open.
+- **The date row.** An event's time and a to-do's due are one kind of row while closed (backlog item
+  932): the same rules (`.time`, `.when`) and the same words, `utils/paging.ts` › `dayTime`, which
+  the to-dos reach through their kit. A due is closed wherever it is already set, except where the
+  form started a time itself because the list requires one (`requireTime`), so nobody's to-do is
+  added at a time they never saw. The popover redraws at midnight, when Today and Tomorrow move on.
 - **The mode.** Event the first time; after that, the mode of this device's last successful Add
   (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
   switch drawn. A press in Grid opens on Event and remembers nothing, since a pressed hour is where

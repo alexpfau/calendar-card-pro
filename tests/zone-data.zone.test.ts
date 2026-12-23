@@ -107,6 +107,33 @@ describe.each(SERVER_ZONES)('server zone %s', (server) => {
     expect(actual).toEqual(expected);
   });
 
+  it('says a popover’s day and times as a browser in that zone does', async () => {
+    const { expected, actual } = await differential(server, async () => {
+      const { spanParts } = await import('../src/interaction/popover-model');
+      const out: string[] = [];
+      for (const anchor of ANCHORS) {
+        const now = new Date(anchor);
+        const clock = {
+          language: 'en',
+          hour24: true,
+          twoDigitHours: false,
+          now,
+          separator: ', ',
+        };
+        for (let hour = -30; hour <= 54; hour += 3) {
+          const start = new Date(now.getTime() + hour * HOUR);
+          for (const length of [1, 26]) {
+            const end = new Date(start.getTime() + length * HOUR);
+            out.push(spanParts({ allDay: false, start, end }, clock).join(''));
+          }
+        }
+      }
+      return out;
+    });
+    expect(actual).toEqual(expected);
+    expect(actual.some((text) => text.startsWith('Today, '))).toBe(true);
+  });
+
   it('counts down, words relative times and reads weeks and weather as a browser in that zone does', async () => {
     const { expected, actual } = await differential(server, async ({ Zone }) => {
       const Dates = await import('../src/utils/dates');
