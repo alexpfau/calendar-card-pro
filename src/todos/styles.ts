@@ -3407,6 +3407,12 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--dim-text);
     }
 
+    .todo-panel .foot .btn.primary:disabled {
+      background-image: none;
+      cursor: default;
+      opacity: 0.5;
+    }
+
     /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
     .todo-panel textarea.notes {
       display: block;

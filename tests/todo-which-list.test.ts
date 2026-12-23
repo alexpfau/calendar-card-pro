@@ -102,13 +102,14 @@ describe('Which list?', () => {
     expect(root.querySelector('.cell.calendar')).toBeNull();
   });
 
-  it('keeps Add from sending until a list is picked, then adds to that one', async () => {
+  it('fades Add and keeps it from sending until a list is picked, then adds to that one', async () => {
     const { at, root, draw, choices, add } = await ask();
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Oil the hinges';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await draw();
     expect(add()?.disabled).toBe(true);
+    expect(getComputedStyle(add()!).opacity).toBe('0.5');
 
     choices()[1].click();
     await draw();
@@ -117,6 +118,7 @@ describe('Which list?', () => {
       'true',
     ]);
     expect(add()?.disabled).toBe(false);
+    expect(getComputedStyle(add()!).opacity).not.toBe('0.5');
     add()!.click();
     await draw();
     expect(adds(at).map((call) => call.message.target)).toEqual([{ entity_id: ERRANDS }]);
