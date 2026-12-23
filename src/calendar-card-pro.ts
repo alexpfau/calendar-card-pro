@@ -3129,6 +3129,17 @@ class CalendarCardPro extends LitElement {
 
   private _effectiveView: Types.EffectiveView = 'list';
 
+  /**
+   * What Home Assistant configured the card with, the very object, in a holder made anew each time
+   * it does. Never read here: the editor finds its own card among a stack's by the object
+   * (`views/pick.ts` › `findEditedCard`), and tells by the holder whether Home Assistant
+   * configured the card since (`views/scope-preview.ts`).
+   */
+  given?: { readonly config: unknown };
+
+  /** Whether the card was a preview, or on a dashboard being edited, when it last said so. */
+  private _saidEdited = false;
+
   private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
   private _previewFit?: ViewConfig.ColumnFit;
@@ -9826,6 +9837,12 @@ class CalendarCardPro extends LitElement {
     Menu.repositionMenus(this.renderRoot);
     Toolbar.paintSelectedView(this.renderRoot);
     this._syncDockRadius();
+
+    // Last, as an editor that hears it may configure the card there and then.
+    if (this.isConnected && this._saidEdited !== this._isBeingEdited) {
+      this._saidEdited = this._isBeingEdited;
+      this.dispatchEvent(new Event(Constants.PREVIEW_CHANGED_EVENT, { bubbles: true }));
+    }
   }
 
   //-----------------------------------------------------------------------------
@@ -13199,6 +13216,7 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
+    this.given = { config };
     const wasBlocked = this._futureConfig !== undefined;
     // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
     if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {

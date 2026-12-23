@@ -906,7 +906,7 @@ describe("focus after a profile's Remove", () => {
 });
 
 describe("the entries' keys", () => {
-  it('follow each calendar through Quick Setup, and back through Cancel', async () => {
+  it('follow each calendar through Quick Setup’s Apply, and back through Undo', async () => {
     // One profile, so the calendars' order is the order Quick Setup picks.
     const { editor } = await mount(
       family([ANNA, { entity: BEN, label: 'B' }, { entity: ANNA, event_type: 'all_day' }]),
@@ -921,9 +921,14 @@ describe("the entries' keys", () => {
     await click('[data-story="now_and_next"]');
     await click('[data-quick-setup-next]');
     await changeField(editor, 'quick_setup:card_calendars', [BEN, ANNA]);
+    // Until Apply the editor holds the card as it was; only the card beside it shows the answers.
+    expect(keysOf(editor, 'entry')).toEqual([anna, ben, annaAllDay]);
+
+    for (let i = 0; i < 3; i++) await click('[data-quick-setup-next]');
+    await click('[data-quick-setup-apply]');
     expect(keysOf(editor, 'entry')).toEqual([ben, anna, annaAllDay]);
 
-    await click('[data-quick-setup-cancel]');
+    await click('[data-focus="undo"]');
     expect(keysOf(editor, 'entry')).toEqual([anna, ben, annaAllDay]);
   });
 });
