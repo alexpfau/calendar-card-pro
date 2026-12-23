@@ -3501,8 +3501,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
        popover's translucent field that is the text's own, so a blank time read as set. Three
        classes, so it outweighs the popover's own field rule whichever sheet comes last. */
-    .todo-due.open input.todo-blank,
-    .todo-due.open .date-field[value=''] {
+    .todo-due.open input.todo-blank {
       color: var(--dim-text);
     }
 

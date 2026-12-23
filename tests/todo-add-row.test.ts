@@ -722,6 +722,23 @@ describe('sending', () => {
     ]);
   });
 
+  it.each(['cancel', 'detach'] as const)(
+    'discards the open picker when the inline Add row is closed by %s',
+    async (by) => {
+      const at = home();
+      const card = await onList(TASKS, at);
+      await open(card);
+      await type(card, field(card), 'Take out the bins');
+      await choose(card, 'date', 'Pick a Date…');
+      const date = await readDatePicker(card.shadowRoot!);
+      if (by === 'cancel') $(card, '.todo-add-cancel')!.click();
+      else card.remove();
+      expect(card.shadowRoot!.contains(date)).toBe(false);
+      await settle([card]);
+      expect(calls(at)).toEqual([]);
+    },
+  );
+
   it('opens the required time menu only after picking a day and closing the date picker', async () => {
     const at = home();
     const card = await onList(TIMED, at);

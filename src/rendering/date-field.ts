@@ -18,7 +18,6 @@ interface DateField {
   language: string;
   numericLanguage: string;
   format?: string;
-  emptyLabel?: string;
   onOpen: (field: HTMLButtonElement) => void;
   onFocus?: () => void;
   onBlur?: (event: FocusEvent) => void;
@@ -60,7 +59,7 @@ export function renderDateField(field: DateField): TemplateResult {
     format,
   } = field;
   const date = parseDate(value);
-  const short = date ? numericDate(date, numericLanguage, format) : value || field.emptyLabel;
+  const short = date ? numericDate(date, numericLanguage, format) : value;
   const full = date
     ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(date)
     : short;
@@ -101,6 +100,7 @@ export function openDateFieldPicker(
   value: string,
   options: FieldPickerOptions,
 ): DatePicker | undefined {
+  const zone = Zone.currentRevision();
   const date = value ? parseDate(value) : startOfDay(new Date());
   if (!date) {
     Logger.warn('Date field: no readable day', value);
@@ -125,7 +125,7 @@ export function openDateFieldPicker(
     unselected: !value,
     embedded: true,
     pick: (day) => {
-      if (field.isConnected) options.pick(dateValue(day));
+      if (field.isConnected && Zone.currentRevision() === zone) options.pick(dateValue(day));
     },
     didClose: () => {
       if (!picker.isConnected) return;

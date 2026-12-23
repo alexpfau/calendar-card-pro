@@ -1204,6 +1204,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if (requiresTime(list) && !setTime(draft.due, list)) openLater(rowKey, 'time');
   };
 
+  const dateFieldOf = (rowKey: string) =>
+    rowOf(rowKey)?.querySelector<HTMLButtonElement>('.todo-picker[data-picker="date"]');
+
   /** The date pill stays mounted as the picker borrows focus, even on an empty row. */
   const openDatePicker = (
     list: ListModel,
@@ -1211,9 +1214,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     value: string,
     openerRect: DOMRectReadOnly,
   ) => {
-    const field = rowOf(rowKey)?.querySelector<HTMLButtonElement>(
-      '.todo-picker[data-picker="date"]',
-    );
+    const field = dateFieldOf(rowKey);
     if (!field || datePicker) return;
     let chosen: string | undefined;
     const discard = host.openDatePicker(
@@ -2741,7 +2742,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       }
     },
     updated() {
-      if (datePicker && !datePicker.field.isConnected) discardDatePicker(datePicker.rowKey);
+      if (datePicker && !datePicker.field.isConnected) {
+        const { rowKey } = datePicker;
+        discardDatePicker(rowKey);
+        dateFieldOf(rowKey)?.focus({ preventScroll: true });
+      }
       host
         .root()
         ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')

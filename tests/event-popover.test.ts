@@ -977,6 +977,29 @@ describe('saving and closing', () => {
     },
   );
 
+  it('releases the repeat press guard on window blur even if a blocked pointer never lifts', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const { root, press } = await open({});
+    await press(root.querySelector('button.time')!);
+    const end = root.querySelectorAll<HTMLButtonElement>('.date-field')[1];
+    const picker = await openEventDatePicker(end);
+    const point = { bubbles: true, cancelable: true, clientX: 120, clientY: 180 };
+    picker
+      .shadowRoot!.querySelector('.foot button:last-child')!
+      .dispatchEvent(new MouseEvent('click', { ...point, detail: 1 }));
+    await picker.updateComplete;
+    expect(picker.isConnected).toBe(false);
+
+    const target = document.createElement('button');
+    document.body.append(target);
+    const down = () => new PointerEvent('pointerdown', { ...point, pointerId: 1 });
+    expect(target.dispatchEvent(down())).toBe(false);
+    window.dispatchEvent(new Event('blur'));
+    expect(target.dispatchEvent(down())).toBe(true);
+    expect(target.dispatchEvent(new MouseEvent('click', { ...point, detail: 1 }))).toBe(true);
+    target.remove();
+  });
+
   it.each(['release', 'scroll', 'off-origin release'] as const)(
     'lets touch events pass through %s after 500 ms and guards by where the press began',
     async (endBy) => {

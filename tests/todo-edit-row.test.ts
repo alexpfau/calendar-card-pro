@@ -158,6 +158,15 @@ async function tap(card: Card, target: Element): Promise<void> {
   await settle([card]);
 }
 
+async function openInlineDatePicker(card: Card) {
+  await tap(card, $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!);
+  const option = $$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row').find(
+    (each) => text(each.querySelector('.layout-menu-label')) === 'Pick a Date…',
+  )!;
+  await tap(card, option);
+  return readDatePicker(card.shadowRoot!);
+}
+
 /** Types into a field of the open row. */
 async function type(card: Card, box: HTMLTextAreaElement, words: string) {
   box.value = words;
@@ -397,15 +406,7 @@ describe('leaving the open row', () => {
     await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
     await type(card, title(card), 'Something else');
     const field = $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!;
-    const open = async () => {
-      await tap(card, field);
-      const option = $$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row').find(
-        (each) => text(each.querySelector('.layout-menu-label')) === 'Pick a Date…',
-      )!;
-      await tap(card, option);
-      return readDatePicker(card.shadowRoot!);
-    };
-    const canceled = await open();
+    const canceled = await openInlineDatePicker(card);
     const cancel =
       canceled.shadowRoot!.querySelector<HTMLButtonElement>('.foot button:last-child')!;
     field.dispatchEvent(
@@ -425,11 +426,66 @@ describe('leaving the open row', () => {
     expect($(card, '.todo-edit-row dialog[data-menu="date"][open]')).toBeNull();
     expect(updates(at)).toEqual([]);
     await vi.advanceTimersByTimeAsync(150);
-    await pickDatePickerDay(await open(), '2026-11-25');
+    await pickDatePickerDay(await openInlineDatePicker(card), '2026-11-25');
     await settle([card]);
     expect(updates(at)).toEqual([]);
     await key(card, title(card), 'Enter');
     expect(updates(at)).toEqual([{ item: 'd1', rename: 'Something else', due_date: '2026-11-25' }]);
+  });
+
+  it('discards the picker immediately when the edit is closed', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const picker = await openInlineDatePicker(card);
+    title(card).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(picker.isConnected).toBe(false);
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([]);
+  });
+
+  it('discards the picker when the server removes the to-do', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const picker = await openInlineDatePicker(card);
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+    );
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(picker.isConnected).toBe(false);
+    expect(updates(at)).toEqual([]);
+  });
+
+  it('returns focus to the replacement date pill when the server moves the edited row', async () => {
+    const at = home();
+    const card = await onTodos(at, 'today');
+    const snapshot = (due: string) => [
+      pushed('w1', 'Water the plants', { due }),
+      ...CHORE_ITEMS.slice(1),
+    ];
+    at.fake.push(CHORES, snapshot('2026-11-20'));
+    await settle([card]);
+    await tap(card, row(card, CHORES, 'w1')!.querySelector('.todo-title')!);
+    const old = $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!;
+    const picker = await openInlineDatePicker(card);
+    const section = old.closest('[data-section]');
+    expect(section?.getAttribute('data-section')).toBe('anyTime');
+
+    at.fake.push(CHORES, snapshot('2026-11-19'));
+    await settle([card]);
+    const replacement = $(card, '.todo-edit-row .todo-picker[data-picker="date"]');
+    expect(replacement?.closest('[data-section]')?.getAttribute('data-section')).toBe('overdue');
+    expect(replacement?.closest('[data-section]')).not.toBe(section);
+    expect(old.isConnected).toBe(false);
+    expect(picker.isConnected).toBe(false);
+    expect(card.shadowRoot!.activeElement).toBe(replacement);
+    expect(updates(at)).toEqual([]);
   });
 
   it('discards everything on Escape from the row', async () => {

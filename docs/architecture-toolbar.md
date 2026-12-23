@@ -79,7 +79,9 @@ the configuration.
   Full Size in Month can carry both the page and the chosen day. Start, End, and Repeat Until in
   the event form and Due in the to-do form use the same date field, with the heading's first
   weekday, week numbers, and Today color. The inline to-do row's Pick a Date also opens that
-  calendar. A pick changes only the draft; time still uses native fields. For one second after
+  calendar. A pick changes only the draft; time still uses native fields. A picker opened in an
+  earlier time zone cannot apply a date. If a server update redraws an inline row in another
+  section, its picker closes and focus returns to the replacement date pill. For one second after
   opening, a pointer click on a day or Today is
   ignored only within the opener's bounds plus 4px; choices elsewhere and keyboard choices are
   available immediately. A pointer click that closes the picker starts the shell's 500ms press
