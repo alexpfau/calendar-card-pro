@@ -291,6 +291,8 @@ describe('the rewrite', () => {
       'open',
       'role',
       'tabindex',
+      // An empty Due field uses secondary text ink.
+      'value',
     ];
     const read = new Set<string>();
     for (const [, text] of SHEETS) {
