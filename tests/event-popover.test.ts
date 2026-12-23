@@ -122,7 +122,42 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
     (target as HTMLElement).click();
     await el.updateComplete;
   };
-  return { el, root, callWS, updated, closed, writes, buttons, button, type, press };
+  /** A repeating event's answers, each with whether it is chosen. */
+  const answers = () =>
+    Array.from(root.querySelectorAll<HTMLInputElement>('.ask input[type="radio"]'), (input) => ({
+      input,
+      text: input.closest('label')?.textContent?.trim(),
+      chosen: input.checked,
+    }));
+  /** Chooses which occurrences, as a press on the answer does, confirming nothing. */
+  const chooseScope = async (text: string) => {
+    const found = answers().find((each) => each.text === text);
+    if (!found) throw new Error(`No answer "${text}" in ${answers().map((each) => each.text)}`);
+    found.input.click();
+    await el.updateComplete;
+  };
+  const confirm = () => root.querySelector<HTMLButtonElement>('.foot .confirm')!;
+  /** Chooses which occurrences, then presses the question's Save or Delete. */
+  const answer = async (text: string) => {
+    await chooseScope(text);
+    await press(confirm());
+  };
+  return {
+    el,
+    root,
+    callWS,
+    updated,
+    closed,
+    writes,
+    buttons,
+    button,
+    type,
+    press,
+    answers,
+    chooseScope,
+    confirm,
+    answer,
+  };
 }
 
 /**
@@ -771,7 +806,7 @@ describe('saving and closing', () => {
   });
 
   it('reads the last day of a repeat as it is typed, as the times are', async () => {
-    const { el, root, writes, press, button } = await open({
+    const { el, root, writes, press, answer } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
     });
     await press(root.querySelector('button.time')!);
@@ -783,7 +818,7 @@ describe('saving and closing', () => {
     await el.updateComplete;
     save(el);
     await el.updateComplete;
-    await press(button('This and all future events'));
+    await answer('This and all future events');
     expect(writes()[0].event).toMatchObject({
       rrule: expect.stringMatching(/^FREQ=WEEKLY;BYDAY=TU;UNTIL=20261229T\d{6}Z$/),
     });
@@ -799,7 +834,7 @@ describe('saving and closing', () => {
   ])(
     'moves %s with the start once, however many values typing it passes through',
     async (rrule, recurrence, typed, kept) => {
-      const { el, root, writes, press, button } = await open({
+      const { el, root, writes, press, answer } = await open({
         entry: {
           ...SWIM,
           dtstart: '2026-12-25T16:00:00+00:00',
@@ -822,7 +857,7 @@ describe('saving and closing', () => {
       await el.updateComplete;
       save(el);
       await el.updateComplete;
-      await press(button('This and all future events'));
+      await answer('This and all future events');
       expect(writes()[0].event).toMatchObject({
         rrule: rrule.replace(/BYDAY=.*$/, kept),
         dtstart: `${typed[typed.length - 1]}T16:00:00Z`,
@@ -866,7 +901,7 @@ describe('a repeating event', () => {
     ['This and all future events', 'THISANDFUTURE', { rrule: 'FREQ=WEEKLY;BYDAY=TU' }],
     ['Only this event', '', {}],
   ])('asks once which occurrences a change covers: %s', async (choice, range, rule) => {
-    const { el, root, type, writes, button, press, closed } = await open({
+    const { el, root, type, writes, answer, closed } = await open({
       entry: WEEKLY,
       display,
     });
@@ -877,7 +912,7 @@ describe('a repeating event', () => {
     expect(root.querySelector('.ask')).not.toBeNull();
     expect(writes()).toEqual([]);
 
-    await press(button(choice));
+    await answer(choice);
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([
       {
@@ -890,6 +925,89 @@ describe('a repeating event', () => {
       },
     ]);
     if (!range) expect(writes()[0].event).not.toHaveProperty('rrule');
+  });
+
+  it.each([
+    ['a change', 'Save'],
+    ['a delete', 'Delete'],
+  ])('chooses nothing itself for %s, and writes nothing until %s confirms', async (_what, name) => {
+    const { el, root, type, writes, button, press, answers, chooseScope, confirm } = await open({
+      entry: WEEKLY,
+      display,
+    });
+    if (name === 'Save') await type('textarea.title', 'Swim lesson');
+    await press(button(name));
+
+    expect(root.querySelector('.ask')?.getAttribute('role')).toBe('radiogroup');
+    expect(answers().map(({ text, chosen }) => [text, chosen])).toEqual([
+      ['Only this event', false],
+      ['This and all future events', false],
+    ]);
+    // A second press meant for the form's own button finds one that waits.
+    expect(confirm().textContent?.trim()).toBe(name);
+    expect(confirm().disabled).toBe(true);
+    await press(confirm());
+    expect(writes()).toEqual([]);
+
+    // A slip changes the choice alone.
+    await chooseScope('This and all future events');
+    await chooseScope('Only this event');
+    expect(writes()).toEqual([]);
+    expect(answers().map((each) => each.chosen)).toEqual([true, false]);
+    expect(confirm().disabled).toBe(false);
+
+    // Backed out of and asked again, it starts over.
+    await press(button('Cancel'));
+    expect(root.querySelector('.ask')).toBeNull();
+    await press(button(name));
+    await el.updateComplete;
+    expect(answers().map((each) => each.chosen)).toEqual([false, false]);
+
+    await chooseScope('Only this event');
+    await press(confirm());
+    expect(writes()).toEqual([expect.objectContaining({ recurrence_range: '' })]);
+  });
+
+  it('takes no answer from the second press of a double press on Save, which may land on one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { el, type, button, press, answers, writes } = await open({ entry: WEEKLY, display });
+      await type('textarea.title', 'Swim lesson');
+      await press(button('Save'));
+      const click = async (detail: number) => {
+        const [, future] = answers();
+        future.input.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail }),
+        );
+        await el.updateComplete;
+        return answers().map((each) => each.chosen);
+      };
+      vi.advanceTimersByTime(200);
+      expect(await click(2)).toEqual([false, false]);
+      vi.advanceTimersByTime(400);
+      expect(await click(1)).toEqual([false, true]);
+      expect(writes()).toEqual([]);
+
+      // A key's or assistive technology's press, which carries no count, is never a stray one.
+      await press(button('Cancel'));
+      await press(button('Save'));
+      expect(await click(0)).toEqual([false, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the answer chosen through a delete that failed, to try again with one press', async () => {
+    const { root, button, press, answer, answers, confirm } = await open(
+      { entry: WEEKLY },
+      { write: async () => Promise.reject({ message: 'Not found' }) },
+    );
+    await press(button('Delete'));
+    await answer('This and all future events');
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
+    expect(answers().map((each) => each.chosen)).toEqual([false, true]);
+    expect(confirm().disabled).toBe(false);
+    expect(root.activeElement).toBe(answers()[1].input);
   });
 
   it('goes back to editing on Escape while it asks, closing nothing', async () => {
@@ -921,10 +1039,7 @@ describe('a repeating event', () => {
   describe('dropped by a drag in a grid', () => {
     // Wednesday at 18:00, from Tuesday at 16:00: the weekly rule moves to Wednesday with it.
     /** The question's last button, Cancel. */
-    const lastAsk = (root: ShadowRoot) => {
-      const asked = root.querySelectorAll<HTMLElement>('.ask button');
-      return asked[asked.length - 1];
-    };
+    const cancel = (root: ShadowRoot) => root.querySelector<HTMLElement>('.foot .cancel')!;
     const moved = {
       allDay: false,
       start: new Date('2026-11-04T18:00:00Z'),
@@ -935,7 +1050,7 @@ describe('a repeating event', () => {
       ['This and all future events', 'THISANDFUTURE', { rrule: 'FREQ=WEEKLY;BYDAY=WE' }],
       ['Only this event', '', {}],
     ])('asks at once which occurrences move, and moves them: %s', async (choice, range, rule) => {
-      const { root, writes, button, press, closed, updated } = await open({
+      const { root, writes, closed, updated, answer } = await open({
         entry: WEEKLY,
         display,
         moved,
@@ -943,7 +1058,7 @@ describe('a repeating event', () => {
       expect(root.querySelector('.ask')).not.toBeNull();
       expect(writes()).toEqual([]);
 
-      await press(button(choice));
+      await answer(choice);
       await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
       expect(writes()).toEqual([
         {
@@ -965,7 +1080,7 @@ describe('a repeating event', () => {
     });
 
     it.each([
-      ['Cancel', (root: ShadowRoot) => lastAsk(root).click()],
+      ['Cancel', (root: ShadowRoot) => cancel(root).click()],
       [
         'Escape',
         (root: ShadowRoot) =>
@@ -978,7 +1093,7 @@ describe('a repeating event', () => {
         display,
         moved,
       });
-      expect(lastAsk(root).textContent?.trim()).toBe('Cancel');
+      expect(cancel(root).textContent?.trim()).toBe('Cancel');
       back(root);
       await el.updateComplete;
 
@@ -1012,7 +1127,7 @@ describe('a repeating event', () => {
       await type('textarea.title', 'Swim lesson');
       save(el);
       await el.updateComplete;
-      lastAsk(root).click();
+      cancel(root).click();
       await el.updateComplete;
       expect(root.querySelector('.ask')).toBeNull();
       expect(closed).not.toHaveBeenCalled();
@@ -1072,16 +1187,37 @@ describe('the dialog’s buttons (backlog item 757)', () => {
     expect(rules('.btn.words')).toEqual(['background-color: transparent']);
   });
 
-  it('asks with the answers filled and Cancel last in words, pulled up by the gap', async () => {
-    const { root, button, press } = await open({ entry: WEEKLY });
+  it('asks with the answer filled and Cancel last in words, pulled up by the gap', async () => {
+    const { root, button, press } = await open({});
     await press(button('Delete'));
-    expect(classes(root, '.ask .btn')).toEqual([
-      'Only this event: btn danger',
-      'This and all future events: btn danger',
-      'Cancel: btn words cancel',
-    ]);
+    expect(classes(root, '.ask .btn')).toEqual(['Delete: btn danger', 'Cancel: btn words cancel']);
     expect(rules('.ask .btn.words')).toEqual(['margin-top: -6px']);
     expect(rules('.ask')).toContain('gap: 6px');
+  });
+
+  it('asks a repeating event’s choice over the form’s own foot, filled for what it does', async () => {
+    const { root, button, press, type } = await open({ entry: WEEKLY });
+    await press(button('Delete'));
+    expect(classes(root, '.ask .btn')).toEqual([
+      'Only this event: btn scope',
+      'This and all future events: btn scope',
+    ]);
+    expect(classes(root, '.foot .btn')).toEqual([
+      'Cancel: btn end words cancel',
+      'Delete: btn danger confirm',
+    ]);
+    await press(button('Cancel'));
+    await type('textarea.title', 'Swim lesson');
+    await press(button('Save'));
+    expect(classes(root, '.foot .btn')).toEqual([
+      'Cancel: btn end words cancel',
+      'Save: btn primary confirm',
+    ]);
+    // Waiting, it is dimmed and takes no press; a row is one press, its radio button covering it.
+    expect(rules('.foot .confirm:disabled')).toEqual(['opacity: 0.4', 'pointer-events: none']);
+    expect(rules('.scope input')).toEqual(
+      expect.arrayContaining(['position: absolute', 'inset: 0', 'appearance: none']),
+    );
   });
 });
 
@@ -1101,9 +1237,9 @@ describe('deleting', () => {
   });
 
   it('deletes the occurrences chosen of a repeating event', async () => {
-    const { button, press, writes, closed } = await open({ entry: WEEKLY });
+    const { button, press, writes, closed, answer } = await open({ entry: WEEKLY });
     await press(button('Delete'));
-    await press(button('This and all future events'));
+    await answer('This and all future events');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([
       {
@@ -2310,7 +2446,7 @@ describe('switching All day off again', () => {
 
 describe('moving a repeating event', () => {
   it('moves its weekday with it', async () => {
-    const { el, root, type, press, button, writes, closed } = await open({ entry: WEEKLY });
+    const { el, root, type, press, answer, writes, closed } = await open({ entry: WEEKLY });
     await press(root.querySelector('button.time')!);
     const [startDate] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'));
     startDate.value = '2026-11-04';
@@ -2320,7 +2456,7 @@ describe('moving a repeating event', () => {
 
     save(el);
     await el.updateComplete;
-    await press(button('This and all future events'));
+    await answer('This and all future events');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({
       dtstart: '2026-11-04T16:00:00Z',
@@ -2354,14 +2490,15 @@ describe('the keyboard', () => {
     // The panel takes no input while it saves, which drops the focus, and the control pressed is
     // drawn anew or gone once it is back.
     const { write, settle } = deferredWrite();
-    const { el, root, type, button, press } = await open({ entry }, { write });
+    const { el, root, type, button, press, chooseScope } = await open({ entry }, { write });
     await type('textarea.title', 'Swim lesson');
     if (from !== 'Save') {
       save(el);
       await el.updateComplete;
     }
-    button(from).focus();
-    await press(button(from));
+    if (from !== 'Save') await chooseScope(from);
+    button('Save').focus();
+    await press(button('Save'));
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
 
     settle({ message: 'Calendar is read-only' });
@@ -2372,12 +2509,13 @@ describe('the keyboard', () => {
   });
 
   it('lands on the choices of a question, and back where it started once it is backed out of', async () => {
-    const { el, root, type } = await open({ entry: WEEKLY });
+    const { el, root, type, answers } = await open({ entry: WEEKLY });
     await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     await el.updateComplete;
-    expect(root.activeElement).toBe(root.querySelector('.ask button'));
+    expect(root.activeElement).toBe(root.querySelector('.ask input'));
+    expect(answers().map((each) => each.chosen)).toEqual([false, false]);
 
     root.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
     await el.updateComplete;
@@ -2715,14 +2853,14 @@ describe('moving to another calendar', () => {
   });
 
   it('moves one occurrence of a repeating event as a single event', async () => {
-    const { el, root, writes, closed, press, button } = await open({
+    const { el, root, writes, closed, answer } = await open({
       entry: WEEKLY,
       calendars: [BEN, ANNA],
     });
     await pick(root, el, 'calendar.anna');
     save(el);
     await el.updateComplete;
-    await press(button('Only this event'));
+    await answer('Only this event');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0]).toMatchObject({
       type: 'calendar/event/create',
@@ -2739,14 +2877,14 @@ describe('moving to another calendar', () => {
   });
 
   it('moves a series from the occurrence pressed on, keeping a rule without a count', async () => {
-    const { el, root, writes, closed, press, button } = await open({
+    const { el, root, writes, closed, answer } = await open({
       entry: WEEKLY,
       calendars: [BEN, ANNA],
     });
     await pick(root, el, 'calendar.anna');
     save(el);
     await el.updateComplete;
-    await press(button('This and all future events'));
+    await answer('This and all future events');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({ rrule: 'FREQ=WEEKLY;BYDAY=TU' });
     expect(writes()[1]).toMatchObject({
@@ -2793,7 +2931,7 @@ describe('moving to another calendar', () => {
   });
 
   it('moves a counted series whole once its end is set to a date', async () => {
-    const { el, root, writes, closed, press, button, buttons } = await open({
+    const { el, root, writes, closed, press, answer } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
       calendars: [BEN, ANNA],
     });
@@ -2803,10 +2941,7 @@ describe('moving to another calendar', () => {
     await el.updateComplete;
     save(el);
     await el.updateComplete;
-    expect(buttons('.ask button').map((b) => b.textContent?.trim())).toContain(
-      'This and all future events',
-    );
-    await press(button('This and all future events'));
+    await answer('This and all future events');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({
       rrule: expect.stringMatching(/^FREQ=WEEKLY;BYDAY=TU;UNTIL=\d{8}T\d{6}Z$/),
@@ -2815,17 +2950,16 @@ describe('moving to another calendar', () => {
   });
 
   it('still asks both for a change that stays in its calendar', async () => {
-    const { el, type, buttons } = await open({
+    const { el, type, answers } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
       calendars: [BEN, ANNA],
     });
     await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
-    expect(buttons('.ask button').map((b) => b.textContent?.trim())).toEqual([
-      'This and all future events',
+    expect(answers().map((each) => each.text)).toEqual([
       'Only this event',
-      'Cancel',
+      'This and all future events',
     ]);
   });
 
@@ -3009,7 +3143,7 @@ describe('Save and Add', () => {
   it('asks on Return in the title of a repeating event, and the same key answers nothing', async () => {
     // A browser hands the key's keypress to whatever has the focus once the keydown is done,
     // and asking moves the focus to the first answer: unless the keydown is consumed, that
-    // keypress clicks "This and all future events" before anyone chose it.
+    // keypress could act on an answer before anyone read it.
     const { el, root, type, writes } = await open({ entry: WEEKLY });
     await type('textarea.title', 'Swim lesson');
     const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
@@ -3950,6 +4084,14 @@ describe('the page behind', () => {
         expect(key(control, name)).toBe(false);
       }
     }
+  });
+
+  it('leaves the arrows that move the choice to a repeating event’s answers', async () => {
+    const { button, press, answers } = await open({ entry: WEEKLY });
+    await press(button('Delete'));
+    const { input } = answers()[0];
+    for (const name of ['ArrowDown', 'ArrowUp', ' ']) expect(key(input, name)).toBe(false);
+    for (const name of ['PageDown', 'End']) expect(key(input, name)).toBe(true);
   });
 
   it('stops the page under the keys its title cannot use, as under a one-line field', async () => {

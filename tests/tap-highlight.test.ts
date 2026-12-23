@@ -1151,7 +1151,8 @@ describe('the tap highlight on what a card opens over the page', () => {
     await vi.waitFor(() => expect(mapped.shadowRoot!.querySelector('a.map-link')).not.toBeNull());
     check(mapped);
     // Editable: the time, then its editor with Done and the weekdays it repeats on, then Save once
-    // something changed, then the question Delete asks of a repeating event.
+    // something changed, then the question Delete asks of a repeating event, whose Delete answers a
+    // press once an answer is chosen.
     const editable = await show({});
     check(editable);
     await press(editable, 'button.cell.time');
@@ -1167,6 +1168,8 @@ describe('the tap highlight on what a card opens over the page', () => {
     check(editable);
     await press(editable, '.foot > .btn:not(.end):not(.primary)');
     check(editable);
+    await press(editable, '.ask input');
+    check(editable);
 
     expect([...seen].sort()).toEqual(
       expect.arrayContaining([
@@ -1174,8 +1177,8 @@ describe('the tap highlight on what a card opens over the page', () => {
         'a.pin',
         'a.map-link',
         'button.btn.words',
-        'button.btn.words.cancel',
-        'button.btn.danger',
+        'button.btn.end.words.cancel',
+        'button.btn.danger.confirm',
         'button.btn.primary',
         'button.btn.reveal',
         'button.done',

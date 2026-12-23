@@ -419,7 +419,7 @@ The popover saves once, with **Save**, which appears at the bottom right beside 
 
 - **Discarding.** Every other way of closing the popover throws every change away: **Cancel**, Escape on a keyboard, Back, a press outside it, and its [Close button](#keyboard-screen-readers) for keyboard users.
 - **While saving,** the popover takes no input and stays open, even for Back, and it closes by itself once Home Assistant has saved the change. The card then [shows the change at once](#changes-appear-at-once).
-- **A repeating event.** For one occurrence, **Save**, or Return in the title, asks once whether the change covers **This and all future events** or **Only this event**, and **Cancel**, Escape or Back goes back to editing. As in Home Assistant's own editor, a change to how the event repeats takes effect only for This and all future events. Moving a repeating event to another day moves its repeat with it, so a weekly event on its own weekday, or a monthly one on its own date or weekday, stays on the day you moved it to.
+- **A repeating event.** For one occurrence, **Save**, or Return in the title, asks once whether the change covers **Only this event** or **This and all future events**. Neither is chosen for you, and nothing is saved until you choose one and press **Save** again. **Cancel**, Escape or Back goes back to editing. As in Home Assistant's own editor, a change to how the event repeats takes effect only for This and all future events. Moving a repeating event to another day moves its repeat with it, so a weekly event on its own weekday, or a monthly one on its own date or weekday, stays on the day you moved it to.
 - **A refused change.** If Home Assistant refuses it, because the title is empty, the times do not make a valid event, such as an end before the start, or the calendar reports an error of its own, the popover stays open and says why. Nothing you changed is lost.
 
 ::: warning Changed in v6
@@ -431,7 +431,7 @@ Before v6, closing the popover with Back, a press outside it or its Close button
 In [grid view](/features/grid-view#moving-events-by-drag) you can also drag a timed event that starts and ends on one day to another time or day, wherever the popover [could change it](#what-each-integration-allows), with a mouse at once or after holding it on a touch screen. An all-day event, or one that runs past midnight, changes in the popover only. `allow_event_edit: false` turns dragging off along with editing.
 
 - **A single event** is saved when you let go. Home Assistant's notification at the foot of the screen then says where it went, such as "Moved to 13:45", with the weekday where it moved to another day, and offers **Undo** for eight seconds, which puts the event back at its old times.
-- **A repeating event** opens the popover at its new times instead, to ask which occurrences move, and nothing is written until you answer. Cancel, Escape, Back or a press outside it throws the move away. It gets no notification.
+- **A repeating event** opens the popover at its new times instead, to ask which occurrences move, and nothing is written until you choose and press **Save**. Cancel, Escape, Back or a press outside it throws the move away. It gets no notification.
 
 ### Moving to Another Calendar
 
@@ -449,7 +449,7 @@ A failure between adding and deleting leaves the event in both calendars rather 
 
 ### Deleting
 
-**Delete** sits at the bottom of the popover that `details` opens, wherever the event's calendar [allows deleting](#what-each-integration-allows) and [`allow_event_delete`](#narrowing-what-the-popover-offers), on by default, is left on; the card also leaves it out [in a few cases](#when-the-card-leaves-them-out). It asks you to confirm, and for a repeating event whether you mean **Only this event** or **This and all future events**; **Cancel** keeps the event. Once confirmed, the event is deleted from its calendar, and the card cannot bring it back.
+**Delete** sits at the bottom of the popover that `details` opens, wherever the event's calendar [allows deleting](#what-each-integration-allows) and [`allow_event_delete`](#narrowing-what-the-popover-offers), on by default, is left on; the card also leaves it out [in a few cases](#when-the-card-leaves-them-out). It asks you to confirm, and for a repeating event to choose **Only this event** or **This and all future events** before **Delete** works; **Cancel** keeps the event. Once confirmed, the event is deleted from its calendar, and the card cannot bring it back.
 
 ### What Each Integration Allows
 
