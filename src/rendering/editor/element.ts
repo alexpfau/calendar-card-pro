@@ -8,7 +8,6 @@
 import {
   mdiArrowDown,
   mdiArrowUp,
-  mdiCalendarBlankOutline,
   mdiCallSplit,
   mdiCheck,
   mdiClose,
@@ -157,7 +156,7 @@ import * as CreateView from './views/create-in-ha';
 import * as Focus from './views/focus';
 import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
-import { icon } from './views/icon';
+import { SOURCE_KIND_ICONS, icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
 import * as MenuView from './views/menu';
 import * as MoveCopyView from './views/move-copy';
@@ -10345,12 +10344,7 @@ export class CalendarCardProEditor extends LitElement {
                 {
                   label: ambiguous ? `${label} (${offer.entity})` : label,
                   focus: `add-offer:${offer.entity}`,
-                  iconPath:
-                    offer.kind === 'calendar'
-                      ? mdiCalendarBlankOutline
-                      : offer.kind === 'list'
-                        ? mdiFormatListChecks
-                        : mdiPlus,
+                  iconPath: offer.kind === 'person' ? mdiPlus : SOURCE_KIND_ICONS[offer.kind],
                   onPress: () => update(AddProfile.take(draft, offer)),
                 },
                 ' link-button add-offer',
