@@ -248,6 +248,11 @@
  * The toolbar's date panel (backlog item 887) replaces the hidden date input. The changed records
  * remove that input and its activity, add the heading's dialog affordance, and update the
  * card stylesheet fingerprint for the shared Month day marks.
+ *
+ * Stopping the refresh arrow when the load ends changes only the card's stylesheet fingerprint,
+ * including in `reconfigured-from-a-list`.
+ * Hiding the empty-day notice when no shown calendar answered on a card with to-dos changes that
+ * fingerprint again, without changing the DOM or activity recorded here.
  */
 
 import { readFileSync } from 'node:fs';
