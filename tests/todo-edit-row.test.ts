@@ -412,8 +412,7 @@ describe('leaving the open row', () => {
       new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: canceled }),
     );
     await pressOutside(card, cancel);
-    cancel.click();
-    await settle([card]);
+    await tap(card, cancel);
     expect([
       canceled.isConnected,
       card.shadowRoot!.activeElement,
@@ -421,6 +420,11 @@ describe('leaving the open row', () => {
       updates(at),
     ]).toEqual([false, field, 'Something else', []]);
 
+    await vi.advanceTimersByTimeAsync(350);
+    await tap(card, field);
+    expect($(card, '.todo-edit-row dialog[data-menu="date"][open]')).toBeNull();
+    expect(updates(at)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(150);
     await pickDatePickerDay(await open(), '2026-11-25');
     await settle([card]);
     expect(updates(at)).toEqual([]);

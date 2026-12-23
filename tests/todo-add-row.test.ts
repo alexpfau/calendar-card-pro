@@ -769,7 +769,17 @@ describe('sending', () => {
     const morning = [
       ...menu(card, 'time')!.querySelectorAll<HTMLButtonElement>('.layout-menu-row'),
     ].find((each) => text(each.querySelector('.layout-menu-label')) === 'Morning')!;
-    morning.click();
+    await vi.advanceTimersByTimeAsync(499);
+    const repeat = new MouseEvent('click', {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      detail: 1,
+    });
+    expect(morning.dispatchEvent(repeat)).toBe(false);
+    expect(menu(card, 'time')?.open).toBe(true);
+    morning.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    await vi.advanceTimersByTimeAsync(1);
     await settle([card]);
     await key(card, field(card), 'Enter');
     expect(calls(at)).toEqual([
