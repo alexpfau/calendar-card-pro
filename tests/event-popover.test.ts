@@ -982,7 +982,7 @@ describe('saving and closing', () => {
 
       const control = root.querySelector<HTMLInputElement>('.time.open input[type="checkbox"]')!;
       const touch = (type: string) => {
-        const finger = { identifier: 7, target: control, clientX: 100, clientY: 100 } as Touch;
+        const finger = new Touch({ identifier: 7, target: control, clientX: 100, clientY: 100 });
         const event = new TouchEvent(type, {
           bubbles: true,
           composed: true,
