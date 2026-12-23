@@ -3362,7 +3362,9 @@ export class EventPopover extends Shell.PopoverShell {
     /* A repeating event's answers are choices, not buttons that act: a ring at the start of each,
        filled once chosen, and the row outlined in the accent's ink, as "Which list?" outlines its
        choice. The radio button covers its row, so the row is the press, the ring drawn round the
-       row the focus's, and its state is read without color. */
+       row the focus's, and its state is read without color. Its size is written out: WebKit on iOS
+       gives every radio button and checkbox 16px each way of its own, which inset: 0 does not
+       stretch, so the ring stood at the row's top edge there. */
     .ask .btn.scope {
       position: relative;
       box-sizing: border-box;
@@ -3376,6 +3378,9 @@ export class EventPopover extends Shell.PopoverShell {
       appearance: none;
       position: absolute;
       inset: 0;
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
       margin: 0;
       border: 1.5px solid transparent;
       border-radius: inherit;

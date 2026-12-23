@@ -255,6 +255,8 @@
  * fingerprint again, without changing the DOM or activity recorded here.
  * The shared disabled footer style (backlog item 926) changes only the event popover's
  * stylesheet fingerprint in `event-popover-open`.
+ * The size a repeating event's choices state for iOS (backlog item 929) changes only that
+ * fingerprint again.
  */
 
 import { readFileSync } from 'node:fs';
