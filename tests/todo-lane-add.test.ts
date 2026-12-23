@@ -344,7 +344,7 @@ describe('a press in a list’s own lane', () => {
     expect(last().dialogParams.shared?.mode).toBe('event');
   });
 
-  it('adds a to-do for the card’s own add-event action in the lane, an event elsewhere', async () => {
+  it('adds a to-do for the card’s own add-event action in the lane, and elsewhere what a pressed day adds', async () => {
     const at = home();
     const card = await mount(
       { ...CARD, day_tap_action: 'none', tap_action: { action: 'add-event' } },
@@ -361,7 +361,7 @@ describe('a press in a list’s own lane', () => {
     await tap(card, laneCell(card, BEN_LANE));
     await settle([card]);
     expect(requests.map((each) => each.dialogParams.calendarId)).toEqual([BEN]);
-    expect(last().dialogParams.shared).toBeUndefined();
+    expect(last().dialogParams.shared?.mode).toBe('event');
   });
 
   it('adds a to-do for the card’s own add-event in the lane alone, where no calendar takes an event', async () => {
@@ -509,12 +509,17 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(due(root, 'time')).toBe('11:00');
   });
 
-  it('adds a to-do in the lane where no calendar takes a new event, and nothing elsewhere', async () => {
+  it('adds a to-do anywhere where no calendar takes a new event, the lane’s own in its lane', async () => {
     const at = home(false);
-    const { card, plane } = await grid(at);
-    expect(card.shadowRoot!.querySelector('.day-add-button')).toBeNull();
+    const { card, plane } = await grid(at, { todo_lists: [GROCERIES, HOUSEHOLD[0]] });
+    expect(card.shadowRoot!.querySelector('.day-add-button')?.getAttribute('aria-label')).toBe(
+      'Add to-do',
+    );
     await tap(card, plane, X[BEN], Y(10, 20));
-    expect(requests).toEqual([]);
+    expect(last().dialogParams.shared).toBeUndefined();
+    const elsewhere = (await shown(card, at)).shadowRoot!;
+    expect(listOf(elsewhere).chosen).toBe(GROCERIES);
+    expect(due(elsewhere, 'date')).toBe('2026-11-21');
     await tap(card, plane, X.Household, Y(10, 20));
     expect(last().dialogParams.todo).toBeDefined();
     const root = (await shown(card, at)).shadowRoot!;
@@ -536,10 +541,18 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(due(root, 'time')).toBe('10:15');
   });
 
-  it('leaves a lane whose lists take no to-do to the card’s tap, where no calendar takes an event', async () => {
+  it('adds from a lane whose lists take no to-do as anywhere else, and leaves the card’s tap where no list does', async () => {
     const at = home(false);
-    const { card, plane } = await grid(at, {
+    const other = await grid(at, {
       todo_lists: [{ entity: NOTES, lane: 'Household' }, CHORES],
+    });
+    await tap(other.card, other.plane, X.Household, Y(12));
+    expect(listOf((await shown(other.card, at)).shadowRoot!).chosen).toBe('Chores');
+    document.body.replaceChildren();
+    requests = [];
+
+    const { card, plane } = await grid(at, {
+      todo_lists: [{ entity: NOTES, lane: 'Household' }],
       tap_action: { action: 'more-info', entity: ANNA },
     });
     const infos: unknown[] = [];
@@ -580,12 +593,69 @@ describe('a tap in a list’s own slice of Grid', () => {
     }
   });
 
-  it('adds an event in a calendar’s slice, as it always did', async () => {
+  it('opens on an event in a calendar’s slice, whatever was added last, and offers a to-do at that time', async () => {
     const at = home();
     const { card, plane } = await grid(at);
     await tap(card, plane, X[BEN], Y(10, 20));
     expect(last().dialogParams.calendarId).toBe(BEN);
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    expect(modes(root)).toEqual([
+      ['Event', 'true'],
+      ['To-do', 'false'],
+    ]);
+    // The new event's block stands for the event half alone, and keeps its length.
+    const block = () => card.shadowRoot!.querySelector('.grid-new-event');
+    const switchTo = async (words: string) => {
+      [...root.querySelectorAll<HTMLButtonElement>('.todo-add-switch button')]
+        .find((each) => text(each) === words)!
+        .click();
+      await settle([popover, card]);
+    };
+    const drawn = block()?.outerHTML;
+    expect(drawn).toBeDefined();
+    await switchTo('To-do');
+    expect(block()).toBeNull();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    expect(block()).toBeNull();
+    expect(listOf(root).chosen).toBe(CHORES);
+    expect(due(root, 'date')).toBe('2026-11-21');
+    expect(due(root, 'time')).toBe('10:15');
+    await switchTo('Event');
+    expect(block()?.outerHTML).toBe(drawn);
+    // An add from Grid leaves what + opens on as it was.
+    last().dialogParams.shared!.added('todo');
+    expect(stored()).toBeNull();
+  });
+
+  it('adds what a tap would where a finger is held and lifted in place, and events alone once drawn', async () => {
+    const at = home();
+    const { card, plane } = await grid(at);
+    const hold = async (to: number) => {
+      pointer(plane, 'pointerdown', X[BEN], Y(12), 'touch');
+      vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+      if (to !== 12) pointer(plane, 'pointermove', X[BEN], Y(to), 'touch');
+      pointer(plane, 'pointerup', X[BEN], Y(to), 'touch');
+      await settle([card]);
+    };
+    await hold(12);
+    expect(last().dialogParams.shared?.mode).toBe('event');
+    await hold(14);
+    expect(requests).toHaveLength(2);
+    expect(last().dialogParams.times).toMatchObject({ allDay: false });
     expect(last().dialogParams.shared).toBeUndefined();
+  });
+
+  it('draws nothing where no calendar takes a new event, since a length is an event’s', async () => {
+    const at = home(false);
+    const { card, plane } = await grid(at);
+    pointer(plane, 'pointerdown', X[BEN], Y(12), 'touch');
+    vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+    await settle([card]);
+    expect(card.shadowRoot!.querySelector('.grid-new-event')).toBeNull();
+    pointer(plane, 'pointerup', X[BEN], Y(12), 'touch');
+    await settle([card]);
   });
 
   it('reads the slices right to left', async () => {
@@ -596,7 +666,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     expect(last().dialogParams.shared?.mode).toBe('todo');
     await tap(card, plane, X.Household, Y(12));
     expect(last().dialogParams.calendarId).toBe(ANNA);
-    expect(last().dialogParams.shared).toBeUndefined();
+    expect(last().dialogParams.shared?.mode).toBe('event');
   });
 });
 

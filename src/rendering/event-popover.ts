@@ -1798,6 +1798,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._editing = undefined;
     this._error = undefined;
     this._addMode = mode;
+    this._params?.modeShown?.(mode);
   }
 
   /**

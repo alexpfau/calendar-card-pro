@@ -105,8 +105,8 @@ day](#opening-the-card-full-size) with `overlay`. The card's other own actions r
 visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Open
 Full Size, Nothing and Home Assistant's actions. Like the add button, adding needs a calendar that
 [accepts new events](#what-each-integration-allows), and on a card with
-[to-do lists](/features/todos#adding-events-to-dos) a tap on a day outside grid view can add a to-do
-too.
+[to-do lists](/features/todos#adding-events-to-dos) a tap on a day can add a to-do too, or a to-do
+alone where no calendar takes new events.
 
 ### Where You Can Tap a Day
 
@@ -194,8 +194,8 @@ anywhere else, on an event included, still runs that action.
 ### From the Keyboard
 
 While `day_tap_action` adds events, each day's date in list view, and each day's header in column
-and grid view, is a button named with Home Assistant's own "Add event" and described by its
-date. Tab to it and press Enter or Space to add on that day, at the hour it is now. A month is
+and grid view, is a button named with Home Assistant's own "Add event", or as **+** is on a card
+with to-do lists, and described by its date. Tab to it and press Enter or Space to add on that day, at the hour it is now. A month is
 one stop whose arrow keys move between days: Enter or Space opens a day, and the day's name over
 it, in a narrow month's list or at the top of a wide month's panel, is the button that adds.
 While `day_tap_action` runs another action, the same buttons are named by their date and run it.

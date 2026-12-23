@@ -167,7 +167,7 @@ With `show: true`, `toolbar` adds two rows of controls:
 
 ### Adding & Moving on the Wall
 
-`day_tap_action: add-event` makes every free spot a way in: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. In Columns and List, a tap on a day's empty space does the same. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
+`day_tap_action: add-event` makes every free spot a way in: tap an empty hour, or hold it and drag down to where the plan ends, and the popover opens beside it for a title. A tap also offers **To-do**, due at the hour you tapped. In Columns and List, a tap on a day's empty space does the same. See [Tapping a Day to Add an Event](/features/actions#tapping-a-day-to-add-an-event).
 
 An event on a calendar that [allows changing events](/features/actions#what-each-integration-allows), such as a Local Calendar, moves in the grid by a drag: hold it for half a second on a touch screen, then drag it to another time or day. See [Moving Events by Drag](/features/grid-view#moving-events-by-drag).
 

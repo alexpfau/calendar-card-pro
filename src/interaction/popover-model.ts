@@ -254,6 +254,8 @@ export interface PopoverParams {
    * added while the popover is open (a grid's "New event" block). Returns nothing.
    */
   changed?: (draft: Draft) => undefined;
+  /** Called as a shared add form switches between its event and its to-do, for the same card. */
+  modeShown?: (mode: AddMode) => void;
   /** Called once the popover has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
   /**
