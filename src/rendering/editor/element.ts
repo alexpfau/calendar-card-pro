@@ -7317,8 +7317,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold, or a tap
-   * on a day, opens it,
+   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold opens it,
    * and To-dos View's, while Offered On keeps the To-dos view for the card opened full size and
    * something on the card opens it (`QuickSetup.opensFullSize`). Where nothing does, a hint says so
    * instead (`_renderSwitcherHint`).
@@ -7337,9 +7336,7 @@ export class CalendarCardProEditor extends LitElement {
     const opens = (action: unknown): boolean =>
       Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
     const config = this._config!;
-    if (!opens(config.tap_action) && !opens(config.hold_action) && !opens(config.day_tap_action)) {
-      return undefined;
-    }
+    if (!opens(config.tap_action) && !opens(config.hold_action)) return undefined;
     return this._fullSizeLinkTo('xlink:full_size', ctx);
   }
 
@@ -7587,6 +7584,12 @@ export class CalendarCardProEditor extends LitElement {
       }
       const action = Helpers.isConfigBlock(value) ? value.action : undefined;
       if (typeof action !== 'string') return undefined;
+      // One of the card's own actions this dropdown does not offer runs nothing here, so it is not
+      // named as though it did.
+      const offered = selector.ui_action?.actions;
+      if (offered && LABELED_ACTIONS.includes(action) && !offered.includes(action)) {
+        return this._string(ctx, 'value.from_yaml', { value: action });
+      }
       const key = `${HA_ACTION_LABEL_PREFIX}${action}`;
       const words = withCardActionLabels(this.hass, this._ctx.language)?.localize?.(key);
       if (typeof words === 'string' && words !== '' && words !== key) return words;

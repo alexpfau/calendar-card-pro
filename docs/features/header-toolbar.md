@@ -949,23 +949,6 @@ toolbar:
   option says otherwise; see [Opening the Card Full Size](/features/actions#opening-the-card-full-size).
 - When Full Size opens in the same layout after a date picker choice, it keeps the current page.
   In Month it keeps the chosen day marked as well.
-- A tap on a day can open it too, on that day, with `day_tap_action: overlay`, which is easier to
-  find on a wall tablet than a button. In a month, one day in Grid with lanes shows the day large,
-  and `size: screen` gives it the whole screen:
-
-  ```yaml
-  view: month
-  day_tap_action:
-    action: overlay
-  overlay:
-    view: grid
-    days_to_show: 1
-    lanes: true
-    size: screen
-  ```
-
-  See [Opening a Day Full Size](/features/month-view#opening-a-day-full-size) for the details.
-
 - Its toolbar draws date navigation and the view switcher whatever the card's toolbar says, and
   takes every other control from the card's toolbar, so a control the card turns off is off
   there too. Set one under `overlay → toolbar` to draw it full size alone:
