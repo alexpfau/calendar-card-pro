@@ -6,7 +6,7 @@ title: Release Notes
 
 **v7.2 puts everything that belongs to one person in one place.** Calendar Card Pro shows your calendars and to-do lists together on one dashboard card. Now you can put Anna's calendars and her to-do list under her name, in a _profile_: they share one color, one picture and one button that shows or hides them all. To-dos can be assigned to one or several people and given a priority. And on a shared tablet you can look at just one person's things: press the calendar filter, the button with a calendar and a small funnel at the card's top left, then **Only** beside their name.
 
-Also new: the words in an event's title can give it an icon or a color, a tap on a day can open that day large, a new event can go to several calendars at once, a Monday-to-Friday card moves on a week at a time, and the card can show your home's time while you travel.
+Also new: the words in an event's title can give it an icon or a color, a tap on a day can open a page with just that day, a new event can go to several calendars at once, a Monday-to-Friday card moves on a week at a time, and the card can show your home's time while you travel.
 
 **Every card you have keeps working, though some will look a little different after the update. Read this before you edit one:** the first change you save in the visual editor stores the whole card in a new format that v7.1.0 can't read. So copy your whole dashboard first, and reload every tablet and phone that shows the card afterward. The steps are under [Updating & Editing a Card](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#updating-editing-a-card).
 
@@ -83,34 +83,36 @@ profiles:
 
 ### 📆 Opening a Day, Paging & Adding Events
 
-- **Tap a Day in Month to See It Large** - The day opens hour by hour, over the whole screen if you like, and Close takes you back to the month. See [Opening a Day Full Size](https://calendar-card-pro.alexpfau.com/features/month-view#opening-a-day-full-size) (Thanks @dougtreder, #1453)
+- **A Page for the Day You Tap** - In Month you find a day quickly, but its events can be too small to read. You can now set up a page of your dashboard that shows just one day, hour by hour, and a tap on a day in the month opens it there. Home Assistant's back arrow takes you to the month again. See [Starting on the Day in the Page URL](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url) (Thanks @dougtreder, #1453)
 
-  In the visual editor:
-  1. Under **Taps & Refresh**, set **Day Tap Action** to **Open Full Size**.
-  2. Under **Full-Size Settings**, choose **Grid** and 1 day, and **Whole Screen** under **Size** if you like.
-  3. If the card's **Start Date**, under **Events, Weather & Language**, is **Start of Week**, change it to **Today**. Otherwise you get the first day of that week instead of the day you tapped. The month looks the same, but the card's other layouts then start today rather than at the start of the week.
+  To set it up, copy your dashboard first, as described under [Updating & Editing a Card](https://calendar-card-pro.alexpfau.com/RELEASE_NOTES#updating-editing-a-card). Then:
+  1. Add a view to your dashboard. Give it a short **URL**, such as `day`, and turn on **Subview**, so it has a back arrow and no tab of its own. Save it.
+  2. Put a Calendar Card Pro with the same calendars on that view. In its editor, press the circle beside **Grid** under **Layouts**. Then open **Grid** → **Which Events** and set **Days To Show** to 1. Last, set **Start Date**, under **Events, Weather & Language**, to **From the Page URL**. Save it.
+  3. Go back to your month and edit its card. Under **Taps & Refresh**, set **Day Tap Action** to **Navigate**. As **Navigation path**, type the address of your own dashboard, then the **URL** of the new view, then `?date={date}`. If your dashboard is at `/family-calendar`, that is `/family-calendar/day?date={date}`. Leave `{date}` just like that: the card puts in the day you tap. Save it.
 
-  Good to know:
-  - **On a phone** it takes two taps. Tap the day, and its events appear under the month; then tap the date above them.
-  - **If you want a lane for each profile,** turn on **Calendar Lanes** under **Layouts** → **Grid** → **Event Appearance**. The large day uses Grid's settings. Press the word **Grid** there, because the circle beside it would switch your card to Grid.
-
-  In YAML:
+  On a tablet, one tap on a day opens the page. On a phone it takes two: tap the day, and its events appear under the month; then tap the date above them to open the page. In YAML, the two cards look like this:
 
 ```yaml
-# Added to a card that already has its calendars
-view: month
-day_tap_action:
-  action: overlay
-overlay:
-  view: grid
-  days_to_show: 1
-  lanes: true
-  size: screen
-  start_date: today # for the large day only: the day you tap, even if the card's own is start_of_week
+# The card on the page for the day
+type: custom:calendar-card-pro
+config_version: 7
+view: grid
+days_to_show: 1
+start_date: url
+profiles:
+  - calendars:
+      - calendar.family
 ```
 
-- **Or a Dashboard Page That Opens on That Day** - For those who build dashboards: a card with **Start Date** set to **From the Page URL** shows the date at the end of its page's address, such as `?date=2026-12-22`. So a tap on a day in one card can open a second dashboard page on that day. See [Starting on the Day in the Page URL](https://calendar-card-pro.alexpfau.com/features/start-date-offset#starting-on-the-day-in-the-page-url) (Thanks @dougtreder, #1453)
-- **Monday to Friday, Week by Week** - On a card that shows Monday to Friday, the next arrow or a swipe now brings the next Monday to Friday, where it used to bring Saturday. Any card does this if its **Start Date** is **Start of Week** and it shows fewer than seven days. A phone that shows only some of those days at once goes through them first. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @christoph-ng, #1473)
+```yaml
+# Added to the card with the month
+day_tap_action:
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
+```
+
+- **Full Size Over the Whole Screen** - Your card can open large over the dashboard, if you turn on its **Open Full Size Button** or set **Tap Action** to **Open Full Size**. It can now cover everything, Home Assistant's sidebar and header too, until you press Close: in the editor, set **Size** under **Full-Size Settings** to **Whole Screen**. In YAML, that is `size: screen` under `overlay`. See [Opening the Card Full Size](https://calendar-card-pro.alexpfau.com/features/actions#opening-the-card-full-size) (Thanks @dougtreder, #1453)
+- **Monday to Friday, Week by Week** - On a card that shows Monday to Friday, the next arrow or a swipe now brings the next Monday to Friday, where it used to bring Saturday. Any card does this if its **Start Date** is **Start of Week** and it shows fewer than seven days. On a narrow phone, you see the rest of this week first. See [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates) (Thanks @christoph-ng, #1473)
 - **One Event, Several Calendars** - For a parents' evening both parents go to, check both calendars under **Calendar** when you add the event, and each gets a copy. If one calendar won't take it, the others keep theirs, and the form tells you which one to try again. To see one event instead of two, turn on **Filter Duplicates** in the editor, under **Layout Defaults** → **Which Events**; on a card with lanes, it still shows once in each lane. Tap it and you can open each calendar's copy, to change or delete them one by one, where the calendar allows that. See [Adding to Several Calendars](https://calendar-card-pro.alexpfau.com/features/actions#adding-to-several-calendars) (Thanks @yfridelance, #1432)
 
 ### ⚙️ The Visual Editor
@@ -154,7 +156,7 @@ You'll see these even on a card you never edit, because v7.2 shows each of its c
 - **Faces on the Filter's Buttons** - Each name in the filter now has a small round face. It is the picture, icon or emoji you had given the calendar as its label, or else its initials. That picture, icon or emoji is now round before event titles too, and an icon sits on a circle in the calendar's color, whatever **Label Icon Color** you had set. Initials stay on the button; turn on **Show Avatar** for the calendar if you want them before its titles as well. Labels with words in them, or made of several parts, look as they did. If a to-do list linked to the calendar has a different label, both keep theirs, and the button shows initials.
 - **To-do Lists in a New Order** - Lists linked to a calendar now come first, in the order of your calendars, and lists linked to none come last. That goes for the filter, the sidebar and the To-dos view.
 - **The Calendar Filter** - The menu now has a row for each profile. If a profile has several calendars or lists, its row opens to show them. If your card has the **Only** button, you'll also see the calendar button beside the names, because **Only** is in its menu.
-- **Assigned To & Priority Appear** - Many cards now show both on their to-dos without your doing anything. A card with two calendars is enough. So is one with a calendar and a separate to-do list, one that isn't linked to a calendar, or with two separate lists. Lists whose to-dos can't have notes, such as Home Assistant's own Shopping List, are left out. Until you make profiles for people, the names to choose from are those of your calendars and separate lists. You can only turn this off in YAML, with `assignees: false` under `todos:`.
+- **Assigned To & Priority Appear** - Many cards now show both on their to-dos without your doing anything. They show up if you have two calendars or more, two separate to-do lists, or a calendar and a separate list. A list is separate if it isn't linked to a calendar. Lists whose to-dos can't have notes, such as Home Assistant's own Shopping List, are left out. Until you make profiles for people, the names to choose from are those of your calendars and separate lists. You can only turn both off in YAML, with `assignees: false` under `todos:`.
 - **Lanes Two Calendars Share** - If two calendars shared a lane named Anna, the first one's label used to sit in the heading instead of on its events. Now the heading just says **Anna**, and every event has its calendar's label.
 
 ### What Else Changes
@@ -212,7 +214,7 @@ If neither is you, skip this part.
 - [#1432](https://github.com/alexpfau/calendar-card-pro/issues/1432) - Add an event to several calendars at once by @yfridelance, answered
 - [#1472](https://github.com/alexpfau/calendar-card-pro/issues/1472) - Hide a to-do list from the calendar filter by @gorden-hacks, answered by **Show in Calendar Filter** on its profile
 - [#1473](https://github.com/alexpfau/calendar-card-pro/issues/1473) - Page a weekday-only view by whole weeks by @christoph-ng, answered
-- [#1453](https://github.com/alexpfau/calendar-card-pro/issues/1453) - Take the start date from the page URL by @dougtreder, answered, along with a day tap that opens the day large
+- [#1453](https://github.com/alexpfau/calendar-card-pro/issues/1453) - Take the start date from the page URL by @dougtreder, answered
 - [#1496](https://github.com/alexpfau/calendar-card-pro/issues/1496) - Follow the time zone setting of the Home Assistant profile by @Vartkat, answered
 - [#104](https://github.com/alexpfau/calendar-card-pro/issues/104), [#134](https://github.com/alexpfau/calendar-card-pro/issues/134) and [#244](https://github.com/alexpfau/calendar-card-pro/issues/244) - Icons and colors by the words in an event's title by @AlexanderTurnowsky, @matejek and @countrock, answered by rules
 - [#1305](https://github.com/alexpfau/calendar-card-pro/issues/1305) - Filter Google events by their color or private flag by @twoodtli-coder, helped along but not answered: you can tell business from private by calendar or by a word in the title, but Home Assistant passes neither the color nor the flag to cards, so it **stays open**
