@@ -10336,13 +10336,9 @@ export class CalendarCardProEditor extends LitElement {
               const label = this._string(ctx, Subforms.OFFER_KEYS[offer.kind], {
                 name: offer.name,
               });
-              const ambiguous = offers.some(
-                (other) =>
-                  other !== offer && other.kind === offer.kind && other.name === offer.name,
-              );
               return CalendarView.textButton(
                 {
-                  label: ambiguous ? `${label} (${offer.entity})` : label,
+                  label: offer.ambiguous ? `${label} (${offer.entity})` : label,
                   focus: `add-offer:${offer.entity}`,
                   iconPath: offer.kind === 'person' ? mdiPlus : SOURCE_KIND_ICONS[offer.kind],
                   onPress: () => update(AddProfile.take(draft, offer)),
@@ -10369,6 +10365,7 @@ export class CalendarCardProEditor extends LitElement {
       const name = list
         ? TodoList.listName(entity, hass)
         : Entities.entityDisplayName(entity, this.hass);
+      const removeName = this._string(ctx, 'profiles.sources.remove', { name });
       return {
         key: entity,
         kind: list ? ('list' as const) : ('calendar' as const),
@@ -10379,7 +10376,7 @@ export class CalendarCardProEditor extends LitElement {
             ? undefined
             : this._string(ctx, 'profiles.add.moves', { owner: this._profileName(from) }),
         remove: {
-          name: this._string(ctx, 'profiles.sources.remove', { name }),
+          name: name === entity ? removeName : `${removeName} (${entity})`,
           onRemove: () => update({ ...draft, sources: draft.sources.filter((e) => e !== entity) }),
         },
       };

@@ -615,6 +615,17 @@ describe('re-pointing an entry', () => {
 });
 
 describe('Add', () => {
+  async function typeName(editor: Editor, name: string): Promise<void> {
+    editor.shadowRoot!.querySelector('[data-focus="add-name"] ha-form')!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { name } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+  }
+
   it.each([
     ['en', 'Add calendar: Anna', 'Add to-do list: Anna', 'Add calendar: Anna Work'],
     [
@@ -635,14 +646,7 @@ describe('Add', () => {
         { language },
       );
       await press(editor, 'add');
-      editor.shadowRoot!.querySelector('[data-focus="add-name"] ha-form')!.dispatchEvent(
-        new CustomEvent('value-changed', {
-          detail: { value: { name: 'Anna' } },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await editor.updateComplete;
+      await typeName(editor, 'Anna');
 
       const offers = () =>
         [
@@ -670,6 +674,47 @@ describe('Add', () => {
     },
   );
 
+  it('identifies a matching calendar even when its twin falls below the offer limit', async () => {
+    const shared = 'calendar.anna_shared';
+    const editor = await mountProfiles(
+      home([BEN]),
+      states({
+        'person.anna': 'Anna',
+        'calendar.anna_work': 'Anna Work',
+        'calendar.anna_school': 'Anna School',
+        [ANNA]: 'Anna',
+        [shared]: 'Anna',
+      }),
+    );
+    await press(editor, 'add');
+    await typeName(editor, 'Anna');
+
+    expect(control(editor, `add-offer:${shared}`)).toBeNull();
+    expect(control(editor, `add-offer:${ANNA}`)?.textContent?.trim()).toBe(
+      `Add calendar: Anna (${ANNA})`,
+    );
+  });
+
+  it.each(['anna Work', 'Anna  Work'])(
+    'identifies calendars named Anna Work and %j without changing their text',
+    async (otherName) => {
+      const shared = 'calendar.anna_shared';
+      const editor = await mountProfiles(
+        home([BEN]),
+        states({ [ANNA]: 'Anna Work', [shared]: otherName }),
+      );
+      await press(editor, 'add');
+      await typeName(editor, 'Anna');
+
+      expect(control(editor, `add-offer:${ANNA}`)?.textContent?.trim()).toBe(
+        `Add calendar: Anna Work (${ANNA})`,
+      );
+      expect(control(editor, `add-offer:${shared}`)?.textContent?.trim()).toBe(
+        `Add calendar: ${otherName} (${shared})`,
+      );
+    },
+  );
+
   /**
    * Picks a calendar or list in the open Add dialog, as its picker sends it.
    *
@@ -689,17 +734,26 @@ describe('Add', () => {
     await editor.updateComplete;
   }
 
-  it('names the source in each picked row’s Remove button without changing its tooltip', async () => {
+  it('gives each picked Remove button one name and never repeats an ID', async () => {
     const shared = 'calendar.anna_shared';
-    const editor = await mountProfiles(home([BEN]), states({ [ANNA]: 'Anna', [shared]: 'Anna' }));
+    const unnamed = 'calendar.unnamed';
+    const editor = await mountProfiles(
+      home([BEN]),
+      states({ [ANNA]: 'Anna', [shared]: 'Anna', [unnamed]: '' }),
+    );
     await press(editor, 'add');
     await pick(editor, ANNA);
     await pick(editor, shared);
+    await pick(editor, unnamed);
 
-    for (const entity of [ANNA, shared]) {
+    for (const [entity, label] of [
+      [ANNA, `Remove Anna from this (${ANNA})`],
+      [shared, `Remove Anna from this (${shared})`],
+      [unnamed, `Remove ${unnamed} from this`],
+    ]) {
       const button = control(editor, `picked-remove:${entity}`);
-      expect(button?.getAttribute('aria-label')).toBe(`Remove Anna from this (${entity})`);
-      expect(button?.title).toBe('Remove Anna from this');
+      expect(button?.getAttribute('aria-label')).toBe(label);
+      expect(button?.title).toBe(label);
     }
   });
 

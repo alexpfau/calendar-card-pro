@@ -301,7 +301,7 @@ export function pickedRows(rows: ReadonlyArray<PickedRowModel>): TemplateResult 
               type="button"
               class="icon-button"
               data-focus=${`picked-remove:${row.entity}`}
-              aria-label=${`${row.remove.name} (${row.entity})`}
+              aria-label=${row.remove.name}
               title=${row.remove.name}
               @click=${row.remove.onRemove}
             >

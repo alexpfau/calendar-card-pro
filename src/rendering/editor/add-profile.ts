@@ -112,6 +112,11 @@ export interface Offer {
   readonly entity: string;
   readonly kind: 'person' | 'calendar' | 'list';
   readonly name: string;
+  readonly ambiguous: boolean;
+}
+
+function offerNameKey(kind: Offer['kind'], name: string): string {
+  return `${kind}:${name.toLocaleLowerCase().replace(/\s+/g, ' ')}`;
 }
 
 /** Whether a name has a word starting with the text typed, case folded. */
@@ -127,7 +132,8 @@ export const MAX_OFFERS = 4;
 /**
  * Home Assistant's people, calendars and lists a word of whose name starts with the name typed:
  * offers, one press each, under the name. Nothing already picked or linked is offered, and no
- * list another profile holds (it shows Move Here once picked instead).
+ * list another profile holds (it shows Move Here once picked instead). A same-kind name clash
+ * counts even when the other match falls beyond the offer limit.
  *
  * @param draft - The draft
  * @param config - The working form
@@ -137,7 +143,8 @@ export const MAX_OFFERS = 4;
 export function offersFor(draft: Draft, config: Raw, hass: States): Offer[] {
   const typed = draft.name.trim();
   if (typed.length < 2 || hass?.states === undefined) return [];
-  const offers: Offer[] = [];
+  const offers: Array<Omit<Offer, 'ambiguous'>> = [];
+  const nameCounts = new Map<string, number>();
   const domains: ReadonlyArray<readonly [string, Offer['kind']]> = [
     ['person.', 'person'],
     ['calendar.', 'calendar'],
@@ -150,10 +157,16 @@ export function offersFor(draft: Draft, config: Raw, hass: States): Offer[] {
       // A list stands under one profile at most, so one already held is not offered again.
       if (prefix === 'todo.' && listHolder(config, entity) !== undefined) continue;
       const name = friendly(entity, hass);
-      if (startsAWord(name, typed)) offers.push({ entity, kind, name });
+      if (!startsAWord(name, typed)) continue;
+      offers.push({ entity, kind, name });
+      const key = offerNameKey(kind, name);
+      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
     }
   }
-  return offers.slice(0, MAX_OFFERS);
+  return offers.slice(0, MAX_OFFERS).map((offer) => ({
+    ...offer,
+    ambiguous: (nameCounts.get(offerNameKey(offer.kind, offer.name)) ?? 0) > 1,
+  }));
 }
 
 /**

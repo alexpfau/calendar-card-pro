@@ -8,7 +8,7 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77101 d2140821e030fa99
+      #adopted 77032 ad15c1db26eaef36
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -869,7 +869,7 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77101 d2140821e030fa99
+      #adopted 77032 ad15c1db26eaef36
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -1803,7 +1803,7 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77101 d2140821e030fa99
+      #adopted 77032 ad15c1db26eaef36
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
@@ -2737,7 +2737,7 @@ dom 4: overlay.toolbar.todos
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 77101 d2140821e030fa99
+      #adopted 77032 ad15c1db26eaef36
       #adopted 5632 b14d76a42d80e5a6
       #adopted 831 a7023a8605d16640
       #comment ""
