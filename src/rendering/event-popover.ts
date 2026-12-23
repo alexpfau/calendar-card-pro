@@ -685,8 +685,9 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Runs a button that raises or answers a question, and drops the rest of the same press. What it
    * does may change what lies under the pointer: a panel growing downward as it asks puts an
-   * answer where Save was, and a write that fails at once puts the same button back. The keyboard,
-   * whose click carries no count, presses as it likes, and a save that asks nothing holds nothing.
+   * answer where Save was, and a write that fails at once puts the same button back. The keyboard
+   * and a press elsewhere go through at once (`_guardRepeatPress`), and a save that asks nothing
+   * holds nothing.
    *
    * @param run - What the button does
    * @returns The button's click
@@ -695,7 +696,7 @@ export class EventPopover extends Shell.PopoverShell {
     return (ev) => {
       const asked = this._asks;
       run();
-      if (ev.detail > 0 && (asked || this._asks)) this._guardRepeatPress();
+      if (asked || this._asks) this._guardRepeatPress(ev);
     };
   }
 

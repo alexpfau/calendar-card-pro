@@ -1284,10 +1284,14 @@ describe('a repeating event', () => {
   });
 
   /** A pointer's click, or the keyboard's with no count, reaching the window as a browser's does. */
-  const clickOn = async (el: Popover, target: Element, detail = 1) => {
-    target.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail }),
-    );
+  const clickOn = async (el: Popover, target: Element, detail = 1, clientY = 400) => {
+    const init = { bubbles: true, composed: true, cancelable: true, clientX: 200, clientY };
+    if (detail) {
+      for (const type of ['pointerdown', 'pointerup']) {
+        target.dispatchEvent(new PointerEvent(type, { ...init, isPrimary: true }));
+      }
+    }
+    target.dispatchEvent(new MouseEvent('click', { ...init, detail }));
     await el.updateComplete;
   };
   /** Runs a case on a fake clock, and lets the shared guard's own timer end before it goes. */
@@ -1319,6 +1323,14 @@ describe('a repeating event', () => {
       await clickOn(el, answers()[1].input);
       expect(chosen()).toEqual([false, true]);
 
+      // A quick press well away from the one that asked is another press, and counts.
+      await clickOn(el, button('Cancel'), 0);
+      await clickOn(el, button('Save'));
+      vi.advanceTimersByTime(200);
+      await clickOn(el, answers()[0].input, 1, 280);
+      expect(chosen()).toEqual([true, false]);
+      vi.advanceTimersByTime(600);
+
       // Nothing was pressed there when Return asks, so a pointer may answer at once.
       await press(button('Cancel'));
       root
@@ -1347,9 +1359,13 @@ describe('a repeating event', () => {
         for (let step = 0; step < 30; step++) await Promise.resolve();
         await el.updateComplete;
         expect(root.querySelector('[role="alert"]')).not.toBeNull();
+        // A failed save is back on the form, a failed delete still on its question.
+        const asks = () => root.querySelector('.ask') !== null;
+        expect(asks()).toBe(name === 'Delete');
         vi.advanceTimersByTime(65);
         await clickOn(el, button(name));
         expect(writes()).toHaveLength(1);
+        expect(asks(), 'the second press asks nothing').toBe(name === 'Delete');
 
         vi.advanceTimersByTime(500);
         await clickOn(el, button(name));
