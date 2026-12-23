@@ -84,38 +84,37 @@ while that month is today's, and otherwise by the month it goes to, such as "Jan
 - **Search** pages to the month of the event you pick, and opens the day's list where the
   event is behind "+N more", or selects its day on a [narrow month](#the-narrow-month).
 
-### Opening a Day Full Size
+### Opening a Day on a Page of Its Own
 
-A tap on a day can open that day large, over the whole screen, which reads better on a wall tablet
-than a month's small lines. Set `day_tap_action` to
-[`overlay`](/features/actions#opening-the-card-full-size), and give the full-size card one day in
-Grid with the card's [lanes](/features/lanes):
+A tap on a day can open a page of your dashboard that shows that day large, hour by hour with a lane
+per person, which reads better on a wall tablet than a month's small lines. On the month, let a tap
+on a day go there with its date in the address:
 
 ```yaml
 view: month
 day_tap_action:
-  action: overlay
-overlay:
-  view: grid
-  days_to_show: 1
-  lanes: true
-  size: screen
+  action: navigate
+  navigation_path: /family-calendar/day?date={date}
 ```
 
-- **Close returns to the month,** as do Back and Escape; the month stays on the page it was on.
-- **Its arrows page a day at a time,** and its layout switcher offers the month again, larger.
-- **On a narrow month,** a tap selects the day, and a tap on its name over the list opens it.
-- **For the month itself, larger,** set `view: month` under `overlay` instead.
+The page is a second card with your calendars on a view of the same dashboard, here a subview whose
+path is `day`:
 
-::: details If the Day Opens on Another Day or Without Lanes
+```yaml
+view: grid
+start_date: url
+days_to_show: 1
+lanes: true
+```
 
-- On a card whose `start_date` is relative to the week, such as `start_of_week`, the full-size
-  card takes that start too, and one day a week is all it pages through. Set `start_date: today`
-  under `overlay` as well, and it opens on the day tapped and pages a day at a time.
-- A card that sets `lanes` under `time_grid:` keeps that value in the full-size Grid. Set it under
-  `overlay → time_grid` instead.
+- **Back returns to the month,** with the browser's Back or the arrow Home Assistant draws on a
+  subview.
+- **Its arrows page a day at a time** once its toolbar shows the
+  [date navigation](/features/header-toolbar#paging-through-dates).
+- **On a narrow month,** a tap selects the day, and a tap on its name over the list opens the page.
 
-:::
+See [Starting on the Day in the Page URL](/features/start-date-offset#starting-on-the-day-in-the-page-url)
+for what the second card does with the address, and [Lanes](/features/lanes) for who gets one.
 
 ## ⏩ The Coming Weeks
 

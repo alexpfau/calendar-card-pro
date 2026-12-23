@@ -469,9 +469,12 @@ describe('the full-size toolbar', () => {
 
 describe('the lines leading to Full-Size Settings', () => {
   it('lead there from Taps while a tap or a hold opens the card full size', async () => {
-    const none = await mountEditor(CARD);
-    await goPage(none, 'taps_refresh');
-    expect($(none, '[data-focus="xlink:full_size"]')).toBeNull();
+    // A day's `overlay` runs nothing, so it leads nowhere.
+    for (const day_tap_action of [undefined, { action: 'overlay' }]) {
+      const none = await mountEditor({ ...CARD, ...(day_tap_action && { day_tap_action }) });
+      await goPage(none, 'taps_refresh');
+      expect($(none, '[data-focus="xlink:full_size"]')).toBeNull();
+    }
 
     const hold = await mountEditor({
       ...CARD,
