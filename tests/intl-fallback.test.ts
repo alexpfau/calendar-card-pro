@@ -421,14 +421,16 @@ function supportQuestions(file: string, source: string): string[] {
 }
 
 /**
- * The calls that take no fallback, each for a reason: none of them writes a word the card
- * shows.
+ * The calls that take no fallback, each for a reason. The one that writes text mirrors the
+ * user's explicit choice in Home Assistant.
  */
 const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   // Matches Home Assistant's calendar state timestamps for comparison; writes nothing.
   { file: 'src/config/config.ts', call: 'toLocaleString', locales: "'sv-SE'" },
   // Maps a country to the language spoken there, to choose how a place name is looked up.
   { file: 'src/interaction/event-map.ts', call: 'Intl.Locale', locales: '`und-${country}`' },
+  // Home Assistant's System date format uses the browser locale, not the card's language.
+  { file: 'src/rendering/event-popover.ts', call: 'Intl.DateTimeFormat', locales: 'undefined' },
   // Splits a name into graphemes for an avatar's letters, which are the name's own characters.
   { file: 'src/todos/avatar.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reaches Home Assistant's polyfill of a service to add a language's data to it; formats

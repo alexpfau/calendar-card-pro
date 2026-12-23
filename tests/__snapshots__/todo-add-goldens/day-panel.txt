@@ -40,7 +40,8 @@
   "cardLanguage": "en",
   "hour24": true,
   "minuteStep": 5,
-  "dark": false
+  "dark": false,
+  "datePickerCalendar": "[function]"
 }
 ## popover
 <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">

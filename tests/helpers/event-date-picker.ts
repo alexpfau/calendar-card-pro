@@ -1,8 +1,12 @@
 import { DATE_PICKER_TAG, type DatePicker } from '../../src/rendering/date-picker';
 
 /** Opens an event date field and returns the shared picker's rendered panel. */
-export async function openEventDatePicker(field: HTMLButtonElement): Promise<DatePicker> {
-  field.click();
+export async function openEventDatePicker(
+  field: HTMLButtonElement,
+  activation?: MouseEvent,
+): Promise<DatePicker> {
+  if (activation) field.dispatchEvent(activation);
+  else field.click();
   const form = field.getRootNode() as ShadowRoot;
   const picker = form.querySelector<DatePicker>(DATE_PICKER_TAG)!;
   const root = picker.shadowRoot!;

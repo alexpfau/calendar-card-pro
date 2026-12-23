@@ -12,6 +12,7 @@
 import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
+import type { DatePickerCalendar } from '../rendering/date-picker';
 import type { PointerFeedback } from '../rendering/pointer-feedback';
 import type { AvatarData } from '../todos/avatar';
 import { intlLocales } from '../translations/intl-locales';
@@ -150,6 +151,8 @@ export interface SharedAdd {
 export interface PopoverParams {
   /** An existing event, or a new one. */
   mode: 'event' | 'new';
+  /** Reads the card's calendar conventions when an event date field opens its picker. */
+  datePickerCalendar?: () => DatePickerCalendar;
   /**
    * A to-do's session, from `todos.js`, which the popover draws in place of an event's and
    * disposes when it closes (spec §11).

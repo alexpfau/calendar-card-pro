@@ -14,7 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
-import { pickEventDate } from './helpers/event-date-picker';
+import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
+import { headingDatePicker } from './helpers/heading-date-picker';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -229,6 +230,52 @@ async function play(card: Card, ms = 1000): Promise<void> {
 }
 
 describe('the add form shared with a to-do', () => {
+  it.each([
+    ['monday', 'saturday', 1, 'Monday'],
+    ['system', 'saturday', 6, 'Saturday'],
+    ['system', 'language', 1, 'Monday'],
+  ])(
+    'uses the heading calendar in the form under %s/%s',
+    async (first_day_of_week, first_weekday, day, label) => {
+      const at = home();
+      at.hass.locale = { language: 'en-GB', first_weekday };
+      const card = await mount(
+        {
+          ...LIST_CARD,
+          language: 'en',
+          first_day_of_week,
+          toolbar: { show: true, navigation: true },
+          month: { show_week_numbers: 'iso', today_indicator_color: 'rebeccapurple' },
+        },
+        at,
+      );
+      const heading = headingDatePicker(card);
+      expect(heading.firstDay).toBe(day);
+      await press(card, '.add-event-button');
+      const popover = await shown(card, at);
+      const root = popover.shadowRoot!;
+      await press(popover, 'button.time');
+      const picker = await openEventDatePicker(
+        root.querySelector<HTMLButtonElement>('.date-field')!,
+      );
+      const calendar = picker.shadowRoot!;
+      expect(
+        calendar
+          .querySelector('.weekdays [role="columnheader"]:nth-child(2)')
+          ?.getAttribute('aria-label'),
+      ).toBe(label);
+      expect(
+        calendar.querySelectorAll('.week:not(.weekdays) [role="rowheader"]').length,
+      ).toBeGreaterThan(0);
+      expect(
+        calendar
+          .querySelector<HTMLElement>('.picker-choices')
+          ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
+      ).toBe('rebeccapurple');
+      expect(heading.todayColor).toBe('rebeccapurple');
+    },
+  );
+
   it('names both halves’ title fields in the card’s language, whatever Home Assistant speaks', async () => {
     const at = home();
     const card = await mount({ ...LIST_CARD, language: 'de' }, at);

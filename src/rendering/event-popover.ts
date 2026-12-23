@@ -1325,18 +1325,27 @@ export class EventPopover extends Shell.PopoverShell {
     picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
     const rect = field.getBoundingClientRect();
     picker.showDialog({
-      anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
+      anchor: {
+        x: rect.x + rect.width / 2,
+        y: rect.bottom,
+        rect,
+        below: true,
+        pointerType: (event as Partial<PointerEvent>).pointerType,
+      },
       dark: params.dark,
       feedback: params.feedback,
       language: params.cardLanguage ?? params.language,
       date,
-      firstDay: getFirstDayOfWeek('system', this.hass?.locale),
-      todayColor: 'var(--primary-color, #03a9f4)',
-      tints: {},
-      isWeekend: (day) => isWeekendDate(day, this.hass),
+      ...(params.datePickerCalendar?.() ?? {
+        firstDay: getFirstDayOfWeek('system', this.hass?.locale),
+        todayColor: 'var(--primary-color, #03a9f4)',
+        tints: {},
+        isWeekend: (day: Date) => isWeekendDate(day, this.hass),
+      }),
       pick: (day) => {
         if (this._fieldPicker !== opened) return;
         const value = Times.dateValue(day);
+        if (value === field.value) return;
         if (kind === 'start') this._setStartDate(value);
         else if (kind === 'end') this._setEndDate(value);
         else this._setRule({ end: { kind: 'on', until: value } });
@@ -2077,15 +2086,38 @@ export class EventPopover extends Shell.PopoverShell {
     </div>`;
   }
 
+  /** Matches Home Assistant's numeric date input without changing the form's stored day. */
+  private _numericEventDate(date: Date, language: string, format: string | undefined): string {
+    const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
+    if (format === 'system')
+      return new Intl.DateTimeFormat(undefined, Zone.intl(options)).format(date);
+    const formatter = new Intl.DateTimeFormat(intlLocales(language), Zone.intl(options));
+    if (format !== 'DMY' && format !== 'MDY' && format !== 'YMD') return formatter.format(date);
+
+    const parts = formatter.formatToParts(date);
+    const find = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value;
+    const values = { D: find('day'), M: find('month'), Y: find('year') };
+    if (!values.D || !values.M || !values.Y) return formatter.format(date);
+    const last = parts[parts.length - 1];
+    const suffix =
+      last?.type === 'literal' && !(language === 'bg' && format === 'YMD') ? last.value : '';
+    const order =
+      format === 'DMY'
+        ? [values.D, values.M, values.Y]
+        : format === 'MDY'
+          ? [values.M, values.D, values.Y]
+          : [values.Y, values.M, values.D];
+    return order.join(find('literal') ?? '') + suffix;
+  }
+
   private _dateField(kind: DateField, value: string): TemplateResult {
     const language = this._cardLanguage;
+    const locale = this.hass?.locale;
+    const numericLanguage = locale?.language ?? this._params!.language;
+    const format = locale?.date_format;
     const date = Times.parseDate(value);
-    const short = date
-      ? new Intl.DateTimeFormat(
-          intlLocales(language),
-          Zone.intl({ year: 'numeric', month: '2-digit', day: '2-digit' }),
-        ).format(date)
-      : value;
+    const short = date ? this._numericEventDate(date, numericLanguage, format) : value;
     const full = date
       ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(
           date,
@@ -2110,7 +2142,8 @@ export class EventPopover extends Shell.PopoverShell {
     >
       <span class="visually-hidden" id=${`event-date-label-${kind}`}>${label}</span>
       <span class="visually-hidden" id=${`event-date-value-${kind}`} lang=${language}>${full}</span>
-      <bdi aria-hidden="true" lang=${language}>${short}</bdi>${fieldEnd(mdiCalendarBlankOutline)}
+      <bdi aria-hidden="true" lang=${format === 'system' ? nothing : numericLanguage}>${short}</bdi
+      >${fieldEnd(mdiCalendarBlankOutline)}
     </button>`;
   }
 
@@ -2754,7 +2787,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .time-part {
       display: inline-block;
-      white-space: pre;
+      white-space: pre-wrap;
     }
     .sub {
       margin-top: 5px;
@@ -2840,6 +2873,24 @@ export class EventPopover extends Shell.PopoverShell {
       block-size: 18px;
       flex: none;
       fill: CanvasText;
+    }
+    @media (any-pointer: coarse) {
+      /* Share the six-pixel gap when the clock wraps, and use the eight-pixel row gap outside. */
+      .open input.clock-field,
+      .date-field {
+        box-sizing: border-box;
+        min-height: 35px;
+        border-block: 4px solid transparent;
+        background-clip: padding-box;
+      }
+      .date-field {
+        border-block-end-width: 3px;
+        margin-block: -4px -3px;
+      }
+      .open input.clock-field {
+        border-block-start-width: 3px;
+        margin-block: -3px -4px;
+      }
     }
     @media (hover: hover) {
       .row-choice:hover,

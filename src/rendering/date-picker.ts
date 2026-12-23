@@ -26,18 +26,22 @@ const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 const WIDTH = 420;
 
-/** The date in view and the card's date conventions, captured when the picker opens. */
-export interface DatePickerParams {
-  anchor?: PopoverAnchor;
-  dark: boolean;
-  feedback?: PointerFeedback;
-  language: string;
-  date: Date;
+/** The calendar conventions shared by the heading and form pickers. */
+export interface DatePickerCalendar {
   firstDay: number;
   todayColor: string;
   tints: Record<string, string>;
   isWeekend: (day: Date) => boolean;
   weekNumber?: (start: Date, row: number) => number | null;
+}
+
+/** The date in view and the card's date conventions, captured when the picker opens. */
+export interface DatePickerParams extends DatePickerCalendar {
+  anchor?: PopoverAnchor;
+  dark: boolean;
+  feedback?: PointerFeedback;
+  language: string;
+  date: Date;
   pick: (day: Date) => void;
   attach?: (close: () => void) => () => undefined;
   /** Draws over another dialog, whose text must not show through the picker. */
@@ -135,8 +139,16 @@ export class DatePicker extends Shell.PopoverShell {
     return year >= MIN_YEAR && year <= MAX_YEAR;
   }
 
-  private _pick(day: Date): void {
+  private _pick(day: Date, event: MouseEvent): void {
     if (!this._params || this._closing) return;
+    const openingPointer = this._params.anchor?.pointerType;
+    // A second tap can land on a day as the sheet appears. A keyboard click has no detail.
+    if (
+      event.detail > 0 &&
+      (this._sheet || openingPointer === 'touch' || openingPointer === 'pen') &&
+      Date.now() - this._openedAt < Shell.GHOST_MS
+    )
+      return;
     this._params.pick(day);
     this._finish();
   }
@@ -230,7 +242,7 @@ export class DatePicker extends Shell.PopoverShell {
               aria-current=${key === today ? 'date' : nothing}
               tabindex=${key === focus ? '0' : '-1'}
               ?autofocus=${key === focus}
-              @click=${() => this._pick(date)}
+              @click=${(event: MouseEvent) => this._pick(date, event)}
             >
               <span>${number.format(Zone.date(date))}</span>
             </button>`;
@@ -359,7 +371,11 @@ export class DatePicker extends Shell.PopoverShell {
           ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
         </div>
         <div class="foot">
-          <button type="button" class="today" @click=${() => this._pick(startOfDay(new Date()))}>
+          <button
+            type="button"
+            class="today"
+            @click=${(event: MouseEvent) => this._pick(startOfDay(new Date()), event)}
+          >
             ${Paging.todayWord(params.language)}
           </button>
           <button type="button" @click=${this.closeDialog}>${words.datePickerCancel}</button>

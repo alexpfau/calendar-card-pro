@@ -9,7 +9,7 @@ import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
-import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
+import { GHOST_MS, keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
 import * as Zone from '../src/utils/zone';
 import { createZoneEngine } from '../src/zone/engine';
 
@@ -49,6 +49,7 @@ const POOL_ZONE = {
 };
 
 interface Options {
+  locale?: Types.Hass['locale'];
   strings?: Record<string, string>;
   states?: Record<string, unknown>;
   write?: (message: Record<string, unknown>) => Promise<unknown>;
@@ -74,6 +75,7 @@ async function open(params: Partial<PopoverParams>, options: Options = {}) {
 
   const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
   el.hass = {
+    locale: options.locale,
     states: options.states ?? {},
     callWS,
     localize: (key: string) => options.strings?.[key] ?? '',
@@ -602,11 +604,18 @@ describe('saving and closing', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it('refuses an end before the start without writing', async () => {
+  it.each(['date', 'time'])('refuses an end %s before the start without writing', async (kind) => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);
-    const [, end] = root.querySelectorAll<HTMLButtonElement>('.date-field');
-    await pickEventDate(end, '2026-11-02');
+    if (kind === 'date') {
+      const [, end] = root.querySelectorAll<HTMLButtonElement>('.date-field');
+      await pickEventDate(end, '2026-11-02');
+    } else {
+      const [, end] = root.querySelectorAll<HTMLInputElement>('input[type="time"]');
+      end.value = '15:59';
+      end.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    }
 
     expect(save(el)).toBe(false);
     await el.updateComplete;
@@ -752,7 +761,7 @@ describe('saving and closing', () => {
     const fields = root.querySelectorAll<HTMLButtonElement>('.date-field');
     expect(fields).toHaveLength(2);
     const [start, end] = fields;
-    expect(start.querySelector('bdi')?.textContent).toBe('03.11.2026');
+    expect(start.querySelector('bdi')?.textContent).toBe('11/3/2026');
     for (const [field, label] of [
       [start, 'Start'],
       [end, 'End'],
@@ -789,6 +798,111 @@ describe('saving and closing', () => {
     expect(fields[0].value).toBe('2026-11-03');
     expect(writes()).toEqual([]);
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['language', '3/7/2026'],
+    ['system', new Intl.DateTimeFormat().format(new Date('2026-03-07T12:00:00Z'))],
+    ['DMY', '7/3/2026'],
+    ['MDY', '3/7/2026'],
+    ['YMD', '2026/3/7'],
+    ['custom', '3/7/2026'],
+  ])(
+    'uses the HA numeric date setting %s only on the date buttons',
+    async (date_format, expected) => {
+      const { root, press } = await open(
+        {
+          cardLanguage: 'de',
+          entry: { ...SWIM, dtstart: '2026-03-07T12:00:00Z', dtend: '2026-03-07T13:00:00Z' },
+        },
+        { locale: { language: 'en-US', date_format } },
+      );
+      const before = root.querySelector('.when')?.textContent;
+      await press(root.querySelector('button.time')!);
+      const start = root.querySelector<HTMLButtonElement>('.date-field')!;
+      expect(start.querySelector('bdi')?.textContent).toBe(expected);
+      expect(start.value).toBe('2026-03-07');
+      expect(start.textContent).toContain('Samstag, 7. März 2026');
+      expect(root.querySelector('input[type="time"]')?.getAttribute('type')).toBe('time');
+      await press(root.querySelector('button.done')!);
+      expect(root.querySelector('.when')?.textContent).toBe(before);
+    },
+  );
+
+  it('does not re-create the second occurrence of a repeated hour on a same-day pick', async () => {
+    Zone.use(createZoneEngine('Europe/Berlin')!);
+    onTestFinished(() => Zone.use(undefined));
+    const changed = vi.fn();
+    const dtstart = '2026-10-25T01:15:12Z';
+    const dtend = '2026-10-25T01:45:37Z';
+    const { el, root, writes, press, type } = await open({
+      entry: { ...SWIM, dtstart, dtend },
+      changed,
+    });
+    await press(root.querySelector('button.time')!);
+    for (const field of root.querySelectorAll<HTMLButtonElement>('.date-field')) {
+      await pickEventDate(field, '2026-10-25');
+    }
+    expect(changed).not.toHaveBeenCalled();
+    await type('textarea.title', 'Swim practice');
+    save(el);
+    expect(writes()[0].event).toMatchObject({ dtstart, dtend });
+  });
+
+  it.each([
+    ['.day[data-key="2026-11-04"]', false],
+    ['.today', true],
+  ] as const)(
+    'ignores the rapid second tap on %s without blocking a deliberate choice',
+    async (selector, keyboard) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const now = Date.parse('2026-11-08T10:00:00Z');
+      vi.setSystemTime(now);
+      const changed = vi.fn();
+      const { root, press } = await open({ changed });
+      await press(root.querySelector('button.time')!);
+      const start = root.querySelector<HTMLButtonElement>('.date-field')!;
+      const tap = () =>
+        new PointerEvent('click', { bubbles: true, detail: 1, pointerType: 'touch' });
+      const picker = await openEventDatePicker(start, tap());
+      const button = picker.shadowRoot!.querySelector<HTMLButtonElement>(selector)!;
+      for (const delay of [60, 150, 350, GHOST_MS - 1]) {
+        vi.setSystemTime(now + delay);
+        button.dispatchEvent(tap());
+        expect(picker.shadowRoot?.querySelector('dialog')?.open).toBe(true);
+        expect(changed).not.toHaveBeenCalled();
+      }
+      if (keyboard) button.click();
+      else {
+        vi.setSystemTime(now + GHOST_MS);
+        button.dispatchEvent(tap());
+      }
+      await picker.updateComplete;
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(start.value).toBe(keyboard ? '2026-11-08' : '2026-11-04');
+    },
+  );
+
+  it('cleans up an open embedded picker when the Day Panel discards its form', async () => {
+    let discard!: () => void;
+    const detach = vi.fn();
+    const { root, writes, closed, press } = await open({
+      attach: (close) => {
+        discard = close;
+        return detach;
+      },
+    });
+    await press(root.querySelector('button.time')!);
+    const picker = await openEventDatePicker(root.querySelector<HTMLButtonElement>('.date-field')!);
+    expect(picker.shadowRoot?.querySelector('dialog')?.classList.contains('embedded')).toBe(true);
+    expect(root.querySelector('dialog')?.open).toBe(true);
+    discard();
+    await vi.waitFor(() => {
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(detach).toHaveBeenCalledTimes(1);
+    });
+    expect(picker.isConnected).toBe(false);
+    expect(writes()).toEqual([]);
   });
 
   it('lets an event with an older date move to a supported day without changing it on Cancel', async () => {
@@ -1769,6 +1883,21 @@ describe('its fields, in a to-do’s order', () => {
       }
     },
   );
+
+  it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
+    const { root } = await open({});
+    const rule = declarations(
+      root.adoptedStyleSheets
+        .map((sheet) => Array.from(sheet.cssRules, ({ cssText }) => cssText).join('\n'))
+        .join('\n'),
+    ).filter(({ selectors }) => selectors.includes('.time-part'));
+    expect(rule).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ property: 'display', value: 'inline-block' }),
+        expect.objectContaining({ property: 'white-space', value: 'pre-wrap' }),
+      ]),
+    );
+  });
 });
 
 describe('links', () => {
