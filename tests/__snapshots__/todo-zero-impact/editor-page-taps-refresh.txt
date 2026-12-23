@@ -273,7 +273,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n      "
                 #comment "?lit$#$"
                 <ha-form class="field-form" data-hass="live">
-                  @schema [{"name":"day_tap_action","selector":{"ui_action":{"actions":["add-event","overlay","more-info","navigate","url","perform-action","assist","none"]}}}]
+                  @schema [{"name":"day_tap_action","selector":{"ui_action":{"actions":["add-event","more-info","navigate","url","perform-action","assist","none"]}}}]
                   @data {"day_tap_action":{"action":"none"}}
                 #text "\n      "
                 #comment "?lit$#$"
