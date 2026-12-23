@@ -13,7 +13,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeHass, goEntry, goOverview, keysOf, storedEntries } from './helpers/editor-host';
+import {
+  fakeHass,
+  goEntry,
+  goOverview,
+  goPage,
+  keysOf,
+  storedEntries,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { PREVIEW_CHANGED_EVENT } from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -988,6 +995,8 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
 describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
   const button = (dialog: StackDialog) =>
     dialog.editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="pick"]');
+  const said = (dialog: StackDialog) =>
+    dialog.editor.shadowRoot!.querySelector('.scope-preview-text')?.textContent?.trim();
   const layers = (dialog: StackDialog) =>
     dialog.cards.map((card) => card.shadowRoot!.querySelector('.ccp-pick-layer') !== null);
   const pointAt = (card: Card, type: string) =>
@@ -1062,6 +1071,16 @@ describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
     expect(button(dialog)).toBeNull();
     await openLayout(dialog, 'grid');
     expect(dialog.shows).toEqual(['written', 'written']);
+    // Nor said to be: neither a layout's page nor Full-Size Settings speaks of the preview.
+    expect(said(dialog)).toBeUndefined();
+    await goPage(dialog.editor, 'full_size');
+    expect(said(dialog)).toBeUndefined();
+
+    const certain = await openStack(stackOf(ours(), ours('Sibling')));
+    await openLayout(certain, 'grid');
+    expect(said(certain)).toBe('Preview shows Grid · The card opens in List');
+    await goPage(certain.editor, 'full_size');
+    expect(said(certain)).toMatch(/^Preview shows the full-size view/);
   });
 
   it('goes once the card is gone for good', async () => {

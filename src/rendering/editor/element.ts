@@ -1710,9 +1710,11 @@ export class CalendarCardProEditor extends LitElement {
    * shows Grid · The card opens in Month".
    *
    * @param ctx - Schema context
-   * @returns The sentence, or `undefined` where the preview shows the card as it opens
+   * @returns The sentence, or `undefined` where the preview shows the card as it opens, or where no
+   *   card in it is certainly this one, so nothing is drawn there
    */
   private _previewSentence(ctx: SchemaCtx): string | undefined {
+    if (!this._canPick) return undefined;
     const scope = this._previewedScope();
     if (scope?.fullSize) return this._string(ctx, 'full_size.preview');
     const previewed = scope?.view;

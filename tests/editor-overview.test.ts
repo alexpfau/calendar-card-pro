@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
 import {
+  besidePreview,
   changeField,
   chooseResult,
   editLayout,
@@ -177,6 +178,7 @@ describe('Layouts and the preview', () => {
       list: { show_past_events: true },
       toolbar: { show: true, view_switcher_layouts: ['list', 'grid', 'todos'] },
     });
+    await besidePreview(editor);
     const open = async (prefix: string) => {
       $(editor, `[data-focus^="${prefix}"]`)!.click();
       await editor.updateComplete;
@@ -234,6 +236,7 @@ describe('Layouts and the preview', () => {
 
   it('names a topic’s layout, jumps to the same topic in another, and walks on', async () => {
     const editor = await mountEditor(THREE);
+    await besidePreview(editor);
     await press(editor, 'layout:grid');
     await press(editor, 'nav:events');
     expect(text($(editor, '.page-sub'))).toBe('Grid');
