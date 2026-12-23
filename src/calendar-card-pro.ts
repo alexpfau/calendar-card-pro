@@ -7238,7 +7238,8 @@ class CalendarCardPro extends LitElement {
    * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
    * marks any bare request as pending for `shouldUpdate`. A `hass` set before the first draw asks
    * for the language's file at once, so a card whose draw already waits, for `todos.js`, waits for
-   * its language under the same hold.
+   * its language under the same hold. A card marked as a preview once it is on the page says so
+   * (`Constants.PREVIEW_READY_EVENT`).
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
    * the `?? 0`.
@@ -7252,6 +7253,12 @@ class CalendarCardPro extends LitElement {
     }
     super.requestUpdate(...args);
     if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
+    if (
+      (args[0] === 'preview' || args[0] === 'editMode') &&
+      this.isConnected &&
+      this._isBeingEdited
+    )
+      this.dispatchEvent(new Event(Constants.PREVIEW_READY_EVENT, { bubbles: true }));
     if (args[0] === 'hass') this._askZone();
   }
 

@@ -113,8 +113,9 @@ describe('the preview of the layout being edited', () => {
       preview.replaceChildren(wrapper);
       return card;
     };
+    const clear = () => preview.replaceChildren();
     const find = () => placeOf(editor, preview.querySelector<HTMLElement>('.card') ?? undefined);
-    return { build, find };
+    return { build, clear, find };
   }
 
   it('follows Home Assistant’s rebuild of the card, and leaves alone a card it replaced', async () => {
@@ -148,6 +149,18 @@ describe('the preview of the layout being edited', () => {
     expect(third.calls).toEqual([written]);
   });
 
+  it('follows a card that is away for a while before the next is put in place', async () => {
+    const { build, clear, find } = dialog();
+    build();
+    const preview = new ScopePreview(find);
+    preview.sync({ view: 'column', config: written, authored: written });
+    clear();
+    await settle();
+    const next = build();
+    await settle();
+    expect(next.calls).toEqual([written, { ...written, view: 'column' }]);
+  });
+
   it('has the section size the card again for a Quick Setup or Split preview, and back', () => {
     // Home Assistant's section sizes the card's slot again on `card-updated` from `hui-card`, the
     // card's parent. A layout previewed alone keeps the slot; one shown after a Quick Setup
@@ -163,32 +176,91 @@ describe('the preview of the layout being edited', () => {
     const story = { ...written, view: 'month' };
 
     preview.sync({ view: 'list', config: written, authored: written });
-    preview.sync(undefined, false, written);
+    preview.sync(undefined);
     expect(updated).toBe(0);
 
     preview.sync({ config: story, authored: written });
     expect(updated).toBe(1);
     preview.sync({ view: 'list', config: written, authored: written });
     expect(updated).toBe(2);
-    preview.sync(undefined, false, written);
+    preview.sync(undefined);
     expect(updated).toBe(3);
     expect(card.calls[card.calls.length - 1]).toEqual(written);
 
     preview.sync({ config: story, authored: written });
-    preview.sync(undefined, false, written);
+    preview.sync(undefined);
     expect(updated).toBe(5);
-    preview.sync(undefined, false, written);
+    preview.sync(undefined);
     expect(updated).toBe(5);
 
     // The same where the preview may try layouts, which keeps the card paired as it is restored.
     preview.sync({ config: story, authored: written });
     preview.sync({ view: 'list', config: written, authored: written });
-    preview.sync(undefined, true, written);
+    preview.sync(undefined, true);
     expect(updated).toBe(8);
     expect(card.calls[card.calls.length - 1]).toEqual(written);
     preview.sync({ view: 'list', config: written, authored: written });
-    preview.sync(undefined, true, written);
+    preview.sync(undefined, true);
     expect(updated).toBe(8);
+  });
+
+  /** Two cards side by side, each configured by Home Assistant with an object of its own. */
+  function two() {
+    document.body.innerHTML = '';
+    const [a, b] = ['A', 'B'].map((title) => {
+      const card = Object.assign(fakeCard(), { givenConfig: { ...written, title } as unknown });
+      document.body.append(card);
+      return card;
+    });
+    let edited: FakeCard | undefined = a;
+    const preview = new ScopePreview(() => ({ card: edited, roots: [] }));
+    return { a, b, preview, edit: (card: FakeCard | undefined) => (edited = card) };
+  }
+  const story = { ...written, view: 'month' };
+
+  it('gives each card back its own configuration once the editor edits another', () => {
+    const { a, b, preview, edit } = two();
+    preview.sync({ config: story, authored: { ...written, title: 'A' } });
+    edit(b);
+    preview.sync({ config: { ...story, title: 'B' }, authored: { ...written, title: 'B' } });
+    expect(a.calls).toEqual([story, a.givenConfig]);
+    preview.sync(undefined);
+    expect(a.calls).toHaveLength(2);
+    expect(b.calls).toEqual([{ ...story, title: 'B' }, b.givenConfig]);
+
+    // Ended before the editor looked again: still the first card's own, not the editor's now.
+    const again = two();
+    again.preview.sync({ config: story, authored: { ...written, title: 'A' } });
+    again.edit(again.b);
+    again.preview.wrote({ ...written, title: 'B, edited' }, () => again.b);
+    again.preview.sync(undefined);
+    expect(again.a.calls).toEqual([story, again.a.givenConfig]);
+    expect(again.b.calls).toEqual([]);
+  });
+
+  it('leaves a card alone that Home Assistant configured again in place', () => {
+    const { a, preview } = two();
+    preview.sync({ config: story, authored: written });
+    a.givenConfig = { ...written, title: 'A, edited' };
+    preview.sync(undefined);
+    expect(a.calls).toEqual([story]);
+
+    // Still wanted, it is drawn on again, and then given back what it was given last.
+    const next = two();
+    const want = { config: story, authored: written };
+    next.preview.sync(want);
+    next.a.givenConfig = { ...written, title: 'A, edited' };
+    next.preview.sync(want);
+    next.preview.sync(undefined);
+    expect(next.a.calls).toEqual([story, story, next.a.givenConfig]);
+  });
+
+  it('hands the card what the editor wrote for it, until Home Assistant builds it anew', () => {
+    const { a, preview } = two();
+    preview.sync({ config: story, authored: written });
+    preview.wrote(story, () => a);
+    preview.sync(undefined);
+    expect(a.calls).toEqual([story, story]);
   });
 
   it('does nothing where no preview is found', () => {

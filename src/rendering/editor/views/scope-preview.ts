@@ -30,6 +30,7 @@
  */
 
 import type { PreviewPlace } from './pick';
+import * as Constants from '../../../config/constants';
 import type * as Types from '../../../config/types';
 import { toNested } from '../profiles';
 
@@ -58,14 +59,14 @@ export interface ScopePreviewWant {
 export class ScopePreview {
   private _want?: ScopePreviewWant;
   private _switching = false;
-  /** The configuration as written now, which a released card is handed, where given. */
-  private _written?: Readonly<Record<string, unknown>>;
   /** The card last configured, and with what, so a render that changes nothing does nothing. */
   private _card?: ConfigurableCard;
+  /** What Home Assistant configured that card with, while which it is this preview's to change. */
+  private _given?: unknown;
+  /** What the editor wrote over it since, before Home Assistant built the card anew. */
+  private _wrote?: Readonly<Record<string, unknown>>;
   private _shown?: ScopePreviewWant;
   private _watch?: MutationObserver;
-  /** The second look after a change (`_changed`), while it waits. */
-  private _again?: ReturnType<typeof setTimeout>;
   /** The roots watched. */
   private _roots: ReadonlyArray<Node> = [];
   /** Whether the card's slot was last sized for a configuration other than the one written. */
@@ -79,41 +80,55 @@ export class ScopePreview {
    *
    * @param want - The layout and configuration, or `undefined` for the card as written
    * @param switching - Whether the paired card may try layouts
-   * @param written - The configuration as written now, which a card let go of is handed: an
-   *   Apply has just made a preview the card's, so the want's `authored` is no longer what is
-   *   written. The last want's `authored` where omitted.
    */
-  sync(
-    want: ScopePreviewWant | undefined,
-    switching = false,
-    written?: Readonly<Record<string, unknown>>,
-  ): void {
+  sync(want: ScopePreviewWant | undefined, switching = false): void {
     this._want = want;
     this._switching = switching;
-    this._written = written;
     if (want === undefined && !switching) {
-      this._release();
+      this._letGo();
+      this._observe([]);
       return;
     }
     this._apply();
   }
 
-  /** Lets go of the card, giving it back the configuration as written. */
-  private _release(): void {
+  /**
+   * Takes note of a configuration the editor is about to send Home Assistant, which the card is
+   * handed as it is let go of: an Apply has just made its preview the card's, and the card would
+   * otherwise fall back to what it was until Home Assistant builds it anew.
+   *
+   * @param config - The configuration, as sent
+   * @param find - The card the editor edits, asked for only while one is paired
+   */
+  wrote(config: Readonly<Record<string, unknown>>, find: () => HTMLElement | undefined): void {
+    if (this._card !== undefined && find() === this._card) this._wrote = config;
+  }
+
+  /** Whether the card is still as this preview left it: Home Assistant configured it no further. */
+  private get _owned(): boolean {
+    return this._card?.isConnected === true && this._card.givenConfig === this._given;
+  }
+
+  /**
+   * Gives the card back what is written for it: what the editor wrote since, else the very object
+   * Home Assistant gave it, never what the editor holds now, which may be another card by then.
+   * One that Home Assistant has replaced, or configured since, is its alone.
+   */
+  private _restore(): void {
     const card = this._card;
-    const shown = this._shown;
-    clearTimeout(this._again);
-    this._watch?.disconnect();
-    this._watch = this._card = this._shown = undefined;
-    this._roots = [];
-    // A card Home Assistant has already replaced is gone, and its replacement was never touched.
-    // As written, not as laid under the layout: that may have left out the view switcher.
-    if (card?.isConnected && shown !== undefined) {
-      configure(card, this._written ?? shown.authored);
+    if (card !== undefined && this._shown !== undefined && this._owned) {
+      configure(card, this._wrote ?? this._given ?? toNested(this._shown.authored));
       if (this._resizedAway) resized(card);
     }
+    this._shown = undefined;
     this._resizedAway = false;
-    card?.setLayoutPreviewSwitching?.(false);
+  }
+
+  /** Lets go of the card, giving it back what is written for it. */
+  private _letGo(): void {
+    this._restore();
+    this._card?.setLayoutPreviewSwitching?.(false);
+    this._card = this._given = this._wrote = undefined;
   }
 
   /** Configures the card found now, where it is not already showing what is wanted. */
@@ -121,22 +136,18 @@ export class ScopePreview {
     const want = this._want;
     if (want === undefined && !this._switching) return;
     const { card, roots }: { card?: ConfigurableCard; roots: ReadonlyArray<Node> } = this._find();
-    // A card still in place that is no longer the one, or no longer certainly so, goes back to what
-    // is written.
-    if (card !== this._card && this._card?.isConnected) this._release();
-    this._observe(roots);
+    // A card that is no longer the one, or no longer certainly so, goes back to what is written.
+    if (this._card !== undefined && (card !== this._card || !this._owned)) this._letGo();
+    // None named keeps the ones watched, as while Home Assistant swaps a card and none is in place.
+    if (roots.length > 0) this._observe(roots);
     if (card === undefined || typeof card.setConfig !== 'function') return;
-    const sameCard = card === this._card;
-    if (!sameCard) this._card?.setLayoutPreviewSwitching?.(false);
-    // Home Assistant sized a card it built for the configuration as written.
-    if (!sameCard) this._resizedAway = false;
-    const shown = sameCard ? this._shown : undefined;
+    if (this._card === undefined) {
+      this._card = card;
+      this._given = card.givenConfig;
+    }
+    const shown = this._shown;
     if (want === undefined) {
-      if (shown !== undefined) {
-        configure(card, this._written ?? shown.authored);
-        if (this._resizedAway) resized(card);
-        this._resizedAway = false;
-      }
+      this._restore();
     } else if (
       shown === undefined ||
       shown.view !== want.view ||
@@ -146,43 +157,37 @@ export class ScopePreview {
     ) {
       configure(
         card,
-        want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
+        toNested(
+          want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
+        ),
       );
       if (want.view === undefined || this._resizedAway) {
         resized(card);
         this._resizedAway = true;
       }
+      this._shown = want;
     }
     card.setLayoutPreviewSwitching?.(this._switching);
-    this._card = card;
-    this._shown = want;
   };
 
   /**
-   * Looks for the card after a change in the preview, and once more when it settles: a stack puts
-   * its cards in place before it tells them they are a preview, which changes no node, and only
-   * then is one found.
-   */
-  private _changed = (): void => {
-    this._apply();
-    clearTimeout(this._again);
-    if (!this._card?.isConnected) this._again = setTimeout(this._apply);
-  };
-
-  /**
-   * Watches the roots named, where they are others than now. None named keeps the ones watched, as
-   * while Home Assistant swaps a card and none is in place.
+   * Watches the roots named, where they are others than now: for cards put in place, and for one
+   * marked as a preview after it was, which changes no node (`Constants.PREVIEW_READY_EVENT`).
    *
-   * @param roots - The shadow roots
+   * @param roots - The shadow roots, or none to stop
    */
   private _observe(roots: ReadonlyArray<Node>): void {
-    if (roots.length === 0) return;
     if (roots.length === this._roots.length && roots.every((root, at) => root === this._roots[at]))
       return;
     this._watch?.disconnect();
+    for (const root of this._roots)
+      root.removeEventListener(Constants.PREVIEW_READY_EVENT, this._apply);
     this._roots = roots;
-    this._watch = new MutationObserver(this._changed);
-    for (const root of roots) this._watch.observe(root, { childList: true, subtree: true });
+    this._watch = roots.length > 0 ? new MutationObserver(this._apply) : undefined;
+    for (const root of roots) {
+      this._watch!.observe(root, { childList: true, subtree: true });
+      root.addEventListener(Constants.PREVIEW_READY_EVENT, this._apply);
+    }
   }
 }
 
@@ -191,11 +196,11 @@ export class ScopePreview {
  * (`pick.ts` › `findEditedCard`).
  *
  * @param card - The card
- * @param config - The configuration, in the working form
+ * @param config - The configuration, nested as Home Assistant holds it
  */
-function configure(card: ConfigurableCard, config: Readonly<Record<string, unknown>>): void {
+function configure(card: ConfigurableCard, config: unknown): void {
   const given = card.givenConfig;
-  card.setConfig?.(toNested(config));
+  card.setConfig?.(config);
   card.givenConfig = given;
 }
 

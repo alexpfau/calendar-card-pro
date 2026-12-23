@@ -586,3 +586,10 @@ export const COUNTRY_NAMES: string[] = [
   'Switzerland',
   'Schweiz',
 ];
+
+/**
+ * Sent by a card on the page as Home Assistant marks it a preview, up to the shadow root it sits
+ * in: a stack may mark its cards only after it put them in place, which changes no node, and the
+ * editor previews only on a card that knows it is one (`rendering/editor/views/scope-preview.ts`).
+ */
+export const PREVIEW_READY_EVENT = 'calendar-card-pro-preview-ready';

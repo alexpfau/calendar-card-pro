@@ -814,7 +814,7 @@ export class CalendarCardProEditor extends LitElement {
     this._pickRetry = undefined;
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
-    this._scopePreview.sync(undefined, false, this._rawConfig);
+    this._scopePreview.sync(undefined);
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
     if (this._registryHeld) EntityColors.releaseEntityColors(this._registryChanged);
@@ -2849,7 +2849,7 @@ export class CalendarCardProEditor extends LitElement {
         this._split === undefined &&
         named === undefined;
       const dialogCard = card as (HTMLElement & { editMode?: boolean }) | undefined;
-      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false, this._rawConfig);
+      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false);
     }
     if ((card !== undefined) !== this._canPick) this._canPick = card !== undefined;
     // One look waits at a time, and none while the editor is closed, so none outlives it.
@@ -3991,6 +3991,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param config - The configuration, nested
    */
   private _dispatchConfig(config: Record<string, unknown>): void {
+    this._scopePreview.wrote(config, () => PickView.findEditedCard(this).card);
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config } }));
   }
 

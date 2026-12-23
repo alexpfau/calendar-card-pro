@@ -524,7 +524,10 @@ function editorFor(
 interface StackOptions {
   /** The tabs to select, outermost first. */
   path?: number[];
-  /** Marks its cards with `editMode` alone, as Home Assistant did before mid-2024. */
+  /**
+   * Marks its cards with `editMode` alone, and not before the next `hass` where it was configured
+   * anew, as Home Assistant did before mid-2024.
+   */
   old?: boolean;
   /** What each editor is handed: card-mod's copy, without the key it adds. */
   toEditor?: (config: Raw) => Raw;
@@ -582,9 +585,13 @@ class StackDialog {
       setTimeout(async () => {
         root.append(...cards);
         for (let update = 0; update < 3; update++) await Promise.resolve();
-        for (const card of cards.map((each) => each.querySelector('calendar-card-pro-dev'))) {
-          if (card !== null) card[this._options.old ? 'editMode' : 'preview'] = true;
-        }
+        const mark = () => {
+          for (const card of cards.map((each) => each.querySelector('calendar-card-pro-dev'))) {
+            if (card !== null) card[this._options.old ? 'editMode' : 'preview'] = true;
+          }
+        };
+        if (this._options.old) this.nextHass = mark;
+        else mark();
       });
       wrapper.append(stack);
     } else if (config.type === OPENING.type) {
@@ -594,6 +601,9 @@ class StackDialog {
     }
     return wrapper;
   }
+
+  /** What the next `hass` does to the cards an old stack drew: only then does it mark them. */
+  nextHass?: () => void;
 
   /** The innermost stack's editor. */
   get stack(): StackEditor {
@@ -798,8 +808,13 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
   );
 
   it('trusts a container’s editor only where the card on the tab it names is this one', async () => {
-    const named = async (config: StackConfig, tab: number | undefined) => {
-      const dialog = await openStack(config, { path: [1] });
+    const named = async (
+      config: StackConfig,
+      tab: number | undefined,
+      toEditor?: (each: Raw) => Raw,
+      at = 1,
+    ) => {
+      const dialog = await openStack(config, { path: [at], toEditor });
       const { stack } = dialog;
       const selected = stack._selectedCard;
       Object.defineProperty(stack, '_selectedCard', {
@@ -808,27 +823,67 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
       await quickSetup(dialog);
       return dialog.shows;
     };
-    // None named: the only equal card, or none.
+    // None named: the very object the editor holds, equal siblings or not, but no copy of it.
     const apart = stackOf(ours('Sibling'), ours());
     expect(await named(apart, undefined)).toEqual(['written', 'preview']);
-    expect(await named(stackOf(ours(), ours()), undefined)).toEqual(['written', 'written']);
+    expect(await named(stackOf(ours(), ours()), undefined)).toEqual(['written', 'preview']);
+    expect(await named(apart, undefined, (each) => structuredClone(each))).toEqual([
+      'written',
+      'written',
+    ]);
+    // A container of one card has one slot.
+    expect(await named(stackOf(ours()), undefined, (each) => structuredClone(each), 0)).toEqual([
+      'preview',
+    ]);
+    // Unless that slot holds another by now, as while a change is on its way to the editor.
+    const moved = await openStack(stackOf(ours()));
+    const next = stackOf(ours('Edited'));
+    Object.defineProperty(moved.stack, '_selectedCard', { get: () => undefined });
+    Object.defineProperty(moved.outer, 'value', { get: () => next });
+    moved.held = next;
+    moved.rebuild();
+    await quickSetup(moved);
+    expect(moved.shows).toEqual(['written']);
     // Another card's tab named.
     expect(await named(apart, 0)).toEqual(['written', 'written']);
   });
 
-  it('draws on no card where a container hands on copies and an equal one is not drawn', async () => {
+  it('never takes a drawn card for the one because it is equal, not even the only one', async () => {
+    // A container that hands on copies, so no drawn card is told by its object.
     const copies = { handed: (config: Raw) => structuredClone(config) };
-    const one = await openStack(stackOf(ours('Sibling'), ours()), { path: [1], ...copies });
-    await quickSetup(one);
-    expect(one.shows).toEqual(['written', 'preview']);
+    const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1], ...copies });
+    await quickSetup(dialog);
+    expect(dialog.shows).toEqual(['written', 'written']);
 
-    const hidden = await openStack(stackOf(ours(), ours()), {
+    // Two equal cards, only the sibling drawn, and the sibling changed before it is built anew: the
+    // one drawn is then the only card equal to the one edited, and still the sibling.
+    const twins = await openStack(stackOf(ours(), ours()), {
       path: [1],
-      ...copies,
       drawn: (_config, at) => at === 0,
     });
-    await quickSetup(hidden);
-    expect(hidden.shows).toEqual(['written']);
+    await press(twins.editor, '[data-quick-setup-open]');
+    const old = twins.cards[0];
+    twins.rebuild = () => {};
+    twins.outer.value = stackOf(ours('Sibling, edited'), ours());
+    await settle(twins.editor);
+    await press(twins.editor, '[data-story="family_hub"]');
+    expect(twins.cards).toEqual([old]);
+    expect(twins.shows).toEqual(['written']);
+  });
+
+  it('gives a card back its own when the editor takes on another while both stay in place', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    await quickSetup(dialog);
+    expect(dialog.shows).toEqual(['preview', 'written']);
+    // The editor kept, and handed the sibling, as a host that does not key its editors by tab does.
+    dialog.stack._selectedCard = 1;
+    dialog.stack.inner.value = dialog.stack.config.cards[1];
+    await settle(dialog.editor);
+    expect(dialog.shows).toEqual(['written', 'written']);
+    expect(dialog.cards.map((card) => (shown.get(card)!.slice(-1)[0] as Raw).title)).toEqual([
+      'Our Week',
+      'Sibling',
+    ]);
   });
 
   it('draws on no card where a container’s editor holds this one itself, next to its preview', async () => {
@@ -870,9 +925,15 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     expect(dialog.taken).toEqual([]);
   });
 
-  it('finds the card in Home Assistant’s older preview, which marks it with editMode alone', async () => {
+  it('finds the card in Home Assistant’s older preview once it is marked, with editMode alone', async () => {
     const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1], old: true });
     await quickSetup(dialog);
+    // A card not told that it is a preview is never drawn on.
+    expect(dialog.shows).toEqual(['written', 'written']);
+
+    // Told much later, by a `hass` that draws nothing new in the editor.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    dialog.nextHass!();
     expect(dialog.shows).toEqual(['written', 'preview']);
     expect(dialog.taken).toEqual([]);
   });

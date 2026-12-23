@@ -190,9 +190,10 @@ function rootsOf(element: Element): ShadowRoot[] {
  * `value`; what this editor itself was given says nothing, as card-mod hands every editor a copy,
  * without its own key.
  *
- * One object standing in two places, as a YAML anchor makes one, could be either card. A preview
- * that was handed copies has no such object, so an equal card is the one only where the dialog
- * holds one such card and draws one. In any other case there is no card, and nothing is drawn.
+ * In any other case there is no card, and nothing is drawn. One object standing in two places, as
+ * a YAML anchor makes one, could be either card. And a drawn card that is only equal says nothing
+ * of its place, not even as the only one: the preview may still draw a sibling as it was before
+ * the change that is about to rebuild it.
  *
  * The dialog is the shadow root holding that outermost editor. Nothing further up is searched: the
  * dashboard's own card behind the dialog was configured with the very same object.
@@ -244,21 +245,19 @@ export function findEditedCard(from: Element, tag = CARD_TAG): PreviewPlace {
   };
   search(dialog);
 
-  const mine = place.reduce<unknown>((each, key) => (each as Raw)[key], held);
-  const same = (each: unknown): boolean => each === mine;
-  const equal = (each: unknown): boolean => isPlain(each) && equalConfigs(each, mine as Raw);
-  const by = drawn.some((each) => same(each.givenConfig)) ? same : equal;
-  const [card, another] = drawn.filter((each) => by(each.givenConfig));
-  const certain = another === undefined && placesOf(held, by).length === 1;
+  const mine = partAt(held, place);
+  const [card, another] = drawn.filter((each) => each.givenConfig === mine);
+  const certain = another === undefined && placesOf(held, (each) => each === mine).length === 1;
   return { card: certain ? card : undefined, roots };
 }
 
 /**
  * Where a configuration holds the card, or the stack, that the editor below it shows.
  *
- * A stack's editor names the tab it shows, `_selectedCard`, by which it also writes the card back,
- * so an Apply lands there too; its card has to be equal, or nothing is told. Any other container
- * tells nothing of the kind, so there the card has to be the only equal one.
+ * Told by the slot that editor stands for, whose card then has to be equal, as the editor may hold
+ * a copy. A stack's editor names the tab it shows, `_selectedCard`, by which it also writes the
+ * card back, so an Apply lands there too. A container of one card, as a conditional card is, has
+ * one slot. Any other container tells nothing of the kind, so there only the very object will do.
  *
  * @param config - The configuration that holds the card
  * @param card - The card, as the editor below holds it
@@ -270,8 +269,26 @@ function placeIn(config: Raw, card: Raw, selected: unknown): ReadonlyArray<strin
   if (typeof selected === 'number' && Array.isArray(config.cards)) {
     return equal(config.cards[selected]) ? ['cards', `${selected}`] : undefined;
   }
-  const places = placesOf(config, equal);
-  return places.length === 1 ? places[0] : undefined;
+  const slots = Object.entries(config).flatMap(([key, each]) =>
+    placesOf(each, (part) => isPlain(part) && typeof part.type === 'string').map((place) => [
+      key,
+      ...place,
+    ]),
+  );
+  if (slots.length === 1) return equal(partAt(config, slots[0])) ? slots[0] : undefined;
+  const own = slots.filter((slot) => partAt(config, slot) === card);
+  return own.length === 1 ? own[0] : undefined;
+}
+
+/**
+ * What stands at a place in a configuration.
+ *
+ * @param config - The configuration
+ * @param place - The keys that lead there
+ * @returns The part
+ */
+function partAt(config: Raw, place: ReadonlyArray<string>): unknown {
+  return place.reduce<unknown>((each, key) => (each as Raw)[key], config);
 }
 
 /**
