@@ -7,11 +7,9 @@
 
 import {
   mdiAlertCircleOutline,
-  mdiCalendarBlankOutline,
   mdiCheck,
   mdiChevronRight,
   mdiDragHorizontalVariant,
-  mdiFormatListChecks,
   mdiLockOutline,
   mdiMagnify,
   mdiSwapHorizontal,
@@ -22,7 +20,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
-import { icon } from './icon';
+import { SOURCE_KIND_ICONS, icon } from './icon';
 import { wizardHead, wizardProgress } from './wizard';
 import { edgeSpeed } from '../reorder';
 
@@ -140,10 +138,7 @@ export function sourceGroups(
 }
 
 function sourceRow(row: SourceRow, radioName: string): TemplateResult {
-  const kindIcon = icon(
-    row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-    'people-source-icon',
-  );
+  const kindIcon = icon(SOURCE_KIND_ICONS[row.kind], 'people-source-icon');
   const text = html`<span class="cal-text">
     <span class="cal-title">${row.name}</span>
     <span class="cal-summary">${row.detail}</span>
@@ -335,10 +330,7 @@ function compareSide(side: CompareSide, to: boolean): TemplateResult {
  * @returns The comparison
  */
 export function comparison(card: Comparison): TemplateResult {
-  const kindIcon = icon(
-    card.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-    'people-source-icon',
-  );
+  const kindIcon = icon(SOURCE_KIND_ICONS[card.kind], 'people-source-icon');
   return html`<section class="move-compare" data-compare=${card.key}>
     <h4 class="move-compare-head">
       ${kindIcon}
@@ -590,8 +582,6 @@ export interface SourceList {
   readonly dragging: boolean;
 }
 
-const KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListChecks } as const;
-
 /**
  * Where each head and row sits among the others as drawn, by CSS order, which the keyboard grab
  * changes without moving anything in the DOM, the line beside a held row included: a row that a
@@ -682,7 +672,7 @@ function sourceItem(row: SourceItemRow, places: SourcePlaces): TemplateResult {
         aria-label=${row.openName}
         @click=${row.onOpen}
       >
-        ${icon(KIND_ICONS[row.kind], `src-kind${row.color === undefined ? ' neutral' : ''}`)}
+        ${icon(SOURCE_KIND_ICONS[row.kind], `src-kind${row.color === undefined ? ' neutral' : ''}`)}
         <span class="cal-text">
           <span class="cal-title src-name"
             >${row.name}${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
