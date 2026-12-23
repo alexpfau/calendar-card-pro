@@ -2948,6 +2948,16 @@ export default css`
     gap: 4px 8px;
   }
 
+  .add-offer {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .add-offer .icon {
+    flex: none;
+  }
+
   /* Move & Copy (A9) and All Calendars & Lists: the step header and progress in the dialog's
      head, radio and checkbox rows grouped under each profile's avatar and name, the review's
      sections, and the line a move leaves beside a profile it emptied. */

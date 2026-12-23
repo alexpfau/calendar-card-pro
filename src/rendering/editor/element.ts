@@ -8,6 +8,7 @@
 import {
   mdiArrowDown,
   mdiArrowUp,
+  mdiCalendarBlankOutline,
   mdiCallSplit,
   mdiCheck,
   mdiClose,
@@ -10332,17 +10333,29 @@ export class CalendarCardProEditor extends LitElement {
         ? nothing
         : html`<div class="add-offers" data-add-offers>
             <span class="hint">${this._string(ctx, 'profiles.add.found')}</span>
-            ${offers.map((offer) =>
-              CalendarView.textButton(
+            ${offers.map((offer) => {
+              const label = this._string(ctx, Subforms.OFFER_KEYS[offer.kind], {
+                name: offer.name,
+              });
+              const ambiguous = offers.some(
+                (other) =>
+                  other !== offer && other.kind === offer.kind && other.name === offer.name,
+              );
+              return CalendarView.textButton(
                 {
-                  label: this._string(ctx, Subforms.OFFER_KEYS[offer.kind], { name: offer.name }),
+                  label: ambiguous ? `${label} (${offer.entity})` : label,
                   focus: `add-offer:${offer.entity}`,
-                  iconPath: mdiPlus,
+                  iconPath:
+                    offer.kind === 'calendar'
+                      ? mdiCalendarBlankOutline
+                      : offer.kind === 'list'
+                        ? mdiFormatListChecks
+                        : mdiPlus,
                   onPress: () => update(AddProfile.take(draft, offer)),
                 },
                 ' link-button add-offer',
-              ),
-            )}
+              );
+            })}
             ${
               offers.length > 1
                 ? CalendarView.textButton(

@@ -672,8 +672,10 @@ undo step, and opens its page.
 | **Color**                 | **Automatic**, a swatch, or **Custom…** for a CSS color, theme variable, template or `home-assistant`                            |
 | **Calendars & Lists**     | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
 
-- **An offer is one press.** **Link Anna** links a person, **Add Groceries** picks a calendar or a
-  list, and **Use All 3** takes every offer at once. Typing never replaces the name.
+- **An offer is one press.** **Link Anna** links a person, **Add calendar: Anna** picks a calendar,
+  and **Add to-do list: Anna** picks a list. When two offers of the same kind share a name, each
+  also shows its entity ID, such as `calendar.anna_home`. **Use All 3** takes every offer at once.
+  Typing never replaces the name.
 - **A blank name is filled from a pick**, the person's name first, else the first calendar's or
   list's, as **From Anna, picked below.** says. So one plain calendar is pick and **Add**.
 - **A name already on the card** says **Anna is already on this card.** with **Open Anna**, which
