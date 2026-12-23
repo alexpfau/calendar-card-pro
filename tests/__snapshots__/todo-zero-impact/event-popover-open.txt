@@ -1322,7 +1322,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 23575 3707dac7c4119a22
+      #adopted 23226 268905be7218c47e
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">

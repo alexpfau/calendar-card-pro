@@ -1325,13 +1325,7 @@ export class EventPopover extends Shell.PopoverShell {
     picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
     const rect = field.getBoundingClientRect();
     picker.showDialog({
-      anchor: {
-        x: rect.x + rect.width / 2,
-        y: rect.bottom,
-        rect,
-        below: true,
-        pointerType: (event as Partial<PointerEvent>).pointerType,
-      },
+      anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
       dark: params.dark,
       feedback: params.feedback,
       language: params.cardLanguage ?? params.language,
@@ -2873,24 +2867,6 @@ export class EventPopover extends Shell.PopoverShell {
       block-size: 18px;
       flex: none;
       fill: CanvasText;
-    }
-    @media (any-pointer: coarse) {
-      /* Share the six-pixel gap when the clock wraps, and use the eight-pixel row gap outside. */
-      .open input.clock-field,
-      .date-field {
-        box-sizing: border-box;
-        min-height: 35px;
-        border-block: 4px solid transparent;
-        background-clip: padding-box;
-      }
-      .date-field {
-        border-block-end-width: 3px;
-        margin-block: -4px -3px;
-      }
-      .open input.clock-field {
-        border-block-start-width: 3px;
-        margin-block: -3px -4px;
-      }
     }
     @media (hover: hover) {
       .row-choice:hover,
