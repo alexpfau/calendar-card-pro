@@ -45,15 +45,19 @@ describe('the overlay card’s configuration', () => {
       null,
       {},
       { action: 'expand' },
+      { action: 'overlay' },
       { action: 'details' },
     ]) {
       expect(overlayConfig({ ...BASE, day_tap_action: action }).day_tap_action).toEqual({
         action: 'add-event',
       });
     }
-    expect(
-      overlayConfig({ ...BASE, overlay: { day_tap_action: { action: 'none' } } }).day_tap_action,
-    ).toEqual({ action: 'none' });
+    // The overlay's own is taken as written, one that is nothing on a day included.
+    for (const action of [{ action: 'none' }, { action: 'overlay' }]) {
+      expect(
+        overlayConfig({ ...BASE, overlay: { day_tap_action: action } }).day_tap_action,
+      ).toEqual(action);
+    }
   });
 
   it('keeps a day tap that runs one of Home Assistant’s actions, whole', () => {

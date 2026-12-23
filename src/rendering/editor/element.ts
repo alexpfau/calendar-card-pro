@@ -7375,6 +7375,12 @@ export class CalendarCardProEditor extends LitElement {
       }
       const action = Helpers.isConfigBlock(value) ? value.action : undefined;
       if (typeof action !== 'string') return undefined;
+      // One of the card's own actions this dropdown does not offer runs nothing here, so it is not
+      // named as though it did.
+      const offered = selector.ui_action?.actions;
+      if (offered && LABELED_ACTIONS.includes(action) && !offered.includes(action)) {
+        return this._string(ctx, 'value.from_yaml', { value: action });
+      }
       const key = `${HA_ACTION_LABEL_PREFIX}${action}`;
       const words = withCardActionLabels(this.hass, this._ctx.language)?.localize?.(key);
       if (typeof words === 'string' && words !== '' && words !== key) return words;
