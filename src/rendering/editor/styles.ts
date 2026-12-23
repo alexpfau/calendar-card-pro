@@ -2943,9 +2943,15 @@ export default css`
 
   .add-offers {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .add-offer {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   /* Move & Copy (A9) and All Calendars & Lists: the step header and progress in the dialog's

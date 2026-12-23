@@ -5,20 +5,13 @@
  * action does is the element's.
  */
 
-import {
-  mdiCalendarBlankOutline,
-  mdiCheck,
-  mdiChevronRight,
-  mdiClose,
-  mdiFormatListChecks,
-  mdiLockOutline,
-} from '@mdi/js';
+import { mdiCheck, mdiChevronRight, mdiClose, mdiLockOutline } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
 import { type CustomSwatch, customSwatch } from './color';
-import { icon } from './icon';
+import { SOURCE_KIND_ICONS, icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
 import { type holdPicture, renderPicture } from '../../picture';
 
@@ -98,7 +91,7 @@ export function childLine(children: ReadonlyArray<ChildName>, empty: string): un
   return children.map(
     (child) =>
       html`<span class="profile-child" data-child-kind=${child.kind}
-        >${icon(child.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline)}${child.name}${
+        >${icon(SOURCE_KIND_ICONS[child.kind])}${child.name}${
           child.private ? icon(mdiLockOutline, 'profile-lock') : nothing
         }</span
       >`,
@@ -224,10 +217,7 @@ export function childList(groups: ReadonlyArray<ChildGroupModel>): TemplateResul
                     data-focus=${`child:${row.key}`}
                     @click=${row.onOpen}
                   >
-                    ${icon(
-                      row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-                      'people-source-icon',
-                    )}
+                    ${icon(SOURCE_KIND_ICONS[row.kind], 'people-source-icon')}
                     <span class="cal-text">
                       <span class="cal-title"
                         >${row.name}${
@@ -301,10 +291,7 @@ export function pickedRows(rows: ReadonlyArray<PickedRowModel>): TemplateResult 
         html`<div class="people-source-row" data-picked=${row.entity}>
           <div class="cal-row">
             <span class="cal-body static">
-              ${icon(
-                row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
-                'people-source-icon',
-              )}
+              ${icon(SOURCE_KIND_ICONS[row.kind], 'people-source-icon')}
               <span class="cal-text">
                 <span class="cal-title">${row.name}</span>
                 <span class="cal-summary">${row.entity}</span>
