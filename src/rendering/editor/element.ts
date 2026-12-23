@@ -999,7 +999,7 @@ export class CalendarCardProEditor extends LitElement {
       this._pendingUpgrade = false;
       this._upgradeOnOpen();
     }
-    this._syncPick();
+    this._syncPreview();
     this._greet();
     this._holdRegistry();
     if (!this._drawn) return;
@@ -1215,7 +1215,7 @@ export class CalendarCardProEditor extends LitElement {
   /** Draws the preview in the layout being edited (`views/scope-preview.ts`). */
   private _scopePreview = new ScopePreview(
     () => PickView.findEditedCard(this),
-    (card) => this._seePreview(card),
+    (card) => this._syncPick(card),
   );
 
   /**
@@ -1252,7 +1252,7 @@ export class CalendarCardProEditor extends LitElement {
   /** The place a pick was turned on at, while it is on; a move anywhere else ends it. */
   @state() private _pickingAt?: string;
 
-  /** How many more times a missing preview is looked for (`_seePreview`). */
+  /** How many more times a missing preview is looked for (`_syncPick`). */
   private _pickLooks = PICK_LOOKS;
 
   /** The next look for a missing preview, while one is waiting; cleared as the editor closes. */
@@ -2829,7 +2829,7 @@ export class CalendarCardProEditor extends LitElement {
    * Keeps the preview in step with the editor after each render: what it draws, and a pick ended by
    * a move elsewhere in the editor.
    */
-  private _syncPick(): void {
+  private _syncPreview(): void {
     if (
       this._pickingAt !== undefined &&
       (this._quickSetup !== undefined || this._pickingAt !== Navigation.routeKey(this._nav.route))
@@ -2855,7 +2855,7 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param card - The card, where a look found it
    */
-  private _seePreview(card: HTMLElement | undefined): void {
+  private _syncPick(card: HTMLElement | undefined): void {
     if (card !== undefined) {
       clearTimeout(this._pickRetry);
       this._pickRetry = undefined;
@@ -2876,7 +2876,7 @@ export class CalendarCardProEditor extends LitElement {
         this._canPick = false;
         this._endPick(false);
       }
-      this._syncPick();
+      this._syncPreview();
     }, 500);
   }
 
@@ -15059,7 +15059,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Split This Calendar. Its preview goes as the editor next draws (`_syncPick`), or as it
+   * Closes Split This Calendar. Its preview goes as the editor next draws (`_syncPreview`), or as it
    * leaves: Home Assistant and the editor still hold the entry as it was.
    *
    * @param focus - Whether focus returns to the row that opens it
@@ -18073,7 +18073,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Quick Setup. Its preview goes as the editor next draws (`_syncPick`): Home Assistant and
+   * Closes Quick Setup. Its preview goes as the editor next draws (`_syncPreview`): Home Assistant and
    * the editor still hold the card as Quick Setup opened on it.
    */
   private _cancelQuickSetup = (): void => {
