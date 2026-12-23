@@ -407,7 +407,7 @@ Tap the date line to open it, switch on All day, and save: the event moves into 
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
+- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Start, End, and the date a repeat ends on use your Home Assistant profile's date format. Tap a date, or press Enter or Space, to choose it in the card's date picker rather than typing it. Cancel or Escape closes just the picker. You can still type times. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
 - **Location.** Tap it to type.
 
@@ -431,13 +431,13 @@ Before v6, closing the popover with Back, a press outside it or its Close button
 In [grid view](/features/grid-view#moving-events-by-drag) you can also drag a timed event that starts and ends on one day to another time or day, wherever the popover [could change it](#what-each-integration-allows), with a mouse at once or after holding it on a touch screen. An all-day event, or one that runs past midnight, changes in the popover only. `allow_event_edit: false` turns dragging off along with editing.
 
 - **A single event** is saved when you let go. Home Assistant's notification at the foot of the screen then says where it went, such as "Moved to 13:45", with the weekday where it moved to another day, and offers **Undo** for eight seconds, which puts the event back at its old times.
-- **A repeating event** opens the popover at its new times instead, to ask which occurrences move, and nothing is written until you choose and press **Save**. Cancel, Escape, Back or a press outside it throws the move away. It gets no notification.
+- **A repeating event** opens the popover at its new times instead, to ask which occurrences move, and nothing is written until you choose and press **Save**. A series the calendar returns whole has no occurrences to choose between, so it shows **Save** alone. Cancel, Escape, Back or a press outside it throws the move away. It gets no notification.
 
 ### Moving to Another Calendar
 
 Tap the calendar to pick another, and the event moves there when you save, with anything else you changed. The picker offers this card's other calendars that [accept new events](#what-each-integration-allows). The card moves an event by adding it to the new calendar and then deleting it from its own, so moving needs the event's own calendar to allow both changing and deleting it, and both [`allow_event_edit` and `allow_event_delete`](#narrowing-what-the-popover-offers) left on.
 
-A repeating event asks which occurrences you mean. **Only this event** moves that occurrence alone, as a single event. **This and all future events** moves the series from that occurrence on. It is offered only where the series can move whole: not for a series that ends after a number of occurrences, whose count would start again in the new calendar, so set its end to a date first, in the same popover; and not for an occurrence you changed on its own.
+A repeating event asks which occurrences you mean. **Only this event** moves that occurrence alone, as a single event. **This and all future events** moves the series from that occurrence on. It is offered only where the series can move whole: not for a series that ends after a number of occurrences, whose count would start again in the new calendar, so set its end to a date first, in the same popover; and not for an occurrence you changed on its own. There, **Only this event** is the one answer left, and pressing it saves the move at once.
 
 Only what the popover shows moves: the title, times, location, description and repeat. Anything else a calendar keeps about an event, such as a tentative status, guests or reminders, stays behind with the copy that is deleted.
 

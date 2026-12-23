@@ -1322,7 +1322,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 23646 08295a21c6435d4c
+      #adopted 24217 9226d496c1ff443c
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
@@ -1384,7 +1384,15 @@ todos: policy and lock: dom 1, activity 1
               #comment "?lit$#$"
               <div class="when">
                 #comment "?lit$#$"
-                #text "Jun 17, 2026  15:00 – 16:00"
+                <span class="time-part">
+                  #comment "?lit$#$"
+                  #text "Jun 17, 2026  15:00 –"
+                #comment "?lit$#$"
+                #text " "
+                <span class="time-part">
+                  #comment "?lit$#$"
+                  #text "16:00"
+                #comment "?"
               #text "\n        "
               #comment "?lit$#$"
               #text "\n        "

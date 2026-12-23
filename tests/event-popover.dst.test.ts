@@ -1,9 +1,10 @@
 import { expect, it, onTestFinished } from 'vitest';
 
+import { pickEventDate } from './helpers/event-date-picker';
 import { EVENT_POPOVER_TAG, EventPopover } from '../src/rendering/event-popover';
 import { getLocalDateKey } from '../src/utils/dates';
 
-it('keeps the end clock time when the start-date input moves an event across a clock change', async () => {
+it('keeps the end clock time when the picker moves an event across a clock change', async () => {
   const atTen = (day: number) => new Date(2026, 0, day, 10);
   const crossing = Array.from({ length: 364 }, (_, i) => i + 1).find(
     (day) => atTen(day).getTimezoneOffset() !== atTen(day + 1).getTimezoneOffset(),
@@ -37,10 +38,8 @@ it('keeps the end clock time when the start-date input moves an event across a c
   const root = popover.shadowRoot!;
   root.querySelector<HTMLButtonElement>('button.time')!.click();
   await popover.updateComplete;
-  const [startDate, endDate] = root.querySelectorAll<HTMLInputElement>('input[type="date"]');
-  startDate.value = getLocalDateKey(atTen(day));
-  startDate.dispatchEvent(new Event('input'));
-  await popover.updateComplete;
+  const [startDate, endDate] = root.querySelectorAll<HTMLButtonElement>('.date-field');
+  await pickEventDate(startDate, getLocalDateKey(atTen(day)));
 
   expect(endDate.value).toBe(getLocalDateKey(atTen(day + 1)));
   expect(root.querySelectorAll<HTMLInputElement>('input[type="time"]')[1].value).toBe('10:00');

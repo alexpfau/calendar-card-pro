@@ -30,6 +30,7 @@ import { state } from 'lit/decorators.js';
 
 import { drawAvatarRun } from './avatar';
 import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
+import { DatePicker } from './date-picker';
 import { syncIdentityStyles } from './identity-styles';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback, originalOf } from './pointer-feedback';
@@ -43,12 +44,14 @@ import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
 import type { AvatarData } from '../todos/avatar';
+import { intlLocales } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import { formatNameList } from '../utils/format';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
 import { connectionLost } from '../utils/websocket-errors';
+import { getFirstDayOfWeek, isWeekendDate } from '../utils/week';
 import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
@@ -107,6 +110,8 @@ const titlePeopleStyles = css`
 /** The popover's width beside a press. */
 const POPOVER_WIDTH = 340;
 
+type DateField = 'start' | 'end' | 'until';
+
 /** The map preview's size: the popover's width inside its padding, and a strip's height. */
 const MAP_WIDTH = POPOVER_WIDTH - 28;
 const MAP_HEIGHT = 120;
@@ -164,12 +169,6 @@ type StringKey = keyof typeof T;
  * these words, in English in every language, so the popover does too.
  */
 const UNKNOWN_ERROR = 'Unknown error';
-
-/**
- * How long after a question comes up its answers take no pointer's press: a double press's, by the
- * systems' own measure. The panel may grow downward as it asks, which puts an answer where Save was.
- */
-const DOUBLE_PRESS_MS = 500;
 
 const FREQUENCIES = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -297,8 +296,6 @@ export class EventPopover extends Shell.PopoverShell {
    * delete that failed, so trying again takes one press.
    */
   @state() private _scope?: Writes.RecurrenceRange;
-  /** When the question came up (`DOUBLE_PRESS_MS`). */
-  private _askedAt = 0;
   @state() private _error?: string;
   @state() private _map?: {
     tiles: EventMap.MapTile[];
@@ -317,14 +314,12 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _timedBefore?: Times.EventTimes;
   /**
-   * The times and repeat as they stood when the start's date or time field took focus, which every
-   * value typed there is worked out from until the field is left (`_holdStart`). A browser reports
-   * each key as a value of its own, Chromium's year passing 0002 and 0020 on the way to 2027, and
-   * the repeat rebased from the key before was not the repeat a single move gives: a monthly "last
-   * Friday" on Dec 25, typed to Dec 31, passed Dec 3, which has no last weekday, and came out "on
-   * day 31" rather than "last Thursday".
+   * The times and repeat as they stood when a Start field took focus (`_holdStart`).
+   * Choosing Dec 3 and then Dec 31 without leaving Start still moves "last Friday" on Dec 25
+   * to "last Thursday", rather than inheriting the intermediate "day 3" rule.
    */
   private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
+  private _fieldPicker?: { field: HTMLButtonElement; picker: DatePicker };
   /**
    * The `step` a time field had as it took focus, which it keeps until it is left (`fieldStep`).
    * A step changed under Chromium's two-digit entry starts the minutes over: from 19:05, "4" made
@@ -394,6 +389,7 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   protected _clear(): void {
+    this._removeFieldPicker();
     this._endTodo();
     this._letGoBelow();
     this._params = undefined;
@@ -418,6 +414,7 @@ export class EventPopover extends Shell.PopoverShell {
   public showDialog(params: Model.PopoverParams): void {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
+    this._removeFieldPicker();
     // A session it held already ends here, as closing would end it.
     if (this._todo !== params.todo) this._endTodo();
     // A to-do's session draws its content and keeps its own state; the popover frames, places
@@ -544,7 +541,11 @@ export class EventPopover extends Shell.PopoverShell {
    *   event, or while a write is under way, which closes it when done
    */
   public closeDialog(): boolean {
-    if (this._phase === 'update' || this._phase === 'delete') return this._backOut();
+    if (this._fieldPicker) {
+      this._fieldPicker.picker.closeDialog();
+      return false;
+    }
+    if (this._asks) return this._backOut();
     return this._requestClose('discard');
   }
 
@@ -574,15 +575,29 @@ export class EventPopover extends Shell.PopoverShell {
     const phases = changed as Map<string, unknown>;
     if (phases.has('_phase')) {
       const before = phases.get('_phase');
-      if (this._phase === 'update' || this._phase === 'delete') {
-        const answer =
-          this.renderRoot.querySelector<HTMLElement>('.ask input:checked') ??
-          this.renderRoot.querySelector<HTMLElement>('.ask input, .ask button');
-        this._focusOnPurpose(answer);
+      if (this._asks) {
+        this._focusAnswer();
       } else if (this._phase === 'edit' && (before === 'update' || before === 'delete')) {
         this._focusStart();
       }
     }
+  }
+
+  /**
+   * Brings the question into sight and focuses the answer chosen, else the first. On a panel that
+   * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
+   * its top or its foot has come to rest under the answers, with a refusal above it in sight too.
+   */
+  private _focusAnswer(): void {
+    const ask = this.renderRoot.querySelector('.ask');
+    const panel = this._panel;
+    const from = this.renderRoot.querySelector('.error') ?? ask;
+    if (!ask || !panel || !from) return;
+    panel.scrollTop += from.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    this._focusOnPurpose(
+      ask.querySelector<HTMLElement>('input:checked') ??
+        ask.querySelector<HTMLElement>('input, button'),
+    );
   }
 
   /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
@@ -647,7 +662,6 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private _ask(phase: 'update' | 'delete'): void {
     this._scope = undefined;
-    this._askedAt = Date.now();
     this._phase = phase;
   }
 
@@ -663,10 +677,27 @@ export class EventPopover extends Shell.PopoverShell {
     return this._draft?.calendarId === this._params?.calendarId || this._seriesMovable;
   }
 
-  /** Keeps the second press of a double press on Save or Delete from choosing an answer. */
-  private readonly _onAnswerClick = (ev: MouseEvent): void => {
-    if (ev.detail > 0 && Date.now() - this._askedAt < DOUBLE_PRESS_MS) ev.preventDefault();
-  };
+  /** Whether it asks something before it writes: which occurrences, or whether to delete. */
+  private get _asks(): boolean {
+    return this._phase === 'update' || this._phase === 'delete';
+  }
+
+  /**
+   * Runs a button that raises or answers a question, and drops the rest of the same press. What it
+   * does may change what lies under the pointer: a panel growing downward as it asks puts an
+   * answer where Save was, and a write that fails at once puts the same button back. The keyboard,
+   * whose click carries no count, presses as it likes, and a save that asks nothing holds nothing.
+   *
+   * @param run - What the button does
+   * @returns The button's click
+   */
+  private _once(run: () => void): (ev: MouseEvent) => void {
+    return (ev) => {
+      const asked = this._asks;
+      run();
+      if (ev.detail > 0 && (asked || this._asks)) this._guardRepeatPress();
+    };
+  }
 
   /** Saves or deletes the occurrences chosen; nothing while none are. */
   private _confirmScope(): void {
@@ -702,6 +733,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _requestClose(mode: 'save' | 'discard', range?: Writes.RecurrenceRange): boolean {
     if (this._closing) return true;
     if (this._busy) return false;
+    if (mode === 'discard') this._removeFieldPicker();
     const params = this._params;
     const draft = this._draft;
     if (!params || !draft) return this._finish();
@@ -1006,7 +1038,7 @@ export class EventPopover extends Shell.PopoverShell {
    */
   private readonly _onCancel = (ev: Event): void => {
     ev.preventDefault();
-    if (this._phase === 'update' || this._phase === 'delete') {
+    if (this._asks) {
       this._backOut();
       return;
     }
@@ -1118,6 +1150,7 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   disconnectedCallback(): void {
+    this._removeFieldPicker();
     super.disconnectedCallback();
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
@@ -1200,9 +1233,14 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Puts focus where the panel starts, on purpose (`_focusOnPurpose`): `_ghostFocus` never takes
    * it for a derived event's. A to-do's add form starts in its title field however it opened, and
-   * opened by a finger, that guard blurred the title only to focus it again, over and over.
+   * opened by a finger, that guard blurred the title only to focus it again, over and over. Opened
+   * on a question, as by a drop in a grid, it starts on the answers.
    */
   protected _focusStart(): void {
+    if (this._asks) {
+      this._focusAnswer();
+      return;
+    }
     this._focusing = true;
     try {
       super._focusStart();
@@ -1307,7 +1345,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   private _update(changes: Partial<Model.Draft>): void {
     if (!this._draft || this._busy) return;
+    const chose = this._choosesScope;
     this._draft = { ...this._draft, ...changes };
+    // Changed under its question so that one answer is left, or both are again: chosen afresh.
+    if (chose !== this._choosesScope) this._scope = undefined;
     this._error = undefined;
     this._params?.changed?.(this._draft);
   }
@@ -1329,11 +1370,73 @@ export class EventPopover extends Shell.PopoverShell {
     });
   }
 
-  /** Holds the start as it is while its date or time is typed (`_startHeld`). */
+  /** Holds the start across edits until focus leaves its field, not while the picker borrows it. */
   private readonly _holdStart = (): void => {
+    if (this._fieldPicker?.field === this._focused) return;
     const draft = this._draft;
     if (draft) this._startHeld = { times: draft.times, repeat: draft.repeat };
   };
+
+  private _removeFieldPicker(): void {
+    const opened = this._fieldPicker;
+    this._fieldPicker = undefined;
+    opened?.picker.remove();
+  }
+
+  private _openFieldPicker(event: MouseEvent, kind: DateField): void {
+    const field = event.currentTarget;
+    const params = this._params;
+    if (
+      !(field instanceof HTMLButtonElement) ||
+      !params ||
+      !this._editable ||
+      this._busy ||
+      this._fieldPicker
+    )
+      return;
+    const date = Times.parseDate(field.value);
+    if (!date) {
+      Logger.warn('Event popover: the date field has no readable day', kind);
+      return;
+    }
+
+    // Keep the focus return and Back local. A sibling modal lets the form stay open without
+    // treating the picker's pointer and keyboard events as events inside the form's dialog.
+    if (this._focused !== field) this._focusOnPurpose(field);
+    const picker = new DatePicker();
+    const opened = { field, picker };
+    this._fieldPicker = opened;
+    picker.addEventListener('dialog-closed', (ev) => ev.stopPropagation());
+    const rect = field.getBoundingClientRect();
+    picker.showDialog({
+      anchor: { x: rect.x + rect.width / 2, y: rect.bottom, rect, below: true },
+      dark: params.dark,
+      feedback: params.feedback,
+      language: params.cardLanguage ?? params.language,
+      date,
+      ...(params.datePickerCalendar?.() ?? {
+        firstDay: getFirstDayOfWeek('system', this.hass?.locale),
+        todayColor: 'var(--primary-color, #03a9f4)',
+        tints: {},
+        isWeekend: (day: Date) => isWeekendDate(day, this.hass),
+      }),
+      pick: (day) => {
+        if (this._fieldPicker !== opened) return;
+        const value = Times.dateValue(day);
+        if (value === field.value) return;
+        if (kind === 'start') this._setStartDate(value);
+        else if (kind === 'end') this._setEndDate(value);
+        else this._setRule({ end: { kind: 'on', until: value } });
+      },
+      embedded: true,
+      didClose: () => {
+        if (this._fieldPicker !== opened) return;
+        if (field.isConnected && this._focused !== field) this._focusOnPurpose(field);
+        this._removeFieldPicker();
+      },
+    });
+    this.shadowRoot!.append(picker);
+  }
 
   private _setStartDate(value: string): void {
     const from = this._startHeld ?? this._draft;
@@ -1388,12 +1491,6 @@ export class EventPopover extends Shell.PopoverShell {
     if (repeat?.kind !== 'rule') return;
     this._update({ repeat: { kind: 'rule', rule: { ...repeat.rule, ...changes } } });
   }
-
-  /** The repeat's last day, read as it is typed and again once committed, as the times are. */
-  private readonly _setUntil = (ev: Event): void => {
-    const until = (ev.target as HTMLInputElement).value;
-    if (Times.parseDate(until)) this._setRule({ end: { kind: 'on', until } });
-  };
 
   private _toggleWeekday(day: RRule.Weekday): void {
     const repeat = this._draft?.repeat;
@@ -1931,13 +2028,16 @@ export class EventPopover extends Shell.PopoverShell {
   private _renderTime(): TemplateResult {
     const params = this._params!;
     const draft = this._draft!;
-    const span = Model.spanText(draft.times, params.language, params.hour24);
+    const span = Model.spanParts(draft.times, params.language, params.hour24);
+    const words = html`<span class="time-part">${span[0]}</span>${
+        span[1] ? html` <span class="time-part">${span[1]}</span>` : nothing
+      }`;
     const rule = Model.writtenRule(draft);
     const ruleText =
       draft.repeat.kind === 'custom' ? this._ruleText(draft.repeat.raw) : this._ruleText(rule);
 
     if (this._editing !== 'time') {
-      const summary = html`<div class="when">${span}</div>
+      const summary = html`<div class="when">${words}</div>
         ${draft.times.allDay ? html`<div class="sub">${this._t('allDay')}</div>` : nothing}
         ${ruleText ? html`<div class="sub">${ruleText}</div>` : nothing}`;
       return this._editable
@@ -1956,13 +2056,6 @@ export class EventPopover extends Shell.PopoverShell {
     }
 
     const times = draft.times;
-    // Each field is read as it is typed into (`input`) and as the browser commits it (`change`, with
-    // every key in Chromium, only once the field is left in Safari, where Save stayed hidden until
-    // then).
-    const field =
-      (setter: (value: string) => void) =>
-      (ev: Event): void =>
-        setter((ev.target as HTMLInputElement).value);
     // A time a clock change skips moves to the first one that exists, and given back to the field
     // while it was still being typed in, the next key went into the hour it moved to: "2" then "P"
     // on a spring day read 3 PM. Such a time is taken once the field is left; any other as typed.
@@ -1975,15 +2068,8 @@ export class EventPopover extends Shell.PopoverShell {
         if (bound === 'start') this._setStartTime(value);
         else this._setEndTime(value);
       };
-    const startDate = field((value) => this._setStartDate(value));
     const startTime = time('start');
-    const endDate = field((value) => this._setEndDate(value));
     const endTime = time('end');
-    // The start is held while its date or its time is typed (`_startHeld`), and let go once the
-    // field is left, after a time held back until then is taken.
-    const startDateLeft = (): void => {
-      this._startHeld = undefined;
-    };
     // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
     // it shows and saves as it is (`fieldStep`). A field keeps the step it took focus with until it
     // is left (`_stepHeld`).
@@ -2014,7 +2100,7 @@ export class EventPopover extends Shell.PopoverShell {
       endTime(ev);
       letStepGo();
     };
-    return html`<div class="cell time open" role="group" aria-label=${span}>
+    return html`<div class="cell time open" role="group" aria-label=${span.join(' ')}>
       <label class="row">
         ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
         <input
@@ -2028,19 +2114,12 @@ export class EventPopover extends Shell.PopoverShell {
       <div class="row">
         ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
         <span class="fields">
-          <input
-            type="date"
-            aria-label=${this._t('start')}
-            .value=${Times.dateValue(times.start)}
-            @focus=${this._holdStart}
-            @input=${startDate}
-            @change=${startDate}
-            @blur=${startDateLeft}
-          />
+          ${this._dateField('start', Times.dateValue(times.start))}
           ${
             times.allDay
               ? nothing
               : html`<input
+                  class="clock-field"
                   type="time"
                   step=${step('start')}
                   aria-label=${this._t('start')}
@@ -2059,17 +2138,12 @@ export class EventPopover extends Shell.PopoverShell {
       <div class="row">
         ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
         <span class="fields">
-          <input
-            type="date"
-            aria-label=${this._t('end')}
-            .value=${Times.dateValue(times.end)}
-            @input=${endDate}
-            @change=${endDate}
-          />
+          ${this._dateField('end', Times.dateValue(times.end))}
           ${
             times.allDay
               ? nothing
               : html`<input
+                  class="clock-field"
                   type="time"
                   step=${step('end')}
                   aria-label=${this._t('end')}
@@ -2085,9 +2159,70 @@ export class EventPopover extends Shell.PopoverShell {
       <div class="divider"></div>
       ${this._renderRepeat()}
       <button class="done" aria-expanded="true" @click=${() => this._closeTime()}>
-        ${span}${fieldEnd(mdiChevronUp)}
+        <span>${words}</span>${fieldEnd(mdiChevronUp)}
       </button>
     </div>`;
+  }
+
+  /** Matches Home Assistant's numeric date input without changing the form's stored day. */
+  private _numericEventDate(date: Date, language: string, format: string | undefined): string {
+    const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
+    if (format === 'system')
+      return new Intl.DateTimeFormat(undefined, Zone.intl(options)).format(date);
+    const formatter = new Intl.DateTimeFormat(intlLocales(language), Zone.intl(options));
+    if (format !== 'DMY' && format !== 'MDY' && format !== 'YMD') return formatter.format(date);
+
+    const parts = formatter.formatToParts(date);
+    const find = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value;
+    const values = { D: find('day'), M: find('month'), Y: find('year') };
+    if (!values.D || !values.M || !values.Y) return formatter.format(date);
+    const last = parts[parts.length - 1];
+    const suffix =
+      last?.type === 'literal' && !(language === 'bg' && format === 'YMD') ? last.value : '';
+    const order =
+      format === 'DMY'
+        ? [values.D, values.M, values.Y]
+        : format === 'MDY'
+          ? [values.M, values.D, values.Y]
+          : [values.Y, values.M, values.D];
+    return order.join(find('literal') ?? '') + suffix;
+  }
+
+  private _dateField(kind: DateField, value: string): TemplateResult {
+    const language = this._cardLanguage;
+    const locale = this.hass?.locale;
+    const numericLanguage = locale?.language ?? this._params!.language;
+    const format = locale?.date_format;
+    const date = Times.parseDate(value);
+    const short = date ? this._numericEventDate(date, numericLanguage, format) : value;
+    const full = date
+      ? new Intl.DateTimeFormat(intlLocales(language), Zone.intl({ dateStyle: 'full' })).format(
+          date,
+        )
+      : value;
+    const label = kind === 'until' ? `${this._t('repeat')}, ${this._t('endLabel')}` : this._t(kind);
+    return html`<button
+      type="button"
+      class="date-field"
+      value=${value}
+      aria-labelledby=${`event-date-label-${kind} event-date-value-${kind}`}
+      aria-haspopup="dialog"
+      @focus=${kind === 'start' ? this._holdStart : nothing}
+      @blur=${
+        kind === 'start'
+          ? (ev: FocusEvent) => {
+              if (this._fieldPicker?.field !== ev.currentTarget) this._startHeld = undefined;
+            }
+          : nothing
+      }
+      @click=${(ev: MouseEvent) => this._openFieldPicker(ev, kind)}
+    >
+      <span class="visually-hidden" id=${`event-date-label-${kind}`}>${label}</span>
+      <span class="visually-hidden" id=${`event-date-value-${kind}`} lang=${language}>${full}</span>
+      <bdi aria-hidden="true" lang=${format === 'system' ? nothing : numericLanguage}>${short}</bdi
+      >${fieldEnd(mdiCalendarBlankOutline)}
+    </button>`;
   }
 
   /**
@@ -2273,13 +2408,7 @@ export class EventPopover extends Shell.PopoverShell {
                     />
                     ${this._t('occurrences')}`
                 : rule.end.kind === 'on'
-                  ? html`<input
-                      type="date"
-                      aria-label=${this._t('on')}
-                      .value=${rule.end.until}
-                      @input=${this._setUntil}
-                      @change=${this._setUntil}
-                    />`
+                  ? this._dateField('until', rule.end.until)
                   : nothing
             }
           </span>
@@ -2555,7 +2684,6 @@ export class EventPopover extends Shell.PopoverShell {
             type="radio"
             name="scope"
             .checked=${this._scope === range}
-            @click=${this._onAnswerClick}
             @change=${() => (this._scope = range)}
           />
           <span>${text}</span>
@@ -2570,10 +2698,10 @@ export class EventPopover extends Shell.PopoverShell {
       <b>${question}</b>
       ${
         asksDelete
-          ? html`<button class="btn danger" @click=${() => void this._delete('')}>
+          ? html`<button class="btn danger" @click=${this._once(() => void this._delete(''))}>
               ${this._t('delete')}
             </button>`
-          : html`<button class="btn" @click=${() => void this._requestClose('save', '')}>
+          : html`<button class="btn" @click=${this._once(() => this._requestClose('save', ''))}>
               ${this._t('thisEvent')}
             </button>`
       }
@@ -2609,7 +2737,7 @@ export class EventPopover extends Shell.PopoverShell {
         <button
           class="btn ${asksDelete ? 'danger' : 'primary'} confirm"
           ?disabled=${this._scope === undefined}
-          @click=${() => this._confirmScope()}
+          @click=${this._once(() => this._confirmScope())}
         >
           ${this._t(asksDelete ? 'delete' : 'save')}
         </button>
@@ -2622,7 +2750,7 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn words" @click=${() => this._ask('delete')}>
+          ? html`<button class="btn words" @click=${this._once(() => this._ask('delete'))}>
               ${this._t('delete')}
             </button>`
           : nothing
@@ -2632,7 +2760,7 @@ export class EventPopover extends Shell.PopoverShell {
           ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
                 ${this._t('cancel')}
               </button>
-              <button class="btn primary" @click=${() => this._requestClose('save')}>
+              <button class="btn primary" @click=${this._once(() => this._requestClose('save'))}>
                 ${this._t(params.mode === 'new' ? 'add' : 'save')}
               </button>`
           : nothing
@@ -2740,6 +2868,9 @@ export class EventPopover extends Shell.PopoverShell {
     .when {
       font-weight: 600;
       font-size: 16px;
+    }
+    .time-part {
+      display: inline-block;
       white-space: pre-wrap;
     }
     .sub {
@@ -2774,6 +2905,7 @@ export class EventPopover extends Shell.PopoverShell {
       gap: 6px;
     }
     .open input:not(.switch),
+    .date-field,
     .row-choice {
       height: 28px;
       padding: 0 8px;
@@ -2788,7 +2920,8 @@ export class EventPopover extends Shell.PopoverShell {
     }
     /* A repeat row's choice (choice-menu.ts): its value and the up-and-down mark, in the field
        a select drew here, opening the card's menu rather than the browser's. */
-    .row-choice {
+    .row-choice,
+    .date-field {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -2806,12 +2939,33 @@ export class EventPopover extends Shell.PopoverShell {
       inline-size: 16px;
       block-size: 16px;
     }
+    .open input.clock-field,
+    .date-field {
+      height: auto;
+      min-height: 28px;
+    }
+    .date-field {
+      justify-content: space-between;
+      gap: 6px;
+      padding-inline: 8px;
+    }
+    .date-field > bdi {
+      overflow-wrap: anywhere;
+    }
+    .date-field > .field-end {
+      inline-size: 18px;
+      block-size: 18px;
+      flex: none;
+      fill: CanvasText;
+    }
     @media (hover: hover) {
-      .row-choice:hover {
+      .row-choice:hover,
+      .date-field:hover {
         background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
       }
     }
-    .row-choice:active {
+    .row-choice:active,
+    .date-field:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .short {
@@ -2880,11 +3034,14 @@ export class EventPopover extends Shell.PopoverShell {
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      max-inline-size: 100%;
+      padding-inline: 0;
       border: 0;
       background: transparent;
       color: var(--dim-text);
       font: inherit;
       font-size: 13px;
+      text-align: end;
       cursor: pointer;
     }
     .with-pin {
@@ -3244,6 +3401,8 @@ export class EventPopover extends Shell.PopoverShell {
       border: 1.5px solid transparent;
       border-radius: inherit;
       cursor: pointer;
+      /* Clear of the foot, which stays over a scrolling panel's last rows. */
+      scroll-margin-block-end: calc(56px + var(--panel-end));
     }
     .scope input::before {
       content: '';
