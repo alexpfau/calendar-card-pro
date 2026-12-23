@@ -11516,7 +11516,11 @@ class CalendarCardPro extends LitElement {
    * that takes one, since a length drawn is an event's.
    */
   private get _drawsNewEvents(): boolean {
-    return this.effectiveView === 'grid' && this._dayTapsAdd && this._canAddEvents;
+    return (
+      this.effectiveView === 'grid' &&
+      DayActions.dayActionKind(this.config.day_tap_action) === 'add' &&
+      this._canAddEvents
+    );
   }
 
   /**
