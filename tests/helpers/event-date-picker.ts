@@ -14,7 +14,10 @@ export async function readDatePicker(form: ShadowRoot): Promise<DatePicker> {
   });
   await picker.updateComplete;
   await picker.updateComplete;
-  Object.defineProperty(root.querySelector('.panel')!, 'animate', { value: undefined });
+  Object.defineProperty(root.querySelector('.panel')!, 'animate', {
+    configurable: true,
+    value: undefined,
+  });
   return picker;
 }
 

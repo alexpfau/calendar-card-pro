@@ -363,6 +363,9 @@ const WARM_UP_ROUNDS = 10;
 /** How long the warm-up waits on definitions before it is drawn away regardless, in ms. */
 const WARM_UP_MS = 10_000;
 
+/** How many times a preview's card not found is looked for again, half a second apart. */
+const PICK_LOOKS = 4;
+
 /**
  * The custom elements below a node, through every shadow root but its own, that are not defined
  * yet, by tag: each still has the prototype it was created with, `HTMLElement`'s. Read off the
@@ -814,7 +817,7 @@ export class CalendarCardProEditor extends LitElement {
     this._pickRetry = undefined;
     // The code editor keeps the preview, which goes back to the card as written: the layout it
     // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
-    this._scopePreview.sync(undefined);
+    this._scopePreview.stop();
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
     if (this._registryHeld) EntityColors.releaseEntityColors(this._registryChanged);
@@ -996,7 +999,7 @@ export class CalendarCardProEditor extends LitElement {
       this._pendingUpgrade = false;
       this._upgradeOnOpen();
     }
-    this._syncPick();
+    this._syncPreview();
     this._greet();
     this._holdRegistry();
     if (!this._drawn) return;
@@ -1210,20 +1213,10 @@ export class CalendarCardProEditor extends LitElement {
   private _legendForms = new Map<FieldId, Types.ToolbarLegendMode>();
 
   /** Draws the preview in the layout being edited (`views/scope-preview.ts`). */
-  private _scopePreview = new ScopePreview(() => this._previewPlace());
-
-  /**
-   * Where the preview's card is. Quick Setup's and Split's answers are drawn on the card being
-   * edited wherever it stands, a stack's included, once it is told for certain; a layout is
-   * previewed only on a card on its own, as Pick From Preview is offered only there.
-   *
-   * @returns The card, where it is found, and what to watch for the next one
-   */
-  private _previewPlace(): PickView.PreviewPlace {
-    return this._quickSetup !== undefined || this._split !== undefined
-      ? PickView.findEditedCard(this)
-      : PickView.placeOf(this, PickView.findPreviewCard(this));
-  }
+  private _scopePreview = new ScopePreview(
+    () => PickView.findEditedCard(this),
+    (card) => this._syncPick(card),
+  );
 
   /**
    * Whether Quick Setup's banner shows: decided by the session's first configuration, a fresh
@@ -1260,20 +1253,19 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _pickingAt?: string;
 
   /** How many more times a missing preview is looked for (`_syncPick`). */
-  private _pickLooks = 4;
+  private _pickLooks = PICK_LOOKS;
 
   /** The next look for a missing preview, while one is waiting; cleared as the editor closes. */
   private _pickRetry?: ReturnType<typeof setTimeout>;
 
   /** Pick From Preview in the preview (`views/pick.ts`). */
-  private _picker = new PickView.PreviewPicker({
+  private _picker = new PickView.PreviewPicker(this, {
     label: (part, touch) =>
       this._string(this._ctx, touch ? 'pick.tap' : 'pick.click', {
         label: this._pickName(part),
       }),
     pick: (part) => this._pickPart(part),
     cancel: () => this._endPick(true),
-    find: () => PickView.findPreviewCard(this),
   });
 
   /** The jump list's count line, as the last render drew it, announced as the query changes. */
@@ -1718,9 +1710,11 @@ export class CalendarCardProEditor extends LitElement {
    * shows Grid · The card opens in Month".
    *
    * @param ctx - Schema context
-   * @returns The sentence, or `undefined` where the preview shows the card as it opens
+   * @returns The sentence, or `undefined` where the preview shows the card as it opens, or where no
+   *   card in it is certainly this one, so nothing is drawn there
    */
   private _previewSentence(ctx: SchemaCtx): string | undefined {
+    if (!this._canPick) return undefined;
     const scope = this._previewedScope();
     if (scope?.fullSize) return this._string(ctx, 'full_size.preview');
     const previewed = scope?.view;
@@ -2834,47 +2828,58 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Keeps Pick From Preview in step with the dialog after each render: the button only while the
-   * preview is found, looked for again a few times while it is not yet drawn, and a pick ended by a
-   * move elsewhere in the editor or by the preview going away.
+   * Keeps the preview in step with the editor after each render: what it draws, and a pick ended by
+   * a move elsewhere in the editor.
    */
-  private _syncPick(): void {
-    const card = PickView.findPreviewCard(this);
-    if (this._config && this.isConnected && this._drawnLanguage !== undefined) {
-      const scope = this._previewedScope();
-      const named = Workspace.viewForWorkspace(this._namedWorkspace() ?? 'shared');
-      const unlocked =
-        scope === undefined &&
-        this._quickSetup === undefined &&
-        this._split === undefined &&
-        named === undefined;
-      const dialogCard = card as (HTMLElement & { editMode?: boolean }) | undefined;
-      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false);
-    }
-    if ((card !== undefined) !== this._canPick) this._canPick = card !== undefined;
-    // One look waits at a time, and none while the editor is closed, so none outlives it.
+  private _syncPreview(): void {
     if (
-      card === undefined &&
-      this._pickLooks > 0 &&
-      this._pickRetry === undefined &&
-      this.isConnected
-    ) {
-      this._pickLooks--;
-      this._pickRetry = setTimeout(() => {
-        this._pickRetry = undefined;
-        if (this.isConnected) this._syncPick();
-      }, 500);
-    }
-    if (this._pickingAt === undefined) return;
-    if (
-      card === undefined ||
-      this._quickSetup !== undefined ||
-      this._pickingAt !== Navigation.routeKey(this._nav.route)
+      this._pickingAt !== undefined &&
+      (this._quickSetup !== undefined || this._pickingAt !== Navigation.routeKey(this._nav.route))
     ) {
       this._endPick(false);
-    } else {
-      this._picker.attach(card);
     }
+    if (!this._config || !this.isConnected || this._drawnLanguage === undefined) return;
+    const scope = this._previewedScope();
+    const named = Workspace.viewForWorkspace(this._namedWorkspace() ?? 'shared');
+    const unlocked =
+      scope === undefined &&
+      this._quickSetup === undefined &&
+      this._split === undefined &&
+      named === undefined;
+    this._scopePreview.sync(scope, unlocked);
+  }
+
+  /**
+   * Keeps Pick From Preview in step with the preview: the button only while the card is found, and
+   * a pick on the card that takes its place. A stack draws its cards a moment after itself, so where
+   * none is found the button stays, and a pick waits, until it is looked for again; a preview not
+   * yet drawn is looked for a few times more.
+   *
+   * @param card - The card, where a look found it
+   */
+  private _syncPick(card: HTMLElement | undefined): void {
+    if (card !== undefined) {
+      clearTimeout(this._pickRetry);
+      this._pickRetry = undefined;
+      this._pickLooks = PICK_LOOKS;
+      this._canPick = true;
+      if (this._pickingAt !== undefined) this._picker.attach(card);
+      return;
+    }
+    // Off the card at once, as it may still be there and no longer the one.
+    this._picker.detach();
+    // One look waits at a time, and none while the editor is closed, so none outlives it.
+    if (this._pickRetry !== undefined || !this.isConnected) return;
+    if (this._pickLooks < PICK_LOOKS) {
+      this._canPick = false;
+      this._endPick(false);
+    }
+    if (this._pickLooks === 0) return;
+    this._pickLooks--;
+    this._pickRetry = setTimeout(() => {
+      this._pickRetry = undefined;
+      this._syncPreview();
+    }, 500);
   }
 
   /** The Pick From Preview button: turns a pick on, or off again. */
@@ -2883,13 +2888,24 @@ export class CalendarCardProEditor extends LitElement {
       this._endPick(false);
       return;
     }
-    const card = PickView.findPreviewCard(this);
+    const { card } = PickView.findEditedCard(this);
     if (card === undefined) {
       this._canPick = false;
       return;
     }
     this._pickingAt = Navigation.routeKey(this._nav.route);
     this._picker.attach(card);
+    // Safari focuses no button on a press, and Escape would then close the dialog, not the pick.
+    Focus.focusFirst(this.renderRoot, [Focus.byFocusKey('pick')]);
+    // In a tall stack the card may be far down. Not where the preview sits below the editor, as on
+    // a phone, where the line saying a pick is on would scroll away.
+    const [mine, its] = [this.getBoundingClientRect(), card.getBoundingClientRect()];
+    if (
+      card !== PickView.findPreviewCard(this) &&
+      (its.left >= mine.right || its.right <= mine.left)
+    ) {
+      card.scrollIntoView?.({ block: 'nearest' });
+    }
   };
 
   /**
@@ -3991,7 +4007,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param config - The configuration, nested
    */
   private _dispatchConfig(config: Record<string, unknown>): void {
-    this._scopePreview.wrote(config, () => PickView.findEditedCard(this).card);
+    this._scopePreview.wrote(config);
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config } }));
   }
 
@@ -15047,7 +15063,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Split This Calendar. Its preview goes as the editor next draws (`_syncPick`), or as it
+   * Closes Split This Calendar. Its preview goes as the editor next draws (`_syncPreview`), or as it
    * leaves: Home Assistant and the editor still hold the entry as it was.
    *
    * @param focus - Whether focus returns to the row that opens it
@@ -17986,6 +18002,8 @@ export class CalendarCardProEditor extends LitElement {
     this._quickSetupAnswer(
       QuickSetup.answersForStory(session.answers, id, session.opening, this.hass?.states),
     );
+    // Safari focuses no radio on a press, so Escape would close the dialog, not Quick Setup.
+    this._keepFocusInQuickSetup();
   }
 
   /**
@@ -18061,7 +18079,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Quick Setup. Its preview goes as the editor next draws (`_syncPick`): Home Assistant and
+   * Closes Quick Setup. Its preview goes as the editor next draws (`_syncPreview`): Home Assistant and
    * the editor still hold the card as Quick Setup opened on it.
    */
   private _cancelQuickSetup = (): void => {

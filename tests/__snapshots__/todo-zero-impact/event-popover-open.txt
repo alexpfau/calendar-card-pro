@@ -1337,7 +1337,7 @@ todos: policy and lock: dom 1, activity 1
             #text "Dentist"
             #text "\n          "
           #text "\n          "
-          <button class="btn details-exit" type="button" aria-label="Close" title="Close">
+          <button data-guard-press="" class="btn details-exit" type="button" aria-label="Close" title="Close">
             #text "\n            "
             #comment "?lit$#$"
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

@@ -87,8 +87,9 @@ the configuration.
   available immediately. A pointer click that closes the picker starts the shell's 500ms press
   guard (`_guardRepeatPress` in `popover-shell.ts`) at that click's viewport coordinates. A
   press starting within 4px for a mouse or 12px for touch stays guarded through its click,
-  even if it ends later. During the same window, the underlying form also blocks presses on
-  its backdrop and its Add, Save, and Delete buttons, at any distance. Once the picker leaves
+  even if it ends later. During the same window, the guard also blocks presses starting on
+  the closing picker, or on the underlying form's backdrop or any button that writes or
+  dismisses the form, at any distance. Once the picker leaves
   the modal layer (after its 180ms closing animation, or at once with reduced motion), other
   presses work outside the radius, including ones ending inside it. The guard does not cancel
   native touch scrolling or keyboard and assistive clicks.

@@ -2134,10 +2134,10 @@ export abstract class PopoverShell extends LitElement {
 
   /**
    * Keeps a repeat press near the transition off the controls just revealed. A form's backdrop
-   * and commit buttons are guarded at any distance: even a drifting tap must not lose a draft
-   * or write it. Capture above both surfaces, leaving native touch events free to scroll.
+   * and buttons that write or dismiss it are guarded at any distance. A press on a departing
+   * picker stays guarded if it lifts over the form. Leave native touch events free to scroll.
    */
-  protected _guardRepeatPress(origin: MouseEvent): void {
+  protected _guardRepeatPress(origin: MouseEvent, guardClosingSurface = false): void {
     if (!origin.detail) return;
     const view = this.ownerDocument.defaultView;
     if (!view) return;
@@ -2187,7 +2187,10 @@ export abstract class PopoverShell extends LitElement {
           expire();
           return;
         }
-        pressBlocked = nearOrigin(ev) || onFormAction(ev);
+        pressBlocked =
+          nearOrigin(ev) ||
+          onFormAction(ev) ||
+          (guardClosingSurface && this._closing && ev.composedPath().includes(this));
         if (pressBlocked) blockedPointers.add(ev.pointerId);
       } else if (
         ev instanceof PointerEvent &&

@@ -56,7 +56,7 @@
       #text "Add event"
       #text "\n          "
     #text "\n          "
-    <button class="btn reveal">
+    <button data-guard-press="" class="btn reveal">
       #text "\n            "
       #comment "?lit$#$"
       #text "Close"

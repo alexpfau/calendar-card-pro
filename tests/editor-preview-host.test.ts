@@ -10,10 +10,18 @@
  * from that value on every change, configured before it is put in place, as `hui-card` does. A
  * test that fired the event at a host without the guard would pass where Home Assistant fails.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeHass, goEntry, keysOf, storedEntries } from './helpers/editor-host';
+import { answerNullForFocusElsewhere } from './helpers/active-element';
+import {
+  fakeHass,
+  goEntry,
+  goOverview,
+  goPage,
+  keysOf,
+  storedEntries,
+} from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { PREVIEW_CHANGED_EVENT } from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -208,27 +216,11 @@ async function split(dialog: { editor: Editor }): Promise<void> {
 /** The calendar entries a configuration holds, across its profiles. */
 const entityCount = (config: Raw): number => storedEntries(config).length;
 
-const activeElement = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!;
-
-beforeEach(() => {
-  // happy-dom's `ShadowRoot.activeElement` throws while focus is in another shadow tree, where a
-  // browser answers null; the card asks it as it draws.
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', {
-    ...activeElement,
-    get(this: ShadowRoot) {
-      try {
-        return activeElement.get!.call(this);
-      } catch {
-        return null;
-      }
-    },
-  });
-});
+answerNullForFocusElsewhere();
 
 afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   document.body.replaceChildren();
-  Object.defineProperty(ShadowRoot.prototype, 'activeElement', activeElement);
 });
 
 describe('a preview on the card, with Home Assistant’s editor beside it', () => {
@@ -652,6 +644,16 @@ async function openStack(config: StackConfig, options?: StackOptions): Promise<S
 const ours = (title = 'Our Week'): Raw => ({ ...structuredClone(OPENING), title });
 const stackOf = (...cards: Raw[]): StackConfig => ({ type: 'vertical-stack', cards });
 
+/** Opens a layout's Which Events page, from wherever the editor is. */
+async function openLayout(dialog: StackDialog, scope: Types.EffectiveView): Promise<void> {
+  (dialog.editor as unknown as { _nav: unknown })._nav = {
+    route: { kind: 'page', page: 'which_events', scope },
+    trail: [{ route: { kind: 'overview' } }],
+  };
+  dialog.editor.requestUpdate();
+  await settle(dialog.editor);
+}
+
 describe('a preview in a stack’s editor (backlog item 914)', () => {
   it.each([
     ['Quick Setup', quickSetup],
@@ -722,25 +724,19 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
     expect(dialog.shows).toEqual(['written', 'preview']);
   });
 
-  it('puts the card back on Cancel, and as a move to a layout’s page ends a split', async () => {
+  it('puts the card back on Cancel, and draws the layout of the page a split is left for', async () => {
     const dialog = await openStack(stackOf(ours(), ours('Sibling')));
     await quickSetup(dialog);
     await press(dialog.editor, '[data-quick-setup-cancel]');
     expect(dialog.shows).toEqual(['written', 'written']);
 
-    // A layout is previewed only on a card on its own, so the page asks nothing of this one, whose
-    // split preview has to go all the same.
     await split(dialog);
     expect(dialog.shows).toEqual(['preview', 'written']);
-    (dialog.editor as unknown as { _nav: unknown })._nav = {
-      route: { kind: 'page', page: 'which_events', scope: 'grid' },
-      trail: [],
-    };
-    dialog.editor.requestUpdate();
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['preview', 'written']);
+    expect(shown.get(dialog.cards[0])!.slice(-1)[0]).toEqual({ ...ours(), view: 'grid' });
+    await goOverview(dialog.editor);
     await settle(dialog.editor);
-    expect(
-      (dialog.editor as unknown as { _previewedScope(): unknown })._previewedScope(),
-    ).toMatchObject({ view: 'grid' });
     expect(dialog.shows).toEqual(['written', 'written']);
     expect(dialog.taken).toEqual([]);
   });
@@ -977,6 +973,257 @@ describe('a preview in a stack’s editor (backlog item 914)', () => {
       await settle(dialog.editor);
       expect(dialog.shows).toEqual(shows);
     }
+    expect(dialog.taken).toEqual([]);
+  });
+});
+
+describe('Pick From Preview in a stack’s editor (backlog item 922)', () => {
+  const button = (dialog: StackDialog) =>
+    dialog.editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="pick"]');
+  const said = (dialog: StackDialog) =>
+    dialog.editor.shadowRoot!.querySelector('.scope-preview-text')?.textContent?.trim();
+  const layers = (dialog: StackDialog) =>
+    dialog.cards.map((card) => card.shadowRoot!.querySelector('.ccp-pick-layer') !== null);
+  const pointAt = (card: Card, type: string) =>
+    card
+      .shadowRoot!.querySelector('.card-header')!
+      .dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, cancelable: true }));
+
+  it('works on the card edited alone, and opens what is clicked on it', async () => {
+    const dialog = await openStack(stackOf(ours(), ours(), ours('Sibling')), { path: [1] });
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([false, true, false]);
+
+    // Nothing on the others opens anything.
+    pointAt(dialog.cards[0], 'click');
+    pointAt(dialog.cards[2], 'click');
+    await settle(dialog.editor);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('true');
+
+    pointAt(dialog.cards[1], 'click');
+    await settle(dialog.editor);
+    expect(
+      dialog.editor.shadowRoot!.querySelector('.page[data-page="card_header"]'),
+    ).not.toBeNull();
+    expect(layers(dialog)).toEqual([false, false, false]);
+    expect(dialog.taken).toEqual([]);
+  });
+
+  it.each([
+    ['the overview', undefined],
+    // The page of the layout the card opens in, where the preview is asked for nothing.
+    ['a page that draws nothing of its own', 'list'],
+  ] as const)('goes on in the card that takes its place, on %s', async (_, scope) => {
+    const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1] });
+    if (scope !== undefined) await openLayout(dialog, scope);
+    await press(dialog.editor, '[data-focus="pick"]');
+    const [, before] = dialog.cards;
+    const kept = button(dialog);
+    dialog.outer.value = { ...dialog.held, title: 'Today' };
+    await settle(dialog.editor);
+    expect(dialog.cards[1]).not.toBe(before);
+    expect(layers(dialog)).toEqual([false, true]);
+    // The very button, so it was never away in between, when the stack had no cards yet.
+    expect(button(dialog)).toBe(kept);
+    expect(kept!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('ends on Escape though the press that started it focused nothing, as Safari’s', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    const start = button(dialog)!;
+    const focused = vi.spyOn(start, 'focus');
+    start.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await settle(dialog.editor);
+    expect(dialog.editor.shadowRoot!.activeElement).toBe(start);
+    expect(focused).toHaveBeenCalledWith({ preventScroll: true });
+
+    const heard = vi.fn();
+    dialog.outer.addEventListener('keydown', heard);
+    const escape = { key: 'Escape', bubbles: true, composed: true, cancelable: true };
+    start.dispatchEvent(new KeyboardEvent('keydown', escape));
+    await settle(dialog.editor);
+    expect(layers(dialog)).toEqual([false, false]);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('false');
+    // The dialog never hears of it, so it stays open.
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  describe('Escape with focus elsewhere', () => {
+    /** Presses Escape on an element, and says whether anything past the editor's dialog heard of it. */
+    const escapeOn = (target: Element): boolean => {
+      const heard = vi.fn();
+      // Where Home Assistant's dialog closes from, and the browser its own.
+      window.addEventListener('keydown', heard);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      window.removeEventListener('keydown', heard);
+      expect(event.defaultPrevented).toBe(heard.mock.calls.length === 0);
+      return heard.mock.calls.length > 0;
+    };
+    const picking = (dialog: StackDialog) =>
+      button(dialog)!.getAttribute('aria-pressed') === 'true';
+    const within = (dialog: StackDialog, markup: string): Element => {
+      const place = document.createElement('div');
+      place.innerHTML = markup;
+      (dialog.outer.getRootNode() as ShadowRoot).append(place);
+      return place.querySelector('[data-focused]')!;
+    };
+
+    it.each([
+      ['on the dialog itself', '<dialog open data-focused></dialog>'],
+      ['on a button of the dialog’s', '<dialog open><button data-focused></button></dialog>'],
+    ])('ends the pick alone, %s, and then lets go', async (_, markup) => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      const focused = within(dialog, markup);
+      expect(escapeOn(focused)).toBe(true);
+
+      await press(dialog.editor, '[data-focus="pick"]');
+      expect(escapeOn(focused)).toBe(false);
+      await settle(dialog.editor);
+      expect(picking(dialog)).toBe(false);
+      expect(layers(dialog)).toEqual([false, false]);
+      expect(escapeOn(focused)).toBe(true);
+    });
+
+    it('ends it from a sibling and from the card edited, whatever it says of itself', async () => {
+      for (const at of [0, 1]) {
+        const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+        await press(dialog.editor, '[data-focus="pick"]');
+        const header = dialog.cards[at].shadowRoot!.querySelector('.card-header')!;
+        if (at === 0) header.setAttribute('aria-expanded', 'true');
+        expect(escapeOn(header)).toBe(false);
+        await settle(dialog.editor);
+        expect(picking(dialog)).toBe(false);
+      }
+    });
+
+    it.each([
+      ['a popover', '<div popover="manual"><button data-focused></button></div>'],
+      ['the button of an open list', '<button aria-expanded="true" data-focused></button>'],
+      [
+        'a dialog in the dialog',
+        '<dialog open><dialog open><button data-focused></button></dialog></dialog>',
+      ],
+    ])('leaves it to %s on top', async (_, markup) => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      expect(escapeOn(within(dialog, markup))).toBe(true);
+      expect(picking(dialog)).toBe(true);
+    });
+
+    it('leaves it to a control of the editor that takes it for itself', async () => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      const control = dialog.editor.shadowRoot!.querySelector('[data-focus="add"]')!;
+      const taken = vi.fn((event: Event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      control.addEventListener('keydown', taken);
+      expect(escapeOn(control)).toBe(false);
+      expect(taken).toHaveBeenCalledTimes(1);
+      expect(picking(dialog)).toBe(true);
+    });
+
+    it('leaves it to another dialog', async () => {
+      const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+      await press(dialog.editor, '[data-focus="pick"]');
+      const other = document.body.appendChild(document.createElement('div'));
+      const focused = document.createElement('button');
+      other.attachShadow({ mode: 'open' }).append(focused);
+      expect(escapeOn(focused)).toBe(true);
+      expect(picking(dialog)).toBe(true);
+    });
+  });
+
+  it('comes off a card still there the moment it is no longer certain', async () => {
+    const dialog = await openStack(stackOf(ours(), ours()));
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([true, false]);
+    // One editor for both tabs, which keeps the first card's object on the equal second.
+    dialog.stack._selectedCard = 1;
+    dialog.editor.requestUpdate();
+    await dialog.editor.updateComplete;
+    expect(layers(dialog)).toEqual([false, false]);
+  });
+
+  it('ends with the tab, and is offered for the next', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    await press(dialog.editor, '[data-focus="pick"]');
+    dialog.stack.select(1);
+    expect(layers(dialog)).toEqual([false, false]);
+    await settle(dialog.editor);
+    expect(button(dialog)!.getAttribute('aria-pressed')).toBe('false');
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(layers(dialog)).toEqual([false, true]);
+  });
+
+  it('is not offered where the card is not certain, nor is a layout drawn', async () => {
+    const shared = ours();
+    const dialog = await openStack(stackOf(shared, shared), { path: [1] });
+    expect(button(dialog)).toBeNull();
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['written', 'written']);
+    // Nor said to be: neither a layout's page nor Full-Size Settings speaks of the preview.
+    expect(said(dialog)).toBeUndefined();
+    await goPage(dialog.editor, 'full_size');
+    expect(said(dialog)).toBeUndefined();
+
+    const certain = await openStack(stackOf(ours(), ours('Sibling')));
+    await openLayout(certain, 'grid');
+    expect(said(certain)).toBe('Preview shows Grid · The card opens in List');
+    await goPage(certain.editor, 'full_size');
+    expect(said(certain)).toMatch(/^Preview shows the full-size view/);
+  });
+
+  it('goes once the card is gone for good', async () => {
+    const dialog = await openStack(stackOf(ours(), ours('Sibling')));
+    await press(dialog.editor, '[data-focus="pick"]');
+    dialog.cards[0].remove();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await settle(dialog.editor);
+    expect(button(dialog)).toBeNull();
+    expect(dialog.editor.shadowRoot!.querySelector('[data-pick-banner]')).toBeNull();
+  });
+
+  it.each([
+    ['beside the editor, brought into view', 600, 1],
+    ['below it, as on a phone, left where it is', 0, 0],
+  ])('starts with the card %s', async (_, left, times) => {
+    const dialog = await openStack(stackOf(ours('Sibling'), ours()), { path: [1] });
+    const at = (x: number) => () => ({ left: x, right: x + 400 }) as DOMRect;
+    dialog.editor.getBoundingClientRect = at(0);
+    dialog.cards[1].getBoundingClientRect = at(left);
+    const scrolled = vi.fn();
+    dialog.cards[1].scrollIntoView = scrolled;
+    await press(dialog.editor, '[data-focus="pick"]');
+    expect(scrolled).toHaveBeenCalledTimes(times);
+  });
+
+  it('draws the layout of the page open on the card edited, and lets it try others elsewhere', async () => {
+    const toolbar = { show: true, view_switcher: true, view_switcher_layouts: ['list', 'grid'] };
+    const dialog = await openStack(stackOf(ours('Sibling'), { ...ours(), toolbar }), { path: [1] });
+    // As Home Assistant marks a preview: with both.
+    for (const card of dialog.cards) card.editMode = true;
+    dialog.editor.requestUpdate();
+    await settle(dialog.editor);
+    const switching = () =>
+      dialog.cards.map(
+        (card) => (card as unknown as { _previewSwitching: boolean })._previewSwitching,
+      );
+    expect(switching()).toEqual([false, true]);
+
+    await openLayout(dialog, 'grid');
+    expect(dialog.shows).toEqual(['written', 'preview']);
+    expect(dialog.cards[1].effectiveView).toBe('grid');
+    expect(switching()).toEqual([false, false]);
     expect(dialog.taken).toEqual([]);
   });
 });

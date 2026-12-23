@@ -1767,6 +1767,7 @@ export function itemSession(
                             dirty && !gone
                               ? html`<button
                                   class="btn end words cancel"
+                                  data-guard-press
                                   @click=${() => close(closeIt)}
                                 >
                                   ${session.ha('ui.common.cancel', 'Cancel')}
@@ -2118,7 +2119,7 @@ export function addSession(
       queueMicrotask(() => growAll(drawnIn));
       return html`
         <h2 id="popover-title" class="visually-hidden" tabindex="-1">${strings.addTodo}</h2>
-        <button class="btn reveal" @click=${() => closeIt()}>
+        <button class="btn reveal" data-guard-press @click=${() => closeIt()}>
           ${session.ha('ui.common.close', 'Close')}
         </button>
         <div class="group todo-pop-head">
@@ -2273,7 +2274,7 @@ export function addSession(
               busy || title.trim()
               ? html`<div class="foot">
                   ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
-                  <button class="btn end words cancel" @click=${() => closeIt()}>
+                  <button class="btn end words cancel" data-guard-press @click=${() => closeIt()}>
                     ${session.ha('ui.common.cancel', 'Cancel')}
                   </button>
                   <button

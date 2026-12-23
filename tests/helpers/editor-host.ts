@@ -105,6 +105,7 @@ import * as TodoList from '../../src/rendering/editor/todo-list';
 import { todoOnly } from '../../src/rendering/editor/todos';
 import { universeIndex } from '../../src/rendering/editor/universe';
 import * as Value from '../../src/rendering/editor/value';
+import { CARD_TAG } from '../../src/rendering/editor/views/pick';
 import * as WordLists from '../../src/rendering/editor/word-lists';
 import {
   type EditorWorkspace,
@@ -2543,6 +2544,22 @@ export function lastConfig(editor: EditorElement): Record<string, unknown> | und
     throw new Error('lastConfig reads what an editor reported since mountEditor mounted it.');
   }
   return reported[reported.length - 1];
+}
+
+/**
+ * Puts an editor in a dialog like Home Assistant's, beside a preview of its card, for what the
+ * editor says of one. The card is a stand-in that takes no configuration.
+ *
+ * @param editor - An editor `mountEditor` mounted
+ */
+export async function besidePreview(editor: EditorElement): Promise<void> {
+  const dialog = document.createElement('div');
+  const card = Object.assign(document.createElement(CARD_TAG), { preview: true });
+  if (card.shadowRoot === null) card.attachShadow({ mode: 'open' });
+  dialog.attachShadow({ mode: 'open' }).append(editor, card);
+  document.body.append(dialog);
+  await editor.updateComplete;
+  await editor.updateComplete;
 }
 
 /**

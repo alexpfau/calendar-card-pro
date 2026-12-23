@@ -109,6 +109,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.dispatchEvent(new Event('blur'));
   document.body.replaceChildren();
   vi.useRealTimers();
   recorder.uninstall();
@@ -511,33 +512,48 @@ describe('the add form shared with a to-do', () => {
         .querySelector<HTMLElement>('.picker-choices')
         ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
     ).toBe('rebeccapurple');
+    const pointer = (kind: string, clientX: number) =>
+      new PointerEvent(kind, {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        pointerType: 'touch',
+        pointerId: 5,
+        clientX,
+        clientY: 400,
+        detail: kind === 'click' ? 1 : 0,
+      });
     const tap = (target: Element, clientX: number) => {
-      for (const kind of ['pointerdown', 'pointerup', 'click']) {
-        target.dispatchEvent(
-          new PointerEvent(kind, {
-            bubbles: true,
-            composed: true,
-            cancelable: true,
-            pointerType: 'touch',
-            pointerId: 5,
-            clientX,
-            clientY: 400,
-            detail: kind === 'click' ? 1 : 0,
-          }),
-        );
-      }
+      for (const kind of ['pointerdown', 'pointerup', 'click'])
+        target.dispatchEvent(pointer(kind, clientX));
     };
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    Object.defineProperty(calendar.querySelector('.panel')!, 'animate', {
+      value: () => ({ finished, cancel: vi.fn() }),
+    });
     tap(calendar.querySelector('.foot button:last-child')!, 120);
     await settle([popover, card]);
-    vi.advanceTimersByTime(240);
+    vi.advanceTimersByTime(145);
+    expect(picker.isConnected).toBe(true);
+    const down = pointer('pointerdown', 136);
+    calendar.querySelector('dialog')!.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    finish();
+    await settle([picker, popover, card]);
+    vi.advanceTimersByTime(255);
+    const add = footButton(root, 'Add');
+    add.dispatchEvent(pointer('pointerup', 136));
+    expect(add.dispatchEvent(pointer('click', 136))).toBe(false);
     tap(footButton(root, 'Add'), 134);
+    tap(footButton(root, 'Cancel'), 134);
     await settle([popover, card]);
     expect(picker.isConnected).toBe(false);
     expect(root.activeElement).toBe(date);
     expect(root.querySelector('dialog')?.open).toBe(true);
     expect(date.value).toBe('2026-11-20');
     expect(at.fake.calls).toEqual([]);
-    vi.advanceTimersByTime(260);
+    vi.advanceTimersByTime(110);
     tap(footButton(root, 'Add'), 134);
     await settle([popover, card]);
     expect(at.fake.calls.map(({ message }) => message.service)).toEqual(['add_item']);
