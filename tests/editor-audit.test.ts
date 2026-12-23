@@ -652,6 +652,21 @@ describe('Stored Settings, its groups', () => {
     expect(all.day_tap_action.value).toBe('Add Event');
   });
 
+  it('words a day’s `overlay`, which v7.2’s betas took, as from YAML, and resets it', async () => {
+    const editor = await mountEditor({
+      ...LISTED,
+      tap_action: { action: 'overlay' },
+      day_tap_action: { action: 'overlay' },
+    });
+    await openAudit(editor);
+    expect(rows(editor).tap_action.value).toBe('Open Full Size');
+    expect(rows(editor).day_tap_action.value).toBe('overlay (From YAML)');
+
+    await act(editor, 'day_tap_action', 'reset');
+    expect(lastConfig(editor)).not.toHaveProperty('day_tap_action');
+    expect(lastConfig(editor)!.tap_action).toEqual({ action: 'overlay' });
+  });
+
   it('words a number with its box’s unit once, whether the YAML writes the unit or not', async () => {
     const editor = await mountEditor({
       config_version: VERSION,

@@ -713,12 +713,76 @@ describe('the add form shared with a to-do', () => {
       const card = await mount({ ...LIST_CARD, view, tap_action: { action: 'add-event' } }, at);
       await rememberTodo(card);
       const count = requests.length;
+      expect($(card, '.card-tap-control')!.getAttribute('aria-label')).toBe('Add');
       $(card, '.card-tap-control')!.click();
       await settle([card]);
       expect(requests).toHaveLength(count + 1);
       expect(last().dialogParams.shared?.mode, view).toBe(mode);
       card.remove();
     }
+  });
+
+  it('keeps what Month added last across an add in Grid', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, view: 'month', day_tap_action: { action: 'add-event' } },
+      at,
+      500,
+    );
+    const day = async () => {
+      await press(card, '.day-add-button');
+      return last().dialogParams.shared!.mode;
+    };
+    const switchTo = async (view: string) => {
+      await press(card, `.view-switcher-segment[data-view="${view}"]`);
+      await settle([card]);
+    };
+    /** Saves one through the form, switched to a mode first where it opened on the other. */
+    const save = async (mode: 'Event' | 'To-do') => {
+      const popover = await shown(card, at);
+      const root = popover.shadowRoot!;
+      modeButton(root, mode).click();
+      await settle([popover, card]);
+      type(root.querySelector<HTMLTextAreaElement>('.cell.title')!, 'Bins out');
+      await settle([popover, card]);
+      footButton(root, 'Add').click();
+      await settle([popover, card]);
+      at.fake.calls[at.fake.calls.length - 1]?.resolve();
+      await settle([popover, card]);
+      popover.remove();
+    };
+
+    expect(await day()).toBe('event');
+    await save('To-do');
+    expect(at.fake.calls).toHaveLength(1);
+    expect(await day()).toBe('todo');
+
+    await switchTo('grid');
+    expect(await day()).toBe('event');
+    await save('Event');
+    expect(at.created).toHaveLength(1);
+    await switchTo('month');
+    expect(await day(), 'a to-do added in Month, an event in Grid').toBe('todo');
+
+    await save('Event');
+    expect(await day()).toBe('event');
+    await switchTo('grid');
+    await day();
+    await save('To-do');
+    expect(at.fake.calls).toHaveLength(2);
+    await switchTo('month');
+    expect(await day(), 'an event added in Month, a to-do in Grid').toBe('event');
+  });
+
+  it('opens the to-do form for the card’s own add-event where only a list can take something', async () => {
+    const at = home(false);
+    const card = await mount({ ...LIST_CARD, tap_action: { action: 'add-event' } }, at);
+    const control = $(card, '.card-tap-control')!;
+    expect(control.getAttribute('aria-label')).toBe('Add to-do');
+    control.click();
+    await settle([card]);
+    expect(last().dialogParams.shared).toBeUndefined();
+    expect(last().dialogParams.todo).toBeDefined();
   });
 
   it('adds events alone from a toolbar button of the author’s own', async () => {

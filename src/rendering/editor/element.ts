@@ -156,7 +156,7 @@ import * as CreateView from './views/create-in-ha';
 import * as Focus from './views/focus';
 import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
-import { icon } from './views/icon';
+import { SOURCE_KIND_ICONS, icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
 import * as MenuView from './views/menu';
 import * as MoveCopyView from './views/move-copy';
@@ -7317,8 +7317,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold, or a tap
-   * on a day, opens it,
+   * The line leading to the Full-Size Settings page: Taps', while the card's tap or hold opens it,
    * and To-dos View's, while Offered On keeps the To-dos view for the card opened full size and
    * something on the card opens it (`QuickSetup.opensFullSize`). Where nothing does, a hint says so
    * instead (`_renderSwitcherHint`).
@@ -7337,9 +7336,7 @@ export class CalendarCardProEditor extends LitElement {
     const opens = (action: unknown): boolean =>
       Helpers.isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION;
     const config = this._config!;
-    if (!opens(config.tap_action) && !opens(config.hold_action) && !opens(config.day_tap_action)) {
-      return undefined;
-    }
+    if (!opens(config.tap_action) && !opens(config.hold_action)) return undefined;
     return this._fullSizeLinkTo('xlink:full_size', ctx);
   }
 
@@ -7587,6 +7584,10 @@ export class CalendarCardProEditor extends LitElement {
       }
       const action = Helpers.isConfigBlock(value) ? value.action : undefined;
       if (typeof action !== 'string') return undefined;
+      // A day's `overlay`, which v7.2's betas took, runs nothing: not named as though it did.
+      if (field.node.name === 'day_tap_action' && action === Constants.OVERLAY_ACTION) {
+        return this._string(ctx, 'value.from_yaml', { value: action });
+      }
       const key = `${HA_ACTION_LABEL_PREFIX}${action}`;
       const words = withCardActionLabels(this.hass, this._ctx.language)?.localize?.(key);
       if (typeof words === 'string' && words !== '' && words !== key) return words;
@@ -10332,17 +10333,20 @@ export class CalendarCardProEditor extends LitElement {
         ? nothing
         : html`<div class="add-offers" data-add-offers>
             <span class="hint">${this._string(ctx, 'profiles.add.found')}</span>
-            ${offers.map((offer) =>
-              CalendarView.textButton(
+            ${offers.map((offer) => {
+              const label = this._string(ctx, Subforms.OFFER_KEYS[offer.kind], {
+                name: offer.name,
+              });
+              return CalendarView.textButton(
                 {
-                  label: this._string(ctx, Subforms.OFFER_KEYS[offer.kind], { name: offer.name }),
+                  label: offer.ambiguous ? `${label} (${offer.entity})` : label,
                   focus: `add-offer:${offer.entity}`,
-                  iconPath: mdiPlus,
+                  iconPath: offer.kind === 'person' ? mdiPlus : SOURCE_KIND_ICONS[offer.kind],
                   onPress: () => update(AddProfile.take(draft, offer)),
                 },
                 ' link-button add-offer',
-              ),
-            )}
+              );
+            })}
             ${
               offers.length > 1
                 ? CalendarView.textButton(
@@ -10362,6 +10366,7 @@ export class CalendarCardProEditor extends LitElement {
       const name = list
         ? TodoList.listName(entity, hass)
         : Entities.entityDisplayName(entity, this.hass);
+      const removeName = this._string(ctx, 'profiles.sources.remove', { name });
       return {
         key: entity,
         kind: list ? ('list' as const) : ('calendar' as const),
@@ -10372,7 +10377,7 @@ export class CalendarCardProEditor extends LitElement {
             ? undefined
             : this._string(ctx, 'profiles.add.moves', { owner: this._profileName(from) }),
         remove: {
-          name: this._string(ctx, 'profiles.sources.remove', { name }),
+          name: name === entity ? removeName : `${removeName} (${entity})`,
           onRemove: () => update({ ...draft, sources: draft.sources.filter((e) => e !== entity) }),
         },
       };

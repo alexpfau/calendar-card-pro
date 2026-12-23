@@ -535,9 +535,8 @@ profiles:
 With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-event), a tap in a
 lane of lists alone adds a to-do to its list instead of an event: the add form opens on **To-do**,
 on the lane's first list, due on the day tapped. In Grid it is due at the quarter hour tapped on any
-list you pick that keeps times.
-`add-event` in `tap_action` or `hold_action` does the same in the lane, even on a card where no
-calendar takes new events and the action adds nothing anywhere else.
+list you pick that keeps times. `add-event` in `tap_action` or `hold_action` does the same in the
+lane.
 
 - Where several lists share the lane, the form starts on the first one the
   [filter](#hiding-lists-with-the-filter) shows, and its list picker offers the others.
@@ -1278,8 +1277,8 @@ day_tap_action:
   to-do's due day, and back. Each keeps the rest of its form, such as the event's times and the
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
-  device. A press in Grid always opens it on **Event**, and changes nothing about what **+** opens
-  on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
+  device. A press in Grid opens it on **Event** except in a
+  [lane of lists alone](#in-a-profiles-lane), and changes nothing about what **+** opens on. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
 - A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
   no due date, so a to-do with only a title takes one press; from a pressed day it is due that
   day. Pick another list the filter shows in the form; one that cannot keep a
@@ -1293,9 +1292,8 @@ day_tap_action:
 
 ::: details Where Only Events Are Added
 [Drawing an event](/features/actions#drawing-an-event-in-grid-view) in Grid adds an event only,
-since a to-do has no length, and so does a toolbar button of your own that runs `add-event`. A tap or
-hold on the card with `add-event` runs only where a calendar takes new events. While the card is
-edited, nothing adds. In the
+since a to-do has no length, and so does a toolbar button of your own that runs `add-event`. While the
+card is edited, nothing adds. In the
 [full-size card](/features/header-toolbar#opening-the-card-full-size), the form opens on the mode
 the card it came from would open on, Grid's days aside, and what you add with there is not
 remembered.

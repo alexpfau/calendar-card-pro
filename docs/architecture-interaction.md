@@ -125,8 +125,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   nothing, as `eventActionKind` reads an event's. `_runDayTap` runs both through one path, from a
   press, a day's button or the day panel's title: `_addEventAt` opens the popover on a new event,
   as the add button does, and a Home Assistant action is forwarded filled under the first calendar
-  the card shows (`handleDayAction`). Only `add` draws in a grid (`_dayTapsAdd`) and names a day's
-  button as + is named (`_addName`); another action leaves the button named by its date.
+  the card shows (`handleDayAction`). Only `add` draws in a grid, and only where a
+  calendar takes new events (`_drawsNewEvents`); it also names a day's button as + is named
+  (`_dayTapsAdd`, `_addName`), and another action leaves the button named by its date.
 
 `eventFields` reads the event from `_source`, not the row, with the calendar's text replacement
 applied, and `fillEventAction` fills `{title}`, `{start}` and the rest into the action's strings.
@@ -419,9 +420,9 @@ add to-dos alone, the to-do form opens by itself. In Grid's time area the to-do 
 pressed on each list chosen that keeps times (`AddSeed.time`), and the "New event" block leaves the
 grid while the form shows its to-do half (`PopoverParams.modeShown`). A press in a list's own lane,
 by `day_tap_action` or the card's `add-event` action, opens it in To-do mode on that lane's lists
-(`_addTodoInLane`, `laneList`) and remembers no mode. Where no calendar takes new events, the card's
-`add-event` action adds a to-do in such a lane alone: it runs nowhere else, so nothing advertises the
-card as pressable, and only a press in such a lane arms for it (`_addContextAt`, `_pressAddsTodo`).
+(`_addTodoInLane`, `laneList`) and remembers no mode; so does a hold in Grid lifted there without
+moving. The card's own `add-event` runs wherever either can be added (`_addsOnDay`), and the control
+standing in for it is named as a day's button is (`_tapControl`).
 
 - **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
   the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day

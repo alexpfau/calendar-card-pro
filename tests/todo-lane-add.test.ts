@@ -364,17 +364,17 @@ describe('a press in a list’s own lane', () => {
     expect(last().dialogParams.shared?.mode).toBe('event');
   });
 
-  it('adds a to-do for the card’s own add-event in the lane alone, where no calendar takes an event', async () => {
+  it('adds a to-do for the card’s own add-event wherever it is pressed, where no calendar takes an event', async () => {
     const at = home(false);
     const card = await mount(
       { ...CARD, day_tap_action: 'none', tap_action: { action: 'add-event' } },
       at,
     );
     const haCard = card.shadowRoot!.querySelector('ha-card')!;
-    // Nothing advertises the card as pressable: the action runs in the lane alone.
-    expect(haCard.getAttribute('role')).not.toBe('button');
+    expect(haCard.querySelector('.card-tap-control')?.getAttribute('aria-label')).toBe('Add to-do');
     await tap(card, laneCell(card, BEN_LANE));
-    expect(requests).toEqual([]);
+    expect(last().dialogParams.shared).toBeUndefined();
+    expect(last().dialogParams.todo).toBeDefined();
     await tap(card, laneCell(card, 'Household'));
     const params = last().dialogParams;
     expect(params.shared).toBeUndefined();
@@ -382,7 +382,7 @@ describe('a press in a list’s own lane', () => {
     expect(listOf((await shown(card, at)).shadowRoot!).chosen).toBe(CHORES);
   });
 
-  it('adds one for a hold there too, and nothing for a hold elsewhere', async () => {
+  it('adds one for a hold there too, and for a hold elsewhere', async () => {
     const at = home(false);
     const card = await mount(
       { ...CARD, day_tap_action: 'none', hold_action: { action: 'add-event' } },
@@ -395,9 +395,10 @@ describe('a press in a list’s own lane', () => {
       await settle([card]);
     };
     await hold(laneCell(card, BEN_LANE));
-    expect(requests).toEqual([]);
-    await hold(laneCell(card, 'Household'));
     expect(last().dialogParams.todo).toBeDefined();
+    await hold(laneCell(card, 'Household'));
+    expect(requests).toHaveLength(2);
+    expect(listOf((await shown(card, at)).shadowRoot!).chosen).toBe(CHORES);
   });
 
   it('adds none there for the card’s own add-event while the card is edited', async () => {
@@ -534,11 +535,69 @@ describe('a tap in a list’s own slice of Grid', () => {
       tap_action: { action: 'add-event' },
     });
     await tap(card, plane, X[BEN], Y(10, 20));
-    expect(requests).toEqual([]);
+    expect(due((await shown(card, at)).shadowRoot!, 'time')).toBe('10:15');
     await tap(card, plane, X.Household, Y(10, 20));
+    expect(requests).toHaveLength(2);
     const root = (await shown(card, at)).shadowRoot!;
     expect(listOf(root).chosen).toBe(CHORES);
     expect(due(root, 'time')).toBe('10:15');
+  });
+
+  it('adds the lane’s own to-do for a hold lifted where it began, as a tap there does', async () => {
+    const at = home();
+    // Groceries is the card's first list, and Chores has the lane.
+    const { card, plane } = await grid(at, { todo_lists: [GROCERIES, HOUSEHOLD[0]] });
+    pointer(plane, 'pointerdown', X.Household, Y(10, 20), 'touch');
+    vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+    pointer(plane, 'pointerup', X.Household, Y(10, 20), 'touch');
+    await settle([card]);
+    expect(requests).toHaveLength(1);
+    expect(last().dialogParams.shared?.mode).toBe('todo');
+    expect(card.shadowRoot!.querySelector('.grid-new-event')).toBeNull();
+    const root = (await shown(card, at)).shadowRoot!;
+    expect(listOf(root).chosen).toBe(CHORES);
+    expect(due(root, 'date')).toBe('2026-11-21');
+    expect(due(root, 'time')).toBe('10:15');
+  });
+
+  it('adds events alone once a draft in the all-day band has left its first day', async () => {
+    const at = home();
+    // An all-day event gives the grid its band.
+    Object.assign(at.hass, {
+      callApi: async (_method: string, path: string) =>
+        path.includes(`${BEN}?`)
+          ? [{ summary: 'Fair', start: { date: '2026-11-21' }, end: { date: '2026-11-22' } }]
+          : [],
+    });
+    const { card } = await grid(at);
+    const band = card.shadowRoot!.querySelector<HTMLElement>('.grid-allday-band')!;
+    const headers = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.grid-day-header')];
+    for (const [index, header] of headers.entries()) {
+      const rect = { left: 50 + index * 150, top: 20, width: 150, height: 40 };
+      vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
+        ...rect,
+        x: rect.left,
+        y: rect.top,
+        right: rect.left + rect.width,
+        bottom: rect.top + rect.height,
+        toJSON: () => rect,
+      } as DOMRect);
+    }
+    const draw = async (...days: number[]) => {
+      pointer(band, 'pointerdown', 75, 40, 'touch');
+      vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
+      for (const day of days) pointer(band, 'pointermove', 75 + day * 150, 40, 'touch');
+      pointer(band, 'pointerup', 75 + (days[days.length - 1] ?? 0) * 150, 40, 'touch');
+      await settle([card]);
+      const { times, shared } = last().dialogParams;
+      const length = (times!.end.getTime() - times!.start.getTime()) / 86_400_000;
+      return { allDay: times!.allDay, length, shared: shared?.mode };
+    };
+    const still = await draw();
+    expect(still).toMatchObject({ allDay: true, shared: 'event' });
+    expect(await draw(1)).toEqual({ allDay: true, length: still.length + 1, shared: undefined });
+    // Back on its first day, it is still a length the viewer drew.
+    expect(await draw(1, 0)).toEqual({ ...still, shared: undefined });
   });
 
   it('adds from a lane whose lists take no to-do as anywhere else, and leaves the card’s tap where no list does', async () => {

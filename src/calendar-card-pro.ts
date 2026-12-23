@@ -1231,8 +1231,8 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether the card's own action of this kind would run: one is configured, and it is not
-   * `add-event` on a card that cannot add one now (`_canAddEvents`), `reset` on a card
-   * with nothing a reset could ever undo (`_canReset`), `expand` where nothing folds: a layout
+   * `add-event` on a card that can add neither an event nor a to-do now (`_addsOnDay`), `reset`
+   * on a card with nothing a reset could ever undo (`_canReset`), `expand` where nothing folds: a layout
    * other than List, or no compact limits or heights (`hasCompactModeLimits`), nor `back` while
    * the card is being edited, when leaving the page would take the editor with it, nor `overlay`
    * then, which would open over the editor. Such an action is no action at all: no tab stop,
@@ -1245,7 +1245,7 @@ class CalendarCardPro extends LitElement {
   private _cardActionRuns(kind: 'tap' | 'hold'): boolean {
     const action = kind === 'hold' ? this.config.hold_action : this.config.tap_action;
     if (!action || action.action === 'none') return false;
-    if (action.action === Constants.ADD_EVENT_ACTION) return this._canAddEvents;
+    if (action.action === Constants.ADD_EVENT_ACTION) return this._addsOnDay;
     if (action.action === Constants.RESET_ACTION) return this._canReset;
     if (action.action === 'expand') return this.hasCompactModeLimits();
     if (action.action === Constants.BACK_ACTION || action.action === Constants.OVERLAY_ACTION) {
@@ -1306,7 +1306,7 @@ class CalendarCardPro extends LitElement {
     return (chrome?.shownCanAdd ?? chrome?.canAdd) === true;
   }
 
-  /** Whether the add form can add something on a pressed day: an event, or a to-do. */
+  /** Whether the add form can add something for a press on a day or the card: an event, or a to-do. */
   private get _addsOnDay(): boolean {
     return this._canAddEvents || (!this._isBeingEdited && this._listsTakeTodos);
   }
@@ -1330,15 +1330,13 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a tap on a day, where it shows no event, runs something there: `day_tap_action` adds
-   * and the card can add an event or a to-do now (`_addsOnDay`), opens the card full size on it and the card is neither
-   * being edited nor full size already, or it is one of Home Assistant's actions and the card is
-   * not being edited. Every other value reads as `none`, which leaves such a tap to `tap_action`,
-   * as `event_tap_action` does for events (`dayActionKind`).
+   * an event or a to-do and the card can add one now (`_addsOnDay`), or it is one of Home
+   * Assistant's actions and the card is not being edited. Every other value reads as `none`, which
+   * leaves such a tap to `tap_action`, as `event_tap_action` does for events (`dayActionKind`).
    */
   private get _dayTapsActive(): boolean {
     const kind = DayActions.dayActionKind(this.config.day_tap_action);
     if (kind === 'add') return this._addsOnDay;
-    if (kind === 'overlay') return !this._isBeingEdited && !this.overlayFrame;
     return kind === 'forward' && !this._isBeingEdited;
   }
 
@@ -1349,15 +1347,11 @@ class CalendarCardPro extends LitElement {
 
   /**
    * How this render draws each day as a button that runs `day_tap_action` on it, or undefined
-   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), as the toolbar's
-   * Open Full Size button is where it opens the card full size, the day its description in both,
-   * and by the day itself where it runs another action.
+   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), and by the day
+   * itself where it runs another action.
    */
   private get _dayAddButtons(): Activation.DayAddButtons | undefined {
     if (!this._dayTapsActive) return undefined;
-    if (DayActions.dayActionKind(this.config.day_tap_action) === 'overlay') {
-      return { label: Localize.getTranslations(this.effectiveLanguage).openFullSize };
-    }
     if (!this._dayTapsAdd) return {};
     return {
       label: this._addName(this._listsTakeTodos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
@@ -10835,17 +10829,13 @@ class CalendarCardPro extends LitElement {
     // a press on an event a drag may move, which lifts it.
     const holds =
       !onLink &&
-      (draftFrom !== undefined ||
-        moveFrom !== undefined ||
-        this._holdRunsFor(tapTarget) ||
-        this._pressAddsTodo('hold', addContext));
+      (draftFrom !== undefined || moveFrom !== undefined || this._holdRunsFor(tapTarget));
     // A press arms only when it could end in something: the card's own tap or hold, the
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
       onLink
         ? !swipeable && !edgeSwipe
         : !this._hasTapAction &&
-          !this._pressAddsTodo('tap', addContext) &&
           !holds &&
           !tapTarget &&
           !dayHit &&
@@ -11077,6 +11067,7 @@ class CalendarCardPro extends LitElement {
         this._gridDaysInView(),
       );
       if (!day) return;
+      if (day.timestamp !== anchor.timestamp) draft.moved = true;
       shown.times = GridDraft.allDayDraft(anchor.timestamp, day.timestamp);
       draft.under = day.element;
     } else {
@@ -12118,7 +12109,7 @@ class CalendarCardPro extends LitElement {
    * @param hit - Where the press landed
    * @returns Whether it is
    */
-  private _laneTakesTodo(hit: Activation.DayHit | undefined): boolean {
+  private _laneTakesTodo(hit: Activation.DayHit | null | undefined): boolean {
     if (hit?.lane === undefined || this._isBeingEdited) return false;
     const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
     if (!lists) return false;
@@ -12174,8 +12165,7 @@ class CalendarCardPro extends LitElement {
   /**
    * Where a press landed, events walked past, for the card's own `add-event` action: read only
    * while `tap_action` or `hold_action` is `add-event`, so a hold on an event on Thursday adds
-   * on Thursday. Where no calendar takes a new event, that action adds nothing anywhere but in a
-   * list's own lane, where it adds a to-do (backlog item 509), so only a press there is read.
+   * on Thursday, or a to-do due on it where only a list can take one.
    *
    * @param ev - A pointer-down on `ha-card`
    * @param path - The path the press is read from (`_pressPath`)
@@ -12188,30 +12178,9 @@ class CalendarCardPro extends LitElement {
     const adds = (action: Types.ActionConfig | null | undefined) =>
       action?.action === Constants.ADD_EVENT_ACTION;
     if (!adds(this.config.tap_action) && !adds(this.config.hold_action)) return undefined;
-    if (!path) return undefined;
+    if (!path || !this._addsOnDay) return undefined;
     const at = { x: ev.clientX, y: ev.clientY };
-    if (this._canAddEvents) return Activation.findDayHit(path, ev.currentTarget, at, true);
-    if (!this._hasListLanes) return undefined;
-    const hit = Activation.findDayHit(path, ev.currentTarget, at, true);
-    return this._laneTakesTodo(hit) ? hit : undefined;
-  }
-
-  /**
-   * Whether the card's own `add-event` of this kind adds a to-do for the press under way where it
-   * runs nowhere else: no calendar takes a new event, and the press is in a list's own lane that
-   * takes a to-do (`_addContextAt`). A press there arms for it, and nothing advertises the card as
-   * pressable elsewhere (`_cardActionRuns`).
-   *
-   * @param kind - Which of the card's actions
-   * @param context - Where the press landed, for the card's own `add-event` (`_addContextAt`)
-   * @returns Whether it does
-   */
-  private _pressAddsTodo(
-    kind: 'tap' | 'hold',
-    context: Activation.DayHit | null | undefined,
-  ): boolean {
-    const action = kind === 'hold' ? this.config.hold_action : this.config.tap_action;
-    return context != null && action?.action === Constants.ADD_EVENT_ACTION && !this._canAddEvents;
+    return Activation.findDayHit(path, ev.currentTarget, at, true);
   }
 
   /**
@@ -12414,6 +12383,11 @@ class CalendarCardPro extends LitElement {
         this._releasePressFocus();
         this._dropMove(move, moved, ev);
       }
+    } else if (draft && !draft.moved && this._laneTakesTodo(dayHit)) {
+      // A hold let go where it began, in a list's own lane, adds the to-do a tap there adds.
+      this._releasePressFocus();
+      this._endDraft();
+      this._runDayTap(dayHit ?? undefined, origin);
     } else if (draft && drawn) {
       // The new event drawn: the popover opens on it, beside its piece under the pointer, and
       // the block stays while it is open. A hold let go where it began drew no length, and adds
@@ -12433,7 +12407,7 @@ class CalendarCardPro extends LitElement {
       if (tapTarget && this._eventHoldRuns) {
         this._releasePressFocus();
         this._runEventAction(tapTarget.target, 'hold', origin);
-      } else if (this._hasHoldAction || this._pressAddsTodo('hold', this._pointerAddContext)) {
+      } else if (this._hasHoldAction) {
         Logger.debug('Executing hold action');
         this._releasePressFocus();
         Actions.handleAction(this, this.config, 'hold', actions, this._shownEntries);
@@ -12454,7 +12428,7 @@ class CalendarCardPro extends LitElement {
         this._releasePressFocus();
         this._runDayTap(dayHit, origin);
         ranOffEvents = true;
-      } else if (this._hasTapAction || this._pressAddsTodo('tap', this._pointerAddContext)) {
+      } else if (this._hasTapAction) {
         Logger.debug('Executing tap action');
         this._releasePressFocus();
         Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
@@ -12978,11 +12952,10 @@ class CalendarCardPro extends LitElement {
    * Runs `day_tap_action` on a day: a press on it where it shows no event, its button from the
    * keyboard, or the day panel's title.
    *
-   * `add-event` opens a new event there (`_addEventAt`), and `overlay` opens the card full size on
-   * the day (`_openOverlay`). One of Home Assistant's actions goes to Home Assistant with the day's
-   * fields filled in (`fillDayAction`): the day, and in a grid's time area the quarter hour
-   * pressed, as `add-event` would start a new event there. Nothing runs while the card is being
-   * edited.
+   * `add-event` opens a new event there (`_addEventAt`). One of Home Assistant's actions goes to
+   * Home Assistant with the day's fields filled in (`fillDayAction`): the day, and in a grid's
+   * time area the quarter hour pressed, as `add-event` would start a new event there. Nothing runs
+   * while the card is being edited.
    *
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for a new event's popover to open beside
@@ -13003,7 +12976,7 @@ class CalendarCardPro extends LitElement {
       this._addEventAt(hit, origin, dayTimestamp, panel ? 'last' : 'press');
       return;
     }
-    if ((kind !== 'forward' && kind !== 'overlay') || !action || this._isBeingEdited) return;
+    if (kind !== 'forward' || !action || this._isBeingEdited) return;
 
     // A narrow month runs on the day it lists, wherever nothing names another, as it adds.
     const timestamp =
@@ -13011,10 +12984,6 @@ class CalendarCardPro extends LitElement {
       dayTimestamp ??
       (this._drawsNarrowMonth ? this._monthSelectedDay().getTime() : undefined);
     if (timestamp === undefined) return;
-    if (kind === 'overlay') {
-      this._openOverlay(origin, timestamp);
-      return;
-    }
 
     const filled = DayActions.fillDayAction(
       action,
@@ -14929,7 +14898,8 @@ class CalendarCardPro extends LitElement {
    * The control standing in for the card's tap while it hosts controls (`Render.TapControl`).
    *
    * Named as a button of the card's own that runs the same action is named, Home Assistant's
-   * word for it: Refresh, Reset, Back, Add event, or the card's own Open full size. Every other
+   * word for it: Refresh, Reset, Back, Add event, or the card's own Open full size. `add-event` is
+   * named as a day's button is, since both open the form shared with a to-do. Every other
    * action is named after the card, its title or else its first calendar, as Home Assistant's own
    * cards name what a tap opens; `expand` adds whether the card is expanded, where it has events
    * to fold.
@@ -14947,7 +14917,7 @@ class CalendarCardPro extends LitElement {
         this._cardActions(null, originOf(control)),
         this._shownEntries,
       );
-    const command = this._commandName(action);
+    const command = this._commandName(action, this._listsTakeTodos);
     if (command) return { label: command.word ?? command.fallback, activate };
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
@@ -17626,10 +17596,12 @@ class CalendarCardPro extends LitElement {
    * card's own words in its language.
    *
    * @param action - The action a button runs
+   * @param todos - Whether its `add-event` adds a to-do too, which a toolbar button's never does
    * @returns The names, or undefined for an action no button of the card's own runs
    */
   private _commandName(
     action: unknown,
+    todos = false,
   ): { word: string | undefined; fallback: string } | undefined {
     switch (action) {
       case Constants.BACK_ACTION:
@@ -17641,7 +17613,7 @@ class CalendarCardPro extends LitElement {
         };
       case Constants.ADD_EVENT_ACTION:
         return {
-          word: AddEvent.addEventLabel(this.safeHass),
+          word: this._addName(todos),
           fallback: AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
         };
       case Constants.RESET_ACTION:

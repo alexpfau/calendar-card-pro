@@ -768,6 +768,16 @@ describe('how a profile’s tiles are drawn', () => {
     expect(declared('.todo-sb-ahead-lines .todo-icon', 'flex')).toEqual(['none']);
     expect(declared('.todo-sb-open-words', 'text-overflow')).toEqual(['ellipsis']);
   });
+
+  it('hides a line by display, since WebKit leaves the name of one visibility brings back blank', () => {
+    expect(declared('.todo-sb-ahead-lines > :not([data-shown])', 'display')).toEqual(['none']);
+    const byVisibility = sheet.filter(
+      (each) =>
+        each.property === 'visibility' &&
+        each.selectors.some((selector) => /\.todo-sb-(ahead-lines|more|open-words)/.test(selector)),
+    );
+    expect(byVisibility.map((each) => each.selectors)).toEqual([]);
+  });
 });
 
 describe('a profile’s lists longer than the sidebar', () => {
