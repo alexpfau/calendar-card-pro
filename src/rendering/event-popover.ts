@@ -2556,7 +2556,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (!this._recurring) {
       return html`<div class="ask" role="group" aria-label=${this._t('deletePrompt')}>
         <b>${this._t('deletePrompt')}</b>
-        <button class="btn danger" @click=${() => void this._delete('')}>
+        <button class="btn danger" data-guard-press @click=${() => void this._delete('')}>
           ${this._t('delete')}
         </button>
         <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
@@ -2603,7 +2603,11 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn words" @click=${() => (this._phase = 'delete')}>
+          ? html`<button
+              class="btn words"
+              data-guard-press
+              @click=${() => (this._phase = 'delete')}
+            >
               ${this._t('delete')}
             </button>`
           : nothing
@@ -2613,7 +2617,11 @@ export class EventPopover extends Shell.PopoverShell {
           ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
                 ${this._t('cancel')}
               </button>
-              <button class="btn primary" @click=${() => this._requestClose('save')}>
+              <button
+                class="btn primary"
+                data-guard-press
+                @click=${() => this._requestClose('save')}
+              >
                 ${this._t(params.mode === 'new' ? 'add' : 'save')}
               </button>`
           : nothing

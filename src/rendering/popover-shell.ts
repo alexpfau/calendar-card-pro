@@ -2131,9 +2131,9 @@ export abstract class PopoverShell extends LitElement {
   }
 
   /**
-   * Keeps a repeat press near the transition point off the controls just revealed. Capture
-   * above both surfaces so the guard can outlive a closed modal. Leave native touch events
-   * alone so the press can become a scroll.
+   * Keeps a repeat press near the transition off the controls just revealed. A form's backdrop
+   * and commit buttons are guarded at any distance: even a drifting tap must not lose a draft
+   * or write it. Capture above both surfaces, leaving native touch events free to scroll.
    */
   protected _guardRepeatPress(origin: MouseEvent): void {
     if (!origin.detail) return;
@@ -2141,6 +2141,21 @@ export abstract class PopoverShell extends LitElement {
     if (!view) return;
     const { clientX, clientY } = origin;
     const until = Date.now() + DOUBLE_PRESS_MS;
+    const root = this.getRootNode();
+    const form = root instanceof ShadowRoot && root.host instanceof PopoverShell ? root.host : this;
+    const onFormAction = (ev: MouseEvent): boolean => {
+      const dialog = form._dialog;
+      if (!dialog?.open) return false;
+      const path = ev.composedPath();
+      const index = path.indexOf(dialog);
+      return (
+        index === 0 ||
+        (index > 0 &&
+          path
+            .slice(0, index)
+            .some((node) => node instanceof Element && node.hasAttribute('data-guard-press')))
+      );
+    };
     const nearOrigin = (ev: MouseEvent): boolean => {
       const radius =
         ev instanceof PointerEvent && ev.pointerType === 'touch'
@@ -2170,7 +2185,7 @@ export abstract class PopoverShell extends LitElement {
           expire();
           return;
         }
-        pressBlocked = nearOrigin(ev);
+        pressBlocked = nearOrigin(ev) || onFormAction(ev);
         if (pressBlocked) blockedPointers.add(ev.pointerId);
       } else if (
         ev instanceof PointerEvent &&
@@ -2188,7 +2203,7 @@ export abstract class PopoverShell extends LitElement {
           timer = setTimeout(expire, DOUBLE_PRESS_MS);
         }
       }
-      if (!(pressBlocked ?? (now < until && nearOrigin(ev)))) return;
+      if (!(pressBlocked ?? (now < until && (nearOrigin(ev) || onFormAction(ev))))) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };

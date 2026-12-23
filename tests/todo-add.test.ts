@@ -474,7 +474,7 @@ describe('the add form shared with a to-do', () => {
     ]);
   });
 
-  it('uses the Home Assistant date format and heading calendar in Due, without adding on Cancel', async () => {
+  it('uses the Home Assistant date format and heading calendar in Due, and guards Add after Cancel', async () => {
     const at = home();
     at.hass.locale = { language: 'en', date_format: 'YMD', first_weekday: 'saturday' };
     const card = await mount(
@@ -511,13 +511,36 @@ describe('the add form shared with a to-do', () => {
         .querySelector<HTMLElement>('.picker-choices')
         ?.style.getPropertyValue('--calendar-card-today-indicator-color'),
     ).toBe('rebeccapurple');
-    picker.shadowRoot!.querySelector<HTMLButtonElement>('.foot button:last-child')!.click();
+    const tap = (target: Element, clientX: number) => {
+      for (const kind of ['pointerdown', 'pointerup', 'click']) {
+        target.dispatchEvent(
+          new PointerEvent(kind, {
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            pointerType: 'touch',
+            pointerId: 5,
+            clientX,
+            clientY: 400,
+            detail: kind === 'click' ? 1 : 0,
+          }),
+        );
+      }
+    };
+    tap(calendar.querySelector('.foot button:last-child')!, 120);
+    await settle([popover, card]);
+    vi.advanceTimersByTime(240);
+    tap(footButton(root, 'Add'), 134);
     await settle([popover, card]);
     expect(picker.isConnected).toBe(false);
     expect(root.activeElement).toBe(date);
     expect(root.querySelector('dialog')?.open).toBe(true);
     expect(date.value).toBe('2026-11-20');
     expect(at.fake.calls).toEqual([]);
+    vi.advanceTimersByTime(260);
+    tap(footButton(root, 'Add'), 134);
+    await settle([popover, card]);
+    expect(at.fake.calls.map(({ message }) => message.service)).toEqual(['add_item']);
   });
 
   it('seeds a pressed day, which a list without dates then says it does not keep', async () => {

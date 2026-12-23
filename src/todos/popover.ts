@@ -1703,7 +1703,7 @@ export function itemSession(
                   >${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}</b
                 >
                 <span dir="auto">${item.summary}</span>
-                <button class="btn danger" @click=${() => remove(closeIt)}>
+                <button class="btn danger" data-guard-press @click=${() => remove(closeIt)}>
                   ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
                 </button>
                 <button
@@ -1751,6 +1751,7 @@ export function itemSession(
                             list.can.delete && item.identity && !gone
                               ? html`<button
                                   class="btn words"
+                                  data-guard-press
                                   @click=${() => {
                                     phase = 'delete';
                                     // Cancel, which the question draws last as the event's do
@@ -1775,6 +1776,7 @@ export function itemSession(
                             saves && !gone
                               ? html`<button
                                   class="btn primary"
+                                  data-guard-press
                                   ?disabled=${chosenGone || (!!target && moveDue === null)}
                                   @click=${() => save(closeIt)}
                                 >
@@ -2274,7 +2276,12 @@ export function addSession(
                   <button class="btn end words cancel" @click=${() => closeIt()}>
                     ${session.ha('ui.common.cancel', 'Cancel')}
                   </button>
-                  <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
+                  <button
+                    class="btn primary"
+                    data-guard-press
+                    ?disabled=${!ready}
+                    @click=${() => submit(closeIt)}
+                  >
                     ${session.ha('ui.common.add', 'Add')}
                   </button>
                 </div>`
