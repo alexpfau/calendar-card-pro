@@ -813,7 +813,7 @@ describe('every calendar failed, beside lists that loaded', () => {
       text($(card, '.month-day-list-name')),
       text($(card, '.month-day-list-rows')),
     ];
-    expect(list()).toEqual(['Friday, November 20, 2026', 'No events']);
+    expect(list()).toEqual(['Friday, November 20, 2026', '']);
     const target = cell(21);
     for (const type of ['pointerdown', 'pointerup']) {
       target.dispatchEvent(

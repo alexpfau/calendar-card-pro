@@ -1818,6 +1818,11 @@ export const cardStyles = css`
     animation-delay: 150ms;
   }
 
+  /* WebKit can leave the old SVG animation running after its name is removed. */
+  .refresh-button:not(.busy) .toolbar-button-icon {
+    animation-play-state: paused;
+  }
+
   /* A refresh someone asked for then shows how it ended, for a moment: a check where it went
      well, an alert where a calendar could not be loaded. Reset shows its check the same way, and
      home a filled house after a press that brought the card back. The button takes the color as
@@ -4126,6 +4131,16 @@ export const cardStyles = css`
   .summary-row:dir(ltr) > .summary[dir='rtl']:not(:only-child) {
     margin-inline-end: calc(-1 * var(--calendar-card-summary-inline-room));
     margin-inline-start: calc(12px - var(--calendar-card-summary-inline-room));
+  }
+
+  /* Keep the fallback separate so browsers without :has still hide the title. */
+  .unknown-empty-days .empty-day-title {
+    visibility: hidden;
+  }
+
+  /* In List, .event is the event cell, not the row holding the date and its controls. */
+  .unknown-empty-days .event:has(.empty-day-title) {
+    visibility: hidden;
   }
 
   /* No font-size: the title inherits event_font_size from .summary, which every view draws
