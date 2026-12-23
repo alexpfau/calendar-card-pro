@@ -2813,16 +2813,24 @@ export class EventPopover extends Shell.PopoverShell {
       inline-size: 16px;
       block-size: 16px;
     }
+    .open input[type='time'],
+    .date-field {
+      height: auto;
+      min-height: 28px;
+    }
     .date-field {
       justify-content: space-between;
       gap: 6px;
       padding-inline: 8px;
-      white-space: nowrap;
+    }
+    .date-field > bdi {
+      overflow-wrap: anywhere;
     }
     .date-field > .field-end {
-      inline-size: 16px;
-      block-size: 16px;
+      inline-size: 18px;
+      block-size: 18px;
       flex: none;
+      fill: CanvasText;
     }
     @media (hover: hover) {
       .row-choice:hover,
