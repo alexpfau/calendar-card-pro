@@ -2208,7 +2208,13 @@ export abstract class PopoverShell extends LitElement {
           timer = setTimeout(expire, DOUBLE_PRESS_MS);
         }
       }
-      if (!(pressBlocked ?? (now < until && (nearOrigin(ev) || onFormAction(ev))))) return;
+      // WebKit can send a touch tap's click to a button beside where the finger landed, so a click
+      // is judged by its own target too.
+      const onAction = now < until && onFormAction(ev);
+      const blocked =
+        (ev.type === 'click' && onAction) ||
+        (pressBlocked ?? (onAction || (now < until && nearOrigin(ev))));
+      if (!blocked) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };

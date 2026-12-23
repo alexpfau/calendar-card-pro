@@ -1506,6 +1506,35 @@ describe('a repeating event', () => {
     }),
   );
 
+  it(
+    'takes no click a browser sends to the form’s Cancel for a press that began beside it',
+    onFakeClock(async () => {
+      const { el, root, type, button, closed } = await open({ entry: WEEKLY, display });
+      await type('textarea.title', 'Swim lesson');
+      await clickOn(el, button('Save'));
+      vi.advanceTimersByTime(600);
+      await clickOn(el, button('Cancel'));
+      vi.advanceTimersByTime(80);
+      // As WebKit does for a finger 36 px off: the pointer on the foot, the click on its button.
+      const at = { bubbles: true, composed: true, cancelable: true, clientX: 236, clientY: 400 };
+      const finger = { ...at, pointerType: 'touch', pointerId: 7 };
+      const foot = root.querySelector('.foot')!;
+      expect(foot.dispatchEvent(new PointerEvent('pointerdown', finger))).toBe(true);
+      expect(foot.dispatchEvent(new PointerEvent('pointerup', finger))).toBe(true);
+      const click = () =>
+        button('Cancel').dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+      expect(click()).toBe(false);
+      vi.advanceTimersByTime(300);
+      expect(closed).not.toHaveBeenCalled();
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe('Swim lesson');
+
+      // A click no pointer made is a press of its own.
+      await clickOn(el, button('Cancel'), 0);
+      vi.advanceTimersByTime(600);
+      expect(closed).toHaveBeenCalledOnce();
+    }),
+  );
+
   it('forgets an answer the question stopped offering a choice of', async () => {
     const { el, root, press, button, answers, chooseScope, confirm } = await open({
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
