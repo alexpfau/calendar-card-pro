@@ -1365,9 +1365,8 @@ const frameStyles = css`
     vertical-align: baseline;
   }
 
-  /* Read out rather than shown: the dates on screen, which the month names the page for, and the
-     calendar names a row keeps while show_labels: false hides its label, for assistive
-     technology. */
+  /* Read out rather than shown: the dates on screen, which the month names the page for, and whose
+     an event is where its row draws no face or label that says so, for assistive technology. */
   .toolbar-range-text,
   .label-name {
     position: absolute;
@@ -1379,6 +1378,9 @@ const frameStyles = css`
     clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
+    /* Never in what someone selects and copies of a row, since they never saw it. */
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   /* Previous, home and next: three round buttons close together, each a pill of its own like the

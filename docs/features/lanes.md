@@ -272,9 +272,9 @@ profile an avatar and a color, and a slice is recognized by what it holds.
   "…", or left out beside a picture or an icon where not even its first letter fits. Where
   nothing fits, the block stays empty. Its title is still read out with it, and a tap opens it
   as always.
-- A screen reader hears each event's lane named with it: in list and column view after its day,
-  in grid view before its title. In list and column view, a lane's events on a day are also a
-  group named by the lane.
+- A screen reader hears whose each event is before its title. A lane named otherwise, such as one
+  several profiles share, is named with it too: in list and column view after its day, in grid view
+  first. In list and column view, a lane's events on a day are also a group named by the lane.
 
 ## 📏 How Narrow a Lane May Be
 

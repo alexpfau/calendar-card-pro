@@ -3,8 +3,8 @@
  * commit below by scripts/v7-oracle/freeze.mjs, which its README explains. Never edit it.
  *
  * @commit 1192c1f017f58bd1347d446e69151be013a33f14
- * @entry c50ccb78e4c790bf4ae1bc6973cf83960124ce454dacf843d75df4631907dcfc
- * @body 155062d436e8180006c9ec0f1d0346d5988aa9f4fbb0763780fb8910de2d6c06
+ * @entry a0f67f63a08792992e9ef2d0ac2b247cb935b5cbc02d95930db7e0da5be32700
+ * @body f0e51a8435fe1a5986507d6b08024f519c7d6924cbed66946f21f87c2c8e20b9
  * @esbuild 0.28.2
  */
 var __defProp = Object.defineProperty;
@@ -4265,6 +4265,8 @@ function surface({ merged, todos, raw }) {
       width: todos.sidebarWidth,
       listsOnDays: todos.onCalendarDays
     },
+    // The to-do surfaces take these from the lines for the whole card, whatever a layout says.
+    todoText: todos.kind === "none" ? {} : { event_font_size: merged.event_font_size, time_font_size: merged.time_font_size },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,

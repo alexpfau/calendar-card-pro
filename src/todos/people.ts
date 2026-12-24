@@ -23,8 +23,8 @@
  *   to three, then "+N" (backlog item 849); the list's avatar comes back once nobody is assigned.
  * - **In lanes**: faces after the title.
  *
- * A row's name says its assignees and priority in words, "not assigned" included where the card
- * offers Assigned To; the faces and marks are hidden from assistive technology, so nothing is read
+ * A row's name says whose it is ({@link ownerNames}), its assignees and its priority in words, "not
+ * assigned" included where the card offers Assigned To; the faces and marks are hidden from assistive technology, so nothing is read
  * twice.
  */
 
@@ -38,11 +38,13 @@ import {
   lettersAreWide,
   lettersShare,
   renderAvatar,
+  soleSource,
 } from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import { isListOwner } from './list-avatar';
 import type { ListModel, Model, RowModel } from './model';
+import { ownerAndSource, sameName } from './names';
 import type { Priority } from './notes-line';
 import type { Session } from './session';
 import { fill } from './text';
@@ -207,6 +209,17 @@ function faceLetters(
 }
 
 /**
+ * People's names, as the card shows them.
+ *
+ * @param session - The surface's session
+ * @param tokens - Their tokens
+ * @returns A name for each, in order
+ */
+export function namesOf(session: Session, tokens: readonly string[]): string[] {
+  return tokens.map((token) => faceOf(session, token).name);
+}
+
+/**
  * People's names joined as the language joins a list: "Anna and Ben".
  *
  * @param session - The surface's session
@@ -214,7 +227,7 @@ function faceLetters(
  * @returns The names
  */
 export function peopleNames(session: Session, tokens: readonly string[]): string {
-  const names = tokens.map((token) => faceOf(session, token).name);
+  const names = namesOf(session, tokens);
   type ListFormat = new (
     locales: string[],
     options: { type: string; style: string },
@@ -263,6 +276,39 @@ export function whoWords(
       ? ''
       : `, ${[s.lowPriority, s.mediumPriority, s.highPriority][priority - 1]}`;
   return `${people}${level}`;
+}
+
+/**
+ * Whose a to-do is where nobody it is given to says so (backlog item 783): its list's profile, and
+ * the list too where the profile holds several. A to-do given to someone is theirs, and its words
+ * name them ({@link whoWords}), so none of this is said of it, nor on a card of one list alone.
+ *
+ * @param session - The surface's session
+ * @param list - Its list
+ * @param tokens - Its people, as its words name them
+ * @returns The names, in order, each once
+ */
+export function ownerNames(
+  session: Session,
+  list: ListModel,
+  tokens: readonly string[],
+): readonly string[] {
+  if (tokens.length || soleSource(session.host.config()._profiles?.profiles)) return [];
+  const profile = session.host.profiles?.().find((each) => each.lists.includes(list.id));
+  if (profile === undefined) return [list.name];
+  return profile.lists.length > 1 ? ownerAndSource(profile.name, list.name) : [profile.name];
+}
+
+/**
+ * Whether names already said hold a list's, which a description or the rest of a name then leaves
+ * out.
+ *
+ * @param names - The names said
+ * @param list - The list
+ * @returns True where they do
+ */
+export function saysList(names: readonly string[], list: ListModel): boolean {
+  return names.some((name) => sameName(name, list.name));
 }
 
 /**

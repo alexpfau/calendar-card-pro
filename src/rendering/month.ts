@@ -1131,7 +1131,8 @@ function renderLine(
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const parts = presentation.contentParts;
   const time = parts.shouldShowTime ? lineTime(item, config, language, hass) : null;
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass);
+  const names = Presentation.lineNames(event, presentation);
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass, names !== undefined);
   // A calendar's own title color, as a row's title takes it (`Leaves.renderEventTitle`); the
   // card's reaches the title through its custom property.
   const ownColor = event._matchedConfig?.color;
@@ -1182,7 +1183,7 @@ function renderLine(
     >
       ${Leaves.renderAccentBar()}
       ${Leaves.withHiddenLabelNames(
-        parts.hiddenLabelNames,
+        names,
         labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`,
       )}
       <span

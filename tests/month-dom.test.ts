@@ -437,7 +437,7 @@ describe('events in the cells', () => {
     )!;
     const title = pill.querySelector('.grid-banner-title')!;
     expect(title.previousElementSibling?.classList.contains('grid-banner-label')).toBe(true);
-    expect(text(pill)).toBe('🧳 Holiday');
+    expect(text(pill)).toBe('\u2068Anna\u2069, 🧳 Holiday');
     const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
     expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
   });
