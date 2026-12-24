@@ -144,6 +144,28 @@ Pages away from home stay in the page store, so a tablet paging all week leaves 
 shared with Home Assistant. A card that heard of a write while paged away fetches home on the way
 back (`_homeStale`).
 
+### Choices Across an Edit
+
+`utils/card-memory.ts` is what v8 keeps a device's choices in, so that an edit of the card takes
+only the choice about the setting that was edited. Nothing in the card calls it yet: until it does,
+the device choice above and the to-do choice below are what is read and written.
+
+- **A record per card, a list per dashboard.** Home Assistant gives a card no identity, and an edit
+  changes its fingerprint. So the store also notes which cards each dashboard held. Where one is
+  gone and one much like it has appeared, `card-pairing.ts` takes the second for the first, edited
+  (`settleDashboard`). It settles a whole dashboard at once, so load order decides nothing. A card
+  nobody chose anything on has a record too; without one, an edit of it would take its neighbor's
+  choices.
+- **One choice, one setting.** A choice keeps the author's value it was made against (`Reference`).
+  A default that a new version of the card changes is not the author's doing. A dropped choice is
+  kept for a day, unread, and comes back if the edit is undone.
+- **Only what changed is read.** A card is known by its configuration as written, so before the
+  first draw only the edited ones are upgraded, which costs far more than all the rest.
+- **One reader of `lovelace`.** `dashboard-around.ts` alone reads the dashboard's configuration off
+  Home Assistant's elements, which is no public interface. A card that cannot find itself there,
+  as one made by a view's strategy or a template card, forgets everything on an edit, and says why
+  once in the browser's log.
+
 ### To-do Choice
 
 A card with lists remembers what a viewer chose for its to-dos under its own key,
