@@ -68,8 +68,8 @@ Two columns, a full-width section or a wall tablet.
 </p>
 
 <p>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide.png" alt="A wide card with the to-do sidebar open beside Columns: Anna's, Ben's, the household's and the shopping list's next to-dos on the left, and Wednesday to Friday beside them, each day's to-dos among its events on the line down its column" width="100%"></picture><br>
-<a href="https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar"><b>The to-do sidebar</b></a> · each list's next to-dos beside the days
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide.png" alt="A wide card with the to-do sidebar open beside Columns: under Lists, a row of avatars for All, Anna, Ben, Household and Shopping, with Shopping pressed, the others gray and its five to-dos listed below, and Wednesday to Friday beside them, each day's to-dos among its events on the line down its column" width="100%"></picture><br>
+<a href="https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar"><b>The to-do sidebar</b></a> · every list, or one at a time, beside the days
 </p>
 
 <p>
