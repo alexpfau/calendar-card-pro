@@ -2547,6 +2547,25 @@ describe('its fields, in a to-do’s order', () => {
     }
   });
 
+  it('draws an open editor’s rows as the closed one’s, for an event and a to-do alike', async () => {
+    const { root } = await open({});
+    const rules = declarations(
+      root.adoptedStyleSheets
+        .map((sheet) => Array.from(sheet.cssRules, ({ cssText }) => cssText).join('\n'))
+        .join('\n'),
+    );
+    const of = (selector: string) =>
+      rules
+        .filter((rule) => rule.selectors.includes(selector))
+        .map((rule) => `${rule.property}: ${rule.value}`);
+    // Its label in the text's ink, and a switch's row as high as the line it opens from.
+    expect(of('.key')).toEqual(['text-align: start']);
+    expect(of('.row:has(> .switch)')).toEqual(['min-block-size: 24px']);
+    // One line of a place in the middle of its 44px tile: 10px of padding, and 20px between 2px.
+    expect(of('.with-pin > :is(.field-icon, .text, .plain)')).toEqual(['margin-block: 2px']);
+    expect(of('.cell.time > .field-end:dir(rtl)')).toEqual(['transform: scaleX(-1)']);
+  });
+
   it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
     const { root } = await open({});
     const rule = declarations(
@@ -4920,14 +4939,13 @@ describe('the words that step back', () => {
     return (high + 0.05) / (low + 0.05);
   };
 
-  it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
+  it('writes every prompt and tag in --dim-text, a label in the text’s ink, and keeps --dim for marks', () => {
     const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
     expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
       // A menu's option that cannot be picked (choice-menu.ts).
       ".choice-option[aria-disabled='true'] | var(--dim-text, var(--secondary-text-color))",
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
-      '.key | var(--dim-text)',
       'button.done | var(--dim-text)',
       '.btn.words.cancel | var(--dim-text)',
     ]);

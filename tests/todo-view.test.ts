@@ -2613,21 +2613,21 @@ describe('the to-do popover', () => {
     await flip(card, switches[1], true);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
     // Due today at 10:00, so the next full hour, shown at once and ready to save.
-    expect([time.value, time.className]).toEqual(['11:00', '']);
+    expect([time.value, time.className]).toEqual(['11:00', 'clock-field']);
     expect(button(root, 'Save')).toBeDefined();
     // Cleared, it is blank and drawn so: Safari shows a blank time as "12:30 PM", in a set one's ink.
     await typeIn(card, time, '');
-    expect(time.className).toBe('todo-blank');
+    expect(time.className).toBe('clock-field todo-blank');
     // Left blank, it stays blank, never read as midnight and no minute.
     time.dispatchEvent(new Event('blur'));
     await settle([card]);
-    expect([time.value, time.className]).toEqual(['', 'todo-blank']);
+    expect([time.value, time.className]).toEqual(['', 'clock-field todo-blank']);
     expect(root.querySelector<HTMLButtonElement>('.todo-due .date-field')!.value).toBe(
       '2026-11-20',
     );
     // Safari sends `change` only once the field is left, which a press outside does as it closes.
     await typeIn(card, time, '18:30');
-    expect(time.className).toBe('');
+    expect(time.className).toBe('clock-field');
     // Turned off and on again, the time typed comes back rather than the next hour.
     await flip(card, switches[1], false);
     await flip(card, switches[1], true);
@@ -2826,15 +2826,14 @@ describe('the to-do popover', () => {
     expect(rows).toEqual([
       // Its icon first, as every field row's (backlog item 827).
       ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
-      // A switch's row makes a 44px tile, as every field tile is (backlog item 843).
-      ['.todo-due.open > .row:has(> .switch)', 'min-block-size', '24px'],
-      ['.todo-due.open > .row > .key', 'text-align', 'start'],
-      // A switch's label keeps the text's ink, on or off; the switch says which (DESIGN A27).
-      ['.todo-due.open > label.row > .key', 'color', 'inherit'],
+      // Undated, it is a closed row, whose label is 15px.
+      ['.todo-due.open > label.row:only-child > .key', 'font-size', '15px'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
       ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
-      ['.todo-due.open > .row > .fields', 'justify-self', 'start'],
-      ['.todo-due.open > .row > .fields', 'justify-content', 'flex-start'],
+      // Under the fields, which end where an event's do (backlog item 934).
+      ['.todo-due.open > .todo-required', 'text-align', 'end'],
+      // Its fold as far under Time as an event's is under Repeat.
+      ['.todo-due.open > label.row + .done', 'margin-block-start', '2px'],
     ]);
   });
 

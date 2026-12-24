@@ -264,6 +264,9 @@
  * the locale once more, each drawing reads which way the dashboard runs, and the open popover holds a
  * timer for midnight, when Today is another
  * day, which it clears as it closes.
+ *
+ * An open editor's labels, its switch's row, the location's place in its tile and the closed row's
+ * chevron right to left (backlog item 934) change only the event popover's stylesheet fingerprint.
  */
 
 import { readFileSync } from 'node:fs';

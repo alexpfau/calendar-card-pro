@@ -2874,7 +2874,7 @@ export class EventPopover extends Shell.PopoverShell {
       overflow: hidden;
       field-sizing: content;
     }
-    /* A prompt, a label and a tag are words that step back: the shell's --dim-text, which holds
+    /* A prompt and a tag are words that step back: the shell's --dim-text, which holds
        4.5:1 on a field (popover-shell.ts). */
     .title::placeholder,
     input::placeholder,
@@ -2894,6 +2894,10 @@ export class EventPopover extends Shell.PopoverShell {
     .when {
       font-weight: 600;
       font-size: 16px;
+    }
+    /* The closed row's chevron points where its fields open from, the row's end. */
+    .cell.time > .field-end:dir(rtl) {
+      transform: scaleX(-1);
     }
     .time-part {
       display: inline-block;
@@ -2919,8 +2923,14 @@ export class EventPopover extends Shell.PopoverShell {
     .row > :last-child {
       justify-self: end;
     }
+    /* A switch's row is 24px, so its icon and label stand where the closed row's do as the tile
+       opens, and a tile holding it alone is 44px, as every other is (backlog item 843). */
+    .row:has(> .switch) {
+      min-block-size: 24px;
+    }
+    /* A label is in the text's ink, as a closed row's is, and a switch's whether it is on or off:
+       the switch says which (DESIGN A27). */
     .key {
-      color: var(--dim-text);
       text-align: start;
     }
     .fields {
@@ -3074,6 +3084,11 @@ export class EventPopover extends Shell.PopoverShell {
       display: flex;
       align-items: flex-start;
       gap: 10px;
+    }
+    /* One line stands in the middle of its tile, as every other row's; a longer place starts there,
+       its icon beside its first line. */
+    .with-pin > :is(.field-icon, .text, .plain) {
+      margin-block: 2px;
     }
     .with-pin .text,
     .plain {

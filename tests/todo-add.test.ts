@@ -758,6 +758,54 @@ describe('the add form shared with a to-do', () => {
     },
   );
 
+  it('takes the dashboard’s direction while a field is empty, as an event’s do, and its text’s once typed', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.toolbar-start .add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const fields = () => [
+      ...root.querySelectorAll<HTMLTextAreaElement>('textarea.title, textarea.notes'),
+    ];
+    const directions = () => fields().map((field) => field.getAttribute('dir'));
+    expect(directions()).toEqual([null, null]);
+    for (const field of fields()) {
+      field.value = 'לקנות נורות';
+      field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
+    await settle([popover, card]);
+    expect(directions()).toEqual(['auto', 'auto']);
+  });
+
+  it('draws a closed due behind an event’s clock, and Due date’s own line behind a calendar', async () => {
+    const at = home();
+    const card = await mount(
+      { ...LIST_CARD, day_tap_action: { action: 'add-event' }, show_empty_days: true },
+      at,
+    );
+    card.shadowRoot!.querySelectorAll<HTMLElement>('.day-add-button')[1].click();
+    await settle([card]);
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const icon = (selector: string) =>
+      root.querySelector(`${selector} > svg.field-icon path`)!.getAttribute('d');
+    const clock = icon('button.cell.time');
+    modeButton(root, 'To-do').click();
+    await settle([popover, card]);
+    expect(icon('button.cell.time')).toBe(clock);
+    dueRow(root)!.click();
+    await settle([popover, card]);
+    expect(icon('.todo-due > label.row:first-child')).not.toBe(clock);
+    // Time's own line, under it, has the clock.
+    expect(icon('.todo-due > label.row:not(:first-child)')).toBe(clock);
+    const time = root.querySelectorAll<HTMLInputElement>('.todo-due .switch')[1];
+    time.checked = true;
+    time.dispatchEvent(new Event('change'));
+    await settle([popover, card]);
+    expect(root.querySelector('.todo-due .fields input')!.classList).toContain('clock-field');
+  });
+
   it('dates an undated to-do with a day chosen in the event’s form', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
