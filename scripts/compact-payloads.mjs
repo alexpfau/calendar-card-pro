@@ -1009,8 +1009,12 @@ function templateChunks(template, ast) {
  * alone. `{ html: 'tags' }` collapses an `html` template's runs only inside a tag, between its
  * attributes and outside quotes, where no run reaches the DOM: the card's text keeps its
  * whitespace, which its snapshots depend on, and its tags lose their indentation.
+ *
+ * A stylesheet's interpolation is read from the file it is imported from, and from the file that one
+ * imports in turn, so what this returns depends on those files too. `read` is told each of them,
+ * whatever it held: a watching build watches them, or it would keep a collapse that no longer holds.
  */
-export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
+export function collapseTemplateWhitespace(code, id, { html = true, read = () => {} } = {}) {
   if (!(html && code.includes('html`')) && !code.includes('css`')) return null;
   const tagsOnly = html === 'tags';
   const ast = parse(code, id);
@@ -1031,7 +1035,7 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
         code,
         templateChunks(node.template, ast),
         edits,
-        spans.map((span) => interpolatedCss(span.expression, ast)),
+        spans.map((span) => interpolatedCss(span.expression, ast, read)),
       );
       return;
     }
@@ -1450,13 +1454,14 @@ export function preTextViolations(code, id, rules) {
  *
  * @param expression - The interpolation
  * @param ast - Its file
+ * @param read - Told every other file the answer was read from
  * @param depth - How many fragments deep the resolver is
  * @returns The text, or null where it is not known
  */
-function interpolatedCss(expression, ast, depth = 0) {
+function interpolatedCss(expression, ast, read, depth = 0) {
   if (depth > 4) return null;
   if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)) {
-    return interpolatedCss(expression.expression, ast, depth);
+    return interpolatedCss(expression.expression, ast, read, depth);
   }
   if (ts.isNumericLiteral(expression)) return expression.text;
   if (
@@ -1468,50 +1473,33 @@ function interpolatedCss(expression, ast, depth = 0) {
   }
   if (!ts.isIdentifier(expression) || bindings(ast, expression.text) !== 1) return null;
   const declaration = topLevelConst(ast, expression.text);
-  if (declaration) return constCss(declaration, ast, depth);
-  const imported = importedName(ast, expression.text);
+  if (declaration) return constCss(declaration, ast, read, depth);
+  const imported = importedName(ast, expression.text, read);
   if (!imported || bindings(imported.ast, imported.name) !== 1) return null;
   const source = topLevelConst(imported.ast, imported.name);
-  return source ? constCss(source, imported.ast, depth + 1) : null;
+  return source ? constCss(source, imported.ast, read, depth + 1) : null;
 }
 
 /**
  * The file a name is imported from, parsed, and the name it has there: only a named import by a
  * relative path to a `.ts` file, and only where that file exists.
  */
-function importedName(ast, name) {
-  for (const { clause, file } of relativeImports(ast)) {
-    const named = clause?.namedBindings;
+function importedName(ast, name, read) {
+  for (const statement of ast.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const named = statement.importClause?.namedBindings;
     if (!named || !ts.isNamedImports(named)) continue;
     const specifier = named.elements.find((element) => element.name.text === name);
     if (!specifier) continue;
+    const from = statement.moduleSpecifier.text;
+    if (!/^\.\.?\//.test(from)) return null;
+    const file = path.resolve(path.dirname(ast.fileName), `${from}.ts`);
     if (!existsSync(file)) return null;
+    read(file);
     const exported = (specifier.propertyName ?? specifier.name).text;
     return { ast: parse(readFileSync(file, 'utf8'), file), name: exported };
   }
   return null;
-}
-
-/** A file's imports by a relative path, each with the `.ts` file it names. */
-function relativeImports(ast) {
-  return ast.statements
-    .filter((statement) => ts.isImportDeclaration(statement))
-    .filter((statement) => /^\.\.?\//.test(statement.moduleSpecifier.text))
-    .map((statement) => ({
-      clause: statement.importClause,
-      file: path.resolve(path.dirname(ast.fileName), `${statement.moduleSpecifier.text}.ts`),
-    }));
-}
-
-/**
- * The files whose fragments a file's `css` templates may interpolate, which decide what
- * `collapseTemplateWhitespace` makes of it: a watching build watches them for it.
- */
-export function fragmentSources(code, id) {
-  if (!code.includes('css`')) return [];
-  return relativeImports(parse(code, id))
-    .map(({ file }) => file)
-    .filter((file) => existsSync(file) && readFileSync(file, 'utf8').includes('css`'));
 }
 
 /** How many times a file declares a name: as a variable, parameter, function, class or import. */
@@ -1550,7 +1538,7 @@ function topLevelConst(ast, name) {
 }
 
 /** The text of a `const` holding a number or a `css` template without a comment, or null. */
-function constCss(declaration, ast, depth) {
+function constCss(declaration, ast, read, depth) {
   let value = declaration.initializer;
   while (value && (ts.isAsExpression(value) || ts.isParenthesizedExpression(value))) {
     value = value.expression;
@@ -1558,7 +1546,7 @@ function constCss(declaration, ast, depth) {
   if (!value) return null;
   if (!ts.isTaggedTemplateExpression(value)) {
     return ts.isNumericLiteral(value) || ts.isPrefixUnaryExpression(value)
-      ? interpolatedCss(value, ast, depth + 1)
+      ? interpolatedCss(value, ast, read, depth + 1)
       : null;
   }
   if (!ts.isIdentifier(value.tag) || value.tag.text !== 'css') return null;
@@ -1567,7 +1555,7 @@ function constCss(declaration, ast, depth) {
   if (ts.isNoSubstitutionTemplateLiteral(value.template)) return chunks[0];
   const parts = [chunks[0]];
   for (const [index, span] of value.template.templateSpans.entries()) {
-    const inner = interpolatedCss(span.expression, ast, depth + 1);
+    const inner = interpolatedCss(span.expression, ast, read, depth + 1);
     if (inner === null) return null;
     parts.push(inner, chunks[index + 1]);
   }

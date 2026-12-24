@@ -1,12 +1,33 @@
 /**
  * Lanes in List and Column view: List's matrix of a column per lane, Columns' rows across the days,
- * and the band, lines and rail both draw. Its place among the pieces of the card's one stylesheet
- * (`styles.ts` › `cardStyles`) is part of the cascade.
+ * and the band, lines and rail both draw. Each piece's place in the card's one stylesheet
+ * (`styles.ts` › `PIECES`) is part of the cascade.
  */
 
 import { type CSSResult, css } from 'lit';
 
 import { WASH_GROUND } from './wash';
+
+/** How far an untinted event's washes reach in List's lanes (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
+export const laneReachStyles: CSSResult = css`
+  :where(.lane-matrix) {
+    --calendar-card-wash-reach: clamp(
+      0px,
+      max(
+          (
+              var(--calendar-card-lane-gap) - max(
+                  1px,
+                  var(--calendar-card-lane-separator-width, 1px)
+                )
+            ) /
+            2,
+          8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+        ) -
+        4px,
+      8px
+    );
+  }
+`;
 
 /** Lanes in List and Column view. */
 export const laneStyles: CSSResult = css`

@@ -1,8 +1,8 @@
 /**
  * A day that answers a tap, in every view: its button, its wash under a pointer and while
  * pressed, and how that wash fits the space each view's lines give a day.
- * Its place among the pieces of the card's one stylesheet (`styles.ts` › `cardStyles`) is part of
- * the cascade.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
  */
 
 import { type CSSResult, css } from 'lit';

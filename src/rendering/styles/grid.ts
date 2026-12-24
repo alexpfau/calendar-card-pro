@@ -1,8 +1,8 @@
 /**
  * Grid view's own rules: the hour axis, the day headers, the all-day band, the time body with its
  * blocks and banners, and the now indicator. Month's bars are Grid's banners and take their rules.
- * Its place among the pieces of the card's one stylesheet (`styles.ts` › `cardStyles`) is part of
- * the cascade.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
  */
 
 import { type CSSResult, css } from 'lit';

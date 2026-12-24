@@ -1,10 +1,104 @@
 /**
  * Column view's own rules. With lanes, `styles/lanes.ts` adds to them.
- * Its place among the pieces of the card's one stylesheet (`styles.ts` › `cardStyles`) is part of
- * the cascade.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
  */
 
 import { type CSSResult, css } from 'lit';
+
+/** How far an untinted event's washes reach in Columns (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
+export const columnReachStyles: CSSResult = css`
+  /* Without lanes, a day after a drawn rule carries the room its washes have before it, 4px short
+     of the rule, which stands in the middle of the gutter (column.ts); its washes reach no
+     further, to nothing where the gutter leaves no room. A day with none before it keeps the whole
+     reach. */
+  :where(.column-grid:not(.with-lanes) > .day-column) {
+    --calendar-card-wash-reach: clamp(0px, var(--todo-day-rule-room), 8px);
+  }
+
+  :where(.column-grid.with-lanes) {
+    --calendar-card-wash-reach: clamp(
+      0px,
+      var(--todo-day-rule-room, max((var(--calendar-card-column-gap) - 1px) / 2, 8px) - 4px),
+      8px
+    );
+  }
+`;
+
+/** An untinted event's washes in Columns. */
+export const columnWashStyles: CSSResult = css`
+  /* A Columns event is its own hit area and washes itself, by an inset shadow: here that stays
+     clear, and the wash is a layer of the event's, which takes no press and reaches out by
+     logical insets, in the event's own washes. The event isolates, so the layer stands under its
+     bar and text and over the day. The layer is the event's own ::before, outside its content,
+     which a past event dims (past_event_opacity); where the day line draws its segments there
+     (todos.js), it is its content's. */
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive {
+    isolation: isolate;
+  }
+
+  .calendar-card-pro:not(.events-tinted):not(.day-line) .column-events > .event-interactive::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
+    .column-events
+    > .event-interactive
+    > .event-content::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
+    pointer-events: none;
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
+  }
+
+  @media (hover: hover) {
+    .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:hover {
+      box-shadow: inset 0 0 0 100vmax transparent;
+    }
+
+    .calendar-card-pro:not(.events-tinted):not(.day-line)
+      .column-events
+      > .event-interactive:hover::before,
+    .calendar-card-pro.day-line:not(.events-tinted)
+      .column-events
+      > .event-interactive:hover
+      > .event-content::before {
+      background-color: var(--calendar-card-wash-hover);
+      transition-duration: var(--calendar-card-motion-in, 15ms);
+    }
+  }
+
+  .calendar-card-pro:not(.events-tinted) .column-events > .event-interactive:active {
+    box-shadow: inset 0 0 0 100vmax transparent;
+  }
+
+  .calendar-card-pro:not(.events-tinted):not(.day-line)
+    .column-events
+    > .event-interactive:active::before,
+  .calendar-card-pro.day-line:not(.events-tinted)
+    .column-events
+    > .event-interactive:active
+    > .event-content::before {
+    background-color: var(--calendar-card-wash-pressed);
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+  }
+`;
+
+/** The room the first day's washes take at the body's start. */
+export const columnEdgeStyles: CSSResult = css`
+  /* Columns' body clips at the first day's start, where a wash reaching before the day's events
+     would be cut short: opened by the reach there, as the card opens its end for a countdown's
+     overhang, so nothing inside moves. Not with lanes, whose first track is their names, and whose
+     names stick to the body's start while the days scroll; a card whose days hold to-dos, or that
+     draws the day line, opens it by its rings' reach (todos.js). */
+  .calendar-card-pro.column-view:not(.events-tinted):not(.todo-days):not(.day-line)
+    .content-container:has(.column-grid:not(.with-lanes)) {
+    margin-inline-start: -8px;
+    padding-inline-start: 8px;
+  }
+`;
 
 /** The columns, their headers and separators, and what an event draws differently in one. */
 export const columnStyles: CSSResult = css`

@@ -1,7 +1,7 @@
 /**
  * Month view's own rules: the weeks, their bars and lines, the narrow form and the day list below it.
- * Its place among the pieces of the card's one stylesheet (`styles.ts` › `cardStyles`) is part of
- * the cascade.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
  */
 
 import { type CSSResult, css } from 'lit';
@@ -14,6 +14,13 @@ import {
   WASH_GROUND,
 } from './wash';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from '../month-marks';
+
+/** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
+export const monthOverlayStyles: CSSResult = css`
+  :host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls) {
+    padding-bottom: 0;
+  }
+`;
 
 /** The wide month, the narrow one and its day list. */
 export const monthStyles: CSSResult = css`

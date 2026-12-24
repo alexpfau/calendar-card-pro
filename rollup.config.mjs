@@ -16,7 +16,6 @@ import {
   EDITOR_TRANSLATION_GLOB,
   emitCardLanguages,
   emitEditorLanguages,
-  fragmentSources,
   preTextViolations,
   sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
@@ -249,8 +248,7 @@ function collapseHtmlWhitespace(sources) {
             .join('\n'),
         );
       }
-      for (const file of fragmentSources(code, id)) this.addWatchFile(file);
-      const out = collapseTemplateWhitespace(code, id);
+      const out = collapseTemplateWhitespace(code, id, { read: (file) => this.addWatchFile(file) });
       return out === null ? null : { code: out, map: null };
     },
   };
@@ -284,8 +282,10 @@ function collapseCssWhitespace(htmlSources) {
     name: 'collapse-css-whitespace',
     transform(code, id) {
       if (!/[\\/]src[\\/].*\.ts$/.test(id) || htmlSources?.test(id)) return null;
-      for (const file of fragmentSources(code, id)) this.addWatchFile(file);
-      const out = collapseTemplateWhitespace(code, id, { html: 'tags' });
+      const out = collapseTemplateWhitespace(code, id, {
+        html: 'tags',
+        read: (file) => this.addWatchFile(file),
+      });
       return out === null ? null : { code: out, map: null };
     },
   };

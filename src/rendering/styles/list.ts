@@ -1,11 +1,139 @@
 /**
  * List view's own rules: the day table and the date column. What an event draws in it, List shares
  * with the other views (`styles.ts`), and List with lanes adds `styles/lanes.ts`.
- * Its place among the pieces of the card's one stylesheet (`styles.ts` › `cardStyles`) is part of
- * the cascade.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
  */
 
 import { type CSSResult, css } from 'lit';
+
+import {
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  STATE_INK,
+} from './wash';
+
+/** An untinted event's washes in List (AN UNTINTED EVENT'S WASHES in `styles.ts`). */
+export const listWashStyles: CSSResult = css`
+  /* A List event's button's ::before is its hit area as well as its wash, so it keeps to the
+     cell. Where :has() is known, the wash is the cell's own ::after instead, which takes no press
+     and reaches out by logical insets, so it turns with the text however the direction is set;
+     the button's own is cleared, and keeps the cell's corners. Its washes are an event's own
+     (OWN-COLOR WASHES), from the color the card writes on the cell. A search ring then rings the
+     event on the button's ::after, over the bar, as its focus ring does, and fades into that ring
+     where the event has focus, as Columns' does: the cell's ::after under the text keeps the
+     wash, so the wash keeps its reach while the ring shows (backlog item 867). Without :has() the
+     ring stays on the cell's ::after and the wash on the button. */
+  @supports selector(:has(*)) {
+    .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+      --calendar-card-state-color: var(
+        --calendar-card-event-accent-bar-color,
+        var(--ha-ripple-hover-color)
+      );
+      --calendar-card-wash-hover: color-mix(
+        in srgb,
+        ${STATE_INK}
+          var(--calendar-card-event-hover-share, var(--calendar-card-wash-hover-share, 9%)),
+        transparent
+      );
+      --calendar-card-wash-pressed: color-mix(
+        in srgb,
+        ${STATE_INK}
+          var(--calendar-card-event-pressed-share, var(--calendar-card-wash-pressed-share, 18%)),
+        transparent
+      );
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: calc(-1 * var(--calendar-card-wash-reach, 8px)) 0;
+      outline: none;
+      animation: none;
+      pointer-events: none;
+      transition-property: background-color, box-shadow;
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell)
+      > .event-button::before {
+      border-radius: inherit;
+    }
+
+    @media (hover: hover) {
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell)
+        > .event-button:hover::before {
+        background-color: transparent;
+      }
+
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable:not(.todo-cell):has(> .event-button:hover)::after {
+        background-color: var(--calendar-card-wash-hover);
+        transition-duration: var(--calendar-card-motion-in, 15ms);
+      }
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell)
+      > .event-button:active::before {
+      background-color: transparent;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable:not(.todo-cell):has(> .event-button:active)::after {
+      background-color: var(--calendar-card-wash-pressed);
+      transition-duration: var(--calendar-card-motion-press, 15ms);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .calendar-card-pro:not(.events-tinted) .day-table td.event-tappable:not(.todo-cell)::after {
+        --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+        --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+      }
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable.search-ring:not(.todo-cell)
+      > .event-button::after {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      animation: ccp-search-ring 2s ease-out forwards;
+    }
+
+    .calendar-card-pro:not(.events-tinted)
+      .day-table
+      td.event-tappable.search-ring:not(.todo-cell)
+      > .event-button:focus-visible::after {
+      animation-name: ccp-search-ring-to-focus;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .calendar-card-pro:not(.events-tinted)
+        .day-table
+        td.event-tappable.search-ring:not(.todo-cell)
+        > .event-button::after {
+        animation: none;
+      }
+    }
+  }
+`;
+
+/** Where a date's wash stops beside untinted events. */
+export const listDateWashStyles: CSSResult = css`
+  /* List's date washes stop as far short of the events as their washes and rings reach, and 2px
+     more: 10px at the shipped reach, more beside a to-do's larger ring (backlog item 866). */
+  .calendar-card-pro:not(.events-tinted) .day-table td.date-column:has(.day-add-button)::before {
+    inset-inline-end: calc(var(--calendar-card-wash-reach, 8px) + 2px);
+  }
+`;
 
 /** The day table and its date column. */
 export const listStyles: CSSResult = css`
