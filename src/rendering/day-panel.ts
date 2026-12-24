@@ -36,13 +36,13 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Activation from './activation';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
+import { cardStyles } from './styles';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
-  cardStyles,
-} from './styles';
+} from './styles/wash';
 import * as Constants from '../config/constants';
 import { dayRowsClasses } from '../config/day-line';
 import * as Feedback from '../interaction/feedback';
