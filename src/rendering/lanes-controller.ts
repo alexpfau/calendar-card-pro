@@ -1,0 +1,506 @@
+/**
+ * The lanes' part of the card element: which lanes a day draws, from the profiles, calendars and lists
+ * shown, whose events and to-dos each takes, and how List draws them, side by side, scrolling or one
+ * under another. What a lane draws is `lanes.ts`'s.
+ */
+
+import * as Activation from './activation';
+import * as LaneRender from './lanes';
+import * as Overlay from './overlay';
+import * as Render from './render';
+import * as Profiles from '../config/profiles';
+import * as TodoConfig from '../config/todo-config';
+import * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
+import type { TodoHost, TodoRuntime } from '../todos/kit';
+import { computedPx } from '../utils/content-box';
+import * as Lanes from '../utils/lanes';
+import * as Visibility from '../utils/visibility';
+
+/** The widest a lane fade is, in pixels (A26). */
+const LANE_FADE = 48;
+
+/** No lanes: the layout on screen draws none (`lanesDrawn`). */
+const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
+
+/**
+ * The lists that make a lane their own, without those the viewer's visibility conditions hide, so
+ * a lane of a hidden list's own takes no room and is not drawn (backlog item 671).
+ *
+ * @param lists - `laneLists`
+ * @param gone - The lists the conditions hide
+ * @returns The lists shown
+ */
+export function shownLaneLists(
+  lists: Types.Config['todo_lists'],
+  gone: ReadonlySet<string>,
+): Types.Config['todo_lists'] {
+  if (gone.size === 0 || !Array.isArray(lists)) return lists;
+  return lists.filter((list) => !gone.has(typeof list === 'string' ? list : String(list.entity)));
+}
+
+/** What the lanes ask of the card. */
+export interface LanesHost {
+  activeHiddenCalendars(): ReadonlySet<string>;
+  config(): Types.Config;
+  drawnHidden(): ReadonlySet<string>;
+  effectiveConfig(): Types.Config;
+  effectiveLanguage(): string;
+  effectiveView(): Types.EffectiveView;
+  fitConfig(): Types.Config;
+  isBeingEdited(): boolean;
+  isConnected(): boolean;
+  measuredWidthPx(): number | null;
+  overlayFrame(): Overlay.OverlayFrame | undefined;
+  renderRoot(): HTMLElement | DocumentFragment;
+  requestUpdate(): void;
+  safeHass(): Types.Hass | null;
+  todoHost(): TodoHost;
+  todos(): TodoRuntime | null | undefined;
+  todoSetup(): TodoConfig.TodoSetup;
+  visibility(): Visibility.EntryVerdicts;
+}
+
+/**
+ * One card's lanes. Everything here is worked out when it is asked for and remembered per
+ * configuration; what List's lanes were drawn as last holds the next answer, so a width near a
+ * threshold does not flip them.
+ */
+export class LanesController {
+  constructor(private readonly _host: LanesHost) {}
+
+  /** The lists that make a lane their own (`laneLists`), and what they were read from. */
+  private _laneListsCache?: {
+    config: Types.Config;
+    source: unknown;
+    lists: NonNullable<Types.Config['todo_lists']>;
+  };
+
+  /** The legend's hidden set with the lists taken off empty (`_laneHiddenIds`), and its parts. */
+  private _laneHiddenCache: {
+    hidden: ReadonlySet<string>;
+    veiled: ReadonlySet<string>;
+    ids: ReadonlySet<string>;
+  } | null = null;
+
+  /** The lanes the layout on screen draws (`lanesDrawn`), and what they were found from. */
+  private _shownLanesCache: {
+    config: Types.Config;
+    view: Types.EffectiveView;
+    visibility: Visibility.EntryVerdicts;
+    hidden: ReadonlySet<string>;
+    lanes: ReadonlyArray<Lanes.Lane>;
+  } | null = null;
+
+  /**
+   * How the list drew its lanes last (`listLaneMode`), which its next fit holds against, as a
+   * day-column view's holds against its columns on screen.
+   */
+  listLaneModeDrawn: ViewConfig.ListLaneMode | null = null;
+
+  /** How the list draws its lanes (`listLaneMode`), and what that was decided from. */
+  private _listLaneModeCache: {
+    config: Types.Config;
+    width: number | null;
+    drawn: ViewConfig.ListLaneMode | null;
+    dateColumn: number | null;
+    mode: ViewConfig.ListLaneMode | null;
+  } | null = null;
+
+  /**
+   * The list's date column's width as drawn, padding aside, and the configuration it was drawn
+   * under: what the lanes' fit reads in place of its estimate, which cannot size a day number
+   * given in `em` or `calc()` (`measureListDateColumn`).
+   */
+  private _listDateColumn: { config: Types.Config; px: number } | null = null;
+
+  /** The date column `measureListDateColumn` watches for a change of size, and its observer. */
+  dateColumnWatched: HTMLElement | null = null;
+  dateColumnObserver: ResizeObserver | null = null;
+
+  /** The events area whose sideways scroll the card watches while a list's lanes scroll. */
+  laneScrollArea: HTMLElement | null = null;
+
+  /**
+   * The lists that make a lane their own (backlog item 494), each as the lane it makes, for the
+   * fit and the lanes drawn alike: read once against every calendar on the card, those hidden
+   * from this viewer included, so a calendar's lane name is never a list's own for one viewer and
+   * a calendar's for another; from the opener's lists in the overlay, as `todos.js` reads them;
+   * and none on a card whose to-dos are off, so no lane stands empty there. The configuration's
+   * own `todo_lists` where it has none, which leaves a card without lists as it was.
+   *
+   * @param config - The card's configuration
+   * @returns `{ entity, lane }` per list, or the configuration's own `todo_lists`
+   */
+  laneLists(config: Types.Config): Types.Config['todo_lists'] {
+    const source =
+      this._host.todoSetup().kind === 'none'
+        ? undefined
+        : (this._host.overlayFrame()?.todos?.lists ?? config.todo_lists);
+    if (source == null && config.todo_lists == null) return config.todo_lists;
+    const cache = this._laneListsCache;
+    if (cache && cache.config === config && cache.source === source) return cache.lists;
+    const lists = Lanes.listLanes(source, config.entities).flatMap((lane) =>
+      lane.lists!.map((entity) => ({ entity, lane: lane.key })),
+    );
+    this._laneListsCache = { config, source, lists };
+    return lists;
+  }
+
+  /**
+   * The lanes the layout on screen draws, in order (`lanes`): those of the entries shown to this
+   * viewer, less those whose every calendar the calendar filter hides. None where the layout
+   * draws none.
+   */
+  get lanesDrawn(): ReadonlyArray<Lanes.Lane> {
+    const config = this._host.effectiveConfig();
+    const view = this._host.effectiveView();
+    if (!Lanes.lanesOn(config, view)) return NO_LANES;
+
+    const visibility = this._host.visibility();
+    const hidden = this._laneHiddenIds;
+    const cache = this._shownLanesCache;
+    if (
+      cache &&
+      cache.config === config &&
+      cache.view === view &&
+      cache.visibility === visibility &&
+      cache.hidden === hidden
+    ) {
+      return cache.lanes;
+    }
+
+    const entities =
+      visibility.hidden.size === 0
+        ? config.entities
+        : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
+    const lanes = Lanes.shownLanes(
+      Lanes.laneUniverse(
+        {
+          ...config,
+          entities,
+          todo_lists: shownLaneLists(this.laneLists(config), visibility.lists),
+        },
+        view,
+      ),
+      hidden,
+      this._identityLaneLists(visibility.lists),
+    );
+    this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /**
+   * The lists drawn into a profile's lane, by lane, without those this viewer's conditions hide or
+   * that stay off calendar days: what keeps the lane while its calendars are hidden. A list whose
+   * profile draws no lane (`lane: false`) keeps none.
+   *
+   * @param gone - The lists this viewer's conditions hide
+   * @returns The lists, by lane key
+   */
+  private _identityLaneLists(
+    gone: ReadonlySet<string>,
+  ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
+    const projection = this._host.config()._profiles;
+    if (projection === undefined || this._host.todoSetup().kind === 'none') return undefined;
+    // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
+    const lanes = new Map<string, string[]>();
+    const seen = new Set<string>();
+    for (const item of [this._host.config().todo_lists ?? []].flat()) {
+      const entry = typeof item === 'string' ? { entity: item } : item;
+      const id = entry?.entity;
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      seen.add(id);
+      const key = typeof entry.lane === 'string' ? entry.lane : undefined;
+      if (key === undefined || entry.show_in_calendar === false || gone.has(id)) continue;
+      if (projection.lists[id] === undefined || !this._host.todoSetup().lists.includes(id))
+        continue;
+      lanes.set(key, [...(lanes.get(key) ?? []), id]);
+    }
+    return lanes;
+  }
+
+  /**
+   * What the lanes drawn leave out: the calendars and lists the legend hides, and the lists
+   * `hide_when_empty` takes off while they hold no open to-do (#1365), so a lane of an empty
+   * list's own takes no room. The legend's own set where no list is taken off, which a card
+   * without lists always is, and the same set while neither moved.
+   */
+  private get _laneHiddenIds(): ReadonlySet<string> {
+    const hidden = this._host.drawnHidden();
+    const veiled = this._host
+      .todos()
+      ?.veiledLists?.(this._host.todoHost(), this._host.effectiveView());
+    if (!veiled?.size) return hidden;
+    const cache = this._laneHiddenCache;
+    if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;
+    const ids = new Set([...hidden, ...veiled]);
+    this._laneHiddenCache = { hidden, veiled, ids };
+    return ids;
+  }
+
+  /**
+   * Each lane's head, a lane of a list's own named, labeled and colored as `todos.js` draws its
+   * lists (`LaneRender.laneHeads`).
+   *
+   * @param lanes - The lanes drawn
+   * @returns Their heads
+   */
+  laneHeadings(lanes: ReadonlyArray<Lanes.Lane>): LaneRender.LaneHead[] {
+    const listed = lanes.some((lane) => lane.lists);
+    const lists = listed
+      ? new Map(
+          (this._host.todos()?.chrome?.(this._host.todoHost()).lists ?? []).map((list) => [
+            list.id,
+            list,
+          ]),
+        )
+      : undefined;
+    // A list `hide_when_empty` takes off (#1365) names and colors no lane it shares with another.
+    const veiled = listed
+      ? this._host.todos()?.veiledLists?.(this._host.todoHost(), this._host.effectiveView())
+      : undefined;
+    const heads = veiled?.size
+      ? lanes.map((lane) =>
+          lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
+        )
+      : lanes;
+    return LaneRender.laneHeads(
+      heads,
+      this._host.effectiveConfig(),
+      this._host.safeHass(),
+      lists,
+      this._host.effectiveLanguage(),
+    );
+  }
+
+  /**
+   * Which of the lanes drawn holds the new event, or the event a press moves: the lane the press
+   * was in while it holds the event's calendar, else the first lane that does.
+   *
+   * @param shown - The new event
+   * @returns The lane, its place and how many there are, or undefined where none holds it
+   */
+  newLane(shown: {
+    readonly calendarId?: string;
+    readonly lane?: string;
+  }): { key: string; index: number; count: number } | undefined {
+    const lanes = this.lanesDrawn;
+    if (lanes.length === 0) return undefined;
+
+    const holds = (lane: Lanes.Lane) =>
+      shown.calendarId === undefined || lane.entityIds.includes(shown.calendarId);
+    let index = lanes.findIndex((lane) => lane.key === shown.lane && holds(lane));
+    if (index < 0 && shown.calendarId !== undefined) index = lanes.findIndex(holds);
+    return index < 0 ? undefined : { key: lanes[index].key, index, count: lanes.length };
+  }
+
+  /**
+   * The calendars of a lane drawn, in order, for a new event pressed in it to start in.
+   *
+   * @param lane - The lane's key, if the press was in one
+   * @returns Its calendars, or none
+   */
+  laneCalendars(lane: string | undefined): ReadonlyArray<string> {
+    if (lane === undefined) return [];
+    const shown = this.lanesDrawn.find((candidate) => candidate.key === lane);
+    if (!shown) return [];
+    // A calendar visible elsewhere can still be hidden in the pressed lane.
+    const hidden = this._host.activeHiddenCalendars();
+    return [
+      ...new Set(
+        shown.entries
+          .filter((entry) => !Profiles.entryFiltered(entry, hidden))
+          .map((entry) => entry.entity),
+      ),
+    ];
+  }
+
+  /**
+   * How the list on screen draws its lanes at the card's width (`ViewConfig.resolveListLaneMode`):
+   * side by side, scrolling sideways, or not at all under `lanes_fallback: list`. Null where the
+   * layout on screen is not List, or the list draws no lanes.
+   */
+  get listLaneMode(): ViewConfig.ListLaneMode | null {
+    if (this._host.effectiveView() !== 'list') return null;
+    const config = this._host.fitConfig();
+    const width = this._host.measuredWidthPx();
+    const drawn = this.listLaneModeDrawn;
+    const measured = this._listDateColumn;
+    const dateColumn = measured && measured.config === config ? measured.px : null;
+    const cache = this._listLaneModeCache;
+    if (
+      cache &&
+      cache.config === config &&
+      cache.width === width &&
+      cache.drawn === drawn &&
+      cache.dateColumn === dateColumn
+    ) {
+      return cache.mode;
+    }
+    const mode = ViewConfig.resolveListLaneMode(config, width, drawn, dateColumn);
+    this._listLaneModeCache = { config, width, drawn, dateColumn, mode };
+    return mode;
+  }
+
+  /** Whether the list on screen draws lanes that scroll sideways, which a swipe then leaves be. */
+  get listLanesScroll(): boolean {
+    return this.listLaneMode === 'scroll' && this.lanesDrawn.length > 0;
+  }
+
+  /**
+   * The lanes the list on screen draws a column for each of, and whether they scroll, or
+   * undefined for the plain list.
+   */
+  lanesInList(): Render.ListLanes | undefined {
+    const mode = this.listLaneMode;
+    if (mode !== 'matrix' && mode !== 'scroll') return undefined;
+    const lanes = this.lanesDrawn;
+    if (lanes.length === 0) return undefined;
+    return {
+      heads: this.laneHeadings(lanes),
+      scrolls: mode === 'scroll',
+    };
+  }
+
+  /**
+   * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
+   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
+   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
+   * after every update, as the area or the mode may have changed.
+   */
+  syncLaneScroll(): void {
+    const area = this.listLanesScroll
+      ? this._host.renderRoot().querySelector<HTMLElement>('.content-container')
+      : null;
+    if (area !== this.laneScrollArea) {
+      this.laneScrollArea?.removeEventListener('scroll', this.markLanesBeyond);
+      this.laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this.laneScrollArea?.removeAttribute('data-lanes-before');
+      this.laneScrollArea = area;
+      area?.addEventListener('scroll', this.markLanesBeyond, { passive: true });
+    }
+    this.markLanesBeyond();
+    this.pinLaneNotice();
+  }
+
+  /**
+   * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
+   * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
+   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
+   * the area where the dates end within it, for the fade past them (A26). Read
+   * after every update and resize, and as the date column changes size; written only when moved.
+   */
+  pinLaneNotice(): void {
+    const area = this.laneScrollArea;
+    const matrix = area?.querySelector<HTMLElement>('.lane-matrix-scrolls');
+    const corner = matrix?.querySelector<HTMLElement>(':scope > .lane-heads > .lane-corner');
+    if (!area || !matrix || !corner) return;
+    const end = `${corner.getBoundingClientRect().width}px`;
+    const room = `${area.clientWidth}px`;
+    if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
+      matrix.style.setProperty('--calendar-card-lane-date-end', end);
+    }
+    // Where the dates end, measured from the area's inline start, for the fade its mask draws
+    // past them while lanes lie scrolled under them (A26).
+    const box = area.getBoundingClientRect();
+    const dates = corner.getBoundingClientRect();
+    const rtl = getComputedStyle(area).direction === 'rtl';
+    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
+    const start = `${from}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
+      area.style.setProperty('--calendar-card-lane-fade-start', start);
+    }
+    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
+    // ramp on a narrow card, and the notice keeps clear of the same width.
+    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
+    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
+      area.style.setProperty('--calendar-card-lane-fade', fade);
+    }
+    if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
+      matrix.style.setProperty('--calendar-card-lane-room', room);
+    }
+  }
+
+  /**
+   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
+   * under the dates at its start (`syncLaneScroll`).
+   */
+  readonly markLanesBeyond = (): void => {
+    const area = this.laneScrollArea;
+    if (!area) return;
+    // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
+    const scrolled = Math.abs(area.scrollLeft);
+    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
+    area.toggleAttribute('data-lanes-beyond', beyond);
+    area.toggleAttribute('data-lanes-before', scrolled > 1);
+  };
+
+  /**
+   * Measures the list's date column, padding aside, and redraws when that moves the lanes' fit.
+   * Every day's date column is as wide as the largest date, beside lanes or in the plain list
+   * alike, so one measurement holds in every mode, and the plain list a narrow card falls back to
+   * measures it too. The column is watched as well, so a size the configuration does not change,
+   * such as an inherited font, refits the lanes. Nothing laid out, as in a test DOM, measures
+   * nothing and leaves the estimate.
+   */
+  measureListDateColumn(): void {
+    // Not once the card has left the page: an update queued before it left still runs, and
+    // would watch a column `disconnectedCallback` has already stopped watching.
+    const date =
+      !this._host.isConnected() || this.listLaneMode === null
+        ? null
+        : this._host.renderRoot().querySelector<HTMLElement>('.content-container .date-column');
+    if (date !== this.dateColumnWatched) {
+      this.dateColumnObserver?.disconnect();
+      this.dateColumnObserver = null;
+      this.dateColumnWatched = date;
+      if (date && typeof ResizeObserver !== 'undefined') {
+        this.dateColumnObserver = new ResizeObserver(() => this._readListDateColumn());
+        this.dateColumnObserver.observe(date);
+      }
+    }
+    this._readListDateColumn();
+  }
+
+  /** Reads the watched date column's width (`measureListDateColumn`). */
+  private _readListDateColumn(): void {
+    const date = this.dateColumnWatched;
+    if (!date?.isConnected) return;
+    this.pinLaneNotice();
+    const px = computedPx(getComputedStyle(date).width);
+    if (!(px > 0)) return;
+    const config = this._host.fitConfig();
+    const last = this._listDateColumn;
+    if (last && last.config === config && Math.abs(last.px - px) < 0.5) return;
+    const before = this.listLaneMode;
+    this._listDateColumn = { config, px };
+    if (this.listLaneMode !== before) this._host.requestUpdate();
+  }
+
+  /**
+   * Whether a lane a to-do list has of its own is drawn (backlog item 494). False on a card
+   * without lists, which never reads its lanes for it.
+   */
+  get hasListLanes(): boolean {
+    return this._host.todoSetup().kind !== 'none' && this.lanesDrawn.some((lane) => lane.lists);
+  }
+
+  /**
+   * Whether a press there is in a list's own lane, one of whose lists can take a to-do now, while
+   * the card is not being edited: where `add-event` adds a to-do (`_addTodoInLane`).
+   *
+   * @param hit - Where the press landed
+   * @returns Whether it is
+   */
+  laneTakesTodo(hit: Activation.DayHit | null | undefined): boolean {
+    if (hit?.lane === undefined || this._host.isBeingEdited()) return false;
+    const lists = this.lanesDrawn.find((candidate) => candidate.key === hit.lane)?.lists;
+    if (!lists) return false;
+    const chrome = this._host.todos()?.chrome?.(this._host.todoHost()).lists ?? [];
+    const hidden = this._host.drawnHidden();
+    return chrome.some(
+      (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
+    );
+  }
+}

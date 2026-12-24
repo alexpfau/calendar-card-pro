@@ -38,7 +38,7 @@ import { isScrollPauseOnlyMutation, observeTypographyAncestors } from '../utils/
  * resize observer keyed to existing blocks cannot see a block that did not exist when it was
  * attached. Text and comment nodes are ignored, and so is the cascade-threshold probe, which
  * the reaction to this very signal inserts, and so is the new event the card is adding, which
- * comes and goes with a press and is fitted on its own (`_fitNewBlocks`).
+ * comes and goes with a press and is fitted on its own (`GridEditsController._fitNewBlocks`).
  *
  * @param record - A record from the grid disclosure observer, already known to lie outside
  *   every timed block
@@ -105,6 +105,9 @@ export class GridController {
   gridDisclosureReleaseRaf: number | null = null;
   gridDisclosureTargets = new Map<Element, HTMLElement>();
   gridDisclosureDirty = new Set<HTMLElement>();
+
+  /** The blocks a press or the add form draws, watched beside the grid's own (`fitDrawnBlocks`). */
+  private _drawnBlocks = new Set<HTMLElement>();
   gridDisclosureMutations: MutationObserver | null = null;
   private _gridDisclosureAssetsCleanup: (() => void) | null = null;
 
@@ -760,20 +763,68 @@ export class GridController {
   private _observeGridDisclosureTargets(blocks: Iterable<HTMLElement>): void {
     const current = new Set<HTMLElement>(blocks);
     for (const [target, block] of this.gridDisclosureTargets) {
-      if (!current.has(block) || !block.contains(target)) {
-        this.gridDisclosureObserver?.unobserve(target);
-        this.gridDisclosureTargets.delete(target);
-      }
+      if (!current.has(block) || !block.contains(target)) this._unobserveTarget(target);
     }
-    // Title stays visible under the clip class; detail rows do not — see the method doc.
-    const contentTargets = '.summary, .event-title';
-    current.forEach((block) => {
-      for (const target of [block, ...block.querySelectorAll(contentTargets)]) {
-        if (this.gridDisclosureTargets.has(target)) continue;
-        this.gridDisclosureTargets.set(target, block);
-        this.gridDisclosureObserver?.observe(target);
+    current.forEach((block) => this._observeBlock(block));
+  }
+
+  /**
+   * Watches a block and its title for a change of size. Its title stays visible under the clip
+   * class; its detail rows do not, so they are not watched.
+   *
+   * @param block - The block
+   * @returns Whether any of it was not watched before
+   */
+  private _observeBlock(block: HTMLElement): boolean {
+    let added = false;
+    for (const target of [block, ...block.querySelectorAll('.summary, .event-title')]) {
+      if (this.gridDisclosureTargets.has(target)) continue;
+      this.gridDisclosureTargets.set(target, block);
+      this.gridDisclosureObserver?.observe(target);
+      added = true;
+    }
+    return added;
+  }
+
+  /**
+   * Stops watching one element of a block.
+   *
+   * @param target - The element
+   */
+  private _unobserveTarget(target: Element): void {
+    this.gridDisclosureObserver?.unobserve(target);
+    this.gridDisclosureTargets.delete(target);
+  }
+
+  /**
+   * Fits the blocks a press or the add form draws as the grid's own are fitted, and watches them
+   * for the next change of size. One drawn before that has left the page, with what held it or
+   * replaced inside it, is forgotten.
+   *
+   * @param blocks - Every such block now drawn
+   * @returns Whether any of them is new, and so waits for its fit
+   */
+  fitDrawnBlocks(blocks: ReadonlyArray<HTMLElement>): boolean {
+    for (const block of this._drawnBlocks) {
+      if (block.isConnected) continue;
+      for (const [target, observed] of this.gridDisclosureTargets) {
+        if (observed === block) this._unobserveTarget(target);
       }
-    });
+      this._drawnBlocks.delete(block);
+    }
+    if (!blocks.length) return false;
+    // A grid with no timed block of its own has no observers yet.
+    if (!this.gridDisclosureObserver) this.syncGridDisclosureSafety(false);
+    if (!this.gridDisclosureObserver) return false;
+    let added = false;
+    for (const block of blocks) {
+      this._drawnBlocks.add(block);
+      if (!this._observeBlock(block)) continue;
+      this.gridDisclosureDirty.add(block);
+      added = true;
+    }
+    if (added) this.scheduleGridDisclosureSafety(false);
+    return added;
   }
 
   /**

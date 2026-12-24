@@ -74,10 +74,12 @@ interface CardUnderTest extends HTMLElement {
   _columnCount: number;
   _midnightTimerId: number | null;
   _newEventDate(): Date;
-  _instanceIdForPage(page: string | null): string;
-  _loadConfigForPage(page: string | null): Types.Config;
-  _pageRange(page: string | null): { start: Date; days: number };
-  _requestPage(page: string | null): void;
+  _pages: {
+    instanceIdForPage(page: string | null): string;
+    loadConfigForPage(page: string | null): Types.Config;
+    pageRange(page: string | null): { start: Date; days: number };
+    requestPage(page: string | null): void;
+  };
   updateEvents(load?: string): Promise<void>;
   readonly updateComplete: Promise<boolean>;
 }
@@ -471,8 +473,8 @@ describe('a month card', () => {
     expect(fetchedWindows()).toEqual([['2026-06-01', '2026-07-12']]);
     expect(card.effectiveView).toBe('month');
     expect(heading(card)).toBe('June 2026');
-    expect(card._pageRange(null)).toEqual({ start: new Date(2026, 5, 1), days: 42 });
-    expect(card._loadConfigForPage(null)).toMatchObject({
+    expect(card._pages.pageRange(null)).toEqual({ start: new Date(2026, 5, 1), days: 42 });
+    expect(card._pages.loadConfigForPage(null)).toMatchObject({
       start_date: '2026-06-01',
       days_to_show: 42,
     });
@@ -481,16 +483,16 @@ describe('a month card', () => {
     expect(heading(card)).toBe('July 2026');
     expect(lastFetchedWindow()).toEqual(['2026-06-29', '2026-08-09']);
     // Month's own moves key a month by its 1st, and any day of a month draws its weeks.
-    expect(card._pageRange('2026-07-01')).toEqual({ start: new Date(2026, 5, 29), days: 42 });
-    expect(card._pageRange('2026-07-20')).toEqual({ start: new Date(2026, 5, 29), days: 42 });
+    expect(card._pages.pageRange('2026-07-01')).toEqual({ start: new Date(2026, 5, 29), days: 42 });
+    expect(card._pages.pageRange('2026-07-20')).toEqual({ start: new Date(2026, 5, 29), days: 42 });
     // 29 June is a day of June, whatever row it starts.
-    expect(card._pageRange('2026-06-29')).toEqual({ start: new Date(2026, 5, 1), days: 42 });
+    expect(card._pages.pageRange('2026-06-29')).toEqual({ start: new Date(2026, 5, 1), days: 42 });
   });
 
   it('loads the weeks of the month a page key falls in, from that month’s first row', async () => {
     const card = await mount(MONTH_CARD);
     await measure(card, 1400);
-    expect(card._loadConfigForPage('2026-07-20')).toMatchObject({
+    expect(card._pages.loadConfigForPage('2026-07-20')).toMatchObject({
       start_date: '2026-06-29',
       days_to_show: 42,
     });
@@ -524,11 +526,11 @@ describe('a card month cannot reach', () => {
     expect(ViewConfig.reachesMonth(config)).toBe(false);
 
     for (const page of [null, '2026-06-22']) {
-      const load = card._loadConfigForPage(page);
+      const load = card._pages.loadConfigForPage(page);
       // The configuration, as the page has it, with the longest count and nothing else changed.
       expect(load.start_date).toBe(page ?? 'start_of_week');
       expect(load.days_to_show).toBe(ViewConfig.loadedDaysToShow(config));
-      expect(card._instanceIdForPage(page)).toBe(previousIdentity(config, page));
+      expect(card._pages.instanceIdForPage(page)).toBe(previousIdentity(config, page));
     }
     expect(fetchedWindows()[0][0]).toBe('2026-06-15');
   });

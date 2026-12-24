@@ -1708,3 +1708,15 @@ export function lowestFreeRows(
     return row;
   });
 }
+
+/**
+ * Where a timed block was drawn, read back from the properties its template wrote.
+ *
+ * @param block - The block's element
+ * @returns Its top and height in percent of its day, NaN where it was given none
+ */
+export function blockSpanPct(block: HTMLElement): { top: number; height: number } {
+  const read = (edge: string) =>
+    Number.parseFloat(block.style.getPropertyValue(`--calendar-card-grid-block-${edge}`));
+  return { top: read('top'), height: read('height') };
+}

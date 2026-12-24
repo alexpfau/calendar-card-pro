@@ -608,9 +608,9 @@ describe('device memory across the upgrade', () => {
         },
         FIXTURES['family-anna'],
       );
-      const internals = card as unknown as { _laneCalendars(lane: string): string[] };
-      expect(internals._laneCalendars('Family')).toEqual(['calendar.ben']);
-      expect(internals._laneCalendars('profile:mia')).toEqual(['calendar.anna']);
+      const internals = card as unknown as { _lanes: { laneCalendars(lane: string): string[] } };
+      expect(internals._lanes.laneCalendars('Family')).toEqual(['calendar.ben']);
+      expect(internals._lanes.laneCalendars('profile:mia')).toEqual(['calendar.anna']);
     });
 
     it('colors a list-only profile’s chip independently of its list’s own color', async () => {

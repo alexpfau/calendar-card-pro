@@ -1,7 +1,7 @@
 /**
  * The card's query identity follows the first weekday it resolves to, not the setting as written.
  *
- * `_instanceId`, and a page's id beside it (`_instanceIdForPage`), name the query a card loads
+ * `_instanceId`, and a page's id beside it (`_pages.instanceIdForPage`), name the query a card loads
  * and draws for. Each cache key, each shared in-flight request and each page store entry begins
  * with one, so two cards whose ids differ never share a load. The ids used to hash the raw
  * `first_day_of_week` string, while the window and the rest of the key took the resolved weekday:
@@ -35,9 +35,11 @@ interface CardUnderTest extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
   readonly _instanceId: string;
   _failureCountHint: number;
-  _requestPage(page: string | null): void;
-  _loadPage(): void;
-  _instanceIdForPage(page: string | null): string;
+  _pages: {
+    requestPage(page: string | null): void;
+    loadPage(): void;
+    instanceIdForPage(page: string | null): string;
+  };
 }
 
 const EVENTS = [
@@ -252,8 +254,8 @@ describe('cards that ask for the same window share one load', () => {
     asked = [];
 
     for (const card of [a, b]) {
-      card._requestPage('2026-06-22');
-      card._loadPage();
+      card._pages.requestPage('2026-06-22');
+      card._pages.loadPage();
       await settle(card);
     }
 
@@ -272,13 +274,13 @@ describe('cards that ask for the same window share one load', () => {
     asked = [];
 
     for (const card of [a, b]) {
-      card._requestPage('2026-06-22');
-      card._loadPage();
+      card._pages.requestPage('2026-06-22');
+      card._pages.loadPage();
       await settle(card);
     }
 
     expect({
-      sameId: a._instanceIdForPage('2026-06-22') === b._instanceIdForPage('2026-06-22'),
+      sameId: a._pages.instanceIdForPage('2026-06-22') === b._pages.instanceIdForPage('2026-06-22'),
       asked,
     }).toEqual({
       sameId: false,

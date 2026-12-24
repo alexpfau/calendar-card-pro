@@ -23,9 +23,9 @@ Find the change you are making, open the files named, and read the page beside t
 | How events are filtered, deduplicated or split        | `utils/events.ts`                                                                                                                                                                                                                  | [Event Data Flow](/architecture-data#event-data-flow)                                                |
 | How an event looks in every view                      | `rendering/presentation.ts`, `rendering/leaves.ts`                                                                                                                                                                                 | [Rendering & Views](/architecture-rendering)                                                         |
 | One layout only                                       | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
-| What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                                                                                          | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
-| Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `calendar-card-pro.ts` for a dragged event (`_writeMove`)          | [Interaction & Event Writes](/architecture-interaction)                                              |
-| The toolbar, paging, view switcher or calendar filter | `rendering/toolbar.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                                                                                   | [Toolbar & Navigation](/architecture-toolbar)                                                        |
+| What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
+| Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
+| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                                                  | [Toolbar & Navigation](/architecture-toolbar)                                                        |
 | A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
 | To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
 | Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
@@ -138,9 +138,14 @@ src/
 │   ├── column.ts                 # The column view
 │   ├── grid.ts                   # The timed grid and spanning all-day band
 │   ├── grid-controller.ts        # Grid's part of the card: fitting its blocks, its scale, its now line's clock
+│   ├── grid-edits-controller.ts  # A new event drawn into Grid, and one dragged to another time
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
 │   ├── month-controller.ts       # Month's part of the card: its form, what fits, the day selected, focus
+│   ├── lanes-controller.ts       # The card's lanes: which are drawn, and how List draws them
+│   ├── scroll-controller.ts      # The events area as it scrolls: sideways days, pinned rows, its tab stop
+│   ├── swipe-controller.ts       # A swipe to another page, and how a page arrives
+│   ├── pages-controller.ts       # The page shown, the one asked for, and every way to another
 │   ├── leaves.ts                 # Leaf renderers shared across the views
 │   ├── picture.ts                # Every <img> the card draws, decoded before it paints
 │   ├── presentation.ts           # Layout-independent per-event presentation models
@@ -276,9 +281,9 @@ fewer days, down to `min_days_to_show` (one unless set; Columns keeps every day 
 `cramp` and where the toolbar has no date navigation), in a window kept as close to today as the configured range
 allows (`visibleDayWindowStart`). Below that floor `min_days_fallback` decides: `list` falls back to
 List, and `cramp` holds the floor with each day at `min_day_width` (`resolveMinDayWidth`) and
-scrolls it sideways (`_daysScroll`) in the events area under `ha-card.days-scroll`, Grid's axis and
+scrolls it sideways (`ScrollController.daysScroll`) in the events area under `ha-card.days-scroll`, Grid's axis and
 Columns' lane names sticky at its start and their rows above the days pinned as in any grid. Each
-page or layout it draws starts that area at its first day (`_syncDaysScrollStart`), and each page
+page or layout it draws starts that area at its first day (`ScrollController.syncDaysScrollStart`), and each page
 or layout a list draws whose lanes scroll sideways in it starts at its first lane. `config/view.ts` owns this
 resolution and its hysteresis, so resizing does not flip layouts back and forth. Month never falls
 back: below `month → min_day_width` a day, it draws its narrow form, with a hysteresis of its own
@@ -582,8 +587,9 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
    (`shouldUpdate`, `utils/hass-relevance.ts`); `tests/hass-relevance.test.ts` reconciles that rule
    with every `hass` read, so a new reader the rule misses fails there. What one view measures, keeps
    and times is in a controller beside its renderer (`rendering/month-controller.ts`,
-   `rendering/grid-controller.ts`), which the card makes once and calls at its own points of the
-   lifecycle. A controller reaches the card only through the interface it declares (`MonthHost`,
+   `rendering/grid-controller.ts`), and so are the lanes, the scrolling events area, the swipe, the
+   edits in Grid and the pages (`lanes-`, `scroll-`, `swipe-`, `grid-edits-` and
+   `pages-controller.ts`). The card makes each once and calls it at its own points of the lifecycle. A controller reaches the card only through the interface it declares (`MonthHost`,
    `GridHost`), which `_makeViewHost` implements for all of them.
 2. **`config/`** validates and resolves the authored configuration: `DEFAULT_CONFIG`, entity
    normalization, change detection and the `toolbar:` reader in `config.ts`, and view resolution,
