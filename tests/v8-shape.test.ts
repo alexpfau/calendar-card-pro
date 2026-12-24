@@ -117,7 +117,8 @@ describe('the shape of a card', () => {
   });
 
   it('stays v8 once it is upgraded, composed full size included', () => {
-    for (const { card } of readCorpus() as Card[]) {
+    // One in five: every card is upgraded in `v8-oracle.test.ts`.
+    for (const { card } of (readCorpus() as Card[]).filter((_, at) => at % 5 === 0)) {
       const config = migrate(card);
       if (shapeOf(card) === 'future') continue;
       expect(shapeOf(config)).toBe('v8');

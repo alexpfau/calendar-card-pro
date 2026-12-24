@@ -44,7 +44,8 @@ describe('the step into profiles', () => {
 
 describe('what it is given', () => {
   it('stays as it was, on every load, and gives the same card every time', () => {
-    for (const card of CORPUS) {
+    // One in five: every card is upgraded in `v8-oracle.test.ts`.
+    for (const card of CORPUS.filter((_, at) => at % 5 === 0)) {
       const text = JSON.stringify(card);
       const first = migrate(frozen(JSON.parse(text)));
       expect(JSON.stringify(migrate(JSON.parse(text)))).toBe(JSON.stringify(first));

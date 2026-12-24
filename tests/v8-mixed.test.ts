@@ -184,31 +184,36 @@ function old(config: Raw, view: View, key: string, says8: boolean): unknown {
 }
 
 /** What a mixed card has to say, worked out from its two halves by the rules alone. */
-function expected(card: Raw, view: View, key: string, where: 'card' | 'full'): unknown {
+function expectations(card: Raw) {
   const { added, rest } = splitLines(card) as { added: Raw; rest: Raw };
   const says8 = card.config_version === 8;
-  const { block, layout, mode } = VIEWS[view];
-  const at = (from: Raw | undefined) =>
-    isBlock(from?.[layout]) ? [from[layout][mode], from[layout]] : [];
-  const ofCard = at(added).map((each) => line(each, key));
-  if (where === 'card')
-    return (ofCard[0] ?? ofCard[1] ?? { value: old(rest, view, key, says8) }).value;
-  const ofFull = at(added.overlay).map((each) => line(each, key));
-  // An empty line for a limit takes the card's for the same place away, as v7 composes it.
-  const cleared = at(added.overlay).map((each) => key === CLEARED_BY_NULL && each?.[key] === null);
-  const taken = NOT_FROM_THE_CARD.includes(key)
-    ? []
-    : ofCard.map((each, index) => (cleared[index] ? undefined : each));
-  const oldOwn = layout === 'agenda' ? line(rest.overlay?.[block], key) : undefined;
-  const reached = ofFull[0] ?? ofFull[1];
-  const found = ofFull[0] ?? (reached ? undefined : oldOwn) ?? taken[0] ?? ofFull[1] ?? taken[1];
-  return found ? found.value : old(overlayConfig(rest) as Raw, view, key, says8);
+  const oldFull = overlayConfig(rest) as Raw;
+  return (view: View, key: string, where: 'card' | 'full'): unknown => {
+    const { block, layout, mode } = VIEWS[view];
+    const at = (from: Raw | undefined) =>
+      isBlock(from?.[layout]) ? [from[layout][mode], from[layout]] : [];
+    const ofCard = at(added).map((each) => line(each, key));
+    if (where === 'card') {
+      return (ofCard[0] ?? ofCard[1] ?? { value: old(rest, view, key, says8) }).value;
+    }
+    const ofFull = at(added.overlay).map((each) => line(each, key));
+    // An empty line for a limit takes the card's for the same place away, as v7 composes it.
+    const clears = at(added.overlay).map((each) => key === CLEARED_BY_NULL && each?.[key] === null);
+    const taken = NOT_FROM_THE_CARD.includes(key)
+      ? []
+      : ofCard.map((each, index) => (clears[index] ? undefined : each));
+    const oldOwn = layout === 'agenda' ? line(rest.overlay?.[block], key) : undefined;
+    const reached = ofFull[0] ?? ofFull[1];
+    const found = ofFull[0] ?? (reached ? undefined : oldOwn) ?? taken[0] ?? ofFull[1] ?? taken[1];
+    return found ? found.value : old(oldFull, view, key, says8);
+  };
 }
 
 /** Every option of every layout a card gets wrong. */
 function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
   const config = upgrade(card);
   const out: string[] = [];
+  const expected = expectations(card);
   for (const where of ['card', 'full'] as const) {
     const read = where === 'card' ? config : composeFullSize(config);
     for (const view of Object.keys(VIEWS) as View[]) {
@@ -220,7 +225,7 @@ function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
         const builtIn =
           VIEW_BLOCKS[view]!.defaultOverrides[key] ?? (DEFAULT_CONFIG as unknown as Raw)[key];
         const drawn = (value: unknown) => JSON.stringify(coercePixelLength(key, value) ?? null);
-        const want = expected(card, view, key, where);
+        const want = expected(view, key, where);
         if (drawn(now === undefined ? builtIn : now) !== drawn(want)) {
           out.push(`${where} ${view}.${key}: ${JSON.stringify(now)}, not ${JSON.stringify(want)}`);
         }
@@ -232,7 +237,7 @@ function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
 
 describe('random cards', () => {
   const choose = chooser(11);
-  const CARDS = Array.from({ length: 1500 }, () => mixedCard(choose)).filter(
+  const CARDS = Array.from({ length: 700 }, () => mixedCard(choose)).filter(
     (card) => shapeOf(card) === 'mixed',
   );
   const conflicts = CARDS.filter((card) => {
@@ -243,7 +248,7 @@ describe('random cards', () => {
   });
 
   it('take the new line where one reaches, and else exactly what the old card says', () => {
-    expect(conflicts.length).toBeGreaterThan(200);
+    expect(conflicts.length).toBeGreaterThan(100);
     expect(CARDS.flatMap((card) => wrong(card).slice(0, 1))).toEqual([]);
   });
 

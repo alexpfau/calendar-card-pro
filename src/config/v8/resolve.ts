@@ -17,7 +17,7 @@ import {
   NARROW_CARD_KEYS,
   type Place,
   VIEW_NAMES,
-  displayOptions,
+  isDisplayOption,
   modesOf,
 } from './layouts';
 import type { Layout, Mode, View } from './types';
@@ -79,7 +79,7 @@ export function nearest(config: Raw, place: Place, key: string): Written | undef
   const { modes, shared } = LAYOUTS[place.layout];
   const layout = config[place.layout];
   const mode = isConfigBlock(layout) ? layout[place.mode] : undefined;
-  const display = displayOptions(place).includes(key);
+  const display = isDisplayOption(place, key);
   const own = modes[place.mode].own.includes(key);
   const inBlocks = display || key === 'weather' || shared.includes(key);
   if ((own || inBlocks) && isWritten(mode, key)) return { value: mode[key], from: 'mode' };

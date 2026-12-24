@@ -123,6 +123,23 @@ export function displayOptions(place: Place): ReadonlyArray<string> {
   return view === undefined ? [] : VIEW_BLOCKS[view]!.overrideKeys;
 }
 
+/** The same as sets, since an upgrade asks for every option of every view. */
+const DISPLAY = new Map(
+  Object.entries(VIEW_BLOCKS).map(([view, { overrideKeys }]) => [view, new Set(overrideKeys)]),
+);
+
+/**
+ * Whether a mode takes an option from its own block, its layout's or the card's
+ * ({@link displayOptions}).
+ *
+ * @param place - The mode
+ * @param key - The option
+ * @returns True where it does
+ */
+export function isDisplayOption(place: Place, key: string): boolean {
+  return DISPLAY.get(viewOf(place) ?? '')?.has(key) ?? false;
+}
+
 /**
  * Whether an option does anything in a mode: `VIEW_SCOPE`, per mode. An option one mode has to
  * itself does nothing in the others.
