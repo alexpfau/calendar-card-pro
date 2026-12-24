@@ -321,6 +321,16 @@ whatever the change was for; read it, and fix the code rather than the record. O
 (`beyondRebuild`) that allows its one rebuild and its release of the lists' leases and nothing
 else; a test beside it proves the release finishes.
 
+**A default that changes for every card changes those records on purpose**, and from then on they
+say what changed, no longer that none of it is the to-dos'. The control in the same file says that
+from one build alone, with nothing stored (`tests/helpers/no-list-control.ts`): a ledger of every
+trace to-dos can leave, which a card without lists must keep empty, and the relation that naming
+to-dos without a valid list does nothing at all. Neither moves with a default. So read such a diff
+as before, and never take a new record while the control fails. The ledger knows a to-do function
+by its name or its file, so name a new one for what it does or add it to `TODO_CALLERS`; a test
+holds a card with a list to that. Work every card does alike that names no to-do anywhere is
+beyond both, and the editor has the records alone.
+
 🚨 **A fake `hass.connection.subscribeMessage` must refuse `calendar/event/subscribe`.** Since
 v5.1 the card subscribes to every calendar it shows (`src/utils/live-calendars.ts`). A fake that
 resolves any subscription and never pushes leaves each calendar waiting
