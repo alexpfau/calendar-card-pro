@@ -236,3 +236,90 @@ export function layoutMonthWeek(
     }),
   };
 }
+
+//-----------------------------------------------------------------------------
+// A BUSY DAY'S LAST LINE
+//-----------------------------------------------------------------------------
+
+/**
+ * The most lines a day of a short grid holds. There a line of its own for "+N more" costs a day a
+ * third of its events or more, so its last line holds its next item and ends in "+N". One form for
+ * a whole grid, by the lines its days hold, never by a day.
+ */
+export const MONTH_SHORT_LINES = 3;
+
+/**
+ * Whether a grid ends its busy days with "+N" on their last line's item rather than with "+N more"
+ * on a line of its own.
+ *
+ * @param capacity - Lines that fit under a date
+ * @returns True for a short grid
+ */
+export function isShortGrid(capacity: number): boolean {
+  return capacity >= 1 && capacity <= MONTH_SHORT_LINES;
+}
+
+/** A busy day's last line in a short grid: its next item, and the count of what is left. */
+export interface MonthLastLine {
+  /**
+   * The next item in the day's order, a bar as the piece of it these days draw; null where none
+   * of what is hidden is one line tall, which leaves the count alone.
+   */
+  readonly item: MonthItem | null;
+  /** The day whose count ends the line: the last one a piece covers. */
+  readonly column: number;
+  /** What the day still hides, its to-dos included; 0 where this line drew the last of it. */
+  readonly count: number;
+}
+
+/**
+ * The last lines of a short grid's busy days: on each day that hides something, the first hidden
+ * item, and how much is left. A bar that found no line in its row is drawn there as its day's
+ * piece, and goes on through the days after it until one has a count to end with, so a trip hidden
+ * by one busy day still reads as one bar on the others.
+ *
+ * @param layout - The row, laid out with every busy day's last line kept free
+ * @param onMore - The to-dos each day's count takes in beside its events, by column
+ * @returns The lines, in column order
+ */
+export function monthLastLines(
+  layout: MonthWeekLayout,
+  onMore: (column: number) => number = () => 0,
+): MonthLastLine[] {
+  const tall = new Set(
+    layout.placements.filter(({ lines }) => lines > 1).map((placement) => placement.item),
+  );
+  const found: Array<MonthLastLine & { readonly source: MonthItem | undefined }> = [];
+  layout.days.forEach((day, column) => {
+    if (!day.more) return;
+    const source = day.hidden.find((item) => !tall.has(item));
+    const count = day.hidden.length - (source ? 1 : 0) + onMore(column);
+    const before = found[found.length - 1];
+    const joins =
+      source?.kind === 'bar' &&
+      before?.source === source &&
+      before.column === column - 1 &&
+      before.count === 0;
+    const first = joins ? before.item!.placement.columnIndex : column;
+    const line = {
+      source,
+      column,
+      count,
+      item: source && {
+        ...source,
+        placement: {
+          ...source.placement,
+          columnIndex: first,
+          span: column - first + 1,
+          continuesBefore: source.placement.continuesBefore || first > source.placement.columnIndex,
+          continuesAfter:
+            source.placement.continuesAfter ||
+            column < source.placement.columnIndex + source.placement.span - 1,
+        },
+      },
+    };
+    if (joins) found.pop();
+    found.push({ ...line, item: line.item ?? null });
+  });
+  return found.map(({ item, column, count }) => ({ item, column, count }));
+}

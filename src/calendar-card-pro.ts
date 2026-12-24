@@ -1808,6 +1808,8 @@ class CalendarCardPro extends LitElement {
       haString: (key) => this._haString(key),
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
+      inPanelView: () => this.layout === 'panel',
+      emptiedDay: (day) => this._emptiedDay(day, this.effectiveConfig),
       homeStale: () => this._homeStale,
       homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
@@ -4545,6 +4547,7 @@ class CalendarCardPro extends LitElement {
     this._stopTitleFits();
     this._month.stopMonthList();
     this._month.stopMonthProbes();
+    this._month.stopMonthRoom();
     Menu.closeMenus(this.renderRoot);
     this._search?.close();
     this._datePicker?.close();
@@ -5382,16 +5385,9 @@ class CalendarCardPro extends LitElement {
           this._syncPanelIdentityStyles();
           const emptied =
             events.length === 0 && !(todoLeaves(todos)?.count(todos) ?? 0)
-              ? this._filterEmptied(day, eligibility)
+              ? this._emptiedDay(day, eligibility)
               : undefined;
-          if (emptied !== undefined) {
-            return Render.renderCalendarsHidden(
-              this.effectiveLanguage,
-              this.hass,
-              () => this._calendarFilter.setAllCalendars(true),
-              emptied,
-            );
-          }
+          if (emptied !== undefined) return emptied;
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pages.pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -6097,6 +6093,7 @@ class CalendarCardPro extends LitElement {
     }
     if (calendarShown) {
       this._month.noteMonthForm();
+      this._month.syncMonthRoom();
       this._month.syncMonthCapacity();
     }
     this._month.watchMonthProbes();
@@ -7792,7 +7789,7 @@ class CalendarCardPro extends LitElement {
         this._releasePressFocus();
         this._runEventAction(tapTarget.target, 'tap', origin);
       } else if (this._pointerMonthPick) {
-        this._month.selectMonthDay(this._pointerMonthPick.timestamp);
+        this._month.pressNarrowDay(this._pointerMonthPick.timestamp);
         ranOffEvents = true;
       } else if (this._pointerAmongRows) {
         // Among a day's rows, a tap that missed every row runs nothing.
@@ -8191,7 +8188,7 @@ class CalendarCardPro extends LitElement {
     } else if (dayHit) {
       this._activate({ day: dayHit.timestamp }, originOf(dayHit.element));
     } else if (pickHit) {
-      this._month.selectMonthDay(pickHit.timestamp);
+      this._month.pressNarrowDay(pickHit.timestamp);
     } else if (cellHit) {
       this._month.activateMonthCell(cellHit.timestamp, cellHit.element);
     }
@@ -10697,16 +10694,16 @@ class CalendarCardPro extends LitElement {
   /**
    * The day the heading names a page's month by: the day its list starts from
    * (`Paging.leadingDay`), and for month the first day of the month holding most of its weeks
-   * (`Paging.majorityMonth`), since its first row often begins in the month before. Under
-   * `month → start: week`, whose page is the coming weeks rather than a month, the page's first
-   * day, the top left one, as the eye reads it.
+   * (`Paging.majorityMonth`), since its first row often begins in the month before. For Weeks,
+   * whose page is the coming weeks rather than a month, the last day of its top row, so a month's
+   * 1st in that row names it, as it does over the month's own rows: one rule for every Month.
    *
    * @param page - The page's days
    * @returns A day of the month to name
    */
   private _headerMonth(page: Paging.PageRange): Date {
     if (this.effectiveView === 'month' && this._month.monthStartsAtWeek) {
-      return Dates.startOfDay(page.start);
+      return Dates.addDays(Dates.startOfDay(page.start), 6);
     }
     return this.effectiveView === 'month'
       ? Paging.majorityMonth(page)
@@ -11058,18 +11055,24 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Why the Day Panel's day is empty where the filter hides the events it holds (backlog item 782).
-   * A day without any, and one a failed calendar may fill, say nothing here.
+   * What the Day Panel and Month's Day List say of a day whose events the filter hides (backlog item
+   * 782), with the way back. A day without any, and one a failed calendar may fill, say nothing here.
    *
    * @param day - The day, at local midnight
    * @param config - What decides the day's events, as its rows are listed
-   * @returns The words, or undefined where the filter took nothing from the day
+   * @returns The words and Show all, or undefined where the filter took nothing from the day
    */
-  private _filterEmptied(day: Date, config: Types.Config): string | undefined {
+  private _emptiedDay(day: Date, config: Types.Config): TemplateResult | undefined {
     if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
     const events = this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
     const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
-    return held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
+    if (held.length === 0) return undefined;
+    return Render.renderCalendarsHidden(
+      this.effectiveLanguage,
+      this.hass,
+      () => this._calendarFilter.setAllCalendars(true),
+      this._calendarFilter.emptiedText(),
+    );
   }
 
   /** Asks for the events again from a failed calendar's row, as the refresh button does. */
@@ -11604,11 +11607,13 @@ class CalendarCardPro extends LitElement {
   /**
    * Gives way on a one-line Month or Grid entry's tags, then its avatars and icon labels, where its
    * title would keep fewer than six characters (`utils/month-line-fit.ts`); only where the card
-   * draws any, which adopts the profiles' sheet that hides them.
+   * draws any, which adopts the profiles' sheet that hides them. And stacks a narrow month's 1sts
+   * where their day is too narrow for "Jan 1".
    */
   private _fitMonthLineLabels(): void {
     const view = this.effectiveView;
     if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
+    if (view === 'month') MonthLineFit.fitNarrowFirsts(this.renderRoot);
     if (!hasIdentityStyles(this.shadowRoot)) {
       return;
     }

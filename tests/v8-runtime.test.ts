@@ -392,7 +392,8 @@ describe('the modes a view draws', () => {
       return [resolveMonthOption(merged, 'start'), resolveMonthOption(merged, 'weeks')];
     };
     expect(month({ mode: 'weeks', weeks: { count: 4 } })).toEqual(['week', 4]);
-    expect(month({ mode: 'weeks' })).toEqual(['week', 6]);
+    // Four where nobody wrote a count; an upgraded card carries the six it showed.
+    expect(month({ mode: 'weeks' })).toEqual(['week', 4]);
     // A count that waits is no start.
     expect(month({ weeks: { count: 4 } })[0]).toBe('month');
   });

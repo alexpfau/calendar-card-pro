@@ -23,6 +23,9 @@ export const GIVES_WAY = 'data-gives-way';
 /** What a line has given way: `tag`, its tags; `all`, its tags, its avatars and its icon labels. */
 export const GIVEN = 'data-given';
 
+/** Set on a narrow month's 1st whose month stands over its number (`fitNarrowFirsts`). */
+const STACKED = 'data-stacked';
+
 /** What gives way on a line, at either step. */
 const GIVES = '.label-tag, .row-avatar, .label-icon, .label-image';
 
@@ -179,4 +182,24 @@ export function fitMonthLineLabels(root: ParentNode): void {
     (line) => line.getAttribute(GIVEN) === 'tag' && titleSqueezed(line),
   );
   for (const line of still) line.setAttribute(GIVEN, 'all');
+}
+
+/**
+ * Stacks a narrow month's 1sts, the short month over the number, where "Jan 1" is wider than its
+ * day; side by side everywhere else. Each keeps a pixel of its day clear at either end.
+ *
+ * @param root - The card's root
+ */
+export function fitNarrowFirsts(root: ParentNode): void {
+  const firsts = Array.from(root.querySelectorAll<HTMLElement>('.month-narrow .day.month-first'));
+  for (const first of firsts) first.removeAttribute(STACKED);
+  const wide = firsts.filter((first) => {
+    const day = first.closest<HTMLElement>('.month-day');
+    if (!day || day.offsetWidth <= 0) return false;
+    const { paddingLeft, paddingRight } = getComputedStyle(first);
+    const text =
+      first.offsetWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+    return text > day.offsetWidth - 2;
+  });
+  for (const first of wide) first.setAttribute(STACKED, '');
 }

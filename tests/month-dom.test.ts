@@ -537,12 +537,19 @@ describe('events in the cells', () => {
     expect(more[0].getAttribute('aria-label')).toBe('+2 more, Tuesday, November 10');
     expect(more[0].type).toBe('button');
 
+    // A short grid's day ends in its next item, and "+N" at that line's end.
     await withCapacity(card, 2);
-    expect(titles()).toEqual(['Standup']);
+    expect(titles()).toEqual(['Standup', 'Review']);
     more = week().querySelectorAll<HTMLButtonElement>('.month-more');
-    expect([...more].map((button) => [text(button), button.style.gridRow])).toEqual([
-      ['+4 more', '3'],
+    expect([...more].map((button) => text(button))).toEqual(['+3']);
+    expect(more[0].getAttribute('aria-label')).toBe('+3 more, Tuesday, November 10');
+    const last = more[0].parentElement!;
+    expect([last.className, last.style.gridColumn, last.style.gridRow]).toEqual([
+      'month-last',
+      '2 / span 1',
+      '3',
     ]);
+    expect(text(last.querySelector('.month-line-title'))).toBe('Review');
 
     await withCapacity(card, 5);
     expect(titles()).toEqual(['Standup', 'Review', 'Lunch', 'Planning', 'Gym']);
@@ -604,7 +611,7 @@ describe('events in the cells', () => {
     const week = month(card).querySelectorAll<HTMLElement>('.month-week')[2];
     expect(week.style.gridTemplateRows).toBe('auto repeat(2, auto) minmax(0, 1fr)');
     expect([...week.querySelectorAll('.month-more')].map((button) => text(button))).toEqual([
-      '+4 more',
+      '+3',
     ]);
   });
 });

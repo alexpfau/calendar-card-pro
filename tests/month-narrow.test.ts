@@ -787,7 +787,8 @@ describe('a narrow day', () => {
       '29',
       '30',
       '31',
-      '1',
+      // A 1st names its month, and holds the form that stands over its number where that is wider.
+      'DecDec 1',
       '2',
       '3',
       '4',
@@ -2516,7 +2517,7 @@ describe('today’s tile in the wide month', () => {
     const narrow = rule(NARROW_DAY)['border-radius'];
     expect(narrow).toBe('0.6em');
     expect(radius(WIDE_TILE, [SQUIRCLE])).toEqual([narrow]);
-    expect(radius(WIDE_TILE, [])).toEqual(['0.41em']);
+    expect(radius(WIDE_TILE, [])).toEqual(['0.51em']);
     // The control: the list's and the columns' tile keeps its corners.
     expect(radius('.day.today-tile', [])).toEqual(['0.27em']);
     expect(radius('.day.today-tile', [SQUIRCLE])).toEqual(['0.456em']);

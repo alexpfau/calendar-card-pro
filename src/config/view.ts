@@ -3234,6 +3234,8 @@ function misplacedInBlock(config: Record<string, unknown>, block: ViewBlock): Mi
 
   for (const key of Object.keys(values)) {
     if (ownKeys.has(key)) continue;
+    // Month's mode, which v8's configuration names and `runtime.ts` hands on here.
+    if (key === 'mode' && from === 'month') continue;
     // A view's own weather, unless the top-level block written before v6 decides every view's.
     if (key === 'weather' && !readsWeatherAsBefore(config as Pick<Types.Config, 'weather'>)) {
       continue;
@@ -4190,6 +4192,22 @@ export function monthHomeRowsStart(day: Date, firstDayOfWeek: number): Date {
  */
 export function monthStartsAtWeek(config: Types.Config): boolean {
   return resolveMonthOption(config, 'start') === 'week';
+}
+
+/** The modes of Month (`month.mode`). */
+export type MonthMode = 'full_month' | 'weeks' | 'day_list';
+
+/**
+ * The mode a month was asked for. The width and the height can leave it another to draw
+ * (`MonthController.drawnMode`).
+ *
+ * @param config - Configuration holding the `month:` block, merged or resolved for month
+ * @returns The mode
+ */
+export function monthMode(config: Types.Config): MonthMode {
+  if (monthStartsAtWeek(config)) return 'weeks';
+  const block = blockValues(config, 'month') as { mode?: unknown } | undefined;
+  return block?.mode === 'day_list' ? 'day_list' : 'full_month';
 }
 
 /**

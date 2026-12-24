@@ -30,6 +30,12 @@ import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
 import { VIEWS } from '../views';
 
 /**
+ * The weeks Weeks shows where nobody wrote a count: about a month ahead. A card upgraded from
+ * `month: { start: week }` without one carries the six it always showed.
+ */
+export const WEEKS_SHOWN = 4;
+
+/**
  * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
  * else the one v7's block for it speaks for.
  *
@@ -66,9 +72,10 @@ function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknow
     delete block.start;
     delete block.weeks;
     if (place.mode === 'weeks') block.start = 'week';
+    if (place.mode === 'day_list') block.mode = 'day_list';
     // Read only while the month starts at a week, as it always was.
     const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
-    if (count) block.weeks = count.value;
+    if (count || place.mode === 'weeks') block.weeks = count?.value ?? WEEKS_SHOWN;
   }
   return block;
 }
