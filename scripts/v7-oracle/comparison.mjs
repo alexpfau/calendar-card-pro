@@ -332,7 +332,7 @@ export function groups({ differences }) {
     .sort((a, b) => b.cards - a.cards || (a.cause < b.cause ? -1 : 1));
 }
 
-/** How many cards differ in a way a viewer can reach, as `migration-matrix.md` §8 counts them. */
+/** How many cards differ in a way a viewer can reach. */
 export function reach({ differences }) {
   const count = (test) => new Set(differences.filter(test).map(({ card }) => card)).size;
   const option = ({ what, shown }) => what === 'option' && shown;

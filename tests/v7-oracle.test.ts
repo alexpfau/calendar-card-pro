@@ -362,7 +362,7 @@ describe('the changed defaults', () => {
   });
 
   // Each row is the card's own lines and its `overlay:`, then List's, Columns' and Grid's days
-  // there: migration-matrix §5.1.
+  // there. A view shows one day only where that is set for that view; the others show the card's.
   it.each<[string, Raw, Raw, Array<number | undefined>]>([
     ['a day opened large', { view: 'month' }, { view: 'grid', days_to_show: 1 }, [3, 3, 1]],
     ['14 days on the card', { days_to_show: 14 }, { view: 'grid', days_to_show: 1 }, [14, 14, 1]],

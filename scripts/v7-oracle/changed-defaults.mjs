@@ -54,7 +54,7 @@ export const CHANGED_DEFAULTS = {
     },
   },
   E2: {
-    title: 'A view only v8 has counts in any card (migration-matrix §2)',
+    title: 'A view only v8 has counts in any card',
     expects({ where, what, was }, context) {
       const view = NEW_VIEWS[own(where, context).view];
       if (view === undefined) return undefined;
