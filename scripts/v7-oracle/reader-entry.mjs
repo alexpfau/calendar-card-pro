@@ -236,6 +236,11 @@ export function surface({ merged, todos, raw }) {
       width: todos.sidebarWidth,
       listsOnDays: todos.onCalendarDays,
     },
+    // The to-do surfaces take these from the lines for the whole card, whatever a layout says.
+    todoText:
+      todos.kind === 'none'
+        ? {}
+        : { event_font_size: merged.event_font_size, time_font_size: merged.time_font_size },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,
