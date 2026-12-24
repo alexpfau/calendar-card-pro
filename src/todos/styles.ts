@@ -450,13 +450,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        events and the sidebar do (backlog item 541); in the overlay it stays in the rail, below. */
     .todo-rail {
       flex: none;
+      display: flex;
+      flex-direction: column;
       inline-size: var(--todo-rail-size, clamp(256px, 29%, 320px));
+      box-sizing: border-box;
+      overflow: hidden;
+      border-radius: var(--ha-card-border-radius, 12px);
+      background: var(--todo-tint);
+    }
+
+    /* Its rows scroll inside the panel, which stays whole where they fade (edge-fade.ts). */
+    .todo-rail-scroll {
+      flex: 1 1 auto;
+      min-block-size: 0;
       box-sizing: border-box;
       overflow-x: hidden;
       overflow-y: auto;
-      padding: 8px;
-      border-radius: var(--ha-card-border-radius, 12px);
-      background: var(--todo-tint);
+      padding: 6px;
     }
 
     .todo-pane {
@@ -633,6 +643,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-menu .todo-menu-choices {
       display: flex;
       flex-direction: column;
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       gap: 4px;
       min-inline-size: 260px;
       padding: 8px;
@@ -647,7 +660,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* The overlay's page is dimmed behind it and stays where it is: a scroll that reaches the end
        of the rail or the pane there stays in it, as the overlay's Day List's does. */
-    :host([in-overlay]) .todo-rail,
+    :host([in-overlay]) .todo-rail-scroll,
     :host([in-overlay]) .todo-pane-body {
       overscroll-behavior: contain;
     }
@@ -781,7 +794,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       --todo-edge: 10px;
       --todo-mark: 20px;
       --todo-mark-dot: 10px;
-      padding: 6px;
     }
 
     .todo-rail.density-compact {
@@ -2413,7 +2425,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* The pill bar (backlog item 847): one line that never wraps, scrolled sideways where its
        pills do not fit, with no scrollbar drawn. The side that has more pills past it fades out
-       (data-fade, add-row.ts › markFades), and a pill a key reaches stops clear of the fade. It
+       (rendering/edge-fade.ts), and a pill a key reaches stops clear of the fade. It
        takes what room the line leaves Cancel and Add, down to a few pills' worth, below which they
        wrap under it. Its padding, taken back by its margin, keeps the pills' focus rings and a
        finger's reach inside the box the scrolling clips to. */
@@ -2429,7 +2441,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow-x: auto;
       overflow-y: hidden;
       overscroll-behavior-inline: contain;
-      scroll-padding-inline: 28px;
       --todo-pills-gap: 6px;
       --todo-pill-end: 4px;
       scrollbar-width: none;
@@ -2441,33 +2452,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-add-pickers > * {
       flex: none;
-    }
-
-    .todo-add-pickers[data-fade='right'] {
-      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    }
-
-    .todo-add-pickers[data-fade='left'] {
-      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-      mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-    }
-
-    .todo-add-pickers[data-fade='both'] {
-      -webkit-mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 28px,
-        #000 calc(100% - 28px),
-        transparent
-      );
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 28px,
-        #000 calc(100% - 28px),
-        transparent
-      );
     }
 
     .todo-add-actions {
@@ -3940,7 +3924,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     /* The row: a choice's avatar over its name, 54px wide at least and 68px at most, past which a name
        is cut short, so a few spread out and more scroll, as the calendar filter's chips do (rendering/chip-strip.ts):
-       no scrollbar, a 16px fade on a side with more. The page keeps its place as the row's end is
+       no scrollbar, and a fade on a side with more. The page keeps its place as the row's end is
        reached. */
     .todo-sb-switcher {
       display: flex;
@@ -3949,7 +3933,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       padding-inline: 4px;
       overflow: auto hidden;
       overscroll-behavior-x: contain;
-      scroll-padding-inline: 16px;
       scrollbar-width: none;
       -webkit-user-select: none;
       user-select: none;
@@ -3957,27 +3940,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-sb-switcher::-webkit-scrollbar {
       display: none;
-    }
-
-    .todo-sb-switcher[data-left] {
-      --todo-strip-first: transparent;
-    }
-
-    .todo-sb-switcher[data-right] {
-      --todo-strip-last: transparent;
-    }
-
-    .todo-sb-switcher[data-left],
-    .todo-sb-switcher[data-right] {
-      --todo-strip-fade: linear-gradient(
-        to right,
-        var(--todo-strip-first, black),
-        black 16px,
-        black calc(100% - 16px),
-        var(--todo-strip-last, black)
-      );
-      -webkit-mask-image: var(--todo-strip-fade);
-      mask-image: var(--todo-strip-fade);
     }
 
     .todo-sb-switcher[data-dragging],
@@ -4004,7 +3966,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       color: var(--primary-text-color);
       font: inherit;
       cursor: pointer;
-      scroll-margin-inline: 4px;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -4159,12 +4120,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
-    }
-
-    .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
-      scroll-padding-block-end: 48px;
-      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
-      mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
     }
 
     .todo-sb.swipe-modes,
@@ -4343,10 +4298,10 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* The ground of a pinned title and of the line at the foot (.todo-sb-ahead): the tints over the
-       card's color, over the page's, over the system's, reaching 6px and 24px past them, where rows
-       fade under it (::after). A theme's value that is no color, a gradient for a card's background
+       card's color, over the page's, over the system's (::after); rows fade beside them, not under
+       them. A theme's value that is no color, a gradient for a card's background
        above all, voids the declaration it is read in, so under that ground lies one whose color
-       nothing voids (::before), as long as the title or the line and no longer. */
+       nothing voids (::before). */
     [data-pinned] > .todo-sb-tile::before,
     [data-pinned] > .todo-sb-tile::after,
     .todo-sb-ahead::before,
@@ -4375,18 +4330,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         linear-gradient(var(--primary-background-color, transparent) 0 0), Canvas;
     }
 
-    [data-pinned] > .todo-sb-tile::after {
-      inset-block-end: -6px;
-      -webkit-mask-image: linear-gradient(to top, transparent, #000 6px);
-      mask-image: linear-gradient(to top, transparent, #000 6px);
-    }
-
-    .todo-sb-ahead::after {
-      inset-block-start: -24px;
-      -webkit-mask-image: linear-gradient(transparent, #000 24px);
-      mask-image: linear-gradient(transparent, #000 24px);
-    }
-
     [data-pinned] > .todo-sb-tile {
       --todo-tile-fill: var(--todo-tint);
     }
@@ -4398,11 +4341,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     /* A tile that is only a title keeps no more than a hair under it. */
     .todo-sb-scroll > [data-tile='bare'] {
       padding-block-end: 2px;
-    }
-
-    /* What takes focus, or a search shows, comes to stand clear of the title. */
-    .todo-sb-scroll[data-tiles] {
-      scroll-padding-block-start: calc(var(--todo-sb-tile) + var(--todo-sb-pad-top) + 6px);
     }
 
     /* The line at the foot of the view that names a list with something overdue further down
@@ -4465,12 +4403,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     [data-ahead] > .todo-sb-scroll > .todo-sb-ahead {
       visibility: visible;
-    }
-
-    .todo-sb-scroll-frame[data-ahead] > .todo-sb-scroll {
-      scroll-padding-block-end: 68px;
-      -webkit-mask-image: none;
-      mask-image: none;
     }
 
     @media (pointer: coarse) {
@@ -6577,9 +6509,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
        header, not around it (backlog item 507), so the list lays the two out side by side as a
        grid while it holds one, the rows' box under both taking the rest of the list, as in its
        column. At the top: the entry, 24px tall, centers on the title's line, which its 2px above
-       and 1.2em hold; aligned by baselines it pushed the title down. The pill below the rows is
-       positioned, and takes no place of the grid. The entry's own line, the second, holds nothing
-       and takes no room until the entry moves to it. */
+       and 1.2em hold; aligned by baselines it pushed the title down. The entry's own line, the
+       second, holds nothing and takes no room until the entry moves to it. */
     .month-day-list:has(> .todo-dl-after) {
       --todo-dl-gap: 8px;
       display: grid;
@@ -6617,15 +6548,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .month-day-list:has(> .todo-dl-after) > .month-day-list-rows {
       grid-area: 3 / 1 / auto / -1;
-    }
-
-    /* Under a finger the pill's strip is a row of its own after the rows' box, not the list's next
-       free cell, which is the title's empty second line. With a mouse the strip draws nothing of its
-       own (display: contents) and the pill floats. */
-    @media (pointer: coarse) {
-      .month-day-list:has(> .todo-dl-after) > .month-day-list-below-slot {
-        grid-area: 4 / 1 / auto / -1;
-      }
     }
 
     .todo-dl-today {
@@ -7370,13 +7292,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     @media (forced-colors: active) {
       /* Forced colors drop the grays: the one shown keeps a solid ring, the others a dashed edge and
-         a grayed name; and a fade would cut the row with nothing to say why, so it goes. */
-      .todo-sb-switcher[data-left],
-      .todo-sb-switcher[data-right] {
-        -webkit-mask-image: none;
-        mask-image: none;
-      }
-
+         a grayed name. */
       .todo-sb-choice-face {
         outline: 1px solid ButtonText;
         outline-offset: -1px;
@@ -7446,23 +7362,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-route > .todo-chevron.todo-list-heading,
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
         color: inherit;
-      }
-      .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
-        scroll-padding-block-end: 0;
-        -webkit-mask-image: none;
-        mask-image: none;
-      }
-      .todo-sb-scroll-frame[data-more-below]::after {
-        content: '';
-        position: absolute;
-        inset-inline: 0;
-        inset-block-end: 0;
-        border-block-end: 2px dashed CanvasText;
-        pointer-events: none;
-      }
-      /* The line that names a list further down says there is more. */
-      .todo-sb-scroll-frame[data-ahead]::after {
-        content: none;
       }
       .todo-ring::before,
       .todo-line-ring.done::before,

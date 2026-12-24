@@ -799,7 +799,8 @@ describe('grid disclosure observer lifecycle', () => {
     disconnected = false;
 
     constructor(readonly callback: ResizeObserverCallback) {
-      RecordingResizeObserver.instances.push(this);
+      // The one fade's own is not Grid's (`edge-fade.ts`).
+      if (!/edge-fade/.test(new Error().stack ?? '')) RecordingResizeObserver.instances.push(this);
     }
 
     observe(target: Element): void {

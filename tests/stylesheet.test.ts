@@ -2409,6 +2409,12 @@ describe('card stylesheet', () => {
           CSS,
         );
       expect(ground?.[1].replace(/\s+/g, ' ')).toBe(card);
+      // A grid draws the same color as a flat image, which a scroll does not paint again.
+      const image =
+        /@keyframes calendar-card-pinned-image\s*\{\s*to\s*\{\s*background-image:\s*([^;]+);/.exec(
+          CSS,
+        );
+      expect(image?.[1].replace(/\s+/g, ' ')).toBe(`linear-gradient( ${card} 0 0 )`);
 
       // What scrolls under the pinned rows comes into view below them, by the height the card
       // writes: the hours, and the band while the head is pinned alone. Nothing pinned takes the
@@ -4153,10 +4159,6 @@ describe('the toolbar layout', () => {
     expect(declared('.toolbar-legend', 'padding')).toBe(`10px ${UI.LEGEND_STRIP_GUTTER}px`);
     expect(declared('.toolbar-legend', 'margin')).toBe(`-10px -${UI.LEGEND_STRIP_GUTTER}px`);
     expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'margin-inline-end')).toBe('0');
-    // A chip a key focuses scrolls past the fade: the strip's scroll padding is the fade's width.
-    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'scroll-padding-inline')).toBe(
-      `${UI.LEGEND_STRIP_FADE}px`,
-    );
   });
 
   it("works out the start group's room from the widths the stylesheet draws", () => {

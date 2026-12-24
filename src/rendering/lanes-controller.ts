@@ -5,6 +5,7 @@
  */
 
 import * as Activation from './activation';
+import { FADE, drawnScale } from './edge-fade';
 import * as LaneRender from './lanes';
 import * as Overlay from './overlay';
 import * as Render from './render';
@@ -16,9 +17,6 @@ import type { TodoHost, TodoRuntime } from '../todos/kit';
 import { computedPx } from '../utils/content-box';
 import * as Lanes from '../utils/lanes';
 import * as Visibility from '../utils/visibility';
-
-/** The widest a lane fade is, in pixels (A26). */
-const LANE_FADE = 48;
 
 /** No lanes: the layout on screen draws none (`lanesDrawn`). */
 const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
@@ -365,75 +363,72 @@ export class LanesController {
 
   /**
    * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
-   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
-   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
-   * after every update, as the area or the mode may have changed.
+   * `data-lanes-before` while some lie scrolled under the dates, where they fade beside them
+   * (`edge-fade.ts`), which a day's notice keeps clear of. Reconciled after every update, as the
+   * area or the mode may have changed.
    */
   syncLaneScroll(): void {
     const area = this.listLanesScroll
       ? this._host.renderRoot().querySelector<HTMLElement>('.content-container')
       : null;
     if (area !== this.laneScrollArea) {
-      this.laneScrollArea?.removeEventListener('scroll', this.markLanesBeyond);
-      this.laneScrollArea?.removeAttribute('data-lanes-beyond');
+      this.laneScrollArea?.removeEventListener('scroll', this.markLanesBefore);
       this.laneScrollArea?.removeAttribute('data-lanes-before');
       this.laneScrollArea = area;
-      area?.addEventListener('scroll', this.markLanesBeyond, { passive: true });
+      area?.addEventListener('scroll', this.markLanesBefore, { passive: true });
     }
-    this.markLanesBeyond();
+    this.markLanesBefore();
     this.pinLaneNotice();
   }
 
   /**
-   * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
-   * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
-   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
-   * the area where the dates end within it, for the fade past them (A26). Read
-   * after every update and resize, and as the date column changes size; written only when moved.
+   * Where the dates that stay over scrolling lanes end, from the events area's inline start: what
+   * the fade beside them starts at.
+   *
+   * @param area - The events area
+   * @returns CSS pixels, or null where no lanes scroll
+   */
+  datesEnd(area: HTMLElement): number | null {
+    const corner =
+      area === this.laneScrollArea
+        ? area.querySelector<HTMLElement>('.lane-matrix-scrolls > .lane-heads > .lane-corner')
+        : null;
+    if (!corner) return null;
+    const box = area.getBoundingClientRect();
+    const dates = corner.getBoundingClientRect();
+    const rtl = getComputedStyle(area).direction === 'rtl';
+    return Math.max(0, rtl ? box.right - dates.left : dates.right - box.left) / drawnScale(area);
+  }
+
+  /**
+   * Writes on a scrolling list's lane matrix where its dates end, how wide the events area is and
+   * how long its fades are, for the notice a day with nothing in any lane keeps beside its date
+   * while the lanes scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day >
+   * .lane-over`). Read after every update and resize, and as the date column changes size; written
+   * only when moved.
    */
   pinLaneNotice(): void {
     const area = this.laneScrollArea;
     const matrix = area?.querySelector<HTMLElement>('.lane-matrix-scrolls');
     const corner = matrix?.querySelector<HTMLElement>(':scope > .lane-heads > .lane-corner');
     if (!area || !matrix || !corner) return;
-    const end = `${corner.getBoundingClientRect().width}px`;
-    const room = `${area.clientWidth}px`;
-    if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
-      matrix.style.setProperty('--calendar-card-lane-date-end', end);
-    }
-    // Where the dates end, measured from the area's inline start, for the fade its mask draws
-    // past them while lanes lie scrolled under them (A26).
-    const box = area.getBoundingClientRect();
-    const dates = corner.getBoundingClientRect();
-    const rtl = getComputedStyle(area).direction === 'rtl';
-    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
-    const start = `${from}px`;
-    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
-      area.style.setProperty('--calendar-card-lane-fade-start', start);
-    }
-    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
-    // ramp on a narrow card, and the notice keeps clear of the same width.
-    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
-    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
-      area.style.setProperty('--calendar-card-lane-fade', fade);
-    }
-    if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
-      matrix.style.setProperty('--calendar-card-lane-room', room);
-    }
+    const room = area.clientWidth - (this.datesEnd(area) ?? 0);
+    const write = (property: string, value: string) => {
+      if (matrix.style.getPropertyValue(property) !== value) {
+        matrix.style.setProperty(property, value);
+      }
+    };
+    const dates = corner.getBoundingClientRect().width / drawnScale(area);
+    write('--calendar-card-lane-date-end', `${dates}px`);
+    write('--calendar-card-lane-fade', `${Math.max(0, Math.min(FADE, room / 3))}px`);
+    write('--calendar-card-lane-room', `${area.clientWidth}px`);
   }
 
-  /**
-   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
-   * under the dates at its start (`syncLaneScroll`).
-   */
-  readonly markLanesBeyond = (): void => {
+  /** Marks whether some lanes lie scrolled under the dates (`syncLaneScroll`). */
+  readonly markLanesBefore = (): void => {
     const area = this.laneScrollArea;
-    if (!area) return;
     // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
-    const scrolled = Math.abs(area.scrollLeft);
-    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
-    area.toggleAttribute('data-lanes-beyond', beyond);
-    area.toggleAttribute('data-lanes-before', scrolled > 1);
+    area?.toggleAttribute('data-lanes-before', Math.abs(area.scrollLeft) > 1);
   };
 
   /**

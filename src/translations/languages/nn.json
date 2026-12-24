@@ -71,5 +71,9 @@
   "datePickerWeek": "Veke",
   "datePickerPrevious": "Førre",
   "datePickerNext": "Neste",
-  "datePickerCancel": "Avbryt"
+  "datePickerCancel": "Avbryt",
+  "moreAbove": "Meir ovanfor",
+  "moreBelow": "Meir nedanfor",
+  "moreLeft": "Meir til venstre",
+  "moreRight": "Meir til høgre"
 }
