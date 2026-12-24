@@ -538,8 +538,8 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
   it('shows in its lane from a press in a lane of lists alone, the event in its calendar’s', async () => {
     await mount({ lanes: true, todo_lists: [{ entity: CHORES, lane: 'chores' }] });
     const lane = (
-      card as unknown as { _shownLanes: { key: string; lists?: unknown }[] }
-    )._shownLanes.find((each) => each.lists)!.key;
+      card as unknown as { _lanes: { lanesDrawn: { key: string; lists?: unknown }[] } }
+    )._lanes.lanesDrawn.find((each) => each.lists)!.key;
     await press(18, 13, lane);
     expect(todos()).toEqual(['+18@13:00 New to-do']);
     expect(events()).toEqual([]);
@@ -556,7 +556,8 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
       lanes: true,
       todo_lists: [{ entity: CHORES, lane: 'chores', hide_when_empty: true }],
     });
-    const lanes = () => (card as unknown as { _shownLanes: unknown[] })._shownLanes.length;
+    const lanes = () =>
+      (card as unknown as { _lanes: { lanesDrawn: unknown[] } })._lanes.lanesDrawn.length;
     const before = lanes();
     await press(18, 13);
     await show('To-do');
@@ -574,7 +575,8 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
       todo_lists: [{ entity: CHORES, lane: 'chores', hide_when_empty: true }],
     };
     await mount(config);
-    const lanes = () => (card as unknown as { _shownLanes: unknown[] })._shownLanes.length;
+    const lanes = () =>
+      (card as unknown as { _lanes: { lanesDrawn: unknown[] } })._lanes.lanesDrawn.length;
     const before = lanes();
     await press(18, 13);
     await show('To-do');

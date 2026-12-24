@@ -1260,7 +1260,7 @@ describe('the passes that measure titles, on a month', () => {
     // Only the three probes the floors and the line capacity are read from, which the card
     // watches for a font loading (`_month.watchMonthProbes`), not any title pass; and the weekday names,
     // the month and the events area, which it watches to pin the names while the weeks scroll
-    // (`_syncHeadPin`).
+    // (`_scroll.syncHeadPin`).
     expect(watched(card)).toEqual([
       'month-weekdays',
       'month-container',
@@ -1274,7 +1274,7 @@ describe('the passes that measure titles, on a month', () => {
   it('measure a narrow month’s list as they measure List’s rows, and nothing in its weeks', async () => {
     const card = await mount(MEASURED, 375);
     // The wide form aside, whose probes and weekday names the card watched while it drew that
-    // form before it knew its width (`_month.watchMonthProbes`, `_syncHeadPin`).
+    // form before it knew its width (`_month.watchMonthProbes`, `_scroll.syncHeadPin`).
     const inWeeks = RecordingResizeObserver.observed.filter(
       (element) =>
         element.closest('.month-container.month-narrow') &&

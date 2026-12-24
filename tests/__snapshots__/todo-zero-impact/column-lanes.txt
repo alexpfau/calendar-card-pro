@@ -1873,11 +1873,11 @@ todos: policy and lock: dom 1, activity 1
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.column-grid.with-lanes by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.column-grid.with-lanes by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts"
+    "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts"
   ],
   "listeners": [
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",
@@ -1971,14 +1971,14 @@ todos: policy and lock: dom 1, activity 1
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.lane-heads by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.lane-matrix by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._measureListDateColumn @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.date-column by CalendarCardPro._measureListDateColumn @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.lane-heads by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.lane-matrix by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #2 created by LanesController.measureListDateColumn @ src/rendering/lanes-controller.ts",
+    "ResizeObserver #2 observe div.date-column by LanesController.measureListDateColumn @ src/rendering/lanes-controller.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",
     "ResizeObserver #2 disconnect by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
   ],
   "listeners": [

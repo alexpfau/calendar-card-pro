@@ -3058,7 +3058,7 @@ todos: policy and lock: dom 1, activity 1
   ],
   "observers": [
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",
     "ResizeObserver #2 disconnect by MonthController.stopMonthProbes @ src/rendering/month-controller.ts"
   ],
   "listeners": [
@@ -3115,7 +3115,7 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#2) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts",
     "ResizeObserver #2 disconnect by MonthController.stopMonthProbes @ src/rendering/month-controller.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
   ],

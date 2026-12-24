@@ -1035,8 +1035,8 @@ const REBUILT_ONCE = 'reconfigured-from-a-list';
 
 /** A resize observer's role, by the functions that make and stop it. */
 const OBSERVER_ROLES: Readonly<Record<string, string>> = {
-  _syncHeadPin: 'head pin',
-  _stopHeadPinObserver: 'head pin',
+  syncHeadPin: 'head pin',
+  stopHeadPinObserver: 'head pin',
   watchMonthProbes: 'month probes',
   stopMonthProbes: 'month probes',
 };
@@ -1287,7 +1287,7 @@ describe('a card without a to-do list', () => {
           ),
           lines.flatMap((line) =>
             line.includes('ResizeObserver #0 disconnect')
-              ? ['"ResizeObserver #9 created by CalendarCardPro._syncHeadPin @ x",', line]
+              ? ['"ResizeObserver #9 created by CalendarCardPro._scroll.syncHeadPin @ x",', line]
               : [line],
           ),
           // A second linger timer, where the release allows one per record.
