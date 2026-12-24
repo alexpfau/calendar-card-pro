@@ -8,16 +8,14 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { SELECTED_SEGMENT_SHADOW, TOOLBAR_FILLS, TOOLBAR_FILLS_WITHOUT_COLOR_MIX } from './styles';
 import {
   EVENT_FOCUS_RING,
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
-  SELECTED_SEGMENT_SHADOW,
-  TOOLBAR_FILLS,
-  TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
-} from './styles';
+} from './styles/wash';
 
 export const todoSeamStyles: CSSResult = css`
   /* The sidebar and the To-dos view are drawn outside the toolbar, and those of their controls

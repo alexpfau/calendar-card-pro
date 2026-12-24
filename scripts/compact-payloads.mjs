@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -1441,11 +1441,12 @@ export function preTextViolations(code, id, rules) {
 
 /**
  * The text an interpolation in a `css` template stands for, where the build can know it: a number,
- * or a `css` template held by a top-level `const` of the same file, whose own interpolations are
- * known in turn. A name counts only where the file binds it nowhere else, so no reference to it can
- * mean another binding, and a fragment holding a comment counts as unknown, since the comment pass
- * turns its text into a space first. Anything else, an import, an `unsafeCSS()` or a parameter, is
- * unknown, and `cssEdits` tightens nothing after it.
+ * or a `css` template held by a top-level `const` of the same file or of the one it is imported from
+ * by name, whose own interpolations are known in turn. A name counts only where the file binds it
+ * nowhere else, so no reference to it can mean another binding, and a fragment holding a comment
+ * counts as unknown, since the comment pass turns its text into a space first. Anything else, a
+ * package's export, a re-export, an `unsafeCSS()` or a parameter, is unknown, and `cssEdits` tightens
+ * nothing after it.
  *
  * @param expression - The interpolation
  * @param ast - Its file
@@ -1467,7 +1468,50 @@ function interpolatedCss(expression, ast, depth = 0) {
   }
   if (!ts.isIdentifier(expression) || bindings(ast, expression.text) !== 1) return null;
   const declaration = topLevelConst(ast, expression.text);
-  return declaration ? constCss(declaration, ast, depth) : null;
+  if (declaration) return constCss(declaration, ast, depth);
+  const imported = importedName(ast, expression.text);
+  if (!imported || bindings(imported.ast, imported.name) !== 1) return null;
+  const source = topLevelConst(imported.ast, imported.name);
+  return source ? constCss(source, imported.ast, depth + 1) : null;
+}
+
+/**
+ * The file a name is imported from, parsed, and the name it has there: only a named import by a
+ * relative path to a `.ts` file, and only where that file exists.
+ */
+function importedName(ast, name) {
+  for (const { clause, file } of relativeImports(ast)) {
+    const named = clause?.namedBindings;
+    if (!named || !ts.isNamedImports(named)) continue;
+    const specifier = named.elements.find((element) => element.name.text === name);
+    if (!specifier) continue;
+    if (!existsSync(file)) return null;
+    const exported = (specifier.propertyName ?? specifier.name).text;
+    return { ast: parse(readFileSync(file, 'utf8'), file), name: exported };
+  }
+  return null;
+}
+
+/** A file's imports by a relative path, each with the `.ts` file it names. */
+function relativeImports(ast) {
+  return ast.statements
+    .filter((statement) => ts.isImportDeclaration(statement))
+    .filter((statement) => /^\.\.?\//.test(statement.moduleSpecifier.text))
+    .map((statement) => ({
+      clause: statement.importClause,
+      file: path.resolve(path.dirname(ast.fileName), `${statement.moduleSpecifier.text}.ts`),
+    }));
+}
+
+/**
+ * The files whose fragments a file's `css` templates may interpolate, which decide what
+ * `collapseTemplateWhitespace` makes of it: a watching build watches them for it.
+ */
+export function fragmentSources(code, id) {
+  if (!code.includes('css`')) return [];
+  return relativeImports(parse(code, id))
+    .map(({ file }) => file)
+    .filter((file) => existsSync(file) && readFileSync(file, 'utf8').includes('css`'));
 }
 
 /** How many times a file declares a name: as a variable, parameter, function, class or import. */
@@ -1603,7 +1647,7 @@ function escapeBefore(stream, i) {
  * Beyond that, a run goes only where it is known to be read by nothing: a one-line run beside a
  * brace or a semicolon that opens or ends a rule or a declaration, and a run after a comma between
  * selectors or in a declaration's value. The scan reads each interpolation as the text it stands
- * for where the build can know it (`interpolatedCss`: a number or a same-file `const`), editing
+ * for where the build can know it (`interpolatedCss`: a number or a `const` fragment), editing
  * none of it. Known means all of this: every interpolation before the run was resolved, since an
  * unknown one may be any fragment, an open string or parenthesis included; the template has opened
  * a rule, so it is no value fragment; every block around it is a rule or a grouping at-rule, not a

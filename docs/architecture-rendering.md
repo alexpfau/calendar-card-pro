@@ -61,7 +61,12 @@ each renderer.
   the today indicator and the accent bar.
 - **`presentation.ts`** computes everything about an event that does not depend on layout: ended,
   running (`isEventCurrentlyRunning`), the "Now" label, accent colors and the parts its body draws.
-- **`styles.ts`** holds the CSS and the dynamic style properties; **`accent-text.ts`** pairs each
+- **`styles.ts`** puts the card's one stylesheet together (`cardStyles`) and holds the rules every
+  view shares and the dynamic style properties. Each view's own rules are in `styles/`: `list.ts`,
+  `column.ts`, `lanes.ts` (List and Columns), `grid.ts` and `month.ts`, and `day-press.ts` for a day
+  that answers a tap in any of them. The order `cardStyles` names them in is the cascade: a rule
+  added to a view's file refines the shared ones at the same specificity because it comes later, so
+  a new piece needs its place chosen. **`accent-text.ts`** pairs each
   color the `accent` sentinel governs with its custom property and imports no CSS, so the editor can
   read it.
 

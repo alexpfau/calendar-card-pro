@@ -5,12 +5,8 @@ import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
-import {
-  EVENT_WASH_HOVER,
-  cardStyles,
-  darkStrengths,
-  generateCustomPropertiesObject,
-} from '../src/rendering/styles';
+import { cardStyles, darkStrengths, generateCustomPropertiesObject } from '../src/rendering/styles';
+import { EVENT_WASH_HOVER } from '../src/rendering/styles/wash';
 import {
   PINNED_HEAD_HEIGHT_PROPERTY,
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,

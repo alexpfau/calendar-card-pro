@@ -389,7 +389,7 @@ export function laneInitials(name: string, locale?: string): string {
 function laneInitial(letters: string): TemplateResult {
   const wide = graphemes(letters).length > 1 && lettersAreWide(letters);
   // The stylesheet draws the letters at 1em, or 38/44em for a wide pair, in a circle 2.25 of the
-  // header's ems across (styles.ts › .lane-initial). Letters whose ink would come too near its
+  // header's ems across (styles/lanes.ts › .lane-initial). Letters whose ink would come too near its
   // edge (todos/avatar.ts › lettersShare) take a smaller size, and the circle keeps its own,
   // which is set in the letters' ems.
   const share = (100 * (wide ? 38 / 44 : 1)) / 2.25;

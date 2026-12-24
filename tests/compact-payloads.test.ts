@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
@@ -21,6 +22,7 @@ import {
   compactDayjsLocales,
   compactEditorStrings,
   editorDecoderSource,
+  fragmentSources,
   frontCodeKeys,
   parseEditorTranslation,
   parseEnglishStrings,
@@ -883,7 +885,8 @@ describe('template whitespace', () => {
     expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
       `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
     );
-    // An import, and a fragment holding a comment, which the comment pass turns into a space first.
+    // An import from no file there is, and a fragment holding a comment, which the comment pass
+    // turns into a space first.
     expect(run("import { A } from './a'; css`.x{} .a { ${A} b: c, d; }`")).toBe(
       "import { A } from './a'; css`.x{}.a{ ${A} b: c, d; }`",
     );
@@ -896,6 +899,35 @@ describe('template whitespace', () => {
     expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
       'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
     );
+  });
+
+  it('reads a fragment imported by name as it reads one of its own', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ccp-fragments-'));
+    try {
+      writeFileSync(
+        join(dir, 'ink.ts'),
+        'const share = 4;\n' +
+          'export const INK = css`--a: ${share}%, 2;`;\n' +
+          'export const NOTED = css`/* " */ --a: 1;`;\n' +
+          'export const SHADOWED = css`--a: 1;`;\nconst f = (SHADOWED) => SHADOWED;\n',
+      );
+      const file = join(dir, 'sheet.ts');
+      const at = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{} .a { \${${use}} b: c, d; }\``;
+      const tight = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{}.a{ \${${use}} b: c,d;}\``;
+      const loose = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{}.a{ \${${use}} b: c, d; }\``;
+      expect(collapseTemplateWhitespace(at('INK', 'INK'), file)).toBe(tight('INK', 'INK'));
+      expect(collapseTemplateWhitespace(at('INK as Q', 'Q'), file)).toBe(tight('INK as Q', 'Q'));
+      for (const name of ['NOTED', 'SHADOWED', 'MISSING']) {
+        expect(collapseTemplateWhitespace(at(name, name), file)).toBe(loose(name, name));
+      }
+      // What a watching build has to watch beside the file itself.
+      expect(fragmentSources(at('INK', 'INK'), file)).toEqual([join(dir, 'ink.ts')]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it('resolves a name only where the file binds it once, as Lit would read it', () => {
