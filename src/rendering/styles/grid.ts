@@ -1346,7 +1346,7 @@ export const gridStyles: CSSResult = css`
      labeled 15-minute block was left blank. Nor where the block has no room for it: the host
      sets data-grid-title-gap='yielded' wherever these 2px alone would cost a row or a line,
      because they are spacing and the row is content. A one-hour block at hour_height: 36px lost its time
-     row to them. See _applyGridDisclosureSafety. */
+     row to them. See applyGridDisclosureSafety. */
   .grid-event:not(
       [data-grid-title-fit='measuring'],
       [data-grid-title-fit='compact'],
@@ -1732,7 +1732,7 @@ export const gridStyles: CSSResult = css`
      time was hidden and the title centered alone. Like the width, the answer moves with the
      type scale, so no constant is right in both directions.
 
-     So the rung opens with the title's, at 19px, and _applyGridDisclosureSafety measures the
+     So the rung opens with the title's, at 19px, and applyGridDisclosureSafety measures the
      height: it withdraws the row wherever the block's content overflows with it, as it
      already did for enlarged text in taller blocks. A withdrawn row is display: none, a row
      its rollback restores sits wholly below a title that already overflows, and a stacked
@@ -1755,7 +1755,7 @@ export const gridStyles: CSSResult = css`
      content and its title, time and a one-line location end 49px down it, yet the block drew
      its title and time and stopped; a location first appeared at 105 minutes.
 
-     _applyGridDisclosureSafety settles these rows as it settles the time: it clamps a row to
+     applyGridDisclosureSafety settles these rows as it settles the time: it clamps a row to
      the lines the block has left, then withdraws it, description first, then location, then
      weather, and the time last of all, so an extra row never costs the time its place. A
      wrapped end time gives way only to a row that is then drawn: one withdrawn anyway hands
@@ -1772,7 +1772,7 @@ export const gridStyles: CSSResult = css`
   }
 
   /* Event weather wraps between its words and never inside one, as a title does. A word wider
-     than the block's line runs past it instead, and _applyGridDisclosureSafety measures that
+     than the block's line runs past it instead, and applyGridDisclosureSafety measures that
      (grid-weather-fit.ts): it leaves the condition's words out, then the UV index, keeping the
      icon and the temperature, and the row where they do not fit either. Breaking inside a word
      drew a tall block in a narrow lane as "Par / tly / clo / udy", one fragment a line. A row
@@ -1914,7 +1914,7 @@ export const gridStyles: CSSResult = css`
      the second line wants. The inline rule is untouched for every other view and rung.
 
      Set by the host only where the row measured narrow enough AND the block had the height
-     to spare - see grid-time-fit.ts and _applyGridDisclosureSafety.
+     to spare - see grid-time-fit.ts and applyGridDisclosureSafety.
 
      🚨 overflow and text-overflow are both required here, and for the same reason the
      backstop above exists rather than for tidiness. Blockifying this element takes it out

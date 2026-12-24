@@ -3006,13 +3006,13 @@ todos: policy and lock: dom 1, activity 1
     "ResizeObserver #1 observe div.month-weekdays by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
     "ResizeObserver #1 observe div.month-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
     "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 created by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 observe div.month-probe by CalendarCardPro._watchMonthProbes @ src/calendar-card-pro.ts",
+    "ResizeObserver #2 created by MonthController.watchMonthProbes @ src/rendering/month-controller.ts",
+    "ResizeObserver #2 observe div.month-probe by MonthController.watchMonthProbes @ src/rendering/month-controller.ts",
+    "ResizeObserver #2 observe div.month-probe by MonthController.watchMonthProbes @ src/rendering/month-controller.ts",
+    "ResizeObserver #2 observe div.month-probe by MonthController.watchMonthProbes @ src/rendering/month-controller.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #2 disconnect by CalendarCardPro._stopMonthProbes @ src/calendar-card-pro.ts"
+    "ResizeObserver #2 disconnect by MonthController.stopMonthProbes @ src/rendering/month-controller.ts"
   ],
   "listeners": [
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",

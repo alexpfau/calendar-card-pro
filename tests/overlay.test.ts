@@ -429,7 +429,7 @@ describe('opening the overlay', () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
     expect((scrollBy.mock.calls[0][0] as ScrollToOptions).top).toBeGreaterThan(0);
     await scrolled(100);
-    (opened as unknown as { _selectMonthDay(day: number): void })._selectMonthDay(
+    (opened as unknown as { _month: { selectMonthDay(day: number): void } })._month.selectMonthDay(
       new Date(2026, 10, 19).getTime(),
     );
     await settle();

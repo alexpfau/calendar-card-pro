@@ -38,7 +38,7 @@ each renderer.
   takes the room the weeks leave, every part of a row kept to one line there. The card stages the
   day's real rows and its "+N more" out of sight beside the list (`renderListStaging`), measures
   them and the room (`MonthListFit.measureMonthList`), and draws as many rows as fit with "+N more" for the
-  rest (`utils/month-list-fit.ts`, `_syncMonthListFit`); until it has, the list draws "+N more"
+  rest (`utils/month-list-fit.ts`, `MonthController.syncMonthListFit`); until it has, the list draws "+N more"
   alone. A narrow month with no height under a cap grows with its list instead
   (`monthNarrowGrows`). A month is one height
   before anything is drawn: a Sections dashboard's slot, which it fills (`utils/sections.ts`), or
@@ -57,6 +57,12 @@ each renderer.
   hours down to `UI.GRID_MIN_HOUR_HEIGHT` an hour and scrolls below that (`fillsCard`), and Month
   writes its own (`monthCardStyle`). `height` and `max_height` still size the events area alone,
   and a `card_height` that is a length sets `height` aside.
+- **`grid-controller.ts`** and **`month-controller.ts`** are those views' parts of the card element:
+  Grid's fitting passes, its cascade threshold and its now line's clock; Month's form, its line
+  capacity and list fit, the selected day and the focus among its cells. The card calls them in
+  `updated`, from its resize observer and on disconnect, in an order that matters: Grid's fit before
+  what is pinned, Month's capacity before its list. They ask for a render only where a measurement
+  came out differently.
 - **`leaves.ts`** holds the axis-agnostic pieces: the date block, the event body, weather badges,
   the today indicator and the accent bar.
 - **`presentation.ts`** computes everything about an event that does not depend on layout: ended,
@@ -234,7 +240,7 @@ arrives, takes the renderer's own path, untouched.
   within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
   The card marks `ha-card` with `.day-line`, and the Day Panel's rows and the narrow month's Day
   List, its staged copy too, where List would draw it, whichever layout opened the panel
-  (`_monthDayLine`, `DayPanelSource.dayLine`, `MonthNarrow.todoRows`). The to-do
+  (`MonthController.monthDayLine`, `DayPanelSource.dayLine`, `MonthNarrow.todoRows`). The to-do
   stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
   above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
   reach from the gap to its ring and from its ring to the row's end (`.todo-item-last` ends it),

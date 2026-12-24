@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { cardStyles } from '../src/rendering/styles';
 import {
   GRID_DETAIL_ROWS,
   fittedGridDetailLines,
   gridContentOverflows,
   resolveLineHeightPx,
-} from '../src/calendar-card-pro';
-import { cardStyles } from '../src/rendering/styles';
+} from '../src/utils/grid-detail-fit';
 import * as GridTitleFit from '../src/utils/grid-title-fit';
 
 describe('grid disclosure safety', () => {
@@ -18,7 +18,7 @@ describe('grid disclosure safety', () => {
 
   it('withdraws only the trailing detail rows needed to make the content fit', () => {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -50,7 +50,7 @@ describe('grid disclosure safety', () => {
       },
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rows.map((row) => row.classList.contains('grid-event-detail-clipped'))).toEqual([
       false,
@@ -69,7 +69,7 @@ describe('grid disclosure safety', () => {
     // The fixture is the title-too-tall case in the abstract: scrollHeight stays above
     // clientHeight no matter how many rows are withdrawn.
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -102,7 +102,7 @@ describe('grid disclosure safety', () => {
       },
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(
       rows.map((row) => row.classList.contains('grid-event-detail-clipped')),
@@ -112,7 +112,7 @@ describe('grid disclosure safety', () => {
 
   it('keeps time ahead of lower-priority detail rows', () => {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -146,7 +146,7 @@ describe('grid disclosure safety', () => {
       },
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(content.querySelector('.time')?.classList).not.toContain('grid-event-detail-clipped');
     expect(content.querySelector('.progress-bar-row')?.classList).toContain(
@@ -171,7 +171,7 @@ describe('grid disclosure safety', () => {
     // overflow, and the enlarged case fails a pass that never withdraws it at all.
     const block = (titlePx: number, timePx: number) => {
       const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-        _applyGridDisclosureSafety(): void;
+        _grid: { applyGridDisclosureSafety(): void };
       };
       const root = card.attachShadow({ mode: 'open' });
       Object.defineProperty(card, 'renderRoot', { value: root });
@@ -195,7 +195,7 @@ describe('grid disclosure safety', () => {
         clientHeight: { value: 33 },
         scrollHeight: { get: () => Math.ceil(titlePx + (withdrawn() ? 0 : timePx)) },
       });
-      card._applyGridDisclosureSafety();
+      card._grid.applyGridDisclosureSafety();
       return withdrawn();
     };
 
@@ -205,7 +205,7 @@ describe('grid disclosure safety', () => {
 
   it('restores a previously hidden detail row once it fits', () => {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -237,11 +237,11 @@ describe('grid disclosure safety', () => {
       },
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(rows[1].classList).toContain('grid-event-detail-clipped');
 
     expandedHeight = 60;
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(rows.every((row) => !row.classList.contains('grid-event-detail-clipped'))).toBe(true);
   });
 
@@ -307,7 +307,7 @@ describe('grid disclosure safety', () => {
     // Withdrawing it did resolve the overflow, so nothing put it back: the address vanished
     // and its second line's worth of space stayed empty.
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -352,7 +352,7 @@ describe('grid disclosure safety', () => {
       scrollHeight: { get: () => 86.2 + locationLines() * lineHeight },
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(
       location.classList.contains('grid-event-detail-clipped'),
@@ -365,7 +365,7 @@ describe('grid disclosure safety', () => {
 
   it('does not apply the fallback to an overflow-count placeholder', () => {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -377,7 +377,7 @@ describe('grid disclosure safety', () => {
       </div>
     `;
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(root.querySelector('.grid-event-detail-clipped')).toBeNull();
   });
@@ -433,7 +433,7 @@ describe('grid disclosure line fitting', () => {
     iconHeight?: number;
   }) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
@@ -614,7 +614,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(
       block.row('location').classList.contains('grid-event-detail-clipped'),
@@ -645,7 +645,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('description').classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(block.clamp('description')).toBe('2');
@@ -671,7 +671,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(true);
     expect(block.clamp('location'), 'a withdrawn row must not carry a clamp').toBe('');
@@ -696,7 +696,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(true);
     expect(block.clamp('location')).toBe('');
@@ -716,7 +716,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('progress-bar-row').classList.contains('grid-event-detail-clipped')).toBe(
       true,
@@ -739,7 +739,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(Number(block.clamp('location'))).toBeLessThanOrEqual(2);
@@ -758,11 +758,11 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
     expect(block.clamp('location')).toBe('3');
 
     block.grow(200);
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.clamp('location')).toBe('');
     expect(block.overflow('location'), 'an unclamped row keeps its marks whole again').toBe('');
@@ -781,7 +781,7 @@ describe('grid disclosure line fitting', () => {
       ],
     });
 
-    block.card._applyGridDisclosureSafety();
+    block.card._grid.applyGridDisclosureSafety();
 
     expect(block.row('time').classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(block.row('location').classList.contains('grid-event-detail-clipped')).toBe(false);
@@ -942,8 +942,7 @@ describe('grid disclosure observer lifecycle', () => {
       preview: boolean;
       updated(changedProps: Map<unknown, unknown>): void;
       readonly updateComplete: Promise<boolean>;
-      _applyGridDisclosureSafety(): void;
-      _scheduleGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void; scheduleGridDisclosureSafety(): void };
     };
     card.setConfig({ entities: [], view: 'grid' });
     card.preview = true;
@@ -971,8 +970,8 @@ describe('grid disclosure observer lifecycle', () => {
     const observer = FiringResizeObserver.instances.slice(-1)[0]!;
 
     let scheduleCount = 0;
-    const originalSchedule = card._scheduleGridDisclosureSafety.bind(card);
-    card._scheduleGridDisclosureSafety = () => {
+    const originalSchedule = card._grid.scheduleGridDisclosureSafety.bind(card._grid);
+    card._grid.scheduleGridDisclosureSafety = () => {
       scheduleCount += 1;
       originalSchedule();
     };
@@ -987,7 +986,7 @@ describe('grid disclosure observer lifecycle', () => {
 
     // Apply always unclips then may reclip, which reflows title/block. While suppress
     // is armed, the unchanged final size must not re-arm schedule.
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     observer.fire();
     expect(scheduleCount).toBe(0);
 
@@ -1079,8 +1078,7 @@ describe('grid disclosure observer lifecycle', () => {
         preview: boolean;
         updated(changedProps: Map<unknown, unknown>): void;
         readonly updateComplete: Promise<boolean>;
-        _scheduleGridDisclosureSafety(): void;
-        _applyGridDisclosureSafety(): void;
+        _grid: { scheduleGridDisclosureSafety(): void; applyGridDisclosureSafety(): void };
       };
       card.setConfig({ entities: [], view: 'grid' });
       card.preview = true;
@@ -1093,10 +1091,10 @@ describe('grid disclosure observer lifecycle', () => {
 
       let scheduleCount = 0;
       let applyCount = 0;
-      card._scheduleGridDisclosureSafety = () => {
+      card._grid.scheduleGridDisclosureSafety = () => {
         scheduleCount += 1;
       };
-      card._applyGridDisclosureSafety = () => {
+      card._grid.applyGridDisclosureSafety = () => {
         applyCount += 1;
       };
 
@@ -1166,7 +1164,7 @@ describe('grid disclosure wrapped time rung', () => {
     rows: { weather?: number; location?: boolean } = {},
   ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -1236,7 +1234,7 @@ describe('grid disclosure wrapped time rung', () => {
     // and has 41.8px doing nothing underneath it.
     const { card, disclosure, content, location } = block(46, 90, 60);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-wrap']);
     expect(location.classList.contains('grid-event-detail-clipped')).toBe(false);
@@ -1249,7 +1247,7 @@ describe('grid disclosure wrapped time rung', () => {
     // would be to withdraw the location.
     const { card, disclosure, content, location } = block(46, 90, 86);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-no-end']);
     expect(
@@ -1268,7 +1266,7 @@ describe('grid disclosure wrapped time rung', () => {
       weather: 2 * LINE,
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(weather.classList.contains('grid-event-detail-clipped')).toBe(true);
     expect(
@@ -1286,7 +1284,7 @@ describe('grid disclosure wrapped time rung', () => {
       weather: LINE,
     });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(weather.classList.contains('grid-event-detail-clipped')).toBe(false);
     expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-no-end']);
@@ -1298,11 +1296,11 @@ describe('grid disclosure wrapped time rung', () => {
     // withdrawal loop then does. Same fixture, same lane, opposite height verdict — this is
     // the `🎯 Sprint Review` control, which sits beside `🧪 QA Window` at the same width.
     const wrappable = block(46, 60, 90);
-    wrappable.card._applyGridDisclosureSafety();
+    wrappable.card._grid.applyGridDisclosureSafety();
 
     // The same block with a lane too narrow to wrap in, so the feature never fires.
     const unwrappable = block(WRAPPED - 1, 60, 90);
-    unwrappable.card._applyGridDisclosureSafety();
+    unwrappable.card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(wrappable.disclosure)).not.toContain('grid-time-wrap');
     expect(
@@ -1315,7 +1313,7 @@ describe('grid disclosure wrapped time rung', () => {
     const { card, disclosure } = block(46, 90, 60);
     disclosure.querySelector('.time-end')!.remove();
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).not.toContain('grid-time-wrap');
   });
@@ -1351,7 +1349,7 @@ describe('grid disclosure countdown flow', () => {
    */
   function block(lane: number, clientHeight: number) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -1430,7 +1428,7 @@ describe('grid disclosure countdown flow', () => {
   it('lets the words take a line of their own where the block has one to spare', () => {
     const { card, disclosure, content, location } = block(FLOWING, TITLE + 3 * LINE);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon']);
     expect(location.classList.contains('grid-event-detail-clipped')).toBe(false);
@@ -1440,7 +1438,7 @@ describe('grid disclosure countdown flow', () => {
   it('gives the line back, keeping the start time with its words on one line', () => {
     const { card, disclosure, content, time, location } = block(FLOWING, TITLE + 2 * LINE);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).toEqual(['grid-time-fits', 'grid-time-no-icon', 'grid-time-no-end']);
     expect(time.classList.contains('grid-event-detail-clipped'), 'the time row').toBe(false);
@@ -1455,12 +1453,12 @@ describe('grid disclosure countdown flow', () => {
     'draws the clock beside a range whose words flow, and gives it up first where %s',
     (_, lane, rangeFits) => {
       const tall = block(lane, TITLE + 3 * LINE);
-      tall.card._applyGridDisclosureSafety();
+      tall.card._grid.applyGridDisclosureSafety();
       expect(rungOf(tall.disclosure)).toEqual(['grid-time-fits']);
       expect(tall.location.classList.contains('grid-event-detail-clipped')).toBe(false);
 
       const short = block(lane, TITLE + 2 * LINE);
-      short.card._applyGridDisclosureSafety();
+      short.card._grid.applyGridDisclosureSafety();
       expect(rungOf(short.disclosure)).toEqual(
         rangeFits
           ? ['grid-time-fits', 'grid-time-no-icon']
@@ -1475,7 +1473,7 @@ describe('grid disclosure countdown flow', () => {
     // "18:30 ·" does not fit, "18:30" does: v5.0.0 drew a wrap with the dot leading a line.
     const { card, disclosure, content, time, location } = block(START + 2, TITLE + 2 * LINE);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(rungOf(disclosure)).toEqual([
       'grid-time-fits',
@@ -1493,7 +1491,7 @@ describe('grid disclosure countdown flow', () => {
     // them: the countdown goes, and the time keeps its one line.
     const lane = WORDS + 2;
     const tall = block(lane, TITLE + 4 * LINE);
-    tall.card._applyGridDisclosureSafety();
+    tall.card._grid.applyGridDisclosureSafety();
     expect(rungOf(tall.disclosure)).toEqual([
       'grid-time-fits',
       'grid-time-no-icon',
@@ -1501,7 +1499,7 @@ describe('grid disclosure countdown flow', () => {
     ]);
 
     const { card, disclosure, content, location } = block(lane, TITLE + 2 * LINE);
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(rungOf(disclosure)).toEqual([
       'grid-time-fits',
       'grid-time-no-icon',
@@ -1519,7 +1517,7 @@ describe('grid disclosure countdown flow', () => {
     for (const lines of [2, 4]) {
       const { card, disclosure, content, time, location } = block(lane, TITLE + lines * LINE);
 
-      card._applyGridDisclosureSafety();
+      card._grid.applyGridDisclosureSafety();
 
       expect(rungOf(disclosure)).toContain('grid-time-no-countdown');
       expect(rungOf(disclosure)).toContain('grid-time-fits');
@@ -1612,7 +1610,7 @@ describe('grid disclosure title gap', () => {
     { labeled = true, weather = false, title = TITLE, margin = false } = {},
   ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(blocks?: Iterable<HTMLElement>): void;
+      _grid: { applyGridDisclosureSafety(blocks?: Iterable<HTMLElement>): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -1683,7 +1681,7 @@ describe('grid disclosure title gap', () => {
   it('gives the gap up before the time row of a one-hour block at hour_height: 36px', () => {
     const { card, grid, time } = block(29);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(time.classList, 'title and time end at 29.4px without the gap').not.toContain(
       'grid-event-detail-clipped',
@@ -1696,7 +1694,7 @@ describe('grid disclosure title gap', () => {
     // hour_height: 37px, a 30px content box: 31.4px is within the pixel the fit test forgives.
     const { card, grid, time } = block(30);
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(time.classList).not.toContain('grid-event-detail-clipped');
     expect(grid.dataset.gridTitleGap).toBeUndefined();
@@ -1709,7 +1707,7 @@ describe('grid disclosure title gap', () => {
     // starting at a quarter past has 31px and kept its time.
     const { card, grid, time } = block(29, { labeled: false, title: 14.4 });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(time.classList, 'title and time end at 28.8px without the gap').not.toContain(
       'grid-event-detail-clipped',
@@ -1721,7 +1719,7 @@ describe('grid disclosure title gap', () => {
     // Title, time and weather end at 43.8px without the gap, in a 44px box.
     const { card, grid, time, weather } = block(44, { weather: true });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(time.classList).not.toContain('grid-event-detail-clipped');
     expect(weather.classList).not.toContain('grid-event-detail-clipped');
@@ -1733,7 +1731,7 @@ describe('grid disclosure title gap', () => {
     // Weather does not fit either way; once it goes, title, gap and time fit the 30px box.
     const { card, grid, time, weather } = block(30, { weather: true });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(weather.classList).toContain('grid-event-detail-clipped');
     expect(time.classList).not.toContain('grid-event-detail-clipped');
@@ -1744,7 +1742,7 @@ describe('grid disclosure title gap', () => {
   it('hands the gap back to a title too tall for its block, where it decides nothing', () => {
     const { card, grid } = block(29, { title: 40 });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(grid.dataset.gridTitleGap).toBeUndefined();
   });
@@ -1756,7 +1754,7 @@ describe('grid disclosure title gap', () => {
     // keep apart from: a title alone is placed as it was before it had the gap.
     const shift = (margin: boolean) => {
       const { card, grid, time } = block(20, { margin });
-      card._applyGridDisclosureSafety();
+      card._grid.applyGridDisclosureSafety();
       expect(time.classList).toContain('grid-event-detail-clipped');
       expect(grid.dataset.gridTitleFit).toBe('centered');
       expect(grid.dataset.gridTitleAlone).toBe('');
@@ -1781,7 +1779,7 @@ describe('grid disclosure title gap', () => {
       return fits(target);
     });
 
-    first.card._applyGridDisclosureSafety(grids);
+    first.card._grid.applyGridDisclosureSafety(grids);
 
     expect(marked).toEqual([0, 0]);
     expect(grids.map((grid) => grid.dataset.gridTitleAlone)).toEqual(['', '']);
@@ -1790,26 +1788,26 @@ describe('grid disclosure title gap', () => {
 
   it('keeps the gap where a row is left below the title, and clears it on the next pass', () => {
     const { card, grid, time, resize } = block(40, { margin: true });
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(time.classList).not.toContain('grid-event-detail-clipped');
     expect(grid.dataset.gridTitleAlone).toBeUndefined();
 
     resize(20);
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(grid.dataset.gridTitleAlone).toBe('');
 
     resize(40);
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(grid.dataset.gridTitleAlone).toBeUndefined();
   });
 
   it('gives the gap back on the next pass once the block grows', () => {
     const { card, grid, resize } = block(29);
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(grid.dataset.gridTitleGap).toBe('yielded');
 
     resize(30);
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(grid.dataset.gridTitleGap).toBeUndefined();
   });
@@ -1835,7 +1833,7 @@ describe('grid disclosure weather fit', () => {
     options: { rtl?: boolean; tooTall?: boolean } = {},
   ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -1894,7 +1892,7 @@ describe('grid disclosure weather fit', () => {
     // "Partly" or "cloudy" alone is wider than the 40px line, and "4° ·" is not.
     const { card, row, leftOut } = block({ temp: 22, condition: 55 });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['condition']);
     expect(row.getClientRects()).toHaveLength(1);
@@ -1903,7 +1901,7 @@ describe('grid disclosure weather fit', () => {
   it('gives up the UV index next, and keeps the temperature it shows without one', () => {
     const { card, leftOut } = block({ temp: 22, uv: 45, condition: 55 });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['condition', 'uv']);
   });
@@ -1911,7 +1909,7 @@ describe('grid disclosure weather fit', () => {
   it('keeps a UV index that fits once the condition is out', () => {
     const { card, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['condition']);
   });
@@ -1921,7 +1919,7 @@ describe('grid disclosure weather fit', () => {
     // withdrew; a row too wide for its line is not one of those, and stays out.
     const { card, row, leftOut } = block({ temp: 45, condition: 30 }, { tooTall: true });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['none']);
     expect(row.getClientRects()).toHaveLength(0);
@@ -1930,7 +1928,7 @@ describe('grid disclosure weather fit', () => {
   it('reads a right-to-left row from the line it starts at', () => {
     const { card, leftOut } = block({ temp: 22, condition: 55 }, { rtl: true });
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['condition']);
   });
@@ -1942,7 +1940,7 @@ describe('grid disclosure weather fit', () => {
     const { card, row, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
     line.width = 0;
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual(['none']);
     expect(row.getClientRects()).toHaveLength(0);
@@ -1950,11 +1948,11 @@ describe('grid disclosure weather fit', () => {
 
   it('draws the whole row again once its words fit, and leaves a row that fits alone', () => {
     const { card, line, leftOut } = block({ temp: 22, uv: 30, condition: 55 });
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
     expect(leftOut()).toEqual(['condition']);
 
     line.width = 60;
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(leftOut()).toEqual([]);
   });
