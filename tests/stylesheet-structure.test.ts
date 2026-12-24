@@ -13,10 +13,26 @@
  * signature of a missing `}`, even where a stray `}` further down evens the count.
  */
 
-import { describe, expect, it } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { CSSResult } from 'lit';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import editorStyles from '../src/rendering/editor/styles';
 import { cardStyles } from '../src/rendering/styles';
+
+/** The strings of every `css` template made so far, as JavaScript cooked them. */
+const { templates } = vi.hoisted(() => ({ templates: [] as ReadonlyArray<unknown>[] }));
+
+vi.mock('lit', async (original) => {
+  const lit = await original<typeof import('lit')>();
+  const css = (strings: TemplateStringsArray, ...values: Array<CSSResult | number>) => {
+    templates.push(strings);
+    return lit.css(strings, ...values);
+  };
+  return { ...lit, css };
+});
 
 interface Block {
   readonly prelude: string;
@@ -92,4 +108,42 @@ describe('stylesheet structure', () => {
       });
     });
   }
+});
+
+/**
+ * The pieces the card's one stylesheet is put together from (`cardStyles`), each on its own: joined,
+ * one hides what is wrong with another. A template holding an invalid escape, a single-backslash
+ * `\200B` in a comment included, cooks to `undefined`, which `css` joins as that word, so the sheet is
+ * still a string, still mostly right, and short of every rule the piece held.
+ */
+describe("the pieces of the card's stylesheet", () => {
+  const dir = join(process.cwd(), 'src/rendering');
+  const files = [
+    'styles.ts',
+    ...readdirSync(join(dir, 'styles'))
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => join('styles', file)),
+  ];
+
+  beforeEach(() => vi.resetModules());
+
+  it.each(files)(
+    'makes every template of %s whole, each piece closing its own blocks',
+    async (file) => {
+      const before = templates.length;
+      const module: Record<string, unknown> = await import(join(dir, file));
+      const made = templates.slice(before);
+      // The denominator, each file read afresh; the shared file imports the others.
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.filter((strings) => strings.some((part) => typeof part !== 'string'))).toEqual(
+        [],
+      );
+
+      const pieces = Object.entries(module).filter(([name]) => name.endsWith('Styles'));
+      for (const [name, piece] of pieces) {
+        expect(scan((piece as CSSResult).cssText).problems, name).toEqual([]);
+      }
+      vi.resetModules();
+    },
+  );
 });

@@ -5,12 +5,8 @@ import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
-import {
-  EVENT_WASH_HOVER,
-  cardStyles,
-  darkStrengths,
-  generateCustomPropertiesObject,
-} from '../src/rendering/styles';
+import { cardStyles, darkStrengths, generateCustomPropertiesObject } from '../src/rendering/styles';
+import { EVENT_WASH_HOVER } from '../src/rendering/styles/wash';
 import {
   PINNED_HEAD_HEIGHT_PROPERTY,
   PINNED_WEEK_ROW_HEIGHT_PROPERTY,
@@ -62,27 +58,24 @@ import * as Helpers from '../src/utils/helpers';
 /**
  * The stylesheet with comments stripped, so a selector named in prose never matches.
  *
- * 🚨 `cssText` comes back `undefined` — not empty, not throwing — when the `css` tagged
- * template contains an invalid escape sequence *anywhere in its text, comments included*.
- * A tagged template's cooked value is `undefined` in that case (ES2018 template literal
- * revision), so one `\200B` written as prose inside a CSS comment silently deletes the
- * entire stylesheet and ships a completely unstyled card. Nothing else catches it: it
- * typechecks, builds, lints and passes every other suite. Named here because the raw
- * symptom is `Cannot read properties of undefined (reading 'replace')` on the next line,
- * which points at this file rather than at the one with the typo. Double the backslash.
+ * 🚨 A `css` template whose text holds an invalid escape sequence *anywhere, comments included*,
+ * cooks to `undefined` (ES2018 template literal revision), so one single-backslash `\200B` written
+ * as prose inside a CSS comment silently deletes every rule beside it. The card's sheet is put
+ * together from pieces, which joins that as the word "undefined" and still reads as a sheet:
+ * `tests/stylesheet-structure.test.ts` checks each piece on its own. Double the backslash.
  */
 const RAW_CSS = cardStyles.cssText;
 
-if (typeof RAW_CSS !== 'string') {
+const CSS = typeof RAW_CSS === 'string' ? RAW_CSS.replace(/\/\*[\s\S]*?\*\//g, '') : 'undefined';
+
+if (/\bundefined\b/.test(CSS)) {
   throw new Error(
-    'cardStyles.cssText is not a string, so the whole stylesheet is missing. A `css` ' +
-      'tagged template cooks to undefined when its text carries an invalid escape ' +
-      'sequence — including inside a CSS comment. Look for a single-backslash `\\200B` ' +
-      'or similar in src/rendering/styles.ts and double it.',
+    'A piece of cardStyles is missing: a `css` tagged template cooks to undefined when its text ' +
+      'carries an invalid escape sequence, including inside a CSS comment. ' +
+      'tests/stylesheet-structure.test.ts names the file; look for a single-backslash `\\200B` ' +
+      'or similar in it and double it.',
   );
 }
-
-const CSS = RAW_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /**
  * Every top-level rule as a `{ selectors, body }` pair.

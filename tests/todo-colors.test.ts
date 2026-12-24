@@ -14,7 +14,8 @@ import type * as Types from '../src/config/types';
 import { MONTH_DEFAULTS, TIME_GRID_DEFAULTS } from '../src/config/view';
 import { automaticColors } from '../src/rendering/editor/todo-list';
 import { shellStyles } from '../src/rendering/popover-shell';
-import { STATE_INK, cardStyles, darkStrengths } from '../src/rendering/styles';
+import { cardStyles, darkStrengths } from '../src/rendering/styles';
+import { STATE_INK } from '../src/rendering/styles/wash';
 import { listColorTokens, listColors, ringColor } from '../src/todos/colors';
 import { todoStyles } from '../src/todos/styles';
 

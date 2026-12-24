@@ -1862,7 +1862,7 @@ describe('grid disclosure weather fit', () => {
     const line = { width: 40 };
     const leftOut = () =>
       (row.getAttribute('data-grid-weather-fit') ?? '').split(' ').filter(Boolean);
-    // The rules styles.ts pins, which happy-dom does not apply.
+    // The rules styles/grid.ts pins, which happy-dom does not apply.
     const drawn = (element: HTMLElement): boolean => {
       if (leftOut().includes('none') || row.classList.contains('grid-event-detail-clipped')) {
         return false;
