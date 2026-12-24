@@ -3,6 +3,7 @@ import { css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { fadeEdges } from './edge-fade';
 import { weekdayName } from './month';
 import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from './month-marks';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
@@ -204,6 +205,10 @@ export class DatePicker extends Shell.PopoverShell {
     this._focusGrid();
   }
 
+  protected override get _spokenLanguage(): string {
+    return this._params?.language ?? '';
+  }
+
   private _renderDays(params: DatePickerParams, words: CardTranslations) {
     const year = Zone.year(this._day);
     const month = Zone.month(this._day);
@@ -222,6 +227,7 @@ export class DatePicker extends Shell.PopoverShell {
       ?data-weeks=${!!params.weekNumber}
       role="grid"
       aria-labelledby="period-status"
+      ${fadeEdges({ axis: 'x' })}
     >
       <div class="week weekdays" role="row">
         ${params.weekNumber ? html`<span class="week-tag" role="columnheader" aria-label=${words.datePickerWeek}>#</span>` : nothing}
@@ -366,36 +372,38 @@ export class DatePicker extends Shell.PopoverShell {
         dir=${languageDirection(params.language)}
         style="${this._roomStyle}${this._place?.arrow ? `transform-origin:${Shell.arrowPoint(this._place.arrow)}` : ''}"
       >
-        ${Shell.renderGrabber(this._sheet)}
-        <h2 id="picker-title" data-sheet-drag>${words.datePickerTitle}</h2>
-        <div class="controls">
-          ${arrow(-1, words.datePickerPrevious, mdiChevronLeft)}
-          <div class="periods">
-            ${jump('months', month, words.datePickerMonth)}${jump('years', year, words.datePickerYear)}
+        <div class="panel-body" ${fadeEdges(Shell.BODY_FADES)}>
+          ${Shell.renderGrabber(this._sheet)}
+          <h2 id="picker-title" data-sheet-drag>${words.datePickerTitle}</h2>
+          <div class="controls">
+            ${arrow(-1, words.datePickerPrevious, mdiChevronLeft)}
+            <div class="periods">
+              ${jump('months', month, words.datePickerMonth)}${jump('years', year, words.datePickerYear)}
+            </div>
+            ${arrow(1, words.datePickerNext, mdiChevronRight)}
           </div>
-          ${arrow(1, words.datePickerNext, mdiChevronRight)}
-        </div>
-        <div id="period-status" class=${years ? 'year-range' : 'visually-hidden'} role="status">
-          ${period}
-        </div>
-        <div
-          class="picker-choices"
-          style=${styleMap({
-            ...params.tints,
-            '--calendar-card-today-indicator-color': params.todayColor,
-          })}
-        >
-          ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
-        </div>
-        <div class="foot">
-          <button
-            type="button"
-            class="today"
-            @click=${(event: MouseEvent) => this._pick(startOfDay(new Date()), event)}
+          <div id="period-status" class=${years ? 'year-range' : 'visually-hidden'} role="status">
+            ${period}
+          </div>
+          <div
+            class="picker-choices"
+            style=${styleMap({
+              ...params.tints,
+              '--calendar-card-today-indicator-color': params.todayColor,
+            })}
           >
-            ${Paging.todayWord(params.language)}
-          </button>
-          <button type="button" @click=${this._cancel}>${words.datePickerCancel}</button>
+            ${days ? this._renderDays(params, words) : this._renderChoices(years, params.language, words)}
+          </div>
+          <div class="foot">
+            <button
+              type="button"
+              class="today"
+              @click=${(event: MouseEvent) => this._pick(startOfDay(new Date()), event)}
+            >
+              ${Paging.todayWord(params.language)}
+            </button>
+            <button type="button" @click=${this._cancel}>${words.datePickerCancel}</button>
+          </div>
         </div>
       </div>
       ${Shell.renderBeak(this._place?.arrow)}
@@ -405,17 +413,19 @@ export class DatePicker extends Shell.PopoverShell {
   static styles = [
     Shell.shellStyles,
     Shell.cellStyles,
+    Shell.bodyStyles,
     css`
       .embedded.light {
-        --pop-bg: rgb(246, 246, 246);
+        --pop-bg: var(--pop-solid);
       }
       .embedded.dark {
-        --pop-bg: rgb(44, 44, 46);
+        --pop-bg: var(--pop-solid);
       }
       .panel {
         width: ${WIDTH}px;
+      }
+      .panel-body {
         gap: 8px;
-        scroll-padding-block-end: 60px;
       }
       h2 {
         margin: 0;
@@ -588,9 +598,7 @@ export class DatePicker extends Shell.PopoverShell {
         padding: 6px 14px var(--panel-end);
       }
       .scrolls .foot {
-        background: var(--pop-bg);
-        -webkit-backdrop-filter: blur(28px) saturate(170%);
-        backdrop-filter: blur(28px) saturate(170%);
+        background: var(--pop-solid);
       }
       .foot button {
         padding: 0 16px;

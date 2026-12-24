@@ -84,5 +84,9 @@
   "datePickerWeek": "Седмица",
   "datePickerPrevious": "Назад",
   "datePickerNext": "Напред",
-  "datePickerCancel": "Отказ"
+  "datePickerCancel": "Отказ",
+  "moreAbove": "Още нагоре",
+  "moreBelow": "Още надолу",
+  "moreLeft": "Още наляво",
+  "moreRight": "Още надясно"
 }

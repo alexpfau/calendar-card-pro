@@ -9,6 +9,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { type FadeOptions, fadeEdges } from './edge-fade';
 import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
@@ -304,9 +305,11 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * the events area scrolls them sideways (`days-scroll`)
  * @param scrollsAlone Whether the events area scrolls up and down and holds nothing that takes
  * focus, which gives it a tab stop as scrolling sideways does
- * @param areaName What the events area is called where it takes a tab stop: the card's title, or
- * else the layout's name
+ * @param areaName What the events area is called where it takes a tab stop or more waits past an
+ * edge of it: the card's title, or else the layout's name
  * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
+ * @param areaPins Reads what stays in place over the events area while it scrolls, which never
+ * fades (`edge-fade.ts`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -358,6 +361,7 @@ export function renderMainCardStructure(
   scrollsAlone: boolean = false,
   areaName?: string,
   unknownEmptyDays: boolean = false,
+  areaPins?: FadeOptions['pins'],
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -405,11 +409,15 @@ export function renderMainCardStructure(
   // The area takes a tab stop of its own where a keyboard user could otherwise not scroll it, as
   // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
   // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
-  // group, so a screen reader says what the stop is.
+  // group there, so a screen reader says what the stop is, and wherever more waits past an edge.
   const scrollsHere = daysScroll || lanesScroll || scrollsAlone;
   const scrollStop = scrollsHere ? '0' : nothing;
-  const scrollRole = scrollsHere ? 'group' : nothing;
-  const scrollName = scrollsHere && areaName ? areaName : nothing;
+  const fades = fadeEdges({
+    axis: daysScroll || lanesScroll ? 'both' : 'y',
+    name: areaName,
+    group: scrollsHere,
+    pins: areaPins,
+  });
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
   // so a card that does not swipe keeps the browser's touch behavior untouched.
@@ -447,7 +455,7 @@ export function renderMainCardStructure(
     // The days sit flush inside the area, with no text node either side, as a card without lists
     // draws them; Prettier would break the line around them.
     // prettier-ignore
-    const calendar = html`<div class=${contentClass} tabindex=${scrollStop} role=${scrollRole} aria-label=${scrollName}>${content}</div>`;
+    const calendar = html`<div class=${contentClass} tabindex=${scrollStop} ${fades}>${content}</div>`;
     const viewType = styleMap(todo.surfaceType ?? {});
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
     // its own focus rather than a tabindex (`focusCardItself`).
@@ -535,7 +543,7 @@ export function renderMainCardStructure(
         ${toolbarBlock ?? titleBlock}
       </div>
 
-      <div class=${contentClass} tabindex=${scrollStop} role=${scrollRole} aria-label=${scrollName}>${content}</div>
+      <div class=${contentClass} tabindex=${scrollStop} ${fades}>${content}</div>
       ${notice}
     </ha-card>
   `;

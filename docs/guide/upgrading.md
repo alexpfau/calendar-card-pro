@@ -50,6 +50,13 @@ month:
 A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. Written in
 YAML, `min_day_width: 83.14` brings back the old widths, 616 and 644, to the whole pixel.
 
+### Everything That Scrolls Fades at Its Edges
+
+A card with a fixed height, a menu, a popover or the to-do sidebar now
+[fades where more waits](/features/layout-appearance#where-more-waits), at the top as well as the
+bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
+the list's foot says the same. There is nothing to set, and no layout moves.
+
 ## 🪪 Upgrading to Profiles in v7.2
 
 v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written

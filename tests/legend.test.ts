@@ -34,6 +34,7 @@ import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { buildDetailEntry, detailPermissions } from '../src/interaction/event-details';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { LEGEND_CHANGED_EVENT, renderLegendButton } from '../src/rendering/legend';
 import { MENU_CHECK_TINT } from '../src/rendering/menu-look';
 import { cardStyles } from '../src/rendering/styles';
@@ -1577,12 +1578,24 @@ describe('chips that do not all fit, while three of them do', () => {
 
   it('are drawn as they always were once they all fit', async () => {
     const card = await mountStrip();
-    lane(card)!.toggleAttribute('data-right', true);
+    const box = lane(card)!;
+    Object.defineProperties(box, {
+      scrollWidth: { configurable: true, get: () => 420 },
+      clientWidth: { configurable: true, get: () => 324 },
+      offsetWidth: { configurable: true, get: () => 324 },
+      offsetHeight: { configurable: true, get: () => 44 },
+      clientHeight: { configurable: true, get: () => 44 },
+    });
+    measureEdges(box);
+    expect(box.style.maskImage).toContain('24px');
 
     await measure(card, 500);
     await nextFrame(card);
-    expect(lane(card)!.className).toBe('toolbar-legend');
-    expect(lane(card)!.hasAttribute('data-right')).toBe(false);
+    expect(lane(card)).toBe(box);
+    // As its resize observer would, which nothing reports to here.
+    measureEdges(box);
+    expect(box.className).toBe('toolbar-legend');
+    expect(box.style.cssText).toBe('');
     expect(headingRow(card).className).toBe('card-toolbar toolbar-heading chips-shown');
   });
 
@@ -1861,7 +1874,7 @@ describe("the menu the legend's button opens", () => {
     const card = await mountMenu();
     await open(card);
     let scrolled = 120;
-    Object.defineProperty(dialog(card), 'scrollTop', {
+    Object.defineProperty(dialog(card).querySelector('.legend-menu-list'), 'scrollTop', {
       configurable: true,
       get: () => scrolled,
       set: (value: number) => {
@@ -1883,6 +1896,54 @@ describe("the menu the legend's button opens", () => {
 
     expect(scrolled).toBe(120);
   });
+
+  it.each([188, 117])(
+    'turns a page to the next row not shown clear of the fades, none passed over (%ipx high)',
+    async (height) => {
+      const card = await mountMenu();
+      await open(card);
+      const list = dialog(card).querySelector<HTMLElement>('.legend-menu-list')!;
+      // Twenty rows of 44px, 2px apart, over a box that fades 32px at either edge.
+      list.replaceChildren(
+        ...Array.from({ length: 20 }, () => {
+          const each = document.createElement('div');
+          each.className = 'legend-menu-row';
+          return each;
+        }),
+      );
+      const rows = [...list.children];
+      const end = 20 * 46 - 2 - height;
+      let top = 0;
+      Object.defineProperty(list, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (to: number) => (top = Math.max(0, Math.min(end, to))),
+      });
+      list.getBoundingClientRect = () => new DOMRect(0, 0, 200, height);
+      rows.forEach((each, index) => {
+        each.getBoundingClientRect = () => new DOMRect(0, index * 46 - top, 200, 44);
+      });
+      const clear = () =>
+        rows.flatMap((each, index) => {
+          const box = each.getBoundingClientRect();
+          const from = top > 0 ? 32 : 0;
+          return box.top >= from - 1 && box.bottom <= height - (top < end ? 32 : 0) + 1
+            ? [index]
+            : [];
+        });
+      for (const name of ['PageDown', 'PageUp']) {
+        const seen = new Set(clear());
+        let presses = 0;
+        for (let at = -1; at !== top; presses += 1) {
+          at = top;
+          dialog(card).dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+          clear().forEach((index) => seen.add(index));
+        }
+        expect(seen.size, name).toBe(20);
+        expect(presses, name).toBeLessThan(height > 150 ? 12 : 22);
+      }
+    },
+  );
 
   it('closes when the card changes width under it', async () => {
     const card = await mountMenu();

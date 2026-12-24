@@ -622,7 +622,7 @@ describe('the To-dos view with several lists under one profile', () => {
     expect($(card, '.todo-rail-children')).toBeNull();
     expect($(card, '.todo-rail-fold')!.getAttribute('aria-expanded')).toBe('false');
     // Ben's one list stays a flat row.
-    expect($(card, `.todo-rail > .todo-rail-row[data-at="list:${BEN}"]`)).not.toBeNull();
+    expect($(card, `.todo-rail-scroll > .todo-rail-row[data-at="list:${BEN}"]`)).not.toBeNull();
   });
 
   /** Opens a list's page from the rail. */
