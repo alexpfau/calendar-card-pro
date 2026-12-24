@@ -26,13 +26,11 @@ import { identityStyles } from '../src/rendering/identity-styles';
 import { cellStyles, shellStyles } from '../src/rendering/popover-shell';
 import { SearchPanel } from '../src/rendering/search-panel';
 import {
-  EVENT_WASH_HOVER,
-  EVENT_WASH_PRESSED,
-  STATE_INK,
   TOOLBAR_FILLS,
   TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
   cardStyles,
 } from '../src/rendering/styles';
+import { EVENT_WASH_HOVER, EVENT_WASH_PRESSED, STATE_INK } from '../src/rendering/styles/wash';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 

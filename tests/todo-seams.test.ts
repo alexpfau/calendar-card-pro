@@ -31,13 +31,13 @@ import { fullSizePreview } from '../src/rendering/editor/full-size';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { identityStyles } from '../src/rendering/identity-styles';
 import * as MonthRender from '../src/rendering/month';
+import { cardStyles } from '../src/rendering/styles';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
-  cardStyles,
-} from '../src/rendering/styles';
+} from '../src/rendering/styles/wash';
 import { type TodoLeaves, setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as Toolbar from '../src/rendering/toolbar';

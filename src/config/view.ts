@@ -748,9 +748,9 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
 
   // 🚨 Not the reason it looks like. `.event` IS emitted in grid — on the timed block, on
   // the banner and on the "+N more" overflow chip — so a grep for the class finds it and
-  // says the padding rule applies. It does not. `styles.ts` is one stylesheet, and
-  // `.grid-event` and `.grid-banner` each set their own `padding` some 1800 lines below
-  // `.event`, at the same specificity. Later wins, and every grid node carrying `.event`
+  // says the padding rule applies. It does not. The card has one stylesheet, and
+  // `.grid-event` and `.grid-banner` (`styles/grid.ts`) each set their own `padding` after
+  // `.event` (`styles.ts`), at the same specificity. Later wins, and every grid node carrying `.event`
   // carries one of those two. Nothing in grid consumes --calendar-card-event-spacing.
   //
   // Recorded at this length because the class match is genuinely convincing and cost one

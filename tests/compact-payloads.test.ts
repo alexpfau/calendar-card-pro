@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
@@ -883,7 +884,8 @@ describe('template whitespace', () => {
     expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
       `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
     );
-    // An import, and a fragment holding a comment, which the comment pass turns into a space first.
+    // An import from no file there is, and a fragment holding a comment, which the comment pass
+    // turns into a space first.
     expect(run("import { A } from './a'; css`.x{} .a { ${A} b: c, d; }`")).toBe(
       "import { A } from './a'; css`.x{}.a{ ${A} b: c, d; }`",
     );
@@ -896,6 +898,66 @@ describe('template whitespace', () => {
     expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
       'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
     );
+  });
+
+  it('reads a fragment imported by name as it reads one of its own', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ccp-fragments-'));
+    try {
+      writeFileSync(
+        join(dir, 'ink.ts'),
+        'const share = 4;\n' +
+          'export const INK = css`--a: ${share}%, 2;`;\n' +
+          'export const NOTED = css`/* " */ --a: 1;`;\n' +
+          'export const SHADOWED = css`--a: 1;`;\nconst f = (SHADOWED) => SHADOWED;\n',
+      );
+      const file = join(dir, 'sheet.ts');
+      const at = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{} .a { \${${use}} b: c, d; }\``;
+      const tight = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{}.a{ \${${use}} b: c,d;}\``;
+      const loose = (names: string, use: string) =>
+        `import { ${names} } from './ink'; css\`.x{}.a{ \${${use}} b: c, d; }\``;
+      expect(collapseTemplateWhitespace(at('INK', 'INK'), file)).toBe(tight('INK', 'INK'));
+      expect(collapseTemplateWhitespace(at('INK as Q', 'Q'), file)).toBe(tight('INK as Q', 'Q'));
+      for (const name of ['NOTED', 'SHADOWED', 'MISSING']) {
+        expect(collapseTemplateWhitespace(at(name, name), file)).toBe(loose(name, name));
+      }
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('watches every file a collapse was read from, one behind another and a number alone', async () => {
+    const root = fixtures();
+    const dir = join(root, 'src');
+    const at = (name: string) => join(dir, `${name}.ts`);
+    writeFileSync(at('size'), 'export const SIZE = 4;');
+    writeFileSync(at('deep'), 'export const DEEP = css`--a: 1;`;');
+    writeFileSync(at('ink'), "import { DEEP } from './deep'; export const INK = css`${DEEP}`;");
+    writeFileSync(
+      at('sheet'),
+      "import { INK } from './ink'; import { SIZE } from './size'; " +
+        'export const s = css`.x{} .a { ${INK} b: c, d; width: ${SIZE}px ; }`;',
+    );
+    const plugins = [
+      createBuildPlugins().find((plugin: Plugin) => plugin?.name === 'collapse-css-whitespace'),
+      { name: 'ts', resolveId: (id: string) => (id.startsWith('./') ? at(id.slice(2)) : null) },
+    ];
+    const bundle = await rollup({ input: at('sheet'), plugins, treeshake: false });
+    try {
+      const { output } = await bundle.generate({ format: 'es' });
+      expect(output[0].code).toContain('b: c,d;width: ${SIZE}px;}');
+      const sheet = bundle.cache?.modules.find((module) => module.id === at('sheet'));
+      expect([...(sheet?.transformDependencies ?? [])].sort()).toEqual(
+        [at('deep'), at('ink'), at('size')].sort(),
+      );
+    } finally {
+      await bundle.close();
+    }
+    // A watching build transforms a module again when one of those changes, and this is why.
+    writeFileSync(at('deep'), 'export const DEEP = css`/* " */ --a: 1;`;');
+    const read = readFileSync(at('sheet'), 'utf8');
+    expect(collapseTemplateWhitespace(read, at('sheet'))).toContain('b: c, d;');
   });
 
   it('resolves a name only where the file binds it once, as Lit would read it', () => {
