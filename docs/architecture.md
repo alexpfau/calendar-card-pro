@@ -145,7 +145,15 @@ src/
 │   ├── accent-text.ts            # The `accent` text sentinel's fields and properties; CSS-free
 │   ├── todo-seam.ts              # Where the layouts hand a day's to-dos to `todos.js`
 │   ├── todo-styles.ts            # The eager to-do seams' CSS, adopted only with lists
-│   └── styles.ts                 # CSS styles and dynamic styling
+│   ├── styles.ts                 # The card's one stylesheet, put together, and what every view shares
+│   └── styles/                   # The pieces of it that belong to one view or one job
+│       ├── list.ts               # List: the day table and the date column
+│       ├── column.ts             # Columns
+│       ├── lanes.ts              # Lanes in List and Columns
+│       ├── grid.ts               # Grid, its banners and its now indicator
+│       ├── month.ts              # Month, wide and narrow, and its day list
+│       ├── day-press.ts          # A day that answers a tap: its button and its wash, in every view
+│       └── wash.ts               # The washes and the focus ring, as values other sheets write
 ├── todos/                        # `todos.js`, the third bundle: only a card with lists loads it
 │   ├── index.ts                  # Build entry: `install` builds the runtime from the kit
 │   ├── kit.ts                    # The contract with the card: the kit, the host, the runtime
@@ -528,8 +536,8 @@ authored translations, browser requirements and the emitted file layout unchange
   a whole stylesheet. Beyond that a run goes only where nothing can read it: a one-line run beside a
   brace or semicolon that opens or ends a rule or declaration, and a run after a comma in a
   selector list or a declaration's value. Only before a template's first interpolation it cannot
-  resolve (a number, or a `css` template in a same-file `const` the file binds nowhere else and
-  holding no comment), once it has opened a rule, inside rules and grouping at-rules (not a
+  resolve (a number, or a `css` template holding no comment, in a `const` of the same file or of the
+  one it is imported from by name, under a name the file binds nowhere else), once it has opened a rule, inside rules and grouping at-rules (not a
   descriptor block such as `@property`'s),
   outside a custom property's value or an at-rule's prelude, not in a declaration holding `var()`,
   `env()`, `attr()` or `url()`, and not in a template with an escape other than a hex code point in

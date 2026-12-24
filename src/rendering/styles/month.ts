@@ -1,0 +1,1342 @@
+/**
+ * Month view's own rules: the weeks, their bars and lines, the narrow form and the day list below it.
+ * Each piece's place in the card's one stylesheet (`styles.ts` › `PIECES`) is part of the
+ * cascade.
+ */
+
+import { type CSSResult, css } from 'lit';
+
+import {
+  EVENT_WASH_HOVER,
+  EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
+  EVENT_WASH_PRESSED,
+  EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  WASH_GROUND,
+} from './wash';
+import { selectedDayFill, selectedDayInk, todayTileFill, todayTileInk } from '../month-marks';
+
+/** The foot of a narrow month at full size, whose day list runs to the screen's edge. */
+export const monthOverlayStyles: CSSResult = css`
+  :host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls) {
+    padding-bottom: 0;
+  }
+`;
+
+/** The wide month, the narrow one and its day list. */
+export const monthStyles: CSSResult = css`
+  /* ===== MONTH VIEW STYLES ===== */
+
+  /* The same 16px inset as column and grid view, which the toolbar's row counts on
+     (UI.TOOLBAR_ROW_INSET): the first day's cell starts at the card's padding, so the title's
+     margin and the toolbar's would put both past it. */
+  .calendar-card-pro.month-view {
+    padding-inline: 16px;
+  }
+
+  .calendar-card-pro.month-view .card-header {
+    margin-inline-start: 0;
+  }
+
+  .calendar-card-pro.month-view .card-toolbar {
+    padding-inline-start: 0;
+  }
+
+  .calendar-card-pro.month-view .fetch-error {
+    margin-inline-start: 0;
+  }
+
+  /* A month is one height, which the card has before anything is drawn: a Sections dashboard's
+     slot, which ha-card fills, or the height the month: block asks for, which the card writes on
+     ha-card (monthCardStyle). The content area takes what the title, the toolbar and a notice
+     leave of it, so the shared height and max_height, which size the content area in the other
+     views, do nothing here. It scrolls only where the card is too short for the month's floors
+     below, or for a narrow month's weeks and the least of its list.
+
+     The one card with no height of its own is a narrow month whose list grows under a cap: the
+     card writes height: auto and the cap on ha-card, and 0 1 auto here, so the content is as tall
+     as what it holds, up to the cap, and scrolls past it. A basis of 0 would leave it no height at
+     all in a card that takes its height from its content. */
+  .calendar-card-pro.month-view .content-container {
+    display: flex;
+    flex: var(--calendar-card-month-content-flex, 1 1 0);
+    flex-direction: column;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  /* The weekday names, then the week rows sharing what the names leave of the content area: six,
+     or under month -> start: week as many as --calendar-card-month-rows says, which the renderer
+     writes only where they are not six. Each is
+     at least a date and one line under its rule, which the card measures from the probes below and
+     writes here as --calendar-card-month-week-min, and the month at least the names and its
+     weeks at that, --calendar-card-month-min, both in the card's own pixels (measureMonthFloors). Until it
+     has, each is reckoned in the card's em. Never a bare 1fr and never a basis taken from the
+     content: either would let a week's lines size the week the line capacity is read from. So a
+     row's height never depends on its events, the card stays one height from page to page, and the
+     capacity the card measures cannot move the rows it was measured from. Below the floors the
+     content area scrolls, and no text shrinks.
+
+     Nothing here sets a font size. Each piece of text sets its own option once, as a list row's
+     do, so a relative size is measured against the card's text and never against another
+     option's (tests/font-size-nesting.test.ts). The wide month writes the event and time sizes
+     again on itself, from cell_event_font_size and cell_time_font_size (cellConfig), so its
+     lines, bars and "+N more" read the cells' sizes while a day's list and the panel, outside
+     it, read the card's.
+
+     The rules are the theme's divider at 75%, as Grid's are, between parts of one whole: weeks,
+     days and the narrow form's weeks and list. The one under the weekday names is the card's
+     stronger header rule, the theme's text color at 18%, as Grid's under its date row is.
+     Without color-mix() both take the theme's divider as it is (below).
+
+     The text of a line and of "+N more" starts 5px past the accent stripe's width: the stripe
+     sits 0.5px into its line, whose 3px margin keeps it, the hover wash and the focus ring off the
+     day's rule, and the text clears it by 4.5px, which reads as about 0.45 of the 12px title once
+     the first letter's own side bearing is counted. Both read it from here. */
+  .month-container {
+    display: grid;
+    flex: 1 1 0;
+    min-height: var(
+      --calendar-card-month-min,
+      calc(var(--calendar-card-month-rows, 6) * (2.4em + 11px) + 1.2em + 7px)
+    );
+    grid-template-rows: auto repeat(
+        var(--calendar-card-month-rows, 6),
+        minmax(var(--calendar-card-month-week-min, calc(2.4em + 11px)), 1fr)
+      );
+    position: relative;
+    box-sizing: border-box;
+    --calendar-card-month-rule: color-mix(
+      in srgb,
+      var(--divider-color, rgba(127, 127, 127, 0.25)) 75%,
+      transparent
+    );
+    --calendar-card-month-header-rule: color-mix(
+      in srgb,
+      var(--primary-text-color) 18%,
+      transparent
+    );
+    --calendar-card-month-text-start: calc(5px + var(--calendar-card-line-width-vertical));
+  }
+
+  /* What the card measures the line capacity from (measureMonthCapacity), drawn nowhere: three
+     empty boxes, each as tall as what it stands for, in the font that is set in. The date line is
+     laid out as a 1st's is, its month beside its number: 5px above and 3px below the taller of
+     the today tile's 1.2em in the day's size and the month's 1em line box in its own, two struts
+     centered across it as the parts are. Every week is counted as holding a month, so one
+     capacity holds for all six, and a large month_font_size costs every week the room it costs
+     the 1st's; where show_month is off no 1st draws its month, so the probe drops that strut
+     (data-month none) and the month's size costs nothing. Each strut sets its own size, as the
+     part it stands for does, and the box none, so a keyword or a percentage resolves as the date
+     line's does. A line is its 1.2em line box with 0.25px of padding and 0.75px of margin above
+     and below, which a bar takes as well, so at the default 12px title lines sit 16.4px apart,
+     about 1.37 times the title, and two stacked bars keep 1.5px between them. A line is as tall as the
+     taller of its title and its time, so one box is set in each one's font and the card takes the
+     taller.
+     Boxes rather than layout heights, so a scale an ancestor applies reaches all of them and the
+     week alike. tests/month-dom.test.ts pins them against what they stand for. */
+  .month-probe {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .month-probe[data-probe='date'] {
+    display: flex;
+    align-items: center;
+    padding-block: 5px 3px;
+  }
+
+  .month-probe[data-probe='date']::before {
+    content: '';
+    height: 1.2em;
+    font-size: var(--calendar-card-font-size-day);
+  }
+
+  .month-probe[data-probe='date']::after {
+    content: '';
+    height: 1em;
+    font-size: var(--calendar-card-font-size-month);
+  }
+
+  .month-probe[data-probe='date'][data-month='none']::after {
+    content: none;
+  }
+
+  .month-probe[data-probe='title'] {
+    height: calc(1.2em + 2px);
+    font-size: var(--calendar-card-font-size-event);
+  }
+
+  .month-probe[data-probe='time'] {
+    height: calc(1.2em + 2px);
+    font-size: var(--calendar-card-font-size-time);
+  }
+
+  /* The same two at each text_scale a calendar sets, whose probes carry that scale's sizes. */
+  .month-probe[data-probe='scaled-title'] {
+    height: calc(1.2em + 2px);
+    font-size: var(--calendar-card-font-size-event);
+  }
+
+  .month-probe[data-probe='scaled-time'] {
+    height: calc(1.2em + 2px);
+    font-size: var(--calendar-card-font-size-time);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-container {
+      --calendar-card-month-rule: var(--divider-color, rgba(127, 127, 127, 0.25));
+      --calendar-card-month-header-rule: var(--divider-color, rgba(127, 127, 127, 0.25));
+    }
+  }
+
+  .month-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    padding-block-end: 7px;
+  }
+
+  /* Over its column's date, at the inline end, set in a little less far than the date. Its own
+     padding is also the room for marks leaning past its ends. */
+  .month-weekday {
+    min-width: 0;
+    padding-inline: 9.5px;
+    overflow: hidden;
+    font-size: var(--calendar-card-font-size-weekday);
+    line-height: 1.2;
+    color: var(--calendar-card-color-weekday, var(--primary-text-color));
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* One row: seven day columns, and the lines the renderer writes inline: the date line, then
+     one per line the capacity holds, then whatever is left. Each line is as tall as what is on
+     it, a line everywhere empty taking none. Every cell, date, bar, line and "+N" is placed on
+     it explicitly. An event text_scale draws larger takes as many lines as it is tall. Clipped
+     even so, so a row the card has not measured yet never grows past its height. */
+  .month-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    min-height: 0;
+    overflow: hidden;
+    border-block-start: 1px solid var(--calendar-card-month-rule);
+    /* The wide Month draws every title in its weeks a step lighter than other layouts, its lines'
+       and its bars' alike, in cells too dense for 500 (backlog item 680). Its Day List and Day
+       Panel draw rows, as other layouts do; the narrow form's weeks draw no titles. */
+    --calendar-card-font-weight-event: 400;
+  }
+
+  /* The first week's rule is the one under the weekday names, in either form. */
+  .month-weekdays + .month-week {
+    border-block-start-color: var(--calendar-card-month-header-rule);
+  }
+
+  /* A wide month's weekday names stay at the top of the scrolling events area while the weeks
+     scroll under them, marked data-pinned while the area scrolls (headPin in utils/head-pin.ts).
+     A narrow month's do not: its weeks and its day's list scroll as one. z-index 3 lifts them
+     over everything a week draws. Over its ground (Pinned rows) the row draws the header rule
+     the first week draws under it, once that week has scrolled under, from the same scroll
+     timeline. Without one it draws the rule always, on the same pixels, and the first week draws
+     none, so the rule is not laid twice while the area rests at its top. */
+  .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
+      animation:
+        calendar-card-pinned-ground linear both,
+        calendar-card-month-weekdays-rule linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0px 1px;
+    }
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
+      box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
+    }
+
+    .month-container:not(.month-narrow) > .month-weekdays[data-pinned] + .month-week {
+      border-block-start-color: transparent;
+    }
+  }
+
+  @keyframes calendar-card-month-weekdays-rule {
+    from {
+      box-shadow: 0 1px 0 transparent;
+    }
+    to {
+      box-shadow: 0 1px 0 var(--calendar-card-month-header-rule);
+    }
+  }
+
+  /* A day that takes focus, or that a search rings, is brought into view below the pinned
+     names; the card writes their height on the area. */
+  .month-weekdays[data-pinned] ~ .month-week,
+  .month-weekdays[data-pinned] ~ .month-week * {
+    scroll-margin-top: var(--calendar-card-pinned-head-height, 0px);
+  }
+
+  /* The day's own box, behind its events, spanning every line of its column. Its empty space is
+     the day's target, for day_tap_action. The rule between two days is its start edge.
+
+     Never positioned: a positioned box paints, and is hit, after every unpositioned sibling, so
+     the cell would cover the all-day bars and "+N more" drawn after it and take their presses. */
+  .month-day {
+    grid-row: 1 / -1;
+    min-width: 0;
+    border-inline-start: 1px solid var(--calendar-card-month-rule);
+  }
+
+  /* A day's cell with the keyboard's focus, in either form: ringed inside its edges, which the
+     bars, lines and "+N more" drawn over it keep clear of, so the ring shows on a busy day too.
+     A pointer's focus draws none. */
+  .month-day:focus {
+    outline: none;
+  }
+
+  .month-day:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  /* ----- The weekend's and today's tints -----
+
+     month -> weekend_background_color and month -> today_background_color, Grid's two options,
+     which the renderer writes on the month as --calendar-card-month-weekend and
+     --calendar-card-month-today only where they paint, so the transparent fallbacks are the off
+     state. Both shade the day's cell, in either form: the wide form's spans every line of its
+     column and paints first, under the date, the bars and the lines, and the narrow form's is
+     the number with its capsule. A day of the months either side takes them as well, since its
+     dimming acts on its date or its contents, never on the cell. The weekday names, the day list
+     and the panel hold no cell, and stay clear.
+
+     The same three rules as Grid's backdrops: unset, today's rule resolves to transparent on a
+     weekday and to the weekend's tint on a weekend day, which is what each painted without it;
+     set, today's replaces the weekend's rather than stacking a second translucent color on it.
+
+     The today tile and the narrow form's selection mark are the date's number, inside the
+     cell, and the focus ring is an outline, so all three draw over the tint. A pressed day's
+     wash is a background image, which paints over the cell's color whichever rule set it. */
+  .month-day.weekend {
+    background-color: var(--calendar-card-month-weekend, transparent);
+  }
+
+  .month-day.today {
+    background-color: var(--calendar-card-month-today, transparent);
+  }
+
+  .month-day.today.weekend {
+    background-color: var(
+      --calendar-card-month-today,
+      var(--calendar-card-month-weekend, transparent)
+    );
+  }
+
+  .month-day:first-child {
+    border-inline-start: none;
+  }
+
+  /* The date at the top inline end of its day, on the row's first line. The 1st of a month
+     carries its month, whose literal spaces and dots are kept: the parts are flex items, which
+     would otherwise lose a space standing on its own. A press goes through it to the day beneath.
+
+     The number takes day_font_size and the month month_font_size, each on its own part, so
+     neither is measured against the other, as in a list's date column. The line itself sets no
+     size: its height is an empty strut's, the tile's 1.2em in the day's size, or on a 1st the
+     month's line box where that is taller, and the date probe stands for the taller of the two. */
+  .month-date {
+    display: flex;
+    grid-row: 1;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: 5px 11.5px 3px;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .month-date::before {
+    content: '';
+    height: 1.2em;
+    font-size: var(--calendar-card-font-size-day);
+  }
+
+  .month-date > .day {
+    font-size: var(--calendar-card-font-size-day);
+    font-weight: 400;
+  }
+
+  .month-date-month {
+    font-size: var(--calendar-card-font-size-month);
+    color: var(--calendar-card-color-month, var(--primary-text-color));
+    white-space: pre;
+  }
+
+  /* The existing tile, set in the date's size. Its own centering margin would push it to the
+     middle of the line, so it sits at the end like any date. Month marks today with the tile or
+     not at all: under any other today_indicator, today's number is drawn as any other day's in
+     both forms, as the other layouts draw it beside a dot. */
+  .month-date > .day.today-tile,
+  .month-date > .day.month-picked {
+    margin: 0;
+  }
+
+  .month-date > .day.today-tile {
+    font-weight: 500;
+  }
+
+  /* The wide month fills the tile: the indicator color itself, with Home Assistant's text on the
+     primary color for the digits in the same weight, as the narrow form marks today while it is
+     the selected day. Among a day's colored lines and bars the wash, at 1.2 to 1.5 to 1 against
+     the card, does not stand out; the fill, at 3.3 to 1 in Home Assistant's light theme and 5.2 to
+     1 in its dark one, does; where the browser has relative colors the fill is darkened for its
+     digits' sake (Month's two filled tiles, below). Light digits read thinner on a fill than dark
+     ones on a wash, hence the weight. The ink is redefined rather than the color set, since the digits
+     take it inline (Leaves.ownDateColors), so a today_day_color or weekend_day_color still wins as
+     on every tile. Set on the tile alone, so what reads the wash and the ink from ha-card, the
+     week-number pill and the week separators, keeps the list's tile.
+
+     Its corners are the narrow tile's too, short of a pill. With a squircle they are that tile's
+     own 0.6em, 9.6px at the month's 16px dates, half this tile's height. A plain corner of 0.6em
+     would round its ends into a pill, so without one it takes 0.41em, the narrow tile's 34% of
+     its side, of this tile's height. The list's tile keeps 0.27em and 0.456em. */
+  .month-container:not(.month-narrow) .month-date > .day.today-tile {
+    background: var(--calendar-card-today-indicator-color);
+    font-weight: 600;
+    --calendar-card-today-indicator-ink: ${todayTileInk};
+  }
+
+  .month-container:not(.month-narrow) .month-date > .day.today-tile,
+  .month-date > .day.month-picked {
+    border-radius: 0.41em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile,
+    .month-date > .day.month-picked {
+      border-radius: 0.6em;
+    }
+  }
+
+  /* Days of the months either side of the one the header names. Their events stay as they are;
+     only the date steps back, once: to 60%, as a past event does, where the default date ink still
+     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1),
+     and stays below a weekend's secondary ink. A color or a past fade the card sets for the date
+     still applies, under this one. */
+  .month-day.other-month + .month-date {
+    opacity: 0.6;
+  }
+
+  /* Today is not faded among another month's days. Its tile is a fill with its own ink, measured
+     whole (Month's two filled tiles, below), and at 60% its digits read 2.5:1 on the light card;
+     without the tile, today's number is still the day the card is about. */
+  .month-day.other-month.today + .month-date {
+    opacity: 1;
+  }
+
+  /* The week number, dimmed in the first cell's corner, across the date line from the date. It
+     answers no press, which belongs to the day beneath it. */
+  .month-week-number {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    justify-self: start;
+    padding: 5px 8.5px 0;
+    font-size: var(--calendar-card-week-number-font-size);
+    line-height: 1.2;
+    color: var(--calendar-card-week-number-color);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  /* A bar is Grid's banner, set on a line: a line's padding and margin, so it is as tall as a line
+     and two stacked bars keep 1.5px between them, and 3px of the day's rules at an end
+     where its event starts or ends. Where it carries on into the next row or came from the one
+     before, it runs to the cell's edge, so the two pieces line up. */
+  .month-bar {
+    margin: 0.75px 3px;
+    padding-block: 0.25px;
+  }
+
+  .month-bar-labeled-title {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .month-bar-start-label {
+    flex: none;
+    min-width: 0;
+    max-inline-size: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--calendar-card-font-size-event);
+    font-weight: var(--calendar-card-font-weight-event, 500);
+    line-height: 1.2;
+    color: var(--calendar-card-color-event);
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .month-bar-start-label {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
+  .month-bar:not(.grid-banner-timed) > .month-bar-start-label {
+    margin-inline-end: 0.3em;
+  }
+
+  .grid-banner.continues-before .month-bar-start-label::before {
+    content: var(--calendar-card-banner-carry-before, '\\25C2\\00A0');
+  }
+
+  .grid-banner.continues-before .month-bar-labeled-title::before {
+    content: none;
+  }
+
+  .month-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: var(--calendar-card-inline-room);
+    margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  .month-bar.continues-before {
+    margin-inline-start: 0;
+  }
+
+  .month-bar.continues-after {
+    margin-inline-end: 0;
+  }
+
+  /* A bar's times and length are the time's, in its size and color, as a line's time is, and its
+     title the event's.
+     So the timed and lasting banner, which in Grid sets the event size for its title and times
+     to inherit, sets none here, and each part reads its own: none is measured against another,
+     and the banner's container queries measure in the card's em. */
+  .month-bar.grid-banner-timed,
+  .month-bar.grid-banner-lasts {
+    font-size: inherit;
+  }
+
+  .month-bar.grid-banner-timed .grid-banner-title,
+  .month-bar.grid-banner-lasts .grid-banner-title {
+    font-size: var(--calendar-card-font-size-event);
+  }
+
+  .month-bar .grid-banner-time,
+  .month-bar .grid-banner-duration {
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--calendar-card-color-time);
+  }
+
+  /* A timed event: Column's row trimmed to one line. Its accent bar, a short stripe with round
+     ends, its title cut with an ellipsis, and its start time at the line's end in the time's
+     size and color. The text starts where "+N more" does, past the stripe. A line is a box of
+     its own, whose padding is its room. */
+  .month-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0.75px 3px;
+    padding-block: 0.25px;
+    padding-inline: var(--calendar-card-month-text-start) 5px;
+    border-radius: 4px;
+    overflow: hidden;
+    line-height: 1.2;
+    white-space: nowrap;
+    container: calendar-card-month-line / inline-size;
+  }
+
+  /* The stripe about as tall as the default 12px title, set 0.125px above the line box's middle,
+     so it stands level with the text's capitals and reaches a little past them at both ends,
+     rather than standing level with the box. */
+  .month-line > .event-accent-bar {
+    inset-block: 1.25px 1.5px;
+    inset-inline-start: 0.5px;
+    border-radius: 999px;
+  }
+
+  /* A line is one line of text high, so its picture stays the text's height whatever
+     label_image_size says. The day's list and the panel draw rows, which take it. */
+  .month-line-label {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    font-size: var(--calendar-card-font-size-event);
+    --calendar-card-label-image-size: 1em;
+  }
+
+  .month-line-label > * {
+    margin-inline-end: 4px;
+  }
+
+  .month-line-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--calendar-card-font-size-event);
+    color: var(--calendar-card-color-event);
+    text-overflow: ellipsis;
+    /* Room at its inline edges; see "Marks above and below the line". */
+    padding-inline: var(--calendar-card-inline-room);
+    margin-inline: calc(-1 * var(--calendar-card-inline-room));
+  }
+
+  /* The weight every title of the month's days reads (.month-week), held at no specificity: the
+     title declared none before it read the property, so a card-mod rule naming the class set it,
+     and this one, later in the cascade, would otherwise win over it (backlog item 680). */
+  :where(.month-line-title) {
+    font-weight: var(--calendar-card-font-weight-event, 500);
+  }
+
+  /* A title running against the dashboard carries its own direction (titleAgainstDashboard in
+     text-direction.ts), so a line too short for it cuts it at its own end: on a Hebrew dashboard
+     an English title read "…rterly report". It carries one only then, so its end is the
+     dashboard's start, and aligning it there keeps it beside its label as every other line's
+     title is. A title that overflows starts at its own start whatever this says. Only the two
+     directions the card names: a title whose markup reads its own direction, dir="auto", has no
+     dashboard side to keep to, and aligning it to its end would push it away from what leads it. */
+  .month-line-title:is([dir='ltr'], [dir='rtl']) {
+    text-align: end;
+  }
+
+  .month-line-time {
+    flex: none;
+    margin-inline-start: 4px;
+    font-size: var(--calendar-card-font-size-time);
+    color: var(--calendar-card-color-time);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* An event under way writes its time in the now ink, as a list or column row does. */
+  .month-line.event-now .month-line-time {
+    color: var(--calendar-card-now-ink);
+  }
+
+  /* The time gives way before the title, so a narrow day still names its events: below about
+     a dozen letters of room, measured in the line's own width. Without container queries,
+     before Safari 16, the time always shows. */
+  @container calendar-card-month-line (width < 7em) {
+    .month-line-time {
+      display: none;
+    }
+  }
+
+  /* Past events dim as a row's content does (.past-event .event-content), the stripe kept. */
+  .month-line.past-event > :not(.event-accent-bar) {
+    opacity: var(--calendar-card-past-event-opacity, 0.6);
+  }
+
+  /* The time is not faded as far as the title. In its default ink, the secondary text, it already
+     steps back, and the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark
+     one. So it takes the fade divided by 0.7: the default 60% draws it at 86%, 4.6:1 and 4.9:1,
+     still a step below the faded title (4.8:1 and 5.5:1), and a stronger fade takes it down with
+     the title, 30% drawing it at 43%; from 70% up it is whole. */
+  .month-line.past-event > .month-line-time {
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7));
+  }
+
+  /* On a day a tint shades, the weekend's 4% by default, the same time read 4.3:1 on the light card:
+     divided by 0.68 there, it draws at 88%, 4.6:1 light and 4.7:1 dark, still below the title on
+     that tint (4.7:1 and 5.2:1). One share cannot do both: at 88% on a plain day the time would
+     read above its title. The renderer marks only a past line on a tinted day (on-tint). Where the
+     card sets the times' color, the rule after this one wins over both, by one class more. */
+  .month-line.past-event.on-tint > .month-line-time {
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.68));
+  }
+
+  /* A time in a color the card sets fades as the title does, reading the fade on the time itself,
+     so a rule that sets it on a line or its time reaches the time too. */
+  .month-line.past-event.own-time-color > .month-line-time {
+    opacity: var(--calendar-card-past-event-opacity, 0.6);
+  }
+
+  /* "+N more", on a day's last line: plain secondary text in the titles' size, starting where
+     the lines' titles do, so it reads as one more line. A button, whose own padding is its room. */
+  .month-more {
+    align-self: center;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0 3px;
+    padding-block: 1px;
+    padding-inline: var(--calendar-card-month-text-start) 3px;
+    overflow: hidden;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    font: inherit;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .month-more:hover {
+      background-color: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  .month-more:active {
+    background-color: ${EVENT_WASH_PRESSED};
+  }
+
+  .month-more:focus {
+    outline: none;
+  }
+
+  .month-more:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .month-line.search-ring {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+    animation: ccp-search-ring 2s ease-out forwards;
+  }
+
+  .month-line.search-ring:focus-visible {
+    animation-name: ccp-search-ring-to-focus;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .month-line.search-ring,
+    .month-line.search-ring:focus-visible {
+      animation: none;
+    }
+  }
+
+  /* A day pressed where a tap on it adds an event washes as a column's header does. As an image,
+     one solid layer over the cell's color rather than a color of its own, so a shaded weekend or
+     today washes over its shade: a color here would replace the shade, and on a weekend today
+     lose to the tint's more specific rule. */
+  .month-day[data-add-pressed] {
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-day[data-add-pressed] {
+      background-image: linear-gradient(rgba(128, 128, 128, 0.16), rgba(128, 128, 128, 0.16));
+    }
+
+    @media (hover: hover) {
+      .month-more:hover {
+        background-color: rgba(128, 128, 128, 0.08);
+      }
+    }
+
+    .month-more:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  /* ===== MONTH VIEW: THE NARROW FORM =====
+   *
+   * Below month -> min_day_width a day, as a phone's calendar draws its month: the weekday names
+   * centered over their days, and each day its number with one capsule under it, a segment per
+   * event in its calendar's color, a single event a dot. Rows are as tall as their days, and the
+   * weeks as tall as their rows, whatever the card's height; the wide form's floors do nothing
+   * here. Week numbers sit in a narrow gutter before the first day, UI.MONTH_WEEK_GUTTER wide,
+   * which the card counts when it decides the form. The day selected is listed under the weeks
+   * (.month-day-list). */
+  /* The narrow form closes its weeks with a rule, which sets them off from the day's list under
+     them. The wide form draws none: its last week ends at the card's own edge, a few pixels below,
+     where a second line would only double it. */
+  .month-container.month-narrow {
+    flex: none;
+    min-height: 0;
+    grid-template-rows: auto repeat(var(--calendar-card-month-rows, 6), auto);
+    --calendar-card-month-week-gutter: 22px;
+    border-block-end: 1px solid var(--calendar-card-month-rule);
+  }
+
+  .month-narrow.with-week-numbers > .month-weekdays,
+  .month-narrow.with-week-numbers > .month-week {
+    grid-template-columns: var(--calendar-card-month-week-gutter) repeat(7, minmax(0, 1fr));
+  }
+
+  .month-narrow > .month-weekdays {
+    padding-block-end: 4px;
+  }
+
+  .month-narrow .month-weekday {
+    padding-inline: 0;
+    text-align: center;
+  }
+
+  /* A weekend's names and numbers step back, unless the card names a color for them, which
+     the renderer writes inline. */
+  .month-narrow .month-weekday.weekend {
+    color: var(--secondary-text-color);
+  }
+
+  .month-narrow > .month-week {
+    overflow: visible;
+  }
+
+  /* A day: its number, and its capsule under it. The whole day is what a tap selects, so its
+     box spans its column; the rules between days are the wide form's alone. */
+  .month-narrow .month-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    grid-row: auto;
+    padding-block: 6px;
+    border-inline-start: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .month-narrow .month-date {
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* A narrow day's number box is taller than the date line, so it needs no strut. */
+  .month-narrow .month-date::before {
+    content: none;
+  }
+
+  /* Every number sits in the same box, so today's tile, the selected day's mark and the
+     pointer's tile draw around it without moving it, and in one shape: this box, its 0.6em
+     corner, and today's tile's continuous corners where the browser draws a squircle
+     (.day.today-tile). Without one, all three are plain round. The tile centers its digits its
+     own way, on their cap height where the browser can, so only the other numbers are made flex
+     boxes here. */
+  .month-narrow .month-date > .day {
+    box-sizing: border-box;
+    width: 1.75em;
+    height: 1.75em;
+    margin: 0;
+    border-radius: 0.6em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-narrow .month-date > .day {
+      corner-shape: squircle;
+    }
+  }
+
+  .month-narrow .month-date > .day:not(.today-tile) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* A month's 1st under start: week names its month (renderNarrowDay): the short month over the
+     number, both in the number's box, so the row keeps its height. Both are set smaller to fit:
+     the number here, from day_font_size, and the month inline, from month_font_size and capped
+     so it still fits beside the number (NARROW_FIRST_MONTH_CAP in month.ts). The month is at a
+     label's weight so it still reads at that size, and a long name widens the box, with the mark
+     or tile around it, rather than running past them. Each is a line of its own, on today's tile
+     too, which is a block where the browser trims its text. */
+  .month-narrow .month-date > .day.month-first {
+    flex-direction: column;
+    width: auto;
+    min-width: 1.75em;
+    padding-inline: 0.2em;
+    line-height: 1;
+  }
+
+  .month-narrow .month-date > .day.month-first > * {
+    display: block;
+  }
+
+  .month-narrow .month-date > .day.month-first > .month-date-month {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .month-narrow .month-date > .day.month-first > :last-child {
+    font-size: 0.875em;
+  }
+
+  /* The day selected, where today's tile is not on it: a neutral mark, the theme's text color
+     with the card's background as its ink, as distinct from today's tile as a phone's. Today
+     takes the same mark where today_indicator draws no tile, since Month then draws no mark of
+     today's own. */
+  .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile),
+  .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
+    background: ${selectedDayFill};
+    color: ${selectedDayInk};
+    font-weight: 600;
+  }
+
+  @media (forced-colors: active) {
+    .month-day[aria-selected='true'] + .month-date > .day:not(.today-tile) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .month-day[aria-selected='true'] + .month-date > .day.today-tile {
+      outline: 2px solid Highlight;
+    }
+  }
+
+  /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
+     number's box above, the shape of today's tile and the selected day's mark (backlog items 716
+     and 752), the text color at 10%, 20% pressed. A faint step toward the mark a tap draws, and
+     gray rather than the accent, which on any other day would read as a second, fainter today.
+     Laid over the number's own fill as a gradient, so on today's tile it deepens the tile rather
+     than replacing it; as a gradient it changes at once, which no browser interpolates. Without
+     color-mix() the card's neutral gray stands in. */
+  ha-card {
+    --calendar-card-day-mark-hover: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
+    --calendar-card-day-mark-pressed: color-mix(
+      in srgb,
+      var(--primary-text-color) 20%,
+      transparent
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    ha-card {
+      --calendar-card-day-mark-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --calendar-card-day-mark-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  @media (hover: hover) {
+    .month-narrow .month-day:not(.month-selected):hover .month-date > .day {
+      background-image: linear-gradient(
+        var(--calendar-card-day-mark-hover),
+        var(--calendar-card-day-mark-hover)
+      );
+    }
+  }
+
+  .month-narrow .month-day:not(.month-selected):active .month-date > .day {
+    background-image: linear-gradient(
+      var(--calendar-card-day-mark-pressed),
+      var(--calendar-card-day-mark-pressed)
+    );
+  }
+
+  /* In forced colors, where the tile is discarded, the day outlines its hover dashed and its
+     press doubled, as every control does (HOVER MOTION), and never over the keyboard's ring. */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .month-narrow .month-day:not(.month-selected):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .month-narrow .month-day:not(.month-selected):active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
+  /* Today's tile selected: filled, in the indicator's color, with Home Assistant's text on it.
+     The ink is redefined rather than the color set, as on the wide month's tile, since the
+     digits take it inline (Leaves.ownDateColors), so a today_day_color or weekend_day_color
+     still wins as on every tile. */
+  .month-narrow .month-day.month-selected .month-date > .day.today-tile {
+    background: var(--calendar-card-today-indicator-color);
+    font-weight: 600;
+    --calendar-card-today-indicator-ink: ${todayTileInk};
+  }
+
+  /* Month's two filled tiles, darkened until white digits pass WCAG's 4.5 to 1. The digits are
+     16px at 600, which is not large text, and Home Assistant's own light-blue primary gave them
+     3.3 to 1. A color lighter than 0.54 in OKLab lightness is scaled toward black until it
+     reaches it, its a and b by the same factor: that is its linear RGB times one number, so it
+     keeps its hue and stays inside sRGB, where lowering the lightness alone pushed a saturated
+     green out of gamut and back up to 4.1 to 1 once clipped. A color already that dark is left
+     exactly as it is. White then measures at least 4.7 to 1 on every sRGB color
+     (tests/today-tile.test.ts sweeps them). The digits are white rather than the theme's text on
+     its primary, because a theme that set that dark for a pale primary would now be drawing it on
+     a darkened fill. A browser without relative colors keeps the plain fill above. */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile,
+    .month-narrow .month-day.month-selected .month-date > .day.today-tile {
+      background: ${todayTileFill};
+      --calendar-card-today-indicator-ink: #fff;
+    }
+  }
+
+  /* Another month's day steps back as on the wide form: its date to 60%, once, and its marks,
+     which are no text, to 45%. A weekend's date does not also step back to the secondary text
+     there (renderNarrowDay), which took it to 2.0:1. */
+  .month-narrow .month-day.other-month > * {
+    opacity: 0.45;
+  }
+
+  .month-narrow .month-day.other-month > .month-date {
+    opacity: 0.6;
+  }
+
+  .month-narrow .month-day.other-month.today > .month-date {
+    opacity: 1;
+  }
+
+  /* A narrow day's capsule: a 6px segment per event, so one event is a dot, growing to 36px at
+     six. It grows no further: from the seventh event every segment shrinks by the same share,
+     since each starts at the same width and shrinks by the same factor. A cell narrower than 40px,
+     on a card under 312px, or 334px with week numbers, holds it 2px clear of each edge, so two
+     neighbors' capsules never meet. The segments abut, and the capsule rounds its ends. */
+  .month-narrow-marks {
+    display: flex;
+    height: 6px;
+    max-width: min(36px, calc(100% - 4px));
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .month-narrow-mark {
+    flex: 0 1 auto;
+    width: 6px;
+    min-width: 0;
+  }
+
+  /* The week number, centered in its gutter beside its week, the current week's at full
+     strength. */
+  .month-narrow .month-week-number {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: center;
+    justify-self: center;
+    padding: 0;
+  }
+
+  .month-narrow .month-week-number.current {
+    opacity: 1;
+    font-weight: 600;
+  }
+
+  /* ===== MONTH VIEW: THE DAY LIST =====
+   *
+   * The selected day's events under a narrow month's weeks: its name in full, then List's rows
+   * without their date column, drawn as a list row is in every respect (td.event), or the card's
+   * "no events". Its own space is the day's, for day_tap_action; where that runs something, its
+   * name is a button.
+   *
+   * The list takes what the weeks leave of the card, and its rows' box what the header leaves of
+   * the list, by flex with a basis of 0, so neither is ever sized by the day's events and a tap
+   * from day to day never moves the card. The card fits the day's rows to that box from a staged
+   * copy beside the list (.month-day-list-probe) and draws the ones that fit and "+N more"; the
+   * box cuts at its foot as a guard, never as the way rows are left out. The list is at least its
+   * header, its padding and the taller of "+N more" and "No events", which the card measures and
+   * writes here as --calendar-card-month-list-min, and below that the card's content scrolls the
+   * weeks and the list as one. Until it has, the least is reckoned in the card's em. The least is
+   * the whole list's, its padding included, as the card measures it.
+   *
+   * Padding above the day's name and none below the rows: the rows' box runs to the content's foot,
+   * so the card keeps under the last row or "+N more" what it keeps under every layout's events,
+   * the content's 1px and its own padding, and the rows have the rest. A row and "+N more" carry
+   * their own space under their text.
+   *
+   * Under a cap with no height, the card writes none for --calendar-card-month-list-flex, and the
+   * list and its box are as tall as the rows the card fitted under the cap. */
+  .month-day-list {
+    box-sizing: border-box;
+    display: flex;
+    flex: var(--calendar-card-month-list-flex, 1 1 0);
+    flex-direction: column;
+    min-height: var(--calendar-card-month-list-min, calc(2.4em + 33px));
+    padding-block: 12px 0;
+  }
+
+  .month-day-list-header {
+    flex: none;
+    padding-block: 2px 8px;
+    border-radius: 6px;
+  }
+
+  /* An add button's ring, drawn 2px inside its box, and its hover wash keep 4px off the day's
+     name at either end, as the list layout's date column keeps its own inside its padding. The
+     room is the button's own: the content clips anything reaching past the weeks' edge, so the
+     name moves 6px in rather than the box 6px out. */
+  .month-day-list-header.day-add-button {
+    padding-inline: 6px;
+  }
+
+  /* Its wash is a layer behind the name (THE DAY'S WASH), the header's own box less half the
+     room under the name, so it stops 4px short of the first row rather than touching it, and
+     nothing moves. */
+  .month-day-list-header.day-add-button {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .month-day-list-header.day-add-button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 4px;
+    border-radius: inherit;
+    background-color: var(--calendar-card-day-add-wash, transparent);
+    pointer-events: none;
+  }
+
+  .month-day-list-date {
+    font-size: var(--calendar-card-font-size-weekday);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--calendar-card-color-weekday, var(--primary-text-color));
+  }
+
+  /* The day named in full, read out rather than shown; what is shown is the form below that
+     fits, which assistive technology does not read. */
+  .month-day-list-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* The day's name on one line whatever the width, so the list, which keeps room for its rows,
+     is as tall on every day. Each box is one line tall and wraps: its form shows where it fits
+     beside the empty-looking box in front of it, and wraps onto a hidden line below where it
+     does not, which leaves that box the line to itself. That box holds the shorter forms the
+     same way, so the longest form that fits is the one shown. Beside a form that fits, the box
+     in front gets a millionth of the spare room, too little to show anything; alone on its line
+     it gets all of it. No form is drawn wider than its box, so nothing is cut at a box's side.
+     Marks above and below the line keep the room a clamping box keeps above its first line,
+     0.375em, here below it too: padding inside the cut, given back by a negative margin, with
+     the hidden lines 0.75em further down, past that room and the marks reaching up from them.
+     See "Marks above and below the line". */
+  .month-day-list-fit {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0.75em;
+    height: 1.2em;
+    padding-block: 0.375em;
+    margin-block: -0.375em;
+    overflow: hidden;
+  }
+
+  /* The outermost box sits on the header's line, as the name did when it was text alone, so the
+     header is as tall as it was and the name where it was, wherever the full name fits. */
+  .month-day-list-date > .month-day-list-fit {
+    display: inline-flex;
+    width: 100%;
+  }
+
+  /* A line tall even where it holds nothing, as the last one does, so the hidden lines below it
+     start past the room under the line rather than inside it. */
+  .month-day-list-rest {
+    flex: 1 0 0;
+    min-width: 0;
+    min-height: 1.2em;
+  }
+
+  /* On its baseline, so each box, and the outermost on the header's line, takes its baseline from
+     the form shown rather than from the box in front of it. */
+  .month-day-list-form {
+    flex: 1000000 0 auto;
+    align-self: baseline;
+    white-space: nowrap;
+  }
+
+  .month-day-table {
+    margin: 0;
+  }
+
+  .month-day-list-empty {
+    padding-block: 4px 8px;
+    font-size: var(--calendar-card-font-size-event);
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+  }
+
+  /* The rows' box: what the header leaves of the list, whatever the day holds. The rows the card
+     fitted to it end inside it, so the cut cuts nothing it draws; it only keeps a row from
+     spilling over the card's foot for the moment between a change of size and the card's fit,
+     and nothing in it scrolls. At its foot alone, so a mark above the first row's line still
+     shows; see "Marks above and below the line". Each part of a row keeps to one line
+     (MonthDay.monthRowsConfig), so a row is as tall here as staged. */
+  .month-day-list-rows {
+    flex: var(--calendar-card-month-list-flex, 1 1 0);
+    min-height: 0;
+    clip-path: inset(-1em -1em 0 -1em);
+  }
+
+  /* In the overlay the box lists every row and scrolls them, under weeks that stay where they are
+     (MonthNarrow.scroll); the cut is the scroll's own. Its rows keep their own padding, as the
+     card's content scroller's do. It runs to the card's foot, under the device's home indicator,
+     and keeps the card's foot room inside its scroll instead, where its last row comes to rest
+     (--calendar-card-overlay-foot, below). A scroll that reaches either end stays in the box, and
+     where no row takes focus the box does, ringed as an event is. */
+  .month-day-list-rows.scrolls {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    clip-path: none;
+    padding-block-end: var(--calendar-card-overlay-foot, 0px);
+  }
+
+  /* While some of the day's events end below where the rows come to rest, a pill over the list's
+     foot says how many, in the words of "+N more", and a press pages down (renderListBelow). It
+     floats over the rows, so it is drawn opaque: the toolbar buttons' tint over the card's
+     background, so it looks like them, lifted by a shadow. Its words are "+N more"'s. */
+  .month-day-list.scrolls {
+    position: relative;
+  }
+
+  .month-day-list-below {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    margin: 0 auto;
+    padding-block: 6px;
+    padding-inline: 8px 12px;
+    border: none;
+    border-radius: 16px;
+    background:
+      linear-gradient(
+        color-mix(in srgb, var(--primary-text-color) 8%, transparent),
+        color-mix(in srgb, var(--primary-text-color) 8%, transparent)
+      ),
+      var(--calendar-card-background-color, var(--card-background-color));
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-day-list-below {
+      background:
+        linear-gradient(rgba(128, 128, 128, 0.15), rgba(128, 128, 128, 0.15)),
+        var(--calendar-card-background-color, var(--card-background-color));
+    }
+  }
+
+  .month-day-list-below-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+
+  .month-day-list-rows.scrolls:focus {
+    outline: none;
+  }
+
+  .month-day-list-rows.scrolls:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  /* "+N more", after the rows that fit and the gap the rows keep between them: plain secondary
+     text where the rows' titles start, a button the width of the list. 4px under its text rather
+     than 7px, as it is the last thing in the list and the card's padding follows it: with the 7px
+     under a row's text, a narrow card in its default Sections slot fell under 2px short of
+     listing a sixth row. */
+  .month-day-list-more {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding-block: 7px 4px;
+    padding-inline: calc(12px + var(--calendar-card-line-width-vertical)) 12px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    font: inherit;
+    font-size: var(--calendar-card-font-size-time);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--secondary-text-color);
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .month-day-table + .month-day-list-more {
+    margin-top: var(--calendar-card-event-gap, 0px);
+  }
+
+  @media (hover: hover) {
+    .month-day-list-more:hover {
+      background-color: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  .month-day-list-more:active {
+    background-color: ${EVENT_WASH_PRESSED};
+  }
+
+  .month-day-list-more:focus {
+    outline: none;
+  }
+
+  .month-day-list-more:focus-visible {
+    outline: 2px solid var(--calendar-card-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  /* The selected day's list, staged for the card to fit the list from: every row and "+N more",
+     laid out as wide as the list, and taking no room, out of sight. */
+  .month-day-list-probe {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  @media (hover: hover) {
+    .month-day-list-header.day-add-button:hover {
+      --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+    }
+  }
+
+  .month-day-list[data-add-pressed] > .month-day-list-header {
+    --calendar-card-day-add-wash: ${EVENT_WASH_PRESSED};
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    @media (hover: hover) {
+      .month-day-list-header.day-add-button:hover {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+      }
+
+      .month-day-list-more:hover {
+        background-color: rgba(128, 128, 128, 0.08);
+      }
+    }
+
+    .month-day-list-more:active {
+      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+
+    .month-day-list[data-add-pressed] > .month-day-list-header {
+      --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+    }
+  }
+`;
