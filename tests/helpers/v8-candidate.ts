@@ -225,12 +225,10 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
       listsOnDays: todos.onCalendarDays,
     },
     // The sidebar and the To-dos view take their text from the card's own lines, in every layout.
-    ...({
-      todoText:
-        todos.kind === 'none'
-          ? {}
-          : { event_font_size: merged.event_font_size, time_font_size: merged.time_font_size },
-    } as object),
+    todoText:
+      todos.kind === 'none'
+        ? {}
+        : { event_font_size: merged.event_font_size, time_font_size: merged.time_font_size },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,
