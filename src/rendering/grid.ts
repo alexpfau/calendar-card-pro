@@ -1081,6 +1081,7 @@ function renderTimedEvent(
           splitTimeEnd: true,
           titleWords: true,
           smallAvatar: true,
+          silent: true,
         })}
       </div>
     </div>
@@ -1144,7 +1145,12 @@ function gridTimedEventContentParts(
 ): Leaves.EventContentParts {
   // Grid marks the present with its now line, which runs straight through the block that
   // is under way; a "Now" label inside that block would say it twice.
-  const parts = presented.nowLabel ? { ...presented, nowLabel: null } : presented;
+  // Nor does the body, which is for the eye alone, hold the names the block's own name says.
+  const parts: Leaves.EventContentParts = {
+    ...presented,
+    nowLabel: null,
+    hiddenLabelNames: undefined,
+  };
   const untimed = {
     ...parts,
     eventTime: '',
@@ -1369,13 +1375,7 @@ export function renderBanner(
   const ink = titleStyle(event);
   const startTime = bannerStartTime(times?.start);
   const rowLabel = separateLabel ? bannerLabel(label, ink) : nothing;
-  const title = bannerTitle(
-    event,
-    presentation.contentParts,
-    label,
-    separateLabel,
-    presentation.titleDir,
-  );
+  const title = bannerTitle(event, label, separateLabel, presentation.titleDir);
 
   return html`
     <div
@@ -1415,6 +1415,7 @@ export function renderBanner(
       .calendarCardDaySlot=${Activation.COVERED}
     >
       ${
+        // A timed banner is named by the text beside its content, which is for the eye alone.
         times
           ? renderTimedBannerContent(
               event,
@@ -1432,12 +1433,18 @@ export function renderBanner(
                 start: separateLabel ? html`${rowLabel}${startTime}` : startTime,
               },
             )
-          : separateLabel
-            ? html`${rowLabel}<span class=${titleClassName} style=${ink}>${title}</span>${duration}`
-            : lasts
-              ? html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span
-                  >${duration}`
-              : html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span>`
+          : Leaves.withHiddenLabelNames(
+              Presentation.lineNames(event, presentation),
+              separateLabel
+                ? html`${rowLabel}<span class=${titleClassName} style=${ink}>${title}</span
+                    >${duration}`
+                : lasts
+                  ? html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span
+                      >${duration}`
+                  : html`<span class=${titleClassName} dir=${titleDir} style=${ink}
+                      >${title}</span
+                    >`,
+            )
       }
     </div>
   `;
@@ -1483,11 +1490,10 @@ function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
 }
 
 /**
- * The banner title, including its private-event lock or hidden calendar names. A visible
+ * The banner title, including its private-event lock. A visible
  * label reads with the title in Grid, and with the row in Wide Month.
  *
  * @param event - The banner's event
- * @param parts - Its shared content, for its label
  * @param label - The rendered calendar labels, if any
  * @param separateLabel - Whether the title reads independently of its label
  * @param direction - The independent title's direction
@@ -1495,7 +1501,6 @@ function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
  */
 function bannerTitle(
   event: Types.CalendarEventData,
-  parts: Leaves.EventContentParts,
   label: ReturnType<typeof Leaves.renderLabelRun>,
   separateLabel: boolean,
   direction?: 'ltr' | 'rtl',
@@ -1503,7 +1508,7 @@ function bannerTitle(
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
-  if (label === nothing) return Leaves.withHiddenLabelNames(parts.hiddenLabelNames, title);
+  if (label === nothing) return title;
   if (separateLabel) {
     return html`<span class="month-bar-title" dir=${direction ?? nothing}>${title}</span>`;
   }

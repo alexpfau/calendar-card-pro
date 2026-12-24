@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
+import { drawnText } from './helpers/drawn-text';
 import { type MonthListBoxes, layOutMonthList } from './helpers/month-geometry';
 import { memoryStorage } from './memory-storage';
 import * as Constants from '../src/config/constants';
@@ -441,8 +442,7 @@ async function setWidth(card: CardUnderTest, width: number): Promise<void> {
 
 const root = (card: CardUnderTest) => card.shadowRoot!;
 const narrowForm = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.month-narrow');
-const text = (element: Element | null | undefined): string =>
-  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const text = drawnText;
 
 /** The narrow days, first row first. */
 function days(card: CardUnderTest): HTMLElement[] {

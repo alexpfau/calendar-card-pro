@@ -141,12 +141,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-0">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Anna⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -165,6 +170,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -234,12 +240,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Ben⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -258,6 +269,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -366,12 +378,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Anna⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -390,6 +407,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -439,12 +457,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Anna⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -463,6 +486,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -512,12 +536,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Anna⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -536,6 +565,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -595,12 +625,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Ben⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -619,6 +654,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -668,12 +704,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Ben⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -692,6 +733,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -806,12 +848,17 @@ todos: policy and lock: dom 1, activity 1
                       <span class="event-accent-bar">
                       #text "\n        "
                       #comment "?lit$#$"
-                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
+                      <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
                         #text "\n    "
                         #comment "?lit$#$"
                         #text "\n    "
                         <div class="event-content">
                           #text "\n      "
+                          #comment "?lit$#$"
+                          #comment "?lit$#$"
+                          <span class="label-name">
+                            #comment "?lit$#$"
+                            #text "⁨Ben⁩, "
                           #comment "?lit$#$"
                           #text "\n    "
                           <div class="summary-row">
@@ -830,6 +877,7 @@ todos: policy and lock: dom 1, activity 1
                             #comment "?"
                             #text "\n    "
                           #text "\n  "
+                          #comment "?"
                           #text "\n      "
                           <div class="time-location">
                             #text "\n        "
@@ -899,13 +947,13 @@ todos: policy and lock: dom 1, activity 1
     "locale.language": 1,
     "locale.time_format": 7,
     "locale.time_zone": 2,
-    "states": 2,
-    "states.calendar.anna": 1,
-    "states.calendar.anna.attributes": 1,
-    "states.calendar.anna.attributes.friendly_name": 1,
-    "states.calendar.ben": 1,
-    "states.calendar.ben.attributes": 1,
-    "states.calendar.ben.attributes.friendly_name": 1,
+    "states": 4,
+    "states.calendar.anna": 2,
+    "states.calendar.anna.attributes": 2,
+    "states.calendar.anna.attributes.friendly_name": 2,
+    "states.calendar.ben": 2,
+    "states.calendar.ben.attributes": 2,
+    "states.calendar.ben.attributes.friendly_name": 2,
     "themes": 2,
     "themes.darkMode": 2,
     "translationMetadata": 12

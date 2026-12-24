@@ -286,13 +286,14 @@ describe('a list drawing lanes', () => {
     ]);
   });
 
-  it('describes each event by its day and its lane’s name', async () => {
+  it('describes each event by its day, and names whose it is itself, not twice', async () => {
     const { card } = await mount({ event_tap_action: { action: 'details' } });
     const ben = $$(card, '.lane-day.today > .lane-cell')[1];
     const button = ben.querySelector('.event-button')!;
     const [day, lane] = button.getAttribute('aria-describedby')!.split(' ');
     expect(text(card.shadowRoot!.getElementById(day))).toContain('17');
-    expect(text(card.shadowRoot!.getElementById(lane))).toBe('Ben');
+    expect(lane).toBeUndefined();
+    expect(button.querySelector('.label-name')?.textContent).toBe('\u2068Ben\u2069, ');
   });
 
   it('starts an event pressed in a lane’s empty part in that lane’s calendar', async () => {

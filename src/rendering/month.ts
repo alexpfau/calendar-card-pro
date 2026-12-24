@@ -1182,7 +1182,7 @@ function renderLine(
     >
       ${Leaves.renderAccentBar()}
       ${Leaves.withHiddenLabelNames(
-        parts.hiddenLabelNames,
+        Presentation.lineNames(event, presentation),
         labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`,
       )}
       <span

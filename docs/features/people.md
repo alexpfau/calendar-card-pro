@@ -203,6 +203,25 @@ profiles:
   row; its Calendar row keeps each calendar's colored dot. See
   [The Event Popover](/features/actions#the-event-popover).
 
+### Telling Profiles Apart Without Avatars
+
+With `show_avatar: false` and no label, a card's events tell their calendars apart by **color
+alone**. That is how a card from before v7.2 is upgraded, so that it looks as it did. Someone who
+does not see the colors well has nothing else to go by until an event is opened. Avatars fix it:
+remove `show_avatar: false`, or switch **Show Avatar** back on for the calendar in the visual
+editor.
+
+A screen reader hears whose each event and to-do is either way, in every layout, the Day Panel,
+search and the To-dos view:
+
+- **The profile's name**, and the calendar's or list's own name too where the profile holds
+  several: "Anna, Yoga, Class at noon". A calendar named "Anna Work" says both by itself.
+- **Everyone** an event merged by `filter_duplicates` came from.
+- **Whoever a to-do is assigned to**, in place of its list's profile.
+- **Once.** Where an avatar or a label already says the name, it is not repeated. A label a
+  [rule](/features/filtering#labels-colors-by-words) sets does not count as the name.
+- **Not on a card of one calendar or one list**, where it would be the same every time.
+
 ## 🛤️ One Lane per Profile
 
 Wherever a layout draws [lanes](/features/lanes), each profile is one: Anna's calendars and her

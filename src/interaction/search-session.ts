@@ -30,10 +30,12 @@ import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
 import type { AvatarData } from '../todos/avatar';
 import type { TodoSearch } from '../todos/kit';
+import { saysName } from '../todos/names';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import { stripHtmlTags } from '../utils/format';
+import { eventOwners } from '../utils/label-names';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
@@ -490,6 +492,20 @@ export class SearchSession implements SearchSource {
       return cache.get(key)!;
     };
 
+    // Its calendars, then each profile whose name they do not say (backlog item 783).
+    const whose = (event: Types.CalendarEventData): string => {
+      const ids = event._mergedFrom?.map((calendar) => calendar.entityId) ?? [
+        event._entityId ?? '',
+      ];
+      const said = ids.map((id) => cached(names, id, () => host.nameOf(id)));
+      for (const { name, calendar, alone } of eventOwners(event, host.config, host.hass)) {
+        for (const each of alone ? [] : [name, calendar ?? '']) {
+          if (each !== '' && !said.some((known) => saysName(known, each))) said.push(each);
+        }
+      }
+      return said.join(', ');
+    };
+
     return ({ event, drawnDay, startPoint, endPoint, start, end }) => {
       const entityId = event._entityId ?? '';
       const startDay = FormatUtils.getLocalDateKey(start);
@@ -541,13 +557,7 @@ export class SearchSession implements SearchSource {
         color: merged
           ? host.colorOf(event)
           : cached(colors, event._matchedConfig ?? entityId, () => host.colorOf(event)),
-        calendar: merged
-          ? merged
-              .map((calendar) =>
-                cached(names, calendar.entityId, () => host.nameOf(calendar.entityId)),
-              )
-              .join(', ')
-          : cached(names, entityId, () => host.nameOf(entityId)),
+        calendar: whose(event),
         ...(people !== undefined && people.length > 0 && { people }),
         target: Search.ringTargetOf(event),
       };

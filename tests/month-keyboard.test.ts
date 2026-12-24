@@ -16,6 +16,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { drawnText } from './helpers/drawn-text';
 import { layOutMonthList } from './helpers/month-geometry';
 import { memoryStorage } from './memory-storage';
 import * as Constants from '../src/config/constants';
@@ -230,8 +231,7 @@ async function mount(config: Record<string, unknown> = {}, width?: number) {
 }
 
 const root = (card: CardUnderTest) => card.shadowRoot!;
-const text = (element: Element | null | undefined): string =>
-  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const text = drawnText;
 
 /** The month's day cells, first row first. */
 const cells = (card: CardUnderTest) => [

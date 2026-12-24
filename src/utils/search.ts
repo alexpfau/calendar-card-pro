@@ -114,7 +114,11 @@ export interface SearchRow {
   /** What the row draws after its title: the day, and the time as the card writes it. */
   dayText: string;
   timeText: string;
-  /** Its calendar's color, and its calendar's name for assistive technology. */
+  /**
+   * Its calendar's color, and whose it is for assistive technology: its calendar's name, every
+   * one's of a merged row, then its profile's where that differs; or a to-do's list's, then its
+   * assignees' or its list's profile's.
+   */
   color: string;
   calendar: string;
   /**

@@ -7,6 +7,7 @@ import { type EventContentParts, eventWeatherContent } from './leaves';
 import { buildEventPresentation } from './presentation';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { saysName } from '../todos/names';
 import { getNowString } from '../translations/dayjs';
 import * as EventUtils from '../utils/events';
 import {
@@ -15,27 +16,30 @@ import {
   getCalendarDayDiff,
   resolveTimeFormat24h,
 } from '../utils/format';
-import { labelWords } from '../utils/label-names';
+import { eventOwners, everyName } from '../utils/label-names';
 import * as Zone from '../utils/zone';
 
-function labelNames(
+/**
+ * The names an event is announced with ahead of its title: whose it is, then its labels' words.
+ *
+ * @param event - The event
+ * @param parts - Its shared content
+ * @param config - Card configuration
+ * @param hass - Home Assistant instance
+ * @returns The names, each once
+ */
+function eventNames(
   event: Types.CalendarEventData,
   parts: EventContentParts,
   config: Types.Config,
   hass?: Types.Hass | null,
 ): string[] {
-  // With `show_labels` off the parts carry no label run, and the names it kept say which calendar
-  // and profile it is (`presentation.ts` › `namesWhileHidden`).
+  // With `show_labels` off the parts draw no label, and hold every name, its label's words too.
   if (config.show_labels === false) return parts.hiddenLabelNames ?? [];
-  // The row's avatars name their profiles, as a picture label named its person; then the row's one
-  // label, where it draws one, is the one part its calendar's label draws.
-  const avatars = parts.avatar ? [parts.avatar, ...(parts.moreAvatars ?? [])] : [];
   const labels: Types.ResolvedLabel[] =
     parts.mergedLabels ??
     (parts.entityLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
-  return [...avatars.map((each) => each.name), ...labelWords(event, labels, config, hass)].filter(
-    (name, at, all) => name !== '' && all.indexOf(name) === at,
-  );
+  return everyName(event, eventOwners(event, config, hass), labels, parts.avatar !== undefined);
 }
 
 /**
@@ -56,7 +60,7 @@ export function gridBannerAccessibleName(
   hass?: Types.Hass | null,
 ): string {
   const words = [
-    ...labelNames(event, parts, config, hass),
+    ...eventNames(event, parts, config, hass),
     event.summary,
     parts.shouldShowTime ? parts.eventTime : '',
   ];
@@ -96,9 +100,8 @@ export function gridEventAccessibleName(
     EventUtils.isEventCurrentlyRunning(event)
       ? getNowString(language)
       : '';
-  const labels = labelNames(event, parts, config, hass);
-  const lane =
-    laneName && !labels.some((label) => label.trim() === laneName.trim()) ? [laneName] : [];
+  const labels = eventNames(event, parts, config, hass);
+  const lane = laneName && !labels.some((label) => saysName(label, laneName)) ? [laneName] : [];
   let time = original.eventTime;
   if (!config.show_end_time && source.start.dateTime && source.end.dateTime) {
     const start = Zone.parse(source.start.dateTime);

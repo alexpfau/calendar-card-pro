@@ -12,7 +12,7 @@
  * - One or two letters: drawn as written, upper case. Longer text draws its initials.
  */
 
-import { type TemplateResult, html } from 'lit';
+import { type TemplateResult, html, nothing } from 'lit';
 
 import { resolveAvatar } from './avatar-shape';
 import { holdPicture, renderPicture } from './picture';
@@ -163,13 +163,17 @@ export const STACK_MOST = 3;
  *
  * @param avatars - The avatars, never empty, the event's own calendar's first
  * @param options - How this surface draws each, `label` aside
+ * @param quiet - Whether something beside them says their names, so they are read as decoration
  * @returns The avatar, or the stack
  */
 export function drawAvatarRun(
   avatars: readonly AvatarData[],
   options: Omit<AvatarOptions, 'label'>,
+  quiet = false,
 ): TemplateResult {
-  if (avatars.length === 1) return drawAvatar(avatars[0], { ...options, label: avatars[0].name });
+  if (avatars.length === 1) {
+    return drawAvatar(avatars[0], quiet ? options : { ...options, label: avatars[0].name });
+  }
   // Four read as three avatars and "+1", never as a fourth squeezed in.
   const shown = avatars.length > STACK_MOST ? avatars.slice(0, STACK_MOST) : avatars;
   const rest = avatars.length - shown.length;
@@ -188,8 +192,9 @@ export function drawAvatarRun(
   return html`<span
     class="ccp-avatar-stack"
     data-count=${drawn.length}
-    role="img"
-    aria-label=${avatars.map((each) => each.name).join(', ')}
+    role=${quiet ? nothing : 'img'}
+    aria-label=${quiet ? nothing : avatars.map((each) => each.name).join(', ')}
+    aria-hidden=${quiet ? 'true' : nothing}
     >${drawn}</span
   >`;
 }

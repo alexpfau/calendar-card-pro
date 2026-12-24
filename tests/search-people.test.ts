@@ -352,6 +352,33 @@ describe('the panel', () => {
     expect(adoptsIdentities(root)).toBe(true);
   });
 
+  it('names whose each result is where nothing drawn says so, once (backlog item 783)', async () => {
+    const off = { show_avatar: false };
+    const params = await openSearch({
+      ...CARD,
+      filter_duplicates: true,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Mia',
+          calendars: [{ entity: ANNA, ...off }],
+          todo_lists: [{ entity: CHORES, ...off }],
+        },
+        { id: 'ben', name: 'Ben', calendars: [{ entity: BEN, ...off }] },
+      ],
+    });
+    const said = async (term: string, title: string) => {
+      document.querySelector(SEARCH_PANEL_TAG)?.remove();
+      return option(await showPanel(params, term), title).getAttribute('aria-label');
+    };
+    expect(await said('swim', 'Swim')).toMatch(/, Anna, Mia$/);
+    expect(await said('piano', 'Piano')).toMatch(/[^,]*, Ben$/);
+    expect((await said('piano', 'Piano'))!.match(/Ben/g)).toHaveLength(1);
+    expect(await said('zoo', 'Zoo trip')).toMatch(/, Anna, Ben, Mia$/);
+    expect(await said('water the', 'Water the plants')).toMatch(/, Chores, Mia$/);
+    expect(await said('buy a', 'Buy a watering can')).toMatch(/, Chores, Ben$/);
+  });
+
   it('draws one avatar alone, and a shared to-do’s faces stacked', async () => {
     const params = await openSearch(CARD);
     const swim = option(await showPanel(params, 'swim'), 'Swim');

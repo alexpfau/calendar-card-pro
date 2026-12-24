@@ -735,7 +735,7 @@ export class SearchPanel extends Shell.PopoverShell {
   /**
    * One result: the calendar's color bar, the title, and a line with the day, the time and the
    * location, the term marked where it was found. Named for assistive technology by its title,
-   * day, time and calendar.
+   * day, time and whose it is.
    *
    * @param hit - The result
    * @param index - Its place among the rows drawn
@@ -745,7 +745,7 @@ export class SearchPanel extends Shell.PopoverShell {
   private _renderHit(hit: Search.SearchHit, index: number, active: boolean): TemplateResult {
     const row = hit.row;
     if (row.todo) return this._renderTodo(hit, row.todo, index, active);
-    const name = withPeople([row.title, row.dayText, row.timeText, row.calendar], row.people);
+    const name = nameOf([row.title, row.dayText, row.timeText, row.calendar]);
     return html`<div
       class="cell group result"
       id="search-option-${index}"
@@ -777,8 +777,8 @@ export class SearchPanel extends Shell.PopoverShell {
   /**
    * One to-do found (backlog item 530): a ring in its list's color where an event draws its bar,
    * a dot in it once it is checked off, as the card's rings draw one; its title; and a line with
-   * its due, in the error color while overdue, and its list. Named by its title, "To-do", its due
-   * and its list.
+   * its due, in the error color while overdue, and its list. Named by its title, "To-do", its due,
+   * its list and whose it is.
    *
    * @param hit - The result
    * @param todo - Its to-do's own
@@ -793,7 +793,7 @@ export class SearchPanel extends Shell.PopoverShell {
     active: boolean,
   ): TemplateResult {
     const row = hit.row;
-    const name = withPeople([row.title, todo.word, row.dayText, row.calendar], row.people);
+    const name = nameOf([row.title, todo.word, row.dayText, row.calendar]);
     return html`<div
       class="cell group result todo${todo.done ? ' done' : ''}${todo.overdue ? ' overdue' : ''}"
       id="search-option-${index}"
@@ -1205,19 +1205,14 @@ function people(row: Search.SearchRow): TemplateResult | typeof nothing {
 }
 
 /**
- * A result's accessible name: its parts that have words, then each person it is for whom they do
- * not already name, as its avatars would be read beside its title.
+ * A result's accessible name: its parts that have words. The last says whose it is
+ * (`SearchRow.calendar`), so its avatars add nothing.
  *
  * @param parts - Its title, day, time and calendar, as the result names them
- * @param people - Who it is for
  * @returns The name
  */
-function withPeople(parts: string[], people: Search.SearchRow['people']): string {
-  const named = parts.filter((part) => part.trim() !== '');
-  for (const person of people ?? []) {
-    if (person.name !== '' && !named.includes(person.name)) named.push(person.name);
-  }
-  return named.join(', ');
+function nameOf(parts: string[]): string {
+  return parts.filter((part) => part.trim() !== '').join(', ');
 }
 
 /**

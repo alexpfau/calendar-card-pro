@@ -331,6 +331,9 @@ export interface LaneOfEvent {
   /** The id of the lane's name in its header ({@link laneHeaderId}), which describes the event. */
   readonly id: string;
 
+  /** The lane's name, which an event of the owner it names says itself. */
+  readonly name: string;
+
   /**
    * The label the header shows where it shows one alone, and how it draws it, which an event in
    * the lane then leaves out rather than draw again under it. An event whose calendar has a label
@@ -354,6 +357,7 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
   const [only] = head.labels;
   return {
     id: laneHeaderId(index),
+    name: head.name,
     label:
       head.avatar === undefined && head.labels.length === 1
         ? { value: only.value, type: Helpers.resolveLabelType(only.value, only.type) }

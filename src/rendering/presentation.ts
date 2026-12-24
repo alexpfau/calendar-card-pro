@@ -13,12 +13,13 @@ import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as EventActions from '../interaction/event-actions';
 import type { AvatarData } from '../todos/avatar';
+import { sameName, saysName } from '../todos/names';
 import { getNowString } from '../translations/dayjs';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
-import { hiddenLabelNames } from '../utils/label-names';
+import * as LabelNames from '../utils/label-names';
 import * as TextDirection from '../utils/text-direction';
 import * as Zone from '../utils/zone';
 
@@ -75,6 +76,13 @@ interface EventPresentation {
    * `hass` no more than any other row.
    */
   titleDir: 'ltr' | 'rtl' | undefined;
+
+  /**
+   * Whose the event is (`LabelNames.eventOwners`), and the profiles whose faces lead its row. What
+   * of it the row says no other way is `contentParts.hiddenLabelNames`.
+   */
+  owners: ReadonlyArray<LabelNames.EventOwner>;
+  faces: ReadonlyArray<string>;
 
   contentParts: EventContentParts;
 }
@@ -443,6 +451,7 @@ export function withoutLaneLabel(
   labelType: unknown,
   avatarProfile?: string,
   ownerId?: string,
+  event?: Types.CalendarEventData,
 ): EventPresentation {
   // A lane one profile has heads itself with its avatar, which its rows then leave out; a row of
   // another profile in a lane it shares keeps its own (backlog item 821).
@@ -458,7 +467,8 @@ export function withoutLaneLabel(
       contentParts.avatar = next;
       if (rest.length > 0) contentParts.moreAvatars = rest;
     }
-    return { ...presentation, contentParts };
+    const faces = (presentation.faces ?? []).filter((face) => face !== avatarProfile);
+    return renamed({ ...presentation, faces, contentParts }, event);
   }
   const own = presentation.contentParts.entityLabel;
   if (
@@ -472,16 +482,124 @@ export function withoutLaneLabel(
   const merged = presentation.contentParts.mergedLabels;
   const lone =
     merged?.length === 1 && merged[0].value === label.value && merged[0].type === label.type;
+  return renamed(
+    {
+      ...presentation,
+      contentParts: {
+        ...presentation.contentParts,
+        entityLabel: undefined,
+        entityLabelAlt: '',
+        ...(lone && { mergedLabels: undefined }),
+      },
+    },
+    event,
+  );
+}
+
+/** The labels a row draws, as its parts hold them: its run, else its calendar's one. */
+function drawnLabels(
+  parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
+  event: Types.CalendarEventData,
+): Types.ResolvedLabel[] {
+  if (parts.mergedLabels) return parts.mergedLabels;
+  if (parts.entityLabel === undefined) return [];
+  return [
+    {
+      value: parts.entityLabel,
+      type: event._matchedConfig?.label_type,
+      alt: parts.entityLabelAlt,
+      entityId: event._entityId,
+    },
+  ];
+}
+
+/**
+ * The names a row draws nowhere, for a screen reader (`EventContentParts.hiddenLabelNames`): its
+ * owners', less those its faces and its labels say. A face that says a profile's name leaves the
+ * calendar's own to be said where the profile holds several, and names read in two places would
+ * come out in no order; so where anything is left to say, all of it is said there, and the row's
+ * faces are read as decoration (`renderEventContent`).
+ *
+ * @param owners - Whose the event is
+ * @param faces - The profiles whose faces the row draws
+ * @param words - What its labels say
+ * @returns The names, or undefined where the row says them all
+ */
+function rowNames(
+  owners: ReadonlyArray<LabelNames.EventOwner>,
+  faces: ReadonlyArray<string>,
+  words: ReadonlyArray<LabelNames.LabelWord>,
+): string[] | undefined {
+  const left = LabelNames.unsaidOwners(owners, words, new Set(faces));
+  if (left.length === 0) return undefined;
+  return faces.length === 0 ? left : LabelNames.unsaidOwners(owners, words, undefined, true);
+}
+
+/**
+ * A presentation whose row lost its face or its label to its lane's header, with the names they
+ * said said by the row again: a header is read once, and every event says whose it is.
+ *
+ * @param presentation - The presentation, its face or label already gone
+ * @param event - The event
+ * @returns The presentation, named
+ */
+function renamed(
+  presentation: EventPresentation,
+  event: Types.CalendarEventData | undefined,
+): EventPresentation {
+  if (event === undefined) return presentation;
+  const { owners, faces, contentParts } = presentation;
+  const words = LabelNames.labelWords(event, drawnLabels(contentParts, event));
   return {
     ...presentation,
-    contentParts: {
-      ...presentation.contentParts,
-      entityLabel: undefined,
-      entityLabelAlt: '',
-      ...(lone && { mergedLabels: undefined }),
-    },
+    contentParts: { ...contentParts, hiddenLabelNames: rowNames(owners, faces, words) },
   };
 }
+
+/**
+ * The names a line one line of text high says of whose it is: a Month line's, a bar's or an
+ * all-day banner's. Its faces, tags and pictures give way to its title where it is too narrow
+ * (`utils/month-line-fit.ts`), and take their names with them, so none of them says one there
+ * (`Leaves.renderLabelRun`, `quiet`): all they would say is said here at any width, ahead of a
+ * label of words, which stays.
+ *
+ * @param event - The event
+ * @param presentation - Its presentation
+ * @returns The names, or undefined where its label says them all
+ */
+export function lineNames(
+  event: Types.CalendarEventData,
+  presentation: Pick<EventPresentation, 'owners' | 'contentParts'>,
+): string[] | undefined {
+  const { owners, contentParts } = presentation;
+  const labels = drawnLabels(contentParts, event);
+  // Nothing drawn ahead of the title: the names are a row's, a hidden label's words among them.
+  if (labels.length === 0 && !contentParts.avatar) return contentParts.hiddenLabelNames;
+  const words = LabelNames.labelWords(event, labels);
+  const given = LabelNames.labelWords(
+    event,
+    labels.filter(({ value, type }) => Helpers.resolveLabelType(value, type) !== 'text'),
+  ).map(({ word }) => word);
+  const faced = contentParts.avatar !== undefined;
+  const own = LabelNames.unsaidOwners(owners, words, undefined, faced);
+  const names = [...own, ...given.filter((word) => !own.some((name) => saysName(name, word)))];
+  return names.length > 0 ? names : undefined;
+}
+
+/**
+ * Whether an event is said to be a lane's owner's, so its lane's header need not describe it as
+ * well.
+ *
+ * @param presentation - The event's presentation
+ * @param lane - The lane's name
+ * @returns True where one of its owners goes by that name
+ */
+export function ownedBy(presentation: Pick<EventPresentation, 'owners'>, lane: string): boolean {
+  return presentation.owners.some((owner) => !owner.alone && sameName(owner.name, lane));
+}
+
+/** The faces ahead of a row's title, as its content holds them. */
+type AvatarParts = Pick<EventContentParts, 'avatarSize' | 'moreAvatars'> & { avatar: AvatarData };
 
 /**
  * The avatar ahead of an event: its profile's (`rendering/avatar.ts` › `entryAvatar`), as a part
@@ -491,14 +609,14 @@ export function withoutLaneLabel(
  * @param config - Card configuration
  * @param language - The card's language
  * @param hass - Home Assistant
- * @returns `{ avatar, avatarSize }`, or nothing
+ * @returns The parts, and the profiles drawn; or nothing
  */
 function avatarOf(
   event: Types.CalendarEventData,
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-): { avatar: AvatarData; avatarSize?: string; moreAvatars?: AvatarData[] } | undefined {
+): (AvatarParts & { readonly faces: ReadonlyArray<string> }) | undefined {
   if (event._isEmptyDay) return undefined;
   // A row several calendars hold draws each one's profile once, its own first, as its merged
   // labels name each calendar; each calendar's own `show_avatar` still decides.
@@ -526,6 +644,7 @@ function avatarOf(
     avatar: first.data,
     ...(first.size !== undefined && { avatarSize: first.size }),
     ...(more.length > 0 && { moreAvatars: more.map((each) => each.data) }),
+    faces: [...seen],
   };
 }
 
@@ -550,30 +669,6 @@ export function eventAvatars(
   if (config.show_labels === false) return undefined;
   const drawn = avatarOf(event, config, language, hass);
   return drawn && [drawn.avatar, ...(drawn.moreAvatars ?? [])];
-}
-
-/**
- * The names a row keeps for a screen reader while `show_labels: false` hides its label run: its
- * avatars' profiles first, which an upgraded card's moved labels became, then its labels' own.
- *
- * @param event - The row's event
- * @param config - Card configuration
- * @param language - The card's language
- * @param hass - Home Assistant instance
- * @returns The names, or undefined where there are none
- */
-function namesWhileHidden(
-  event: Types.CalendarEventData,
-  config: Types.Config,
-  language: string,
-  hass?: Types.Hass | null,
-): string[] | undefined {
-  const avatars = avatarOf(event, config, language, hass);
-  const names = [
-    ...(avatars ? [avatars.avatar, ...(avatars.moreAvatars ?? [])].map((each) => each.name) : []),
-    ...(hiddenLabelNames(event, config, hass) ?? []),
-  ].filter((name, at, all) => name !== '' && all.indexOf(name) === at);
-  return names.length ? names : undefined;
 }
 
 /**
@@ -789,6 +884,9 @@ export function buildEventPresentation(
 
   // Left out here rather than hidden by CSS: the label's styling relies on :has().
   const labelsShown = config.show_labels !== false;
+  const drawn = labelsShown ? avatarOf(event, config, language, hass) : undefined;
+  const { faces = [], ...avatarParts } = drawn ?? {};
+  const owners = LabelNames.eventOwners(event, config, hass);
 
   const contentParts: EventContentParts = {
     eventTime,
@@ -807,8 +905,7 @@ export function buildEventPresentation(
       : undefined,
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
     // Hidden with the labels: `show_labels: false` takes the whole run ahead of a title away.
-    ...(labelsShown && avatarOf(event, config, language, hass)),
-    hiddenLabelNames: labelsShown ? undefined : namesWhileHidden(event, config, language, hass),
+    ...avatarParts,
     shouldShowTime,
     countdownStr,
     dayCounter,
@@ -818,6 +915,18 @@ export function buildEventPresentation(
     nowLabel,
     languageMark: TextDirection.markFor(language, dashboard),
   };
+  // Hiding a label never takes away what it says: its words, and the calendar an icon stands for.
+  if (labelsShown) {
+    const words = LabelNames.labelWords(event, drawnLabels(contentParts, event));
+    contentParts.hiddenLabelNames = rowNames(owners, faces, words);
+  } else {
+    const names = LabelNames.everyName(
+      event,
+      owners,
+      LabelNames.drawableLabels(event, config, hass),
+    );
+    contentParts.hiddenLabelNames = names.length > 0 ? names : undefined;
+  }
 
   return {
     isEmptyDay,
@@ -830,6 +939,8 @@ export function buildEventPresentation(
     textScaled: textScale !== 1,
     showsTime: showTime,
     titleDir: TextDirection.titleAgainstDashboard(event.summary ?? '', dashboard),
+    owners,
+    faces,
     contentParts,
   };
 }
