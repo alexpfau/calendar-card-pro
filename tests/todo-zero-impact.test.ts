@@ -1618,13 +1618,11 @@ describe('a card without a to-do list, against the same build', () => {
 
   /**
    * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
-   * language's and a time zone's file take too, and Grid measuring the blocks it draws again.
+   * language's and a time zone's file take too, and Grid measuring the blocks it draws again,
+   * whichever class holds that.
    */
-  const SHARED = new Set([
-    '(anonymous) @ src/calendar-card-pro.ts',
-    'release @ src/calendar-card-pro.ts',
-    'CalendarCardPro._observeGridDisclosureTargets @ src/calendar-card-pro.ts',
-  ]);
+  const SHARED =
+    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_observeGridDisclosureTargets @/;
   const callers = ({ activity, elementListeners }: CardRecord) =>
     [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
       callerOf,
@@ -1649,8 +1647,11 @@ describe('a card without a to-do list, against the same build', () => {
       const unnamed = callers(withList)
         .filter((line) => !byTodos(line))
         .map((line) => callerOf(line)!)
-        .filter((caller) => !had.has(caller) && !SHARED.has(caller));
-      expect([...new Set(unnamed)], name).toEqual([]);
+        .filter((caller) => !had.has(caller) && !SHARED.test(caller));
+      expect(
+        [...new Set(unnamed)],
+        `${name}: name it for what it does, or add it to TODO_CALLERS or SHARED`,
+      ).toEqual([]);
     }
     // `todos.js` is fetched by an import, which the loads count; a fetch is planted below.
     expect(TODO_TRACES.filter((kind) => !kinds.has(kind))).toEqual(['a request']);
@@ -1783,6 +1784,12 @@ describe('a card without a to-do list, against the same build', () => {
     expect(difference(await record(entry, plain), other, seeded)).toBeUndefined();
   });
 
+  it('hears a listener the card adds to an element, which its records leave out', async () => {
+    const grid = CASES.find(({ name }) => name === 'grid')!;
+    const { elementListeners } = await record(grid, plain);
+    expect(elementListeners).toContainEqual(expect.stringMatching(/ add \w+ by .+ @ src\//));
+  });
+
   it('takes nothing a card says for a to-do', async () => {
     plant((card) => {
       const button = card.shadowRoot!.appendChild(document.createElement('button'));
@@ -1836,8 +1843,8 @@ describe('a card without a to-do list, against the same build', () => {
     { timeout: 120_000 },
     async (_name, was, is) => {
       // The case as someone writes it who leaves each of these to its default.
-      const { view: _view, ...config } = list.config;
-      const each: Case = { ...list, config };
+      const [withoutLayout] = WITHOUT_TODOS['view: todos'];
+      const each: Case = { ...list, config: withoutLayout(list.config) };
       const earlier = rewrite(was);
       const before = await record(each, plain);
       earlier.mockRestore();

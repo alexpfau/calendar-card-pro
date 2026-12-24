@@ -57,7 +57,7 @@ import { relative, sep } from 'node:path';
  * shards from 49290206150, 49285956354 and 49154858003, normalized by their corpus files and
  * adjusted by the locally measured fixture savings.
  *
- * `todo-zero-impact` raised by the fifth its control added (backlog item 793), measured locally.
+ * `todo-zero-impact` raised by the half its control added (backlog item 793), measured locally.
  *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
@@ -71,6 +71,7 @@ export const WEIGHTS = {
   'tests/editor-reachability-2.test.ts': 99,
   'tests/editor-reachability-3.test.ts': 97,
   'tests/editor-reachability-1.test.ts': 92,
+  'tests/todo-zero-impact.test.ts': 92,
   'tests/editor-warm-up-corpus-1.test.ts': 80,
   'tests/editor-warm-up-corpus-2.test.ts': 80,
   'tests/editor-warm-up-corpus-3.test.ts': 80,
@@ -83,7 +84,6 @@ export const WEIGHTS = {
   'tests/todo-projection.test.ts': 75,
   'tests/editor-routing.test.ts': 60,
   'tests/editor-grid-reconciliation.test.ts': 59,
-  'tests/todo-zero-impact.test.ts': 71,
   'tests/todo-grid.test.ts': 51,
   'tests/compact-payloads-emitted.dst.test.ts': 47,
   'tests/editor-config-migration.test.ts': 43,

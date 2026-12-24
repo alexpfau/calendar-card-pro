@@ -348,7 +348,10 @@ export class Recorder {
   }
 
   private installElementListeners(): void {
-    const target = EventTarget.prototype;
+    // The class happy-dom's nodes inherit it from, which its global `EventTarget` is not.
+    let target = Node.prototype as EventTarget;
+    while (!Object.prototype.hasOwnProperty.call(target, 'addEventListener'))
+      target = Object.getPrototypeOf(target);
     const add = target.addEventListener;
     const note = (on: EventTarget, type: string) => {
       if (!this.recording || on === window || on === document) return;
@@ -361,7 +364,9 @@ export class Recorder {
       note(this, args[0]);
       return add.apply(this, args);
     } as typeof add;
-    this.restores.push(() => (target.addEventListener = add));
+    this.restores.push(() => {
+      target.addEventListener = add;
+    });
   }
 
   private installListeners(): void {

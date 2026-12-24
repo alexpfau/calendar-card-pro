@@ -21,8 +21,9 @@
  * reaction to a to-do line that crosses no boundary and has no to-do name, which the ledger cannot.
  *
  * 🚨 **What neither can see** is something every card does alike that crosses no boundary and names
- * no to-do: an unmarked wrapper drawn on every card, or a timer under a neutral name that does
- * nothing yet. Two cards of one build have it both. Only the records see it, or a reader.
+ * no to-do: an unmarked wrapper drawn on every card, or a timer or a listener under a neutral name
+ * that asks for nothing while a case runs. Both cards of a pair have it. Only the records see it, or
+ * a reader.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
