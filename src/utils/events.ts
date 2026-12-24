@@ -1722,6 +1722,8 @@ export function drawsInLane(
  * @param effectiveView View currently being rendered
  * @param hass Home Assistant, whose locale lets `first_day_of_week: system` follow it and
  *   whose country and language tell `days_of_week` which days are the weekend
+ * @param namesDays Whether a day of a split event says which one it is (`stampDayRows`). A
+ *   month's day lists, grouped as List's are, each show a day by itself and leave it out
  * @returns Day buckets containing the matching events
  */
 export function groupEventsByDay(
@@ -1731,6 +1733,7 @@ export function groupEventsByDay(
   language: string,
   effectiveView: Types.EffectiveView = 'list',
   hass?: Pick<Types.Hass, 'config' | 'locale'> | null,
+  namesDays = true,
 ): Types.EventsByDay[] {
   // Resolved once, at the boundary, so every read below is view-aware without each
   // one having to remember to ask for itself. Roughly a dozen override-capable
@@ -1767,9 +1770,9 @@ export function groupEventsByDay(
   // (`multidaySplitPolicy`).
   const splitsForGrid = ViewConfig.multidaySplitPolicy(effectiveView) === 'never';
 
-  // Which day of its event a row stands for, only where it is drawn, and only while the progress
-  // bar is on, whose form the counter is on an event a day or more long, so a card without it
-  // keeps its rows as they were. Not in grid or month, whose all-day banners and bars already
+  // Which day of its event a row stands for while the progress bar is on, whose form the counter
+  // is on an event a day or more long. A day of a split event says it with the bar off as well,
+  // once it is settled which rows are drawn (`stampDayRows`). Not in grid or month, whose all-day banners and bars already
   // span their days and whose later blocks of a timed event draw a title alone; the gate decides
   // nothing there today, since their splitter hands this function one-day segments, which never
   // count. It is here so that stays a decision.
@@ -2434,6 +2437,8 @@ export function groupEventsByDay(
       days = filteredDays;
     }
   }
+
+  if (namesDays && !splitsForGrid) stampDayRows(days, effectiveView, config);
 
   // Today, and only today, when empty days are otherwise hidden and today sits in
   // the window. Absent means the fill below runs exactly as it always has.
@@ -3855,6 +3860,69 @@ export function resolveDayOfEvent(
   const day = FormatUtils.getCalendarDayDiff(span.first, displayDate) + 1;
 
   return { day: day >= 1 && day <= span.days ? day : null, days: span.days };
+}
+
+/**
+ * Stamp each day of a split event a day or more long with which day it is and what its row says of
+ * the event (`Types.DayRow`).
+ *
+ * Runs once the limits and the skip have settled which rows are drawn, because List's first row of
+ * an event is the one that names its end and keeps its details: on a second card that skips the
+ * first card's rows, that is the first row the second one draws. First by date, also where the
+ * list runs latest first.
+ *
+ * @param days The days about to be drawn, whose rows are display copies made for this grouping
+ * @param view The view drawing them: list or column
+ * @param config The configuration they are drawn with
+ */
+function stampDayRows(
+  days: ReadonlyArray<Types.EventsByDay>,
+  view: Types.EffectiveView,
+  config: Types.Config,
+): void {
+  // An event by what its days share and another's do not: the start they were split with, and the
+  // entry that drew it, since two entries of one calendar each draw the event whole. Where copies
+  // merge, by what they merge by, because a filter such as `days_of_week` can let one calendar's
+  // copy stand for one day of a trip and another's for the next.
+  const drawn = new Map<unknown, Set<unknown>>();
+  const isFirstRow = (event: Types.CalendarEventData): boolean => {
+    let source: unknown = event._sourceStart;
+    let within: unknown = event._matchedConfig;
+    if (config.filter_duplicates) {
+      const { summary, location } = event._source ?? event;
+      const whole = {
+        ...event,
+        summary,
+        location,
+        start: event._sourceStart ?? event.start,
+        end: event._sourceEnd ?? event.end,
+      };
+      source = generateEventSignature(whole, ignoresLocation(config.filter_duplicates));
+      within = Lanes.lanesOn(config, view) ? Lanes.eventLaneKey(event) : null;
+    }
+    const seen = drawn.get(source) ?? new Set();
+    drawn.set(source, seen);
+    if (seen.has(within)) return false;
+    seen.add(within);
+    return true;
+  };
+
+  for (const day of [...days].sort((a, b) => a.timestamp - b.timestamp)) {
+    for (const event of day.events) {
+      if (!event._isMultiDaySegment) continue;
+      const counted = resolveDayOfEvent(event, new Date(day.timestamp));
+      if (!counted) continue;
+      const row: Types.DayRow =
+        view === 'column'
+          ? 'column'
+          : !isFirstRow(event)
+            ? 'later'
+            : counted.day === 1
+              ? 'start'
+              : 'running';
+      event._dayOfEvent = { ...counted, row };
+    }
+  }
 }
 
 /**
