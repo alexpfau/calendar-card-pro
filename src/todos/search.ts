@@ -8,7 +8,8 @@
 import type { TodoSearch } from './kit';
 import { listAvatarData } from './list-avatar';
 import { type ListModel, type Model, type RowModel, notesOf } from './model';
-import { slotPeople, whoseRow } from './people';
+import { saysName } from './names';
+import { namesOf, ownerNames, slotPeople, whoseRow } from './people';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
 import { type Clock, dueText } from './text';
@@ -103,6 +104,7 @@ function drawnOf(row: SearchRow): unknown[] {
     row.dayText,
     row.month,
     row.location,
+    row.calendar,
     row.color,
     row.todo?.done,
     row.todo?.overdue,
@@ -204,12 +206,10 @@ function rowOf(
   // Who it is for, as its row on a calendar day without lanes draws them (decision D11): whoever
   // it is assigned to, or its list's avatar, which `show_labels: false` takes away there.
   const unassigned = labelsShown(session) ? listAvatarData(session, list.id) : undefined;
-  const people = slotPeople(
-    session,
-    whoseRow(session, model, list, row),
-    list.id,
-    unassigned?.data,
-  );
+  const given = whoseRow(session, model, list, row);
+  const people = slotPeople(session, given, list.id, unassigned?.data);
+  // Its list, then whose it is where that is not its list's name (backlog item 783).
+  const whose = given.length ? namesOf(session, given) : ownerNames(session, list, given);
   return {
     id: JSON.stringify(['todo', list.id, row.key]),
     entityId: list.id,
@@ -228,7 +228,7 @@ function rowOf(
     dayText: dueText(due, row.due, clock, strings),
     timeText: '',
     color: list.color,
-    calendar: list.name,
+    calendar: [list.name, ...whose.filter((name) => !saysName(list.name, name))].join(', '),
     ...(people.length > 0 && { people }),
     target: { entityId: list.id, start: '', summary: '' },
     todo: {

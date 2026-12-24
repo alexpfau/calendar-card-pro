@@ -13,10 +13,13 @@ import { type ListModel, type RowModel, notesOf } from './model';
 import {
   type RowPeople,
   faces,
+  ownerNames,
   priorityMarks,
   priorityShown,
+  saysList,
   slotAvatar,
   whoWords,
+  whoseRow,
 } from './people';
 import { checkoffText } from './popover';
 import type { Session } from './session';
@@ -137,21 +140,26 @@ export function rowTemplate(
   const statusQuiet = !checkoff && !!options.edit && !options.edit.error;
   const id = `${options.prefix}-${encodeId(row.key)}`;
   const statusId = status ? `${id}-status` : undefined;
+  // Who it is for and its priority, in words, its faces and marks being hidden (backlog item 817):
+  // everyone it is given to, also where a lane's header draws the only face.
+  const given = whoseRow(session, session.model(), list, row);
+  const owners = ownerNames(session, list, given);
   // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as the
-  // row shows them, and read only as the description the controls point at.
+  // row shows them, and read only as the description the controls point at. The list is left out
+  // where the name says it as whose the to-do is (backlog item 783).
   const due = item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s);
-  const about = html`<span hidden id=${`${id}-about`}
-    >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
-  >`;
+  const aboutText = [due, saysList(owners, list) ? '' : list.name].filter(Boolean).join(', ');
+  const about = aboutText
+    ? html`<span hidden id=${`${id}-about`}>${session.inDirection(aboutText)}</span>`
+    : nothing;
   const notes = options.notes ? (notesOf(row)?.trim() ?? '') : '';
   const notesId = notes ? `${id}-notes` : undefined;
-  const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
-  // Who it is for and its priority, in words, its faces and marks being hidden (backlog item 817).
+  const described = [aboutText && `${id}-about`, notesId, statusId].filter(Boolean).join(' ');
   const who = options.people?.tokens ?? [];
   const at = who.length ? options.people!.at : undefined;
   const priority = priorityShown(list, row);
-  const words = whoWords(session, who, priority, list);
-  const name = `${overdue ? `${item.summary}, ${s.overdue}` : item.summary}${words}`;
+  const words = whoWords(session, given, priority, list);
+  const name = `${[item.summary, overdue ? s.overdue : '', ...owners].filter(Boolean).join(', ')}${words}`;
   const classes = [
     'todo-row',
     row.done ? 'todo-completed' : '',
@@ -182,7 +190,7 @@ export function rowTemplate(
         tabindex="-1"
         aria-label=${s.moreOptions}
         aria-expanded=${options.infoOpen ? 'true' : nothing}
-        aria-describedby=${described}
+        aria-describedby=${described || nothing}
         title=${s.moreOptions}
         @click=${(ev: MouseEvent) =>
           (row.moving ? open : (options.details ?? open))(ev.currentTarget as Element, ev)}
@@ -288,7 +296,7 @@ export function rowTemplate(
         type="button"
         class="todo-body todo-body-whole"
         aria-label=${`${name}, ${state}, ${s.readOnly}`}
-        aria-describedby=${described}
+        aria-describedby=${described || nothing}
         aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
       >
@@ -312,7 +320,7 @@ export function rowTemplate(
         class="todo-ring"
         .checked=${row.done}
         aria-label=${name}
-        aria-describedby=${described}
+        aria-describedby=${described || nothing}
         aria-disabled=${row.moving || intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
         @click=${press}
     /></label>
@@ -320,7 +328,7 @@ export function rowTemplate(
       type="button"
       class="todo-body"
       aria-label=${name}
-      aria-describedby=${`${options.prefix}-edit ${described}`}
+      aria-describedby=${[`${options.prefix}-edit`, described].filter(Boolean).join(' ')}
       aria-keyshortcuts=${options.keys ?? nothing}
       @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
     >

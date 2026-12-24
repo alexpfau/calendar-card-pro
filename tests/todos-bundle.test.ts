@@ -232,9 +232,12 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
   101: ['b7b0c1772895e098'],
-  // v8.0 counts from 200. The to-do surfaces fade through the card's one fade (`fade`), and the
-  // strip marks no sides of its own.
-  201: ['b04633ac75714ea0'],
+  // v8.0 kits start at 200 so they never collide with v7.3's.
+  // A picture can be read as decoration and keep its words for where it fails (backlog item 783).
+  200: ['2a779b8ed3459228'],
+  // The to-do surfaces fade through the card's one fade, and the strip marks no sides of its own
+  // (backlog item 765).
+  202: ['54a665f13f334a2e'],
 };
 
 describe('the kit version', () => {

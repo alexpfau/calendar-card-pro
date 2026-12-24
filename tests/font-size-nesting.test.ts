@@ -1284,6 +1284,10 @@ describe('every piece of text is sized by its own option', () => {
       // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
       'grid-more in grid-allday-band': ['event_font_size'],
       'grid-now-pill in grid-now-pill-anchor': ['time_font_size'],
+      // Whose an event is, read out where its row draws no face or label that says it: a box of
+      // one pixel, clipped, so no size of it is ever drawn.
+      'label-name in event': ['event_font_size', 'the card'],
+      'label-name in event-content': ['the card'],
       'span in grid-now-pill-sample': ['time_font_size'],
       // The legend's chips and the rows of the menu it folds into: controls, at Home
       // Assistant's control size like the rest of the toolbar. The menu sets its own size, so

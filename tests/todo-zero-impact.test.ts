@@ -1582,8 +1582,8 @@ describe('a card without a to-do list, against the same build', () => {
 
   /**
    * What the card's own file loads of `src/todos/`, all of it data and small helpers it shares with
-   * `todos.js`: ids, colors, a label's parts, who a lane is for, the kit's version, the sidebar's
-   * width. A module more here is one every dashboard loads, so add it only where it holds no to-do
+   * `todos.js`: ids, colors, a label's parts, who a lane is for, whether two names are one,
+   * the kit's version, the sidebar's width. A module more here is one every dashboard loads, so add it only where it holds no to-do
    * work; and an import by a URL more is a way round the loader the ledger counts.
    */
   it('loads nothing of the to-dos’ but what the card shares with them', () => {
@@ -1595,6 +1595,8 @@ describe('a card without a to-do list, against the same build', () => {
         'src/todos/kit.ts',
         'src/todos/label-parts.ts',
         'src/todos/lane-owners.ts',
+        // Compares two names, so an event's and a to-do's name says whose it is once. Pure functions.
+        'src/todos/names.ts',
         'src/todos/sidebar-width.ts',
       ],
       byUrl: [

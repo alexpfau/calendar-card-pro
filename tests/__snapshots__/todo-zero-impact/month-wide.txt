@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 184487 cd33b3151f5dc954
+      #adopted 184506 b1f29e6562d72910
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -1028,9 +1028,15 @@ todos: policy and lock: dom 1, activity 1
               <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--red-color);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Ben⁩, "
+                #comment "?lit$#$"
                 <span class="grid-banner-title">
                   #comment "?lit$#$"
                   #text "Camp"
+                #comment "?"
                 #text "\n    "
               #text "\n  "
               #comment ""
@@ -1042,6 +1048,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Anna⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1062,6 +1074,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Anna⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1082,6 +1100,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Ben⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1102,6 +1126,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Anna⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1122,6 +1152,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Anna⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1142,6 +1178,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Ben⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1300,6 +1342,12 @@ todos: policy and lock: dom 1, activity 1
                 <span class="event-accent-bar">
                 #text "\n      "
                 #comment "?lit$#$"
+                #comment "?lit$#$"
+                <span class="label-name">
+                  #comment "?lit$#$"
+                  #text "⁨Anna⁩, "
+                #comment "?lit$#$"
+                #comment "?"
                 #text "\n      "
                 <span class="month-line-title">
                   #comment "?lit$#$"
@@ -1621,7 +1669,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 184487 cd33b3151f5dc954
+      #adopted 184506 b1f29e6562d72910
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -2245,6 +2293,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2262,6 +2315,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2328,6 +2382,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2345,6 +2404,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2448,6 +2508,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2465,6 +2530,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2521,6 +2587,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2538,6 +2609,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2594,6 +2666,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2611,6 +2688,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2667,6 +2745,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2684,6 +2767,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2740,6 +2824,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Anna⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2757,6 +2846,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2860,6 +2950,11 @@ todos: policy and lock: dom 1, activity 1
                   <div class="event-content">
                     #text "\n      "
                     #comment "?lit$#$"
+                    #comment "?lit$#$"
+                    <span class="label-name">
+                      #comment "?lit$#$"
+                      #text "⁨Ben⁩, "
+                    #comment "?lit$#$"
                     #text "\n    "
                     <div class="summary-row">
                       #text "\n      "
@@ -2877,6 +2972,7 @@ todos: policy and lock: dom 1, activity 1
                       #comment "?"
                       #text "\n    "
                     #text "\n  "
+                    #comment "?"
                     #text "\n      "
                     <div class="time-location">
                       #text "\n        "
@@ -2941,14 +3037,14 @@ todos: policy and lock: dom 1, activity 1
     "locale.time_format": 28,
     "locale.time_zone": 2,
     "localize": 18,
-    "states": 15,
-    "states.calendar.anna": 6,
-    "states.calendar.anna.attributes": 6,
-    "states.calendar.anna.attributes.friendly_name": 3,
+    "states": 17,
+    "states.calendar.anna": 7,
+    "states.calendar.anna.attributes": 7,
+    "states.calendar.anna.attributes.friendly_name": 4,
     "states.calendar.anna.attributes.supported_features": 3,
-    "states.calendar.ben": 6,
-    "states.calendar.ben.attributes": 6,
-    "states.calendar.ben.attributes.friendly_name": 3,
+    "states.calendar.ben": 7,
+    "states.calendar.ben.attributes": 7,
+    "states.calendar.ben.attributes.friendly_name": 4,
     "states.calendar.ben.attributes.supported_features": 3,
     "themes": 6,
     "themes.darkMode": 6,
@@ -3091,14 +3187,14 @@ todos: policy and lock: dom 1, activity 1
     "locale.time_format": 14,
     "locale.time_zone": 2,
     "localize": 18,
-    "states": 15,
-    "states.calendar.anna": 6,
-    "states.calendar.anna.attributes": 6,
-    "states.calendar.anna.attributes.friendly_name": 3,
+    "states": 17,
+    "states.calendar.anna": 7,
+    "states.calendar.anna.attributes": 7,
+    "states.calendar.anna.attributes.friendly_name": 4,
     "states.calendar.anna.attributes.supported_features": 3,
-    "states.calendar.ben": 6,
-    "states.calendar.ben.attributes": 6,
-    "states.calendar.ben.attributes.friendly_name": 3,
+    "states.calendar.ben": 7,
+    "states.calendar.ben.attributes": 7,
+    "states.calendar.ben.attributes.friendly_name": 4,
     "states.calendar.ben.attributes.supported_features": 3,
     "themes": 6,
     "themes.darkMode": 6,

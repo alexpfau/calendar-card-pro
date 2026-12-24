@@ -170,9 +170,15 @@
         <div class=" event grid-banner event-interactive " style="grid-column:2 / span 1;grid-row:1;background-color:color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent);--calendar-card-state-color:var(--primary-color, #03a9f4);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--primary-color, #03a9f4);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--primary-color, #03a9f4);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Anna⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Bake sale"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -181,9 +187,15 @@
         <div class=" event grid-banner continues-after event-interactive " style="grid-column:4 / span 1;grid-row:1;background-color:color-mix(in srgb, var(--red-color) 20%, transparent);--calendar-card-state-color:var(--red-color);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--red-color);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Ben⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Camp"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -192,9 +204,15 @@
         <div class=" event grid-banner continues-after event-interactive " style="grid-column:4 / span 1;grid-row:2;background-color:color-mix(in srgb, var(--red-color) 20%, transparent);--calendar-card-state-color:var(--red-color);--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-color-location:var(--calendar-card-accent-ink);--calendar-card-color-description:var(--calendar-card-accent-ink);--calendar-card-progress-bar-color:var(--red-color);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:var(--red-color);" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Ben⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Grandma visits"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -1580,9 +1598,15 @@
         <div class=" event grid-banner event-interactive " style="--calendar-card-accent-ink-source: var(--primary-color, #03a9f4); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--primary-color, #03a9f4); --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 2 / span 1; grid-row: 1" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Anna⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Bake sale"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -1591,9 +1615,15 @@
         <div class=" event grid-banner continues-after event-interactive " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 4 / span 1; grid-row: 1" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Ben⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Camp"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""
@@ -1602,9 +1632,15 @@
         <div class=" event grid-banner continues-after event-interactive " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-description: var(--calendar-card-accent-ink); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-location: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-progress-bar-color: var(--red-color); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); grid-column: 4 / span 1; grid-row: 2" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
           #text "\n      "
           #comment "?lit$#$"
+          #comment "?lit$#$"
+          <span class="label-name">
+            #comment "?lit$#$"
+            #text "⁨Ben⁩, "
+          #comment "?lit$#$"
           <span class="grid-banner-title">
             #comment "?lit$#$"
             #text "Grandma visits"
+          #comment "?"
           #text "\n    "
         #text "\n  "
         #comment ""

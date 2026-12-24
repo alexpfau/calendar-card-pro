@@ -185,6 +185,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <td class=" event event-first " style="--calendar-card-event-accent-bar-color:#16a34a;">
 <span class="event-accent-bar"></span>
 <div class="event-content time-beside-title">
+<span class="label-name">⁨Ben⁩, </span>
 <div class="summary-row">
 <div class="summary summary-scroll"><span class="event-title title-scrollable" dir="ltr">
           Holiday
@@ -193,6 +194,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <!--?--><div class="time"><div class="time-actual"><span>All day</span></div></div>
 </div>
 </div>
+<!--?-->
 <div class="time-location">
 </div>
 </div>
@@ -203,6 +205,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <td class=" event event-middle past-event " style="--calendar-card-event-accent-bar-color:#3b82f6;">
 <span class="event-accent-bar"></span>
 <div class="event-content time-beside-title">
+<span class="label-name">⁨Anna⁩, </span>
 <div class="summary-row">
 <div class="summary summary-scroll"><span class="event-title title-scrollable" dir="ltr">
           Swim
@@ -211,6 +214,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <!--?--><div class="time"><div class="time-actual"><span>7:00 - 8:00</span></div></div>
 </div>
 </div>
+<!--?-->
 <div class="time-location">
 </div>
 </div>
@@ -221,6 +225,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <td class=" event event-middle past-event " style="--calendar-card-event-accent-bar-color:#16a34a;">
 <span class="event-accent-bar"></span>
 <div class="event-content time-beside-title">
+<span class="label-name">⁨Ben⁩, </span>
 <div class="summary-row">
 <div class="summary summary-scroll"><span class="event-title title-scrollable" dir="ltr">
           Standup
@@ -229,6 +234,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <!--?--><div class="time"><div class="time-actual"><span>9:00 - 9:15</span></div></div>
 </div>
 </div>
+<!--?-->
 <div class="time-location">
 </div>
 </div>
@@ -239,6 +245,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <td class=" event event-last " style="--calendar-card-event-accent-bar-color:#3b82f6;">
 <span class="event-accent-bar"></span>
 <div class="event-content time-beside-title">
+<span class="label-name">⁨Anna⁩, </span>
 <div class="summary-row">
 <div class="summary summary-scroll"><span class="event-title title-scrollable" dir="ltr">
           Lunch
@@ -247,6 +254,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <!--?--><div class="time"><div class="time-actual"><span>12:00 - 13:00</span></div></div>
 </div>
 </div>
+<!--?-->
 <div class="time-location">
 <div class="location">
 <ha-icon icon="mdi:map-marker-outline"></ha-icon>

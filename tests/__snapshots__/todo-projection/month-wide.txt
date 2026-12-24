@@ -452,9 +452,15 @@
       <div class=" event grid-banner past-event event-interactive month-bar " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); background-color: color-mix(in srgb, var(--red-color) 20%, transparent); grid-column: 1 / span 1; grid-row: 2" id="month-item-2026-06-15-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-15">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Ben⁩, "
+        #comment "?lit$#$"
         <span class="grid-banner-title">
           #comment "?lit$#$"
           #text "Holiday"
+        #comment "?"
         #text "\n    "
       #text "\n  "
       #comment ""
@@ -463,9 +469,15 @@
       <div class=" event grid-banner event-interactive month-bar " style="--calendar-card-accent-ink-source: var(--red-color); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-state-color: var(--red-color); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); background-color: color-mix(in srgb, var(--red-color) 20%, transparent); grid-column: 5 / span 3; grid-row: 2" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Ben⁩, "
+        #comment "?lit$#$"
         <span class="grid-banner-title">
           #comment "?lit$#$"
           #text "Camp"
+        #comment "?"
         #text "\n    "
       #text "\n  "
       #comment ""
@@ -477,6 +489,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -497,6 +515,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Ben⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -517,6 +541,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -537,6 +567,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -557,6 +593,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -577,6 +619,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Ben⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -597,6 +645,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -617,6 +671,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -637,6 +697,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Ben⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"
@@ -848,6 +914,12 @@
         <span class="event-accent-bar">
         #text "\n      "
         #comment "?lit$#$"
+        #comment "?lit$#$"
+        <span class="label-name">
+          #comment "?lit$#$"
+          #text "⁨Anna⁩, "
+        #comment "?lit$#$"
+        #comment "?"
         #text "\n      "
         <span class="month-line-title">
           #comment "?lit$#$"

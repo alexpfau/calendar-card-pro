@@ -373,8 +373,8 @@ Day Panel follows Month's setting even when it opens from another layout.
   merged row, which loses every calendar's label.
 - A calendar's name stays everywhere else it is shown: in the
   [Calendar Filter](/features/header-toolbar#showing-hiding-calendars), in search and in Event Details.
-- A screen reader still hears which calendar an event belongs to, in every layout: the calendar's
-  name is read where its label would have been.
+- A screen reader still hears [whose each event is](/features/people#telling-profiles-apart-without-avatars),
+  in every layout, and the words of a label that is hidden.
 - It does not change the headers of a [lane](/features/lanes), which are headings rather
   than labels.
 - The calendar's own [`label`](/features/core-settings#choosing-how-a-label-is-read) settings
