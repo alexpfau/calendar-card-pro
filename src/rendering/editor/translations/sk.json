@@ -406,6 +406,7 @@
   "width_table.month_wide": "široký mesiac",
   "width_table.month_narrow": "úzky mesiac",
   "width_table.month_hysteresis": "Úzky mesiac sa na široký zmení späť až od {width} px, aby sa karta presne na hranici ustálila a neblikala.",
+  "width_table.sidebar": "Pri otvorenom bočnom paneli úloh platia tieto šírky pre kalendár, nie pre kartu.",
   "fit_summary.title": "Pri bežných šírkach karty",
   "fit_summary.width_phone": "{width} px · telefón",
   "fit_summary.width_sections": "{width} px · stĺpec sekcií",

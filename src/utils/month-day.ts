@@ -22,7 +22,6 @@ import * as EventUtils from './events';
 import * as FormatUtils from './format';
 import * as Paging from './paging';
 import * as Zone from './zone';
-import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 
@@ -260,39 +259,6 @@ export function monthDayEvents(
   hass?: Pick<Types.Hass, 'config' | 'locale'> | null,
 ): Types.CalendarEventData[] {
   return monthDayLists(events, config, Dates.startOfDay(day), 1, language, hass)[0];
-}
-
-//-----------------------------------------------------------------------------
-// THE NARROW FORM
-//-----------------------------------------------------------------------------
-
-/**
- * How wide a month's day is on a card this wide: what the card's border and padding leave, less
- * the week numbers' gutter where they are drawn, in seven. The gutter is the narrow form's in
- * either form, so the answer depends on the card and its configuration alone.
- *
- * @param cardWidth - The card's width, in CSS pixels
- * @param weekNumbers - Whether week numbers are drawn
- * @returns A day's width, in CSS pixels
- */
-export function monthDayWidth(cardWidth: number, weekNumbers: boolean): number {
-  const gutter = weekNumbers ? Constants.UI.MONTH_WEEK_GUTTER : 0;
-  return (cardWidth - Constants.UI.TOOLBAR_ROW_INSET.month - gutter) / 7;
-}
-
-/**
- * Whether a month draws its narrow form: below `min_day_width` a day, and once narrow, until
- * a day is `MONTH_NARROW_HYSTERESIS` wider than that, so a card resting at the threshold keeps
- * one form.
- *
- * @param dayWidth - A day's width (`monthDayWidth`)
- * @param minDayWidth - `month → min_day_width`
- * @param wasNarrow - Whether the month is narrow now
- * @returns True for the narrow form
- */
-export function monthNarrowAt(dayWidth: number, minDayWidth: number, wasNarrow: boolean): boolean {
-  const band = wasNarrow ? Constants.UI.MONTH_NARROW_HYSTERESIS : 0;
-  return dayWidth < minDayWidth + band;
 }
 
 //-----------------------------------------------------------------------------

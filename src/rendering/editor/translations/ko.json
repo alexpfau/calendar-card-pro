@@ -371,6 +371,7 @@
   "width_table.month_wide": "넓은 월 형식",
   "width_table.month_narrow": "좁은 월 형식",
   "width_table.month_hysteresis": "한 번 좁은 월 형식이 되면 너비가 {width} px 이상이 되어야 다시 넓은 월 형식으로 표시되므로, 경계에 걸쳐 있는 카드가 깜빡이지 않고 안정적으로 유지됩니다.",
+  "width_table.sidebar": "할 일 사이드바가 열려 있으면 이 너비는 카드가 아니라 캘린더의 너비를 뜻합니다.",
   "fit_summary.title": "일반적인 카드 너비에서",
   "fit_summary.width_phone": "{width} px · 휴대폰",
   "fit_summary.width_sections": "{width} px · 섹션 열",

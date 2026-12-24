@@ -6044,7 +6044,10 @@ class CalendarCardPro extends LitElement {
       this._grid.syncCascadeThreshold();
       this._grid.syncOverflowStrip();
     }
-    if (calendarShown) this._month.syncMonthCapacity();
+    if (calendarShown) {
+      this._month.noteMonthForm();
+      this._month.syncMonthCapacity();
+    }
     this._month.watchMonthProbes();
     // Where a to-do left the day a narrow month's list still lists, focus goes down its chain
     // first (spec §13.3); the list's own place for it is what is left after.
