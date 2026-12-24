@@ -1165,7 +1165,7 @@
   "month.show_single_allday_time": "Zobraziť čas pri celodenných udalostiach",
   "month.show_single_allday_time.helper": "Mesiac rozdelí viacdňovú celodennú udalosť na jednotlivé dni, takže toto nastavenie platí pre každý z nich.",
   "show_multiday_allday_time": "Zobraziť čas pri viacdňových celodenných udalostiach",
-  "show_multiday_allday_time.helper": "Ich riadok s časom znie „Celý deň, do …“ a obsahuje dátum konca.",
+  "show_multiday_allday_time.helper": "Ich riadok s časom znie „Celý deň, do …“ alebo v neskorší deň „Deň 2 z 3“.",
   "time_two_digit_hours": "Hodiny vždy na dve číslice",
   "time_font_size": "Veľkosť písma času",
   "time_color": "Farba času",
