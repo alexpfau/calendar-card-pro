@@ -1342,7 +1342,7 @@ describe('a card without a to-do list', () => {
           ),
           lines.flatMap((line) =>
             line.includes('ResizeObserver #0 disconnect')
-              ? ['"ResizeObserver #9 created by CalendarCardPro._scroll.syncHeadPin @ x",', line]
+              ? ['"ResizeObserver #9 created by ScrollController.syncHeadPin @ x",', line]
               : [line],
           ),
           // A second linger timer, where the release allows one per record.
@@ -1618,11 +1618,11 @@ describe('a card without a to-do list, against the same build', () => {
 
   /**
    * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
-   * language's and a time zone's file take too, and Grid measuring the blocks it draws again,
-   * whichever class holds that.
+   * language's and a time zone's file take too, and Grid watching the size of the blocks it draws
+   * again, whichever function and class does that.
    */
   const SHARED =
-    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_observeGridDisclosureTargets @/;
+    /^(?:\(anonymous\)|release) @ src\/calendar-card-pro\.ts$|\b_(?:un)?observe\w* @ src\/(?!todos)/;
   const callers = ({ activity, elementListeners }: CardRecord) =>
     [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
       callerOf,
