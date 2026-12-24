@@ -14,7 +14,7 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as CardSize from '../src/rendering/card-size';
 import * as Routing from '../src/rendering/editor/routing';
-import { fitSummary, monthWidthTable } from '../src/rendering/editor/schemas/layout';
+import { fitSummary, layoutExtras, monthWidthTable } from '../src/rendering/editor/schemas/layout';
 import * as Sections from '../src/utils/sections';
 
 const VIEWS: ReadonlyArray<Types.EffectiveView> = ['list', 'column', 'grid'];
@@ -226,6 +226,28 @@ describe('Month’s widths', () => {
       { width: '< 594 px', layout: 'the Narrow Month' },
     ]);
     expect(table.note).toContain('622 px');
+  });
+
+  it('reads the same line at a width, with week numbers or without', () => {
+    for (const extra of [{}, { show_week_numbers: 'iso' }] as Partial<Types.Config>[]) {
+      const config = buildConfig({ view: 'month', ...extra });
+      const form = (width: number) => ViewConfig.fitAtWidth(config, 'month', width);
+      expect(form(594)).toEqual({ kind: 'month', form: 'wide' });
+      expect(form(593)).toEqual({ kind: 'month', form: 'narrow' });
+    }
+  });
+
+  it('says whose widths they are on a card that can dock a to-do sidebar', () => {
+    const note = (extra: Record<string, unknown>) => {
+      const config = buildConfig({ view: 'month', ...extra } as Partial<Types.Config>);
+      return layoutExtras({ view: 'month', config, language: 'en' }).filter(
+        (part) => part.kind === 'width-note',
+      );
+    };
+    expect(note({ todo_lists: ['todo.chores'] })).toEqual([
+      { kind: 'width-note', note: expect.stringContaining('calendar’s, not the card’s') },
+    ]);
+    expect(note({})).toEqual([]);
   });
 
   it('names whole pixels for a line that falls between two', () => {

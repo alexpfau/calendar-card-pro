@@ -404,6 +404,7 @@
   "width_table.month_wide": "il mese largo",
   "width_table.month_narrow": "il mese stretto",
   "width_table.month_hysteresis": "Una volta stretto, il mese torna largo solo da {width} px in su, così una scheda che si trova esattamente al limite si stabilizza invece di lampeggiare.",
+  "width_table.sidebar": "Accanto a una barra laterale delle attività aperta, queste larghezze si riferiscono al calendario, non alla scheda.",
   "fit_summary.title": "Alle larghezze comuni della scheda",
   "fit_summary.width_phone": "{width} px · telefono",
   "fit_summary.width_sections": "{width} px · sezione",

@@ -25,8 +25,8 @@ month:
   min_day_width: 84
 ```
 
-A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. For the old
-widths to the pixel, 616 and 644, write `min_day_width: 83.14` in YAML.
+A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. Written in
+YAML, `min_day_width: 83.14` brings back the old widths, 616 and 644, to the whole pixel.
 
 ## 🪪 Upgrading to Profiles in v7.2
 

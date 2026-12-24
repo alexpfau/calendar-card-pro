@@ -14,6 +14,7 @@ import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
 import { interpolate } from '../strings';
 import * as Synthetic from '../synthetic';
+import { todosMixed } from '../todos';
 import { viewForWorkspace } from '../workspace';
 
 /**
@@ -511,10 +512,11 @@ export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'wi
 
 /**
  * Extra content rendered below the Layout panel's fields: the fit summary, then the width table of
- * the layout being edited where its form depends on the card's width.
+ * the layout being edited where its form depends on the card's width, then on a card that can dock
+ * a to-do sidebar, a line saying whose width they mean.
  *
  * @param ctx - Schema context
- * @returns The summary and the table, each where it applies
+ * @returns The summary, the table and the line, each where it applies
  */
 export function layoutExtras(ctx: SchemaCtx): PanelExtra[] {
   const extras: PanelExtra[] = [];
@@ -534,6 +536,11 @@ export function layoutExtras(ctx: SchemaCtx): PanelExtra[] {
         band: ViewConfig.describeColumnLayoutBands(ctx.config, ctx.view).hysteresisPx,
       }),
     });
+  }
+
+  // The sidebar takes its width off the calendar's, which every width here is read against.
+  if (extras.length > 0 && todosMixed(cardConfig(ctx))) {
+    extras.push({ kind: 'width-note', note: translate(ctx, 'width_table.sidebar') });
   }
 
   return extras;

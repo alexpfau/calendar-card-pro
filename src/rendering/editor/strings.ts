@@ -673,6 +673,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.month_hysteresis':
     'Once narrow, it draws the Wide Month again only from {width} px, so a card sitting on ' +
     'the line settles instead of flickering.',
+  // Under both tables, on a card with a calendar and to-do lists.
+  'width_table.sidebar':
+    'Beside an open to-do sidebar, read these widths as the calendar’s, not the card’s.',
 
   // --- Fit summary ----------------------------------------------------------
   //

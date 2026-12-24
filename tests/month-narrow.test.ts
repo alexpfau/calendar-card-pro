@@ -604,6 +604,44 @@ describe('the form at rest', () => {
     }
   });
 
+  it('is no narrow card where nobody saw it narrow: measured under another layout', async () => {
+    const config = {
+      view: 'list',
+      toolbar: { show: true, view_switcher: true },
+    };
+    const card = await mount(config, 580);
+    await rest(card, 580);
+    await rest(card, 600);
+    root(card).querySelector<HTMLElement>('.view-switcher-segment[data-view="month"]')!.click();
+    await settle(card);
+    expect(root(card).querySelector('.month-container')).not.toBeNull();
+    expect(narrowForm(card)).toBeNull();
+    // Seen narrow, it holds: from there the wide month waits for its own width.
+    await rest(card, 580);
+    expect(narrowForm(card)).not.toBeNull();
+    await rest(card, 600);
+    expect(narrowForm(card)).not.toBeNull();
+    await rest(card, WideLine.WIDE_LINE.enterPx);
+    expect(narrowForm(card)).toBeNull();
+  });
+
+  it('is no narrow card where nobody saw it narrow: laid out before it shows', async () => {
+    const view = document.createElement('div');
+    view.style.visibility = 'hidden';
+    document.body.appendChild(view);
+    const card = await mount();
+    view.appendChild(card);
+    await setWidth(card, 580);
+    expect(narrowForm(card)).not.toBeNull();
+    view.style.visibility = '';
+    await setWidth(card, 600);
+    expect(narrowForm(card)).toBeNull();
+    // The same card shown at 580 first is a narrow one.
+    await setWidth(card, 580);
+    await setWidth(card, 600);
+    expect(narrowForm(card)).not.toBeNull();
+  });
+
   it('comes to rest where its own height moves its width', async () => {
     // The wide month is the taller: the page draws its scroll bar beside it, which takes 17px of
     // the card's width, and takes it away again under the narrow one.

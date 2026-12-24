@@ -349,7 +349,7 @@ month:
 | `month → min_day_width` | number | `80`    | Narrowest a day may be, in pixels, before the month draws its narrow form instead |
 
 At the defaults, a card opens wide from 594 pixels, with week numbers or without, and stays wide
-down to that width. Once a resize has made it narrow, it turns wide again only from 622 pixels, so
+down to that width. Once it has shown the narrow month, it turns wide again only from 622 pixels, so
 a card on the edge does not flicker between the two. `min_day_width` moves both widths, by seven
 pixels for each of its own:
 

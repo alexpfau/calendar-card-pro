@@ -409,6 +409,7 @@
   "width_table.month_wide": "幅の広い表示",
   "width_table.month_narrow": "幅の狭い表示",
   "width_table.month_hysteresis": "一度幅の狭い表示になると、{width} px以上になるまで幅の広い表示に戻らないため、境界上にあるカードもちらつかずに安定します。",
+  "width_table.sidebar": "ToDoのサイドバーを開いているときは、カードの幅ではなくカレンダーの幅として読み替えてください。",
   "fit_summary.title": "一般的なカード幅での表示",
   "fit_summary.width_phone": "{width} px · スマートフォン",
   "fit_summary.width_sections": "{width} px · セクションの列",
