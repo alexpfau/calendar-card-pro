@@ -166,9 +166,9 @@ describe('a trip in List', () => {
       '12-12 Lake: Until Sunday, Dec 13 at 17:00 · day 2 of 3',
       '12-13 Lake: Until 17:00 · day 3 of 3',
     ]);
-    expect(rows([LAKE], { start_date: '2026-12-13' }).map(({ time, place }) => [time, place])).toEqual(
-      [['Until 17:00 · day 3 of 3', 'Lake house']],
-    );
+    expect(
+      rows([LAKE], { start_date: '2026-12-13' }).map(({ time, place }) => [time, place]),
+    ).toEqual([['Until 17:00 · day 3 of 3', 'Lake house']]);
   });
 
   it('starts from today where its past days are hidden, and from its start where they show', () => {
@@ -280,9 +280,7 @@ describe('a limit', () => {
     expect(names(rows(EVENTS))).toEqual(ALL);
     expect(names(rows(EVENTS, { compact_events_to_show: 4 }))).toEqual(ALL.slice(0, 4));
     expect(
-      names(
-        rows(EVENTS, { entities: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] }),
-      ),
+      names(rows(EVENTS, { entities: [{ entity: 'calendar.anna', compact_events_to_show: 3 }] })),
     ).toEqual(ALL.slice(0, 3));
     // Expanded, no limit applies, and the rows before it read the same.
     const limited = rows(EVENTS, { compact_events_to_show: 4 });

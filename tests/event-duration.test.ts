@@ -172,16 +172,16 @@ describe('a split event', () => {
   it('carries the whole length on every day, marked as a total where the row shows part', () => {
     const split = { split_multiday_events: true, start_date: '2026-06-17', days_to_show: 8 };
     expect(rows([allDay('2026-06-20', '2026-06-23')], split)).toEqual([
-      'All day (3 days total)',
-      'All day (3 days total)',
-      'All day (3 days total)',
+      'All day, until Monday, Jun 22 (3 days)',
+      'Day 2 of 3 (3 days total)',
+      'Day 3 of 3 (3 days total)',
     ]);
     // A timed event's first day shows its start and its own end, so the whole event, and its
     // length is plain there; its later days show part of it.
     expect(rows([timed('2026-06-22T09:00:00Z', '2026-06-24T17:00:00Z')], split)).toEqual([
       '9:00 until Wednesday, Jun 24 at 17:00 (2 days, 8 hr)',
-      'All day (2 days, 8 hr total)',
-      'Until 17:00 (2 days, 8 hr total)',
+      'Day 2 of 3 (2 days, 8 hr total)',
+      'Until 17:00 · day 3 of 3 (2 days, 8 hr total)',
     ]);
     // Shorter than a day, and still the whole night on each of its two days.
     expect(rows([timed('2026-06-17T20:30:00Z', '2026-06-18T04:30:00Z')], split)).toEqual([
@@ -211,22 +211,23 @@ describe('a split event', () => {
 
   it('carries it on a day whose event began before the card shows it', () => {
     const split = { split_multiday_events: true, start_date: '2026-06-21', days_to_show: 3 };
+    // The first row in view names the event's end, so it speaks for the whole event.
     expect(rows([allDay('2026-06-20', '2026-06-23')], split)).toEqual([
-      'All day (3 days total)',
-      'All day (3 days total)',
+      'Until Monday, Jun 22 · day 2 of 3 (3 days)',
+      'Day 3 of 3 (3 days total)',
     ]);
   });
 
   it("writes the total in the card language's own words", () => {
-    const [first] = EventUtils.groupEventsByDay(
+    const [, second] = EventUtils.groupEventsByDay(
       [{ ...allDay('2026-06-20', '2026-06-23'), _entityId: 'calendar.personal' }],
       buildConfig({ show_duration: true, split_multiday_events: true, days_to_show: 14 }),
       false,
       'de',
       'list',
     );
-    expect(read(formatEventDuration(first.events[0], 'de'))).toBe('(3 Tage insgesamt)');
-    expect(read(formatEventDuration(first.events[0], 'ko'))).toBe('(총 3일)');
+    expect(read(formatEventDuration(second.events[0], 'de'))).toBe('(3 Tage insgesamt)');
+    expect(read(formatEventDuration(second.events[0], 'ko'))).toBe('(총 3일)');
   });
 });
 

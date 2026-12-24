@@ -178,9 +178,22 @@ describe.each(['list', 'column'] as const)('in %s view', (view) => {
     ];
     const drawn = rows(await mount({ view, split_multiday_events: true }, events));
 
-    expect(drawn.filter(([, countdown]) => countdown === 'in 3 days')).toHaveLength(1);
-    expect(drawn.map(([, countdown]) => countdown)).toContain('in 2 days');
-    expect(drawn.map(([, countdown]) => countdown)).toContain('in 4 days');
+    // List counts down on the trip's first row alone; its later days are short rows.
+    expect(drawn).toEqual(
+      view === 'column'
+        ? [
+            ['Trip', 'in 2 days'],
+            ['Paper', 'in 3 days'],
+            ['Trip', null],
+            ['Trip', 'in 4 days'],
+          ]
+        : [
+            ['Trip', 'in 2 days'],
+            ['Paper', 'in 3 days'],
+            ['Trip', null],
+            ['Trip', null],
+          ],
+    );
   });
 
   it('leaves nothing to repeat beyond countdown_max_days', async () => {

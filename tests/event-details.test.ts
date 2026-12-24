@@ -1589,6 +1589,34 @@ describe('what the popover is handed for events the card had to change', () => {
   });
 });
 
+describe.each(['list', 'column'] as const)('a trip over several days, in %s', (view) => {
+  it('opens as the whole event from every day it stands on', async () => {
+    const trip = { ...RAW_EVENTS[1], location: 'Lake house' };
+    const { card, dialogs } = await mount(
+      { view, ...DETAILS, show_location: true, split_multiday_events: true },
+      { states: calendarState(7), events: [trip], shows: 'Trip' },
+    );
+
+    const days = buttonsShowing(card, 'Trip');
+    expect(days).toHaveLength(3);
+    // List's later rows leave the location out; the details have it.
+    expect(days[2].textContent?.includes('Lake house')).toBe(view === 'column');
+    for (const day of days) {
+      day.click();
+      await settle();
+    }
+    expect(dialogs).toHaveLength(3);
+    for (const { dialogParams } of dialogs) {
+      expect(dialogParams.entry).toMatchObject({
+        dtstart: '2026-06-17T20:00:00Z',
+        dtend: '2026-06-19T09:00:00Z',
+        location: 'Lake house',
+      });
+      expect(dialogParams).toMatchObject({ canEdit: true });
+    }
+  });
+});
+
 describe('a timed event drawn as a banner in grid view (multiday_banners)', () => {
   it('opens as the whole event, its own times and status, which may be changed', async () => {
     const { card, dialogs } = await mount(

@@ -1348,7 +1348,7 @@ exports[`list view DOM > renders split multi-day events 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>All day, until Friday, Jun 19</span>
 </div>
 </div>
 </div>
@@ -1384,7 +1384,7 @@ exports[`list view DOM > renders split multi-day events 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
+<span>Day 2 of 2</span>
 </div>
 </div>
 </div>

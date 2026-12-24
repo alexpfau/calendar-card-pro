@@ -4589,6 +4589,13 @@ const contentStyles = css`
     min-width: 0;
   }
 
+  /* What follows the pill wraps before the pill gives way: it can take a second line, where a
+     cut label says nothing. A trip under way reads "ALL DAY until Friday, Jan 8 · day 3 of 14",
+     which a phone has no room for on one line. */
+  .time .time-actual > .allday-badge + span {
+    flex-shrink: 999;
+  }
+
   /* Countdown text placement. The time and countdown share one inline
    * formatting context inside this flex item, so either string can wrap at
    * normal text boundaries while the icon still aligns against the whole text

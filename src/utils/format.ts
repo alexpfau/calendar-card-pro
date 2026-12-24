@@ -109,13 +109,16 @@ export interface EventTimeParts {
 /** The space that sets the duration after the time: no break, so it stays with what it measures. */
 const DURATION_GAP = '\u00a0';
 
-/** Between the end a split row names and the day it is, "Until 17:00 · day 3 of 3". */
-const COUNTER_SEPARATOR = ' · ';
+/**
+ * Between the end a split row names and the day it is, "Until 17:00 · day 3 of 3". No break before
+ * the dot, so a line too long for its row breaks after it.
+ */
+const COUNTER_SEPARATOR = '\u00a0· ';
 
 /**
  * A split row's text with the day it is: the counter alone where the row says nothing else, or
- * after what it says, where it opens on a small letter, as it stands inside the line. German
- * writes its word for day, a noun, with a capital there too.
+ * after what it says, where it opens on a small letter, as it stands inside the line, and keeps to
+ * one line itself. German writes its word for day, a noun, with a capital there too.
  *
  * @param parts Parts as returned by `formatEventTimeParts`
  * @param language Language code the parts were written in
@@ -127,7 +130,7 @@ function textWithCounter({ text, counter }: EventTimeParts, language: string): s
   const inside = /^de\b/i.test(language)
     ? counter
     : counter.charAt(0).toLocaleLowerCase(intlLocales(language)) + counter.slice(1);
-  return `${text}${COUNTER_SEPARATOR}${inside}`;
+  return `${text}${COUNTER_SEPARATOR}${inside.replace(/ /g, '\u00a0')}`;
 }
 
 /**
