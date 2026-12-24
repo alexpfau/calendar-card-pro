@@ -231,7 +231,7 @@ The lines above `profiles:` apply to every block at once, so a box, a color or a
 
 - A swipe pages too.
 - The filter lists a row for each profile, five rather than eight blocks, each led by its avatar, then the Errands list under **To-do lists**: hiding Work hides both halves of Ben's work, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) on its profile gives it no row, so no chip hides it. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them; only **Only**, showing one profile alone, takes it off.
-- **Only**, beside each row of the filter, shows that profile alone, with the errands handed to it in their details' **Assigned to**. See [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
+- **Only**, beside each row of the filter, shows that profile alone, with the errands assigned to it in their details' **Assigned to**. See [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 - The magnifier finds an event a year back or ahead, such as the next birthday, and searches titles as the card draws them, so a _Busy_ event is found as Busy, never by its meeting's name.
 
 :::

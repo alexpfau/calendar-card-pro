@@ -5,9 +5,9 @@ rather than down it. It is the same agenda the list layout shows, rotated — yo
 labels and colors carry over as they are, apart from
 [two options that start from a different default](#options-that-start-from-a-different-default).
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_columns.png" alt="A family's week in column view on a wall tablet, one tinted column per day under a two-row toolbar with the layout switcher set to Columns, finished events faded"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_columns.png" alt="A family's week in column view on a wall tablet, one column per day from Monday to Friday beside a to-do panel, events tinted in each person's color with their faces in front, to-dos as ringed rows among them, the layout switcher set to Columns, and the morning's finished appointment faded"><br>
 
-The [Family Hub](/guide/family-calendar) story on its wall tablet, switched to Columns. The YAML below is all it takes to switch a card to columns.
+The [Family Hub](/guide/family-calendar) story on its wall tablet, switched to Columns, here with its [lanes](/features/lanes) off and its days a little wider. The YAML below is all it takes to switch a card to columns.
 
 Set it with `view`. The default, `list`, stacks each day above the next.
 
