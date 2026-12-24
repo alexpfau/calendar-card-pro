@@ -13,9 +13,10 @@ A Month card with [week numbers](/features/month-view#week-numbers) now turns na
 width as one without. From 594 to 615 pixels wide, such a card opened in the
 [narrow month](/features/month-view#the-narrow-month) before and opens in the wide one now, and a
 card that a resize made narrow turns wide again from 622 pixels instead of 644. A Month card without
-week numbers keeps its form at every width. To keep the narrow month at those widths, set
-the month's Minimum Day Width to 84, which makes it wide from 622 pixels and, once narrow, again
-from 650:
+week numbers keeps its form at every width.
+
+To keep the narrow month at those widths, set the month's Minimum Day Width to 84. The month is then
+wide from 622 pixels and, once narrow, again from 650:
 
 ```yaml
 view: month
@@ -23,6 +24,9 @@ show_week_numbers: iso
 month:
   min_day_width: 84
 ```
+
+A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. For the old
+widths to the pixel, 616 and 644, write `min_day_width: 83.14` in YAML.
 
 ## 🪪 Upgrading to Profiles in v7.2
 

@@ -71,10 +71,20 @@ describe('Month’s line', () => {
   it('moves with the author’s min_day_width, by the widths the docs give', () => {
     expect(line({ month: { min_day_width: 76 } })).toEqual({ holdPx: 566, enterPx: 594 });
     expect(line({ month: { min_day_width: 60 } })).toEqual({ holdPx: 454, enterPx: 482 });
+    expect(line({ month: { min_day_width: 84 } })).toEqual({ holdPx: 622, enterPx: 650 });
   });
 });
 
 describe('Month against v7.3', () => {
+  it('gives a card with week numbers its old widths back at 83.14px a day', () => {
+    const line = ViewConfig.monthWideLine(
+      buildConfig({ view: 'month', show_week_numbers: 'iso', month: { min_day_width: 83.14 } }),
+    );
+    const after: Rule = (width, wasNarrow) => WideLine.isWideAt(width, wasNarrow, line);
+    expect(resized(after, WIDTHS)).toEqual(resized(shipped(80, true), WIDTHS));
+    expect(fresh(after)).toEqual(fresh(shipped(80, true)));
+  });
+
   it.each([80, 76, 60, 120, 100.5])('changes only week numbers, at %s px a day', (min) => {
     for (const weekNumbers of [false, true]) {
       const config = buildConfig({
