@@ -270,7 +270,9 @@
  * event popover's stylesheet fingerprint.
  */
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -279,6 +281,7 @@ import {
   TODO_TRACES,
   byTodos,
   callerOf,
+  cardModules,
   difference,
   todoWork,
 } from './helpers/no-list-control';
@@ -370,6 +373,9 @@ const STRINGS: Record<string, string> = {
   'ui.components.calendar.event.add': 'Add event',
 };
 
+/** What listens to the fake connection, by event, so a case can lose it and get it back. */
+const onConnection = new Map<string, Set<() => void>>();
+
 /**
  * A Home Assistant for the card, every call and message written to the recorder. The connection
  * refuses the calendar subscription as Home Assistant before 2026.5 does, so the card polls
@@ -415,8 +421,14 @@ function fakeHass(recorder: Recorder): Types.Hass {
         send('sendMessagePromise', message);
         return Promise.resolve({});
       },
-      addEventListener: (type: string) => send('connection.addEventListener', type),
-      removeEventListener: (type: string) => send('connection.removeEventListener', type),
+      addEventListener: (type: string, listener: () => void) => {
+        send('connection.addEventListener', type);
+        onConnection.set(type, (onConnection.get(type) ?? new Set()).add(listener));
+      },
+      removeEventListener: (type: string, listener: () => void) => {
+        send('connection.removeEventListener', type);
+        onConnection.get(type)?.delete(listener);
+      },
     },
     callWS: (message: unknown) => {
       send('callWS', message);
@@ -467,6 +479,10 @@ interface Case {
   readonly reconfiguredFrom?: Record<string, unknown>;
   /** What storage holds beyond the full legacy map. */
   readonly storage?: Record<string, string>;
+  /** When it is mounted, where that is not {@link NOW}. */
+  readonly from?: Date;
+  /** How often it walks every state of `hass` for calendars; the control takes any other as to-dos'. */
+  readonly walks?: number;
 }
 
 interface CardUnderTest extends HTMLElement {
@@ -682,6 +698,8 @@ const CASES: ReadonlyArray<Case> = [
     },
     width: 800,
     act: (card, notes) => openEvent(card, 'Dentist', notes),
+    // For the calendars it can write to (`event-map.ts`).
+    walks: 1,
   },
   {
     name: 'overlay-open',
@@ -887,8 +905,9 @@ async function record(
 ): Promise<CardRecord> {
   const recorder = new Recorder();
   vi.useFakeTimers();
-  vi.setSystemTime(NOW);
+  vi.setSystemTime(entry.from ?? NOW);
   EventUtils.clearPageStore();
+  onConnection.clear();
   recorder.install({ ...seededStorage(), ...entry.storage });
   const stopDialogs = dialogManager(recorder);
   const stopLayout = entry.layout?.(entry.width);
@@ -911,7 +930,7 @@ async function record(
       document.body.replaceChildren();
       recorder.resume();
     }
-    const loadsBefore = vi.mocked(Loader.loadTodos).mock.calls.length;
+    let loadsBefore = vi.mocked(Loader.loadTodos).mock.calls.length;
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
     if (entry.reconfiguredFrom) {
       recorder.pause();
@@ -924,6 +943,7 @@ async function record(
       await play(card);
       await settleLoads(card);
       recorder.resume();
+      loadsBefore = vi.mocked(Loader.loadTodos).mock.calls.length;
       card.setConfig(full(variant(entry.config)));
       await play(card);
     } else {
@@ -943,7 +963,13 @@ async function record(
     document.body.replaceChildren();
     await play(null, 0);
     const loads = vi.mocked(Loader.loadTodos).mock.calls.length - loadsBefore;
-    return { dom, activity: withoutLiveSupport(recorder.activity()), loads };
+    return {
+      dom,
+      activity: withoutLiveSupport(recorder.activity()),
+      loads,
+      elementListeners: [...recorder.elementListeners],
+      session: [...recorder.sessionCalls],
+    };
   } finally {
     stopLayout?.();
     stopDialogs();
@@ -1002,9 +1028,12 @@ async function recordAll(entry: Case): Promise<string> {
   ].join('\n');
 }
 
+/** What the page's first card did, which the control reads. */
+let first: CardRecord;
+
 beforeAll(async () => {
   // A first card warms what the module keeps for the page, so no record depends on being first.
-  await record(CASES[0], (config) => config);
+  first = await record(CASES[0], (config) => config);
 }, 120_000);
 
 beforeEach(() => {
@@ -1343,6 +1372,106 @@ describe('a card without a to-do list', () => {
   }
 });
 
+type Lay = (config: Record<string, unknown>) => Record<string, unknown>;
+
+/** The laid-out times a wall display goes through with nobody at it, which no record above holds. */
+const UNATTENDED: ReadonlyArray<Case> = [
+  {
+    name: 'past-midnight',
+    config: { view: 'list', days_to_show: 3, toolbar: TOOLBAR },
+    width: 800,
+    from: new Date('2026-06-17T23:59:50Z'),
+    act: async (card, notes) => {
+      await play(card, 15_000);
+      notes.push(`now ${new Date().toISOString()}`);
+    },
+  },
+  {
+    // An hour goes by, the tab is hidden and shown, and Home Assistant restarts.
+    name: 'an-hour-later',
+    config: { view: 'list', days_to_show: 3, toolbar: TOOLBAR },
+    width: 800,
+    act: async (card, notes) => {
+      for (let minute = 0; minute < 60; minute += 1) {
+        vi.advanceTimersByTime(60_000);
+        await settle([card], 1);
+      }
+      for (const state of ['hidden', 'visible']) {
+        const tab = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state as never);
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(state === 'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await play(card);
+        tab.mockRestore();
+        hidden.mockRestore();
+      }
+      for (const event of ['disconnected', 'ready']) {
+        const listeners = [...(onConnection.get(event) ?? [])];
+        for (const listener of listeners) listener();
+        await play(card);
+      }
+      notes.push('an hour, a hidden tab and a restart');
+    },
+  },
+];
+
+/**
+ * A variant's card without its to-do options, where that is not the case's own card: the two have to
+ * differ in to-do options alone, or a default that changes tells them apart. A layout named `todos`
+ * names none on a card without lists, which then opens in the default one or in List; a list of layouts
+ * asks for each by itself; and an empty block is still a block.
+ */
+const WITHOUT_TODOS: Readonly<Record<string, ReadonlyArray<Lay>>> = {
+  'toolbar.todos': [(config) => ({ ...config, toolbar: { ...(config.toolbar as object) } })],
+  'overlay.todo_lists': [(config) => ({ ...config, overlay: {} })],
+  'overlay.todos': [(config) => ({ ...config, overlay: {} })],
+  'overlay.toolbar.todos': [(config) => ({ ...config, overlay: { toolbar: {} } })],
+  'view: todos': [
+    ({ view: _view, ...config }) => config,
+    (config) => ({ ...config, view: 'list' }),
+  ],
+  'switcher names todos': [
+    (config) => ({
+      ...config,
+      toolbar: {
+        ...(config.toolbar as object),
+        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      },
+    }),
+  ],
+};
+
+/**
+ * Every kind of to-do option a card with profiles takes, at once, and the same blocks without them.
+ * Its lists stand in its profiles, so a `todo_lists:` of its own is an older card's key: it has the
+ * card upgraded as it is read, which looks its choices up under the older name as well.
+ */
+const everyTodoOption: Lay = (config) => ({
+  ...config,
+  todos: { sidebar: 'open', sidebar_mode: 'today', show_completed: true, view_in: 'full_size' },
+  toolbar: { ...(config.toolbar as object), todos: true },
+  overlay: { todo_lists: ['todo.chores'], todos: { sidebar: 'open' }, toolbar: { todos: true } },
+});
+const everyBlockEmpty: Lay = (config) => ({
+  ...config,
+  toolbar: { ...(config.toolbar as object) },
+  overlay: { toolbar: {} },
+});
+
+/** Shapes of a card without lists that hold its calendars and people as profiles. */
+const PROFILES: ReadonlyArray<readonly [string, unknown[]]> = [
+  ['one profile', [{ id: 'anna', name: 'Team TODO', calendars: [ANNA, BEN] }]],
+  [
+    'someone who holds nothing',
+    [
+      { id: 'anna', calendars: [ANNA, BEN] },
+      { id: 'leo', person: 'person.leo' },
+    ],
+  ],
+];
+const inProfiles =
+  (profiles: unknown[]): Lay =>
+  (config) => ({ ...config, entities: undefined, config_version: 7, profiles });
+
 /**
  * The control that outlives the records above (`tests/helpers/no-list-control.ts`): once a release
  * changes how every card draws, the records say what changed, and this goes on saying that none of
@@ -1362,50 +1491,131 @@ describe('a card without a to-do list, against the same build', () => {
     host.remove();
     return name;
   };
-  const plain = (config: Record<string, unknown>) => config;
-  const opensInList = (config: Record<string, unknown>) => {
-    const rest = { ...config };
-    delete rest.view;
-    return rest;
-  };
-  /** Shapes of a card without lists that name no to-do: its calendars and people as profiles. */
-  const PROFILES: ReadonlyArray<readonly [string, unknown[]]> = [
-    ['one profile', [{ id: 'anna', name: 'Anna', calendars: [ANNA, BEN] }]],
-    [
-      'someone who holds nothing',
-      [
-        { id: 'anna', calendars: [ANNA, BEN] },
-        { id: 'leo', person: 'person.leo' },
-      ],
-    ],
-  ];
-  const inProfiles = (profiles: unknown[]) => (config: Record<string, unknown>) => ({
-    ...config,
-    entities: undefined,
-    config_version: 7,
-    profiles,
-  });
+  const plain: Lay = (config) => config;
 
-  // The card that had lists still lets go of them, which the rule at its record allows and counts.
-  for (const entry of CASES.filter(({ name }) => name !== REBUILT_ONCE)) {
-    it(`does no to-do work: ${entry.name}`, { timeout: 120_000 }, async () => {
-      const records = await recordsOf(entry);
-      const sheet = seams();
-      const card = records.get('no key')!;
-      for (const [name, each] of records) {
-        expect(todoWork(each, sheet), name).toEqual([]);
-        // On a card without lists `view: todos` names no layout, so it opens in List.
-        const like =
-          name === 'view: todos' && entry.config.view !== 'list'
-            ? await record(entry, opensInList)
-            : card;
-        expect(difference(like, each, seeded), name).toBeUndefined();
+  /**
+   * What the control has against one case, in words: to-do work in any card, and a card that differs
+   * from the one without its to-do options. That one is mounted only where the card differs from the
+   * case's own as well, since a card that is the plain one reacted to nothing.
+   */
+  async function against(entry: Case, records: Map<string, CardRecord>): Promise<string[]> {
+    const sheet = seams();
+    const found: string[] = [];
+    const work = (name: string, each: CardRecord) =>
+      found.push(...todoWork(each, sheet, entry).map((line) => `${name}: ${line}`));
+    const compare = async (
+      name: string,
+      own: CardRecord,
+      each: CardRecord,
+      without: ReadonlyArray<Lay> = [],
+    ) => {
+      work(name, each);
+      let apart = difference(own, each, seeded);
+      for (const like of without) {
+        if (apart) apart = difference(await record(entry, like), each, seeded);
       }
-      for (const [name, profiles] of PROFILES) {
-        expect(todoWork(await record(entry, inProfiles(profiles)), sheet), name).toEqual([]);
-      }
+      if (apart) found.push(`${name}: ${apart}`);
+    };
+    const card = records.get('no key')!;
+    for (const [name, each] of records) await compare(name, card, each, WITHOUT_TODOS[name]);
+    for (const [name, profiles] of PROFILES) {
+      const own = inProfiles(profiles);
+      const held = await record(entry, own);
+      work(name, held);
+      await compare(
+        `${name}, every to-do option`,
+        held,
+        await record(entry, (config) => own(everyTodoOption(config))),
+        [(config) => own(everyBlockEmpty(config))],
+      );
+    }
+    return found;
+  }
+
+  for (const each of [...CASES.filter(({ name }) => name !== REBUILT_ONCE), ...UNATTENDED]) {
+    it(`does no to-do work: ${each.name}`, { timeout: 120_000 }, async () => {
+      expect(await against(each, await recordsOf(each))).toEqual([]);
     });
   }
+
+  it('does no to-do work as the first card on the page', () => {
+    expect(todoWork(first, seams())).toEqual([]);
+  });
+
+  it(
+    'does no more once its last list is gone than let go of it',
+    { timeout: 120_000 },
+    async () => {
+      const records = await recordsOf(CASES.find(({ name }) => name === REBUILT_ONCE)!);
+      const sheet = seams();
+      for (const [name, each] of records) {
+        const work = todoWork(each, sheet).map((line) => line.replace(/^an? \w+: (.*)$/, '"$1"'));
+        // Each line of the release once, as the rule at its record allows, and nothing beside them.
+        expect(
+          work.filter((line) => !RELEASE.some((allowed) => allowed.test(line))),
+          name,
+        ).toEqual([]);
+        expect(
+          RELEASE.map((allowed) => work.filter((line) => allowed.test(line)).length),
+          name,
+        ).toEqual(RELEASE.map(() => 1));
+      }
+    },
+  );
+
+  /**
+   * What the card's own file loads of `src/todos/`, all of it data and small helpers it shares with
+   * `todos.js`: ids, colors, a label's parts, who a lane is for, the kit's version, the sidebar's
+   * width. A module more here is one every dashboard loads, so add it only where it holds no to-do
+   * work; and an import by a URL more is a way round the loader the ledger counts.
+   */
+  it('loads nothing of the to-dos’ but what the card shares with them', () => {
+    expect(cardModules(process.cwd())).toEqual({
+      todos: [
+        'src/todos/avatar.ts',
+        'src/todos/colors.ts',
+        'src/todos/id.ts',
+        'src/todos/kit.ts',
+        'src/todos/label-parts.ts',
+        'src/todos/lane-owners.ts',
+        'src/todos/sidebar-width.ts',
+      ],
+      byUrl: [
+        'src/calendar-card-pro.ts',
+        'src/translations/language-file.ts',
+        'src/utils/todos-loader.ts',
+        'src/utils/zone-loader.ts',
+      ],
+    });
+  });
+
+  it('would see a module of the to-dos’ however it is reached', () => {
+    const root = mkdtempSync(join(tmpdir(), 'no-list-control-'));
+    const files = {
+      'calendar-card-pro.ts': `import type { A } from './todos/types';
+        import { type B } from './todos/types-too'; export * from './neutral';
+        export const later = () => import('./todos/later');`,
+      'neutral.ts': `import './todos'; export const load = (url: string) => import(url);`,
+      'todos/index.ts': `import { type C, d } from './store';`,
+      'todos/store.ts': '',
+      'todos/later.ts': '',
+      'todos/types.ts': '',
+      'todos/types-too.ts': '',
+    };
+    try {
+      for (const [name, text] of Object.entries(files)) {
+        const path = join(root, 'src', name);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+      }
+      expect(cardModules(root)).toEqual({
+        todos: ['src/todos/index.ts', 'src/todos/later.ts', 'src/todos/store.ts'],
+        byUrl: ['src/neutral.ts'],
+      });
+    } finally {
+      rmSync(root, { recursive: true });
+    }
+  });
 
   /**
    * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
@@ -1416,8 +1626,10 @@ describe('a card without a to-do list, against the same build', () => {
     'release @ src/calendar-card-pro.ts',
     'CalendarCardPro._observeGridDisclosureTargets @ src/calendar-card-pro.ts',
   ]);
-  const callers = ({ activity }: CardRecord) =>
-    [...activity.timers, ...activity.observers, ...activity.listeners].filter(callerOf);
+  const callers = ({ activity, elementListeners }: CardRecord) =>
+    [...activity.timers, ...activity.observers, ...activity.listeners, ...elementListeners].filter(
+      callerOf,
+    );
 
   it('would see a list’s work, all but a request, by the function that does it', async () => {
     const sheet = seams();
@@ -1445,7 +1657,9 @@ describe('a card without a to-do list, against the same build', () => {
     expect(TODO_TRACES.filter((kind) => !kinds.has(kind))).toEqual(['a request']);
   }, 60_000);
 
-  const [entry] = CASES.filter(({ name }) => name === 'list-toolbar-default');
+  // With what these tests turn on and off written out, so no default is theirs.
+  const list = CASES.find(({ name }) => name === 'list-toolbar-default')!;
+  const entry: Case = { ...list, config: { ...list.config, show_location: true } };
   type Card = HTMLElement & {
     hass: Types.Hass;
     setConfig(config: Record<string, unknown>): void;
@@ -1464,30 +1678,77 @@ describe('a card without a to-do list, against the same build', () => {
       stray(this);
     });
   };
+  const subscribe = ({ hass }: Card) =>
+    hass
+      .connection!.subscribeMessage(() => {}, {
+        type: 'todo/item/subscribe',
+        entity_id: 'todo.chores',
+      })
+      .catch(() => {});
+  const [midnight, later] = UNATTENDED;
 
-  it.each<[(typeof TODO_TRACES)[number], (card: Card) => unknown]>([
+  // None is planted under a to-do's name or in a to-do's file, so the boundaries alone find them:
+  // that is how a function that was renamed or moved is still found.
+  it.each<[string, (typeof TODO_TRACES)[number], (card: Card) => unknown, Case?]>([
+    ['a subscription', 'a message', subscribe],
+    ['a service', 'a message', ({ hass }) => hass.callService('todo', 'get_items', {})],
+    ['a fetch', 'a request', () => fetch('/hacsfiles/calendar-card-pro/todos.js').catch(() => {})],
+    ['a load', 'loads todos.js', (card) => card._loadTodos()],
+    ['a load’s timer', 'a timer', (card) => card._loadTodos()],
+    ['a list read by its id', 'a read of hass', ({ hass }) => hass.states['todo.chores']],
     [
-      'a message',
-      ({ hass }) =>
-        hass
-          .connection!.subscribeMessage(() => {}, {
-            type: 'todo/item/subscribe',
-            entity_id: 'todo.chores',
-          })
-          .catch(() => {}),
+      'a walk for lists',
+      'a read of hass',
+      ({ hass }) => Object.keys(hass.states).filter((id) => id.startsWith('todo.')),
     ],
-    ['a request', () => fetch('/hacsfiles/calendar-card-pro/todos.js').catch(() => {})],
-    ['loads todos.js', (card) => card._loadTodos()],
-    ['a timer', (card) => card._loadTodos()],
-    ['a read of hass', ({ hass }) => hass.states['todo.chores']],
-    ['storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
-    ['an element', (card) => card.classList.add('todos-shown')],
-    ['a style sheet', (card) => adoptTodoSeams(card.shadowRoot!)],
-  ])('finds stray to-do work every card does alike: %s', async (kind, stray) => {
+    ['a list asked for', 'a read of hass', ({ hass }) => 'todo.chores' in hass.states],
+    ['a read key', 'storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
+    ['a session’s key', 'storage', () => sessionStorage.setItem('calendar_card_pro_todo', '1')],
+    [
+      'a list under a neutral key',
+      'storage',
+      () => localStorage.setItem('seen', '{"todo.chores":1}'),
+    ],
+    ['a class', 'an element', (card) => card.classList.add('todos-shown')],
+    [
+      'an empty wrapper',
+      'an element',
+      (card) =>
+        card.shadowRoot!.appendChild(document.createElement('div')).setAttribute('id', 'todos'),
+    ],
+    ['the seams’ sheet', 'a style sheet', (card) => adoptTodoSeams(card.shadowRoot!)],
+    [
+      'a neutral timer that subscribes at midnight',
+      'a message',
+      (card) => setTimeout(() => subscribe(card), 11_000),
+      midnight,
+    ],
+    [
+      'a neutral timer that subscribes much later',
+      'a message',
+      (card) => setTimeout(() => subscribe(card), 30 * 60_000),
+      later,
+    ],
+    [
+      'a subscription once Home Assistant is back',
+      'a message',
+      (card) => card.hass.connection!.addEventListener!('ready', () => subscribe(card)),
+      later,
+    ],
+    [
+      'a subscription once the tab is shown',
+      'a message',
+      (card) =>
+        document.addEventListener('visibilitychange', () => document.hidden || subscribe(card), {
+          once: false,
+        }),
+      later,
+    ],
+  ])('finds stray to-do work every card does alike: %s', async (_name, kind, stray, at = entry) => {
     const sheet = seams();
     plant(stray);
-    const card = await record(entry, plain);
-    const named = await record(entry, (config) => ({ ...config, todo_lists: [] }));
+    const card = await record(at, plain);
+    const named = await record(at, (config) => ({ ...config, todo_lists: [] }));
     await settleLoads(null);
     expect(todoWork(card, sheet).filter((line) => line.startsWith(`${kind}: `))).not.toEqual([]);
     // Alike on both, so comparing them says nothing: that is what the ledger is for.
@@ -1495,9 +1756,9 @@ describe('a card without a to-do list, against the same build', () => {
   });
 
   /** Changes the configuration of every card on its way in. */
-  const rewrite = (change: (config: Record<string, unknown>) => Record<string, unknown>) => {
+  const rewrite = (change: Lay) => {
     const { setConfig } = prototype();
-    vi.spyOn(prototype(), 'setConfig').mockImplementation(function (this: Card, config) {
+    return vi.spyOn(prototype(), 'setConfig').mockImplementation(function (this: Card, config) {
       setConfig.call(this, change(config));
     });
   };
@@ -1510,16 +1771,84 @@ describe('a card without a to-do list, against the same build', () => {
     expect(difference(card, named, seeded)).toMatch(/^line \d+: /);
   });
 
-  it('stays usable once a default changes for every card', async () => {
-    const before = await record(entry, plain);
-    rewrite((config) => ({ show_location: false, ...config }));
-    const after = await record(entry, plain);
-    const named = await record(entry, (config) => ({ ...config, todos: { sidebar: 'open' } }));
-    // The records above would all be new ones; the control has nothing to say about it.
-    expect(difference(before, after, seeded)).toBeDefined();
-    expect(todoWork(after, seams())).toEqual([]);
-    expect(difference(after, named, seeded)).toBeUndefined();
+  it('finds an unmarked wrapper drawn for a to-do line, which every card alike would hide', async () => {
+    const wrap = (card: Card) => card.shadowRoot!.appendChild(document.createElement('div'));
+    let named = false;
+    plant((card) => named && wrap(card));
+    const card = await record(entry, plain);
+    named = true;
+    const other = await record(entry, (config) => ({ ...config, todos: { sidebar: 'open' } }));
+    expect(todoWork(other, seams())).toEqual([]);
+    expect(difference(card, other, seeded)).toMatch(/^line \d+: /);
+    // Drawn on both, it is out of the control's reach: no line of either is a to-do's.
+    expect(difference(await record(entry, plain), other, seeded)).toBeUndefined();
   });
+
+  it('takes nothing a card says for a to-do', async () => {
+    plant((card) => {
+      const button = card.shadowRoot!.appendChild(document.createElement('button'));
+      button.setAttribute('aria-label', 'Team TODO');
+      button.setAttribute('title', 'todo');
+      button.setAttribute('data-calendar', 'profile:team-todo');
+      button.textContent = 'TODO';
+    });
+    const card = await record(entry, (config) => ({ ...config, title: 'Team TODO' }));
+    expect(card.dom).toContain('aria-label="Team TODO"');
+    expect(todoWork(card, seams())).toEqual([]);
+  });
+
+  /** Every variant of a case, taken again under what a test changed. */
+  const takenNow = async (each: Case) => {
+    const records = new Map<string, CardRecord>();
+    for (const [name, variant] of VARIANTS) records.set(name, await record(each, variant));
+    return records;
+  };
+
+  it.each<[string, Lay, Lay]>([
+    [
+      'locations',
+      (config) => ({ show_location: true, ...config }),
+      (config) => ({ show_location: false, ...config }),
+    ],
+    [
+      'the switcher’s layouts',
+      (config) => ({
+        ...config,
+        toolbar: {
+          view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+          ...(config.toolbar as object),
+        },
+      }),
+      (config) => ({
+        ...config,
+        toolbar: {
+          view_switcher_layouts: ['list', 'column', 'month'],
+          ...(config.toolbar as object),
+        },
+      }),
+    ],
+    [
+      'the layout',
+      (config) => ({ view: 'list', ...config }),
+      (config) => ({ view: 'month', ...config }),
+    ],
+  ])(
+    'stays usable once a default changes for every card: %s',
+    { timeout: 120_000 },
+    async (_name, was, is) => {
+      // The case as someone writes it who leaves each of these to its default.
+      const { view: _view, ...config } = list.config;
+      const each: Case = { ...list, config };
+      const earlier = rewrite(was);
+      const before = await record(each, plain);
+      earlier.mockRestore();
+      rewrite(is);
+      const records = await takenNow(each);
+      // The records above would all be new ones; the control has nothing to say about it.
+      expect(difference(before, records.get('no key')!, seeded)).toBeDefined();
+      expect(await against(each, records)).toEqual([]);
+    },
+  );
 });
 
 /**
@@ -1871,8 +2200,9 @@ function rows(editor: EditorUnderTest, prefix: string): string[] {
  */
 async function recordEditor(
   variant: (config: Record<string, unknown>) => Record<string, unknown>,
-): Promise<{ places: Map<string, string>; activity: string }> {
+): Promise<{ places: Map<string, string>; activity: string; record: CardRecord }> {
   const recorder = new Recorder();
+  const loadsBefore = vi.mocked(Loader.loadTodos).mock.calls.length;
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   recorder.install(seededStorage());
@@ -1949,12 +2279,42 @@ async function recordEditor(
     await editorOverview(editor);
     editor.remove();
     await play(null);
-    return { places, activity: JSON.stringify(recorder.activity(), null, 2) };
+    const activity = recorder.activity();
+    return {
+      places,
+      activity: JSON.stringify(activity, null, 2),
+      record: {
+        // Its pages name to-dos on purpose, and what it writes is the configuration it was given.
+        dom: '',
+        activity: {
+          ...activity,
+          messages: activity.messages.filter((line) => !/^(?:config-changed|edit) /.test(line)),
+        },
+        loads: vi.mocked(Loader.loadTodos).mock.calls.length - loadsBefore,
+        elementListeners: [...recorder.elementListeners],
+        session: [...recorder.sessionCalls],
+      },
+    };
   } finally {
     document.body.replaceChildren();
     recorder.uninstall();
     vi.useRealTimers();
   }
+}
+
+/** Each variant's editor, recorded once for its record and its control. */
+const edited = new Map<string, ReturnType<typeof recordEditor>>();
+
+/**
+ * What the editor shows and does for one variant.
+ *
+ * @param name - The variant's
+ * @returns Its record
+ */
+function editorOf(name: string): ReturnType<typeof recordEditor> {
+  const taking = edited.get(name) ?? recordEditor(VARIANTS.find(([each]) => each === name)![1]);
+  edited.set(name, taking);
+  return taking;
 }
 
 describe('the reads remembering calendar-subscription support', () => {
@@ -2017,8 +2377,8 @@ describe('the editor, for a card without a to-do list', () => {
   it('records the same in every place it shows', { timeout: 300_000 }, async () => {
     const byPlace = new Map<string, Map<string, string[]>>();
     const activities = new Map<string, string[]>();
-    for (const [name, variant] of VARIANTS) {
-      const { places, activity } = await recordEditor(variant);
+    for (const [name] of VARIANTS) {
+      const { places, activity } = await editorOf(name);
       for (const [place, dom] of places) {
         const variants = byPlace.get(place) ?? new Map<string, string[]>();
         variants.set(dom, [...(variants.get(dom) ?? []), name]);
@@ -2048,6 +2408,31 @@ describe('the editor, for a card without a to-do list', () => {
     await expect(activityText).toMatchFileSnapshot(
       './__snapshots__/todo-zero-impact/editor-activity.txt',
     );
+  });
+});
+
+describe('the editor, for a card without a to-do list, against the same build', () => {
+  it('does no to-do work, whatever the card names', { timeout: 300_000 }, async () => {
+    for (const [name] of VARIANTS) {
+      expect(todoWork((await editorOf(name)).record, ''), name).toEqual([]);
+    }
+  });
+
+  it('finds an editor that asks for a list', { timeout: 120_000 }, async () => {
+    const { updated } = CalendarCardProEditor.prototype as unknown as {
+      updated(...args: unknown[]): void;
+    };
+    let asked = false;
+    vi.spyOn(
+      CalendarCardProEditor.prototype as unknown as { updated(...args: unknown[]): void },
+      'updated',
+    ).mockImplementation(function (this: { hass: Types.Hass }, ...args) {
+      updated.apply(this, args);
+      if (!asked) void this.hass.callWS?.({ type: 'todo/item/list', entity_id: 'todo.chores' });
+      asked = true;
+    });
+    const { record: work } = await recordEditor((config) => config);
+    expect(todoWork(work, '')).toEqual([expect.stringMatching(/^a message: callWS /)]);
   });
 });
 

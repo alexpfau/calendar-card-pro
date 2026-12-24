@@ -5,25 +5,43 @@
  *
  * `tests/todo-zero-impact.test.ts` holds such cards to records taken before to-dos existed. A
  * release that changes how every card draws changes those records on purpose, and from then on they
- * say what changed, no longer that none of it is the to-dos'. These two say that, from what one
- * build does in one run:
+ * say what changed, no longer that none of it is the to-dos'. These say that, from what one build
+ * does in one run:
  *
- * - {@link todoWork}, the ledger: nothing a card did is to-do work. Every trace to-dos can leave is
- *   named by what it is, whichever part of the card left it.
- * - {@link difference}, the relation: a card whose configuration names to-dos but holds no valid
- *   list is the plain card of the same build, node for node and call for call.
+ * - {@link todoWork}, the ledger: a card crossed none of the boundaries to-do work has to cross,
+ *   whatever the function doing it is called and wherever it lives: a message or a service of the
+ *   `todo` domain, a `todo.*` entity read from `hass`, `todos.js` loaded or fetched, a to-do list
+ *   named in the browser's storage. Behind them, as a second net, every timer, observer, listener,
+ *   storage key and element that carries a to-do name.
+ * - {@link difference}, the relation: of two cards that differ in to-do options alone, neither with
+ *   a valid list, the one does exactly what the other does, node for node and call for call.
+ * - {@link cardModules}: what of `src/todos/` a card's own file loads, whether it has lists or not.
  *
  * The ledger finds work every card does alike, which the relation cannot. The relation finds a
- * reaction to a to-do line that leaves nothing with a to-do name, which the ledger cannot. What
- * neither can see is work every card does alike that names no to-do anywhere.
+ * reaction to a to-do line that crosses no boundary and has no to-do name, which the ledger cannot.
+ *
+ * 🚨 **What neither can see** is something every card does alike that crosses no boundary and names
+ * no to-do: an unmarked wrapper drawn on every card, or a timer under a neutral name that does
+ * nothing yet. Two cards of one build have it both. Only the records see it, or a reader.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+
+import ts from 'typescript';
+
 import type { Activity } from './zero-impact';
 
-/** What one card did: its document while drawn, its activity, and the loads of `todos.js`. */
+/** What one card did while it was recorded. */
 export interface CardRecord {
+  /** The document while the card was drawn. */
   readonly dom: string;
   readonly activity: Activity;
+  /** How often it asked for `todos.js`. */
   readonly loads: number;
+  /** Listeners it added to elements, which the activity leaves out: type, element and caller. */
+  readonly elementListeners: ReadonlyArray<string>;
+  /** Its `sessionStorage` calls, as the activity writes `localStorage`'s. */
+  readonly session: ReadonlyArray<string>;
 }
 
 /** A function of the to-dos', by its file or its name, as `callerInSrc` writes both. */
@@ -53,6 +71,8 @@ export const TODO_TRACES = [
   'a style sheet',
 ] as const;
 
+type Trace = (typeof TODO_TRACES)[number];
+
 /** The function a line of activity names, `setTimeout(0) by CalendarCardPro._x @ src/…`. */
 export const callerOf = (line: string): string | undefined => / by (.+ @ src\/.+)$/.exec(line)?.[1];
 
@@ -67,53 +87,91 @@ export function byTodos(line: string): boolean {
   return caller !== undefined && (TODO_CALLERS.has(caller) || TODO_CALLER.test(caller));
 }
 
-/** An element, by tag, class or attribute, that only to-dos draw. */
-const TODO_ELEMENT = /^\s*<[^>]*?(?:todo|sidebar|day-line|day-stems|day-axis|\bdock)/i;
+/** A to-do list by its entity id, or the `todo` domain or one of its message types by name. */
+const TODO_NAMED = /\btodo\.\w|"todo(?:"|\/)/;
+
+/** A class, an id, a tag or an attribute that only to-dos draw. */
+const TODO_HOOK = /todo|sidebar|\bday-(?:line|stems|axis)\b|\bdock/i;
+
+/**
+ * What a document's line hooks styles and scripts to, and never what it says to a reader: the tag,
+ * its attributes' names, its classes, ids and `data-` values, and the custom properties it sets. A
+ * calendar called Team TODO is no to-do.
+ */
+function hooksOf(line: string): string {
+  const [, tag, attributes] = /^\s*<([\w-]+)(.*)>$/.exec(line) ?? [];
+  if (tag === undefined) return '';
+  const hooks = [tag];
+  for (const [, name, value] of attributes.matchAll(/ ([^\s=]+)="((?:[^"\\]|\\.)*)"/g)) {
+    hooks.push(name);
+    if (['class', 'id', 'part', 'slot', 'for'].includes(name)) hooks.push(value);
+    // A `data-` value may be a name someone gave: only the view's own, or a list's entity id.
+    if (name.startsWith('data-') && /^todos?$|\btodo\.\w/.test(value)) hooks.push(value);
+    if (name === 'style') hooks.push(...(value.match(/--[\w-]+/g) ?? []));
+  }
+  return hooks.join(' ');
+}
+
+/** What a card is known to do for another reason. */
+export interface Known {
+  /** How often it walks every state of `hass`, each a read of the lists' too. */
+  readonly walks?: number;
+}
 
 /**
  * Every trace of to-do work in what a card did, in words; none for a card without lists.
  *
  * @param record - What the card did
  * @param seams - The eager to-do style sheet, as the document's record names a sheet
- * @returns The traces, each once
+ * @param known - What it does for another reason
+ * @returns The traces, each as often as it was left
  */
-export function todoWork({ dom, activity, loads }: CardRecord, seams: string): string[] {
-  const found = (
-    what: (typeof TODO_TRACES)[number],
-    lines: ReadonlyArray<string>,
-    test: (line: string) => boolean,
-  ) => lines.filter(test).map((line) => `${what}: ${line.trim()}`);
-  const names = (line: string) => /todo/i.test(line);
-  // `states.todo.x`, `services.todo`, and `?todo.x`, asked for with `in`. A walk over every state,
-  // as the event popover's for the calendars it can write to, reads each once and is no to-do's.
-  const walks = activity.hassReads['states.*'] ?? 0;
+export function todoWork(
+  { dom, activity, loads, elementListeners, session }: CardRecord,
+  seams: string,
+  { walks = 0 }: Known = {},
+): string[] {
+  const found = (what: Trace, lines: ReadonlyArray<string>, test: (line: string) => boolean) =>
+    lines.filter(test).map((line) => `${what}: ${line.trim()}`);
+  const reads = activity.hassReads;
+  // A walk reads every state, so a walk nobody declared is one that may be looking for lists.
+  const known = Math.min(walks, reads['states.*'] ?? 0);
   const readForTodos = (path: string) =>
-    /(?:^|\.)\??todo(?:\.|$)/.test(path) &&
-    !(/^states\.todo\.\w+$/.test(path) && activity.hassReads[path] <= walks);
-  const work = [
+    /^states\.(?:\*|todo\.\w+)$/.test(path)
+      ? reads[path] > known
+      : /(?:^|\.)\??todo(?:\.|$)/.test(path);
+  return [
     ...(loads > 0 ? [`loads todos.js: ${loads} times`] : []),
-    ...found('a message', activity.messages, names),
-    ...found('a request', activity.requests, names),
-    ...found('a read of hass', Object.keys(activity.hassReads), (path) => readForTodos(path)),
-    // By the key, never by what is stored under another: a chip's key may name a list.
-    ...found('storage', activity.storage, (call) => /^\w+ \S*(?:todo|sidebar)/i.test(call)),
+    ...found(
+      'a message',
+      activity.messages,
+      (line) => TODO_NAMED.test(line) || /^show-dialog \S*todo/i.test(line),
+    ),
+    ...found('a request', activity.requests, (line) => /todo/i.test(line)),
+    ...found('a read of hass', Object.keys(reads), readForTodos),
+    // By the key, or by a list named in what is written under another.
+    ...found(
+      'storage',
+      [...activity.storage, ...session],
+      (call) => /^\w+ \S*(?:todo|sidebar)/i.test(call) || TODO_NAMED.test(call),
+    ),
     ...found('a timer', activity.timers, byTodos),
     ...found('an observer', activity.observers, byTodos),
-    ...found('a listener', activity.listeners, byTodos),
-    ...found('an element', dom.split('\n'), (line) => TODO_ELEMENT.test(line)),
+    ...found('a listener', [...activity.listeners, ...elementListeners], byTodos),
+    ...found('an element', dom.split('\n'), (line) => TODO_HOOK.test(hooksOf(line))),
     ...found('a style sheet', dom.split('\n'), (line) => line.trim() === `#adopted ${seams}`),
   ];
-  return [...new Set(work)];
 }
 
 /**
  * The record as lines, with the key this card's choices are stored under masked: it is made from
  * the configuration as written, so two configurations that do the same have two of them.
  */
-function linesOf({ dom, activity, loads }: CardRecord, seeded: ReadonlySet<string>): string[] {
-  const text = [dom, JSON.stringify(activity, null, 1), `loads ${loads}`].join('\n');
+function linesOf(record: CardRecord, seeded: ReadonlySet<string>): string[] {
+  const { dom, activity, loads, elementListeners, session } = record;
+  const rest = { activity, loads, elementListeners, session };
   // Stored as JSON inside a JSON string, a key's quotes are escaped.
-  return text
+  return `${dom}\n${JSON.stringify(rest, null, 1)}`
     .replace(
       /(\\?")([0-9a-z]+)(\\?":\{\\?"(?:view|hidden|only|at)\\?")/g,
       (all, open, key, rest) => (seeded.has(key) ? all : `${open}[this card]${rest}`),
@@ -125,7 +183,7 @@ function linesOf({ dom, activity, loads }: CardRecord, seeded: ReadonlySet<strin
  * Where two cards of one build part, in words; undefined for two that do the same.
  *
  * @param plain - The card as it is
- * @param other - The card whose configuration names to-dos
+ * @param other - The card that differs from it in to-do options alone
  * @param seeded - The keys other cards' choices were stored under before either
  * @returns The first line that differs
  */
@@ -139,4 +197,63 @@ export function difference(
     if (ours[at] !== theirs[at]) return `line ${at + 1}: ${ours[at]} became ${theirs[at]}`;
   }
   return undefined;
+}
+
+/** What one file loads: modules by path, types left out, and how many it names by a URL alone. */
+function importsOf(file: string): { modules: string[]; byUrl: number } {
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+  const modules: string[] = [];
+  let byUrl = 0;
+  const add = (specifier: ts.Expression | undefined) => {
+    if (!specifier || !ts.isStringLiteralLike(specifier) || !specifier.text.startsWith('.')) return;
+    const base = resolve(dirname(file), specifier.text);
+    const path = [`${base}.ts`, join(base, 'index.ts')].find((each) => existsSync(each));
+    if (path) modules.push(path);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const names = clause?.namedBindings;
+      const named = names && ts.isNamedImports(names) ? names.elements : [];
+      const typesAlone =
+        clause?.isTypeOnly ||
+        (!clause?.name && named.length > 0 && named.every((each) => each.isTypeOnly));
+      if (!typesAlone) add(node.moduleSpecifier);
+    } else if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
+      add(node.moduleSpecifier);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      if (ts.isStringLiteralLike(node.arguments[0])) add(node.arguments[0]);
+      else byUrl += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { modules, byUrl };
+}
+
+/**
+ * What a card loads by itself, whether it has lists or not, read from its source: the ledger counts
+ * the loads that go through the loader, and this finds the one that goes round it.
+ *
+ * @param root - The repository
+ * @returns `todos`, the modules of `src/todos/` its own file reaches; `byUrl`, the modules that
+ *   import something by a URL, once per import. Both by path from the root, sorted
+ */
+export function cardModules(root: string): { todos: string[]; byUrl: string[] } {
+  const seen = new Set<string>();
+  const byUrl: string[] = [];
+  const open = [join(root, 'src/calendar-card-pro.ts')];
+  while (open.length > 0) {
+    const file = open.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const found = importsOf(file);
+    open.push(...found.modules);
+    for (let each = 0; each < found.byUrl; each += 1) byUrl.push(relative(root, file));
+  }
+  const todos = [...seen].map((file) => relative(root, file));
+  return {
+    todos: todos.filter((file) => file.startsWith('src/todos/')).sort(),
+    byUrl: byUrl.sort(),
+  };
 }
