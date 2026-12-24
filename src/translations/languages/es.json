@@ -25,6 +25,7 @@
   "durationTotal": "{duration} en total",
   "timeLeft": "termina en {duration}",
   "noEvents": "No hay eventos",
+  "noEventsLoaded": "No hay eventos de los calendarios que se cargaron",
   "loading": "Cargando eventos del calendario...",
   "error": "Error: La entidad del calendario no se encontró o está mal configurada",
   "setup": "Elige un calendario o una lista de tareas en la configuración de la tarjeta.",

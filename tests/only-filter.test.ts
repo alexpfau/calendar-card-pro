@@ -7,6 +7,7 @@
  * took, with the chips' own choices left as they were. Only Home Assistant is a fake.
  */
 
+import { render } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
 import { pushed } from './helpers/todo-fakes';
@@ -25,13 +26,14 @@ import {
 } from './helpers/todo-move-card';
 import { deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import type { DayPanelParams } from '../src/rendering/day-panel';
 import { LEGEND_CHANGED_EVENT, type LegendChange } from '../src/rendering/legend';
 import { rowShown } from '../src/todos/session';
 import {
   ONLY_UNASSIGNED,
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
-  readOnlyChoice,
+  readStoredFilter,
   writeOnlyChoice,
 } from '../src/utils/view-choice';
 
@@ -468,6 +470,63 @@ describe('Only', () => {
     expect(Object.values(chips(card))).toEqual([true, true, false]);
   });
 
+  it('draws its button beside chips only where it saves a press, on a card without lists (782)', async () => {
+    const at = home();
+    const card = (profiles: unknown[]) =>
+      mount(
+        {
+          type: 'custom:calendar-card-pro',
+          config_version: 7,
+          profiles,
+          entities: undefined,
+          todo_lists: undefined,
+          toolbar: { show: true, legend: 'chips' },
+        },
+        at,
+      );
+    const anna = { id: 'anna', name: 'Anna', calendars: [ANNA] };
+    const ben = { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] };
+    const leo = { id: 'leo', name: 'Leo', calendars: ['calendar.leo'] };
+    // With two chips, a press on the other shows one alone.
+    const two = await card([anna, ben]);
+    expect(Object.keys(chips(two))).toHaveLength(2);
+    expect($(two, '.legend-button')).toBeNull();
+    // Leo holds nothing, so Only has nobody to leave out.
+    const empty = await card([anna, { id: 'leo', name: 'Leo' }]);
+    expect($(empty, '.legend-button, .legend-menu-only')).toBeNull();
+    const three = await card([anna, ben, leo]);
+    expect($(three, '.legend-button')).not.toBeNull();
+    // The chips show who is hidden, so the button beside them says it without a dot.
+    await press(three, '.legend-chip[data-calendar="profile:ben"]');
+    const button = $(three, '.legend-button')!;
+    expect(button.classList).not.toContain('filtered');
+    expect(button.getAttribute('aria-label')).toMatch(/\. Hidden: Ben$/);
+    expect(button.title).toMatch(/\. Hidden: Ben$/);
+  });
+
+  it('says who is really shown once it is left, where a closed menu cannot hide it (782)', async () => {
+    const { card } = await cafe();
+    const said = () => {
+      const status = $(card, '.legend-status')!;
+      expect(status.closest('dialog')).toBeNull();
+      expect(status.getAttribute('role')).toBe('status');
+      return text(status);
+    };
+    await press(card, '.legend-chip[data-calendar="profile:leo"]');
+    expect(said()).toBe('');
+    await onlyFromMenu(card, 'Maya');
+    expect(said()).toBe('Only Maya shown.');
+    await onlyFromMenu(card, 'Maya');
+    expect(said()).toBe('Hidden: Leo');
+    // Left by a chip, whose own state says nothing of the others that come back with it.
+    await onlyFromMenu(card, 'Maya');
+    await press(card, '.legend-chip[data-calendar="profile:leo"]');
+    expect(said()).toBe('Everyone shown.');
+    await onlyFromMenu(card, 'Maya');
+    await press(card, '[data-action="show-all"]');
+    expect(said()).toBe('Everyone shown.');
+  });
+
   it('hides a profile left out of the filter while it shows another, and marks the button (782)', async () => {
     const at = home();
     const card = await mount(
@@ -719,9 +778,9 @@ describe('Only’s device memory', () => {
   it('keeps Only beside the view and the hidden calendars, and forgets it alone', () => {
     const fingerprint = configFingerprint({ a: 1 });
     expect(writeOnlyChoice(fingerprint, ONLY_UNASSIGNED)).toBe(true);
-    expect(readOnlyChoice(fingerprint)).toBe(ONLY_UNASSIGNED);
+    expect(readStoredFilter(fingerprint)?.only).toBe(ONLY_UNASSIGNED);
     expect(writeOnlyChoice(fingerprint, undefined)).toBe(true);
-    expect(readOnlyChoice(fingerprint)).toBeUndefined();
+    expect(readStoredFilter(fingerprint)?.only).toBeUndefined();
     expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
   });
 });
@@ -788,6 +847,30 @@ describe('Only beside a calendar that failed (backlog item 863)', () => {
     expect(notice(card)).toContain('calendar.leo');
     // Only Not assigned hides every calendar, so the days are empty because of the filter.
     expect($(card, '.content-container .calendars-hidden')).not.toBeNull();
+  });
+
+  it('says why in the Day Panel of a day that held an event, and nothing on one that held none (782)', async () => {
+    const card = await failing('2026-11-22');
+    await onlyFromMenu(card, 'Not assigned');
+    let source: DayPanelParams['source'] | undefined;
+    card.addEventListener('show-dialog', (event) => {
+      source = (event as CustomEvent<{ dialogParams: DayPanelParams }>).detail.dialogParams.source;
+    });
+    const rows = (day: Date) => {
+      (card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void })._openDayPanel(
+        day,
+        $(card, '.legend-button')!,
+      );
+      const into = document.createElement('div');
+      render(source!.rows(), into);
+      return into;
+    };
+    // Friday the 20th holds the lunch of the calendar that answered.
+    const emptied = rows(new Date(2026, 10, 20)).querySelector('.calendars-hidden');
+    expect(text(emptied!.querySelector('p'))).toBe('Every calendar is hidden by the filter.');
+    expect(rows(new Date(2026, 10, 21)).querySelector('.calendars-hidden')).toBeNull();
+    // Its to-do is still shown, so the day is not empty.
+    expect(rows(new Date(2026, 10, 22)).querySelector('.calendars-hidden')).toBeNull();
   });
 });
 

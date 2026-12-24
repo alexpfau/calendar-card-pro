@@ -17,18 +17,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:ben",
-      "label": "Ben",
-      "color": "var(--primary-color, #03a9f4)"
-    },
-    {
-      "id": "profile:leo",
-      "label": "Leo",
-      "color": "var(--primary-color, #03a9f4)"
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:ben",
     "profile:leo"

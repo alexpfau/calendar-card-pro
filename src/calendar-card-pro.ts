@@ -2662,7 +2662,7 @@ class CalendarCardPro extends LitElement {
    * Get events grouped by day
    */
   get groupedEvents(): Types.EventsByDay[] {
-    return EventUtils.groupEventsByDay(
+    const days = EventUtils.groupEventsByDay(
       this._shownEvents,
       this.effectiveConfig,
       this.isExpanded,
@@ -2670,6 +2670,32 @@ class CalendarCardPro extends LitElement {
       this.effectiveView,
       this.hass,
     );
+    // Where no calendar answered, the notice is not drawn at all.
+    if (this._emptyDays !== 'partial') return days;
+    // Not even the card's own `empty_day_text` may call a day free that a failed calendar may fill.
+    const summary = Localize.getTranslations(this.effectiveLanguage).noEventsLoaded;
+    return days.map((day) =>
+      day.events.some((event) => event._isEmptyDay)
+        ? {
+            ...day,
+            events: day.events.map((event) =>
+              event._isEmptyDay ? { ...event, summary, _isCustomEmptyText: true } : event,
+            ),
+          }
+        : day,
+    );
+  }
+
+  /**
+   * What the card may say of a day without events (backlog item 782): nothing while no calendar it
+   * shows has answered, only what the calendars that loaded say while another failed, else that the
+   * day has none. A failed calendar the filter or its conditions hide takes nothing from a day.
+   */
+  private get _emptyDays(): MonthRender.EmptyDays {
+    if (this._failedEntities.length === 0 || this._shownFailures.length === 0) return 'known';
+    if (!this._shownCalendarAnswered()) return 'unknown';
+    const hidden = this._addEventHiddenIds;
+    return this._shownFailures.some((id) => !hidden.has(id)) ? 'partial' : 'known';
   }
 
   /**
@@ -5341,6 +5367,18 @@ class CalendarCardPro extends LitElement {
           const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
           this._syncPanelIdentityStyles();
+          const emptied =
+            events.length === 0 && !(todoLeaves(todos)?.count(todos) ?? 0)
+              ? this._filterEmptied(day, eligibility)
+              : undefined;
+          if (emptied !== undefined) {
+            return Render.renderCalendarsHidden(
+              this.effectiveLanguage,
+              this.hass,
+              () => this._calendarFilter.setAllCalendars(true),
+              emptied,
+            );
+          }
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pages.pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -9650,7 +9688,7 @@ class CalendarCardPro extends LitElement {
     let groupedOnce: Types.EventsByDay[] | undefined;
     const grouped = () => (groupedOnce ??= this.groupedEvents);
     const noCalendarAnswered = this._shownFailures.length > 0 && !this._shownCalendarAnswered();
-    const unknownEmptyDays = noCalendarAnswered && this._todoAxis;
+    const emptyDays = this._emptyDays;
     // A narrow month's selected day and every day's list, decided once the events are in.
     let monthNarrow: MonthRender.MonthNarrow | undefined;
     this._month.monthListDrawn = null;
@@ -9695,7 +9733,7 @@ class CalendarCardPro extends LitElement {
             focusDay: this._month.monthTabStop(rowsStart),
             selectedDay: this._month.headingDayOnPage(this._pages.pageShown, new Date()),
             scaleLines: this._month.monthScaleLines,
-            unknownEmptyDays,
+            emptyDays,
           },
         );
       }
@@ -9866,7 +9904,7 @@ class CalendarCardPro extends LitElement {
         Localize.getTranslations(this.effectiveLanguage)[
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
-      unknownEmptyDays,
+      emptyDays === 'unknown',
     );
   }
 
@@ -10205,10 +10243,13 @@ class CalendarCardPro extends LitElement {
         (entityId) => hidden.has(entityId) || failed.includes(entityId),
       );
       const retry = (): void => this._retryFailed();
-      const rows: Render.FetchErrorRow[] = (
-        together && names.length > 0 ? [names] : names.map((name) => [name])
-      ).map((each) => ({ names: each, retry }));
-      if (todosUnsaid) rows.push({ names: [this._haString('panel.todo') ?? 'To-do lists'] });
+      const rows: Render.FetchErrorRow[] =
+        together && names.length > 0
+          ? [{ key: 'calendars', names, retry }]
+          : names.map((name, index) => ({ key: failed[index], names: [name], retry }));
+      if (todosUnsaid) {
+        rows.push({ key: 'todos', names: [this._haString('panel.todo') ?? 'To-do lists'] });
+      }
       notice = Render.renderFetchErrorNotice(
         rows,
         this.effectiveLanguage,
@@ -11021,6 +11062,21 @@ class CalendarCardPro extends LitElement {
         Constants.TIMING.REFRESH_CONFIRMATION,
       );
     }, turnLeft);
+  }
+
+  /**
+   * Why the Day Panel's day is empty where the filter hides the events it holds (backlog item 782).
+   * A day without any, and one a failed calendar may fill, say nothing here.
+   *
+   * @param day - The day, at local midnight
+   * @param config - What decides the day's events, as its rows are listed
+   * @returns The words, or undefined where the filter took nothing from the day
+   */
+  private _filterEmptied(day: Date, config: Types.Config): string | undefined {
+    if (this._calendarFilter.activeHiddenCalendars.size === 0) return undefined;
+    const events = this.events.filter((event) => !Visibility.entryHidden(event, this._visibility));
+    const held = MonthDay.monthDayEvents(events, config, day, this.effectiveLanguage, this.hass);
+    return held.length > 0 ? this._calendarFilter.emptiedText() : undefined;
   }
 
   /** Asks for the events again from a failed calendar's row, as the refresh button does. */

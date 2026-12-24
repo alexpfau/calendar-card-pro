@@ -33,6 +33,7 @@
   "durationTotal": "{duration} no total",
   "timeLeft": "termina em {duration}",
   "noEvents": "Nenhum evento",
+  "noEventsLoaded": "Nenhum evento dos calendários carregados",
   "loading": "Carregando eventos do calendário...",
   "error": "Erro: A entidade do calendário não foi encontrada ou está configurada incorretamente",
   "setup": "Escolha um calendário ou uma lista de tarefas nas configurações do cartão.",

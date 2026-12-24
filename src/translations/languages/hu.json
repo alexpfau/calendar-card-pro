@@ -25,6 +25,7 @@
   "eventCount": "{count} esemény",
   "eventCountOne": "{count} esemény",
   "noEvents": "Nincs esemény",
+  "noEventsLoaded": "Nincs esemény a betöltött naptárakban",
   "loading": "Naptárbejegyzések betöltése...",
   "error": "Hiba: Naptár entitás nem található vagy nem megfelelően konfigutált",
   "setup": "Válassz egy naptárt vagy teendőlistát a kártya beállításaiban.",

@@ -25,6 +25,7 @@
   "durationTotal": "{duration} total",
   "timeLeft": "{duration} left",
   "noEvents": "No events",
+  "noEventsLoaded": "No events from the calendars that loaded",
   "loading": "Loading calendar events...",
   "error": "Error: Calendar entity not found or improperly configured",
   "setup": "Choose a calendar or to-do list in the card settings.",

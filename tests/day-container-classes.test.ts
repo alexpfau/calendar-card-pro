@@ -767,7 +767,10 @@ describe('theming.md card-mod selectors', () => {
           view,
           false,
           false,
-          Render.renderFetchErrorNotice([{ names: ['Ben'], retry: () => {} }], 'en'),
+          Render.renderFetchErrorNotice(
+            [{ key: 'calendar.ben', names: ['Ben'], retry: () => {} }],
+            'en',
+          ),
           {
             labeled,
             heading: {
@@ -869,7 +872,10 @@ describe('theming.md card-mod selectors', () => {
         'list',
         false,
         false,
-        Render.renderFetchErrorNotice([{ names: ['Ben'], retry: () => {} }], 'en'),
+        Render.renderFetchErrorNotice(
+          [{ key: 'calendar.ben', names: ['Ben'], retry: () => {} }],
+          'en',
+        ),
         {
           labeled: true,
           heading: {

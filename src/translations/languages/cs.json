@@ -25,6 +25,7 @@
   "durationTotal": "celkem {duration}",
   "timeLeft": "ještě {duration}",
   "noEvents": "Žádné události",
+  "noEventsLoaded": "Žádné události z načtených kalendářů",
   "loading": "Načítání událostí z kalendáře...",
   "error": "Chyba: Entita kalendáře nebyla nalezena nebo je nesprávně nakonfigurována",
   "setup": "Vyberte kalendář nebo seznam úkolů v nastavení karty.",

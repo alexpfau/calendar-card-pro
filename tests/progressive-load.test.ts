@@ -1070,7 +1070,7 @@ describe('a calendar still out (backlog item 837)', () => {
 
     await settleFor(card, 30_000);
     expect(card.isInitialLoad).toBe(false);
-    expect(drawn(card)).toEqual(['✓ No events']);
+    expect(drawn(card)).toEqual(['No events from the calendars that loaded']);
     expect(failureNotice(card)).toContain('calendar.ben');
     expect(waiting(card)).toBeNull();
   });

@@ -218,6 +218,8 @@ function leaves(root: ShadowRoot): Element[] {
   return [...root.querySelectorAll('*')].filter(
     (each) =>
       each.localName !== 'style' &&
+      // Said, never drawn, so no pointer lands on it.
+      !each.matches('.legend-status') &&
       (each.localName === 'svg' || (each.closest('svg') === null && each.children.length === 0)),
   );
 }

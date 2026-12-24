@@ -246,12 +246,18 @@ controller's.
 - **The button marks what this device hides (backlog item 782).** Its dot (`.filtered`) and the words
   after its name come from one answer: whom Only shows, else `Legend.hiddenNames` less what the
   configuration starts hidden (`startsHidden`), so a card that starts a calendar hidden is not marked
-  for it.
+  for it (`Legend.filterState`). Beside chips the button says it without the dot.
+- **Only's button beside chips** is drawn where it saves a press (`LegendOnly.besideChips`): on a card
+  with lists, else from three chips on. A card without lists where fewer than two
+  profiles hold a calendar offers no Only at all.
+- **A press says what it did** in the menu's status while the menu is open, its dialog making the rest
+  inert, and else in the card's own (`renderLegendStatus`), below the toolbar's rows.
 - **An emptied body says why.** Where every entry the visibility conditions show is hidden by the
   filter (`hidesEveryCalendar`), the card draws `Render.renderCalendarsHidden` in place of the days,
   ahead of the empty day and of a failure's bare notice, unless the days hold a to-do of a list
   shown. Its Show all, like Only's ×, goes with the press, so `noteLegendFocus` hands its focus to
-  the filter's button.
+  the filter's button. The Day Panel of a day whose events the filter hides draws the same
+  (`_filterEmptied`), saying who is hidden where not everyone is.
 - **To-dos follow their profiles.** `TodoHost.peopleFilter` hands `todos.js` the ids of the
   profiles whose chips are off (off only while everything the chip holds is), and under Only the
   profile's own lists (`whole`) and the profile, or Not assigned. `Session.filtered()` applies one

@@ -25,6 +25,7 @@
   "durationTotal": "{duration} totalt",
   "timeLeft": "{duration} igjen",
   "noEvents": "Ingen hendelser",
+  "noEventsLoaded": "Ingen hendelser fra kalenderne som ble lastet",
   "loading": "Laster kalenderhendelser...",
   "error": "Feil: Kalenderenheten ble ikke funnet eller er ikke konfigurert riktig",
   "setup": "Velg en kalender eller en gjøremålsliste i kortinnstillingene.",

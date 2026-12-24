@@ -33,6 +33,7 @@
   "durationTotal": "{duration} insgesamt",
   "timeLeft": "noch {duration}",
   "noEvents": "Keine Termine",
+  "noEventsLoaded": "Keine Termine aus den geladenen Kalendern",
   "loading": "Kalendereinträge werden geladen...",
   "error": "Fehler: Kalender-Entität nicht gefunden oder falsch konfiguriert",
   "setup": "Wähle einen Kalender oder eine To-do-Liste in den Karteneinstellungen.",

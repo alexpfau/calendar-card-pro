@@ -121,7 +121,7 @@ export class FilterController {
    * What the filter's Only shows on this device (backlog item 823): a chip's key, the key of Not
    * assigned (`ViewChoice.ONLY_UNASSIGNED`), or null for everyone the chips show. A selection of its
    * own beside `hiddenCalendars`, which it never changes, so leaving it brings the chips back as
-   * they were. Read and written beside them (`ViewChoice.readOnlyChoice`), reset with them, and
+   * they were. Read and written beside them (`ViewChoice.readStoredFilter`), reset with them, and
    * taken up from another card or tab as they are. Read through `onlyActive`, which drops one the
    * card no longer offers.
    */
@@ -196,12 +196,12 @@ export class FilterController {
     this.listsMatchStorage = true;
     const start = this._startHiddenCalendars();
     const stored = this.wantsLegend
-      ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
+      ? ViewChoice.readStoredFilter(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    this._startHiding([...(stored ?? start), ...(hiddenLists ?? this._startHiddenLists())]);
+    this._startHiding([...(stored?.hidden ?? start), ...(hiddenLists ?? this._startHiddenLists())]);
     this._hiddenMatchesStorage = stored !== undefined;
-    // What Only shows on this device, read beside the chips' choices (backlog item 823).
-    this._only = this.wantsOnly ? (ViewChoice.readOnlyChoice(fingerprint) ?? null) : null;
+    // What Only shows on this device, read with the chips' choices (backlog item 823).
+    this._only = this.wantsOnly ? (stored?.only ?? null) : null;
   }
 
   /**
@@ -328,15 +328,13 @@ export class FilterController {
     if (!this.wantsLegend || fingerprint === null || !this._hiddenMatchesStorage) {
       return;
     }
-    const stored = ViewChoice.readStoredHiddenCalendars(
+    const stored = ViewChoice.readStoredFilter(
       fingerprint,
       ViewChoice.deviceStorage(),
       this._startHiddenCalendars(),
     );
     if (stored === undefined) return;
-    if (this.wantsOnly) {
-      this._adoptOnly(ViewChoice.readOnlyChoice(fingerprint) ?? null);
-    }
+    if (this.wantsOnly) this._adoptOnly(stored.only ?? null);
 
     const calendars = this._hideableIds();
     // Lists storage did not take stay as this card holds them, as the calendars would.
@@ -344,7 +342,7 @@ export class FilterController {
     const heldLists = this.listsMatchStorage
       ? this._storedHiddenLists()
       : [...this.hiddenCalendars].filter((id) => lists.has(id));
-    const next = [...stored, ...heldLists].filter((id) => calendars.has(id));
+    const next = [...stored.hidden, ...heldLists].filter((id) => calendars.has(id));
     const current = this.hiddenCalendars;
     if (next.length === current.size && next.every((id) => current.has(id))) return;
     this._adoptHiddenCalendars(next);
@@ -405,13 +403,16 @@ export class FilterController {
   /**
    * Whether the card offers Only (backlog items 823, 782): on every card with a legend and two or
    * more profiles, but one of plain lists, which draws no filter to choose Only in
-   * (`plainListsCard`).
+   * (`plainListsCard`), and one without lists where fewer than two profiles hold a calendar, which
+   * leaves Only nothing to leave out.
    */
   get wantsOnly(): boolean {
+    const config = this._host.config();
     return (
       this.wantsLegend &&
-      (this._host.config()._profiles?.profiles.length ?? 0) > 1 &&
-      !this.plainListsCard
+      (config._profiles?.profiles.length ?? 0) > 1 &&
+      !this.plainListsCard &&
+      (this._host.todoSetup().kind !== 'none' || Profiles.filterUnits(config.entities).length > 1)
     );
   }
 
@@ -995,7 +996,7 @@ export class FilterController {
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
-      ...(this.wantsOnly && { only: this._legendOnly(translations) }),
+      ...(this.wantsOnly && { only: this._legendOnly(translations, chips.length) }),
       onToggle: (id) => this.toggleCalendar(id),
       onSetMany: (many, shown) => this.showCalendars(many, shown),
       onDisclose: (id, open) => {
@@ -1011,14 +1012,17 @@ export class FilterController {
    * Not assigned, its words, and what a press does.
    *
    * @param translations - The card's strings
+   * @param chips - How many chips the legend lists
    * @returns Only, for the legend
    */
-  private _legendOnly(translations: Types.Translations): Legend.LegendOnly {
+  private _legendOnly(translations: Types.Translations, chips: number): Legend.LegendOnly {
     const chosen = this.onlyActive;
     return {
       ...(chosen !== null && { chosen }),
       unassignedKey: ViewChoice.ONLY_UNASSIGNED,
       unassigned: this._offersUnassigned,
+      // With two chips, a press on the other shows one alone, as Only would.
+      besideChips: this._host.todoSetup().kind !== 'none' || chips > 2,
       label: translations.only,
       heading: translations.showOnly,
       notAssigned: translations.notAssigned,
@@ -1281,11 +1285,7 @@ export class FilterController {
     );
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
     // A checkbox says its own state; these two change rows that focus is not on.
-    const legend = this.filterLegend();
-    if (!legend) return;
-    this._status = shown
-      ? Localize.getTranslations(this._host.effectiveLanguage()).everyoneShown
-      : legend.hiddenName.replace('{names}', () => Legend.hiddenNames(legend).join(', '));
+    this._status = this._shownNow();
   }
 
   /**
@@ -1339,7 +1339,11 @@ export class FilterController {
       }
     }
     this._adoptHiddenCalendars([...next]);
-    if (leftOnly) this._onlyChanged();
+    if (leftOnly) {
+      // A press on a chip says that chip's state; the others came back with it.
+      this._status = this._shownNow();
+      this._onlyChanged();
+    }
     if (fingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
@@ -1378,7 +1382,7 @@ export class FilterController {
     if (this._host.isBeingEdited() || !this.wantsOnly) return;
     if (key === this._only) return;
     this._only = key;
-    if (said) this._status = this._onlySaid();
+    if (said) this._status = this._shownNow();
     if (fingerprint !== null) {
       ViewChoice.writeOnlyChoice(fingerprint, key ?? undefined);
     }
@@ -1387,14 +1391,31 @@ export class FilterController {
     this._onlyChanged();
   }
 
-  /** What Only's status region says of what it shows now: "Only Anna shown.", "Everyone shown." */
-  private _onlySaid(): string {
+  /**
+   * What the status regions say of what the filter shows now: "Only Anna shown.", else who is
+   * hidden, by anyone at this device or by the configuration, else "Everyone shown."
+   */
+  private _shownNow(): string {
     const translations = Localize.getTranslations(this._host.effectiveLanguage());
     const legend = this.filterLegend();
-    const name = legend ? Legend.onlyChosenName(legend) : undefined;
-    return name === undefined
-      ? translations.everyoneShown
-      : translations.onlyStatus.replace('{name}', name);
+    if (!legend) return '';
+    const name = Legend.onlyChosenName(legend);
+    if (name !== undefined) return translations.onlyStatus.replace('{name}', () => name);
+    return Legend.filterState(legend) ?? translations.everyoneShown;
+  }
+
+  /**
+   * Why a day whose events the filter hides is empty (backlog item 782): every calendar is hidden,
+   * else whom Only shows, else who is hidden.
+   *
+   * @returns The words, or undefined where the filter hides nothing by name
+   */
+  emptiedText(): string | undefined {
+    if (this.hidesEveryCalendar) {
+      return Localize.getTranslations(this._host.effectiveLanguage()).calendarsHidden;
+    }
+    const legend = this.filterLegend();
+    return legend && Legend.filterState(legend);
   }
 
   /** Redraws for a change of Only, which changes what search and every surface show. */

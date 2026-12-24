@@ -615,6 +615,7 @@ describe('the calendar legend', () => {
     expect(childClasses(header)).toEqual([
       'card-toolbar toolbar-actions',
       'card-toolbar toolbar-heading chips-shown',
+      'legend-status',
     ]);
     expect(childClasses(headingRow(card))).toEqual([
       'toolbar-identity',
@@ -696,6 +697,7 @@ describe('the calendar legend', () => {
     expect(childClasses(root(withChips).querySelector('.header-container')!)).toEqual([
       'card-toolbar toolbar-actions',
       'card-toolbar toolbar-heading chips-shown',
+      'legend-status',
     ]);
     expect(headingLayout(withChips)).toEqual([
       'toolbar-identity',
@@ -1214,6 +1216,7 @@ describe('chips too wide for the heading row', () => {
     expect(childClasses(header)).toEqual([
       'card-toolbar toolbar-actions',
       'card-toolbar toolbar-heading',
+      'legend-status',
     ]);
     expect(controls(card, '.toolbar-start')).toEqual([
       'toolbar-button legend-button',

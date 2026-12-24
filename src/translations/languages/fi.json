@@ -46,6 +46,7 @@
   "durationTotal": "yhteensä {duration}",
   "timeLeft": "{duration} jäljellä",
   "noEvents": "Ei tapahtumia",
+  "noEventsLoaded": "Ei tapahtumia ladatuissa kalentereissa",
   "loading": "Ladataan kalenteritapahtumia...",
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
   "setup": "Valitse kalenteri tai tehtävälista kortin asetuksista.",

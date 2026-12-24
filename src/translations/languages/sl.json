@@ -25,6 +25,7 @@
   "durationTotal": "skupaj {duration}",
   "timeLeft": "še {duration}",
   "noEvents": "Ni dogodkov",
+  "noEventsLoaded": "Ni dogodkov iz naloženih koledarjev",
   "loading": "Nalagam dogodke...",
   "error": "Napaka: Entiteta ni bila najdena ali pa je nepravilno konfigurirana.",
   "setup": "V nastavitvah kartice izberite koledar ali seznam opravil.",

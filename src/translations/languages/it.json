@@ -25,6 +25,7 @@
   "durationTotal": "{duration} in totale",
   "timeLeft": "ancora {duration}",
   "noEvents": "Nessun evento",
+  "noEventsLoaded": "Nessun evento dai calendari caricati",
   "loading": "Caricamento eventi del calendario...",
   "error": "Errore: entità calendario non trovata o configurata in modo errato",
   "setup": "Scegli un calendario o una lista di attività nelle impostazioni della scheda.",

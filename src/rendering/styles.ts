@@ -1926,7 +1926,7 @@ const frameStyles = css`
 
   /* The folded legend carries a dot in the theme's primary color while this device hides a
      calendar the configuration does not start hidden, so a card filtered behind a closed menu
-     still says so. Ringed in the card's background,
+     still says so; beside chips, which show it, it carries none. Ringed in the card's background,
      so it reads on the gray pill and off it. */
   .legend-button {
     position: relative;
@@ -2301,7 +2301,8 @@ const frameStyles = css`
   }
 
   /* What Show all, Hide all and Only did, for a screen reader alone. */
-  .legend-menu-status {
+  .legend-menu-status,
+  .legend-status {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -6308,8 +6309,9 @@ const contentStyles = css`
     color: var(--primary-text-color);
   }
 
-  /* Said in place of the days while the filter hides every calendar, as the sidebar says it of its
-     lists: the words, and under them a button in the toolbar's pill. */
+  /* Said in place of the days while the filter hides every calendar, and in the Day Panel of a day
+     whose events it hides, as the sidebar says it of its lists: the words, and under them a button
+     in the toolbar's pill. */
   .calendars-hidden {
     display: flex;
     flex-direction: column;

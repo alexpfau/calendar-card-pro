@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 188216 c07b9ea7ebbb679e
+      #adopted 188234 8b7ccbcd82c72b6a
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -604,6 +604,9 @@ todos: policy and lock: dom 1, activity 1
           #text "\n      "
           #comment "?lit$#$"
           #comment "?"
+          #comment "?lit$#$"
+          <span class="legend-status" role="status">
+            #comment "?lit$#$"
           #comment "?"
           #text "\n      "
         #text "\n\n      "
@@ -1701,7 +1704,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 188216 c07b9ea7ebbb679e
+      #adopted 188234 8b7ccbcd82c72b6a
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -2288,6 +2291,9 @@ todos: policy and lock: dom 1, activity 1
           #text "\n      "
           #comment "?lit$#$"
           #comment "?"
+          #comment "?lit$#$"
+          <span class="legend-status" role="status">
+            #comment "?lit$#$"
           #comment "?"
           #text "\n      "
         #text "\n\n      "
@@ -3134,7 +3140,6 @@ todos: policy and lock: dom 1, activity 1
   "storage": [
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
-    "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice"
   ],
   "storageAfter": {
@@ -3191,7 +3196,6 @@ todos: policy and lock: dom 1, activity 1
     "window remove storage by CalendarCardPro.disconnectedCallback @ src/calendar-card-pro.ts"
   ],
   "storage": [
-    "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice",
     "getItem calendar_card_pro_view_choice"

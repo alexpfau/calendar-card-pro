@@ -25,6 +25,7 @@
   "durationTotal": "toplam {duration}",
   "timeLeft": "{duration} kaldı",
   "noEvents": "Etkinlik yok",
+  "noEventsLoaded": "Yüklenen takvimlerde etkinlik yok",
   "loading": "Takvim etkinlikleri yükleniyor...",
   "error": "Hata: Takvim içeriği bulunamadı veya yanlış yapılandırılmış",
   "setup": "Kart ayarlarından bir takvim veya yapılacaklar listesi seçin.",

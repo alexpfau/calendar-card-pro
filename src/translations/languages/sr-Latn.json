@@ -25,6 +25,7 @@
   "durationTotal": "ukupno {duration}",
   "timeLeft": "još {duration}",
   "noEvents": "Nema događaja",
+  "noEventsLoaded": "Nema događaja iz učitanih kalendara",
   "loading": "Učitavanje događaja iz kalendara...",
   "error": "Greška: Entitet kalendara nije pronađen ili je neispravno konfigurisan",
   "setup": "Izaberite kalendar ili listu obaveza u podešavanjima kartice.",

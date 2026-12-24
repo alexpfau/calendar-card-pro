@@ -17,18 +17,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:anna",
-      "label": "Anna",
-      "color": "#e91e63"
-    },
-    {
-      "id": "profile:ben",
-      "label": "Ben",
-      "color": "var(--primary-color, #03a9f4)"
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:anna",
     "profile:ben"

@@ -2582,6 +2582,8 @@ export interface CustomCard {
 export interface Translations {
   loading: string;
   noEvents: string;
+  /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
+  noEventsLoaded: string;
   error: string;
   /** Label before the names of calendars that could not be loaded. */
   loadFailed: string;

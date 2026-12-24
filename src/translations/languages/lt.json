@@ -33,6 +33,7 @@
   "durationTotal": "iš viso {duration}",
   "timeLeft": "dar {duration}",
   "noEvents": "Nėra įvykių",
+  "noEventsLoaded": "Nėra įvykių iš įkeltų kalendorių",
   "loading": "Įkeliami kalendoriaus įvykiai...",
   "error": "Klaida: Kalendoriaus objektas nerastas arba neteisingai sukonfigūruotas",
   "setup": "Kortelės nustatymuose pasirinkite kalendorių arba užduočių sąrašą.",

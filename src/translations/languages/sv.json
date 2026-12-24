@@ -25,6 +25,7 @@
   "durationTotal": "{duration} totalt",
   "timeLeft": "{duration} kvar",
   "noEvents": "Inga händelser",
+  "noEventsLoaded": "Inga händelser från de kalendrar som lästes in",
   "loading": "Laddar kalenderhändelser...",
   "error": "Fel: Kalenderentiteten hittades inte eller är felaktigt konfigurerad.",
   "setup": "Välj en kalender eller en att-göra-lista i kortets inställningar.",

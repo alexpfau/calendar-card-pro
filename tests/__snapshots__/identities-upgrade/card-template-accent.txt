@@ -17,18 +17,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:ben",
-      "label": "Ben",
-      "color": "{{ states(\"input_text.wall_accent\") }}"
-    },
-    {
-      "id": "profile:leo",
-      "label": "Leo",
-      "color": "#43a047"
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:ben",
     "profile:leo"

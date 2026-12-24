@@ -18,7 +18,7 @@ import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
-  readStoredHiddenCalendars,
+  readStoredFilter,
   writeHiddenCalendars,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -304,7 +304,7 @@ describe('a calendar hidden by default', () => {
     await settle(second);
     expect(titles(first)).toEqual(['Dentist']);
     expect(titles(second)).toEqual(['Dentist']);
-    expect(readStoredHiddenCalendars(fingerprintFor(), localStorage, [BEN_KEY])).toEqual([BEN_KEY]);
+    expect(readStoredFilter(fingerprintFor(), localStorage, [BEN_KEY])?.hidden).toEqual([BEN_KEY]);
   });
 
   it.each([

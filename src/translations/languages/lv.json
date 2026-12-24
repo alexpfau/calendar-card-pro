@@ -33,6 +33,7 @@
   "durationTotal": "kopā {duration}",
   "timeLeft": "vēl {duration}",
   "noEvents": "Nav notikumu",
+  "noEventsLoaded": "Nav notikumu no ielādētajiem kalendāriem",
   "loading": "Ielādē kalendāra notikumus...",
   "error": "Kļūda: Kalendāra entitīja nav atrasta vai nav pareizi konfigurēta",
   "setup": "Kartītes iestatījumos izvēlieties kalendāru vai darāmo lietu sarakstu.",

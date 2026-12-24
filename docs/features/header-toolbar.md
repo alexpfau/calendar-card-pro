@@ -396,10 +396,12 @@ while the editor is open, else as a menu.
   [The To-dos View](/features/todos#the-to-dos-view).
 - **The filter button carries a dot** while this device hides a calendar or list the card doesn't
   [start hidden](#starting-a-calendar-hidden), so a card filtered behind a closed menu still says
-  so. A screen reader hears who is hidden with the button's name.
+  so. Beside chips, which gray out themselves, it carries none. Its tooltip names who is hidden, and
+  a screen reader hears it with the button's name.
 - **With every calendar hidden, the card says so** in place of its days, "Every calendar is hidden by
   the filter.", with a **Show all** button. A card whose shown lists have dated to-dos on those days
-  draws the days with them instead.
+  draws the days with them instead, and the [Day Panel](/features/month-view#the-day-panel) of a day
+  whose events are hidden says who is, with the same button.
 - **A list shares its profile's chip.** On a card with to-do lists the menu has one heading,
   **Profiles**, over every profile in the order written, those of lists alone included; see
   [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
@@ -469,7 +471,8 @@ tablet each worker sees what is theirs in one press, and the next one switches i
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside refresh"></video><br>
 
 It is chosen in the calendar filter's menu on a card whose toolbar shows the filter and that has two
-or more [profiles](/features/people), and needs no option of its own. A card of plain lists alone,
+or more [profiles](/features/people), and needs no option of its own. A card without to-do lists needs
+two profiles that each hold a calendar. A card of plain lists alone,
 each profile one list and nothing else, draws no filter and so no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
 
 ```yaml
@@ -505,8 +508,9 @@ toolbar:
   on it again shows everyone. The menu stays open, so the next person is one press away. On a card
   that [assigns to-dos](/features/todos#assignees-priority), **Not assigned** at the menu's end
   shows the to-dos nobody took.
-- **The filter's button is always drawn on such a card**, beside the chips too, so Only is one
-  press away at every width. Under Only every chip but the one shown is gray; where the chips fold
+- **The filter's button stays beside the chips**, so Only is one press away at every width: on a card
+  with to-do lists always, on one without from three chips on. With two, a press on the other chip
+  does the same. Under Only every chip but the one shown is gray; where the chips fold
   into the button, as on most phones, and in the To-dos view, a line under the heading says so,
   **Only Kofi**, and its **×** shows everyone again.
 - **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos

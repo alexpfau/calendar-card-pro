@@ -180,9 +180,10 @@ const drawn = (card: CardUnderTest): string[] =>
 
 /**
  * The one row a day drawn empty holds. Where a calendar answered beside one that failed, the days
- * are drawn, empty ones included, beside the notice (backlog item 837).
+ * are drawn, empty ones included, beside the notice (backlog item 837), and say so of the calendars
+ * that loaded alone (backlog item 782).
  */
-const EMPTY_DAY = ['✓ No events'];
+const EMPTY_BESIDE_FAILURE = ['No events from the calendars that loaded'];
 
 const failureNotice = (card: CardUnderTest): string =>
   card.shadowRoot!.querySelector('.fetch-error')?.textContent?.trim() ?? '';
@@ -1036,7 +1037,7 @@ describe('a calendar that empties while another fails', () => {
     ha.events['calendar.ben'] = [];
     await settleFor(card, 30 * 60_000);
 
-    expect(drawn(card)).toEqual(EMPTY_DAY);
+    expect(drawn(card)).toEqual(EMPTY_BESIDE_FAILURE);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -1051,7 +1052,7 @@ describe('a calendar that empties while another fails', () => {
     ha.change('calendar.ben', []);
     await settleFor(card, 1000);
 
-    expect(drawn(card)).toEqual(EMPTY_DAY);
+    expect(drawn(card)).toEqual(EMPTY_BESIDE_FAILURE);
     expect(failureNotice(card)).toContain('calendar.anna');
     expect(load.mock.calls.filter(([mode]) => mode === 'live')).toHaveLength(1);
   });
@@ -1124,7 +1125,7 @@ describe('a calendar that empties while another fails', () => {
 
     // The bound is read by a load, and Anna is asked for every 30 minutes by now.
     await settleFor(card, 90 * 60_000);
-    expect(drawn(card)).toEqual(EMPTY_DAY);
+    expect(drawn(card)).toEqual(EMPTY_BESIDE_FAILURE);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 
@@ -1273,7 +1274,7 @@ describe('a calendar that fails while another answers with events', () => {
     void card.refreshEvents();
     await settleFor(card, 100);
 
-    expect(drawn(card)).toEqual(EMPTY_DAY);
+    expect(drawn(card)).toEqual(EMPTY_BESIDE_FAILURE);
     expect(failureNotice(card)).toContain('calendar.anna');
   });
 

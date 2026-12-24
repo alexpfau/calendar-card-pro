@@ -752,6 +752,49 @@ describe('a calendar that failed (backlog item 782)', () => {
     expect(root(card).activeElement).toBe(refreshButton(card));
   });
 
+  it('hands focus to no other calendar’s Retry once its own recovers', async () => {
+    fail('calendar.ben', 'calendar.leo');
+    const card = await mount(THREE);
+    const leo = retry(card, 1);
+    retry(card).focus();
+    fail('calendar.leo');
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(rows(card)).toEqual(["Couldn't load: calendar.leo"]);
+    expect(retry(card)).toBe(leo);
+    expect(root(card).activeElement).toBe(refreshButton(card));
+  });
+
+  it('keeps every day from reading as free, whatever the card calls an empty day', async () => {
+    const notices = (card: CardUnderTest) =>
+      new Set(
+        [...root(card).querySelectorAll('.empty-day-title')].map((title) =>
+          title.textContent!.trim(),
+        ),
+      );
+    const config = {
+      ...THREE,
+      show_empty_days: true,
+      empty_day_text: 'Free!',
+      toolbar: { show: true, legend: 'menu' as const },
+    };
+    fail('calendar.ben');
+    const card = await mount(config);
+    expect(notices(card)).toEqual(new Set(['No events from the calendars that loaded']));
+    expect(notices(await mount({ ...config, view: 'column' }))).toEqual(
+      new Set(['No events from the calendars that loaded']),
+    );
+    // Hidden by the filter, the failed calendar takes nothing from a day.
+    root(card)
+      .querySelector<HTMLElement>('.legend-menu-row[data-calendar="profile:ben"] input')!
+      .click();
+    await settle(card);
+    expect(notices(card)).toEqual(new Set(['Free!']));
+    fail();
+    expect(notices(await mount(config))).toEqual(new Set(['Free!']));
+  });
+
   it('leaves focus on the card itself where nothing else in it takes focus', async () => {
     fail('calendar.ben');
     const card = await mount({
