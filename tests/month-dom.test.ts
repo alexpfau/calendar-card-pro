@@ -2,8 +2,8 @@
  * The month view's DOM, drawn by the card itself from a fake Home Assistant.
  *
  * Mounted rather than rendered piece by piece, because what a month draws depends on what
- * the card hands its renderer: the six weeks of the page (`_monthRowsStart`), the configuration
- * resolved for month, and the line capacity it measures (`_syncMonthCapacity`). Each property a
+ * the card hands its renderer: the six weeks of the page (`_month.monthRowsStart`), the configuration
+ * resolved for month, and the line capacity it measures (`_month.syncMonthCapacity`). Each property a
  * month cell is meant to have is asserted by value, and one representative month is pinned as a
  * snapshot, read before it was committed. Zones that move the arithmetic are covered in
  * `month-dom.dst.test.ts`.
@@ -258,7 +258,7 @@ function layOut(card: CardUnderTest, layout: Layout = {}): void {
 
 /** Sets the capacity the card would measure, and draws again. */
 async function withCapacity(card: CardUnderTest, capacity: number): Promise<void> {
-  (card as unknown as { _monthCapacity: number })._monthCapacity = capacity;
+  (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = capacity;
   card.requestUpdate();
   await card.updateComplete;
 }

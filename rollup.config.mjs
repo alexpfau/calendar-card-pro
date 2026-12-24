@@ -421,6 +421,110 @@ function isHidden(node) {
   );
 }
 
+/** The interface a class names as its `_host`, or undefined: what makes it a controller. */
+function hostTypeOf(node) {
+  const [first] = node.members.find(ts.isConstructorDeclaration)?.parameters ?? [];
+  if (!first || !isHidden(first) || first.name.getText() !== '_host') return undefined;
+  return first.type && ts.isTypeReferenceNode(first.type) ? first.type.getText() : undefined;
+}
+
+/**
+ * The names by which the card and its controllers reach each other, where terser may rename them.
+ *
+ * A controller is a class whose constructor takes `private readonly _host: XHost`, an interface of
+ * its own file: a view's part of the card element (`rendering/month-controller.ts`). The names are
+ * its public members and those of its host interface. One is renamed only where every use of it in
+ * `src/` is one of these, all inside the card's bundle: its declaration in a controller or a host
+ * interface, a key of the object a method declared to return only host interfaces makes, or a read
+ * of it off `this` in a controller, off `this._host`, or off a field holding a `new` controller.
+ * Any other property, key, member or string of the same name keeps it, so a name shared with an
+ * element's own (`config`, `hass`, `renderRoot`) ships as written.
+ *
+ * @param files - The parsed sources, `{ path, ast }`
+ * @returns The names
+ */
+function controllerMembers(files) {
+  const controllers = new Set();
+  const hosts = new Set();
+  const own = files.filter(({ path }) => !path.includes(EDITOR_SOURCES));
+  for (const { ast } of own) {
+    const interfaces = new Set(
+      ast.statements.filter(ts.isInterfaceDeclaration).map((n) => n.name.text),
+    );
+    for (const node of ast.statements.filter(ts.isClassDeclaration)) {
+      const host = hostTypeOf(node);
+      if (!host || !interfaces.has(host)) continue;
+      controllers.add(node);
+      hosts.add(host);
+    }
+  }
+  const classNames = new Set([...controllers].map((node) => node.name.text));
+  const enclosing = (node, test) => {
+    while (node && !test(node)) node = node.parent;
+    return node;
+  };
+  const inController = (node) => controllers.has(enclosing(node, ts.isClassLike));
+  const fields = new Set(['_host']);
+  for (const { ast } of own) {
+    (function visit(node) {
+      const made = ts.isPropertyDeclaration(node) && node.initializer;
+      if (made && ts.isNewExpression(made) && classNames.has(made.expression.getText())) {
+        fields.add(node.name.getText());
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+  const isThis = (node) => node.kind === ts.SyntaxKind.ThisKeyword;
+  const makesHost = (literal) => {
+    const method = enclosing(literal, ts.isMethodDeclaration);
+    const type = method?.type;
+    const parts = !type ? [] : ts.isIntersectionTypeNode(type) ? [...type.types] : [type];
+    return (
+      ts.isReturnStatement(literal.parent) &&
+      literal.parent.parent === method?.body &&
+      parts.length > 0 &&
+      parts.every((part) => hosts.has(part.getText()))
+    );
+  };
+  const names = new Set();
+  const kept = new Set();
+  for (const { ast } of files) {
+    (function visit(node) {
+      if (ts.isPropertyAccessExpression(node)) {
+        const from = node.expression;
+        const follows =
+          (isThis(from) && inController(node)) ||
+          (ts.isPropertyAccessExpression(from) &&
+            isThis(from.expression) &&
+            fields.has(from.name.text) &&
+            (from.name.text !== '_host' || inController(node)));
+        if (!follows) kept.add(node.name.text);
+      } else if (ts.isStringLiteralLike(node)) {
+        if (!ts.isLiteralTypeNode(node.parent)) kept.add(node.text);
+      } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        kept.add((node.propertyName ?? node.name).getText());
+      } else if (
+        node.name &&
+        (ts.isClassElement(node) ||
+          ts.isTypeElement(node) ||
+          ts.isObjectLiteralElement(node) ||
+          ts.isEnumMember(node) ||
+          (ts.isParameter(node) && ts.getModifiers(node)?.length))
+      ) {
+        const name = node.name.getText();
+        const declares =
+          (ts.isClassElement(node) && controllers.has(node.parent)) ||
+          (ts.isInterfaceDeclaration(node.parent) && hosts.has(node.parent.name.text)) ||
+          (ts.isPropertyAssignment(node) && makesHost(node.parent));
+        if (declares) names.add(name);
+        else kept.add(name);
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+  return [...names].filter((name) => !name.startsWith('_') && !kept.has(name));
+}
+
 /**
  * The card's own members terser may rename, by rule rather than by list: undecorated `private`
  * and `protected` members outside the editor whose names start with `_`. The separate to-do
@@ -434,6 +538,9 @@ function isHidden(node) {
  * anything but `this` or `super`. Plain names in the to-do build are also kept if they occur
  * as string values, where names like `ambiguous` can have a separate meaning. Only classes
  * without a base class contribute plain names, leaving inherited lifecycle methods alone.
+ *
+ * What the card and its controllers call on each other is renamed as well, without an underscore
+ * (`controllerMembers`), so moving a member into a controller costs the bundle no name.
  *
  * Home Assistant and card-mod reach the card through its public members, its DOM and its custom
  * properties, never through a private member.
@@ -517,7 +624,9 @@ export function cardPrivateMembers(root = 'src', todos = false) {
     })(ast);
   }
 
-  const names = [...declared].filter((name) => !kept.has(name)).sort();
+  const names = [...declared].filter((name) => !kept.has(name));
+  if (!todos) names.push(...controllerMembers(files));
+  names.sort();
   const renamed = new Set(names);
   for (const { path, ast } of files) {
     (function visit(node) {
