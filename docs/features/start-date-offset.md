@@ -217,6 +217,8 @@ day_tap_action:
 The card reads its days and times in the time zone your Home Assistant profile sets, as every
 other card does. Its **Time zone** setting is your device's own zone by default; choose
 **Use server time zone** there, and a tablet in another zone shows the card in Home Assistant's.
+To find it, open your user page by your name at the bottom of Home Assistant's side menu, then
+**Localization** → **Time zone**. Before Home Assistant 2026.10, it is on the user page itself.
 
 That zone decides which day is today and which day each event falls on, the times the card
 prints, the rows Grid draws them on and the line marking now, the weeks Month draws, the

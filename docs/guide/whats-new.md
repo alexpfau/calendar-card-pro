@@ -6,7 +6,28 @@ Each entry below covers a whole minor release line — the `X.Y.0` release plus 
 patch that followed it — so this page reads as the card's progression from the first
 public release in January 2025 to today.
 
-## Latest Release: v7.1
+## Latest Release: v7.2
+
+- 🪪 **Profiles**: put a person's or a place's calendars and to-do lists [under one name](/features/people), and they share one color, one picture and one button in the calendar filter. Link a Home Assistant person and the profile takes their name and picture
+- 🙂 **A Face Before Each Title**: on a card with two or more profiles, every event and to-do starts with [its profile's avatar](/features/people#avatars-before-a-title), a small round picture, icon, emoji or initials
+- 👁️ **Who Sees It, & What Needs No Button**: [**Who Sees It**](/features/people#who-sees-a-profile) on a profile's page shows everything under it only to the people or at the times you choose, and turning off [**Show in Calendar Filter**](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) keeps one, such as a shopping list's, out of the filter
+- ☑️ **Assigned To & Priority**: [assign a to-do to one or several people](/features/todos#assignees-priority), staff with no calendar of their own included, and mark it low, medium or high. Both are kept in the to-do's notes, on lists whose to-dos can have them
+- 🎯 **Only**: open the calendar filter's menu and [press **Only** beside a name](/features/header-toolbar#showing-one-profile-with-only) to see just that person's calendars and to-dos, or press **Not assigned** for the to-dos nobody has yet. The new [Coffee Shop](/guide/coffee-shop) story is built on it
+- 🏷️ **Labels & Colors by Words**: [rules on a calendar](/features/filtering#labels-colors-by-words) give an event a label, a color or both by the words in its title, and the editor offers to turn a calendar added once per word into one. [**Match Words**](/features/filtering#matching-whole-words) can look for whole words, or only at the start of a title
+- 🕰️ **Your Home's Time Zone**: with **Time zone** set to **Use server time zone** in your Home Assistant user settings, under **Localization**, [every day and time on the card](/features/start-date-offset#which-time-zone-the-card-uses) is your home's, on a device in any zone
+- 🔍 **A Page for the Day You Tap**: a card can [start on the date in its page's address](/features/start-date-offset#starting-on-the-day-in-the-page-url), so a tap on a day in your month opens a dashboard page with just that day
+- 🖥️ **Full Size Over the Whole Screen**: the card opened full size can [cover everything](/features/actions#opening-the-card-full-size), Home Assistant's sidebar and header too, and it opens on the day you pressed
+- 📆 **Week by Week**: the arrows of a Monday-to-Friday card [go from one Monday to the next](/features/header-toolbar#paging-through-dates)
+- ➕ **One Event, Several Calendars**: check more than one under **Calendar** in a new event and [each gets a copy](/features/actions#adding-to-several-calendars). With **Filter Duplicates** on they show as one event, whose details open each calendar's copy
+- ⚙️ **An Editor Built Around Profiles**: [**Add**](/features/editor#adding-a-profile) offers matching people, calendars and lists and can create a new list or calendar in Home Assistant, and [**All Calendars & Lists**](/features/editor#all-calendars-lists) drags them from one profile to another
+- 🚀 **Starting a Card**: a to-do list picked under **By entity** now [offers cards too](/guide/usage#your-first-card), named in your language, and a card without a calendar or list says how to choose one
+- ↔️ **Names That Scroll**: the filter's buttons [scroll sideways](/features/header-toolbar#showing-hiding-calendars) where they don't all fit, and fold into one button only on narrower cards
+- ⚠️ **Changes to Existing Cards**: your cards keep working, but the first change you save in the visual editor stores a card in a format v7.1 can't read, so [copy your whole dashboard first](/guide/upgrading#upgrading-to-profiles-in-v72). Calendars without a color get one, a label that is one picture, icon or emoji becomes a round avatar, and a new to-do from **+** has no date. The [release notes](/RELEASE_NOTES#calendar-card-pro-v720) list every change
+- 🐛 **Panels on a Zoomed Page**: after zooming in with two fingers, details, menus and search open where you are looking rather than off screen
+- 🐛 **When a Calendar Fails**: the card no longer draws empty days beside "Couldn't load" where it has nothing left to show, and [keeps the days that hold to-dos](/features/performance#when-a-calendar-fails-to-load)
+- 🐛 **High Contrast & Safari**: colored dots, the filter's buttons and the selected layout stay visible in Windows' high contrast, and a one-line to-do sits in the middle of its row in Safari
+
+## v7.1
 
 - ✏️ **Edit a To-do Where It Is**: in the To-dos view a press on an open, editable to-do [opens its row for editing](/features/todos#editing-in-place), title, notes and date as far as the list stores them; leaving the row saves and Escape throws the change away
 - ↕️ **Sort Each List**: a list's **Sort by** button orders the open to-dos on its page [by due date, alphabetically or in your own order](/features/todos#sorting-a-list), which can be dragged and is saved in Home Assistant, and `default_sort` sets where every list starts
