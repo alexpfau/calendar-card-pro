@@ -484,9 +484,16 @@ describe('full size, in v8’s shape', () => {
         list: { days_to_show: 9, card_height: '1px', event_gap: '4px' },
       },
       month: { day_list: { narrow_card_height: '1px', scroll: 'off' } },
-      overlay: { agenda: { event_gap: '9px' }, toolbar: { search: false } },
+      todos: { rings: 'left' },
+      // Its lists and what they do are the opener's, whatever stands here.
+      overlay: {
+        agenda: { event_gap: '9px' },
+        toolbar: { search: false },
+        todos: { rings: 'off' },
+      },
     };
     const full = composeFullSize(card);
+    expect(full.todos).toEqual(card.todos);
     expect(full.view).toBe('time_grid');
     expect([full.views, full.narrow, full.height, full.config_version]).toEqual([
       undefined,

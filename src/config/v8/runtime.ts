@@ -101,13 +101,23 @@ function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
 }
 
 /**
+ * The view a card opens in, or that To-dos leads back to. Nothing draws Year yet; until then a card
+ * that opens in it opens in List.
+ *
+ * @param config - A configuration in v8's shape: the card's, or full size's
+ * @returns The view
+ */
+export function openingView(config: Raw): Types.EffectiveView {
+  return drawnBy(config, readStarts(config, kindOf(config)).under) ?? 'list';
+}
+
+/**
  * A configuration in v8's shape in the form `setConfig` has always read.
  *
  * @param config - A configuration in v8's shape: the card's, or full size's (`composeFullSize`)
- * @param kind - What the card holds; full size's is its opener's
  * @returns The configuration; a new object, the input is not changed
  */
-export function toRuntime(config: Raw, kind: TodoKind = kindOf(config)): Record<string, unknown> {
+export function toRuntime(config: Raw): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
     // A layout's name that holds no block says nothing, and is no part of today's shape either.
@@ -115,8 +125,8 @@ export function toRuntime(config: Raw, kind: TodoKind = kindOf(config)): Record<
     if (key !== 'views' && !isLayout) out[key] = value;
   }
   out.config_version = 7;
-  // Nothing draws Year yet; until then a card that opens in it opens in List.
-  const view = drawnBy(config, readStarts(config, kind).under) ?? 'list';
+  const kind = kindOf(config);
+  const view = openingView(config);
   if (config.view === 'todos' && kind !== 'none') out.view = 'todos';
   else if (config.view !== undefined || view !== 'list') out.view = view;
   for (const each of VIEWS) {

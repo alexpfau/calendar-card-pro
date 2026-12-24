@@ -618,8 +618,9 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
 ### v8's Configuration
 
 v8.0's YAML takes the card's shape: a block per layout (`agenda`, `time_grid`, `month`, `year`)
-holding a block per mode, and the nearest value written wins. `config/v8/` reads it, and nothing in
-the card calls it yet.
+holding a block per mode, and the nearest value written wins. `setConfig` reads every card through
+`config/v8/`, an older one upgraded in memory, once per configuration; the card never writes one. The
+editor still opens and saves v7's shape.
 
 - **`shape.ts`** tells a v8 card, an older one and one holding lines of both apart, by its keys as
   well as its number. The keys come from `types.ts` › `V8_KEYS`, which `tests/v8-shape.test.ts`

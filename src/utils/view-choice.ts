@@ -34,8 +34,11 @@ import { VIEWS } from '../config/views';
 // CONSTANTS
 //-----------------------------------------------------------------------------
 
-/** The one `localStorage` key, shared by every card on every dashboard of this device. */
-export const VIEW_CHOICE_STORAGE_KEY = 'calendar_card_pro_view_choice';
+/**
+ * The one `localStorage` key, shared by every card on every dashboard of this device. v8's own:
+ * v7 keeps its choices under the name without the ending, which `choice-carry.ts` moves here.
+ */
+export const VIEW_CHOICE_STORAGE_KEY = 'calendar_card_pro_view_choice_v8';
 
 /**
  * Bumped when the stored shape changes; an entry of any other version is ignored.
@@ -59,12 +62,25 @@ export const ONLY_UNASSIGNED = '@unassigned';
  */
 export const MAX_VIEW_CHOICES = 50;
 
+/**
+ * How each view is stored: the layout it is part of, and the mode where the layout has several
+ * views. A layout without a mode opens in the one the card says.
+ */
+export const STORED_VIEWS: Readonly<
+  Record<Types.EffectiveView, { readonly view: string; readonly mode?: string }>
+> = {
+  list: { view: 'agenda', mode: 'list' },
+  column: { view: 'agenda', mode: 'day_cards' },
+  grid: { view: 'time_grid' },
+  month: { view: 'month' },
+};
+
 //-----------------------------------------------------------------------------
 // TYPES
 //-----------------------------------------------------------------------------
 
 interface StoredChoice {
-  /** The view the switcher picked; absent to follow `view`. */
+  /** The view the switcher picked, stored as {@link STORED_VIEWS}; absent to follow `view`. */
   view?: Types.EffectiveView;
   /**
    * The calendars the legend hides, by entity id: absent while the card shows those its
@@ -79,11 +95,6 @@ interface StoredChoice {
   only?: string;
   /** When the choice was last changed, in milliseconds since the epoch; orders pruning. */
   at: number;
-}
-
-interface StoredChoices {
-  version: number;
-  choices: Record<string, StoredChoice>;
 }
 
 /** The part of `Storage` this module uses, so a test can hand it any stand-in. */
@@ -155,8 +166,12 @@ export function deviceStorage(): ChoiceStorage | null {
   }
 }
 
-function isView(value: unknown): value is Types.EffectiveView {
-  return VIEWS.some((view) => view === value);
+/** The view a stored layout and mode are drawn by, or undefined for one this build doesn't draw. */
+function storedView(entry: Readonly<Record<string, unknown>>): Types.EffectiveView | undefined {
+  return VIEWS.find((each) => {
+    const { view, mode } = STORED_VIEWS[each];
+    return entry.view === view && (mode === undefined || entry.mode === mode);
+  });
 }
 
 /**
@@ -211,7 +226,7 @@ function parseAll(text: string | null | undefined): Record<string, StoredChoice>
   const valid: Record<string, StoredChoice> = {};
   for (const [fingerprint, entry] of Object.entries(parsed.choices)) {
     if (!isConfigBlock(entry) || typeof entry.at !== 'number') continue;
-    const view = isView(entry.view) ? entry.view : undefined;
+    const view = storedView(entry);
     const hidden = hiddenIds(entry.hidden);
     const only = typeof entry.only === 'string' && entry.only !== '' ? entry.only : undefined;
     if (view === undefined && hidden === undefined && only === undefined) continue;
@@ -248,14 +263,18 @@ function writeAll(storage: ChoiceStorage | null, choices: Record<string, StoredC
 
   const kept = Object.entries(choices)
     .sort(([, a], [, b]) => b.at - a.at)
-    .slice(0, MAX_VIEW_CHOICES);
+    .slice(0, MAX_VIEW_CHOICES)
+    .map(([fingerprint, { view, ...rest }]) => [
+      fingerprint,
+      { ...(view !== undefined && STORED_VIEWS[view]), ...rest },
+    ]);
 
   try {
     if (kept.length === 0) {
       storage.removeItem(VIEW_CHOICE_STORAGE_KEY);
       return true;
     }
-    const payload: StoredChoices = { version: STORAGE_VERSION, choices: Object.fromEntries(kept) };
+    const payload = { version: STORAGE_VERSION, choices: Object.fromEntries(kept) };
     storage.setItem(VIEW_CHOICE_STORAGE_KEY, JSON.stringify(payload));
     return true;
   } catch {
@@ -488,55 +507,4 @@ export function onlyChoiceChange(
   const before = parseAll(change.oldValue)[fingerprint]?.only;
   const after = parseAll(change.newValue)[fingerprint]?.only;
   return before === after ? undefined : { only: after };
-}
-
-/**
- * Carries a device's choice from one fingerprint to another once, mapping the filter's keys: what
- * a card upgraded into profiles does on its first load (backlog item 821), from the fingerprint of
- * the configuration as written to that of its profile shape. A hidden key is replaced by its
- * successors, every one of them hidden, and kept beside them; Only on a key with one successor
- * moves to it, and on one that split is cleared, since showing one piece alone would show less
- * than before. The old choice is moved, not copied: it is forgotten once read, so a Reset made
- * afterwards is never undone by carrying it over again. Nothing is carried where the new
- * fingerprint already holds a choice, or the old one holds none.
- *
- * @param from - The old fingerprint
- * @param to - The new one
- * @param successors - Each old filter key's successors
- * @param storage - Where choices are kept
- * @param now - The time of the import
- * @returns Whether a choice was carried
- */
-export function importChoice(
-  from: string,
-  to: string,
-  successors: Readonly<Record<string, ReadonlyArray<string>>>,
-  storage: ChoiceStorage | null = deviceStorage(),
-  now: number = Date.now(),
-): boolean {
-  if (from === to) return false;
-  const choices = readAll(storage);
-  const old = choices[from];
-  if (old === undefined) return false;
-  delete choices[from];
-  if (Object.prototype.hasOwnProperty.call(choices, to)) {
-    writeAll(storage, choices);
-    return false;
-  }
-  const next: StoredChoice = { at: now };
-  if (old.view !== undefined) next.view = old.view;
-  if (old.hidden !== undefined) {
-    next.hidden = [...new Set(old.hidden.flatMap((key) => [...(successors[key] ?? []), key]))];
-  }
-  if (old.only !== undefined) {
-    const after = successors[old.only];
-    const only = after === undefined ? old.only : after.length === 1 ? after[0] : undefined;
-    if (only !== undefined) next.only = only;
-  }
-  if (next.view === undefined && next.hidden === undefined && next.only === undefined) {
-    writeAll(storage, choices);
-    return false;
-  }
-  choices[to] = next;
-  return writeAll(storage, choices);
 }

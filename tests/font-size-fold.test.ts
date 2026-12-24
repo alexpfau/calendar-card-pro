@@ -475,6 +475,12 @@ interface CardUnderTest extends HTMLElement {
   updateComplete: Promise<boolean>;
 }
 
+/** A path as a card draws it: a forecast's stands in a layout's block, beside its entity. */
+const onCard = (view: Types.EffectiveView, path: string, value: unknown) =>
+  path.startsWith('weather.')
+    ? { weather_entity: 'weather.home', [View.OVERRIDE_BLOCK_BY_VIEW[view]!]: at(path, value) }
+    : at(path, value);
+
 /** Mount a real card and read the custom properties off the rendered `ha-card`. */
 async function renderedProperties(config: Record<string, unknown>): Promise<CSSStyleDeclaration> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
@@ -510,8 +516,8 @@ describe('the rendered card', () => {
         ['list', '20 px', '20px'],
         ['column', '1.25 rem', '1.25rem'],
         ['grid', 'big', undefined],
-      ])('in %s view sets %o as %o', async (view, input, size) => {
-        const style = await renderedProperties({ view, ...at(path, input) });
+      ] as const)('in %s view sets %o as %o', async (view, input, size) => {
+        const style = await renderedProperties({ view, ...onCard(view, path, input) });
         const fallback = shipped(path);
 
         // An unset title emits no property at all, so the stylesheet's own fallback applies.
@@ -570,7 +576,7 @@ describe('a folded font size is reported', () => {
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 
-    card.setConfig({ entities: ['calendar.personal'], ...at(path, 'big') });
+    card.setConfig({ entities: ['calendar.personal'], ...onCard('list', path, 'big') });
 
     const reports = warn.mock.calls.filter(([message]) => String(message).includes(`${path} `));
     expect(reports).toHaveLength(1);

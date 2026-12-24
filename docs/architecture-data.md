@@ -178,9 +178,14 @@ the device choice above and the to-do choice below are what is read and written.
 ### To-do Choice
 
 A card with lists remembers what a viewer chose for its to-dos under its own key,
-`calendar_card_pro_todo_choice` (`TODO_CHOICE_STORAGE_KEY`), beside the device choice's, which it
+`calendar_card_pro_todo_choice_v8` (`TODO_CHOICE_STORAGE_KEY`), beside the device choice's, which it
 still writes its layout and hidden calendars to. Entries are keyed by the same configuration
 fingerprint, so an edit starts afresh.
+
+`utils/choice-carry.ts` decides what that key is (`keyOf`: the configuration in v8's shape, so the
+save that writes the shape changes nothing) and moves what v7 kept into v8's stores, whose names end
+in `_v8`. An older card asks for it on each load, once it is connected and not the editor's preview:
+the new record is written before the old one goes, and nothing says that it was carried.
 
 | Member        | Holds                                                                             | Read by    |
 | ------------- | --------------------------------------------------------------------------------- | ---------- |

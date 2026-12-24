@@ -16,13 +16,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { migrate } from '../src/config/migrate';
+import { choiceKey } from './helpers/device-choice';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
   type ChoiceStorage,
   VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
   forgetChoice,
   hiddenCalendarsChange,
   readHiddenCalendars,
@@ -84,8 +83,8 @@ const CONFIG = buildConfig({
   },
 });
 
-/** What the card keys its device's choices by: its configuration's profile shape. */
-const FINGERPRINT = configFingerprint(migrate(CONFIG as unknown as Record<string, unknown>).config);
+/** What the card keys its device's choices by: its configuration in v8's shape. */
+const FINGERPRINT = choiceKey(CONFIG);
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;

@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { choiceKey, storeBeforeV8 } from './helpers/device-choice';
 import { FIXTURES, mount, visible } from './helpers/identity-cards';
 import * as Config from '../src/config/config';
 import { migrate, overlayProfiles } from '../src/config/migrate';
@@ -17,12 +18,12 @@ import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
 import { PALETTE } from '../src/todos/colors';
 import type { TodoRoster } from '../src/todos/kit';
+import { carryChoices } from '../src/utils/choice-carry';
 import { buildLanes } from '../src/utils/lanes';
-import { TODO_CHOICE_STORAGE_KEY, importTodoChoice } from '../src/utils/todo-choice';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
-  importChoice,
   readOnlyChoice,
   readStoredHiddenCalendars,
 } from '../src/utils/view-choice';
@@ -467,29 +468,40 @@ describe('device memory across the upgrade', () => {
     removeItem: (key: string) => void storage.delete(key),
   };
 
+  /** v7's stores. */
+  const VIEW_V7 = 'calendar_card_pro_view_choice';
+  const TODO_V7 = 'calendar_card_pro_todo_choice';
+
+  /** Carries what v7 kept under the YAML as written, `old`, to a card's place in v8. */
+  const carry = (
+    to: string,
+    successors: Readonly<Record<string, ReadonlyArray<string>>>,
+    now = 2,
+  ) =>
+    carryChoices(
+      { key: to, profiles: 'profiles', written: 'old', successors },
+      ['view', 'todos'],
+      store,
+      now,
+    );
+
   beforeEach(() => {
     storage = new Map();
   });
 
   it('maps hidden chips to every successor, and Only to its one successor (A6)', () => {
     storage.set(
-      VIEW_CHOICE_STORAGE_KEY,
+      VIEW_V7,
       JSON.stringify({
         version: 1,
         choices: { old: { hidden: ['calendar.family'], only: 'calendar.anna', at: 1 } },
       }),
     );
     expect(
-      importChoice(
-        'old',
-        'new',
-        {
-          'calendar.family': ['profile:family', 'profile:family_2'],
-          'calendar.anna': ['profile:anna'],
-        },
-        store,
-        2,
-      ),
+      carry('new', {
+        'calendar.family': ['profile:family', 'profile:family_2'],
+        'calendar.anna': ['profile:anna'],
+      }),
     ).toBe(true);
     expect(readStoredHiddenCalendars('new', store)).toEqual([
       'profile:family',
@@ -500,35 +512,34 @@ describe('device memory across the upgrade', () => {
   });
 
   it('clears Only on a chip that split, and never writes over a newer choice', () => {
-    const choices = {
-      old: { only: 'calendar.family', at: 1 },
-      kept: { view: 'grid', at: 1 },
-    };
-    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices }));
+    const choices = { old: { only: 'calendar.family', at: 1 } };
+    const kept = { kept: { view: 'time_grid', at: 1 } };
+    storage.set(VIEW_V7, JSON.stringify({ version: 1, choices }));
     const split = { 'calendar.family': ['profile:family', 'profile:family_2'] };
-    expect(importChoice('old', 'new', split, store, 2)).toBe(false);
+    expect(carry('new', split)).toBe(false);
     expect(readOnlyChoice('new', store)).toBeUndefined();
-    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices }));
-    expect(importChoice('old', 'kept', split, store, 2)).toBe(false);
+    storage.set(VIEW_V7, JSON.stringify({ version: 1, choices }));
+    storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices: kept }));
+    expect(carry('kept', split)).toBe(false);
     expect(
       (JSON.parse(storage.get(VIEW_CHOICE_STORAGE_KEY)!) as { choices: Raw }).choices.kept,
-    ).toEqual({ view: 'grid', at: 1 });
+    ).toEqual(kept.kept);
   });
 
   it('moves the old choice, so a Reset made after the upgrade is never undone', () => {
     storage.set(
-      VIEW_CHOICE_STORAGE_KEY,
+      VIEW_V7,
       JSON.stringify({ version: 1, choices: { old: { hidden: ['calendar.anna'], at: 1 } } }),
     );
     const successors = { 'calendar.anna': ['profile:anna'] };
-    expect(importChoice('old', 'new', successors, store, 2)).toBe(true);
+    expect(carry('new', successors)).toBe(true);
     const stored = JSON.parse(storage.get(VIEW_CHOICE_STORAGE_KEY)!) as {
       choices: Record<string, unknown>;
     };
     expect(Object.keys(stored.choices)).toEqual(['new']);
     // The Reset: this device forgets the card's choice.
     storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices: {} }));
-    expect(importChoice('old', 'new', successors, store, 3)).toBe(false);
+    expect(carry('new', successors, 3)).toBe(false);
     expect(readStoredHiddenCalendars('new', store)).toEqual([]);
   });
 
@@ -542,21 +553,21 @@ describe('device memory across the upgrade', () => {
     const list = (config.profiles as Raw[]).find((profile) => profile.name === 'Errands')!;
     expect(receipt.successors['todo.a']).toEqual([`profile:${list.id as string}`]);
     storage.set(
-      VIEW_CHOICE_STORAGE_KEY,
+      VIEW_V7,
       JSON.stringify({ version: 1, choices: { old: { only: 'todo.a', at: 1 } } }),
     );
-    expect(importChoice('old', 'new', receipt.successors, store, 2)).toBe(true);
+    expect(carry('new', receipt.successors)).toBe(true);
     expect(readOnlyChoice('new', store)).toBe(`profile:${list.id as string}`);
   });
 
   it('carries a list the filter hid to the profile it is under, its own id kept', () => {
     storage.set(
-      TODO_CHOICE_STORAGE_KEY,
+      TODO_V7,
       JSON.stringify({ version: 1, choices: { old: { hiddenLists: ['todo.shopping'], at: 1 } } }),
     );
     const { receipt } = migrate({ entities: ['calendar.ben'], todo_lists: 'todo.shopping' });
     expect(receipt.successors['todo.shopping']).toEqual(['profile:shopping']);
-    importTodoChoice({ fingerprint: 'old' }, { fingerprint: 'new' }, receipt.successors, store, 2);
+    carry('new', receipt.successors);
     const stored = JSON.parse(storage.get(TODO_CHOICE_STORAGE_KEY)!) as {
       choices: Record<string, { hiddenLists?: string[] }>;
     };
@@ -637,7 +648,7 @@ describe('device memory across the upgrade', () => {
       const fixture = FIXTURES['scalar-list'];
       const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };
       localStorage.setItem(
-        TODO_CHOICE_STORAGE_KEY,
+        TODO_V7,
         JSON.stringify({
           version: 1,
           choices: { [configFingerprint(raw)]: { hiddenLists: ['todo.shopping'], at: 1 } },
@@ -668,7 +679,7 @@ describe('device memory across the upgrade', () => {
         VIEW_CHOICE_STORAGE_KEY,
         JSON.stringify({
           version: 1,
-          choices: { [configFingerprint(raw)]: { hidden: ['profile:maya'], at: 1 } },
+          choices: { [choiceKey(raw)]: { hidden: ['profile:maya'], at: 1 } },
         }),
       );
       const states = (card: Awaited<ReturnType<typeof mount>>) =>
@@ -695,21 +706,14 @@ describe('device memory across the upgrade', () => {
     it('starts with the chips an older card hid on this device, keyed by profile', async () => {
       const fixture = FIXTURES['family-anna'];
       const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };
-      localStorage.setItem(
-        VIEW_CHOICE_STORAGE_KEY,
-        JSON.stringify({
-          version: 1,
-          choices: { [configFingerprint(raw)]: { hidden: ['calendar.family'], at: 1 } },
-        }),
-      );
+      storeBeforeV8(raw, { hidden: ['calendar.family'] });
       const card = await mount(fixture.config, fixture);
       const chips = (visible(card) as { chips: Array<{ id: string; state: string }> }).chips;
       expect(chips.filter((chip) => chip.state === 'false').map((chip) => chip.id)).toEqual([
         'profile:family',
         'profile:family_2',
       ]);
-      const upgraded = configFingerprint(migrate(raw).config);
-      expect(readStoredHiddenCalendars(upgraded)).toEqual([
+      expect(readStoredHiddenCalendars(choiceKey(raw))).toEqual([
         'profile:family',
         'profile:family_2',
         'calendar.family',

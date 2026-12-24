@@ -7,11 +7,12 @@ import { describe, expect, it } from 'vitest';
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
 import { type Raw, omit } from './helpers/v8-cards';
 import * as Profiles from '../src/config/migrate';
-import { migrate } from '../src/config/v8/migrate';
+import { migrate, upgrade as upgradeV8 } from '../src/config/v8/migrate';
 import {
   type ChoiceStore,
   carryChoices,
   forgetChoices,
+  keysOf,
   readChoice,
   storeName,
 } from '../src/utils/choice-carry';
@@ -27,13 +28,8 @@ const CARD = {
   todo_lists: ['todo.anna'],
   toolbar: { show: true },
 };
-const upgrade = Profiles.migrate(CARD);
-const KEYS = {
-  key: configFingerprint(migrate(CARD)),
-  profiles: configFingerprint(upgrade.config),
-  written: configFingerprint(CARD),
-};
-const SUCCESSORS = upgrade.receipt.successors;
+const KEYS = keysOf(upgradeV8(CARD), CARD);
+const { successors: SUCCESSORS } = KEYS;
 const EVERY: ChoiceStore[] = ['view', 'todos', 'width'];
 const OLD = {
   view: 'calendar_card_pro_view_choice',
@@ -64,8 +60,7 @@ function storage() {
 }
 type Store = ReturnType<typeof storage>;
 
-const carry = (at: Store, stores = EVERY, now = 1000) =>
-  carryChoices(KEYS, stores, SUCCESSORS, at, now);
+const carry = (at: Store, stores = EVERY, now = 1000) => carryChoices(KEYS, stores, at, now);
 const records = (at: Store, name: string): Raw => {
   const text = at.items.get(name);
   return text === undefined ? {} : JSON.parse(text).choices;
@@ -79,10 +74,26 @@ const held = (at: Store, path = '/home') =>
   );
 const TODOS = { surface: 'todos', sidebarOpen: false, sidebarList: 'list:todo.anna', add: 'todo' };
 
+describe('the keys', () => {
+  it("are v7's own for what it kept, whether or not the upgrade found them", () => {
+    const expected = {
+      key: configFingerprint(migrate(CARD)),
+      profiles: v7.fingerprint(v7.migrate(CARD).config),
+      written: v7.fingerprint(CARD),
+      successors: Profiles.migrate(CARD).receipt.successors,
+    };
+    expect(KEYS).toEqual(expected);
+    // A card with a new line is upgraded from its old ones alone, and was kept under all of them.
+    const mixed = { ...CARD, agenda: { event_gap: '4px' } };
+    expect(upgradeV8(mixed).profiles).toBeUndefined();
+    expect(keysOf(upgradeV8(mixed), mixed).profiles).toBe(v7.fingerprint(v7.migrate(mixed).config));
+  });
+});
+
 describe('the names', () => {
   it("are v8's own, so v7 on the same device strips nothing", () => {
     expect(EVERY.map(storeName)).toEqual(EVERY.map((store) => OLD[store] + '_v8'));
-    expect(new Set(Object.values(KEYS)).size).toBe(3);
+    expect(new Set([KEYS.key, KEYS.profiles, KEYS.written]).size).toBe(3);
   });
 });
 
