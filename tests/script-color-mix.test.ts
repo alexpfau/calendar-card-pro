@@ -463,6 +463,8 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
   it('lists every one in the source by value', () => {
     expect(scriptMixes()).toEqual([
       'config/config.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
+      // Grid's own default as v7 shipped it, which an upgrade writes: the floor is found by value.
+      'config/v8/migrate.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
