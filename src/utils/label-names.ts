@@ -29,7 +29,7 @@ export interface EventOwner {
   readonly id?: string;
   /** The profile's name, or the calendar's where it is under none. */
   readonly name: string;
-  /** The calendar's own name, told apart from the profile's others. */
+  /** The calendar's own name, told apart from the profile's others; read when it is asked for. */
   readonly calendar: string;
   /** Whether the profile holds other calendars, so its name alone does not say which. */
   readonly several: boolean;
@@ -37,7 +37,7 @@ export interface EventOwner {
   readonly alone: boolean;
 }
 
-/** A face a row draws: its profile's id, and the name it is read by, a linked person's or its own. */
+/** A face a row draws: its profile's id, and the name it is read by. */
 export interface DrawnFace {
   readonly id: string;
   readonly name: string;
@@ -98,9 +98,12 @@ function contributors(
   return [{ entity, entry: listed }];
 }
 
-/** A card's owners by profile and calendar, `\n` between them, and whether it has one source. */
+/** A card's owners as they are asked for, by profile and calendar, and what they were read from. */
 interface KnownOwners {
   readonly hass: Types.Hass | null | undefined;
+  readonly profiles: ReadonlyArray<Types.Profile> | undefined;
+  readonly lists: unknown;
+  /** Whether everything on the card comes from one calendar or list. */
   readonly alone: boolean;
   readonly owners: Map<string, EventOwner>;
 }
@@ -109,48 +112,92 @@ const keyOf = (profile: string | undefined, calendar: string): string =>
   `${profile ?? ''}\n${calendar}`;
 
 /**
- * Each calendar's owner, by configuration, for as long as Home Assistant's object stays: a render
- * asks for every event, and each profile's names are read once.
+ * What is known of a card's owners, for as long as Home Assistant's object stays: a render asks for
+ * every event. By its calendars rather than its configuration, since each view reads a
+ * configuration of its own that shares them, and its profiles and lists.
  */
-const known = new WeakMap<Types.Config, KnownOwners>();
+const known = new WeakMap<Types.Config['entities'], KnownOwners>();
 
 /**
- * Every profile's calendars, each with its owner. Two of a profile's calendars named alike are told
- * apart as the filter's menu tells them.
+ * What is known of a card's owners, empty where anything they are read from has changed.
  *
  * @param config - Card configuration
  * @param hass - Home Assistant instance
- * @returns The owners
+ * @returns The owners read so far
  */
-function ownersOn(config: Types.Config, hass: Types.Hass | null | undefined): KnownOwners {
-  const kept = known.get(config);
-  if (kept !== undefined && kept.hass === hass) return kept;
+function knownOwners(config: Types.Config, hass: Types.Hass | null | undefined): KnownOwners {
   const profiles = config._profiles?.profiles;
+  const lists = config.todo_lists;
+  const kept = known.get(config.entities);
+  if (
+    kept !== undefined &&
+    kept.hass === hass &&
+    kept.profiles === profiles &&
+    kept.lists === lists
+  ) {
+    return kept;
+  }
   const alone = profiles
     ? soleSource(profiles)
     : new Set(config.entities.map((each) => (typeof each === 'string' ? each : each.entity)))
         .size <= 1;
-  const owners = new Map<string, EventOwner>();
-  for (const profile of profiles ?? []) {
-    if (profile.calendars.length === 0) continue;
-    const name = Profiles.profileNameOn(profile, config, hass);
-    const names = distinctNames(
-      profile.calendars.map((entity) => ({ entity, name: calendarName(entity, config, hass) })),
-      hass,
-    );
-    profile.calendars.forEach((entity, at) =>
-      owners.set(keyOf(profile.id, entity), {
-        id: profile.id,
-        name,
-        calendar: names[at],
-        several: names.length > 1,
-        alone,
-      }),
-    );
-  }
-  const fresh = { hass, alone, owners };
-  known.set(config, fresh);
+  const fresh = { hass, profiles, lists, alone, owners: new Map<string, EventOwner>() };
+  known.set(config.entities, fresh);
   return fresh;
+}
+
+/**
+ * One calendar's owner. A profile is read when one of its calendars is first asked for, all of
+ * them at once, and its calendars' names only once one is said: two named alike are told apart as
+ * the filter's menu tells them.
+ *
+ * @param entity - The calendar
+ * @param ownerId - The profile its entry sits under, if any
+ * @param config - Card configuration
+ * @param hass - Home Assistant instance
+ * @returns The owner
+ */
+function ownerOf(
+  entity: string,
+  ownerId: string | undefined,
+  config: Types.Config,
+  hass: Types.Hass | null | undefined,
+): EventOwner {
+  const { owners, profiles, alone } = knownOwners(config, hass);
+  const key = keyOf(ownerId, entity);
+  const kept = owners.get(key);
+  if (kept !== undefined) return kept;
+  const profile =
+    ownerId === undefined
+      ? undefined
+      : profiles?.find(({ id, calendars }) => id === ownerId && calendars.includes(entity));
+  if (profile === undefined) {
+    const name = calendarName(entity, config, hass);
+    const owner = { name, calendar: name, several: false, alone };
+    owners.set(key, owner);
+    return owner;
+  }
+  const name = Profiles.profileNameOn(profile, config, hass);
+  let names: string[] | undefined;
+  profile.calendars.forEach((calendar, at) =>
+    owners.set(keyOf(profile.id, calendar), {
+      id: profile.id,
+      name,
+      get calendar() {
+        names ??= distinctNames(
+          profile.calendars.map((each) => ({
+            entity: each,
+            name: calendarName(each, config, hass),
+          })),
+          hass,
+        );
+        return names[at];
+      },
+      several: profile.calendars.length > 1,
+      alone,
+    }),
+  );
+  return owners.get(key)!;
 }
 
 /**
@@ -167,21 +214,14 @@ export function eventOwners(
   hass?: Types.Hass | null,
 ): EventOwner[] {
   if (event._isEmptyDay) return [];
-  const { owners, alone } = ownersOn(config, hass);
-  return contributors(event, config).map(({ entity, entry }) => {
-    const key = keyOf(entry?._ownerId, entity);
-    let owner = owners.get(key);
-    if (owner === undefined) {
-      const name = calendarName(entity, config, hass);
-      owners.set(key, (owner = { name, calendar: name, several: false, alone }));
-    }
-    return owner;
-  });
+  return contributors(event, config).map(({ entity, entry }) =>
+    ownerOf(entity, entry?._ownerId, config, hass),
+  );
 }
 
 /** An owner's names: its profile's, and its calendar's where the profile holds several. */
-const namesOf = ({ name, calendar, several }: EventOwner): string[] =>
-  several ? ownerAndSource(name, calendar) : [name];
+const namesOf = (owner: EventOwner): string[] =>
+  owner.several ? ownerAndSource(owner.name, owner.calendar) : [owner.name];
 
 /**
  * What labels say aloud: a text or a tag its words, a person's picture the person's name, and any
@@ -235,10 +275,14 @@ export function announce(
     .map((words): Phrase => ({ words, by: 'owner' }));
   const names = once([...own, ...said]);
 
-  // What is drawn says it where it repeats nothing, and every owner is named by a face of theirs,
-  // one that leaves no calendar to tell, or by a label.
+  // What is drawn says it where it repeats nothing, every face is read by its owner's name, and
+  // every owner is named by a face, one that leaves no calendar to tell, or by a label.
   const drawn = [...faces.map(({ name }): Phrase => ({ words: name, by: 'owner' })), ...said];
-  const faced = new Set(faces.map(({ id }) => id));
+  const faced = new Set(
+    faces
+      .filter(({ id, name }) => owners.some((each) => each.id === id && sameName(each.name, name)))
+      .map(({ id }) => id),
+  );
   const named = owners.every(
     (owner) =>
       (owner.alone && !shown) ||
@@ -249,7 +293,7 @@ export function announce(
   );
   return {
     names: names.map(({ words }) => words),
-    drawn: named && once(drawn).length === drawn.length,
+    drawn: named && faces.every(({ id }) => faced.has(id)) && once(drawn).length === drawn.length,
   };
 }
 

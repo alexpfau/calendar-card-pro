@@ -188,6 +188,33 @@ describe.each(VIEWS)('whose an event is, in %s', (view) => {
   });
 });
 
+describe('whose an event is, where its profile draws a person', () => {
+  const household = { ...annaAlone(), name: 'Household', person: 'person.anna' };
+
+  it.each(VIEWS)('is the profile’s name, never the person’s, in %s', async (view) => {
+    for (const look of [{}, { avatar: 'person.anna' }]) {
+      const root = await mount({ view, profiles: [{ ...household, ...look }, ben()] });
+      expect(root.querySelector('.ccp-avatar-picture')).not.toBeNull();
+      expect(names(root, 'Dentist')[0]).toMatch(/^Household,? Dentist/);
+      // Where a row leaves it to the face, the face says it: no text stands in for a wrong name.
+      const faces = [...root.querySelectorAll('.ccp-avatar-picture:not([aria-hidden])')];
+      if (view === 'list' || view === 'column') expect(faces).not.toEqual([]);
+      for (const face of faces) expect(said(face).trim()).toBe('Household');
+    }
+  });
+
+  it('is left to a face only where the face is read by the owner’s name', () => {
+    const event = { summary: 'Zoo', _entityId: 'calendar.anna' } as never;
+    const owner = { id: 'a', name: 'Household', calendar: 'X', several: false, alone: false };
+    const says = (name: string, labels: object[] = []) =>
+      announce(event, [owner], labels as never, [{ id: 'a', name }]);
+    expect(says('Household').drawn).toBe(true);
+    expect(says('Anna Berg')).toEqual({ names: ['Household'], drawn: false });
+    // Nor beside a label that is: the face would still say another name.
+    expect(says('Anna Berg', [{ value: 'Household', type: 'text' }]).drawn).toBe(false);
+  });
+});
+
 describe('whose an event is, in a lane', () => {
   it.each(['list', 'column'] as const)('is said by the event, not twice, in %s', async (view) => {
     for (const look of [OFF, {}]) {
@@ -305,6 +332,38 @@ describe('the owners of an event', () => {
     expect(first).toMatchObject({ name: 'Anna', calendar: 'Sports', several: true });
     expect(eventOwners(event as never, config, hass)[0]).toBe(first);
     expect(eventOwners(event as never, config, hassNaming('School'))[0].calendar).toBe('School');
+  });
+
+  it('read no more of Home Assistant than they say, once for every view', () => {
+    const read: string[] = [];
+    const states = new Proxy(STATES as Record<string, unknown>, {
+      get: (all, id: string) => (read.push(id), all[id]),
+    });
+    const hass = { states } as unknown as Types.Hass;
+    const own = { ...event, _entityId: 'calendar.ben', _matchedConfig: entry('calendar.ben') };
+    // A profile's name alone, where it holds one calendar: nothing to read, of it or of the others.
+    const [family] = eventOwners(own as never, config, hass);
+    expect(announce(own as never, [family], []).names).toEqual(['Family']);
+    expect(read).toEqual([]);
+    // Its calendars' names where it holds two, read once for the views' own configurations too.
+    for (const view of [config, { ...config, days_to_show: 9 }]) {
+      const owners = eventOwners(event as never, view, hass);
+      expect(announce(event as never, owners, []).names).toEqual(['Anna', 'Private']);
+    }
+    expect(read).toEqual(['calendar.anna', 'calendar.anna_job']);
+  });
+
+  it('are read again for other profiles, lists or no Home Assistant at all', () => {
+    const hass = hassNaming('Sports');
+    const renamed = config._profiles!.profiles.map((each) => ({ ...each, name: 'Zoe' }));
+    const others = { ...config, _profiles: { ...config._profiles!, profiles: renamed } };
+    expect(eventOwners(event as never, others, hass)[0].name).toBe('Zoe');
+    const [first] = eventOwners(event as never, config, hass);
+    expect(eventOwners(event as never, { ...config }, hass)[0]).toBe(first);
+    const lists = { ...config, todo_lists: [] } as unknown as Types.Config;
+    expect(eventOwners(event as never, lists, hass)[0]).not.toBe(first);
+    const bare = { entities: ['calendar.x'] } as unknown as Types.Config;
+    expect(eventOwners({ _entityId: 'calendar.x' } as never, bare)[0].name).toBe('calendar.x');
   });
 
   it('are each named, one whose name another’s calendar holds included', () => {

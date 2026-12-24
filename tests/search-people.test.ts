@@ -349,6 +349,9 @@ describe('the panel', () => {
     expect(stack?.getAttribute('data-count')).toBe('2');
     expect(stack?.querySelectorAll(':scope > .ccp-avatar.row-avatar')).toHaveLength(2);
     expect(zoo.getAttribute('aria-label')).toMatch(/, Anna, Ben$/);
+    // The option's name says so, so no image inside it says it again.
+    expect(stack?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('[role="img"]')).toBeNull();
     expect(adoptsIdentities(root)).toBe(true);
   });
 
@@ -397,7 +400,8 @@ describe('the panel', () => {
   it('draws one avatar alone, and a shared to-do’s faces stacked', async () => {
     const params = await openSearch(CARD);
     const swim = option(await showPanel(params, 'swim'), 'Swim');
-    expect(swim.querySelector('.result-title > .ccp-avatar.row-avatar')).not.toBeNull();
+    const alone = swim.querySelector('.result-title > .ccp-avatar.row-avatar');
+    expect(alone?.getAttribute('aria-hidden')).toBe('true');
     expect(swim.querySelector('.ccp-avatar-stack')).toBeNull();
     document.querySelector(SEARCH_PANEL_TAG)?.remove();
     const wash = option(await showPanel(params, 'wash'), 'Wash the car');

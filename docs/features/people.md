@@ -218,8 +218,9 @@ does not see the colors well has nothing else to go by until an event is opened.
 A screen reader hears whose each event and to-do is either way, in every layout, the Day Panel,
 search and the To-dos view:
 
-- **The profile's name**, and the calendar's or list's own name too where the profile holds
-  several: "Anna, Yoga, Class at noon". A calendar named "Anna Work" says both by itself.
+- **The profile's name**, whoever its picture shows, and the calendar's or list's own name too
+  where the profile holds several: "Anna, Yoga, Class at noon". A calendar named "Anna Work" says
+  both by itself.
 - **Everyone** an event merged by `filter_duplicates` came from.
 - **Whoever a to-do is assigned to**, in place of its list's profile.
 - **Once.** Where an avatar or a label already says the name, it is not repeated. A label a

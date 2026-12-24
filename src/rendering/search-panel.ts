@@ -1195,18 +1195,21 @@ export class SearchPanel extends Shell.PopoverShell {
 
 /**
  * Who a result is for, ahead of its title as its row draws them (A43): one avatar, or several
- * overlapping, as a merged event's or a shared to-do's row stacks them.
+ * overlapping, as a merged event's or a shared to-do's row stacks them. Decoration here: the
+ * result's own name says whose it is ({@link nameOf}).
  *
  * @param row - The result
  * @returns The avatar or the stack, or nothing
  */
 function people(row: Search.SearchRow): TemplateResult | typeof nothing {
-  return row.people?.length ? drawAvatarRun(row.people, { className: 'row-avatar' }) : nothing;
+  return row.people?.length
+    ? drawAvatarRun(row.people, { className: 'row-avatar' }, true)
+    : nothing;
 }
 
 /**
  * A result's accessible name: its parts that have words. The last says whose it is
- * (`SearchRow.calendar`), so its avatars add nothing.
+ * (`SearchRow.calendar`).
  *
  * @param parts - Its title, day, time and calendar, as the result names them
  * @returns The name

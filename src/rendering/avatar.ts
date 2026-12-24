@@ -1,8 +1,9 @@
 /**
  * A profile's avatar, resolved by the card (backlog item 821): what `avatar` as written draws,
  * read against Home Assistant at render time, so a new picture or icon there shows on its next
- * state update. The shape and its markup are shared with `todos.js` (`todos/avatar.ts`); the card
- * hands it the resolved {@link AvatarData}.
+ * state update. It is read by its profile's name, whoever is in its picture. The shape and its
+ * markup are shared with `todos.js` (`todos/avatar.ts`); the card hands it the resolved
+ * {@link AvatarData}.
  *
  * - **Automatic** (unset): the linked Home Assistant person's picture, else the name's initials.
  * - `none`: no avatar at all.
@@ -27,7 +28,6 @@ import {
 } from '../todos/avatar';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
-import * as PersonPictures from '../utils/person-pictures';
 
 export { type AvatarProfile, resolveAvatar } from './avatar-shape';
 
@@ -74,7 +74,7 @@ export function profileAvatar(
   name?: string,
 ): AvatarData | undefined {
   const color = profileColor(profile, config, hass);
-  const data = resolveAvatar(
+  return resolveAvatar(
     {
       name: name ?? Profiles.profileNameOn(profile, config, hass),
       ...(profile.person !== undefined && { person: profile.person }),
@@ -85,12 +85,6 @@ export function profileAvatar(
     hass,
     locale,
   );
-  // A person's picture is named for the person, as a picture label's words were.
-  const person =
-    data?.shape.kind === 'picture' &&
-    (PersonPictures.isPersonEntityId(profile.avatar ?? '') ? profile.avatar : profile.person);
-  const spoken = person ? hass?.states?.[person]?.attributes?.friendly_name : undefined;
-  return data && typeof spoken === 'string' && spoken !== '' ? { ...data, name: spoken } : data;
 }
 
 /**
