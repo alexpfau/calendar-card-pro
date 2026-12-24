@@ -1,0 +1,132 @@
+/**
+ * v8's configuration as the card reads it today: the one place that turns v8's layouts and modes
+ * into the four views and their blocks (`list`, `column`, `time_grid`, `month`).
+ *
+ * Everything after the configuration is read goes on as it is: `setConfig` merges, normalizes and
+ * resolves what this returns, and the renderers ask for `list`, `column`, `grid` and `month`. Only
+ * the rule for which value wins is v8's. Each view's block gets the line `nearest` finds in the
+ * mode the view draws, so today's order, the view's block before its own default before the card's,
+ * comes to v8's answer: a line for the whole card goes into the block of a view that has a default
+ * of its own for it, which is the one place where the two orders differ.
+ *
+ * What nothing draws yet is left out of the blocks and stays at the root untouched (`narrow`,
+ * `now_next`, `idle_return`, `year`), for the item that builds it to read from here on.
+ */
+
+import {
+  LAYOUT_NAMES,
+  NARROW_CARD_KEYS,
+  OLD_BLOCKS,
+  type Place,
+  displayOptions,
+  viewOf,
+} from './layouts';
+import { type Raw, kindOf, layoutModes, nearest, readStarts } from './resolve';
+import type { Layout } from './types';
+import { isConfigBlock } from '../../utils/helpers';
+import type { TodoKind } from '../todo-config';
+import type * as Types from '../types';
+import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
+import { VIEWS } from '../views';
+
+/**
+ * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
+ * else the one v7's block for it speaks for.
+ *
+ * @param config - A configuration in v8's shape
+ * @param view - The view
+ * @returns The mode
+ */
+export function placeOf(config: Raw, view: Types.EffectiveView): Place {
+  const { place } = OLD_BLOCKS[view];
+  const opens = { layout: place.layout, mode: layoutModes(config, place.layout).opens };
+  return viewOf(opens) === view ? opens : place;
+}
+
+/** A view's block, from the lines v8 finds for it. */
+function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknown> {
+  const place = placeOf(config, view);
+  const block: Record<string, unknown> = {};
+  const take = (key: string, at: Place = place) => {
+    const line = nearest(config, at, key);
+    if (line && (line.from !== 'card' || hasDivergentDefault(key, view))) block[key] = line.value;
+  };
+  displayOptions(place).forEach((key) => take(key));
+  VIEW_BLOCKS[view]!.onlyKeys.forEach((key) => take(key));
+  take('weather');
+  if (view === 'grid') {
+    // One day is a grid of one day, with everything a grid of several reads.
+    for (const key of VIEW_BLOCKS.grid!.onlyKeys) {
+      if (!(key in block)) take(key, { layout: 'time_grid', mode: 'days' });
+    }
+    if (place.mode === 'day') block.days_to_show = 1;
+  }
+  if (view === 'month') {
+    for (const key of NARROW_CARD_KEYS) take(key, { layout: 'month', mode: 'day_list' });
+    delete block.start;
+    delete block.weeks;
+    if (place.mode === 'weeks') block.start = 'week';
+    // Read only while the month starts at a week, as it always was.
+    const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
+    if (count) block.weeks = count.value;
+  }
+  return block;
+}
+
+/** The view a layout opens in, or undefined where nothing draws it yet. */
+const drawnBy = (config: Raw, layout: Layout) =>
+  viewOf({ layout, mode: layoutModes(config, layout).opens });
+
+/**
+ * The layouts a card offers as `toolbar.view_switcher_layouts` has always named them, or undefined
+ * where that is every one: Agenda as List and Columns, as far as its modes are offered, the one it
+ * opens in first, since To-dos leads back to the first the list names.
+ */
+function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
+  const { ordered } = readStarts(config, kind);
+  const { opens, offered } = layoutModes(config, 'agenda');
+  const agenda = [opens, ...offered]
+    .map((mode) => viewOf({ layout: 'agenda', mode }))
+    .filter((view) => view !== undefined);
+  const layouts = new Set<unknown>(
+    ordered.flatMap((view) =>
+      view === 'agenda' ? agenda : view === 'todos' ? [view] : (drawnBy(config, view) ?? []),
+    ),
+  );
+  const every =
+    VIEWS.every((view) => layouts.has(view)) && (kind === 'none' || layouts.has('todos'));
+  return every && !(config.view === 'todos' && [...layouts][0] !== 'list')
+    ? undefined
+    : [...layouts];
+}
+
+/**
+ * A configuration in v8's shape in the form `setConfig` has always read.
+ *
+ * @param config - A configuration in v8's shape: the card's, or full size's (`composeFullSize`)
+ * @param kind - What the card holds; full size's is its opener's
+ * @returns The configuration; a new object, the input is not changed
+ */
+export function toRuntime(config: Raw, kind: TodoKind = kindOf(config)): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config)) {
+    // A layout's name that holds no block says nothing, and is no part of today's shape either.
+    const isLayout = (LAYOUT_NAMES as ReadonlyArray<string>).includes(key) && isConfigBlock(value);
+    if (key !== 'views' && !isLayout) out[key] = value;
+  }
+  out.config_version = 7;
+  // Nothing draws Year yet; until then a card that opens in it opens in List.
+  const view = drawnBy(config, readStarts(config, kind).under) ?? 'list';
+  if (config.view === 'todos' && kind !== 'none') out.view = 'todos';
+  else if (config.view !== undefined || view !== 'list') out.view = view;
+  for (const each of VIEWS) {
+    const block = blockFor(config, each);
+    if (Object.keys(block).length > 0) out[OLD_BLOCKS[each].key] = block;
+  }
+  const layouts = switcherLayouts(config, kind);
+  if (layouts) {
+    const toolbar = isConfigBlock(config.toolbar) ? config.toolbar : {};
+    out.toolbar = { ...toolbar, view_switcher_layouts: layouts };
+  }
+  return out;
+}
