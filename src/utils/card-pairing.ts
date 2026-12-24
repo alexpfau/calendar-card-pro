@@ -158,7 +158,7 @@ const LEAD_IN_PLACE = 2;
  *
  * Every card takes part at once, so the answer does not depend on which of them asks. A card that
  * stood there twice and stands there once has vanished once: whichever of the two was edited, both
- * are known.
+ * are known. Where nothing is known of one that vanished, nobody is recognized.
  *
  * @param before - The dashboard's cards as they were, in order
  * @param now - Its cards as they are, in order
@@ -184,10 +184,13 @@ export function pairCards(
   const were = placed(before);
   const are = placed(now);
 
-  const vanished = [...were].flatMap(([key, { outline, places }]) => {
+  const gone = [...were].flatMap(([key, { outline, places }]) => {
     const times = places.length - (are.get(key)?.places.length ?? 0);
-    return times > 0 && outline ? [{ key, places, times, counted: count(outline) }] : [];
+    return times > 0 ? [{ key, places, times, outline }] : [];
   });
+  // Any card that appeared could be the one nothing is known of.
+  if (gone.some(({ outline }) => outline === undefined)) return new Map();
+  const vanished = gone.map((was) => ({ ...was, counted: count(was.outline as Outline) }));
   const appeared = [...are].flatMap(([key, { outline, places }]) =>
     outline && !were.has(key) && !existed(key) ? [{ key, places, counted: count(outline) }] : [],
   );

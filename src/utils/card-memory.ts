@@ -13,15 +13,23 @@
  *
  * **Several tabs.** `localStorage` has no transaction, and a lock (`navigator.locks`) is to be had
  * over https alone, which most homes do not use. So what takes long is done first, and then the
- * entry is read, changed and written in one go. What remains is two tabs writing within the same
- * few milliseconds: the later one wins whole, and a Reset in the other has to be pressed again. A
- * tab that still holds an older state of a dashboard changes nothing ({@link DashboardState}).
+ * entry is read, changed and written in one go. What remains is a write between another tab's read
+ * and its write, a matter of milliseconds: the later one wins whole, and a Reset in the other has
+ * to be pressed again. A tab that still holds an older state of a dashboard changes nothing
+ * ({@link DashboardState}).
  *
  * **What is not promised.**
  * - A dashboard is looked at only by a card on it. Where its last card was deleted, nothing notes
  *   that, and a card much like it that is put there later is taken for it.
  * - A clock set back is noticed by the last write. Where nothing was written since a choice was
  *   dropped, it can still come back once more than a day has passed.
+ * - The age of a dashboard's state is when this page first saw it, not when it was saved. A page
+ *   that slept through an edit and looks at its old state only after waking counts as newer, until
+ *   it has read the dashboard again.
+ * - Cards are told apart by how they look. Two that exchanged their looks and both got a new title
+ *   are taken to have changed places, and where a card was moved to a dashboard and edited in the
+ *   same absence as a card like it there, it may be taken for that one.
+ * - What a newer version adds is kept, but for an outline, which is worked out anew.
  * - Where the browser refuses to write, a full storage above all, nothing is remembered, and each
  *   load of the page works out the same edit again.
  * - Values are kept as they are found. Whoever reads a choice checks that the card can use it.
@@ -275,9 +283,10 @@ const standing = (dashboards: Memory['dashboards']) =>
  * Writes the memory back without what has had its day, within {@link MAX_CARDS} and
  * {@link MAX_PLACES}. A card keeps its place on a dashboard where its record has gone.
  *
+ * @param kept - The card being chosen on, which is never the one let go
  * @returns Whether the storage holds it now
  */
-function write(storage: ChoiceStorage, memory: Memory, now: number): boolean {
+function write(storage: ChoiceStorage, memory: Memory, now: number, kept?: string): boolean {
   let places = 0;
   const dashboards = Object.fromEntries(
     Object.entries(memory.dashboards)
@@ -295,7 +304,10 @@ function write(storage: ChoiceStorage, memory: Memory, now: number): boolean {
     })
     // One that stands nowhere is kept for its choices alone.
     .filter(([key, record]) => stands.has(key) || chosen(record))
-    .sort(([, a], [, b]) => chosen(b) - chosen(a) || b.seen - a.seen)
+    .sort(
+      ([one, a], [other, b]) =>
+        Number(other === kept) - Number(one === kept) || chosen(b) - chosen(a) || b.seen - a.seen,
+    )
     .slice(0, MAX_CARDS);
   try {
     if (cards.length === 0) storage.removeItem(CARD_MEMORY_STORAGE_KEY);
@@ -394,7 +406,7 @@ export function choose(
   const memory = load(storage, now);
   if (!memory || !storage || became(memory, key).length > 0) return false;
   memory.cards[key] = changed(memory.cards[key], patch, now);
-  return write(storage, memory, now);
+  return write(storage, memory, now, key);
 }
 
 /**
@@ -406,7 +418,8 @@ export function choose(
  * @param which - The choices to forget, by name; all of them by default
  * @param storage - Where choices are kept
  * @param now - When it is reset
- * @returns Whether the storage holds none of them now
+ * @returns Whether the storage holds none of them now; false too for a card it does not know,
+ *   which may be one too many edits ago ({@link MAX_EARLIER})
  */
 export function forgetChoices(
   key: string,
@@ -417,6 +430,7 @@ export function forgetChoices(
   const memory = load(storage, now);
   if (!memory || !storage) return false;
   const keys = has(memory.cards, key) ? [key] : became(memory, key).map(([one]) => one);
+  if (keys.length === 0) return false;
   let found = false;
   for (const one of keys) {
     const names = Object.keys(memory.cards[one].choices).filter(which);

@@ -422,6 +422,13 @@ describe('a tab that still shows the dashboard as it was', () => {
     expect(one.shows(again)).toEqual({});
   });
 
+  it('does not call it done where it is too many edits behind to know the card', () => {
+    const { one } = behind();
+    for (let i = 0; i < 6; i++) one.open('home', [{ ...edited, title: `${i}` }]);
+    expect(one.reset(CARD)).toBe(false);
+    expect(one.shows({ ...edited, title: '5' })).toEqual({ ...PICKS, days: 14 });
+  });
+
   it('is told from an Undo, which is newer', () => {
     const { one } = behind();
     one.wait(1);
@@ -645,6 +652,37 @@ describe('the store', () => {
     one.read();
     one.open('home', a);
     expect(one.read()).toEqual([]);
+  });
+
+  it('recognizes nobody on a dashboard where a card is gone that it has no record of', () => {
+    const kitchen = { ...CARD, title: 'Kitchen' };
+    const hall = { ...CARD, title: 'Hall', days_to_show: 9, height: '300px' };
+    const edited = { ...kitchen, title: 'New' };
+    const evicted = (gone: Config[]) => {
+      const one = device();
+      one.open('home', [kitchen, hall]);
+      one.choose(hall, { view: 'year' });
+      const text = one.text() as unknown as { cards: Record<string, unknown> };
+      for (const card of gone) delete text.cards[configFingerprint(card)];
+      one.storage.setItem(CARD_MEMORY_STORAGE_KEY, JSON.stringify(text));
+      return one;
+    };
+    // Hall was moved elsewhere in the same absence, so it is the only past left to take.
+    expect(evicted([kitchen]).open('home', [edited])).toEqual([{}]);
+    expect(evicted([]).open('home', [{ ...hall, title: 'New' }])).toEqual([{ view: 'year' }]);
+    // One that is still there says nothing about the others.
+    expect(evicted([kitchen]).open('home', [kitchen, { ...hall, title: 'x' }])).toEqual([
+      {},
+      { view: 'year' },
+    ]);
+  });
+
+  it('never lets the card go that is being chosen on', () => {
+    const one = device();
+    for (let i = 0; i < MAX_CARDS; i++) one.choose(work(i), { days: 1 });
+    expect(one.choose(work(MAX_CARDS), { days: 2 })).toBe(true);
+    expect(one.shows(work(MAX_CARDS))).toEqual({ days: 2 });
+    expect(one.records()).toBe(MAX_CARDS);
   });
 
   it('remembers no more places than it may, those of the dashboard seen last above all', () => {
