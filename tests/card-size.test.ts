@@ -15,7 +15,6 @@ import * as ViewConfig from '../src/config/view';
 import * as CardSize from '../src/rendering/card-size';
 import * as Routing from '../src/rendering/editor/routing';
 import { fitSummary, monthWidthTable } from '../src/rendering/editor/schemas/layout';
-import * as MonthDay from '../src/utils/month-day';
 import * as Sections from '../src/utils/sections';
 
 const VIEWS: ReadonlyArray<Types.EffectiveView> = ['list', 'column', 'grid'];
@@ -219,34 +218,6 @@ describe('Card Height in the editor', () => {
 });
 
 describe('Month’s widths', () => {
-  /** The form the card itself settles on at a width, from a fresh load and then narrowed. */
-  function formAt(config: Types.Config, width: number, wasNarrow: boolean): 'wide' | 'narrow' {
-    const weekNumbers = ViewConfig.resolveViewOption(config, 'show_week_numbers', 'month') !== null;
-    const narrow = MonthDay.monthNarrowAt(
-      MonthDay.monthDayWidth(width, weekNumbers),
-      ViewConfig.resolveMonthOption(config, 'min_day_width'),
-      wasNarrow,
-    );
-    return narrow ? 'narrow' : 'wide';
-  }
-
-  it.each<readonly [string, Partial<Types.Config>, number, number]>([
-    ['the default', {}, 594, 622],
-    ['week numbers', { show_week_numbers: 'iso' }, 616, 644],
-    ['a wider day', { month: { min_day_width: 100.5 } }, 738, 766],
-  ])('names the widths the card switches at, with %s', (_name, extra, wide, again) => {
-    const config = buildConfig({ view: 'month', ...extra });
-    expect(ViewConfig.describeMonthWidths(config)).toEqual({
-      wideFromPx: wide,
-      wideAgainFromPx: again,
-    });
-    // Reconciled against the card's own rule, a pixel either side of each width.
-    expect(formAt(config, wide, false)).toBe('wide');
-    expect(formAt(config, wide - 1, false)).toBe('narrow');
-    expect(formAt(config, again, true)).toBe('wide');
-    expect(formAt(config, again - 1, true)).toBe('narrow');
-  });
-
   it('draws them in its width table, with the margin it keeps once narrow', () => {
     const config = buildConfig({ view: 'month' });
     const table = monthWidthTable({ view: 'month', config, language: 'en' });
@@ -255,6 +226,13 @@ describe('Month’s widths', () => {
       { width: '< 594 px', layout: 'the Narrow Month' },
     ]);
     expect(table.note).toContain('622 px');
+  });
+
+  it('names whole pixels for a line that falls between two', () => {
+    const config = buildConfig({ view: 'month', month: { min_day_width: 100.5 } });
+    const table = monthWidthTable({ view: 'month', config, language: 'en' });
+    expect(table.rows.map((row) => row.width)).toEqual(['\u2265 738 px', '< 738 px']);
+    expect(table.note).toContain('766 px');
   });
 });
 

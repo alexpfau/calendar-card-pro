@@ -21,6 +21,7 @@ import * as MonthDay from '../utils/month-day';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Search from '../utils/search';
+import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
 
 /**
@@ -102,13 +103,19 @@ export class MonthController {
   monthScaleLines: MonthRender.MonthScaleLines = new Map();
 
   /**
-   * Whether a month draws its narrow form, decided from the card's width with a band either
-   * side of `min_day_width` (`syncMonthForm`); the wide form until the card has been measured.
+   * Whether a month draws its narrow form, decided from the card's width by Month's wide line
+   * (`syncMonthForm`); the wide form until the card has been measured.
    */
   monthNarrow = false;
 
   /** The card's width the month's form was last decided at, or null before it was measured. */
   private _monthWidthPx: number | null = null;
+
+  /** Whether the next width decides the form as a card drawn fresh, holding none it had. */
+  private _monthFormFresh = true;
+
+  /** Whether the card's width has settled since the card was made (`settleMonthForm`). */
+  private _monthFormSettled = false;
 
   /**
    * The day Month lists after a narrow-day press, search or ordinary layout switch. Only an
@@ -612,12 +619,12 @@ export class MonthController {
   }
 
   /**
-   * Decides the month's form at the card's width: narrow below `month → min_day_width` a day,
-   * wide again only once a day is `MONTH_NARROW_HYSTERESIS` past it (`MonthDay.monthNarrowAt`).
-   * Its own state, apart from shedding columns and from List's fallback, neither of which a
-   * month uses. Decided whatever the view, so a switch to month draws the form the width asks
-   * for at once; and from the card's width alone, which its content does not set, so the form
-   * cannot feed back into the width it was decided from.
+   * Decides the month's form at the card's width, by the one resolver every layout's wide form
+   * takes (`WideLine.isWideAt`) on Month's line, which `month → min_day_width` moves. Its own
+   * state, apart from shedding columns and from List's fallback, neither of which a month uses.
+   * Decided whatever the view, so a switch to month draws the form the width asks for at once;
+   * and from the calendar's width alone. A form can move that width only by its height, as the
+   * page's scroll bar comes or goes, which the line's band outlasts.
    *
    * @param widthPx - The card's width, or the width last measured
    * @returns Whether the form changed
@@ -625,19 +632,30 @@ export class MonthController {
   syncMonthForm(widthPx: number | null = this._monthWidthPx): boolean {
     this._monthWidthPx = widthPx;
     if (widthPx === null) return false;
-    const weekNumbers =
-      ViewConfig.resolveViewOption(this._host.config(), 'show_week_numbers', 'month') !== null;
-    const dayWidth = MonthDay.monthDayWidth(widthPx, weekNumbers);
-    const next = MonthDay.monthNarrowAt(
-      dayWidth,
-      ViewConfig.resolveMonthOption(this._host.config(), 'min_day_width'),
-      this.monthNarrow,
+    const next = !WideLine.isWideAt(
+      widthPx,
+      this._monthFormFresh ? null : !this.monthNarrow,
+      ViewConfig.monthWideLine(this._host.config()),
     );
+    this._monthFormFresh = false;
     if (next === this.monthNarrow) return false;
     Logger.debug(`Month ${next ? 'narrow' : 'wide'} at ${Math.round(widthPx)}px`);
     this._holdMonthFocus();
     this.monthNarrow = next;
     return true;
+  }
+
+  /**
+   * Has the first width the card settles at decide a wide month afresh, once. A sections
+   * dashboard lays a card out wider than its section for a frame, and a sidebar docks after the
+   * first measurement, so a month drawn wide on the way there has not earned its hold. A narrow
+   * month keeps its own, and a later settling changes nothing, so a form that moves the card's
+   * width by its height cannot turn back and forth here.
+   */
+  settleMonthForm(): void {
+    if (this._monthFormSettled) return;
+    this._monthFormSettled = true;
+    if (!this.monthNarrow) this._monthFormFresh = true;
   }
 
   /**

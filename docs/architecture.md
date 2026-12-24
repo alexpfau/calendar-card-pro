@@ -217,7 +217,8 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
-    ├── month-day.ts              # A month day's list, the narrow form and the selected day
+    ├── month-day.ts              # A month day's list and the selected day
+    ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── media.ts                  # Media queries, where a browser may not answer
@@ -281,8 +282,10 @@ Columns' lane names sticky at its start and their rows above the days pinned as 
 page or layout it draws starts that area at its first day (`_syncDaysScrollStart`), and each page
 or layout a list draws whose lanes scroll sideways in it starts at its first lane. `config/view.ts` owns this
 resolution and its hysteresis, so resizing does not flip layouts back and forth. Month never falls
-back: below `month → min_day_width` a day, it draws its narrow form, with a hysteresis of its own
-(`utils/month-day.ts`).
+back: it draws its wide or its narrow form by the one wide line (`utils/wide-line.ts`), entered at
+622px of calendar width and held to 594 through a resize, which `month → min_day_width` moves for
+Month alone (`monthWideLine`). Any layout with a wide form asks the same resolver, `isWideAt`, with
+the form it has, or null for a card drawn fresh, which starts at the width `UI.WIDE_LINE_FRESH` names.
 
 Switching layouts at home never fetches, because the load spans every view the card can show: the
 longest `days_to_show` from the shared start, and Month's weeks where it is reachable, which

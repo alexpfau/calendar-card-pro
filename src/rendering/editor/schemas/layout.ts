@@ -8,6 +8,7 @@ import * as Types from '../../../config/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
+import * as WideLine from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
@@ -484,13 +485,14 @@ export function fitSummary(
 
 /**
  * Month's width table: the card widths below which it draws its narrow form, and the one-way margin
- * it keeps once narrow (`ViewConfig.describeMonthWidths`).
+ * it keeps once narrow (`ViewConfig.monthWideLine`).
  *
  * @param ctx - Schema context
  * @returns The table
  */
 export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'width-table' }> {
-  const { wideFromPx, wideAgainFromPx } = ViewConfig.describeMonthWidths(ctx.config);
+  const line = ViewConfig.monthWideLine(ctx.config);
+  const wideFromPx = Math.ceil(WideLine.freshWidePx(line));
   return {
     kind: 'width-table',
     title: translate(ctx, 'width_table.title'),
@@ -504,7 +506,7 @@ export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'wi
         layout: translate(ctx, 'width_table.month_narrow'),
       },
     ],
-    note: translate(ctx, 'width_table.month_hysteresis', { width: wideAgainFromPx }),
+    note: translate(ctx, 'width_table.month_hysteresis', { width: Math.ceil(line.enterPx) }),
   };
 }
 
