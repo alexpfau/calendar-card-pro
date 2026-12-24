@@ -116,7 +116,7 @@ the configuration.
   (`SwipeController.syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
   class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
-- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `_chooseView`): a
+- **A view switch carries the date in view** (`PagesController.dateInView`, `PagesController.openOnDate` in `SwitcherController.chooseLayout`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
   among themselves on the same days. Month opens that day's month with the day selected and as

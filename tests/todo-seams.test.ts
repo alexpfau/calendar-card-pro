@@ -220,7 +220,9 @@ describe('the switcher entries', () => {
     expect(Config.switcherEntries(merged, setup)).toEqual([]);
     const card = await mount(raw);
     expect($(card, '.view-switcher')).toBeNull();
-    (card as unknown as { _chooseView(view: string): void })._chooseView('column');
+    (card as unknown as { _switcher: { chooseLayout(view: string): void } })._switcher.chooseLayout(
+      'column',
+    );
     await settle([card]);
     expect(card.requestedView).toBe('list');
     expect(stored()).toEqual([]);

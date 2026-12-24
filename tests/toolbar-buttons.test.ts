@@ -1043,9 +1043,10 @@ describe('a control that holds focus as it folds', () => {
     // A browser blurs a focused button as it is removed, and a page's own blur handler may move
     // focus on, as to a dialog of its own. happy-dom fires no blur there, so the page's move is
     // made where the card's handoffs run, once the render has removed the button.
-    const handoffs = card as unknown as { _handFocusAcrossSwitcher(): void };
-    const across = handoffs._handFocusAcrossSwitcher.bind(card);
-    vi.spyOn(handoffs, '_handFocusAcrossSwitcher').mockImplementation(() => {
+    const handoffs = (card as unknown as { _switcher: { handFocusAcrossSwitcher(): void } })
+      ._switcher;
+    const across = handoffs.handFocusAcrossSwitcher.bind(handoffs);
+    vi.spyOn(handoffs, 'handFocusAcrossSwitcher').mockImplementation(() => {
       if (!button.isConnected && document.activeElement !== outside) outside.focus();
       across();
     });

@@ -96,6 +96,7 @@ import { ScrollController, type ScrollHost } from './rendering/scroll-controller
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
+import { SwitcherController, type SwitcherHost } from './rendering/switcher-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
@@ -1773,7 +1774,8 @@ class CalendarCardPro extends LitElement {
     SwipeHost &
     GridEditsHost &
     PagesHost &
-    FilterHost {
+    FilterHost &
+    SwitcherHost {
     return {
       activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -1806,6 +1808,7 @@ class CalendarCardPro extends LitElement {
       goToPage: (start) => this._pages.goToPage(start),
       hass: () => this.hass,
       haString: (key) => this._haString(key),
+      headerToolbar: () => this._headerToolbar(),
       holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
       homeStale: () => this._homeStale,
@@ -1813,11 +1816,14 @@ class CalendarCardPro extends LitElement {
       isBeingEdited: () => this._isBeingEdited,
       isConnected: () => this.isConnected,
       isExpanded: () => this.isExpanded,
+      isHidden: () => this.hidden !== false,
       isInitialLoad: () => this.isInitialLoad,
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
+      layoutDrawn: () => ({ view: this._effectiveView, columns: this._columnCount }),
       listLaneMode: () => this._lanes.listLaneMode,
       laneDatesEnd: (area) => this._lanes.datesEnd(area),
       listLanesScroll: () => this._lanes.listLanesScroll,
+      listsShown: () => this._listsShown,
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
       newLane: (shown) => this._lanes.newLane(shown),
@@ -1831,10 +1837,16 @@ class CalendarCardPro extends LitElement {
       pageRequested: () => this._pages.pageRequested,
       pageShown: () => this._pages.pageShown,
       pointerDayHit: () => this._pointerDayHit,
+      previewCanSwitch: () => this._previewCanSwitch,
+      previewLayout: () => this._previewLayout,
+      queueBodyArrival: (side, dockWas) => this._swipe.queueBodyArrival(side, dockWas),
+      reconcileDock: (switchingView) => this._reconcileDock(switchingView),
+      refitPage: () => this._refitPage(),
       writtenConfig: () => this._rawConfig,
       refreshAfterWrite: (changed, shown) => this._refreshAfterWrite(changed, shown),
       renderRoot: () => this.renderRoot,
       repaintInPlace: () => this._repaintInPlace(),
+      requestedView: () => this.requestedView,
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
       scheduleGridScaleSync: () => this._scheduleGridScaleSync(),
@@ -1851,6 +1863,11 @@ class CalendarCardPro extends LitElement {
       setHomeStale: (value) => {
         this._homeStale = value;
       },
+      setLayoutDrawn: (fit) => {
+        this._effectiveView = fit.view;
+        this._columnCount = fit.columns;
+      },
+      setPreviewChoice: (choice) => this._setPreviewChoice(choice),
       setSpaceArmedOn: (value) => {
         this._spaceArmedOn = value;
       },
@@ -1860,12 +1877,16 @@ class CalendarCardPro extends LitElement {
       setSwipeArrival: (value) => {
         this._swipe.swipeArrival = value;
       },
+      setViewChoice: (choice) => {
+        this._viewChoice = choice;
+      },
       settleSearchRing: () => this._settleSearchRing(),
       shadowRoot: () => this.shadowRoot,
       shedColumns: () => this._shedColumns,
       shownColumnCount: () => this._shownColumnCount,
       shownEvents: () => this._shownEvents,
       showsTodos: () => this._showsTodos,
+      showTodosBody: (shown, side) => this._showTodos(shown, undefined, side),
       storeTodoChoice: (patch) => this._storeTodoChoice(patch),
       lanesDrawn: () => this._lanes.lanesDrawn,
       turnPage: (direction) => this._pages.turnPage(direction),
@@ -1878,9 +1899,11 @@ class CalendarCardPro extends LitElement {
       todoRoster: () => this._todoRoster(),
       todos: () => this._todos,
       todoSetup: () => this._todoSetup,
+      todosAsked: () => this._todosShown,
       todosOn: (start, days) => this._todosOn(start, days),
       toolbarFontGeneration: () => this._toolbarFontGeneration,
       updateEvents: (mode: 'cache' | 'network' | 'page') => void this.updateEvents(mode),
+      viewChoice: () => this._viewChoice,
       visibility: () => this._visibility,
       visibilityChanged: () => this._visibilityChanged,
       wantsNavigation: () => this._pages.wantsNavigation,
@@ -2068,6 +2091,8 @@ class CalendarCardPro extends LitElement {
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
   private readonly _pages = new PagesController(this._viewHost, this._month);
+
+  private readonly _switcher = new SwitcherController(this._viewHost, this._pages, this._month);
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -2212,9 +2237,6 @@ class CalendarCardPro extends LitElement {
    */
   private _refreshAwaitsLoad: { ticket: number; startedAt: number } | null = null;
 
-  /** The setup as a viewer who sees no list meets it (`_viewerSetup`), and the one it was made from. */
-  private _unreachableSetup?: { from: TodoConfig.TodoSetup; setup: TodoConfig.TodoSetup };
-
   /** The lists as far as their visibility goes (`_listEntries`), and what they were read from. */
   private _listEntriesCache?: {
     source: unknown;
@@ -2309,13 +2331,6 @@ class CalendarCardPro extends LitElement {
    */
   private _menuFocusBefore: StartMenuDrawn | null = null;
   private _menuFocusCarried = false;
-
-  /**
-   * The view switcher's form that held focus as the coming render began, a segment or the
-   * collapsed switcher's button, which the other form takes over where that render swaps them
-   * (`_handFocusAcrossSwitcher`).
-   */
-  private _switcherFocusBefore: 'segment' | 'pill' | null = null;
 
   /**
    * Whether the card's tap held focus as the coming render began, on the card itself or on the
@@ -3194,42 +3209,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The minimal switcher: the layout underneath and To-dos, the To-dos view's way in on a mixed
-   * card whose toolbar draws no switcher of its own, in its title row without a toolbar and in
-   * the switcher's slot with one. Its layout segment returns to the calendar and changes no
-   * layout, so it has no menu and never collapses.
-   *
-   * @returns The switcher, or undefined for none
-   */
-  private _minimalSwitcher(): Toolbar.ViewSwitcher | undefined {
-    const setup = this._viewerSetup;
-    if (setup.kind !== 'mixed' || !setup.reachable) {
-      return undefined;
-    }
-    const translations = Localize.getTranslations(this.effectiveLanguage);
-    const layout = this._isBeingEdited ? this.config.view : this.requestedView;
-    const label = translations[Toolbar.VIEW_LABEL_KEYS[layout]];
-    return {
-      views: [
-        { view: layout, label },
-        { view: 'todos', label: translations.viewTodos },
-      ],
-      selected: this._showsTodos ? 'todos' : layout,
-      layout,
-      name: translations.layout,
-      currentName: translations.layoutCurrent.replace('{view}', () => label),
-      inert: this._isBeingEdited,
-      fixed: true,
-      onSelect: (view, side) => {
-        const todos = view === 'todos';
-        if (!this._isBeingEdited && todos !== this._showsTodos) {
-          this._showTodos(todos, undefined, side);
-        }
-      },
-    };
-  }
-
-  /**
    * The to-do surfaces' type: the card's own event and time sizes in every layout, never a
    * layout's, written on their regions and on a sidebar block's peek. A CSS-wide keyword other than
    * initial reaches for the value the host inherits (todos/styles.ts), as it does on ha-card where
@@ -3365,7 +3344,7 @@ class CalendarCardPro extends LitElement {
     { switcher?: Toolbar.ViewSwitcher; close?: Toolbar.CloseButton } | undefined {
     if (this._todoSetup.kind === 'none') return undefined;
     if (Config.resolveToolbar(this.config).show) return undefined;
-    const switcher = this._minimalSwitcher();
+    const switcher = this._switcher.minimalSwitcher();
     const close = this._closeButton();
     if (!switcher && !close) return undefined;
     return { switcher, close };
@@ -3437,7 +3416,7 @@ class CalendarCardPro extends LitElement {
    * button. Read from the width alone, so a change of height never moves the plan (spec §7.10).
    */
   private get _reservesTodosSlot(): boolean {
-    const setup = this._viewerSetup;
+    const setup = this._switcher.viewerTodoSetup;
     const toolbar = Config.resolveToolbar(this.config);
     if (this._drawsTodosButton || !toolbar.show || !toolbar.todos) return false;
     const reachable = setup.kind === 'todo-only' || (setup.kind === 'mixed' && setup.reachable);
@@ -3516,7 +3495,7 @@ class CalendarCardPro extends LitElement {
    * before `todos.js` has counted.
    */
   private get _keepsTodoAddRoom(): boolean {
-    const setup = this._viewerSetup;
+    const setup = this._switcher.viewerTodoSetup;
     if (setup.kind !== 'mixed' || !setup.reachable) {
       return false;
     }
@@ -4687,7 +4666,7 @@ class CalendarCardPro extends LitElement {
     // The switcher's own threshold, the one the row drawn last needs, and the width the month
     // fits in full from. The first is there without a switcher too: a card's first measurement
     // crosses it from none, which draws the row the later measurements read.
-    const views = this._switcherViews;
+    const views = this._switcher.switcherLayouts;
     const thresholds = [
       ToolbarFold.switcherLabelWidth(views.length > 0 ? views : ViewConfig.VIEWS),
       this._toolbarLabelMinWidthPx,
@@ -5649,7 +5628,7 @@ class CalendarCardPro extends LitElement {
     this._syncToolbarLabels(cardPx);
     if (this._month.syncMonthForm(widthPx) || docked) this.requestUpdate();
     // A layout this device picked, or remembers picking, is fitted by the pick rule until a
-    // measurement has confirmed it, as `_chooseView` fitted it; the cold entry rule is the
+    // measurement has confirmed it, as `SwitcherController.chooseLayout` fitted it; the cold entry rule is the
     // configured view's alone. Otherwise the first measurement undoes a pick the switcher
     // granted: a reload at the width it was made at, or a press before the width settled.
     const next = this._fitAt(widthPx);
@@ -5801,7 +5780,7 @@ class CalendarCardPro extends LitElement {
     if (Menu.hasOpenMenu(this.renderRoot, 'overflow') && !this._startMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'overflow');
     }
-    if (Menu.hasOpenMenu(this.renderRoot, 'layout') && !this._layoutMenuMayStayOpen()) {
+    if (Menu.hasOpenMenu(this.renderRoot, 'layout') && !this._switcher.layoutMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'layout');
     }
     // The search panel, likewise, before the card is edited or hidden, or loses its magnifier.
@@ -5836,7 +5815,7 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.noteLegendFocus();
     this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
-    this._switcherFocusBefore = this._focusedSwitcherForm();
+    this._switcher.switcherFocusBefore = this._switcher.focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
     const listPart = this._month.focusedMonthListPart();
     this._month.monthListFocus = listPart
@@ -6191,7 +6170,7 @@ class CalendarCardPro extends LitElement {
     this._handFocusToMenu();
     this._calendarFilter.handFocusFromChips();
     this._handFocusFromRetry();
-    this._handFocusAcrossSwitcher();
+    this._switcher.handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
     // After the fit check, which may fold the row again and bring the menu back.
@@ -8635,7 +8614,7 @@ class CalendarCardPro extends LitElement {
     // Only a card that reads the device's choices carries them, so one that reads none still
     // touches no storage.
     const reads =
-      this._wantsViewSwitcher ||
+      this._switcher.wantsViewSwitcher ||
       this._calendarFilter.wantsLegend ||
       this._todoSetup.kind !== 'none';
     this._pendingImport = false;
@@ -8650,11 +8629,13 @@ class CalendarCardPro extends LitElement {
     if (fingerprint === this._configFingerprint) return false;
 
     this._configFingerprint = fingerprint;
-    const remembered = this._wantsViewSwitcher ? ViewChoice.readViewChoice(fingerprint) : undefined;
+    const remembered = this._switcher.wantsViewSwitcher
+      ? ViewChoice.readViewChoice(fingerprint)
+      : undefined;
     this._viewChoice =
       remembered !== undefined &&
       remembered !== this.config.view &&
-      this._switcherViews.includes(remembered)
+      this._switcher.switcherLayouts.includes(remembered)
         ? remembered
         : null;
 
@@ -8684,7 +8665,9 @@ class CalendarCardPro extends LitElement {
     const carried = ChoiceCarry.carryChoices(
       ChoiceCarry.keysOf(this._upgrade, this._writtenConfig),
       [
-        ...(this._wantsViewSwitcher || this._calendarFilter.wantsLegend ? (['view'] as const) : []),
+        ...(this._switcher.wantsViewSwitcher || this._calendarFilter.wantsLegend
+          ? (['view'] as const)
+          : []),
         ...(lists ? (['todos', 'width'] as const) : []),
       ],
     );
@@ -9976,8 +9959,8 @@ class CalendarCardPro extends LitElement {
       navigation: todoOnly ? undefined : this._pages.dateNavigation(),
       legend,
       viewSwitcher:
-        this._viewSwitcher() ??
-        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
+        this._switcher.fullSwitcher() ??
+        (Config.resolveToolbar(this.config).show ? this._switcher.minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
@@ -11213,7 +11196,6 @@ class CalendarCardPro extends LitElement {
         Presentation.eventAvatars(event, this.effectiveConfig, this.effectiveLanguage, this.hass),
       // The roster is a new object exactly when a profile's name or avatar moves, its picture too.
       faces: this._todoRoster(),
-      nameOf: (entityId) => this._calendarName(entityId),
       failedNameOf: (entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
       // A card of lists alone finds its to-dos alone; every other finds them beside its events, in
@@ -12128,210 +12110,6 @@ class CalendarCardPro extends LitElement {
     return root.querySelector<HTMLElement>(`.toolbar-start > .${kind}`);
   }
 
-  /**
-   * The view switcher's form holding focus: one of its segments, or the button it collapses into.
-   *
-   * @returns The form, or null where focus is elsewhere
-   */
-  private _focusedSwitcherForm(): 'segment' | 'pill' | null {
-    const active = this._focusedInCard();
-    if (!(active instanceof HTMLElement)) return null;
-    if (active.classList.contains('view-switcher-segment')) return 'segment';
-    if (active.classList.contains('view-switcher-pill')) return 'pill';
-    return null;
-  }
-
-  /**
-   * Hands focus across where the render just made swapped the switcher's forms while one held
-   * it: a segment's to the button it collapsed into, the button's to the selected segment, so a
-   * keyboard is not dropped at the start of the page.
-   */
-  private _handFocusAcrossSwitcher(): void {
-    const before = this._switcherFocusBefore;
-    this._switcherFocusBefore = null;
-    if (before === null || this._focusedSwitcherForm() !== null) return;
-    const target =
-      before === 'segment'
-        ? this.renderRoot.querySelector<HTMLElement>('.view-switcher-pill')
-        : this.renderRoot.querySelector<HTMLElement>('.view-switcher-segment.selected');
-    target?.focus({ preventScroll: true });
-  }
-
-  /**
-   * Whether an open menu of the collapsed switcher still has its button after the coming render.
-   *
-   * @returns False where the switcher draws its segments again or goes, the card is hidden or
-   *   editing makes the switcher inert, and where the pill beside To-dos returns to the layout
-   */
-  private _layoutMenuMayStayOpen(): boolean {
-    if (this.hidden || (this._isBeingEdited && !this._previewCanSwitch)) return false;
-    const switcher = this._headerToolbar().viewSwitcher;
-    return switcher?.collapsed === true && switcher.selected !== 'todos';
-  }
-
-  //-----------------------------------------------------------------------------
-  // VIEW SWITCHER
-  //-----------------------------------------------------------------------------
-
-  /**
-   * Whether the configuration asks for the view switcher, offering two layouts or more. The card
-   * then draws it at every width (`_viewSwitcher`).
-   */
-  private get _wantsViewSwitcher(): boolean {
-    return this._switcherEntries.length > 0;
-  }
-
-  /** What the switcher draws: its layouts, and To-dos on a card that offers them. */
-  private get _switcherEntries(): ReadonlyArray<Types.SwitcherEntry> {
-    return Config.switcherEntries(this.config, this._viewerSetup);
-  }
-
-  /**
-   * The card's setup as this viewer meets it: its own, but with the To-dos view out of reach where
-   * the viewer's conditions hide every list, as on a card that does not offer it (backlog item 671).
-   * Read only for what the viewer can reach; what the card stores and filters reads its own setup.
-   */
-  private get _viewerSetup(): TodoConfig.TodoSetup {
-    const setup = this._todoSetup;
-    if (!setup.reachable || this._listsShown) return setup;
-    if (this._unreachableSetup?.from !== setup) {
-      this._unreachableSetup = { from: setup, setup: { ...setup, reachable: false } };
-    }
-    return this._unreachableSetup.setup;
-  }
-
-  /**
-   * The views the switcher offers: `view` and those `view_switcher_layouts` names, in `VIEWS`
-   * order (`Config.switcherOffers`). Empty without a switcher, and where that would offer one
-   * layout alone.
-   */
-  private get _switcherViews(): ReadonlyArray<Types.EffectiveView> {
-    return Config.switcherOffers(this.config);
-  }
-
-  /**
-   * The view switcher, when the card asks for one.
-   *
-   * It offers `view` and the views `view_switcher_layouts` names (`_switcherViews`), every one of
-   * them pressable at any width, and marks the layout drawn (`effectiveView`): where the card is
-   * too narrow for the layout asked for and the list draws in its place, List is marked, so the
-   * bar never says one layout while another draws (backlog item 663). The layout asked for stays
-   * pressable, and comes back by itself once there is room. Where the switcher does not offer the
-   * list, it marks the layout asked for, as it has no segment for what draws. The switcher never
-   * hides a layout and never strands one that fits: a card offering Columns and Month alone still
-   * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks the layout the preview draws.
-   *
-   * @returns Switcher description for the wrapper, or undefined for none
-   */
-  private _viewSwitcher(): Toolbar.ViewSwitcher | undefined {
-    if (!this._wantsViewSwitcher) return undefined;
-
-    const translations = Localize.getTranslations(this.effectiveLanguage);
-    const views = this._switcherEntries.map((view) => ({
-      view,
-      label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
-    }));
-
-    const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
-    const drawn = this.effectiveView;
-    const layout = drawn !== asked && this._switcherViews.includes(drawn) ? drawn : asked;
-    const current = views.find((option) => option.view === layout)?.label ?? '';
-    return {
-      views,
-      selected: this._showsTodos ? 'todos' : layout,
-      layout,
-      swipeFrom: !this._showsTodos && layout !== asked ? asked : undefined,
-      name: translations.layout,
-      currentName: translations.layoutCurrent.replace('{view}', () => current),
-      inert: this._isBeingEdited && !this._previewCanSwitch,
-      onSelect: (view, side) => this._chooseView(view, side),
-      onReturn: (side) => this._chooseView(layout, side, true),
-    };
-  }
-
-  /**
-   * Shows another view on this device, and remembers it there.
-   *
-   * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
-   * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
-   * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
-   * card whose `view` is List is the way back to it, from the To-dos view too. The collapsed
-   * pill's press back from To-dos (`returning`) only returns to the calendar and keeps the pick,
-   * since the pill shows the list without naming it as a choice.
-   *
-   * The date in view comes along (`_pages.dateInView`, `_pages.openOnDate`) whenever the drawn layout changes,
-   * and from home with nothing selected the next view opens on its own home. Every view draws from
-   * one load, as far as the longest view the card can show, and a page's load holds the weeks of
-   * the month its day falls in, so a switch fetches nothing unless it carries a day to a page no
-   * load has named yet, as a day selected on a narrow month at home does.
-   *
-   * @param view - The view picked
-   * @param side - Where its horizontal segment sits, absent on a menu pick
-   * @param returning - True for the collapsed pill's press back from To-dos, which picks nothing
-   */
-  private _chooseView(view: Types.SwitcherEntry, side?: SwitchSide, returning = false): void {
-    if (this._isBeingEdited) {
-      if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
-        this._setPreviewChoice(view);
-        return;
-      }
-      Logger.debug('Not switching views while the card is being edited');
-      return;
-    }
-    // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
-    // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
-    // the layout does not animate on top of it.
-    const fromTodos = this._todosShown;
-    const dockWas = this._drawsSidebar;
-    if (view === 'todos' || this._todosShown) {
-      if (!this._switcherEntries.includes(view)) return;
-      this._showTodos(view === 'todos', undefined, side);
-      if (view === 'todos') return;
-    }
-    if (!this._switcherViews.includes(view)) return;
-    // The collapsed pill's press back from To-dos onto the list standing in for the layout asked
-    // for: the calendar is back, and the pick stays for when there is room (backlog item 663).
-    // The pill shows the layout drawn, so its press names the list, not a new pick; the List
-    // segment of a switcher that has room for one is a pick, from To-dos as anywhere.
-    if (returning && view === this._effectiveView && view !== this.requestedView) return;
-
-    const choice = view === this.config.view ? null : view;
-    if (this._configFingerprint !== null) {
-      ViewChoice.writeViewChoice(this._configFingerprint, choice ?? undefined);
-    }
-    if (choice === this._viewChoice && view === this._effectiveView) return;
-
-    // Read before the view changes: each view names the date in view its own way.
-    const now = new Date();
-    const headingDay = this._pages.canCarryHeadingDay()
-      ? this._month.headingDayOnPage(this._pages.pageRequested, now)
-      : null;
-    const carried = headingDay ?? this._pages.dateInView(now);
-    const before = this._effectiveView;
-    const columnsBefore = this._columnCount;
-
-    this._pages.clearExpiredHeadingAnchor(now);
-    this._viewChoice = choice;
-    const fit = ViewConfig.resolveColumnFitIfPicked(
-      this.requestedView,
-      this._fitConfig,
-      this._measuredWidthPx,
-    );
-    Logger.debug(`Switched to ${view}, drawn as ${fit.view}/${fit.columns}`);
-    this._effectiveView = fit.view;
-    this._columnCount = fit.columns;
-    // The sidebar may change the fit. Open the carried date only in the layout that will draw it.
-    this._reconcileDock(true);
-    if (this._effectiveView !== before) {
-      this._month.headingSelection = null;
-      this._pages.openOnDate(carried);
-      if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
-    } else if (this._columnCount !== columnsBefore) this._refitPage();
-    if (this._effectiveView !== before && !fromTodos) this._swipe.queueBodyArrival(side, dockWas);
-    this.requestUpdate();
-  }
-
   //-----------------------------------------------------------------------------
   // RESET
   //-----------------------------------------------------------------------------
@@ -12351,7 +12129,7 @@ class CalendarCardPro extends LitElement {
   private get _hasResettable(): boolean {
     return (
       this._pages.wantsNavigation ||
-      this._wantsViewSwitcher ||
+      this._switcher.wantsViewSwitcher ||
       this._calendarFilter.wantsLegend ||
       this._hasExpandAction ||
       this._todoSetup.kind !== 'none'
@@ -12444,7 +12222,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a layout picked with the switcher is held: one other than `view` (`_chooseView`
+   * Whether a layout picked with the switcher is held: one other than `view` (`SwitcherController.chooseLayout`
    * never stores `view` itself). It counts whatever it draws, since the pick is held, so a pick
    * the card is too narrow for, drawn as the same list the configuration draws there too, is
    * still something a reset undoes: the layout asked for goes back to `view`.
