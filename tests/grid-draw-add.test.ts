@@ -903,7 +903,10 @@ describe('the new event while the popover adds it', () => {
 
   it('is drawn again only when what it spans changes, not on every move', async () => {
     const { card } = await mount(ADD);
-    const paints = vi.spyOn(card as unknown as { _paintNew(): void }, '_paintNew');
+    const paints = vi.spyOn(
+      (card as unknown as { _edits: { paintNew(): void } })._edits,
+      'paintNew',
+    );
     pointer(plane(card, 1), 'pointerdown', X(1), Y(10));
     hold();
     paints.mockClear();
@@ -1710,7 +1713,7 @@ describe('the all-day band while a new all-day event is drawn on days without on
       await settle();
       expect(drawn(card)).toEqual([bandOf(card)]);
 
-      // The refresh after the save is the one that counts, whatever it holds (`_newArrived`).
+      // The refresh after the save is the one that counts, whatever it holds (`_edits.newArrived`).
       await answer();
       expect(drawn(card)).toEqual([]);
       expect(bandOf(card)).toBeNull();

@@ -27,12 +27,15 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   was handed to (`_pointerHandedTo`). Otherwise the browser's event stands for a tap or a hold,
   but never lifts it. A mouse or a pen is read as it comes.
 - **Arming.** A press arms only when it could end in something: an action that resolves, or a touch
-  or pen press on a card that swipes (`_swipeAvailable`), away from the screen's edges. Anything
+  or pen press on a card that swipes (`SwipeController.swipeAvailable`), away from the screen's edges. Anything
   else is left to the browser, so turning an action on changes nothing elsewhere. `add-event`
   resolves only where the card can add (`_canAddEvents`).
 - **Endings.** A hold needs the pointer within `UI.POINTER_MOVE_TOLERANCE` for
   `TIMING.HOLD_THRESHOLD`; movement before it rules out both tap and hold, and a mostly sideways
-  touch or pen swipe of `UI.SWIPE_MIN_DISTANCE` pages through `_stepPage`.
+  touch or pen swipe of `UI.SWIPE_MIN_DISTANCE` pages through `PagesController.turnPage`.
+- **Who runs it.** The card hears every pointer and key and decides what a press is. A press that may
+  be a swipe is then followed by `rendering/swipe-controller.ts`, one that draws or moves an event by
+  `rendering/grid-edits-controller.ts`.
 - **Links.** Only an event with no tap or hold of its own draws links in its row (`rowLinksOn`). A
   press that begins on one arms nothing (`startsOnRowLink`), so the browser's click reaches the
   link.
@@ -68,21 +71,21 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   edge, or while it is bouncing past one, cannot page. The swipe's motion runs through the Web
   Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event` and a calendar that takes new events
-  (`_drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
-  there, draws a new event (`_startDraft`), and the popover opens on it at release; Escape, a second
-  contact or a render showing other days (`_draftStillShown`) throws it away. Only such a card binds
+  (`GridEditsController.drawsNewEvents`), a hold on an empty grid slot, or a mouse dragged
+  there, draws a new event (`GridEditsController.startDraft`), and the popover opens on it at release; Escape, a second
+  contact or a render showing other days (`GridEditsController.draftStillShown`) throws it away. Only such a card binds
   a non-passive `touchmove` (`_touchMove`) for drawing, which refuses the scroll while a finger draws.
-- **Moving.** Where the popover could change an event (`_movesEvents`, `_moveFrom`), a timed grid
+- **Moving.** Where the popover could change an event (`GridEditsController.movesEvents`, `GridEditsController.moveFrom`), a timed grid
   block on one day moves by mouse drag at once, or by finger after the hold. A single event is
-  written on release (`_writeMove`); a repeating one opens the popover to ask which occurrences
-  move (`_dropMove`). Escape puts it back. Lifted and let go before it left its span
-  (`move.left`), the press runs the event's hold, else the card's, else the tap, as on an event
+  written on release (`GridEditsController._writeMove`); a repeating one opens the popover to ask which occurrences
+  move (`GridEditsController.dropMove`). Escape puts it back. Lifted and let go before it left its span
+  (`heldMove.left`), the press runs the event's hold, else the card's, else the tap, as on an event
   that cannot move (`liftedForNothing`). Its derived click is owed by `clickOwner`, the event a
   touch was handed to where it was read from under the finger.
 - **The block** is drawn by the grid's own renderers from the event run through `processEvents`
-  and `groupEventsByDay` (`_newEventByDay`), so it looks like the real event, inside an element the
+  and `groupEventsByDay` (`GridEditsController._newEventByDay`), so it looks like the real event, inside an element the
   structure observer skips (`NEW_EVENT_HOST_CLASS`). After a save it stays until the save's own
-  refresh brings the real event (`_newArrived`).
+  refresh brings the real event (`GridEditsController.newArrived`).
 
 ### Clicks & Focus
 
@@ -102,7 +105,7 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   per press, and everything else through `fireHassAction`, with the card's first calendar as the
   entity.
 - **The overlay.** `overlay` dispatches `show-dialog` for `rendering/overlay.ts`, a dialog holding a
-  second card built from `config/overlay.ts` › `overlayConfig` and opened on `_dateInView`
+  second card built from `config/overlay.ts` › `overlayConfig` and opened on `PagesController.dateInView`
   (`openOn`). That card carries `overlayFrame`: it fills the dialog as a Sections slot would
   (`_holdsSectionsSlot`), draws Close, closes the overlay for `back`, and keeps
   `_configFingerprint` null, so it reads and writes no device choice. Its config takes the
@@ -126,7 +129,7 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   press, a day's button or the day panel's title: `_addEventAt` opens the popover on a new event,
   as the add button does, and a Home Assistant action is forwarded filled under the first calendar
   the card shows (`handleDayAction`). Only `add` draws in a grid, and only where a
-  calendar takes new events (`_drawsNewEvents`); it also names a day's button as + is named
+  calendar takes new events (`GridEditsController.drawsNewEvents`); it also names a day's button as + is named
   (`_dayTapsAdd`, `_addName`), and another action leaves the button named by its date.
 
 `eventFields` reads the event from `_source`, not the row, with the calendar's text replacement
@@ -234,7 +237,7 @@ read, and every placement is the window's as before.
 
 The `interaction/` modules decide what the popover is handed and what it writes, and none touches
 the DOM. `calendar-writes.ts` alone sends writes, called by the popover and, for a single dragged
-event, by the card (`_writeMove`). Every write then goes through
+event, by Grid's edits (`GridEditsController._writeMove`). Every write then goes through
 [After a Write](/architecture-data#after-a-write).
 
 - **`event-details.ts`** builds the popover's entry from `_source`, never from the row, whose text
@@ -278,7 +281,7 @@ owned by the card's `SearchSession`.
   write or live change while the panel is open supersedes it once; typing never fetches.
 - **Rows** come from the card's own `processEvents` and `groupEventsByDay` for the view on screen
   (`searchGroupingConfig`), so filters, duplicates and replacements are the card's.
-- **A pick** pages through the date picker's path (`_pickDate`) and rings the event through a class
+- **A pick** pages through the date picker's path (`PagesController.goToPickedDate`) and rings the event through a class
   render binds (`_searchRing`), never an element added in `updated()`. A month decides where once
   it knows what it discloses: a narrow month selects the day and rings the row in its list, once
   the list has been fitted in a render after the pick, a wide one rings the bar or line where it

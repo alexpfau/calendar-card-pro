@@ -547,7 +547,7 @@ function controllerMembers(files) {
  *
  * A renamed name the source could still reach by its string breaks once renamed, so the build
  * refuses to start rather than ship that: a string literal naming one (`changed.has('_x')`,
- * `'_x' in el`, `el['_x']`), outside a type, where it is erased (`CalendarCardPro['_move']`); or a
+ * `'_x' in el`, `el['_x']`), outside a type, where it is erased (`CalendarCardPro['_pointerMoved']`); or a
  * Lit property binding to one in a template (`.${'_x'}=`).
  *
  * @param root - The sources to read

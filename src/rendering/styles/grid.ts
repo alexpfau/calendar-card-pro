@@ -2573,7 +2573,7 @@ export const gridStyles: CSSResult = css`
   }
 
   /* An event a drag moves floats over the line until it is dropped, coming after it in the day.
-     The card marks what it draws it into (_paintNewBlocks). */
+     The card marks what it draws it into (GridEditsController._paintNewBlocks). */
   .grid-new-event[data-lifted] > .grid-event,
   .grid-new-event[data-lifted] > .grid-event-backdrop {
     z-index: 3;
