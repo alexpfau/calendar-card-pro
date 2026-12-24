@@ -2900,8 +2900,8 @@ export class EventPopover extends Shell.PopoverShell {
       font-weight: 600;
       font-size: 16px;
     }
-    /* The closed row's chevron points where its fields open from, the row's end. */
-    .cell.time > .field-end:dir(rtl) {
+    /* The closed row's chevron points to the row's end, an undated to-do's as well. */
+    :is(.cell.time, .todo-due-summary) > .field-end:dir(rtl) {
       transform: scaleX(-1);
     }
     .time-part {

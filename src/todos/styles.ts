@@ -3509,9 +3509,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       grid-template-columns: 20px minmax(0, 1fr) auto;
     }
 
-    /* Undated, Due date and its switch are all of the tile, a closed row among the others, so its
-       label is their size. */
-    .todo-due.open > label.row:only-child > .key {
+    /* Undated, Due date and its switch stand for the closed row, open in the details as well, so its
+       label is the other rows' size until it is switched on. */
+    .todo-due.open > label.row:first-child:has(> .switch:not(:checked)) > .key {
       font-size: 15px;
     }
 

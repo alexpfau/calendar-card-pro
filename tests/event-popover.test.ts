@@ -2599,7 +2599,9 @@ describe('its fields, in a to-do’s order', () => {
     expect(of('.row:has(> .switch)')).toEqual(['min-block-size: 24px']);
     // One line of a place in the middle of its 44px tile: 10px of padding, and 20px between 2px.
     expect(of('.with-pin > :is(.field-icon, .text, .plain)')).toEqual(['margin-block: 2px']);
-    expect(of('.cell.time > .field-end:dir(rtl)')).toEqual(['transform: scaleX(-1)']);
+    expect(of(':is(.cell.time, .todo-due-summary) > .field-end:dir(rtl)')).toEqual([
+      'transform: scaleX(-1)',
+    ]);
   });
 
   it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
