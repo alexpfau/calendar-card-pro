@@ -802,6 +802,76 @@ describe('focus on a month whose form changes', () => {
   });
 });
 
+describe('a day emptied by the filter or by a failure (backlog item 782)', () => {
+  const hide = async (card: CardUnderTest, id: string) => {
+    root(card)
+      .querySelector<HTMLElement>(`.legend-menu-row[data-calendar="profile:${id}"] input`)!
+      .click();
+    await settle(card);
+  };
+  const open = async (card: CardUnderTest, day: string) => {
+    cell(card, day).focus();
+    await press(card, 'Enter');
+    return panel!.shadowRoot!;
+  };
+
+  it('says in the Day Panel who is hidden, and Show all brings the rows back and takes focus to them', async () => {
+    const card = await mount();
+    await hide(card, 'anna');
+    const shown = await open(card, 'Friday, November 13');
+    expect(text(shown.querySelector('.calendars-hidden p'))).toBe('Hidden: Anna');
+    const button = shown.querySelector<HTMLElement>('.calendars-hidden-show')!;
+    button.focus();
+    button.click();
+    await settle(card);
+    await panel!.updateComplete;
+    expect(shown.querySelector('.calendars-hidden')).toBeNull();
+    expect(text(shown.querySelector('.day-panel-rows'))).toContain('Late show');
+    expect(shown.activeElement?.closest('.day-panel-rows')).toBeTruthy();
+  });
+
+  it('says nothing in the Day Panel of a day that holds no event either way', async () => {
+    const card = await mount();
+    await hide(card, 'anna');
+    const shown = await open(card, 'Monday, November 9');
+    expect(text(shown.querySelector('.day-panel-rows'))).toBe('');
+  });
+
+  it('names no day free while a calendar failed, in a cell or in the Day List', async () => {
+    const failing = hass();
+    const answer = failing.callApi as unknown as (method: string, path: string) => Promise<unknown>;
+    failing.callApi = vi.fn((method: string, path: string) =>
+      path.includes(BEN) ? Promise.reject(new Error('unreachable')) : answer(method, path),
+    ) as unknown as Types.Hass['callApi'];
+    const names = async (width: number) => {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig(BASE);
+      card.hass = failing;
+      document.body.appendChild(card);
+      await card.updateEvents(true);
+      await settle(card);
+      for (const observer of RecordingResizeObserver.instances) {
+        observer.callback([{ contentRect: { width } }]);
+      }
+      await settle(card);
+      return card;
+    };
+    const wide = await names(1000);
+    expect(cell(wide, 'Monday, November 9').getAttribute('aria-label')).not.toContain('No events');
+    expect(cell(wide, 'Thursday, November 12').getAttribute('aria-label')).toContain('1 event');
+    wide.remove();
+    const narrow = await names(375);
+    expect(cell(narrow, 'Monday, November 9').getAttribute('aria-label')).not.toContain(
+      'No events',
+    );
+    cell(narrow, 'Monday, November 9').click();
+    await settle(narrow);
+    expect(text(root(narrow).querySelector('.month-day-list-empty'))).toBe(
+      'No events from the calendars that loaded',
+    );
+  });
+});
+
 describe('a month in another language than the page’s', () => {
   /** Opens Tuesday the 10th's panel from its cell, named in German. */
   async function openTenth(card: CardUnderTest): Promise<ShadowRoot> {

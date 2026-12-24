@@ -100,6 +100,8 @@ empty_day_text: 'Leftovers'
   scheduled, or the single row the card shows when `show_empty_days` is off and there is
   nothing at all to display.
 - The default message is prefixed with a ✓; your own text is not.
+- While a calendar [can't be loaded](/features/performance#when-a-calendar-fails-to-load), an empty
+  day says that the calendars that loaded have no events, instead of either.
 - Your text is shown exactly as written, never translated or trimmed. Leave the option out, or
   set it empty, to bring back the translated default.
 - It changes the wording only. Whether an empty day appears at all, and how many, is up to

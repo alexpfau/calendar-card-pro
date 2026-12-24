@@ -864,12 +864,12 @@ export function createCalendar(
 
   /**
    * An item's key among the day's rows: an event's the key its layout keys it by while its day holds
-   * no to-do (`renderDay`'s and `renderDayColumn`'s `repeat`), so its row is kept as the day's
-   * to-dos come and go.
+   * no to-do (`rowKey` in `render.ts`, and `renderDayColumn`'s `repeat`), so its row is kept as the
+   * day's to-dos come and go.
    */
   const keyOf = (events: readonly CalendarEventData[]) => (item: DayItem) =>
     item.kind === 'event'
-      ? `${events[item.index]._entityId}-${events[item.index].summary}-${item.index}`
+      ? `${events[item.index]._entityId}-${events[item.index]._isEmptyDay ? '' : events[item.index].summary}-${item.index}`
       : item.todo.row.key;
 
   const rowsLeaf = (

@@ -961,6 +961,10 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
           name: 'My calendars',
           folded: options.legend === 'menu',
           inert: false,
+          startsHidden: new Set<string>(),
+          hiddenName: 'Hidden: {names}',
+          scopeText: 'Hides calendars in every layout, on this device.',
+          status: '',
           showAllLabel: 'Show all',
           hideAllLabel: 'Hide all',
           onToggle: () => undefined,
@@ -1296,6 +1300,7 @@ describe('every piece of text is sized by its own option', () => {
       // Show all and Hide all, above the menu's calendars: commands, at the size the menu sets.
       'legend-menu-action in legend-menu-actions': ['--ha-font-size-m'],
       'legend-menu-label in legend-menu-row': ['--ha-font-size-m'],
+      'legend-menu-scope in legend-menu': ['fixed 12px'],
       'month in column-date-content': ['month_font_size'],
       'month in date-column': ['month_font_size'],
       'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],

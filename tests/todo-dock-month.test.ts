@@ -701,7 +701,9 @@ describe('the action row across the To-dos view (backlog item 617)', () => {
       if (this.matches('.toolbar-heading')) return box(TodoConfig.calendarWidth(900));
       return box(0);
     });
-    (card as unknown as { _syncLegendFit(): void })._syncLegendFit();
+    (
+      card as unknown as { _calendarFilter: { syncLegendFit(): void } }
+    )._calendarFilter.syncLegendFit();
     await settle([card]);
     vi.restoreAllMocks();
     expect($(card, '.legend-button')).not.toBeNull();

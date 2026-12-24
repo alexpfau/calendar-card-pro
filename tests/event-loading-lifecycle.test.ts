@@ -95,7 +95,7 @@ async function elapse(ms: number): Promise<void> {
 }
 
 function noticeText(card: CardUnderTest): string | null {
-  const notice = card.shadowRoot?.querySelector('.fetch-error');
+  const notice = card.shadowRoot?.querySelector('.fetch-error-text');
   return notice ? (notice.textContent ?? '').replace(/\s+/g, ' ').trim() : null;
 }
 
