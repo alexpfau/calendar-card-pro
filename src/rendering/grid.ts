@@ -1362,7 +1362,14 @@ export function renderBanner(
       ? FormatUtils.formatEventDuration(event, language, bannerShowsPart(event, placement))
       : null;
   const duration = lasts ? html`<span class="grid-banner-duration">${lasts}</span>` : nothing;
-  const label = Leaves.renderLabelRun(presentation.contentParts, event._matchedConfig, hass);
+  // A timed banner is named by the text beside its content, which is for the eye alone.
+  const names = times ? undefined : Presentation.lineNames(event, presentation);
+  const label = Leaves.renderLabelRun(
+    presentation.contentParts,
+    event._matchedConfig,
+    hass,
+    times !== null || names !== undefined,
+  );
   const separateLabel = layout.labelAtStart === true && label !== nothing;
   // Keep the continuation marks in the row's direction, even when its title reads the other way.
   const titleDir =
@@ -1415,7 +1422,6 @@ export function renderBanner(
       .calendarCardDaySlot=${Activation.COVERED}
     >
       ${
-        // A timed banner is named by the text beside its content, which is for the eye alone.
         times
           ? renderTimedBannerContent(
               event,
@@ -1434,7 +1440,7 @@ export function renderBanner(
               },
             )
           : Leaves.withHiddenLabelNames(
-              Presentation.lineNames(event, presentation),
+              names,
               separateLabel
                 ? html`${rowLabel}<span class=${titleClassName} style=${ink}>${title}</span
                     >${duration}`

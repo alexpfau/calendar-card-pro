@@ -30,12 +30,11 @@ import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
 import type { AvatarData } from '../todos/avatar';
 import type { TodoSearch } from '../todos/kit';
-import { saysName } from '../todos/names';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import { stripHtmlTags } from '../utils/format';
-import { eventOwners } from '../utils/label-names';
+import { calendarsThenOwners, eventOwners } from '../utils/label-names';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
@@ -485,25 +484,10 @@ export class SearchSession implements SearchSource {
   ): (occurrence: Search.Occurrence) => Search.SearchRow {
     const language = host.language;
     const colors = new Map<unknown, string>();
-    const names = new Map<string, string>();
     const months = new Map<string, string>();
     const cached = <K, V>(cache: Map<K, V>, key: K, make: () => V): V => {
       if (!cache.has(key)) cache.set(key, make());
       return cache.get(key)!;
-    };
-
-    // Its calendars, then each profile whose name they do not say (backlog item 783).
-    const whose = (event: Types.CalendarEventData): string => {
-      const ids = event._mergedFrom?.map((calendar) => calendar.entityId) ?? [
-        event._entityId ?? '',
-      ];
-      const said = ids.map((id) => cached(names, id, () => host.nameOf(id)));
-      for (const { name, calendar, alone } of eventOwners(event, host.config, host.hass)) {
-        for (const each of alone ? [] : [name, calendar ?? '']) {
-          if (each !== '' && !said.some((known) => saysName(known, each))) said.push(each);
-        }
-      }
-      return said.join(', ');
     };
 
     return ({ event, drawnDay, startPoint, endPoint, start, end }) => {
@@ -557,7 +541,7 @@ export class SearchSession implements SearchSource {
         color: merged
           ? host.colorOf(event)
           : cached(colors, event._matchedConfig ?? entityId, () => host.colorOf(event)),
-        calendar: whose(event),
+        calendar: calendarsThenOwners(eventOwners(event, host.config, host.hass)).join(', '),
         ...(people !== undefined && people.length > 0 && { people }),
         target: Search.ringTargetOf(event),
       };

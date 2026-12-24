@@ -379,6 +379,21 @@ describe('the panel', () => {
     expect(await said('buy a', 'Buy a watering can')).toMatch(/, Chores, Ben$/);
   });
 
+  it('names two calendars of one name once (backlog item 783)', async () => {
+    const named = (entity: string) => [{ entity, name: 'Community', show_avatar: false }];
+    const params = await openSearch({
+      ...CARD,
+      filter_duplicates: true,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: named(ANNA) },
+        { id: 'ben', name: 'Ben', calendars: named(BEN) },
+      ],
+    });
+    const zoo = option(await showPanel(params, 'zoo'), 'Zoo trip');
+    expect(zoo.getAttribute('aria-label')).toMatch(/, Community, Anna, Ben$/);
+    expect(zoo.getAttribute('aria-label')!.match(/Community/g)).toHaveLength(1);
+  });
+
   it('draws one avatar alone, and a shared to-do’s faces stacked', async () => {
     const params = await openSearch(CARD);
     const swim = option(await showPanel(params, 'swim'), 'Swim');

@@ -111,9 +111,10 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
       hassWithPeople({ 'person.anna': 'Anna' }),
     );
 
-    // A Grid block is named beside its body, whose picture says nothing, so it is not read twice.
-    const alt = view === 'grid' ? '' : 'Anna';
-    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/256x256', alt]]);
+    expect(pictures(container)).toEqual([['/api/image/serve/person.anna/256x256', 'Anna']]);
+    // A Grid block is named beside its body, whose picture is decoration, so it is not read twice.
+    const quiet = view === 'grid' ? 'true' : null;
+    expect(container.querySelector('img.label-image')?.getAttribute('aria-hidden')).toBe(quiet);
     if (view === 'grid') expect(blockName(container)).toContain('\u2068Anna\u2069');
   });
 
@@ -171,10 +172,9 @@ describe.each(['list', 'grid'] as const)('label pictures in %s view', (view) => 
       hassWithPeople({ 'person.anna': 'Anna', 'person.ben': 'Ben' }),
     );
 
-    const alt = (name: string) => (view === 'grid' ? '' : name);
     expect(pictures(container)).toEqual([
-      ['/api/image/serve/person.anna/256x256', alt('Anna')],
-      ['/api/image/serve/person.ben/256x256', alt('Ben')],
+      ['/api/image/serve/person.anna/256x256', 'Anna'],
+      ['/api/image/serve/person.ben/256x256', 'Ben'],
     ]);
     if (view === 'grid') {
       expect(blockName(container)).toContain('\u2068Anna\u2069');
@@ -204,27 +204,29 @@ describe('a picture that fails to load', () => {
   }
 
   it.each([
-    // Its picture gives way to the title on a narrow line, so the text beside it says the name, and
-    // the picture draws it only where it could not load.
-    ['a wide Month line', '.month-line-label', monthLine, ''],
+    ['a wide Month line', '.month-line-label', monthLine, 'true'],
     [
       'a scrolling List row',
       '.summary-scroll',
       () => render('list', [lunch('calendar.anna')], { ...person, scroll_long_titles: true }, hass),
-      'Alice Smith',
+      null,
     ],
   ])(
     'in %s gives up the square held while it loads, and takes it back on a load',
-    (_, row, draw, alt) => {
+    (_, row, draw, quiet) => {
       // Held to the square, Chromium drew "Alice Smith", a person picture's alt text, 36px wide in
       // a flex row where it needs 70px (backlog item 616).
       const image = draw().querySelector<HTMLImageElement>(`${row} > img.label-image`)!;
-      expect(image.alt).toBe(alt);
+      // Drawn where it fails to load, and read once: a line's picture gives way to the title, so
+      // the text beside it says the name there, loaded or not.
+      expect(image.alt).toBe('Alice Smith');
+      expect(image.getAttribute('aria-hidden')).toBe(quiet);
       expect(image.hasAttribute('data-label-failed')).toBe(false);
 
       image.dispatchEvent(new Event('error'));
       expect(image.hasAttribute('data-label-failed')).toBe(true);
       expect(image.alt).toBe('Alice Smith');
+      expect(image.getAttribute('aria-hidden')).toBe(quiet);
 
       image.dispatchEvent(new Event('load'));
       expect(image.hasAttribute('data-label-failed')).toBe(false);

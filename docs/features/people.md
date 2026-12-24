@@ -207,9 +207,13 @@ profiles:
 
 With `show_avatar: false` and no label, a card's events tell their calendars apart by **color
 alone**. That is how a card from before v7.2 is upgraded, so that it looks as it did. Someone who
-does not see the colors well has nothing else to go by until an event is opened. Avatars fix it:
-remove `show_avatar: false`, or switch **Show Avatar** back on for the calendar in the visual
-editor.
+does not see the colors well has nothing else to go by until an event is opened. Two things fix it:
+
+- **Avatars tell profiles apart.** Remove `show_avatar: false`, or switch **Show Avatar** back on
+  for the calendar in the visual editor. A card's only profile draws its avatar only where it writes
+  one or links a person, or where the calendar sets `show_avatar: true`.
+- **Labels tell one profile's calendars apart**, which share its avatar. Give each a
+  [`label`](/features/core-settings#choosing-how-a-label-is-read).
 
 A screen reader hears whose each event and to-do is either way, in every layout, the Day Panel,
 search and the To-dos view:

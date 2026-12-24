@@ -113,7 +113,7 @@ describe('a banner’s label (backlog item 486)', () => {
     expect(lead(picture)).toEqual(['img.label-image']);
     expect(picture.querySelector('img')!.getAttribute('src')).toBe('/anna.png');
     // The picture gives way to the title on a narrow bar, so the text beside it says the name.
-    expect(picture.querySelector('img')!.getAttribute('alt')).toBe('');
+    expect(picture.querySelector('img')!.getAttribute('aria-hidden')).toBe('true');
     expect(text(picture.querySelector('.label-name'))).toBe('\u2068Anna\u2069,');
   });
 

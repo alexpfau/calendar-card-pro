@@ -140,6 +140,18 @@ describe.each(VIEWS)('whose an event is, in %s', (view) => {
     expect(names(root, 'Gym')[0]).toMatch(/^Ben, Sports,? ?Gym/);
   });
 
+  it('is said once where a face and a label both draw it', async () => {
+    const root = await mount({
+      view,
+      profiles: [annaAlone({ label: '👩 Anna' }), ben({ label: 'Ben' })],
+    });
+    expect(names(root, 'Dentist')[0].match(/Anna/g)).toHaveLength(1);
+    expect(names(root, 'Gym')[0].match(/Ben/g)).toHaveLength(1);
+    // Both are still drawn.
+    expect(root.querySelector('.ccp-avatar')).not.toBeNull();
+    expect(root.querySelector('.calendar-label')?.textContent).toContain('Anna');
+  });
+
   it('is said beside a rule’s label, which is a style and not the owner', async () => {
     const rules = [{ words: 'Dentist', label: 'Anna health' }];
     const root = await mount({ view, profiles: [annaAlone({ ...OFF, rules }), ben(OFF)] });
@@ -268,8 +280,10 @@ describe('names', () => {
     expect(ownerAndSource('Anna', 'Job')).toEqual(['Anna', 'Job']);
   });
 
-  it('are read out and never drawn', () => {
+  it('are read out, never drawn, and never copied with a row', () => {
     const rule = cardStyles.cssText.match(/\.label-name\s*\{([^}]*)\}/)?.[1];
+    expect(rule).toMatch(/[^-]user-select:\s*none;/);
+    expect(rule).toMatch(/-webkit-user-select:\s*none;/);
     expect(rule).toMatch(/position:\s*absolute;/);
     expect(rule).toMatch(/clip-path:\s*inset\(50%\);/);
   });

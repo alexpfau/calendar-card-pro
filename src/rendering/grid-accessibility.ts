@@ -16,7 +16,7 @@ import {
   getCalendarDayDiff,
   resolveTimeFormat24h,
 } from '../utils/format';
-import { eventOwners, everyName } from '../utils/label-names';
+import { announce, eventOwners } from '../utils/label-names';
 import * as Zone from '../utils/zone';
 
 /**
@@ -39,7 +39,8 @@ function eventNames(
   const labels: Types.ResolvedLabel[] =
     parts.mergedLabels ??
     (parts.entityLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
-  return everyName(event, eventOwners(event, config, hass), labels, parts.avatar !== undefined);
+  const faces = parts.avatar ? [{ id: '', name: parts.avatar.name }] : [];
+  return announce(event, eventOwners(event, config, hass), labels, faces, true).names;
 }
 
 /**
