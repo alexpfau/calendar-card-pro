@@ -99,6 +99,8 @@ export interface Candidate {
 export interface Card {
   readonly card: Raw;
   readonly from: ReadonlyArray<string>;
+  /** False to leave out what a device remembers for this one, most of its time. */
+  readonly memory?: boolean;
 }
 
 /** One answer, v7.3's and the candidate's. */

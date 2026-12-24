@@ -254,7 +254,8 @@ let made;
  * The generated cards.
  *
  * @param options - `every`, to take one card in so many of each set
- * @returns The cards, each named for its set and its place there
+ * @returns The cards, each named for its set and its place there, one in fifty of a set with what a
+ *   device remembers: that follows from a card's sources and views, which few cards vary
  */
 export function generatedCards({ every = 1 } = {}) {
   made ??= {
@@ -267,7 +268,9 @@ export function generatedCards({ every = 1 } = {}) {
   };
   return Object.entries(made).flatMap(([set, cards]) =>
     cards.flatMap((each, at) =>
-      at % every === 0 ? [{ card: each, from: [`generated, ${set} ${at}`] }] : [],
+      at % every === 0
+        ? [{ card: each, from: [`generated, ${set} ${at}`], memory: at % 50 === 0 }]
+        : [],
     ),
   );
 }

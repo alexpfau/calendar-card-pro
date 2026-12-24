@@ -44,7 +44,7 @@ It exits 1 on any difference that no allowed changed default explains, and 2 whe
 
 **An ordinary run is for work in progress.** It lists what the candidate doesn't answer yet under NOT COMPARED, and counts an allowed change that hasn't happened, without failing on either.
 
-**`--gate` is the run a finished reader has to pass.** It adds the 144,266 generated cards and fails on anything left unanswered, `remember` and `forget` included, and on every allowed change that did not happen. It takes some minutes. In a test, `compare(…, { strict: true })` is the same, with `generatedCards({ every })` for a share of the cards.
+**`--gate` is the run a finished reader has to pass.** It adds the 144,266 generated cards and fails on anything left unanswered, `remember` and `forget` included, and on every allowed change that did not happen. It takes about six minutes; what a device remembers is played through for one generated card in fifty. In a test, `compare(…, { strict: true })` is the same, with `generatedCards({ every })` for a share of the cards.
 
 A card whose start date reads the page's address is read three times: with no date in it, with one, and with one no calendar has.
 

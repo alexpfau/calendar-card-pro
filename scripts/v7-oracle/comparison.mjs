@@ -343,7 +343,7 @@ const readsAddress = (raw) => /"start_date":\s*"[^"]*url/i.test(JSON.stringify(r
  * Compares a candidate with v7.3 on cards.
  *
  * @param candidate - `{ migrate, read, remember?, forget? }`; see `README.md`
- * @param cards - `{ card, from }` each
+ * @param cards - `{ card, from }` each; `memory: false` leaves out what a device remembers for one
  * @param options - `allow`, the numbers of the changed defaults that may differ; `rules`, them
  *   (`CHANGED_DEFAULTS`); `strict`, to hold the candidate to everything: each allowed change must
  *   have happened, and nothing may be left unanswered; `memory: false`, to leave out what a device
@@ -375,7 +375,7 @@ export function compare(
   const unanswered = new Set(result.unanswered);
   const fault = (point, cause) =>
     result.differences.push({ card: undefined, from: [], where: 'card', ...point, cause });
-  cards.forEach(({ card, from }, at) => {
+  cards.forEach(({ card, from, memory: remembers = true }, at) => {
     const raw = copy(card);
     if (v7.read(raw).newer) {
       result.newer++;
@@ -433,7 +433,7 @@ export function compare(
           add({ ...point, starts }, causeOf(point, raw) + address, shown);
         }
       }
-      if (result.memory) {
+      if (result.memory && remembers) {
         for (const each of memoryFaults(candidate, raw, config, first)) {
           add(each, `a device ${each.device}: ${each.option}`);
         }
