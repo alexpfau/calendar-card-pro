@@ -28,7 +28,7 @@ export type Card = HTMLElement & {
 export interface CardInternals {
   config: Types.Config;
   effectiveConfig: Types.Config;
-  _filterIds: string[];
+  _calendarFilter: { filterIds: string[] };
   _lanes: {
     lanesDrawn: ReadonlyArray<{ key: string }>;
     laneHeadings(lanes: unknown): Array<{
@@ -531,5 +531,5 @@ export function visible(card: Card): unknown {
     label: list.label ?? null,
     avatar: avatarOf(listAvatarOf(config, list.id, list.name, hass)),
   }));
-  return { chips, menu, filter: internals._filterIds, lanes, entries, lists };
+  return { chips, menu, filter: internals._calendarFilter.filterIds, lanes, entries, lists };
 }

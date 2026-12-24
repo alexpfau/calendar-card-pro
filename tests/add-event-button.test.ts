@@ -479,7 +479,7 @@ describe('the card around the add-event button', () => {
     expect(haCard(card).getAttribute('tabindex')).toBe('0');
   });
 
-  it('becomes a button again once every writable calendar is failing', async () => {
+  it('goes once every writable calendar is failing, the card holding their Retry instead', async () => {
     const card = await mount(
       { entities: [READ_ONLY, WRITABLE], toolbar: ADD_ONLY, ...TAPPABLE },
       { callApi: vi.fn().mockRejectedValue(new Error('unavailable')) },
@@ -487,7 +487,10 @@ describe('the card around the add-event button', () => {
 
     await vi.waitFor(() => expect(card.shadowRoot!.querySelector('.fetch-error')).not.toBeNull());
     expect(button(card)).toBeNull();
-    expect(haCard(card).getAttribute('role')).toBe('button');
+    // A button holds no button, so the card's tap has a control of its own, as beside Add.
+    expect(card.shadowRoot!.querySelector('.fetch-error-retry')).not.toBeNull();
+    expect(haCard(card).getAttribute('role')).toBeNull();
+    expect(card.shadowRoot!.querySelector('.card-tap-control')).not.toBeNull();
   });
 });
 
