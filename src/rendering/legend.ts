@@ -29,6 +29,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { ChipStrip } from './chip-strip';
+import { fadeEdges } from './edge-fade';
 import { FILTER_MENU_CHECK, type FilterMenuCheck } from './filter-menu-check';
 import * as Menu from './menu';
 import * as Profiles from '../config/profiles';
@@ -560,8 +561,8 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
     @pointercancel=${strip?.pointerend ?? nothing}
     @lostpointercapture=${strip?.pointerend ?? nothing}
     @wheel=${strip?.wheel ?? nothing}
-    @scroll=${strip?.scroll ?? nothing}
     @focusin=${strip?.focusin ?? nothing}
+    ${fadeEdges({ axis: 'x', small: true, off: !strip })}
   >
     <div class="legend-chips" @click=${strip?.click ?? nothing}>
       ${[...legend.calendars, ...(legend.lists ?? [])].map(chip)}
@@ -922,6 +923,7 @@ export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): 
         class="legend-menu-list"
         role=${legend.lists ? nothing : 'group'}
         aria-label=${legend.lists ? nothing : name}
+        ${fadeEdges({ axis: 'y', ...(legend.lists && { name }) })}
       >
         ${
           legend.lists

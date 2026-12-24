@@ -127,7 +127,8 @@ src/
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── filter-controller.ts      # The calendar filter's part of the card: what it hides, its memory
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
-│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
+│   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
@@ -251,6 +252,9 @@ src/
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
+    ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
     ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
@@ -635,6 +639,8 @@ editor still opens and saves v7's shape.
   `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
   the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
   fills in its own row, and `tests/v8-runtime.test.ts` holds each row to its types, option by option.
+- **`report.ts`** warns about what a configuration gets wrong, from its lines as written, `overlay`'s
+  among them: what the views read holds neither an unknown name nor the place a value stood in.
 
 `tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
 corpus (`scripts/v7-oracle/README.md`), and `tests/v8-by-hand.test.ts` over cards written the way

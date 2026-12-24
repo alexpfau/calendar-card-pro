@@ -15,6 +15,7 @@
 import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
+import { type FadeOptions, speakEdges } from './edge-fade';
 import { closeMenus, repositionMenus } from './menu';
 import { PICTURE_DECODE_WAIT_MS, picturesDecoded } from './picture';
 import {
@@ -683,6 +684,7 @@ export const shellStyles = css`
      stays a step below the panel's text. */
   .light {
     --pop-bg: rgba(246, 246, 246, 0.82);
+    --pop-solid: rgb(246, 246, 246);
     --pop-edge: rgba(0, 0, 0, 0.12);
     --pop-outline: rgba(0, 0, 0, 0.22);
     --cell: rgba(0, 0, 0, 0.045);
@@ -701,6 +703,7 @@ export const shellStyles = css`
     --calendar-card-disc-hover-share: 24%;
     --calendar-card-disc-pressed-share: 34%;
     --pop-bg: rgba(44, 44, 46, 0.78);
+    --pop-solid: rgb(44, 44, 46);
     --pop-edge: rgba(255, 255, 255, 0.14);
     --pop-outline: rgba(255, 255, 255, 0.2);
     --cell: rgba(255, 255, 255, 0.075);
@@ -1046,6 +1049,38 @@ export const cellStyles = css`
     fill: var(--dim-text);
   }
 `;
+
+/**
+ * A panel that scrolls as a whole, the event popover's and the date picker's: what fills it scrolls
+ * inside the panel's glass, which stays whole where the content fades (`edge-fade.ts`).
+ */
+export const bodyStyles = css`
+  .panel {
+    padding: 0;
+    overflow: hidden;
+  }
+  /* What holds a hidden title, positioned, too: the keys that scroll from it scroll what it is in. */
+  .panel-body {
+    position: relative;
+    box-sizing: border-box;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 14px var(--panel-end);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+`;
+
+/**
+ * How what fills a panel fades where it scrolls: over its foot, which stays in sight, and said by
+ * the dialog, which is what a screen reader names.
+ */
+export const BODY_FADES: FadeOptions = {
+  axis: 'y',
+  says: 'dialog',
+  pins: (body) => ({ bottom: body.querySelector<HTMLElement>(':scope > .foot')?.offsetHeight }),
+};
 
 //-----------------------------------------------------------------------------
 // SCROLLING
@@ -1431,6 +1466,7 @@ export abstract class PopoverShell extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    speakEdges(this.renderRoot, () => this._spokenLanguage);
     // Taken away while it waited for its pictures and put back: it opens now (`updated`).
     if (this._wantOpen && this._pictures === 'decoded') this.requestUpdate();
   }
@@ -1577,6 +1613,16 @@ export abstract class PopoverShell extends LitElement {
 
   protected get _panel(): HTMLElement | null {
     return this.renderRoot?.querySelector('.panel') ?? null;
+  }
+
+  /** What scrolls where the panel does as a whole: its body, else the panel itself. */
+  protected get _panelBody(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('.panel-body') ?? this._panel;
+  }
+
+  /** The card's language, which what scrolls says in where more waits (`edge-fade.ts`). */
+  protected get _spokenLanguage(): string {
+    return '';
   }
 
   //---------------------------------------------------------------------------
@@ -1743,8 +1789,8 @@ export abstract class PopoverShell extends LitElement {
 
   /** Notes whether the panel's content runs past its height now. */
   private _measureScroll(): void {
-    const panel = this._panel;
-    this._scrolls = !!panel && panel.scrollHeight > panel.clientHeight + 1;
+    const body = this._panelBody;
+    this._scrolls = !!body && body.scrollHeight > body.clientHeight + 1;
   }
 
   /**

@@ -659,6 +659,18 @@ describe('list view DOM', () => {
     expect(style).toContain('top:50%');
   });
 
+  it.each([null, undefined, 40])('draws the today indicator without a position: %s', (written) => {
+    const at = (position: unknown) => {
+      const config = buildConfig({ today_indicator: 'dot' });
+      const today = { ...config, today_indicator_position: position as string };
+      return requireElement(
+        renderListContainer(SINGLE_EVENT, today),
+        '.today-indicator',
+      ).getAttribute('style');
+    };
+    expect(at(written)).toBe(at('15% 50%'));
+  });
+
   it('omits the month element when show_month is false', () => {
     const container = renderListContainer(SINGLE_EVENT, buildConfig({ show_month: false }));
 

@@ -79,5 +79,9 @@
   "datePickerWeek": "Savaitė",
   "datePickerPrevious": "Ankstesnis",
   "datePickerNext": "Kitas",
-  "datePickerCancel": "Atšaukti"
+  "datePickerCancel": "Atšaukti",
+  "moreAbove": "Daugiau aukščiau",
+  "moreBelow": "Daugiau žemiau",
+  "moreLeft": "Daugiau kairėje",
+  "moreRight": "Daugiau dešinėje"
 }

@@ -11,6 +11,7 @@
  * keeps every member of an entry it does not know.
  */
 
+import { hasOwn, isConfigBlock } from './helpers';
 import { type ChoiceStorage, deviceStorage } from './view-choice';
 import type { TodoSortOrder } from '../config/types';
 import { fixedSidebarWidth } from '../todos/sidebar-width';
@@ -68,9 +69,15 @@ function readEntries(storage: ChoiceStorage | null, storageKey: string): Entries
     const text = storage?.getItem(storageKey);
     if (text === null) return {};
     const parsed = JSON.parse(text!) as { version?: unknown; choices?: unknown };
-    return parsed.version === 1 && typeof parsed.choices === 'object' && parsed.choices
-      ? (parsed.choices as Entries)
-      : undefined;
+    if (parsed.version !== 1 || !isConfigBlock(parsed.choices)) return undefined;
+    // An entry that is no record says nothing, and one without a time is the oldest.
+    return Object.fromEntries(
+      Object.entries(parsed.choices).flatMap(([key, entry]) =>
+        isConfigBlock(entry)
+          ? [[key, { ...entry, at: typeof entry.at === 'number' ? entry.at : 0 }]]
+          : [],
+      ),
+    );
   } catch {
     return undefined;
   }
@@ -91,7 +98,9 @@ export function readTodoChoice(
 ): TodoChoice {
   const entry = readEntries(storage, TODO_CHOICE_STORAGE_KEY)?.[fingerprint] ?? {};
   return Object.fromEntries(
-    Object.entries(entry).filter(([key, value]) => members[key as keyof TodoChoice]?.(value)),
+    Object.entries(entry).filter(
+      ([key, value]) => hasOwn(members, key) && members[key as keyof TodoChoice]?.(value),
+    ),
   ) as TodoChoice;
 }
 

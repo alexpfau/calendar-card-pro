@@ -1,0 +1,675 @@
+/**
+ * The one fade (backlog items 765 and 860): how every region that scrolls inside the card says that
+ * it goes on. Its content fades out at each edge where more waits, over 32px, or 24px on a row of
+ * small controls, never over more than a third of the region, shorter as that end nears and gone at
+ * it. Nothing else is drawn there.
+ *
+ * It is a mask on what scrolls, so the content pales and what is behind it never changes: a
+ * see-through card, a theme's picture and dark mode look as they are. So a region never has a
+ * background, a border or a shadow of its own; a menu's or a panel's frame is a box around it.
+ *
+ * Where a fade cannot be seen, or was asked not to be drawn (forced colors, more contrast, less
+ * transparency), a 2px dashed line runs along the same edges in its place. A screen reader hears
+ * where more waits in the region's description.
+ *
+ * A region is its scroller with {@link fadeEdges} on it. Sizes are read by a resize observer, after
+ * layout; a scroll reads its position alone and writes only while a fade changes its length, so it
+ * costs nothing between the ends.
+ */
+
+import { noChange } from 'lit';
+import { AsyncDirective } from 'lit/async-directive.js';
+import { type DirectiveResult, type ElementPart, directive } from 'lit/directive.js';
+
+import * as Localize from '../translations/localize';
+
+/** How long a fade is where content scrolls, in CSS pixels. */
+export const FADE = 32;
+
+/** How long it is on a row of small controls: the filter's chips, the List Switcher, a to-do's pickers. */
+export const SMALL_FADE = 24;
+
+/** The room a focus ring keeps beyond the fade, which what takes focus is scrolled clear of. */
+const RING = 4;
+
+/**
+ * How far from an end, in CSS pixels, a region counts as at it: positions can be fractional while
+ * sizes are whole, and Chromium settles a mirrored strip a pixel short of its range.
+ */
+const EDGE_TOLERANCE = 1;
+
+/** How long after its last scroll a region's description is written, in milliseconds. */
+const SETTLED = 200;
+
+/** Where a fade is a line instead. */
+const LINES =
+  '(forced-colors: active), (prefers-contrast: more), (prefers-reduced-transparency: reduce)';
+
+/** What stays in place over a region while the rest scrolls, in CSS pixels, which never fades. */
+export interface FadePins {
+  /** What stays at its top, as pinned day headers. */
+  readonly top?: number;
+  /** What stays at its foot, as a panel's buttons. */
+  readonly bottom?: number;
+  /** What stays at its inline start, as the hour axis or List's dates. */
+  readonly start?: number;
+  /**
+   * How far from its inline start nothing is drawn at all once it has scrolled that way: the
+   * room before what stays there, which what scrolls would otherwise show in.
+   */
+  readonly cut?: number;
+  /**
+   * The room what is scrolled into view keeps from the top besides the fade: `top`, unless what
+   * scrolls keeps it by a scroll margin of its own.
+   */
+  readonly clearTop?: number;
+  /** Whether what stays at its foot already says that more waits, so no line is drawn there. */
+  readonly footSays?: boolean;
+}
+
+/** How one region fades. */
+export interface FadeOptions {
+  /** Which ways it scrolls. */
+  readonly axis: 'x' | 'y' | 'both';
+  /** Whether it is a row of small controls. */
+  readonly small?: boolean;
+  /** Whether it does not scroll now, as chips that fit. */
+  readonly off?: boolean;
+  /** Reads what stays in place over it. */
+  readonly pins?: (region: HTMLElement) => FadePins;
+  /**
+   * What it is called where neither it nor `says` has a role of its own: it is a group of that name
+   * while more waits past any edge, or while `group` says so, since a description is heard only on
+   * a named element.
+   */
+  readonly name?: string;
+  /** Whether it is that group whether or not it scrolls. */
+  readonly group?: boolean;
+  /** The named element around it that says what waits in its place, as the dialog it fills. */
+  readonly says?: string;
+}
+
+/** An edge, by its physical side: a mask, a line and "to the left" alike need no mirroring. */
+type Side = 'top' | 'right' | 'bottom' | 'left';
+
+const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
+
+/** The words for each side, in the order they are said. */
+const WORDS = {
+  top: 'moreAbove',
+  bottom: 'moreBelow',
+  left: 'moreLeft',
+  right: 'moreRight',
+} as const satisfies Record<Side, keyof Localize.CardTranslations>;
+
+/** A region's sizes, read once after layout. */
+interface Measured {
+  /** How far it scrolls down, and sideways. */
+  readonly maxY: number;
+  readonly maxX: number;
+  /** Whether it reads from right to left, where `scrollLeft` runs from 0 to minus its range. */
+  readonly rtl: boolean;
+  /** What stays in place at each side, and how long a fade is at most along each axis. */
+  readonly pin: Readonly<Record<Side, number>>;
+  /** What of it at the top `scroll-padding` keeps clear of. */
+  readonly clearTop: number;
+  readonly longY: number;
+  readonly longX: number;
+  /** How far from its inline start nothing is drawn once it has scrolled. */
+  readonly cut: number;
+  readonly footSays: boolean;
+  /** The scroll bars it draws beside its content: the upright one's width, the level one's height. */
+  readonly barX: number;
+  readonly barY: number;
+}
+
+/** The language the regions of each root describe themselves in (`speakEdges`). */
+const languages = new WeakMap<Node, () => string>();
+
+/** The regions fading now, which a change of `LINES` draws again. */
+const fading = new Set<Region>();
+
+let lines: MediaQueryList | null | undefined;
+
+/** Whether a line stands in for the fade. */
+function drawsLines(): boolean {
+  if (lines === undefined) {
+    lines = (typeof window !== 'undefined' && window.matchMedia?.(LINES)) || null;
+    lines?.addEventListener?.('change', () => {
+      for (const region of [...fading]) region.redraw();
+    });
+  }
+  return lines?.matches ?? false;
+}
+
+/** A length as CSS, to a tenth of a pixel. */
+const px = (length: number): string => `${Math.round(length * 10) / 10}px`;
+
+/**
+ * One axis's fade as a gradient: from its first side to its last, clear where something stays in
+ * place, and paling to nothing toward an edge where more waits.
+ *
+ * @param way - The gradient's direction
+ * @param first - What stays at its first side and how long the fade there is
+ * @param last - The same at its last side
+ * @param bar - The scroll bar beside its last side, which a fade ends before
+ * @param cut - How much of its first side is not drawn, and of its last
+ * @returns The gradient
+ */
+function gradient(
+  way: string,
+  first: readonly [number, number],
+  last: readonly [number, number],
+  bar: number,
+  cut: readonly [number, number],
+): string {
+  const stops: string[] = [];
+  const end = (length: number) => (length ? `calc(100% - ${px(length)})` : '100%');
+  if (cut[0]) stops.push(`#0000 ${px(cut[0])}`, `#000 ${px(cut[0])}`);
+  if (first[1]) {
+    stops.push(`#000 ${px(first[0])}`, `#0000 ${px(first[0])}`, `#000 ${px(first[0] + first[1])}`);
+  }
+  if (last[1]) {
+    const from = last[0] + bar;
+    stops.push(`#000 ${end(from + last[1])}`, `#0000 ${end(from)}`, `#000 ${end(from)}`);
+  }
+  if (cut[1]) stops.push(`#000 ${end(cut[1] + bar)}`, `#0000 ${end(cut[1] + bar)}`);
+  return `linear-gradient(${way}, ${stops.join(', ')})`;
+}
+
+/** One region that scrolls, and its fade. */
+class Region {
+  private _options!: FadeOptions;
+  private _measured: Measured | null = null;
+  /** The sides more waits past, joined, as last drawn, and as its description last said. */
+  private _waiting = '';
+  private _said = '';
+  private _settling?: ReturnType<typeof setTimeout>;
+  /** How far it is from each end, up to a fade's length: what a scroll compares with. */
+  private readonly _near = [-1, -1, -1, -1];
+  /** Whether it scrolled since its description began to wait for that to settle. */
+  private _scrolled = false;
+  private _drawn = '';
+  private _padding = '';
+  /** How long a fade is at most while something focused needs the room (`_onFocus`). */
+  private _roomY = Infinity;
+  private _roomX = Infinity;
+  /** Whether something held over it follows a pointer, which no fade may pale (`holdEdges`). */
+  private _held = false;
+  private _line: HTMLElement | null = null;
+  private _listens = false;
+  private _children: Element[] = [];
+  private _due = false;
+  private _sizes?: ResizeObserver;
+
+  constructor(private readonly _element: HTMLElement) {}
+
+  /**
+   * Takes what its template says, and has it measured once the template is drawn and laid out:
+   * observing an element again reports it again, in this frame, before it is painted.
+   *
+   * @param options - How it fades
+   */
+  update(options: FadeOptions): void {
+    this._options = options;
+    this._group();
+    if (this._due) return;
+    this._due = true;
+    queueMicrotask(() => this._watch());
+  }
+
+  /** Observes the region and what it draws directly, once its template has drawn it. */
+  private _watch(): void {
+    this._due = false;
+    const element = this._element;
+    if (typeof ResizeObserver === 'undefined' || !element.isConnected) return;
+    const sizes = (this._sizes ??= new ResizeObserver(() => this.measure()));
+    const children = this._options.off ? [] : [...element.children];
+    for (const child of this._children) if (!children.includes(child)) sizes.unobserve(child);
+    for (const child of children) if (!this._children.includes(child)) sizes.observe(child);
+    this._children = children;
+    sizes.unobserve(element);
+    sizes.observe(element);
+  }
+
+  /** Reads the region's sizes and draws its fade for them. */
+  measure(): void {
+    const element = this._element;
+    const { axis, off, small, pins } = this._options;
+    const down = off || axis === 'x' ? 0 : element.scrollHeight - element.clientHeight;
+    const across = off || axis === 'y' ? 0 : element.scrollWidth - element.clientWidth;
+    const maxY = down > EDGE_TOLERANCE && element.clientHeight > 0 ? down : 0;
+    const maxX = across > EDGE_TOLERANCE && element.clientWidth > 0 ? across : 0;
+    if (!maxY && !maxX) {
+      this._measured = null;
+      this._listen(false);
+      this._draw();
+      this._keepClear();
+      return;
+    }
+    const stays = pins?.(element) ?? {};
+    const rtl = getComputedStyle(element).direction === 'rtl';
+    const start = stays.start ?? 0;
+    const pin = {
+      top: stays.top ?? 0,
+      right: rtl ? start : 0,
+      bottom: stays.bottom ?? 0,
+      left: rtl ? 0 : start,
+    };
+    const length = small ? SMALL_FADE : FADE;
+    const longest = (room: number) => Math.max(0, Math.min(length, room / 3));
+    const longY = longest(element.clientHeight - pin.top - pin.bottom);
+    const longX = longest(element.clientWidth - start);
+    this._measured = {
+      maxY,
+      maxX,
+      rtl,
+      pin,
+      longY,
+      longX,
+      clearTop: stays.clearTop ?? pin.top,
+      cut: stays.cut ?? 0,
+      footSays: stays.footSays ?? false,
+      barX: Math.max(0, element.offsetWidth - element.clientWidth),
+      barY: Math.max(0, element.offsetHeight - element.clientHeight),
+    };
+    this._keepClear();
+    this._listen(true);
+    // The next scroll compares with what this drew, not with where the last one was.
+    this._near.fill(-1);
+    // The line stands where the region does, which may have moved.
+    this._drawn = '';
+    this._draw();
+  }
+
+  /** Stops watching it, as it leaves the page. A return measures it anew (`update`). */
+  release(): void {
+    this._sizes?.disconnect();
+    this._children = [];
+    clearTimeout(this._settling);
+    this._settling = undefined;
+    this._listen(false);
+    this._drawLine(null, []);
+    this._drawn = '';
+  }
+
+  /** Draws it again as it stands, for a change of what stands in for the fade. */
+  redraw(): void {
+    this._drawn = '';
+    this._draw();
+  }
+
+  /** Draws no fade while something is held over the region, and the fades again after. */
+  hold(held: boolean): void {
+    if (held === this._held) return;
+    this._held = held;
+    this._draw();
+  }
+
+  /** Writes the room what is scrolled into view keeps from its edges: the fades as they are now. */
+  private _keepClear(): void {
+    const m = this._measured;
+    let padding = '';
+    if (m) {
+      const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
+      const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
+      const { pin } = m;
+      padding = [
+        m.maxY ? m.clearTop + y : 0,
+        pin.right + x,
+        m.maxY ? pin.bottom + y : 0,
+        pin.left + x,
+      ]
+        .map(px)
+        .join(' ');
+    }
+    if (padding === this._padding) return;
+    this._padding = padding;
+    if (padding) this._element.style.setProperty('scroll-padding', padding);
+    else this._element.style.removeProperty('scroll-padding');
+  }
+
+  /** Follows its position and its focus only while there is anywhere to scroll. */
+  private _listen(on: boolean): void {
+    if (on === this._listens) return;
+    this._listens = on;
+    const element = this._element;
+    const change = on ? 'addEventListener' : 'removeEventListener';
+    element[change]('scroll', this._onScroll, { passive: true });
+    element[change]('focusin', this._onFocus);
+    element[change]('focusout', this._onBlur);
+    if (on) fading.add(this);
+    else fading.delete(this);
+    this._roomY = this._roomX = Infinity;
+  }
+
+  /** Every frame of a scroll: its position, and nothing else until an end is near enough to tell. */
+  private readonly _onScroll = (ev: Event): void => {
+    const m = this._measured;
+    if (!m || ev.target !== this._element) return;
+    this._scrolled = true;
+    const top = m.maxY ? this._element.scrollTop : 0;
+    const from = m.maxX ? Math.abs(this._element.scrollLeft) : 0;
+    const near = this._near;
+    const now = [top, m.maxY - top, from, m.maxX - from];
+    let same = true;
+    for (let at = 0; at < 4; at += 1) {
+      const length = Math.min(now[at], FADE);
+      if (near[at] === length) continue;
+      near[at] = length;
+      same = false;
+    }
+    if (!same) this._draw(true);
+  };
+
+  /**
+   * Shortens the fades while something a key focused in the region needs the room between them,
+   * to what it leaves (WCAG 2.4.11), and brings it there itself: a browser leaves in place what is
+   * taller than the room was as it took focus.
+   */
+  private readonly _onFocus = (ev: Event): void => {
+    const target = ev.target as HTMLElement;
+    const measured = this._measured;
+    if (!measured || target === this._element || !target.matches(':focus-visible')) return;
+    const element = this._element;
+    const { pin } = measured;
+    const left = (room: number, size: number) => Math.max(0, (room - size - 2 * RING) / 2);
+    this._roomY = left(element.clientHeight - pin.top - pin.bottom, target.offsetHeight);
+    this._roomX = left(element.clientWidth - pin.left - pin.right, target.offsetWidth);
+    this._keepClear();
+    this._draw();
+    const scale = drawnScale(element);
+    const region = element.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    /** How far to scroll for the item to stand between two edges, its start first. */
+    const past = (from: number, to: number, start: number, end: number) =>
+      start < from ? start - from : Math.max(0, Math.min(end - to, start - from));
+    if (measured.maxY && this._roomY < measured.longY) {
+      const top = (item.top - region.top) / scale;
+      const clear = this._roomY + RING;
+      element.scrollTop += past(
+        pin.top + clear,
+        element.clientHeight - pin.bottom - clear,
+        top,
+        top + target.offsetHeight,
+      );
+    }
+    if (measured.maxX && this._roomX < measured.longX) {
+      const start = (item.left - region.left) / scale;
+      const clear = this._roomX + RING;
+      element.scrollLeft += past(
+        pin.left + clear,
+        element.clientWidth - pin.right - clear,
+        start,
+        start + target.offsetWidth,
+      );
+    }
+  };
+
+  private readonly _onBlur = (): void => {
+    if (this._roomY === Infinity) return;
+    this._roomY = this._roomX = Infinity;
+    this._keepClear();
+    this._draw();
+  };
+
+  /**
+   * Draws each edge's fade, or its line, for where the region stands. Only a length that changed
+   * writes anything, so a scroll between the ends writes nothing.
+   *
+   * @param scrolling - Whether it is scrolling, when its description waits until it has settled
+   */
+  private _draw(scrolling = false): void {
+    const m = this._measured;
+    const wait = { top: 0, right: 0, bottom: 0, left: 0 };
+    const long = { ...wait };
+    if (m) {
+      const element = this._element;
+      if (m.maxY) {
+        wait.top = element.scrollTop;
+        wait.bottom = m.maxY - wait.top;
+      }
+      if (m.maxX) {
+        const from = m.rtl ? -element.scrollLeft : element.scrollLeft;
+        wait.left = m.rtl ? m.maxX - from : from;
+        wait.right = m.maxX - wait.left;
+      }
+      for (const side of SIDES) {
+        if (wait[side] <= EDGE_TOLERANCE || this._held) continue;
+        const most =
+          side === 'top' || side === 'bottom'
+            ? Math.min(m.longY, this._roomY)
+            : Math.min(m.longX, this._roomX);
+        long[side] = Math.min(wait[side], most);
+      }
+    }
+    const waiting = SIDES.filter((side) => wait[side] > EDGE_TOLERANCE);
+    this._waiting = waiting.join();
+    this._describe(scrolling);
+
+    const asLine = waiting.length > 0 && drawsLines();
+    const drawn = asLine ? `line ${this._waiting}` : SIDES.map((side) => px(long[side])).join();
+    if (drawn === this._drawn) return;
+    this._drawn = drawn;
+    this._mask(asLine ? null : m, long, wait);
+    this._drawLine(asLine ? m : null, waiting);
+  }
+
+  /** Masks the region, or takes its mask away where no edge fades. */
+  private _mask(m: Measured | null, long: Record<Side, number>, wait: Record<Side, number>): void {
+    const layers: string[] = [];
+    const places: string[] = [];
+    const sizes: string[] = [];
+    const joins: string[] = [];
+    const layer = (image: string, place = '0 0', size = '100% 100%', join = 'add') => {
+      layers.push(image);
+      places.push(place);
+      sizes.push(size);
+      joins.push(join);
+    };
+    if (m) {
+      const { pin, rtl } = m;
+      // Right to left the upright scroll bar stands at the left, before the gradient's first side.
+      const barLeft = rtl ? m.barX : 0;
+      const barRight = rtl ? 0 : m.barX;
+      const cut = m.cut && (rtl ? wait.right : wait.left) > EDGE_TOLERANCE ? m.cut : 0;
+      const y = long.top || long.bottom;
+      const x = long.left || long.right || cut;
+      if (y || x) {
+        const whole = 'linear-gradient(#000 0 0)';
+        if (m.barX) layer(whole, rtl ? '0 0' : '100% 0', `${px(m.barX)} 100%`);
+        if (m.barY) layer(whole, '0 100%', `100% ${px(m.barY)}`);
+      }
+      if (y) {
+        const down = gradient(
+          'to bottom',
+          [pin.top, long.top],
+          [pin.bottom, long.bottom],
+          m.barY,
+          [0, 0],
+        );
+        layer(down, undefined, undefined, x ? 'intersect' : 'add');
+      }
+      if (x) {
+        layer(
+          gradient(
+            'to right',
+            [pin.left + barLeft, long.left],
+            [pin.right, long.right],
+            barRight,
+            rtl ? [0, cut] : [cut, 0],
+          ),
+        );
+      }
+    }
+    const { style } = this._element;
+    const write = (property: string, value: string, prefixed = value) => {
+      // The prefixed name first: browsers that know both keep the standard one, written last.
+      for (const [name, set] of [
+        [`-webkit-mask-${property}`, prefixed],
+        [`mask-${property}`, value],
+      ]) {
+        if (layers.length) style.setProperty(name, set);
+        else style.removeProperty(name);
+      }
+    };
+    write('image', layers.join(', '));
+    write('position', places.join(', '));
+    write('size', sizes.join(', '));
+    write('repeat', 'no-repeat');
+    write(
+      'composite',
+      joins.join(', '),
+      joins.map((join) => (join === 'intersect' ? 'source-in' : 'source-over')).join(', '),
+    );
+  }
+
+  /**
+   * Draws the dashed line along the edges where more waits, in a box of its own over the region:
+   * what scrolls would carry one inside it along. Every color is the popover's or the card's
+   * secondary text; forced colors make it the system's text color.
+   */
+  private _drawLine(m: Measured | null, waiting: readonly Side[]): void {
+    const element = this._element;
+    if (!m || !element.parentNode) {
+      this._line?.remove();
+      this._line = null;
+      return;
+    }
+    const line = (this._line ??= document.createElement('div'));
+    if (element.nextSibling !== line) element.after(line);
+    line.className = 'edge-line';
+    line.setAttribute('aria-hidden', 'true');
+    const { pin } = m;
+    const width = (side: Side) =>
+      waiting.includes(side) && !(side === 'bottom' && m.footSays) ? '2px' : '0';
+    line.style.cssText =
+      'position:absolute;box-sizing:border-box;margin:0;pointer-events:none;z-index:9;' +
+      `left:${px(element.offsetLeft + pin.left + (m.rtl ? m.barX : 0))};` +
+      `top:${px(element.offsetTop + pin.top)};` +
+      `width:${px(element.clientWidth - pin.left - pin.right)};` +
+      `height:${px(element.clientHeight - pin.top - pin.bottom)};` +
+      'border-style:dashed;border-color:var(--dim-text, var(--secondary-text-color));' +
+      `border-width:${SIDES.map(width).join(' ')}`;
+  }
+
+  /**
+   * Says where more waits, for a screen reader: at once as the region is measured, and once a
+   * scroll has settled, never while it moves.
+   *
+   * @param scrolling - Whether it is scrolling
+   */
+  private _describe(scrolling: boolean): void {
+    if (scrolling) {
+      // One timer from when an end came or went, armed again while the scroll goes on.
+      if (this._settling !== undefined) return;
+      this._scrolled = false;
+      this._settling = setTimeout(() => {
+        this._settling = undefined;
+        this._describe(this._scrolled);
+      }, SETTLED);
+      return;
+    }
+    const words = Localize.getTranslations(languages.get(this._element.getRootNode())?.() ?? '');
+    const said = (Object.keys(WORDS) as Side[])
+      .filter((side) => this._waiting.includes(side))
+      .map((side) => words[WORDS[side]])
+      .join(', ');
+    if (said === this._said) return;
+    this._said = said;
+    const { says } = this._options;
+    const named = says ? this._element.closest(says) : this._element;
+    if (said) named?.setAttribute('aria-description', said);
+    else named?.removeAttribute('aria-description');
+    this._group();
+  }
+
+  /** Makes a region without a role a named group while it has something to say (`FadeOptions.name`). */
+  private _group(): void {
+    const { name, group } = this._options;
+    if (name === undefined) return;
+    const element = this._element;
+    if (group || this._said) {
+      if (element.getAttribute('role') !== 'group') element.setAttribute('role', 'group');
+      if (element.getAttribute('aria-label') !== name) element.setAttribute('aria-label', name);
+    } else if (element.hasAttribute('role')) {
+      element.removeAttribute('role');
+      element.removeAttribute('aria-label');
+    }
+  }
+}
+
+/**
+ * How much larger an element is drawn than it is laid out, while a transform scales it, as the
+ * full-size card grows: what a box read from the page is divided by, since a fade is laid out.
+ *
+ * @param element - The element
+ * @returns The scale, 1 where nothing is laid out
+ */
+export function drawnScale(element: HTMLElement): number {
+  const laid = element.offsetWidth;
+  return laid > 0 ? element.getBoundingClientRect().width / laid || 1 : 1;
+}
+
+/** Each region, by its scroller. */
+const regions = new WeakMap<Element, Region>();
+
+/**
+ * Says which language the regions drawn in a root describe themselves in: the card's, in the card
+ * and in each panel it opens. Said once, and asked as a description is written.
+ *
+ * @param root - The card's or the panel's root
+ * @param language - Answers the language
+ */
+export function speakEdges(root: Node, language: () => string): void {
+  languages.set(root, language);
+}
+
+/**
+ * Measures a region again now, where something outside it moved what stays in place over it, or
+ * before something is scrolled into view in it. Nothing for an element that is no region.
+ *
+ * @param element - Its scroller
+ */
+export function measureEdges(element: Element | null | undefined): void {
+  if (element) regions.get(element)?.measure();
+}
+
+/**
+ * Has a region draw no fade while a pointer holds something over it that is drawn inside it, as an
+ * event being moved or drawn in Grid: a mask pales everything in the region, whatever lies on top.
+ *
+ * @param element - Its scroller
+ * @param held - Whether something is held
+ */
+export function holdEdges(element: Element | null | undefined, held: boolean): void {
+  if (element) regions.get(element)?.hold(held);
+}
+
+/** Fades what a region scrolls at the edges where more waits: `<div ${fadeEdges({ … })}>`. */
+export const fadeEdges: (options: FadeOptions) => DirectiveResult = directive(
+  class extends AsyncDirective {
+    private _region?: Region;
+    private _options?: FadeOptions;
+
+    render(_options: FadeOptions): typeof noChange {
+      return noChange;
+    }
+
+    override update(part: ElementPart, [options]: [FadeOptions]): typeof noChange {
+      const element = part.element as HTMLElement;
+      this._options = options;
+      if (!this._region) regions.set(element, (this._region = new Region(element)));
+      this._region.update(options);
+      return noChange;
+    }
+
+    protected override disconnected(): void {
+      this._region?.release();
+    }
+
+    protected override reconnected(): void {
+      if (this._options) this._region?.update(this._options);
+    }
+  },
+);

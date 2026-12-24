@@ -16,19 +16,12 @@ import * as ViewConfig from '../config/view';
 import * as Dates from '../utils/dates';
 import * as FormatUtils from '../utils/format';
 import * as Logger from '../utils/logger';
-import { prefersReducedMotion } from '../utils/media';
 import * as MonthDay from '../utils/month-day';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
 import * as Search from '../utils/search';
 import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
-
-/**
- * Less than this left to scroll after a page down a narrow month's list that scrolls, and the
- * press scrolls to its end instead: about a row, so no sliver is left for the pill to count.
- */
-const MONTH_LIST_PAGE_REST = 40;
 
 /** What the month asks of the card. */
 export interface MonthHost {
@@ -153,13 +146,6 @@ export class MonthController {
     more: null,
     empty: null,
   };
-
-  /**
-   * How many of the selected day's events a narrow month's list that scrolls has below what it
-   * shows, as last counted (`_countMonthListBelow`), and the day they were counted for: what its
-   * "+N more" pill says. Null until a list that scrolls has been counted.
-   */
-  private _monthListBelow: { readonly day: string; readonly count: number } | null = null;
 
   /**
    * The day a narrow month's Day List was last drawn for and the rows it drew, undefined before the
@@ -362,8 +348,7 @@ export class MonthController {
    */
   syncMonthListFit(): void {
     const drawn = this._host.isConnected() ? this.monthListDrawn : null;
-    // A list that scrolls lists every row, so there is nothing to fit: only what it has below what
-    // it shows, for its pill, which changes with its size as well as with its scroll.
+    // A list that scrolls lists every row, so there is nothing to fit.
     if (this._monthListScrolls) {
       this._watchMonthList();
       if (!drawn) return;
@@ -406,19 +391,15 @@ export class MonthController {
   }
 
   /**
-   * Brings a narrow month's list that scrolls to its top when it is drawn for another day, and
-   * counts what it has below what it shows.
+   * Brings a narrow month's list that scrolls to its top when it is drawn for another day.
    *
    * @param day - The day the list is drawn for, `YYYY-MM-DD`
    */
   private _syncMonthListScroll(day: string): void {
     const box = this._monthListScroller;
-    if (!box) return;
-    if (this._monthListScrolledDay !== day) {
-      this._monthListScrolledDay = day;
-      box.scrollTop = 0;
-    }
-    this._countMonthListBelow(box, day);
+    if (!box || this._monthListScrolledDay === day) return;
+    this._monthListScrolledDay = day;
+    box.scrollTop = 0;
   }
 
   /** A narrow month's list that scrolls, where one is drawn. */
@@ -429,60 +410,6 @@ export class MonthController {
         `.month-day-list > .month-day-list-rows.${MonthRender.MONTH_LIST_SCROLLS_CLASS}`,
       );
   }
-
-  /**
-   * Counts the events of a narrow month's list that scrolls that end below where its rows come to
-   * rest, the top of the room it keeps at its foot (its bottom padding), and draws its pill again
-   * where the count changed. A row cut there counts, as "+N more" on a dashboard counts every row
-   * it does not show whole, unless by a pixel or less, which rounding leaves. Read in the page's
-   * pixels, with the padding scaled to match, so a list read while the overlay grows counts as it
-   * will once it has.
-   *
-   * @param box - The list's rows' box
-   * @param day - The day it is drawn for
-   */
-  private _countMonthListBelow(box: HTMLElement, day: string): void {
-    const rect = box.getBoundingClientRect();
-    if (!(rect.height > 0)) return;
-    const laid = box.offsetHeight;
-    const scale = laid > 0 && Math.abs(rect.height - laid) >= 1 ? rect.height / laid : 1;
-    const rest = rect.bottom - MonthListFit.listFootPx(box) * scale;
-    // At its end nothing is below, however a fractional scroll rounds.
-    const atEnd = box.scrollTop >= box.scrollHeight - box.clientHeight - 1;
-    let count = 0;
-    for (const row of atEnd ? [] : box.querySelectorAll('td.event')) {
-      if (row.getBoundingClientRect().bottom > rest + 1) count += 1;
-    }
-    const known = this._monthListBelow;
-    if (known?.day === day && known.count === count) return;
-    this._monthListBelow = { day, count };
-    this._host.requestUpdate();
-  }
-
-  /** Counts a scrolling list's rows below anew as it scrolls. */
-  private readonly _onMonthListScroll = (ev: Event): void => {
-    const day = this.monthListDrawn?.day;
-    if (day && ev.currentTarget instanceof HTMLElement) {
-      this._countMonthListBelow(ev.currentTarget, day);
-    }
-  };
-
-  /**
-   * Scrolls a narrow month's list that scrolls down by most of what it shows, for its pill, so the
-   * row cut at its foot comes near its top; all the way where less than a row would be left. At
-   * once where the system asks for less motion.
-   */
-  private readonly _pageMonthList = (): void => {
-    const box = this._monthListScroller;
-    if (!box) return;
-    const shown = box.clientHeight - MonthListFit.listFootPx(box);
-    const step = Math.max(shown * 0.8, 1);
-    const left = box.scrollHeight - box.clientHeight - box.scrollTop;
-    box.scrollBy({
-      top: left - step < MONTH_LIST_PAGE_REST ? Math.max(left, step) : step,
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
-  };
 
   /**
    * Whether a narrow month's list grows with its day under a cap, rather than taking a fixed room:
@@ -517,9 +444,7 @@ export class MonthController {
   /**
    * Watches what a narrow month's list is fitted from for a change of size: the staged rows, and
    * the rows' box where it is the room. A list that grows under a cap leaves its box out, as that
-   * changes with every fit and sets nothing. A list that scrolls stages nothing, and its box and
-   * the rows in it are watched instead, for the count its pill shows (`_countMonthListBelow`).
-   * Re-aimed whenever those are other elements, as after a day without events or a switch of form;
+   * changes with every fit and sets nothing. A list that scrolls stages nothing. Re-aimed whenever those are other elements, as after a day without events or a switch of form;
    * no list, no watch.
    *
    * A growing list's room is its cap, which no box here follows. A cap that clamps the card, or
@@ -537,10 +462,8 @@ export class MonthController {
       const box = this.monthListGrows
         ? null
         : this._host.renderRoot().querySelector('.month-day-list > .month-day-list-rows');
-      const rows = this._monthListScrolls ? box?.querySelector(':scope > .month-day-table') : null;
       if (staged) targets.push(staged);
       if (box) targets.push(box);
-      if (rows) targets.push(rows);
     }
     const grows = targets.length > 0 && this.monthListGrows;
     if (
@@ -855,13 +778,7 @@ export class MonthController {
         weatherForecasts: this._host.weatherForecasts(),
         dayAdd: this._host.dayAddButtons(),
         shown,
-        scroll: scrolls
-          ? {
-              below: this._monthListBelow?.day === day ? this._monthListBelow.count : 0,
-              scrolled: this._onMonthListScroll,
-              page: this._pageMonthList,
-            }
-          : undefined,
+        scroll: scrolls,
         more: (moreDay, button) => this._host.openDayPanel(moreDay, button, false, true),
         todoRows: this._host.todoAxis() ? { line: this.monthDayLine } : undefined,
       },

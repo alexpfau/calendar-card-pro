@@ -31,9 +31,10 @@ import * as Zone from './zone';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
 import { resolveAvatar } from '../rendering/avatar-shape';
-import { ChipStrip, syncStripEdges } from '../rendering/chip-strip';
+import { ChipStrip } from '../rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import { renderDateField } from '../rendering/date-field';
+import { fadeEdges, measureEdges } from '../rendering/edge-fade';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
 import { holdPicture, renderPicture } from '../rendering/picture';
@@ -152,7 +153,8 @@ const cardKit = (): TodoKit => ({
     ratio: UI.SWIPE_MIN_SLOPE_RATIO,
     edge: UI.SWIPE_EDGE_GUARD,
   },
-  strip: { make: (itemClass) => new ChipStrip(itemClass), edges: syncStripEdges },
+  strip: { make: (itemClass) => new ChipStrip(itemClass) },
+  fade: { edges: fadeEdges, measure: measureEdges },
   avatarShape: resolveAvatar,
   languageMark,
   dashboardDirection,

@@ -626,12 +626,15 @@ describe('host keyboard handling', () => {
 });
 
 describe("the events area's own tab stop (backlog item 759)", () => {
-  /** Records the observers the card asks for, so a resize can be delivered by hand. */
+  /**
+   * Records the observers the card asks for, so a resize can be delivered by hand, but the one
+   * fade's (`edge-fade.ts`), which watches the area whatever takes focus.
+   */
   class RecordingResizeObserver {
     static instances: RecordingResizeObserver[] = [];
     readonly observed: Element[] = [];
     constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
-      RecordingResizeObserver.instances.push(this);
+      if (!/edge-fade/.test(new Error().stack ?? '')) RecordingResizeObserver.instances.push(this);
     }
     observe(target: Element): void {
       this.observed.push(target);

@@ -29,6 +29,63 @@ month:
 A card from 616 to 621 pixels wide, which was wide before, turns narrow with that value. Written in
 YAML, `min_day_width: 83.14` brings back the old widths, 616 and 644, to the whole pixel.
 
+### Everything That Scrolls Fades at Its Edges
+
+A card with a fixed height, a menu, a popover or the to-do sidebar now
+[fades where more waits](/features/layout-appearance#where-more-waits), at the top as well as the
+bottom. The narrow month at full size loses the "+N more" that floated over its list: the fade at
+the list's foot says the same. There is nothing to set, and no layout moves.
+
+### Four Rare Lines Mean Something Else
+
+v8 reads every older card as v7.3 did, with four exceptions. None of them is a line the visual
+editor of v7.3 writes on a card of its own, except the first.
+
+**One day at full size is the day of the layout it opens in.** This card opens full size on one day
+in Grid, as before. Switch to another layout there, and it shows the days it shows on the card, not
+one:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  view: grid
+  days_to_show: 1
+```
+
+For one day in every layout at full size, write `days_to_show: 1` in each layout's block under
+`overlay:` as well, such as `overlay → list → days_to_show`.
+
+**`time_grid`, `agenda` and `year` are layouts now.** v7.3 knew no such `view` and opened List. A
+card with this line opens Grid:
+
+```yaml
+entities:
+  - calendar.family
+view: time_grid
+```
+
+**A day's tap set to `overlay` is left out.** v7.2 dropped that action after its betas, so the line
+ran nothing. At full size, a tap on a day now adds an event there, as on any card:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  day_tap_action:
+    action: overlay
+```
+
+**A version inside `overlay:` is ignored.** A card has one format, and the `config_version` at the
+top says which. With this line, v7.3 asked for a newer version at full size, and v8 opens the card:
+
+```yaml
+entities:
+  - calendar.family
+overlay:
+  config_version: 8
+```
+
 ## 🪪 Upgrading to Profiles in v7.2
 
 v7.2 puts a card's calendars and to-do lists under [profiles](/features/people). A card written

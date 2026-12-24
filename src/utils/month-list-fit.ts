@@ -222,13 +222,3 @@ export function measureMonthListMin(
     (Number.parseFloat(style.borderBottomWidth) || 0);
   return Math.ceil(above + below + Math.max(known.more ?? 0, known.empty ?? 0) - 0.01);
 }
-
-/**
- * The room a narrow month's list that scrolls keeps at its foot, its bottom padding.
- *
- * @param box - The list's rows' box
- * @returns CSS pixels
- */
-export function listFootPx(box: HTMLElement): number {
-  return Number.parseFloat(getComputedStyle(box).paddingBottom) || 0;
-}
