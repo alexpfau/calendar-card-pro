@@ -60,7 +60,7 @@ import {
   drawnViewWeather,
   isPinned,
   monthStartsAtWeek,
-  monthWeekRows,
+  resolveMonthOption,
 } from '../view';
 import { VIEWS } from '../views';
 
@@ -141,8 +141,10 @@ interface OldSurface {
   readonly offers: ReadonlyArray<Types.EffectiveView>;
   /** Whether To-dos can be reached there. */
   readonly todos: boolean;
-  /** The weeks a month shows while it starts at a week. */
-  readonly weeks?: number;
+  /** Whether its month starts at a week. */
+  readonly byWeek: boolean;
+  /** The weeks a month shows then, or would. */
+  readonly weeks: number;
 }
 
 const listOf = (config: Raw) => {
@@ -163,7 +165,8 @@ function oldSurface(
     listed,
     offers: VIEWS.filter((view) => view === under || !listed || listed.includes(view)),
     todos,
-    ...(monthStartsAtWeek(month) && { weeks: monthWeekRows(month) }),
+    byWeek: monthStartsAtWeek(month),
+    weeks: resolveMonthOption(month, 'weeks'),
   };
 }
 
@@ -557,14 +560,9 @@ function withoutAnswered(old: Raw, added: Raw): Raw {
 // STARTS
 //-----------------------------------------------------------------------------
 
-/** Writes the count of weeks a month shows, or would under Weeks where only that is written. */
-function writeWeeks(at: Block, month: unknown, weeks: number | undefined): void {
-  const written = Number.parseFloat(String(block(month).weeks));
-  if (weeks === undefined && !Number.isFinite(written)) return;
-  const count =
-    weeks ?? monthWeekRows({ month: { start: 'week', weeks: written } } as unknown as Types.Config);
-  within(at, 'month', 'weeks').count = count;
-}
+/** Whether a month's block, in v7's shape, says how many weeks it shows. */
+const countsWeeks = (month: unknown) =>
+  Number.isFinite(Number.parseFloat(String(block(month).weeks)));
 
 /** What the card opens in, offers and leads back to. */
 function writeCardStarts(card: Block, old: Raw, was: OldSurface, kind: TodoKind): void {
@@ -581,8 +579,9 @@ function writeCardStarts(card: Block, old: Raw, was: OldSurface, kind: TodoKind)
   if (was.under === 'column' || (modes && !modes.includes('list'))) {
     within(card, 'agenda').mode = 'day_cards';
   }
-  if (was.weeks !== undefined) within(card, 'month').mode = 'weeks';
-  writeWeeks(card, old.month, was.weeks);
+  if (was.byWeek) within(card, 'month').mode = 'weeks';
+  // A count that only waits for that is kept as well.
+  if (was.byWeek || countsWeeks(old.month)) within(card, 'month', 'weeks').count = was.weeks;
 }
 
 /** The new lines on the card's modes, where they meet what the old ones made of them. */
@@ -631,11 +630,11 @@ function writeFullStarts(
   const month = block(old.overlay).month;
   const ownStart = month !== undefined && (!isConfigBlock(month) || month.start !== undefined);
   const newMode = block(added.month).mode !== undefined;
-  const starts = (each: OldSurface) => each.weeks !== undefined;
-  if (starts(was) !== starts(on) || (newMode && ownStart)) {
-    within(overlay, 'month').mode = starts(was) ? 'weeks' : 'full_month';
-    writeWeeks(overlay, month, was.weeks);
-  } else writeWeeks(overlay, month, was.weeks === on.weeks ? undefined : was.weeks);
+  const mode = was.byWeek !== on.byWeek || (newMode && ownStart);
+  if (mode) within(overlay, 'month').mode = was.byWeek ? 'weeks' : 'full_month';
+  if (was.weeks !== on.weeks || (mode && was.byWeek) || countsWeeks(month)) {
+    within(overlay, 'month', 'weeks').count = was.weeks;
+  }
 }
 
 //-----------------------------------------------------------------------------

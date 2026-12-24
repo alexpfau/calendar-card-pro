@@ -13,6 +13,7 @@ import type { Raw } from './helpers/v8-cards';
 import type { Candidate, Card } from '../scripts/v7-oracle/comparison.mjs';
 import { compare, report } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
 
 const CARDS = readCorpus() as Card[];
 /** The docs' own cards at the frozen commit, and one in forty of the rest. */
@@ -21,19 +22,26 @@ const SOME = CARDS.filter(
 );
 
 /** The changes v8.0 makes on purpose that reach what this reads. */
-const ALLOW = [2, 35, 'E2', 'E4'];
+const ALLOW = [2, 35, 'E2', 'E4', 'S7'];
 
 describe('every card draws what it drew', () => {
+  const holds = (cards: Card[], memory: boolean) => {
+    const result = compare(v8, cards, { allow: ALLOW, memory, strict: memory });
+    expect(result.unanswered.filter((each) => memory || !each.includes('device'))).toEqual([]);
+    expect(result.differences.length === 0 ? '' : report(result, cards)).toBe('');
+    return result.compared;
+  };
+
   it('on the dashboard and full size', () => {
-    const result = compare(v8, CARDS, { allow: ALLOW, memory: false });
-    expect(result.compared).toBeGreaterThan(4000);
-    expect(result.differences.length === 0 ? '' : report(result, CARDS)).toBe('');
+    expect(holds(CARDS, false)).toBeGreaterThan(4000);
+  }, 120_000);
+
+  it('whatever values it holds, wherever they stand', () => {
+    expect(holds(generatedCards({ every: 60 }) as Card[], false)).toBeGreaterThan(2000);
   }, 120_000);
 
   it('and every device remembers what it did', () => {
-    const result = compare(v8, SOME, { allow: ALLOW });
-    expect(result.memory).toBe(true);
-    expect(result.differences.length === 0 ? '' : report(result, SOME)).toBe('');
+    holds(SOME, true);
   }, 120_000);
 });
 

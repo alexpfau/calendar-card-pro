@@ -62,6 +62,41 @@ describe('what it is given', () => {
   });
 });
 
+describe('what comes out', () => {
+  /** v7's lines that have no place in v8, looked for by hand rather than by the card's own test. */
+  const oldLines = (config: Raw, inOverlay = false): string[] => {
+    const roots = ['weather', 'list', 'column', 'todo_lists', 'identities'];
+    const nested: [string, string[]][] = [
+      ['toolbar', ['view_switcher_layouts']],
+      ['todos', ['view_in']],
+      ['time_grid', ['min_day_width', 'min_days_to_show', 'min_days_fallback']],
+      ['month', ['start', 'narrow_card_height', 'narrow_card_max_height']],
+    ];
+    const { view, month, overlay } = config;
+    return [
+      ...[...roots, ...(inOverlay ? ['profiles', 'todos'] : ['entities'])].filter(
+        (key) => key in config,
+      ),
+      ...nested.flatMap(([block, keys]) => keys.filter((key) => key in Object(config[block]))),
+      ...(['list', 'column', 'grid'].includes(view) ? ['view'] : []),
+      ...('weeks' in Object(month) && typeof month.weeks !== 'object' ? ['weeks'] : []),
+      ...(overlay ? oldLines(overlay, true) : []),
+    ];
+  };
+
+  it("says 8, in v8's shape, with nothing of v7's left", () => {
+    const cards = CORPUS.filter((_, at) => at % 3 === 0);
+    const upgraded = cards
+      .map((card) => migrate(card) as Raw)
+      .filter(({ config_version }) => !(config_version > 8));
+    expect(upgraded.length).toBeGreaterThan(1300);
+    expect(upgraded.filter(({ config_version }) => config_version !== 8)).toEqual([]);
+    expect(upgraded.filter((config) => oldLines(config).length > 0)).toEqual([]);
+    // Most of the cards it was given do hold such a line.
+    expect(cards.filter((card) => oldLines(card).length > 0).length).toBeGreaterThan(1000);
+  });
+});
+
 describe('every key has a place', () => {
   const keysOf = (type: keyof typeof V7_KEYS.types) => V7_KEYS.types[type].split(' ');
   const MARK = 'a-value';
@@ -381,6 +416,11 @@ describe('what a card opens in and offers', () => {
       { month: { weeks: { count: 6 } } },
     ],
     [
+      'a count that waits, cleared',
+      { month: { weeks: 2 }, overlay: { month: { weeks: null } } },
+      { month: { weeks: { count: 6 } } },
+    ],
+    [
       'its own list',
       { overlay: { toolbar: { view_switcher_layouts: ['column', 'month'] } } },
       {
@@ -482,6 +522,14 @@ describe('one day, full size', () => {
       lanes: true,
       time_grid: { mode: 'day' },
     });
+  });
+
+  it('and none where they differ, or where each has its own', () => {
+    const differ = upgraded({ list: { days_to_show: 14 }, overlay: RECIPE }).overlay;
+    expect(differ.days_to_show).toBeUndefined();
+    const own = { list: { days_to_show: 7 }, column: { days_to_show: 6 } };
+    const five = { ...RECIPE, ...own, time_grid: { days_to_show: 5 } };
+    expect(upgraded({ overlay: five }).overlay.days_to_show).toBeUndefined();
   });
 
   it('is one day for every view in a card that says 8', () => {

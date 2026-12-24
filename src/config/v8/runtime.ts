@@ -67,11 +67,10 @@ function blockFor(config: Raw, view: Types.EffectiveView): Record<string, unknow
     for (const key of NARROW_CARD_KEYS) take(key, { layout: 'month', mode: 'day_list' });
     delete block.start;
     delete block.weeks;
-    if (place.mode === 'weeks') {
-      block.start = 'week';
-      const count = nearest(config, place, 'count');
-      if (count) block.weeks = count.value;
-    }
+    if (place.mode === 'weeks') block.start = 'week';
+    // Read only while the month starts at a week, as it always was.
+    const count = nearest(config, { layout: 'month', mode: 'weeks' }, 'count');
+    if (count) block.weeks = count.value;
   }
   return block;
 }

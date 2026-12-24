@@ -3,7 +3,7 @@
  * (`scripts/v7-oracle/README.md`): the migration into v8's shape, and what the card then draws from
  * it, read through the modules the card uses.
  *
- *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,35,E2,E4
+ *   node scripts/v7-oracle/compare.mjs tests/helpers/v8-candidate.ts --allow 2,35,E2,E4,S7 --gate
  */
 import { omit } from './v8-cards';
 import type { Answer, Candidate, Raw, Surface } from '../../scripts/v7-oracle/comparison.mjs';
@@ -172,6 +172,9 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
           ...drawn.filter((view) => view === 'todos'),
         ]
       : drawn;
+  const options = Object.fromEntries(
+    VIEWS.map((view) => [view, layoutOptions(configured, view)]),
+  ) as Surface['options'];
   return {
     kind: todos.kind,
     start: word(starts.start),
@@ -181,10 +184,10 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
     month: {
       start: View.resolveMonthOption(merged, 'start'),
       weeks: View.monthStartsAtWeek(merged) ? View.monthWeekRows(merged) : null,
+      count: View.resolveMonthOption(merged, 'weeks'),
     },
-    options: Object.fromEntries(
-      VIEWS.map((view) => [view, layoutOptions(configured, view)]),
-    ) as Surface['options'],
+    // The Day List under a narrow month reads what the month does: there is one Month so far.
+    options: { ...options, dayList: options.month },
     weather: Object.fromEntries(
       VIEWS.map((view) => {
         const weather = View.drawnViewWeather(merged, view);
@@ -198,6 +201,12 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
       ),
     ),
     toolbar,
+    sidebar: {
+      opens: todos.sidebar,
+      mode: todos.sidebarMode,
+      width: todos.sidebarWidth,
+      listsOnDays: todos.onCalendarDays,
+    },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,
@@ -269,9 +278,11 @@ function deviceOf(raw: Raw) {
 }
 
 export const remember: Candidate['remember'] = (raw, storage, { path, preview = false }) => {
+  // The editor's preview draws the card as written, whatever the device chose.
+  if (preview) return {};
   const card = deviceOf(raw);
   const { keys } = card;
-  if (!preview) carryChoices(keys, card.stores, card.successors, storage);
+  carryChoices(keys, card.stores, card.successors, storage);
   const memory: Record<string, unknown> = {};
   const choice = readChoice('view', keys.key, storage);
   if (card.switcher) {
@@ -289,7 +300,7 @@ export const remember: Candidate['remember'] = (raw, storage, { path, preview = 
     const todos = omit(readChoice('todos', keys.key, storage), 'at');
     if (Array.isArray(todos.hiddenLists)) todos.hiddenLists = [...todos.hiddenLists].sort();
     if (Object.keys(todos).length > 0) memory.todos = todos;
-    const width = preview ? undefined : readChoice('width', keys.key, storage, path).sidebarWidth;
+    const width = readChoice('width', keys.key, storage, path).sidebarWidth;
     if (width !== undefined) memory.sidebarWidth = width;
   }
   return memory;

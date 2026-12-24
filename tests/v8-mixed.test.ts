@@ -131,6 +131,11 @@ describe('each case, before the save and in what is saved', () => {
       { agenda: { past_event_opacity: 'x', day_cards: { past_event_opacity: 30 } } },
     ],
     [
+      'nor does a height no card can have',
+      { month: { narrow_card_height: '300px', day_list: { narrow_card_height: 'tall' } } },
+      { month: { day_list: { narrow_card_height: '300px' } } },
+    ],
+    [
       'one that resets its option wins',
       { column: { days_to_show: 5 }, agenda: { days_to_show: null } },
       { agenda: { days_to_show: null } },
