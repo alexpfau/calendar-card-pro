@@ -66,6 +66,25 @@ export interface AvatarOptions {
 }
 
 /**
+ * Whether everything on a card comes from one place: its only profile, holding one calendar or one
+ * list. Whose an event or a to-do is tells nobody anything there, so no name says it (backlog item
+ * 783), as no Automatic face is drawn ({@link soleAutomaticAvatar}).
+ *
+ * @param profiles - The card's profiles, as `Config._profiles` holds them
+ * @returns True where there is one source
+ */
+export function soleSource(
+  profiles:
+    | ReadonlyArray<{
+        readonly calendars: ReadonlyArray<string>;
+        readonly lists: ReadonlyArray<string>;
+      }>
+    | undefined,
+): boolean {
+  return profiles?.length === 1 && profiles[0].calendars.length + profiles[0].lists.length <= 1;
+}
+
+/**
  * Whether a profile's Automatic avatar stays off the titles because the card has no other profile
  * to tell it from (backlog item 895): one profile's initials before every row say nothing. Its
  * avatar still leads where it writes one, links a person, or the calendar or list writes

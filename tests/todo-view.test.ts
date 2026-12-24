@@ -478,7 +478,7 @@ describe('the To-dos view', () => {
     ).toBe(true);
   });
 
-  it('describes each row by its due and its list, so two of one title can be told apart', async () => {
+  it('names each row’s list and describes its due, so two of one title can be told apart', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     at.fake.push(CHORES, [pushed('k1', 'Milk', { due: '2026-11-20' })]);
@@ -493,28 +493,33 @@ describe('the To-dos view', () => {
         .map((id) => text(card.shadowRoot!.getElementById(id)));
     const row = (listId: string, uid: string) =>
       $(card, `[data-key="${CSS.escape(key(listId, uid))}"]`)!;
-    expect(described(row(CHORES, 'k1').querySelector('input.todo-ring')!)).toEqual([
-      'Today, Chores',
-    ]);
-    expect(described(row(SHOPPING, 'k2').querySelector('input.todo-ring')!)).toEqual([
-      'Today, Shopping',
-    ]);
+    const named = (control: Element) => control.getAttribute('aria-label');
+    const milk = row(CHORES, 'k1').querySelector('input.todo-ring')!;
+    expect(named(milk)).toBe('Milk, Chores, not assigned');
+    expect(described(milk)).toEqual(['Today']);
+    const other = row(SHOPPING, 'k2').querySelector('input.todo-ring')!;
+    expect(named(other)).toBe('Milk, Shopping, not assigned');
+    expect(described(other)).toEqual(['Today']);
     expect(described(row(SHOPPING, 'k2').querySelector('.todo-body')!)).toEqual([
       'Edit item',
-      'Today, Shopping',
+      'Today',
     ]);
 
     await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
-    expect(described(row(SHOPPING, 'k3').querySelector('.todo-body')!)).toEqual([
-      'Edit item',
-      'Shopping',
-    ]);
+    const eggs = row(SHOPPING, 'k3').querySelector('.todo-body')!;
+    expect(named(eggs)).toBe('Eggs, Shopping, not assigned');
+    expect(described(eggs)).toEqual(['Edit item']);
   });
 
   it('gives each row its own description, whatever characters its uid holds', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
-    at.fake.push(SHOPPING, [pushed('u:1', 'Milk'), pushed('u/1', 'Eggs'), pushed('u_3a_1', 'Tea')]);
+    const DUE = { due: '2026-11-20' };
+    at.fake.push(SHOPPING, [
+      pushed('u:1', 'Milk', DUE),
+      pushed('u/1', 'Eggs', DUE),
+      pushed('u_3a_1', 'Tea', DUE),
+    ]);
     await settle([card]);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
@@ -2574,7 +2579,7 @@ describe('the to-do popover', () => {
       alone,
       // Nobody has it, and the card offers Assigned To, so it says so (DESIGN §3).
       `To-do, Bins in, not assigned, ${time}, Chores`,
-      `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
+      `Bins in Tomorrow, ${time} Tomorrow, ${time}`,
       `Due date, Tomorrow, ${time}`,
     ];
     // The card's events write "8:05" by default, and so does every to-do surface.

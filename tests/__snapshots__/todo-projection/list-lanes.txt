@@ -128,12 +128,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-0">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Anna⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -152,6 +157,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -221,12 +227,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17 calendar-card-lane-1">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-17">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Ben⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -245,6 +256,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -357,12 +369,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Anna⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -381,6 +398,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -430,12 +448,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Anna⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -454,6 +477,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -503,12 +527,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-0">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Anna⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -527,6 +556,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -586,12 +616,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Ben⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -610,6 +645,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -659,12 +695,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18 calendar-card-lane-1">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-18">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Ben⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -683,6 +724,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "
@@ -801,12 +843,17 @@
               <span class="event-accent-bar">
               #text "\n        "
               #comment "?lit$#$"
-              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19 calendar-card-lane-1">
+              <div class="event-button event-interactive" role="button" tabindex="0" aria-describedby="calendar-card-day-2026-06-19">
                 #text "\n    "
                 #comment "?lit$#$"
                 #text "\n    "
                 <div class="event-content">
                   #text "\n      "
+                  #comment "?lit$#$"
+                  #comment "?lit$#$"
+                  <span class="label-name">
+                    #comment "?lit$#$"
+                    #text "⁨Ben⁩, "
                   #comment "?lit$#$"
                   #text "\n    "
                   <div class="summary-row">
@@ -825,6 +872,7 @@
                     #comment "?"
                     #text "\n    "
                   #text "\n  "
+                  #comment "?"
                   #text "\n      "
                   <div class="time-location">
                     #text "\n        "

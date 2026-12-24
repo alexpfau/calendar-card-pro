@@ -378,7 +378,7 @@ function renderColumnEvent(
   eventsTappable = false,
   dayLabelId?: string,
   countdownRepeated = false,
-  laneOf?: Pick<LaneRender.LaneOfEvent, 'label' | 'avatarProfile'>,
+  laneOf?: LaneRender.LaneOfEvent,
   rows = day.events.length,
   run?: EventRun,
 ): TemplateResult {
@@ -389,9 +389,18 @@ function renderColumnEvent(
     event._matchedConfig?.label_type,
     laneOf?.avatarProfile,
     event._matchedConfig?._ownerId,
+    laneOf && event,
   );
   const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
+
+  // The header names the lane for an event whose own name does not say it already.
+  const describedBy = [
+    dayLabelId,
+    laneOf && !Presentation.ownedBy(presentation, laneOf.name) ? laneOf.id : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const isFirst = index === 0;
   const isLast = index === rows - 1;
@@ -421,7 +430,7 @@ function renderColumnEvent(
       )}"
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? '0' : nothing}
-      aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
+      aria-describedby=${tap && describedBy ? describedBy : nothing}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${event._isEmptyDay ? undefined : Activation.COVERED}
     >
@@ -487,7 +496,6 @@ function renderColumnLaneCells(
     const laneDay: Types.EventsByDay = { ...day, events: [...events] };
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
     const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, lane.index) : undefined;
-    const describedBy = [dayLabelId, ofEvent?.id].filter(Boolean).join(' ') || undefined;
     // The to-dos of the lists drawn in this lane, among its events (spec §5).
     const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
     // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
@@ -502,7 +510,7 @@ function renderColumnLaneCells(
         weatherForecasts,
         hass,
         eventsTappable,
-        describedBy,
+        dayLabelId,
         repeated.has(index),
         ofEvent,
         rows,

@@ -1420,7 +1420,7 @@ function renderListLaneAcross(
       dayLabelId,
       undefined,
       false,
-      { id: '' },
+      { id: '', name: '' },
       rows,
       run,
     );
@@ -1867,12 +1867,17 @@ function renderEvent(
         event._matchedConfig?.label_type,
         lane.avatarProfile,
         event._matchedConfig?._ownerId,
+        event,
       )
     : built;
   const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const drawsDate = lane === undefined;
-  const describedBy = drawsDate ? dayLabelId : [dayLabelId, lane.id].filter(Boolean).join(' ');
+  // The header names the lane for an event whose own name does not say it already.
+  const describedBy =
+    drawsDate || Presentation.ownedBy(presentation, lane.name)
+      ? dayLabelId
+      : [dayLabelId, lane.id].filter(Boolean).join(' ');
 
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);

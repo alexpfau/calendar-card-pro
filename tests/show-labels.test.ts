@@ -188,8 +188,13 @@ describe('show_labels keeps the calendar name for a screen reader', () => {
     },
   );
 
-  it.each(VIEWS)('%s adds no hidden name while the labels are drawn', (view) => {
-    expect(draw(view, {}, NAMED).querySelectorAll('.label-name')).toHaveLength(0);
+  it.each(VIEWS)('%s adds no hidden name to a label drawn that says it', (view) => {
+    const entities = NAMED.map((entry) => ({ ...entry, label: entry.name }));
+    expect(draw(view, {}, entities).querySelectorAll('.label-name')).toHaveLength(0);
+  });
+
+  it.each(VIEWS)('%s says the name beside an icon, which says nothing', (view) => {
+    expect(namesNear(draw(view, {}, NAMED), 'Holiday')).toEqual(['\u2068Ben calendar\u2069, ']);
   });
 
   it.each(VIEWS)('%s names a text label by its text', (view) => {
@@ -206,11 +211,12 @@ describe('show_labels keeps the calendar name for a screen reader', () => {
     },
   );
 
-  it.each(VIEWS)('%s says nothing for a calendar with no label', (view) => {
-    const entities = [{ entity: 'calendar.anna' }, { entity: 'calendar.ben' }];
-    expect(
-      draw(view, { show_labels: false }, entities).querySelectorAll('.label-name'),
-    ).toHaveLength(0);
+  it.each(VIEWS)('%s says it for a calendar with no label too', (view) => {
+    const entities = NAMED.map(({ entity, name }) => ({ entity, name }));
+    for (const show_labels of [true, false]) {
+      const names = namesNear(draw(view, { show_labels }, entities), 'Holiday');
+      expect(names).toEqual(['\u2068Ben calendar\u2069, ']);
+    }
   });
 
   it.each(VIEWS)('%s names each calendar of a merged duplicate', (view) => {

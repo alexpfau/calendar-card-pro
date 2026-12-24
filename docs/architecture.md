@@ -171,6 +171,7 @@ src/
 │   ├── writes.ts                 # Edits, deletes, adds and Remove Completed Items as writes
 │   ├── checkoff.ts               # Deferred check-offs: the cancel window and its flush
 │   ├── version.ts                # The Home Assistant versions reads and writes need
+│   ├── names.ts                  # Whether two names are one, and whether words say a name
 │   ├── due.ts                    # A due as Home Assistant sends it; overdue, today and soon
 │   ├── model.ts                  # One card's lists and rows, derived from the store
 │   ├── session.ts                # One host's hold on the store, its model and its gates
@@ -241,6 +242,7 @@ src/
     ├── entity-icons.ts           # Calendar icons from entity state, for `label: home-assistant`
     ├── person-pictures.ts        # Person pictures from entity state, for `label: person.*`
     ├── calendar-names.ts         # A calendar's name: `name`, HA's, or its id
+    ├── label-names.ts            # Whose an event is, and what its labels say, for a screen reader
     ├── logger.ts                 # Logging system
     ├── templates.ts              # Jinja2 title templates over the HA websocket
     ├── title-motion.ts           # Pure per-title timing and cohort admission state

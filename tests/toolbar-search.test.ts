@@ -19,6 +19,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { drawnText } from './helpers/drawn-text';
 import { pickHeadingDay } from './helpers/heading-date-picker';
 import { templateConnection } from './helpers/template-connection';
 import { withoutComments } from './helpers/without-comments';
@@ -349,7 +350,7 @@ function rowFor(term: string, title: string): Search.SearchRow {
 /** The ringed element's text, or null. */
 function ringed(card: CardUnderTest): string | null {
   const ring = root(card).querySelector('.search-ring');
-  return ring ? (ring.textContent ?? '').replace(/\s+/g, ' ').trim() : null;
+  return ring ? drawnText(ring) : null;
 }
 
 /** The element focused in the card, if focus is in it. */

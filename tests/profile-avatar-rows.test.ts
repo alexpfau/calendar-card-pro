@@ -298,8 +298,18 @@ describe('a row several profiles hold', () => {
       {},
       { 'calendar.anna': zoo, 'calendar.anna_work': zoo, 'calendar.ben': zoo },
     );
-    const stack = summaryOf(root, 'Zoo')!.querySelector(':scope > .ccp-avatar-stack');
-    expect(stack?.getAttribute('aria-label')).toBe('Anna, Ben Work');
+    const summary = summaryOf(root, 'Zoo')!;
+    const stack = summary.querySelector(':scope > .ccp-avatar-stack');
+    expect(stack?.getAttribute('data-count')).toBe('2');
+    // Anna holds two calendars, which her face cannot tell apart, so the row's text says it all.
+    expect(stack?.getAttribute('aria-hidden')).toBe('true');
+    expect(stack?.hasAttribute('aria-label')).toBe(false);
+    expect(
+      summary
+        .closest('.event-content')!
+        .querySelector('.label-name')!
+        .textContent!.replace(/[\u2068\u2069]/g, ''),
+    ).toMatch(/^Anna.*, Ben Work, $/);
   });
 
   it('stacks them on a Month line and in Grid too', async () => {
