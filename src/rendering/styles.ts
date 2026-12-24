@@ -4616,10 +4616,10 @@ const contentStyles = css`
     min-width: 0;
   }
 
-  /* What follows the pill wraps before the pill gives way: it can take a second line, where a
-     cut label says nothing. A trip under way reads "ALL DAY until Friday, Jan 8 · day 3 of 14",
-     which a phone has no room for on one line. */
-  .time .time-actual > .allday-badge + span {
+  /* On a day of a trip, what follows the pill wraps before the pill gives way: it can take a second
+     line, where a cut label says nothing. A trip under way reads "ALL DAY until Friday, Jan 8 ·
+     day 3 of 14", which a phone has no room for on one line. */
+  .time .time-actual > .allday-badge-day + span {
     flex-shrink: 999;
   }
 

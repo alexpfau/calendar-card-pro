@@ -19,6 +19,7 @@ import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import * as EventUtils from '../src/utils/events';
 import * as FormatUtils from '../src/utils/format';
 import * as MonthDay from '../src/utils/month-day';
+import '../src/calendar-card-pro';
 
 const read = (text: string) => text.replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ');
 
@@ -137,7 +138,6 @@ describe('a trip in List', () => {
       show_countdown: true,
       show_duration: true,
       show_time_left: true,
-      show_end_time: false,
       allday_badge: 'time',
     } as Partial<Types.Config>;
     for (const [source, start] of [
@@ -150,6 +150,21 @@ describe('a trip in List', () => {
       const [whole] = rows([source], { ...at, split_multiday_events: false });
       expect(first.parts, source.summary).toEqual(whole.parts);
     }
+  });
+
+  it('begins without its end under show_end_time: false, and names it on every row after', () => {
+    const off = { show_end_time: false };
+    expect(rows([LAKE], off).map(({ time }) => time)).toEqual([
+      '16:00',
+      'Day 2 of 3',
+      'Until 17:00 · day 3 of 3',
+    ]);
+    // Begun before the first day in view, it names the end there, which nothing else says.
+    expect(rows([LAKE], { ...off, start_date: '2026-12-12' })[0].time).toBe(
+      'Until Sunday, Dec 13 at 17:00 · day 2 of 3',
+    );
+    // An all-day event has no end time to leave out.
+    expect(rows([VISIT], off)[0].time).toBe('All day, until Tuesday, Dec 15');
   });
 
   it('names its real end and the day where it began before the first day in view', () => {
@@ -356,6 +371,19 @@ describe('what else a row draws', () => {
     expect(over[0].countUp).toBe(true);
   });
 
+  it('says what is left on the first row alone, whichever day it is', () => {
+    vi.setSystemTime(new Date('2026-12-13T12:00:00Z'));
+    const left = (overrides: Partial<Types.Config>) =>
+      rows([LAKE], { show_time_left: true, ...overrides }).map(({ parts }) =>
+        parts.countdownStr === null ? null : [read(parts.countdownStr), parts.timeLeft],
+      );
+    expect(left({})).toEqual([['5 hr left', true]]);
+    expect(left({ show_past_events: true })).toEqual([['5 hr left', true], null, null]);
+    expect(left({ show_past_events: true, split_multiday_events: false })).toEqual([
+      ['5 hr left', true],
+    ]);
+  });
+
   it('names the day once under the progress bar', () => {
     const drawn = (overrides: Partial<Types.Config>) =>
       rows([LAKE], { show_progress_bar: true, ...overrides }).map(({ time, parts }) => [
@@ -409,6 +437,22 @@ describe('what else a row draws', () => {
       ['all day', 'Day 2 of 5'],
       ['all day', 'Day 3 of 5'],
     ]);
+    // Only the rows that name a day wrap it before the badge is cut: any other row, a one-day
+    // event's among them, keeps the badge it had.
+    const marked = (source: Types.CalendarEventData) =>
+      rows([source], { allday_badge: 'time' }).map(({ event: row, parts }) => {
+        const box = document.createElement('div');
+        render(renderEventContent(row, buildConfig(), parts), box);
+        return box.querySelector('.allday-badge')!.className;
+      });
+    const plain = 'allday-badge allday-pill-subtle';
+    expect(marked(VISIT)).toEqual([
+      plain,
+      `${plain} allday-badge-day`,
+      `${plain} allday-badge-day`,
+    ]);
+    expect(marked(event('Holiday', '2026-12-12', '2026-12-13'))).toEqual([plain]);
+
     const pill = rows([VISIT], { allday_badge: 'title' });
     expect(pill.every(({ parts }) => parts.titlePill !== undefined)).toBe(true);
     expect(pill[1].time).toBe('Day 2 of 5');
@@ -470,5 +514,46 @@ describe("Month's lists of a day", () => {
       'Until 17:00',
     ]);
     expect(found.every((row) => row._dayOfEvent === undefined)).toBe(true);
+  });
+});
+
+describe('a focused row of a trip', () => {
+  it('keeps its focus as an event comes in above it', async () => {
+    const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
+      setConfig(config: unknown): void;
+      hass: unknown;
+      updateEvents(force: boolean): Promise<void>;
+      readonly updateComplete: Promise<boolean>;
+    };
+    let answer = [LAKE];
+    card.setConfig({ entities: ['calendar.anna'], start_date: '2026-12-11', days_to_show: 3 });
+    card.hass = {
+      states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
+      locale: { language: 'en' },
+      callApi: () => Promise.resolve(answer.map((source) => ({ ...source }))),
+    };
+    document.body.appendChild(card);
+    const events = async () => {
+      await card.updateEvents(true);
+      await card.updateComplete;
+      return [...card.shadowRoot!.querySelectorAll<HTMLElement>('.event')];
+    };
+    const saturday = (await events())[1];
+    saturday.tabIndex = 0;
+    saturday.focus();
+    expect(card.shadowRoot!.activeElement).toBe(saturday);
+
+    // An all-day event of an earlier title sorts above the trip's Saturday.
+    answer = [LAKE, event('Advent', '2026-12-12', '2026-12-13')];
+    const after = await events();
+    expect(after.map((row) => row.querySelector('.summary')?.textContent?.trim())).toEqual([
+      'Lake',
+      'Advent',
+      'Lake',
+      'Lake',
+    ]);
+    expect(after[2]).toBe(saturday);
+    expect(card.shadowRoot!.activeElement).toBe(saturday);
+    card.remove();
   });
 });

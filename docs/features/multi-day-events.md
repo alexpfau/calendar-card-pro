@@ -33,10 +33,13 @@ For an event a [full day or longer](#which-events-count-their-days), List draws:
 
 - **Short rows** keep the calendar's avatar or label and leave out the location, the description and
   the countdown. A tap on any day opens the whole event.
-- **Columns** draw every day in full. A whole day reads "Day 2 of 3" there in place of "All day".
+- **Columns** draw every day in full. A whole day reads "Day 2 of 3" there in place of "All day",
+  and the last day of an event with an end time "Until 17:00 · day 3 of 3".
+- **`show_end_time: false`** leaves the end off the day the event begins, "16:00". The rows after it
+  still say how long the event goes on.
 - **The day stands where the time stands**: under the title, or beside it with
   [`time_position: title`](/features/event-content#time-beside-the-title). `show_time: false` hides
-  both.
+  both, but with the [progress bar](#day-counter) on, the day still stands where the bar would be.
 - **An event under a day that passes midnight**, such as a party from 20:00 to 1:30, has a row on
   each of its two days, both with its location: "20:00, ends tomorrow at 1:30", then "Until 1:30".
 
@@ -63,6 +66,8 @@ list:
 - A [progress bar](/features/event-content#progress-bar-display) measures the whole event and
   is drawn on today's row, so it keeps growing from one day to the next. An event a day or longer
   shows its day instead.
+- [Time left](/features/event-content#time-left-on-a-running-event) stands on the event's first row
+  in List, and on today's in Columns.
 - The middle days of a timed event are whole days, so they get an
   [all-day badge](/features/event-content#which-events-get-one), and the day follows it.
 - [`show_multiday_allday_time: false`](/features/event-content#hiding-the-time-row) hides the time

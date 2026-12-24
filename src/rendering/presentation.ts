@@ -303,6 +303,9 @@ export function eventCountdown(
  * the whole event's end on the row a progress bar would fill (`EventUtils.runningEventEnd`), so a
  * day of an event split across several reads what the whole event has left.
  *
+ * As a countdown is, it is drawn on List's first row of an event it splits, which speaks for all of
+ * it, and left out of the later ones (`countedEvent`).
+ *
  * Gives way to the day counter, as the bar does: an event a day or longer that the counter counts
  * names its day there instead, "Day 2 of 3", once it has started.
  *
@@ -319,8 +322,9 @@ export function eventTimeLeft(
   now: Date = new Date(),
 ): string | null {
   if (event._isEmptyDay || !countdownSettings(event, config).show_time_left) return null;
+  if (event._dayOfEvent?.row === 'later') return null;
   if (config.show_progress_bar && event._dayOfEvent) return null;
-  const end = EventUtils.runningEventEnd(event, now);
+  const end = EventUtils.runningEventEnd(countedEvent(event), now);
   return end ? FormatUtils.formatTimeLeft(end, now, language) : null;
 }
 
@@ -850,6 +854,7 @@ export function buildEventPresentation(
           accent: badgeAccent,
           mode: badgeStyle,
           inheritsText: badgeInheritsText,
+          ...(eventTimeParts.counter && { namesDay: true }),
         }
       : undefined;
 

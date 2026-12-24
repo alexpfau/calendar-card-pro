@@ -346,8 +346,8 @@ function timeTextParts(
 
 /**
  * The time text of one day of a split event a day or more long, as its row says it
- * (`Types.DayRow`), or null for any other row, and for a first or last day whose text is the split
- * row's own (`timeTextParts`).
+ * (`Types.DayRow`), or null for any other row, and for a timed event's first day, whose text is any
+ * split row's (`timeTextParts`).
  *
  * @param event Calendar event, or a row of one
  * @param config Card configuration
@@ -377,6 +377,9 @@ function daySplitParts(
     return { text: translations.untilTime.replace('{time}', () => time), counter };
   }
 
+  // The first day of a timed event names the event's own start and end, or its start alone.
+  if (split) return null;
+
   if (row === 'start' || row === 'running') {
     const named = row === 'running' ? { counter } : {};
     if (end.date) {
@@ -395,13 +398,11 @@ function daySplitParts(
       translations,
       resolveTimeFormat24h(config, hass),
       config.time_two_digit_hours,
-      row === 'start',
+      false,
     );
     return { ...allDay, text, ...named };
   }
 
-  // Columns' first day of a timed event names the event's own start and end.
-  if (split) return null;
   return { ...allDay, text: '', counter };
 }
 
