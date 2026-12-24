@@ -26,7 +26,7 @@ import {
   forgetChoice,
   hiddenCalendarsChange,
   readHiddenCalendars,
-  readStoredHiddenCalendars,
+  readStoredFilter,
   writeHiddenCalendars,
   writeViewChoice,
 } from '../src/utils/view-choice';
@@ -396,12 +396,12 @@ describe('what the storage holds, and whether it took a write', () => {
   };
 
   it('tells an unreadable storage from one holding nothing', () => {
-    expect(readStoredHiddenCalendars('card', null)).toBeUndefined();
-    expect(readStoredHiddenCalendars('card', unreadable)).toBeUndefined();
-    expect(readStoredHiddenCalendars('card', localStorage)).toEqual([]);
+    expect(readStoredFilter('card', null)?.hidden).toBeUndefined();
+    expect(readStoredFilter('card', unreadable)?.hidden).toBeUndefined();
+    expect(readStoredFilter('card', localStorage)?.hidden).toEqual([]);
 
     writeHiddenCalendars('card', [ANNA], localStorage);
-    expect(readStoredHiddenCalendars('card', localStorage)).toEqual([ANNA]);
+    expect(readStoredFilter('card', localStorage)?.hidden).toEqual([ANNA]);
   });
 
   it('reports whether a write was kept', () => {

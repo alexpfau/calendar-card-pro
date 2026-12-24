@@ -315,7 +315,7 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
     // Controls. The toolbar with its defaults draws the filter, add, the switcher and refresh too,
     // so the list above can tell what the page turned off; without it there is nothing. The
     // filter's closed menu holds Show all, unavailable with every calendar shown, and Hide all;
-    // folded, its button counts what it lists. Only comes with to-do lists, and this card has none.
+    // folded, its button counts what it lists. Each of the card's two profiles has its Only.
     // Not measured, the card draws the switcher collapsed: its button, then its closed menu's
     // rows, one per layout.
     expect(
@@ -324,6 +324,8 @@ describe('the Birthdays & Holidays card behaves as its page describes', () => {
       'Calendar filter, 2 calendars',
       'legend-menu-action unavailable',
       'legend-menu-action',
+      'Show only Birthdays',
+      'Show only calendar.holidays',
       'Add event',
       'Layout: List',
       'layout-menu-row selected',

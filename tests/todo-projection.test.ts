@@ -3245,10 +3245,11 @@ describe('the overdue entry under the filter (670)', () => {
       1200,
     );
     const hide = async (id: string) => {
-      (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-        [id],
-        false,
-      );
+      (
+        card as unknown as {
+          _calendarFilter: { showCalendars(ids: string[], shown: boolean): void };
+        }
+      )._calendarFilter.showCalendars([id], false);
       await play(card);
     };
     $(card, '.todo-entry')!.click();
@@ -3281,10 +3282,9 @@ describe('the overdue entry under the filter (670)', () => {
     root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
     await play(card);
     expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
-    (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-      [CHORES, SHOPPING],
-      false,
-    );
+    (
+      card as unknown as { _calendarFilter: { showCalendars(ids: string[], shown: boolean): void } }
+    )._calendarFilter.showCalendars([CHORES, SHOPPING], false);
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).not.toBeNull();
     expect(text(root.querySelector('#day-panel-day'))).toBe(day);
@@ -3329,10 +3329,9 @@ describe('the overdue entry under the filter (670)', () => {
     $(card, '#month-todo-2026-06-17-mark')!.click();
     await play(card);
     expect(peekRows()).toEqual(['Milk', 'Water the plants']);
-    (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-      [CHORES, SHOPPING],
-      false,
-    );
+    (
+      card as unknown as { _calendarFilter: { showCalendars(ids: string[], shown: boolean): void } }
+    )._calendarFilter.showCalendars([CHORES, SHOPPING], false);
     await play(card);
     expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
     expect($(card, '#month-todo-2026-06-17-mark')).toBeNull();

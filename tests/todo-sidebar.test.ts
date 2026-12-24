@@ -1804,7 +1804,9 @@ describe('the sidebar under the filter', () => {
     await toggle(writer, CHORES);
     writer.remove();
     // Undo the page's own announcement, so only the other tab's write can hide anything.
-    (card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars = new Set();
+    (
+      card as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } }
+    )._calendarFilter.hiddenCalendars = new Set();
     card.requestUpdate();
     await settle([card]);
     await measure(card);

@@ -4,6 +4,7 @@
 
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -253,6 +254,15 @@ function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
 /** Gives up the card's stop as focus leaves it (`focusCardItself`). */
 function releaseOnBlur(this: HTMLElement): void {
   releaseCardItself(this);
+}
+
+/**
+ * Focuses the card itself where nothing in it is left to focus, on any card (`focusCardItself`).
+ *
+ * @param card - The card's `ha-card`
+ */
+export function focusCard(card: HTMLElement | null): void {
+  if (card) focusCardItself.call(card, { preventScroll: true });
 }
 
 /**
@@ -539,8 +549,22 @@ export function renderMainCardStructure(
   `;
 }
 
+/** A row of {@link renderFetchErrorNotice}: what could not be loaded, and what asks for it again. */
+export interface FetchErrorRow {
+  /**
+   * What the row stands for, so it stays the same element while others come and go: a Retry whose
+   * calendar recovers takes its focus with it rather than hand it to the next calendar's.
+   */
+  key: string;
+  /** Display names of what failed. */
+  names: string[];
+  /** Asks again; undefined for a row with nothing to press. */
+  retry?: () => void;
+}
+
 /**
- * Render the line naming the calendars that could not be loaded.
+ * Render the rows naming the calendars that could not be loaded, each with a button that tries
+ * again (backlog item 782).
  *
  * A label followed by the names rather than a sentence with a slot in it, so it reads
  * naturally in every language without the card needing an interpolation mechanism. The
@@ -548,15 +572,23 @@ export function renderMainCardStructure(
  * on its own where the card's language runs against the dashboard, so the colon stays at
  * its end; the names are the calendars' own.
  *
- * @param names Display names of the calendars that failed
+ * The words are a status, the button beside them is not, so a screen reader is told what failed
+ * and not what to press. They are drawn anew once a Retry ends in the same failure (`said`), or it
+ * would be told nothing.
+ *
+ * @param rows What failed, a row each
  * @param language Language code for translations
  * @param hass Home Assistant instance, which says which way the dashboard runs
+ * @param busy Whether a refresh someone asked for is under way, which a press does not start again
+ * @param said Moves each time a refresh someone asked for ends in a failure
  * @returns Template result for the notice
  */
 export function renderFetchErrorNotice(
-  names: string[],
+  rows: ReadonlyArray<FetchErrorRow>,
   language: string,
   hass?: Types.Hass | null,
+  busy = false,
+  said = 0,
 ): TemplateResult {
   const translations = Localize.getTranslations(language);
   const label = TextDirection.inLanguageDirection(
@@ -564,10 +596,69 @@ export function renderFetchErrorNotice(
     TextDirection.languageMark(language, hass),
   );
 
+  return html`${repeat(
+    rows,
+    (row) => row.key,
+    ({ names, retry }) => {
+      const text = names.join(', ');
+      return html`
+        <div class="fetch-error">
+          <ha-icon class="fetch-error-icon" icon="mdi:alert-circle-outline"></ha-icon>
+          <span class="fetch-error-text" role="status">${keyed(said, html`${label} ${text}`)}</span>
+          ${
+            retry &&
+            html`<button
+              type="button"
+              class=${busy ? 'toolbar-button fetch-error-retry unavailable' : 'toolbar-button fetch-error-retry'}
+              aria-label=${`${translations.retry}, ${text}`}
+              aria-disabled=${busy ? 'true' : nothing}
+              @pointerdown=${Toolbar.stopCardGesture}
+              @click=${(ev: Event) => {
+                ev.stopPropagation();
+                retry();
+              }}
+            >
+              ${translations.retry}
+            </button>`
+          }
+        </div>
+      `;
+    },
+  )}`;
+}
+
+/**
+ * Render what stands in place of the days while the calendar filter hides every calendar, or in the
+ * Day Panel of a day whose events it hides: that it does, and a button that shows them all, as the
+ * sidebar says it of its lists (backlog item 782).
+ *
+ * @param language Language code for translations
+ * @param hass Home Assistant instance, which says which way the dashboard runs
+ * @param showAll Shows every calendar again
+ * @param text What the filter hides; every calendar unless it says less
+ * @returns Template result for the card's content
+ */
+export function renderCalendarsHidden(
+  language: string,
+  hass: Types.Hass | null | undefined,
+  showAll: () => void,
+  text = Localize.getTranslations(language).calendarsHidden,
+): TemplateResult {
+  const translations = Localize.getTranslations(language);
   return html`
-    <div class="fetch-error" role="status">
-      <ha-icon class="fetch-error-icon" icon="mdi:alert-circle-outline"></ha-icon>
-      <span class="fetch-error-text">${label} ${names.join(', ')}</span>
+    <div class="calendars-hidden">
+      <p>${TextDirection.inLanguageDirection(text, TextDirection.languageMark(language, hass))}</p>
+      <button
+        type="button"
+        class="toolbar-button calendars-hidden-show"
+        @pointerdown=${Toolbar.stopCardGesture}
+        @click=${(ev: Event) => {
+          ev.stopPropagation();
+          showAll();
+        }}
+      >
+        ${translations.showAll}
+      </button>
     </div>
   `;
 }
@@ -1046,14 +1137,22 @@ export function renderDay(
                 ),
               gap: eventGap,
             })
-          : repeat(
-              day.events,
-              (event, index) => `${event._entityId}-${event.summary}-${index}`,
-              (_event, index) => eventRow(index),
-            )
+          : repeat(day.events, rowKey, (_event, index) => eventRow(index))
       }
     </table>
   `;
+}
+
+/**
+ * The key of a list day's row, by its event. An empty day's is the same whatever it says, so its date,
+ * in the row too, keeps its focus as a calendar fails or recovers.
+ *
+ * @param event - The row's event
+ * @param index - Its place in the day
+ * @returns The key
+ */
+function rowKey(event: Types.CalendarEventData, index: number): string {
+  return `${event._entityId}-${event._isEmptyDay ? '' : event.summary}-${index}`;
 }
 
 /** What a list day's date cell draws: the id it carries, its date, and what follows the date. */
@@ -1372,11 +1471,7 @@ function renderListLaneCell(
                     lanes: keys,
                     laneLabel: lane.label,
                   })
-                : repeat(
-                    laneDay.events,
-                    (event, index) => `${event._entityId}-${event.summary}-${index}`,
-                    (_event, index) => row(index),
-                  )
+                : repeat(laneDay.events, rowKey, (_event, index) => row(index))
             }
           </table>`
     }
@@ -1439,11 +1534,7 @@ function renderListLaneAcross(
         // On a card with lists, keyed as the leaves key them, so a row is kept as the day's to-dos
         // come and go; a card without lists keeps its rows by their place, as it did.
         config.todo_lists?.length
-          ? repeat(
-              acrossDay.events,
-              (event, index) => `${event._entityId}-${event.summary}-${index}`,
-              (_event, index) => row(index),
-            )
+          ? repeat(acrossDay.events, rowKey, (_event, index) => row(index))
           : acrossDay.events.map((_event, index) => row(index))
       }
     </table>

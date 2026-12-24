@@ -54,6 +54,7 @@ import {
   drawsFilterButton,
   renderLegendButton,
   renderLegendChips,
+  renderLegendStatus,
   renderOnlyLine,
 } from './legend';
 import * as Menu from './menu';
@@ -609,7 +610,7 @@ function renderStartControl(
       return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
-      return legend ? renderLegendButton(legend) : nothing;
+      return legend ? renderLegendButton(legend, drawsLegendChips(toolbar)) : nothing;
     }
     case 'add': {
       const add = addButtonOf(toolbar);
@@ -1876,8 +1877,9 @@ export function toolbarRows(
 ): [TemplateResult | typeof nothing, TemplateResult] | undefined {
   if (!drawsToolbar(toolbar)) return undefined;
   const line = drawsHeadingRow(toolbar) ? undefined : onlyLine(toolbar);
+  const actions = renderActionRow(toolbar, toolbar.labeled === true);
   return [
-    renderActionRow(toolbar, toolbar.labeled === true),
+    toolbar.legend ? html`${actions}${renderLegendStatus(toolbar.legend)}` : actions,
     drawsHeadingRow(toolbar)
       ? renderHeadingRow(toolbar, title)
       : line === undefined || line === nothing
@@ -1929,7 +1931,12 @@ export function renderHeaderToolbar(
   if (!drawsToolbar(toolbar)) return undefined;
 
   const labeled = toolbar.labeled === true;
-  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : onlyLine(toolbar)}`;
+  const actions = renderActionRow(toolbar, labeled);
+  const heading = drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : onlyLine(toolbar);
+  // Two templates, so a card without the filter keeps its header node for node.
+  return toolbar.legend
+    ? html`${actions}${heading}${renderLegendStatus(toolbar.legend)}`
+    : html`${actions}${heading}`;
 }
 
 /**

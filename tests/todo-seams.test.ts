@@ -1114,7 +1114,9 @@ describe('the measured guards with lists', () => {
               : 0;
       return { left: 0, right: width, width, top: 0, bottom: 20, height: 20 } as DOMRect;
     });
-    (card as unknown as { _syncLegendFit(): void })._syncLegendFit();
+    (
+      card as unknown as { _calendarFilter: { syncLegendFit(): void } }
+    )._calendarFilter.syncLegendFit();
     await settle([card]);
     expect($(card, '.legend-chips')).toBeNull();
     $(card, '.todos-button')!.click();
@@ -1132,9 +1134,12 @@ describe('the measured guards with lists', () => {
       '.toolbar-month-probe': [0, 200],
       '.toolbar-heading, .toolbar-heading-row': [0, 1000],
     });
-    const sync = (card as unknown as { _syncLegendFit(mayUnfold?: boolean): void })._syncLegendFit;
-    const syncs = vi.spyOn(card as unknown as { _syncLegendFit(): void }, '_syncLegendFit');
-    sync.call(card);
+    const filter = (
+      card as unknown as { _calendarFilter: { syncLegendFit(mayUnfold?: boolean): void } }
+    )._calendarFilter;
+    const sync = filter.syncLegendFit;
+    const syncs = vi.spyOn(filter, 'syncLegendFit');
+    sync.call(filter);
     for (
       let pass = 0;
       pass < 12 && (card as unknown as { isUpdatePending: boolean }).isUpdatePending;
@@ -2056,10 +2061,10 @@ describe('the filter with lists', () => {
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
     fresh.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...MENU });
-    expect([...(fresh as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars]).toEqual([
-      KEY[ANNA],
-      CHORES,
-    ]);
+    expect([
+      ...(fresh as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } })._calendarFilter
+        .hiddenCalendars,
+    ]).toEqual([KEY[ANNA], CHORES]);
     const again = await mount(MENU);
     expect([checked(again, CHORES), checked(again, ANNA)]).toEqual([false, false]);
   });
@@ -2087,7 +2092,9 @@ describe('the filter with lists', () => {
       );
     // The page's own announcement has reached this card; undo it, so only the other tab's write
     // can hide anything.
-    (card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars = new Set();
+    (
+      card as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } }
+    )._calendarFilter.hiddenCalendars = new Set();
     card.requestUpdate();
     await settle([card]);
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);

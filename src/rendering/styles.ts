@@ -1462,7 +1462,9 @@ const frameStyles = css`
      The toolbar's own custom properties are set here rather than on the card, and only
      while there is a toolbar: none of this costs a card without one anything. Both rows are
      .card-toolbar, so the chips and the filter's menu, inside them, take them too. */
-  .card-toolbar {
+  .card-toolbar,
+  .calendars-hidden,
+  .fetch-error {
     ${TOOLBAR_FILLS}
     ${TOOLBAR_SELECTED}
   }
@@ -1474,7 +1476,9 @@ const frameStyles = css`
      it at about twice the text's 8%, and hover and press step it deeper rather than toward the
      accent. */
   @supports not (color: color-mix(in srgb, red, blue)) {
-    .card-toolbar {
+    .card-toolbar,
+    .calendars-hidden,
+    .fetch-error {
       ${TOOLBAR_FILLS_WITHOUT_COLOR_MIX}
     }
   }
@@ -1940,8 +1944,9 @@ const frameStyles = css`
     }
   }
 
-  /* The folded legend carries a dot in the theme's primary color while it hides a calendar,
-     so a card filtered behind a closed menu still says so. Ringed in the card's background,
+  /* The folded legend carries a dot in the theme's primary color while this device hides a
+     calendar the configuration does not start hidden, so a card filtered behind a closed menu
+     still says so; beside chips, which show it, it carries none. Ringed in the card's background,
      so it reads on the gray pill and off it. */
   .legend-button {
     position: relative;
@@ -1971,7 +1976,7 @@ const frameStyles = css`
 
   /* The legend's chips, in the middle of the heading row. All of them, or a strip that scrolls
      while three of them fit (below), or none: below three they fold into the filter button in the
-     action row instead (_syncLegendFit in the card), so chips that fit never move under a finger.
+     action row instead (syncLegendFit in filter-controller.ts), so chips that fit never move under a finger.
      The box leaves the month and the arrows their room and shrinks itself. Padded all round and
      pulled back by as much, so a focus ring and the touch target around a chip are not clipped
      with it. */
@@ -2256,6 +2261,28 @@ const frameStyles = css`
 
   .legend-menu-list {
     gap: 2px;
+  }
+
+  /* How far the filter reaches, at the menu's foot, over a hairline as its buttons are above the
+     rows. It takes the width the rows gave the menu and wraps in it, rather than widening it. */
+  .legend-menu-scope {
+    contain: inline-size;
+    margin: 6px 0 0;
+    padding: 8px 10px 4px;
+    border-block-start: 1px solid var(--divider-color);
+    color: var(--secondary-text-color);
+    font-size: 12px;
+  }
+
+  /* What Show all, Hide all and Only did, for a screen reader alone. */
+  .legend-menu-status,
+  .legend-status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* Show all and Hide all, side by side above the calendars and as wide as each other: text
@@ -6256,14 +6283,38 @@ const contentStyles = css`
     color: var(--primary-text-color);
   }
 
+  /* Said in place of the days while the filter hides every calendar, and in the Day Panel of a day
+     whose events it hides, as the sidebar says it of its lists: the words, and under them a button
+     in the toolbar's pill. */
+  .calendars-hidden {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 24px 12px;
+    color: var(--secondary-text-color);
+    text-align: center;
+  }
+
+  .calendars-hidden p {
+    margin: 0;
+  }
+
+  .calendars-hidden-show {
+    width: auto;
+    padding-inline: 12px;
+  }
+
   /* Names the calendars that could not be loaded, below everything else, so the events
-     that did load keep their place and a failure never reads as an empty calendar.
+     that did load keep their place and a failure never reads as an empty calendar. A row for
+     each, its Retry 24px tall after its name, and the row as tall whether it has one or not.
      The 8px start margin matches the title's in list view, where the card itself pads
      only 8px; column and grid views pad 16px themselves. */
   .fetch-error {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 6px;
+    min-height: 24px;
     margin: 8px 0 0;
     margin-inline-start: 8px;
     color: var(--error-color);
@@ -6287,6 +6338,21 @@ const contentStyles = css`
   .fetch-error-text {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .fetch-error-retry {
+    flex: none;
+    width: auto;
+    height: 24px;
+    margin-inline-start: 4px;
+    padding-inline: 10px;
+    border-radius: 12px;
+    font-size: 12px;
+  }
+
+  .fetch-error-retry.unavailable {
+    opacity: 0.38;
+    cursor: default;
   }
 
   /* The line naming the calendars a first load still waits for (renderWaitingNotice), in the

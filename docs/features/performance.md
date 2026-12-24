@@ -160,16 +160,20 @@ first [live update](#live-updates) included. The card then:
   in Home Assistant, else its entity id. Where Home Assistant does not know the calendar at
   all, the entity id stays in the line, after the name if it has one, as in "Couldn't load:
   Ben (calendar.bne)";
+- puts a **Retry** button beside the name, which asks for the events again at once. Each calendar
+  that failed has a line of its own; where none of the card's calendars loaded, as while Home
+  Assistant restarts, one line names them all;
 - keeps showing that calendar's last loaded events, for up to 24 hours;
-- draws the days of the calendars that did answer, empty ones included, so the days say what
-  every calendar but the one named holds. Where no calendar answered, or only one the
+- draws the days of the calendars that did answer, empty ones included. No day reads as free
+  meanwhile: an empty one says "No events from the calendars that loaded", in place of your own
+  `empty_day_text` too, and a day of Month's grid is not announced as empty. Where no calendar answered, or only one the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) hides, the card shows the
   line alone, unless the days would still show an event it kept: one that has not ended yet, one
   that has where past events are shown, as Grid and Month show them by default, or one only
   unfolding the card shows. Days holding a [to-do](/features/todos#on-calendar-days) are drawn
-  beside the line too, since the card's to-do lists load apart from its calendars. If dated
-  to-dos keep the days visible when no shown calendar answered, the dates and their controls
-  stay visible without a "No events" notice;
+  beside the line too, since the card's to-do lists load apart from its calendars. Where the days
+  stay visible though no shown calendar answered, their dates and controls do so without any
+  notice on an empty one;
 - lets no one change or delete those events, which may be a day out of date, and never
   preselects that calendar for a [new event](/features/actions#add-event-button) (see
   [Editing & Deleting Events](/features/actions#when-the-card-leaves-them-out));
@@ -192,8 +196,8 @@ through the `.fetch-error` class.
    **Settings → Devices & services**. If the cause is not shown there, look in
    **Settings → System → Logs** for an error from the integration.
 3. **Try again.** Once the calendar works in Home Assistant, the card picks it up at its next
-   retry. To try at once, press the toolbar's
-   [refresh button](/features/header-toolbar#refreshing-the-events) or run a
+   retry. To try at once, press **Retry** beside its name or the toolbar's
+   [refresh button](/features/header-toolbar#refreshing-the-events), or run a
    [`refresh` action](/features/actions#refreshing-from-a-tap-or-hold). After you reload the
    integration, a card on screen also subscribes to [live updates](#live-updates) again within 30
    seconds.

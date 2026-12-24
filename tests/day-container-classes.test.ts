@@ -767,7 +767,10 @@ describe('theming.md card-mod selectors', () => {
           view,
           false,
           false,
-          Render.renderFetchErrorNotice(['Ben'], 'en'),
+          Render.renderFetchErrorNotice(
+            [{ key: 'calendar.ben', names: ['Ben'], retry: () => {} }],
+            'en',
+          ),
           {
             labeled,
             heading: {
@@ -825,6 +828,10 @@ describe('theming.md card-mod selectors', () => {
               name: 'My calendars',
               folded: !labeled,
               inert: false,
+              startsHidden: new Set<string>(),
+              hiddenName: 'Hidden: {names}',
+              scopeText: 'Hides calendars in every layout, on this device.',
+              status: '',
               showAllLabel: 'Show all',
               hideAllLabel: 'Hide all',
               onToggle: noop,
@@ -865,7 +872,10 @@ describe('theming.md card-mod selectors', () => {
         'list',
         false,
         false,
-        Render.renderFetchErrorNotice(['Ben'], 'en'),
+        Render.renderFetchErrorNotice(
+          [{ key: 'calendar.ben', names: ['Ben'], retry: () => {} }],
+          'en',
+        ),
         {
           labeled: true,
           heading: {
@@ -883,6 +893,10 @@ describe('theming.md card-mod selectors', () => {
       turning,
     );
     collect(turning);
+    // The filter hiding every calendar, in place of the days.
+    const emptied = document.createElement('div');
+    litRender(Render.renderCalendarsHidden('en', undefined, noop), emptied);
+    collect(emptied);
     // The line naming the calendars a load still waits for, hidden and then shown (backlog item
     // 837), drawn only while a slow load is out.
     for (const shown of [null, { names: ['Ben'], language: 'en' }]) {
