@@ -274,6 +274,14 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  type CardRecord,
+  TODO_TRACES,
+  byTodos,
+  callerOf,
+  difference,
+  todoWork,
+} from './helpers/no-list-control';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import {
   type Activity,
@@ -281,15 +289,18 @@ import {
   callerInSrc,
   deliverWidth,
   serializeDocument,
+  serializeNodes,
   settle,
 } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG, type DayPanelSource } from '../src/rendering/day-panel';
 import { CalendarCardProEditor } from '../src/rendering/editor/element';
+import { adoptTodoSeams } from '../src/rendering/todo-styles';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
 import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
+import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -866,12 +877,6 @@ async function settleLoads(card: CardUnderTest | null): Promise<void> {
   await play(card, 0);
 }
 
-/** A record: the document while the card was drawn, and what it did from mounting to removal. */
-interface CaseRecord {
-  readonly dom: string;
-  readonly activity: string;
-}
-
 /**
  * Mounts one case under one variant, acts on it, removes it, and returns its record: the
  * document while drawn, then the activity from mounting to removal.
@@ -879,7 +884,7 @@ interface CaseRecord {
 async function record(
   entry: Case,
   variant: (config: Record<string, unknown>) => Record<string, unknown>,
-): Promise<CaseRecord> {
+): Promise<CardRecord> {
   const recorder = new Recorder();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
@@ -906,6 +911,7 @@ async function record(
       document.body.replaceChildren();
       recorder.resume();
     }
+    const loadsBefore = vi.mocked(Loader.loadTodos).mock.calls.length;
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
     if (entry.reconfiguredFrom) {
       recorder.pause();
@@ -936,8 +942,8 @@ async function record(
     await play(null);
     document.body.replaceChildren();
     await play(null, 0);
-    const activity = withoutLiveSupport(recorder.activity());
-    return { dom, activity: JSON.stringify(activity, null, 2) };
+    const loads = vi.mocked(Loader.loadTodos).mock.calls.length - loadsBefore;
+    return { dom, activity: withoutLiveSupport(recorder.activity()), loads };
   } finally {
     stopLayout?.();
     stopDialogs();
@@ -945,6 +951,26 @@ async function record(
     recorder.uninstall();
     vi.useRealTimers();
   }
+}
+
+/** Each case's records so far, by its variants' names, which its record and its control share. */
+const taken = new Map<Case, Promise<Map<string, CardRecord>>>();
+
+/**
+ * What each variant of a case does, taken once.
+ *
+ * @param entry - The case
+ * @returns The variants' records, in order
+ */
+function recordsOf(entry: Case): Promise<Map<string, CardRecord>> {
+  const take = async () => {
+    const records = new Map<string, CardRecord>();
+    for (const [name, variant] of VARIANTS) records.set(name, await record(entry, variant));
+    return records;
+  };
+  const records = taken.get(entry) ?? take();
+  taken.set(entry, records);
+  return records;
 }
 
 /**
@@ -961,8 +987,8 @@ async function recordAll(entry: Case): Promise<string> {
     list.push(text);
     return list.length;
   };
-  for (const [name, variant] of VARIANTS) {
-    const { dom, activity } = await record(entry, variant);
+  for (const [name, { dom, activity: done }] of await recordsOf(entry)) {
+    const activity = JSON.stringify(done, null, 2);
     // The case itself must reach what it acts on; only another layout may miss it.
     if (name === 'no key') expect(dom).not.toMatch(/^#act (nothing matched|no event)/m);
     index.push(`${name}: dom ${intern(doms, dom)}, activity ${intern(activities, activity)}`);
@@ -1315,6 +1341,185 @@ describe('a card without a to-do list', () => {
       }
     });
   }
+});
+
+/**
+ * The control that outlives the records above (`tests/helpers/no-list-control.ts`): once a release
+ * changes how every card draws, the records say what changed, and this goes on saying that none of
+ * it is to-do work. It compares the cards of one build with each other and stores nothing.
+ */
+describe('a card without a to-do list, against the same build', () => {
+  const seeded = new Set(
+    Object.keys(
+      (JSON.parse(seededStorage().calendar_card_pro_view_choice) as { choices: object }).choices,
+    ),
+  );
+  /** The seams' style sheet, as a document's record names one. */
+  const seams = () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    adoptTodoSeams(host.attachShadow({ mode: 'open' }));
+    const [, name] = /#adopted (.+)/.exec(serializeNodes([host]))!;
+    host.remove();
+    return name;
+  };
+  const plain = (config: Record<string, unknown>) => config;
+  const opensInList = (config: Record<string, unknown>) => {
+    const rest = { ...config };
+    delete rest.view;
+    return rest;
+  };
+  /** Shapes of a card without lists that name no to-do: its calendars and people as profiles. */
+  const PROFILES: ReadonlyArray<readonly [string, unknown[]]> = [
+    ['one profile', [{ id: 'anna', name: 'Anna', calendars: [ANNA, BEN] }]],
+    [
+      'someone who holds nothing',
+      [
+        { id: 'anna', calendars: [ANNA, BEN] },
+        { id: 'leo', person: 'person.leo' },
+      ],
+    ],
+  ];
+  const inProfiles = (profiles: unknown[]) => (config: Record<string, unknown>) => ({
+    ...config,
+    entities: undefined,
+    config_version: 7,
+    profiles,
+  });
+
+  // The card that had lists still lets go of them, which the rule at its record allows and counts.
+  for (const entry of CASES.filter(({ name }) => name !== REBUILT_ONCE)) {
+    it(`does no to-do work: ${entry.name}`, { timeout: 120_000 }, async () => {
+      const records = await recordsOf(entry);
+      const sheet = seams();
+      const card = records.get('no key')!;
+      for (const [name, each] of records) {
+        expect(todoWork(each, sheet), name).toEqual([]);
+        // On a card without lists `view: todos` names no layout, so it opens in List.
+        const like =
+          name === 'view: todos' && entry.config.view !== 'list'
+            ? await record(entry, opensInList)
+            : card;
+        expect(difference(like, each, seeded), name).toBeUndefined();
+      }
+      for (const [name, profiles] of PROFILES) {
+        expect(todoWork(await record(entry, inProfiles(profiles)), sheet), name).toEqual([]);
+      }
+    });
+  }
+
+  /**
+   * Callers a list card brings that work for more than to-dos: the hold on the first draw, which a
+   * language's and a time zone's file take too, and Grid measuring the blocks it draws again.
+   */
+  const SHARED = new Set([
+    '(anonymous) @ src/calendar-card-pro.ts',
+    'release @ src/calendar-card-pro.ts',
+    'CalendarCardPro._observeGridDisclosureTargets @ src/calendar-card-pro.ts',
+  ]);
+  const callers = ({ activity }: CardRecord) =>
+    [...activity.timers, ...activity.observers, ...activity.listeners].filter(callerOf);
+
+  it('would see a list’s work, all but a request, by the function that does it', async () => {
+    const sheet = seams();
+    const kinds = new Set<string>();
+    for (const name of ['list-toolbar-default', 'month-wide', 'grid']) {
+      const entry = CASES.find((each) => each.name === name)!;
+      const card = await record(entry, plain);
+      const withList = await record(entry, (config) => ({
+        ...config,
+        todo_lists: ['todo.chores'],
+      }));
+      const work = todoWork(withList, sheet);
+      for (const kind of TODO_TRACES) {
+        if (work.some((line) => line.startsWith(`${kind}: `))) kinds.add(kind);
+      }
+      // Whatever else a list brings is named for what it does, or the ledger would miss it.
+      const had = new Set(callers(card).map(callerOf));
+      const unnamed = callers(withList)
+        .filter((line) => !byTodos(line))
+        .map((line) => callerOf(line)!)
+        .filter((caller) => !had.has(caller) && !SHARED.has(caller));
+      expect([...new Set(unnamed)], name).toEqual([]);
+    }
+    // `todos.js` is fetched by an import, which the loads count; a fetch is planted below.
+    expect(TODO_TRACES.filter((kind) => !kinds.has(kind))).toEqual(['a request']);
+  }, 60_000);
+
+  const [entry] = CASES.filter(({ name }) => name === 'list-toolbar-default');
+  type Card = HTMLElement & {
+    hass: Types.Hass;
+    setConfig(config: Record<string, unknown>): void;
+    updated(...args: unknown[]): void;
+    _loadTodos(): void;
+  };
+  const prototype = () => customElements.get('calendar-card-pro-dev')!.prototype as Card;
+  /** Has every card do something more once it is first drawn. */
+  const plant = (stray: (card: Card) => unknown) => {
+    const { updated } = prototype();
+    const planted = new WeakSet<Card>();
+    vi.spyOn(prototype(), 'updated').mockImplementation(function (this: Card, ...args) {
+      updated.apply(this, args);
+      if (planted.has(this)) return;
+      planted.add(this);
+      stray(this);
+    });
+  };
+
+  it.each<[(typeof TODO_TRACES)[number], (card: Card) => unknown]>([
+    [
+      'a message',
+      ({ hass }) =>
+        hass
+          .connection!.subscribeMessage(() => {}, {
+            type: 'todo/item/subscribe',
+            entity_id: 'todo.chores',
+          })
+          .catch(() => {}),
+    ],
+    ['a request', () => fetch('/hacsfiles/calendar-card-pro/todos.js').catch(() => {})],
+    ['loads todos.js', (card) => card._loadTodos()],
+    ['a timer', (card) => card._loadTodos()],
+    ['a read of hass', ({ hass }) => hass.states['todo.chores']],
+    ['storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
+    ['an element', (card) => card.classList.add('todos-shown')],
+    ['a style sheet', (card) => adoptTodoSeams(card.shadowRoot!)],
+  ])('finds stray to-do work every card does alike: %s', async (kind, stray) => {
+    const sheet = seams();
+    plant(stray);
+    const card = await record(entry, plain);
+    const named = await record(entry, (config) => ({ ...config, todo_lists: [] }));
+    await settleLoads(null);
+    expect(todoWork(card, sheet).filter((line) => line.startsWith(`${kind}: `))).not.toEqual([]);
+    // Alike on both, so comparing them says nothing: that is what the ledger is for.
+    expect(todoWork(named, sheet)).toEqual(todoWork(card, sheet));
+  });
+
+  /** Changes the configuration of every card on its way in. */
+  const rewrite = (change: (config: Record<string, unknown>) => Record<string, unknown>) => {
+    const { setConfig } = prototype();
+    vi.spyOn(prototype(), 'setConfig').mockImplementation(function (this: Card, config) {
+      setConfig.call(this, change(config));
+    });
+  };
+
+  it('finds a card that reacts to a to-do line and names no to-do', async () => {
+    rewrite((config) => (config.todos ? { ...config, show_location: false } : config));
+    const card = await record(entry, plain);
+    const named = await record(entry, (config) => ({ ...config, todos: { sidebar: 'open' } }));
+    expect(todoWork(named, seams())).toEqual([]);
+    expect(difference(card, named, seeded)).toMatch(/^line \d+: /);
+  });
+
+  it('stays usable once a default changes for every card', async () => {
+    const before = await record(entry, plain);
+    rewrite((config) => ({ show_location: false, ...config }));
+    const after = await record(entry, plain);
+    const named = await record(entry, (config) => ({ ...config, todos: { sidebar: 'open' } }));
+    // The records above would all be new ones; the control has nothing to say about it.
+    expect(difference(before, after, seeded)).toBeDefined();
+    expect(todoWork(after, seams())).toEqual([]);
+    expect(difference(after, named, seeded)).toBeUndefined();
+  });
 });
 
 /**
