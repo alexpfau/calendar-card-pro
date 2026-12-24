@@ -175,7 +175,7 @@ profiles:
 - **Text size** is the list's own. `text_scale` sizes its to-dos on calendar days, a wide month
   giving them as many lines as an event at that size, and the calendars' `text_scale` leaves them
   as they are. The sidebar and the To-dos view keep their own sizes.
-- A list sits under one profile on a card, and every profile can be handed its to-dos, whoever's
+- A list sits under one profile on a card, and every profile can be assigned its to-dos, whoever's
   list it is; see [Assignees & Priority](#assignees-priority).
 - In the visual editor, a list moves to another profile with **Move & Copy**; see
   [A Profile's Lists](/features/people#a-profiles-lists).
@@ -1332,7 +1332,7 @@ the visual editor says so.
 ## 👥 Assignees & Priority
 
 A to-do can be assigned to one or more of the card's profiles, so a household or a small team sees
-who is doing what, and given a priority. Every profile can be handed to-dos, in profile order, whoever's
+who is doing what, and given a priority. Every profile can be assigned to-dos, in profile order, whoever's
 list they are on, and both turn on by themselves once the card has two or more profiles and a list
 that keeps notes; see [Assigning To-dos](/features/people#assigning-to-dos).
 
@@ -1659,7 +1659,7 @@ toolbar:
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
 - **On a card that [assigns to-dos](#assignees-priority), each to-do follows its assignees too.** A
   to-do shows while its list's chip is on and nobody is assigned it, or one of its assignees' chips
-  is on: Ben's chip off hides _Take out recycling_, given to him alone, wherever it is, and keeps
+  is on: Ben's chip off hides _Take out recycling_, assigned to him alone, wherever it is, and keeps
   _Buy batteries_, which names Anna too, with Ben's face still on it. The Café's chip off hides its
   whole list, assigned to-dos included, and a list the chips emptied reads as filtered, not done.
 - [Only](/features/header-toolbar#showing-one-profile-with-only), in the filter's menu, shows one
@@ -1732,8 +1732,8 @@ card draws no row above the lists unless it has a title. With a toolbar, **+** a
 magnifier [searches the lists](#searching-to-dos).
 
 Where each profile holds one list and links no Home Assistant person, the card draws no calendar
-filter. With a profile that holds two lists, links a person or holds none, someone to hand to-dos
-to, a toolbar draws the filter and
+filter. With a profile that holds two lists, links a person or holds none, someone to assign
+to-dos to, a toolbar draws the filter and
 [Only](/features/header-toolbar#showing-one-profile-with-only) with it.
 
 To start one from a list, pick it under **By entity** in Home Assistant's **Add Card** and choose

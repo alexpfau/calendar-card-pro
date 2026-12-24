@@ -501,11 +501,11 @@ toolbar:
 - **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos
   nobody took on his own lists**, and hides the rest: other profiles' calendars, the Café's
   bookings among them, and the to-dos nobody took on other lists. His shifts stay, since the shift
-  schedule under his profile is his. A to-do on one profile's own list given to another is under Only that
+  schedule under his profile is his. A to-do on one profile's own list assigned to another is under Only that
   other profile.
 - **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
 - **A profile that holds one list and nothing else** is shown in the menu as that list, by the
-  profile's name: **Only** on its row shows the list's to-dos nobody took, and any given to the
+  profile's name: **Only** on its row shows the list's to-dos nobody took, and any assigned to the
   profile itself.
 - **With `todos → assignees: false`**, Only shows a profile's own calendars and lists, whatever
   their to-dos' notes say, and **Not assigned** is not offered.
@@ -541,7 +541,7 @@ toolbar:
 `show_in_legend: false` leaves a profile out of the calendar filter, for a calendar that is on the
 card to be seen rather than filtered. It takes no chip and no row in the menu, and no chip hides
 its events and to-dos, Hide all included; they show unless [Only](#showing-one-profile-with-only)
-shows another profile, which keeps of them only the to-dos handed to that profile.
+shows another profile, which keeps of them only the to-dos assigned to that profile.
 
 ```yaml
 type: custom:calendar-card-pro

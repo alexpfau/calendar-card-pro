@@ -567,7 +567,7 @@ When filtering collapses an event that two or more **distinct** calendars hold, 
 row can show **who** it belongs to, with every profile's avatar, and **that** it is shared,
 with `duplicate_accent_color`:
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_shared_event_color.png" alt="One calendar's events in pink and another's in blue, with the events both calendars share drawn in gold and showing both calendars' pictures" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_shared_event_color.png" alt="One calendar's events in pink and another's in blue, with the events both calendars share drawn in gold and led by both people's faces, overlapping" width="600"><br>
 
 Anna's own events stay pink and Ben's stay blue. Anything they both hold shows **both** faces
 in front of the title and turns gold. This is Friday and Saturday of the

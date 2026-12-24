@@ -75,7 +75,7 @@ A tap shows the entry's title as the card does, without the prefix. A waste-coll
 
 - **More kinds of bin.** A pickup that no `allowlist` matches is left out. Add a block for it, or a catch-all with `blocklist: 'Trash|Recycling|Paper|Organic'`.
 - **A later truck.** Move `allday_expires_at` to the time your bins are usually emptied.
-- **The general pattern.** One calendar split into blocks with rules of their own is how the [Hallway Agenda](/guide/one-calendar-many-purposes#calendars-event-blocks) handles a whole family's calendars.
+- **The general pattern.** One calendar split into blocks with filters of their own is how the [Hallway Agenda](/guide/one-calendar-many-purposes#calendars-event-blocks) handles a whole family's calendars.
 
 ## 📚 Next Steps
 

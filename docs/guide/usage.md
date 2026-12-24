@@ -83,7 +83,7 @@ The feature pages explain what each feature does and show it at work. [Configura
   - [Small Card, Big Picture](/guide/small-card-big-picture) - three days in a column of a dashboard you have, opening full size on the weeks ahead
   - [Family Hub](/guide/family-calendar) - the whole family's week and to-dos on a wall tablet, a lane per person, with the same card on a phone, and [today and tomorrow by the hour](/guide/family-calendar#today-tomorrow-by-the-hour) as a variation
   - [Now & Next](/guide/now-and-next) - a small phone tile that expands on tap
-  - [Hallway Agenda](/guide/one-calendar-many-purposes) - a short hallway list, with mixed calendars split into blocks with their own rules
+  - [Hallway Agenda](/guide/one-calendar-many-purposes) - a short hallway list, with mixed calendars split into blocks with their own filters
   - [Chores & Shopping](/guide/chores-and-shopping) - the household's to-do lists on a card of their own, for a kitchen tablet and a phone at the store
   - [Birthdays & Holidays](/guide/birthdays-and-holidays) and [Bin Day](/guide/bin-day) - what is coming up, and which bin goes out next
   - [House Log](/guide/house-log) - a log of household jobs, newest first, each with how long ago it was
