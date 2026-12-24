@@ -84,5 +84,9 @@
   "datePickerWeek": "週",
   "datePickerPrevious": "上一個",
   "datePickerNext": "下一個",
-  "datePickerCancel": "取消"
+  "datePickerCancel": "取消",
+  "moreAbove": "上方還有更多內容",
+  "moreBelow": "下方還有更多內容",
+  "moreLeft": "左側還有更多內容",
+  "moreRight": "右側還有更多內容"
 }

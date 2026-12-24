@@ -71,5 +71,9 @@
   "datePickerWeek": "Vecka",
   "datePickerPrevious": "Föregående",
   "datePickerNext": "Nästa",
-  "datePickerCancel": "Avbryt"
+  "datePickerCancel": "Avbryt",
+  "moreAbove": "Mer ovanför",
+  "moreBelow": "Mer nedanför",
+  "moreLeft": "Mer till vänster",
+  "moreRight": "Mer till höger"
 }

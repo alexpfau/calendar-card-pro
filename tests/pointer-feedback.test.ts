@@ -232,8 +232,6 @@ describe('the rewrite', () => {
       'data-dragging',
       'data-drop',
       'data-drop-over',
-      // The inline editor's pill bar, by the sides that have more pills past them (847).
-      'data-fade',
       'data-grabbed',
       'data-grid-label-cut',
       'data-grid-label-omitted',
@@ -252,14 +250,10 @@ describe('the rewrite', () => {
       'data-info-still',
       'data-label-failed',
       'data-lanes-before',
-      'data-lanes-beyond',
-      // The sides of the chips' strip with more chips beyond them, which it fades.
-      'data-left',
       // An event a drag carries in Grid, drawn over the now line.
       'data-lifted',
       'data-list-head',
       'data-month',
-      'data-more-below',
       'data-move-origin',
       'data-narrow',
       // Mutes the card's ripple under a press that answers with a wash of its own.
@@ -269,7 +263,6 @@ describe('the rewrite', () => {
       // Keeps text unselected while a finger holds a row to lift it.
       'data-press',
       'data-probe',
-      'data-right',
       // Full size drawn edge to edge, as on a phone (`overlay: { size: screen }`).
       'data-screen',
       'data-scroll-labels',
@@ -277,9 +270,8 @@ describe('the rewrite', () => {
       'data-shown',
       'data-stacked',
       'data-stale',
-      // A list of a profile shown alone in the sidebar, and its scroller (backlog item 912).
+      // A list of a profile shown alone in the sidebar (backlog item 912).
       'data-tile',
-      'data-tiles',
       'data-title-cut',
       'data-title-fit',
       'data-title-motion',

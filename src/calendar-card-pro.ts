@@ -62,6 +62,7 @@ import * as CardSize from './rendering/card-size';
 import { openDateFieldPicker } from './rendering/date-field';
 import * as DatePicker from './rendering/date-picker';
 import * as DayPanel from './rendering/day-panel';
+import { speakEdges } from './rendering/edge-fade';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import { FilterController, type FilterHost } from './rendering/filter-controller';
@@ -1815,6 +1816,7 @@ class CalendarCardPro extends LitElement {
       isInitialLoad: () => this.isInitialLoad,
       laneCalendars: (lane) => this._lanes.laneCalendars(lane),
       listLaneMode: () => this._lanes.listLaneMode,
+      laneDatesEnd: (area) => this._lanes.datesEnd(area),
       listLanesScroll: () => this._lanes.listLanesScroll,
       measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
@@ -4405,6 +4407,7 @@ class CalendarCardPro extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    speakEdges(this.renderRoot, () => this.effectiveLanguage);
     if (this._futureConfig) {
       if (!this.hasUpdated) this._languageAsked = '';
       this._askLanguage();
@@ -4533,7 +4536,7 @@ class CalendarCardPro extends LitElement {
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
     this._scroll.stopHeadPinObserver();
-    this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBeyond);
+    this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBefore);
     this._lanes.laneScrollArea = null;
     this._lanes.dateColumnObserver?.disconnect();
     this._lanes.dateColumnObserver = null;
@@ -4653,8 +4656,8 @@ class CalendarCardPro extends LitElement {
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
       this._scheduleGridScaleSync();
-      // And whether more of a list's scrolling lanes lie past the events area's edge.
-      this._lanes.markLanesBeyond();
+      // And whether some of a list's scrolling lanes lie under its dates.
+      this._lanes.markLanesBefore();
       this._lanes.pinLaneNotice();
       // And whether the events area still scrolls up and down.
       this._scroll.syncAreaScrollStop();
@@ -6195,7 +6198,7 @@ class CalendarCardPro extends LitElement {
     this._handFocusFromMenu();
     this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
-    this._scroll.syncPinnedScrollPadding();
+    if (this._scroll.daysScroll || this._searchRing) this._scroll.measureArea();
     this._syncSearchRing();
     this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
@@ -9894,6 +9897,7 @@ class CalendarCardPro extends LitElement {
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
       emptyDays === 'unknown',
+      this._scroll.areaPins,
     );
   }
 
@@ -11297,7 +11301,7 @@ class CalendarCardPro extends LitElement {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
       // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
-      this._scroll.syncPinnedScrollPadding();
+      this._scroll.measureArea();
       anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
       return true;

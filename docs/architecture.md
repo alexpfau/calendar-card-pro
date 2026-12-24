@@ -127,7 +127,8 @@ src/
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── filter-controller.ts      # The calendar filter's part of the card: what it hides, its memory
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
-│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
+│   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
@@ -251,6 +252,9 @@ src/
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
+    ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
     ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order

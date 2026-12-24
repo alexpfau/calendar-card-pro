@@ -4,6 +4,7 @@
  * is a tab stop of its own.
  */
 
+import { type FadePins, drawnScale, measureEdges } from './edge-fade';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
@@ -48,12 +49,17 @@ interface HeadPinParts {
   readonly area: HTMLElement;
 }
 
+/** The room List's lanes leave before their dates and their band, in CSS pixels. */
+const LANE_START = 8;
+
 /** What the scrolling body asks of the card. */
 export interface ScrollHost {
   effectiveView(): Types.EffectiveView;
   fitConfig(): Types.Config;
   isConnected(): boolean;
   isInitialLoad(): boolean;
+  /** Where List's dates end in the area while its lanes scroll under them, else null. */
+  laneDatesEnd(area: HTMLElement): number | null;
   listLanesScroll(): boolean;
   measuredWidthPx(): number | null;
   pageShown(): string | null;
@@ -259,7 +265,10 @@ export class ScrollController {
    */
   private _applyHeadPin(parts: HeadPinParts): void {
     const { area } = parts;
-    const height = (element: Element) => element.getBoundingClientRect().height;
+    // In layout pixels, whatever draws the card scaled: the full-size card is first measured while
+    // it grows, and nothing tells of it once it has grown.
+    const scale = drawnScale(area);
+    const height = (element: Element) => element.getBoundingClientRect().height / scale;
     let headPx: number;
     let bandPx = 0;
     let weekRowPx: number | null = null;
@@ -305,6 +314,8 @@ export class ScrollController {
     } else {
       area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
     }
+    // What stays at the top never fades, so the fade starts under it.
+    measureEdges(area);
   }
 
   stopHeadPinObserver(): void {
@@ -408,27 +419,36 @@ export class ScrollController {
   }
 
   /**
-   * Keeps what scrolls into view in a crammed area clear of the strip pinned at its start: Grid's
-   * hour axis, or Columns' lane names (backlog item 663). The area's scroll padding is that strip's
-   * width, so `scrollIntoView`, and the browser's own scroll to a focused element, stop beside it
-   * rather than under it, either way the card runs. Measured, since the axis is `max-content` by
-   * default; none where nothing is pinned.
+   * What stays in place over the events area while it scrolls, which its fade leaves alone
+   * (`edge-fade.ts`): the rows pinned at its top (`syncHeadPin`), and at its start List's dates
+   * beside scrolling lanes, or beside crammed days Grid's hour axis or Columns' lane names
+   * (backlog item 663). What scrolls keeps clear of the rows by a scroll margin of its own, and of
+   * the rest by the area's scroll padding, so an event that takes focus, or that a search rings,
+   * stops beside it rather than under it. Measured, since the axis is `max-content` by default.
+   *
+   * @param area - The events area
+   * @returns What stays
    */
-  syncPinnedScrollPadding(): void {
-    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
-    if (!area) return;
+  readonly areaPins = (area: HTMLElement): FadePins => {
+    const top = computedPx(area.style.getPropertyValue(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY));
+    const dates = this._host.laneDatesEnd(area);
+    // The room before the dates and the band draws nothing once the lanes have scrolled, so a
+    // day's rule under the dates never shows before the band's rounded start.
+    if (dates !== null) return { top, clearTop: 0, start: dates, cut: LANE_START };
     const strip = this.daysScroll
-      ? this._host
-          .renderRoot()
-          .querySelector<HTMLElement>(
-            '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
-          )
+      ? area.querySelector<HTMLElement>(
+          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+        )
       : null;
-    // Layout pixels, as the padding is, whatever transform draws the card scaled.
-    const width = strip?.offsetWidth ?? 0;
-    const padding = width > 0 ? `${width}px` : '';
-    if (area.style.getPropertyValue('scroll-padding-inline-start') !== padding) {
-      area.style.setProperty('scroll-padding-inline-start', padding);
-    }
+    // Layout pixels, as the fade is, whatever transform draws the card scaled.
+    return { top, clearTop: 0, start: strip?.offsetWidth ?? 0 };
+  };
+
+  /**
+   * Reads what stays in place over the events area again, before something is scrolled into view
+   * in it, which keeps clear of it and of the fade.
+   */
+  measureArea(): void {
+    measureEdges(this._host.renderRoot().querySelector('.content-container'));
   }
 }

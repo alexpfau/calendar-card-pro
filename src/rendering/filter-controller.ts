@@ -1523,7 +1523,6 @@ export class FilterController {
     const needed = chips.getBoundingClientRect().width;
     const available = this._legendChipsRoom(lane);
     if (needed <= 0 || available === null) {
-      ChipStrip.syncStripEdges(lane);
       return;
     }
     // A strip's room is read off the strip, whose gaps are wider; the plan reasons from the room
@@ -1533,7 +1532,6 @@ export class FilterController {
     if (!scrolling && needed <= fitRoom + 0.5) {
       // Chips that fit, drawn as they always were: nothing else is read.
       this._legendUnfoldedAtPx = null;
-      ChipStrip.syncStripEdges(lane);
       return;
     }
     const plan = ToolbarFold.chipStripPlan({
@@ -1547,7 +1545,6 @@ export class FilterController {
     if (plan.mode === 'scroll' && scrolling) {
       // A strip drawn for these chips and still right: nothing to change, nothing more to read.
       this._legendUnfoldedAtPx = null;
-      ChipStrip.syncStripEdges(lane);
       return;
     }
 
@@ -1565,7 +1562,6 @@ export class FilterController {
         );
         this._host.requestUpdate();
       }
-      ChipStrip.syncStripEdges(lane);
       return;
     }
 

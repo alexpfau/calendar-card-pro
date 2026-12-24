@@ -12,7 +12,8 @@ import * as Types from '../config/types';
  * waits for (backlog item 837), the event popover's names for its title and notes fields,
  * where Home Assistant's dialog says Summary and Description, "Add event" where a new event's
  * title is empty, the names of the starters Home Assistant offers under By entity (backlog
- * item 897), and what to do on a card holding no calendar and no list yet (backlog item 896).
+ * item 897), what to do on a card holding no calendar and no list yet (backlog item 896), and where
+ * more waits in what scrolls (`rendering/edge-fade.ts`).
  * The to-do kit uses `Types.Translations`, whose shape is part of its contract, so
  * strings only the card reads stay here.
  */
@@ -31,6 +32,10 @@ export type CardTranslations = Types.Translations &
     datePickerPrevious: string;
     datePickerNext: string;
     datePickerCancel: string;
+    moreAbove: string;
+    moreBelow: string;
+    moreLeft: string;
+    moreRight: string;
   };
 
 /**

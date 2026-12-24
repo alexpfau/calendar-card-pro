@@ -79,5 +79,9 @@
   "datePickerWeek": "Vika",
   "datePickerPrevious": "Fyrra",
   "datePickerNext": "Næsta",
-  "datePickerCancel": "Hætta við"
+  "datePickerCancel": "Hætta við",
+  "moreAbove": "Meira fyrir ofan",
+  "moreBelow": "Meira fyrir neðan",
+  "moreLeft": "Meira til vinstri",
+  "moreRight": "Meira til hægri"
 }
