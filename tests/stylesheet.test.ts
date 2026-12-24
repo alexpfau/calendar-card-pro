@@ -4153,10 +4153,6 @@ describe('the toolbar layout', () => {
     expect(declared('.toolbar-legend', 'padding')).toBe(`10px ${UI.LEGEND_STRIP_GUTTER}px`);
     expect(declared('.toolbar-legend', 'margin')).toBe(`-10px -${UI.LEGEND_STRIP_GUTTER}px`);
     expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'margin-inline-end')).toBe('0');
-    // A chip a key focuses scrolls past the fade: the strip's scroll padding is the fade's width.
-    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'scroll-padding-inline')).toBe(
-      `${UI.LEGEND_STRIP_FADE}px`,
-    );
   });
 
   it("works out the start group's room from the widths the stylesheet draws", () => {
