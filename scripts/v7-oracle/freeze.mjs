@@ -57,13 +57,23 @@ function checkout(commit) {
   return folder;
 }
 
-/** The commit's modules under `v7:`, and a logger that says nothing: a reader only answers. */
-const frozenModules = (folder) => ({
+/**
+ * The commit's modules under `v7:`, and a logger that says nothing: a reader only answers. None is
+ * kept for what it does on loading, so a function taken from a large module, as the Day List's is,
+ * doesn't bring that module's own imports, every date locale among them.
+ */
+const frozenModules = (folder, sideEffects = false) => ({
   name: 'v7-modules',
   setup(plugin) {
     plugin.onResolve({ filter: /^v7:/ }, ({ path }) => ({
       path: join(folder, 'src', `${path.slice(3)}.ts`),
+      sideEffects,
     }));
+    plugin.onResolve({ filter: /^/ }, async ({ path, pluginData, ...from }) => {
+      if (sideEffects || pluginData === 'resolved' || from.kind === 'entry-point') return undefined;
+      const found = await plugin.resolve(path, { ...from, pluginData: 'resolved' });
+      return { ...found, sideEffects };
+    });
     plugin.onLoad({ filter: /\/src\/utils\/logger\.ts$/ }, ({ path }) => ({
       contents: [...readFileSync(path, 'utf8').matchAll(/^export function (\w+)/gm)]
         .map(([, name]) => `export function ${name}() {}`)
@@ -82,6 +92,7 @@ async function bundle(folder) {
     write: false,
     format: 'esm',
     platform: 'neutral',
+    mainFields: ['module', 'main'],
     target: 'es2022',
     charset: 'utf8',
     legalComments: 'none',
@@ -130,7 +141,7 @@ async function loadCard(folder) {
     format: 'esm',
     platform: 'browser',
     target: 'es2022',
-    plugins: [frozenModules(folder)],
+    plugins: [frozenModules(folder, true)],
     logLevel: 'error',
   });
   await import(pathToFileURL(file).href);

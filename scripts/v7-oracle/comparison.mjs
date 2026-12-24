@@ -44,7 +44,7 @@ const SOURCES = {
 /** What a surface answers for beside its layouts' options, each compared whole. */
 const PARTS = ['kind', 'start', 'back', 'offers', 'switcher'];
 
-/** The layouts an answer has options for: v7's four, and Month's Day List, which reads Month's. */
+/** The layouts an answer has options for: v7's four, and the Day List under Month's narrow weeks. */
 const OPTION_LAYOUTS = [...v7.LAYOUTS, 'dayList'];
 
 /**
@@ -56,8 +56,8 @@ function* points(was, now) {
   yield { where: 'full', what: 'opens', was: was.opensFullSize, now: now.opensFullSize };
   for (const where of ['card', 'full']) {
     const b = now[where] ?? {};
-    yield { where, what: 'newer', was: was[where].newer === true, now: b.newer === true };
-    if (b.newer) continue;
+    yield { where, what: 'newer', was: 'newer' in was[where], now: 'newer' in b };
+    if ('newer' in b) continue;
     // Where v7.3 asks for a newer version, what it answers without the line that makes it ask.
     const a = was[where].newer ? was[where].otherwise : was[where];
     for (const what of PARTS) yield { where, what, was: a[what], now: b[what] };
@@ -73,9 +73,15 @@ function* points(was, now) {
         const now = theirs[option];
         yield { where, what: 'option', layout, option, was: mine[option], now, unanswered };
       }
-      if (layout === 'dayList') continue;
-      const now = b.weather?.[layout];
-      yield { where, what: 'weather', layout, option: 'weather', was: a.weather[layout], now };
+      yield {
+        where,
+        what: 'weather',
+        layout,
+        option: 'weather',
+        was: a.weather[layout],
+        now: b.weather?.[layout],
+        unanswered: layout === 'dayList' && b.weather?.dayList === undefined,
+      };
     }
     for (const what of ['card', 'toolbar', 'sources', 'sidebar']) {
       const unanswered = what === 'sidebar' && b.sidebar === undefined;
@@ -88,16 +94,82 @@ function* points(was, now) {
 }
 
 /**
+ * How many answers {@link points} takes at least from a pair of them: every one v7.3 gives. A
+ * surface the candidate asks a newer version for gives none.
+ */
+function expected(was, now) {
+  const size = (value) => Object.keys(value).length;
+  const of = (where) => {
+    if (now[where].newer === true) return 1;
+    const a = was[where].newer ? was[where].otherwise : was[where];
+    const options = OPTION_LAYOUTS.reduce((sum, layout) => sum + size(a.options[layout]), 0);
+    const others = size(a.card) + size(a.toolbar) + size(a.sources) + size(a.sidebar);
+    return 1 + PARTS.length + 3 + options + OPTION_LAYOUTS.length + others;
+  };
+  return 2 + of('card') + of('full');
+}
+
+/** What an answer has to be before its values are compared, by name. */
+const SHAPE = {
+  kind: (value) => ['none', 'mixed', 'todo-only'].includes(value),
+  start: (value) => typeof value === 'string',
+  back: (value) => typeof value === 'string',
+  offers: Array.isArray,
+  switcher: Array.isArray,
+  month: isBlock,
+  options: (value) => isBlock(value) && v7.LAYOUTS.every((layout) => isBlock(value[layout])),
+  weather: isBlock,
+  card: isBlock,
+  toolbar: isBlock,
+  sources: isBlock,
+  sidebar: (value) => value === undefined || isBlock(value),
+  // A surface that needs a newer version is `{ newer: true }`, and any other doesn't name it.
+  newer: (value) => value === undefined,
+};
+
+/** What is wrong with an answer's shape, by member. */
+function misshapen(now) {
+  if (!isBlock(now)) return ['the answer'];
+  return [
+    ...['card', 'full'].flatMap((where) => {
+      const surface = now[where];
+      if (!isBlock(surface)) return [where];
+      if (surface.newer === true && Object.keys(surface).length === 1) return [];
+      const wrong = Object.entries(SHAPE).filter(([name, fits]) => !fits(surface[name]));
+      return wrong.map(([name]) => `${where}.${name}`);
+    }),
+    ...(typeof now.size === 'string' ? [] : ['size']),
+    ...(typeof now.opensFullSize === 'boolean' ? [] : ['opensFullSize']),
+  ];
+}
+
+/** A card without the version its `overlay:` block names, which keeps full size from being read. */
+function unblocked(raw) {
+  const overlay = { ...raw.overlay };
+  delete overlay.config_version;
+  return { ...raw, overlay };
+}
+
+/**
  * What v7.3 answers for a card. Where its full size asks for a newer version, `otherwise` holds
  * what it would answer without the version its `overlay:` block names.
  */
 function answers(raw, search) {
   const was = v7.read(raw, { search });
   if (was.newer || !was.full.newer) return was;
-  const overlay = { ...raw.overlay };
-  delete overlay.config_version;
-  const { full } = v7.read({ ...raw, overlay }, { search });
-  return { ...was, full: { newer: true, otherwise: full } };
+  return { ...was, full: { newer: true, otherwise: v7.read(unblocked(raw), { search }).full } };
+}
+
+/** What a changed default is judged by: the card, and v7.3's answers to all of it. */
+function contextOf(raw, was) {
+  const blocked = was.full.newer === true;
+  const card = blocked ? unblocked(raw) : raw;
+  return {
+    raw: card,
+    profiles: v7.migrate(card).config,
+    was: blocked ? { ...was, full: was.full.otherwise } : was,
+    oracle: v7,
+  };
 }
 
 /** The layouts a viewer can bring up, on the dashboard and full size. */
@@ -169,6 +241,9 @@ function makeStorage(from = new Map(), { full = false } = {}) {
 
 const HERE = '/dashboard/home';
 const THERE = '/dashboard/kitchen';
+/** The devices one of whose storages meets the other's. */
+const RAN_V73 = 'that ran v7.3';
+const CHOSE_AGAIN = 'with another choice under each key';
 /** Another card's fingerprint, whose choices no load may touch. */
 const ANOTHER = 'another-card';
 
@@ -209,10 +284,10 @@ function devices(raw, was) {
     widths: { [HERE]: 310, [THERE]: 350 },
   };
   return {
-    'that ran v7.3': make([after, now]),
+    [RAN_V73]: make([after, now]),
     'that has not loaded it since v7.1': make([before, old]),
     'with a choice under each key': make([before, { todos, widths }], [after, { view, only }]),
-    'with another choice under each key': make([before, old], [after, others]),
+    [CHOSE_AGAIN]: make([before, old], [after, others]),
     'with Only alone': make([after, { only }]),
     'that shows every calendar': make([after, { hidden: [] }]),
     'with nothing stored': make(),
@@ -237,7 +312,8 @@ const othersIn = ({ items }, names) =>
 /** Every way a candidate's memory of a card differs from v7.3's. */
 function* memoryFaults(candidate, raw, config, was) {
   const texts = (storage) => canonical(Object.fromEntries(storage.items));
-  for (const [device, storage] of Object.entries(devices(raw, was))) {
+  const all = devices(raw, was);
+  for (const [device, storage] of Object.entries(all)) {
     const mine = makeStorage(storage.items);
     const theirs = makeStorage(storage.items);
     const fault = (option, a, b) => ({
@@ -262,10 +338,20 @@ function* memoryFaults(candidate, raw, config, was) {
     yield* faults.filter(Boolean);
 
     // The records move to stores of the new reader's own, where v7.3 can't change them, and
-    // nothing stays behind that a Reset would bring back.
+    // nothing stays behind that a Reset would bring back. The first load moves all of them, the
+    // sidebar's width on a page not opened since included: the save changes the key it is under.
+    const once = makeStorage(storage.items);
+    candidate.remember(raw, once, { path: HERE });
     for (const path of [HERE, THERE]) {
-      const left = v7.remember(raw, makeStorage(theirs.items), { path });
+      const left = v7.remember(raw, makeStorage(once.items), { path });
       if (!same(left, {})) yield fault("a record left in v7.3's stores", {}, left);
+    }
+    if (device === RAN_V73) {
+      // What the new stores hold already stands, whatever v7.3 wrote since.
+      const standing = [...once.items].filter(([name]) => !storage.items.has(name));
+      const later = makeStorage(new Map([...all[CHOSE_AGAIN].items, ...standing]));
+      const kept = candidate.remember(raw, later, { path: HERE });
+      if (!same(expected, kept)) yield fault('a choice stored before', expected, kept);
     }
     const names = [...storage.items.keys()];
     const others = othersIn(storage, names);
@@ -333,8 +419,27 @@ function* migrationFaults(candidate, raw, config) {
   }
 }
 
-/** The page's address, as `start_date: url` meets it: with no date, with one, and with no such day. */
-export const SEARCHES = ['', '?date=2026-12-24', '?date=2026-13-45'];
+/**
+ * The page's address, as `start_date: url` meets it: with no date, with one, with a month no year
+ * has, and with a day its month lacks, which is no day rather than the next month's.
+ */
+export const SEARCHES = ['', '?date=2026-12-24', '?date=2026-13-45', '?date=2027-02-30'];
+
+/** The format the candidate brings, which v7.3 asks a newer version for. */
+const OWN_VERSION = 8;
+const NOT_NEWER = 'a card that needs a newer version still, read as if it did not';
+
+/** The candidate's functions no run goes without. */
+const REQUIRED = ['migrate', 'read'];
+
+/** What a function returns, or nothing where it throws. */
+function attempt(run) {
+  try {
+    return run();
+  } catch {
+    return undefined;
+  }
+}
 
 /** Whether a card reads the page's address, on the dashboard or full size. */
 const readsAddress = (raw) => /"start_date":\s*"[^"]*url/i.test(JSON.stringify(raw));
@@ -362,9 +467,17 @@ export function compare(
   const missing = ['remember', 'forget']
     .filter((name) => candidate[name] === undefined)
     .map((name) => `${name}()`);
+  // `null`, or anything else that is no function, is a mistake rather than something left open.
+  const broken = [...REQUIRED, 'remember', 'forget'].filter(
+    (name) =>
+      typeof candidate[name] !== 'function' &&
+      (candidate[name] !== undefined || REQUIRED.includes(name)),
+  );
+  if (broken.length > 0) throw new TypeError(`${broken.join(' and ')} is no function`);
   const result = {
     compared: 0,
     newer: 0,
+    ownFormat: 0,
     memory: memory && candidate.remember !== undefined,
     unanswered: memory ? missing : ['what a device remembers'],
     strict,
@@ -377,13 +490,20 @@ export function compare(
     result.differences.push({ card: undefined, from: [], where: 'card', ...point, cause });
   cards.forEach(({ card, from, memory: remembers = true }, at) => {
     const raw = copy(card);
+    const add = (point, cause, shown = true) =>
+      result.differences.push({ card: at, from, ...point, cause, shown });
     if (v7.read(raw).newer) {
+      // Version 8 is the candidate's own to read. Any later one, it asks a newer version for too.
+      if (raw.config_version === OWN_VERSION) {
+        result.ownFormat++;
+        return;
+      }
       result.newer++;
+      const now = attempt(() => candidate.read(candidate.migrate(copy(card)), { search: '' }));
+      if (now?.newer !== true) add({ where: 'card', what: 'newer', was: true, now }, NOT_NEWER);
       return;
     }
     result.compared++;
-    const add = (point, cause, shown = true) =>
-      result.differences.push({ card: at, from, ...point, cause, shown });
     try {
       const input = copy(card);
       const config = candidate.migrate(input);
@@ -393,14 +513,22 @@ export function compare(
       for (const each of migrationFaults(candidate, raw, config)) {
         add(each, `the migration: ${each.option}`);
       }
-      const profiles = v7.migrate(raw).config;
       let first;
       for (const search of readsAddress(raw) ? SEARCHES : SEARCHES.slice(0, 1)) {
         const was = answers(raw, search);
         first ??= was;
         const reach = reachable(was);
-        const context = { raw, profiles, was, oracle: v7 };
-        for (const each of points(was, candidate.read(copy(config), { search }))) {
+        const context = contextOf(raw, was);
+        const now = candidate.read(copy(config), { search });
+        const wrong = misshapen(now);
+        if (wrong.length > 0) {
+          const point = { where: 'card', what: 'shape', option: wrong.join(', ') };
+          add(point, `an answer of the wrong shape: ${wrong.join(', ')}`);
+          break;
+        }
+        let taken = 0;
+        for (const each of points(was, now)) {
+          taken++;
           const point = search === '' ? each : { ...each, search };
           if (point.unanswered && !strict) {
             unanswered.add(point.option === 'count' ? nameOf(point) : (point.layout ?? point.what));
@@ -430,7 +558,12 @@ export function compare(
             : point.where === 'card' || was.opensFullSize;
           const starts = point.where === 'card' && point.layout === was.card.start;
           const address = search === '' ? '' : `, on a page at ${search}`;
-          add({ ...point, starts }, causeOf(point, raw) + address, shown);
+          add({ ...point, starts }, causeOf(point, context.raw) + address, shown);
+        }
+        const least = expected(was, now);
+        if (taken < least) {
+          const point = { where: 'card', what: 'answers', was: least, now: taken };
+          add(point, 'fewer answers compared than v7.3 gives');
         }
       }
       if (result.memory && remembers) {
@@ -504,11 +637,12 @@ export function line({ where, what, layout, option, device, was, now }) {
  */
 export function report(result, cards, { list = false } = {}) {
   const out = [];
-  const { compared, newer, differences, applied } = result;
+  const { compared, newer, ownFormat, differences, applied } = result;
   const different = new Set(differences.map(({ card }) => card).filter((at) => at !== undefined))
     .size;
-  const left = newer > 0 ? `; ${newer} left out, as they need a newer version than v7.3` : '';
-  out.push(`${compared} cards compared${left}`);
+  out.push(`${compared} cards compared`);
+  if (ownFormat > 0) out.push(`${ownFormat} left out, as they are in version 8's own format`);
+  if (newer > 0) out.push(`${newer} held to asking for a newer version still`);
   const total = Object.values(result.points).reduce((sum, count) => sum + count, 0);
   out.push(`${total} answers compared, on the dashboard and full size`);
   const without = result.unanswered;

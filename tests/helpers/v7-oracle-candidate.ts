@@ -7,11 +7,8 @@
 import type { Candidate, ChoiceStorage, Raw } from '../../scripts/v7-oracle/comparison.mjs';
 import * as v7 from '../fixtures/v7-oracle/reader.mjs';
 
-const STORES = [
-  'calendar_card_pro_view_choice',
-  'calendar_card_pro_todo_choice',
-  'calendar_card_pro_sidebar_width',
-];
+const WIDTHS = 'calendar_card_pro_sidebar_width';
+const STORES = ['calendar_card_pro_view_choice', 'calendar_card_pro_todo_choice', WIDTHS];
 
 type Records = Record<string, unknown>;
 
@@ -31,31 +28,32 @@ function write(storage: ChoiceStorage, store: string, choices: Records): void {
 }
 
 /**
- * Moves what a device stored for a card in v7.3's stores to the new ones, once.
+ * Moves what a device stored for a card in v7.3's stores to the new ones, once: a sidebar's width
+ * on every page it was set on, since the card's key changes with its next save.
  *
  * @param raw - The card as written
  * @param storage - The device's storage
- * @param path - The page's path
  * @param deletesFirst - Has it delete the old record before the new one is written, as a fault
  */
-export function carry(raw: Raw, storage: ChoiceStorage, path: string, deletesFirst = false): void {
+export function carry(raw: Raw, storage: ChoiceStorage, deletesFirst = false): void {
   const key: string = v7.fingerprint(v7.migrate(raw).config);
   const olds: string[] = [v7.fingerprint(raw), key];
   // v7.3's own import, on a copy, says what the card remembers and under which key.
   const items = new Map(STORES.map((store) => [store, storage.getItem(store)] as const));
-  v7.remember(
-    raw,
-    {
-      getItem: (store) => items.get(store) ?? null,
-      setItem: (store, text) => void items.set(store, text),
-      removeItem: (store) => void items.set(store, null),
-    } satisfies ChoiceStorage,
-    { path },
-  );
-  for (const store of STORES) {
-    const at = (each: string) => (store.endsWith('width') ? JSON.stringify([path, each]) : each);
-    const { [at(key)]: found } = recordsIn({ getItem: () => items.get(store) } as never, store);
-    if (found === undefined) continue;
+  const copy: ChoiceStorage = {
+    getItem: (store) => items.get(store) ?? null,
+    setItem: (store, text) => void items.set(store, text),
+    removeItem: (store) => void items.set(store, null),
+  };
+  const pages = Object.keys(recordsIn(storage, WIDTHS))
+    .map((each) => JSON.parse(each) as [string, string])
+    .filter(([, each]) => olds.includes(each))
+    .map(([path]) => path);
+  for (const path of new Set(['', ...pages])) v7.remember(raw, copy, { path });
+
+  const move = (store: string, at: (key: string) => string) => {
+    const { [at(key)]: found } = recordsIn(copy, store);
+    if (found === undefined) return;
     const forget = () => {
       const left = recordsIn(storage, store);
       for (const old of olds) delete left[at(old)];
@@ -69,7 +67,9 @@ export function carry(raw: Raw, storage: ChoiceStorage, path: string, deletesFir
     } catch {
       // No room: the old record stays, and the next load tries again.
     }
-  }
+  };
+  for (const store of STORES.filter((each) => each !== WIDTHS)) move(store, (each) => each);
+  for (const path of new Set(pages)) move(WIDTHS, (each) => JSON.stringify([path, each]));
 }
 
 /** v7.3, as a candidate that meets everything the comparison asks. */
@@ -78,7 +78,7 @@ export const ITSELF: Required<Candidate> = {
   read: (config, at) => v7.read(config, at),
   remember(raw, storage, { path, preview }) {
     if (preview) return {};
-    carry(raw, storage, path);
+    carry(raw, storage);
     return v7.remember(v7.migrate(raw).config, renamed(storage), { path });
   },
   forget: (raw, storage, at) => v7.forget(raw, renamed(storage), at),

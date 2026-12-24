@@ -22,6 +22,7 @@ import { VIEWS } from 'v7:config/views';
 import { dayActionKind } from 'v7:interaction/day-actions';
 import { eventActionKind } from 'v7:interaction/event-action-kind';
 import { isConfigBlock } from 'v7:utils/helpers';
+import { monthRowsConfig } from 'v7:utils/month-day';
 import * as StartDate from 'v7:utils/start-date';
 import * as TodoChoice from 'v7:utils/todo-choice';
 import * as ViewChoice from 'v7:utils/view-choice';
@@ -58,6 +59,11 @@ export const OPTIONS = Object.fromEntries(
     // Each has a line of its own in an answer: `weather`, and Month's `start` and `weeks`.
     return [view, [...new Set(keys)].filter((key) => !['weather', 'start', 'weeks'].includes(key))];
   }),
+);
+
+/** The options a day under Month's narrow weeks reads: Month's, without what only its weeks have. */
+const DAY_LIST_OPTIONS = OPTIONS.month.filter(
+  (option) => !View.VIEW_BLOCKS.month.onlyKeys.includes(option),
 );
 
 /** The card's own defaults, which `generated.mjs` takes values from. */
@@ -192,6 +198,14 @@ export function surface({ merged, todos, raw }) {
   const options = Object.fromEntries(
     VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)]),
   );
+  // A day under the narrow weeks, each part of a row on one line: Month's options as it draws them.
+  const weather = Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)]));
+  const month = View.resolveEffectiveConfig(merged, 'month');
+  const dayList = monthRowsConfig(
+    weather.month === 'none' ? month : { ...month, weather: weather.month },
+    true,
+  );
+  options.dayList = Object.fromEntries(DAY_LIST_OPTIONS.map((option) => [option, dayList[option]]));
   return {
     kind: todos.kind,
     start: startsOnTodos ? 'todos' : merged.view,
@@ -208,8 +222,8 @@ export function surface({ merged, todos, raw }) {
       // What it would read then, which a count written without `start: week` waits as.
       count: View.resolveMonthOption(merged, 'weeks'),
     },
-    options: { ...options, dayList: options.month },
-    weather: Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)])),
+    options,
+    weather: { ...weather, dayList: weather.month === 'none' ? 'none' : dayList.weather },
     card: Object.fromEntries(
       Object.entries(merged).filter(
         ([key]) => !ANSWERED_ELSEWHERE.has(key) && !VIEWS.some((v) => OPTIONS[v].includes(key)),

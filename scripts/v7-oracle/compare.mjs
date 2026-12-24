@@ -97,6 +97,14 @@ for (const level of ['log', 'info', 'debug', 'warn', 'error']) {
 const allow = values('--allow').flatMap((list) => list.split(','));
 const memory = !args.includes('--no-memory');
 const result = compare(candidate, cards, { allow, strict, memory });
+const what = files.length > 0 ? `a sample, ${files.join(', ')}` : 'the corpus';
+const added = strict && files.length === 0 ? ' and the generated cards' : '';
+const run = !strict
+  ? 'An ordinary run'
+  : files.length > 0
+    ? 'Not the gate run, but as strict'
+    : 'The gate run';
+console.log(`${run}: ${what}${added}`);
 console.log(report(result, cards, { list: args.includes('--list') }));
 if (result.differences.length > 0) process.exitCode = 1;
 if (result.compared === 0) process.exitCode = 2;
