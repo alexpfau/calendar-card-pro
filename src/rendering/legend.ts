@@ -83,8 +83,8 @@ export interface LegendCalendar {
 
 /**
  * The filter's Only (backlog item 823): a selection of its own beside the chips, which shows one
- * chip's calendars and lists, and a person's to-dos on every list, or the to-dos nobody took. Only
- * a card with a person or shared space written offers it.
+ * chip's calendars and lists, and a person's to-dos on every list, or the to-dos nobody took. Every
+ * card with two profiles or more offers it (backlog item 782).
  */
 export interface LegendOnly {
   /** What it shows: a chip's id, or {@link LegendOnly.unassignedKey}; undefined for everyone. */
@@ -93,6 +93,11 @@ export interface LegendOnly {
   unassignedKey: string;
   /** Whether the picker offers Not assigned: on a card that assigns to-dos to its people. */
   unassigned: boolean;
+  /**
+   * Whether the filter's button is drawn beside chips that all fit, for Only alone: always on a card
+   * with lists, else from three chips on (`drawsFilterButton`).
+   */
+  besideChips: boolean;
   /** The words: the control's, the picker's heading and Not assigned's. */
   label: string;
   heading: string;
@@ -104,8 +109,6 @@ export interface LegendOnly {
   /** The control's name while it shows everyone, and while it shows one ("…{name}…"). */
   everyoneName: string;
   chosenName: string;
-  /** What its status region says after the last change it made; empty before. */
-  status: string;
   /** Shows one chip's, or Not assigned, or everyone again for undefined. */
   onOnly: (key: string | undefined) => void;
 }
@@ -155,6 +158,17 @@ export interface CalendarLegend {
    * them, and a strip shows some, its fade saying nothing to a screen reader.
    */
   totalName?: string;
+  /**
+   * What the configuration starts hidden (`hidden_by_default`), by key: hidden by its author rather
+   * than by anyone at this device, so the filter's button does not mark it.
+   */
+  startsHidden: ReadonlySet<string>;
+  /** "Hidden: {names}", what the button says after its name while this device hides something. */
+  hiddenName: string;
+  /** How far the filter reaches, the line at the menu's foot. */
+  scopeText: string;
+  /** What the filter's status regions say after Show all, Hide all or Only; empty before. */
+  status: string;
   /** True while the card is being edited: everything is drawn, and nothing toggles or opens. */
   inert: boolean;
   /** The words on the menu's two buttons, in the card's language. */
@@ -254,7 +268,7 @@ function legendColor(calendar: LegendCalendar) {
 
 /**
  * Everything a legend lists, in its order: each calendar with the lists that share its chip, then
- * the lists with chips of their own. The card judges a fold by these (`_legendSignature`), in the
+ * the lists with chips of their own. The card judges a fold by these (`FilterController.legendSignature`), in the
  * render that draws the legend and in the measurement that folds it alike: the two once judged
  * different chips, and folded and unfolded the chips on every render.
  *
@@ -268,10 +282,73 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
 }
 
 /**
+ * What the filter hides, by name: each profile, calendar or list the menu lists, once however much
+ * of it is hidden, and where only a part of it is, that part after it ("Family (School holidays)").
+ *
+ * @param legend - Legend description from the card
+ * @param since - Keys left out, as those the configuration starts hidden
+ * @returns The names, in the menu's order
+ */
+export function hiddenNames(
+  legend: CalendarLegend,
+  since: ReadonlySet<string> = new Set(),
+): string[] {
+  return [...legend.calendars, ...(legend.lists ?? [])].flatMap((unit) => {
+    const one = sole(unit);
+    const members = one ? [one] : grouped(unit) ? membersOf(unit) : [unit];
+    const hidden = members.filter(
+      (member) => !member.shown && !Profiles.keyHidden(since, member.id),
+    );
+    if (hidden.length === 0) return [];
+    if (members.every((member) => !member.shown)) return [unit.name];
+    const parts = hidden.map((part) =>
+      part.name !== unit.name
+        ? part.name
+        : unit.parts?.includes(part)
+          ? legend.todosLabel
+          : legend.calendarLabel,
+    );
+    return [`${unit.name} (${parts.join(', ')})`];
+  });
+}
+
+/**
+ * Render what says to a screen reader what a press outside the menu did, such as Only's ×, a chip
+ * that leaves Only or the emptied days' Show all: what the filter shows since.
+ *
+ * @param legend - Legend description from the card
+ * @returns The status, drawn for no eye
+ */
+export function renderLegendStatus(legend: CalendarLegend): TemplateResult {
+  return html`<span class="legend-status" role="status">${legend.status}</span>`;
+}
+
+/**
+ * What the filter does, in words: whom Only shows, which can hide a profile the menu does not list,
+ * else who is hidden.
+ *
+ * @param legend - Legend description from the card
+ * @param since - Keys left out, as those the configuration starts hidden
+ * @returns The words, or undefined where it hides nobody
+ */
+export function filterState(
+  legend: CalendarLegend,
+  since?: ReadonlySet<string>,
+): string | undefined {
+  const only = onlyChosenName(legend);
+  if (legend.only && only !== undefined) return legend.only.onlyName.replace('{name}', () => only);
+  const names = hiddenNames(legend, since);
+  return names.length > 0
+    ? legend.hiddenName.replace('{names}', () => names.join(', '))
+    : undefined;
+}
+
+/**
  * Whether the filter's button is drawn: while the legend is folded, and beside the chips while they
- * scroll, while a chip with a split is among them, or wherever the card offers Only, whose choices
- * live in the filter's menu rather than on the strip (RD3 §8), so every calendar, a profile's split
- * in the menu and Only are reachable at every width. A profile that is one list alone has no split.
+ * scroll, while a chip with a split is among them, or where Only, whose choices live in the filter's
+ * menu rather than on the strip (RD3 §8), saves something beside them (`LegendOnly.besideChips`), so
+ * every calendar, a profile's split in the menu and Only are reachable at every width. A profile
+ * that is one list alone has no split.
  *
  * @param legend - Legend description from the card
  * @returns True to draw the button
@@ -280,7 +357,7 @@ export function drawsFilterButton(legend: CalendarLegend): boolean {
   return (
     legend.folded ||
     legend.scrolls === true ||
-    legend.only !== undefined ||
+    legend.only?.besideChips === true ||
     [...legend.calendars, ...(legend.lists ?? [])].some(
       // A chip that is one list alone has no split to reach.
       (calendar) => grouped(calendar),
@@ -567,20 +644,27 @@ function renderSetAllButton(
  * theirs to hide. It stays open for both, as it does for a checkbox, so Hide all and then one
  * calendar shows that calendar alone. It closes on a press outside it, on Escape, on a scroll
  * or a resize, and on a second press on the button.
- * The button carries a dot while any calendar is hidden, so a folded legend still says the
- * card is filtered. An icon, a calendar with a funnel: Home Assistant's name for it names it and
- * shows as its tooltip, and the English fallback names it and nothing else.
+ * The button carries a dot while this device hides something the configuration does not start
+ * hidden, so a folded legend still says the card is filtered; beside chips it carries none, since
+ * they show it themselves. Its name and its tooltip say who is hidden, or whom Only shows, either
+ * way (backlog item 782). An icon, a calendar with a funnel: Home Assistant's name for it names it
+ * and shows as its tooltip, and the English fallback names it and nothing else until it says more.
  *
  * `aria-expanded` is written once by the template and then kept by the menu itself, so a
  * re-render while the menu is open does not reset it.
  *
+ * The menu says what a press in it did in a status of its own, since its dialog makes the card's
+ * (`renderLegendStatus`) inert while it is open.
+ *
  * @param legend - Legend description from the card
+ * @param chipsDrawn - Whether the chips are drawn too, which show what is hidden themselves
  * @returns The button and its menu
  */
-export function renderLegendButton(legend: CalendarLegend): TemplateResult {
+export function renderLegendButton(legend: CalendarLegend, chipsDrawn = false): TemplateResult {
   const name = legend.name ?? UNLOCALIZED_LEGEND_NAME;
   const every = legendItems(legend);
-  const filtered = every.some((calendar) => !calendar.shown);
+  // Only can hide a profile the menu does not list, which Show all brings back too.
+  const hides = legend.only?.chosen !== undefined || every.some((calendar) => !calendar.shown);
   const emptied = every.every((calendar) => !calendar.shown);
   // Kept at the indentation it had inline, since the whitespace beside its text is drawn. A list's
   // row is marked as its chip is, so what names a list is never its entity's domain: a `todo.*`
@@ -780,8 +864,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       <div class="legend-menu-heading" aria-hidden="true">${heading}</div>
       ${items.map((item) => person(item, named))}
     </div>`;
-  // Not assigned's row, standing on its own after the profiles, and Only's status, at the menu's
-  // end, on a card that offers Only.
+  // Not assigned's row, standing on its own after the profiles, on a card that offers it.
   const unassigned = only?.unassigned
     ? html`<div class="legend-menu-only-row legend-menu-unassigned">
         <span class="legend-menu-row legend-menu-plain"
@@ -789,19 +872,18 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
         >${onlyButton(only.unassignedKey, only.notAssigned)}
       </div>`
     : nothing;
-  const onlyTail = only
-    ? [
-        legend.lists && only.unassigned
-          ? html`<div class="legend-menu-section legend-menu-own">${unassigned}</div>`
-          : unassigned,
-        html`<span class="legend-only-status" role="status">${only.status}</span>`,
-      ]
-    : [];
-  const showAll = renderSetAllButton(legend, true, !filtered, filtered);
-  const hideAll = renderSetAllButton(legend, false, emptied, !filtered);
-  const className = filtered
-    ? 'toolbar-button legend-button filtered'
-    : 'toolbar-button legend-button';
+  const onlyTail =
+    legend.lists && only?.unassigned
+      ? html`<div class="legend-menu-section legend-menu-own">${unassigned}</div>`
+      : unassigned;
+  const showAll = renderSetAllButton(legend, true, !hides, hides);
+  const hideAll = renderSetAllButton(legend, false, emptied, !hides);
+  const state = filterState(legend, legend.startsHidden);
+  const className =
+    state === undefined || chipsDrawn
+      ? 'toolbar-button legend-button'
+      : 'toolbar-button legend-button filtered';
+  const label = legend.totalName ?? name;
 
   const dialogOf = (button: HTMLElement): HTMLDialogElement | null =>
     button.parentElement?.querySelector<HTMLDialogElement>('dialog.legend-menu') ?? null;
@@ -816,8 +898,8 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       class=${className}
       aria-haspopup="dialog"
       aria-expanded="false"
-      aria-label=${legend.totalName ?? name}
-      title=${legend.name ?? nothing}
+      aria-label=${state === undefined ? label : `${label}. ${state}`}
+      title=${state === undefined ? (legend.name ?? nothing) : `${name}. ${state}`}
       @pointerdown=${stopCardGesture}
       @click=${onClick}
     >
@@ -829,6 +911,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       class=${legendMenuClass(FILTER_MENU_CHECK)}
       tabindex="-1"
       aria-label=${name}
+      aria-describedby="legend-scope"
       @pointerdown=${stopCardGesture}
       @click=${Menu.closeOnPressOutside}
     >
@@ -845,11 +928,13 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                 legend.lists.length > 0
                   ? section(legend.listsName ?? '', legend.lists, false)
                   : nothing,
-                ...onlyTail,
+                onlyTail,
               ]
-            : [...legend.calendars.map((calendar) => person(calendar)), ...onlyTail]
+            : [...legend.calendars.map((calendar) => person(calendar)), onlyTail]
         }
       </div>
+      <p class="legend-menu-scope" id="legend-scope">${legend.scopeText}</p>
+      <span class="legend-menu-status" role="status">${legend.status}</span>
       <span class="legend-menu-surface" aria-hidden="true"></span>
       <span class="legend-menu-page" aria-hidden="true"></span>
     </dialog>`;

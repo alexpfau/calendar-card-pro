@@ -151,7 +151,9 @@ describe('the states beside it', () => {
 
   it('names a calendar Home Assistant does not have', async () => {
     const root = await mount({ profiles: [{ calendars: ['calendar.nope'] }] });
-    expect(text(root, '.fetch-error')).toBe(`${getTranslations('en').loadFailed} calendar.nope`);
+    expect(text(root, '.fetch-error-text')).toBe(
+      `${getTranslations('en').loadFailed} calendar.nope`,
+    );
     expect(root.querySelector('.setup')).toBeNull();
   });
 

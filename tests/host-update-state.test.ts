@@ -220,7 +220,7 @@ describe('host error rendering', () => {
     await settle();
     await card.updateComplete;
 
-    const notice = card.shadowRoot?.querySelector('.fetch-error');
+    const notice = card.shadowRoot?.querySelector('.fetch-error-text');
     expect(notice?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       "Couldn't load: calendar.personal",
     );

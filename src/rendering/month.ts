@@ -81,6 +81,12 @@ export const MONTH_LINE_CAPACITY_DEFAULT = 4;
  */
 export const MONTH_PROBE_CLASS = 'month-probe';
 
+/**
+ * What may be said of a day without events: that it has none (`known`), that the calendars that
+ * loaded have none (`partial`), where one shown failed, or nothing (`unknown`), where none loaded.
+ */
+export type EmptyDays = 'known' | 'partial' | 'unknown';
+
 /** What the card hands a month beyond its days, for what it opens and how narrow it is. */
 export interface MonthOptions {
   /**
@@ -102,8 +108,8 @@ export interface MonthOptions {
    * (`measureMonthScaleLines`); a scale not measured yet is estimated (`monthLinesOf`).
    */
   readonly scaleLines?: MonthScaleLines;
-  /** Omit empty-day notices when none of the calendars shown could be loaded. */
-  readonly unknownEmptyDays?: boolean;
+  /** What may be said of a day without events; all of it unless a calendar shown failed. */
+  readonly emptyDays?: EmptyDays;
 }
 
 /** The lines an event set at a `text_scale` other than 1 takes, by scale. */
@@ -1266,7 +1272,7 @@ function renderMore(
  * @param more - Opens a day's panel from its "+N more"
  * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @param selectedKey - The explicitly picked day, `YYYY-MM-DD`
- * @param unknownEmptyDays - Whether to omit empty event counts
+ * @param emptyDays - What may be said of a day without events, which only a whole load may count
  * @returns The row
  */
 function renderWeek(
@@ -1282,7 +1288,7 @@ function renderWeek(
   more?: MonthOptions['more'],
   linesAt: (scale: number) => number = monthLinesAt(),
   selectedKey?: string,
-  unknownEmptyDays = false,
+  emptyDays: EmptyDays = 'known',
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const dayLabelIds = week.starts.map((start) =>
@@ -1353,7 +1359,7 @@ function renderWeek(
           config,
           language,
           {
-            count: count || (unknownEmptyDays ? undefined : 0),
+            count: count || (emptyDays === 'known' ? 0 : undefined),
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
             selected: FormatUtils.getLocalDateKey(start) === selectedKey,
             owns: owns[column],
@@ -1684,7 +1690,7 @@ export function renderMonthGroupedEvents(
       focusKey,
       hass,
       eventsTappable,
-      options.unknownEmptyDays,
+      options.emptyDays,
     );
   }
   const weeks = monthWeeks(
@@ -1724,7 +1730,7 @@ export function renderMonthGroupedEvents(
           options.more,
           monthLinesAt(options.scaleLines),
           selectedKey,
-          options.unknownEmptyDays,
+          options.emptyDays,
         ),
       )}
       <div
@@ -1858,7 +1864,7 @@ const NARROW_FIRST_MONTH_CAP = '0.75em';
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
  * @param todo - The day's to-dos: its capsule's segments, and its name's to-dos
- * @param unknownEmptyDays - Whether to omit empty event counts
+ * @param emptyDays - What may be said of a day without events, which only a whole load may count
  * @returns The day
  */
 function renderNarrowDay(
@@ -1871,7 +1877,7 @@ function renderNarrowDay(
   language: string,
   hass?: Types.Hass | null,
   todo?: { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> },
-  unknownEmptyDays = false,
+  emptyDays: EmptyDays = 'known',
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
@@ -1940,8 +1946,12 @@ function renderNarrowDay(
     role="gridcell"
     tabindex=${focused ? '0' : '-1'}
     aria-label=${
-      monthCellName(date, events.length || (unknownEmptyDays ? undefined : 0), language, config) +
-      (todo?.name ?? '')
+      monthCellName(
+        date,
+        events.length || (emptyDays === 'known' ? 0 : undefined),
+        language,
+        config,
+      ) + (todo?.name ?? '')
     }
     aria-selected=${selected ? 'true' : 'false'}
     aria-current=${isToday ? 'date' : nothing}
@@ -1971,7 +1981,7 @@ function renderNarrowDay(
  * @param focusKey - The date of the month's tab stop, `YYYY-MM-DD`
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether each of the list's rows is a tap target of its own
- * @param unknownEmptyDays - Whether to omit empty event counts and the Day List's empty notice
+ * @param emptyDays - What may be said of a day without events
  * @returns The month and its list
  */
 function renderNarrowMonth(
@@ -1982,7 +1992,7 @@ function renderNarrowMonth(
   focusKey: string,
   hass?: Types.Hass | null,
   eventsTappable = false,
-  unknownEmptyDays = false,
+  emptyDays: EmptyDays = 'known',
 ): TemplateResult {
   const page = monthPage(rowsStart, config, language);
   const weekNumbers = config.show_week_numbers !== null;
@@ -2033,7 +2043,7 @@ function renderNarrowMonth(
               language,
               hass,
               todoLeaves(todos)?.narrow(todos, events),
-              unknownEmptyDays,
+              emptyDays,
             );
           })}
         </div>`;
@@ -2053,7 +2063,7 @@ function renderNarrowMonth(
       narrow.scroll,
       selectedTodos,
       narrow.todoRows,
-      unknownEmptyDays,
+      emptyDays,
     )}
     ${
       (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
@@ -2476,7 +2486,7 @@ function renderDayTitleFit(
  * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
  *   overdue entry beside its title (`besideHeader`)
  * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
- * @param unknownEmptyDays - Whether to omit the empty notice
+ * @param emptyDays - What may be said of a day without events
  * @returns The list
  */
 export function renderMonthDayList(
@@ -2493,7 +2503,7 @@ export function renderMonthDayList(
   scroll?: MonthListScroll,
   todos?: unknown,
   todoRows?: MonthDayRows,
-  unknownEmptyDays = false,
+  emptyDays: EmptyDays = 'known',
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -2550,10 +2560,15 @@ export function renderMonthDayList(
               )
             : nothing
         }`
-      : unknownEmptyDays
+      : emptyDays === 'unknown'
         ? nothing
         : html`<div class="month-day-list-empty">
-            ${TextDirection.inLanguageDirection(Localize.getTranslations(language).noEvents, mark)}
+            ${TextDirection.inLanguageDirection(
+              Localize.getTranslations(language)[
+                emptyDays === 'partial' ? 'noEventsLoaded' : 'noEvents'
+              ],
+              mark,
+            )}
           </div>`;
 
   const alternate = withSecondaryLine(name, day, config, language, mark);

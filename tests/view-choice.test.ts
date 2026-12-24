@@ -20,7 +20,7 @@ import {
   forgetChoice,
   hiddenCalendarsChange,
   readHiddenCalendars,
-  readStoredHiddenCalendars,
+  readStoredFilter,
   readViewChoice,
   writeHiddenCalendars,
   writeViewChoice,
@@ -209,18 +209,18 @@ describe('the calendars the legend hides', () => {
     const start = ['calendar.ben'];
 
     expect(readHiddenCalendars('a', storage, start)).toEqual(start);
-    expect(readStoredHiddenCalendars('a', storage, start)).toEqual(start);
+    expect(readStoredFilter('a', storage, start)?.hidden).toEqual(start);
 
     writeHiddenCalendars('a', [], storage, 1);
     expect(JSON.parse(storage.items.get(VIEW_CHOICE_STORAGE_KEY)!).choices).toEqual({
       a: { hidden: [], at: 1 },
     });
     expect(readHiddenCalendars('a', storage, start)).toEqual([]);
-    expect(readStoredHiddenCalendars('a', storage, start)).toEqual([]);
+    expect(readStoredFilter('a', storage, start)?.hidden).toEqual([]);
 
     writeHiddenCalendars('a', undefined, storage, 2);
     expect(storage.items.has(VIEW_CHOICE_STORAGE_KEY)).toBe(false);
-    expect(readStoredHiddenCalendars('a', storage, start)).toEqual(start);
+    expect(readStoredFilter('a', storage, start)?.hidden).toEqual(start);
   });
 
   it('reads another tab’s return to the start as a change to it', () => {

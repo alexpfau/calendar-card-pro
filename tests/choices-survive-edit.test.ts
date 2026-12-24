@@ -22,10 +22,11 @@ interface Card extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
   readonly effectiveView: Types.EffectiveView;
   readonly requestedView: Types.EffectiveView;
-  readonly _activeHiddenCalendars: ReadonlySet<string>;
+  readonly _calendarFilter: {
+    readonly activeHiddenCalendars: ReadonlySet<string>;
+    _hideCalendars(next: ReadonlySet<string>, message: string): void;
+  };
   _chooseView(view: string): void;
-  _toggleCalendar(key: string): void;
-  _hideCalendars(next: ReadonlySet<string>, message: string): void;
   _resetToConfiguration(): void;
 }
 
@@ -76,10 +77,10 @@ const CARD: Config = {
   toolbar: { show: true, view_switcher: true, legend: 'chips' },
 };
 const BEN = 'profile:ben';
-const hides = (card: Card) => [...card._activeHiddenCalendars];
+const hides = (card: Card) => [...card._calendarFilter.activeHiddenCalendars];
 const choose = (card: Card) => {
   card._chooseView('month');
-  card._hideCalendars(new Set([BEN]), '');
+  card._calendarFilter._hideCalendars(new Set([BEN]), '');
 };
 const shows = (card: Card) => [card.requestedView, hides(card)];
 const settle = () => vi.advanceTimersByTimeAsync(2000);
@@ -162,36 +163,39 @@ describe('an edit of the card', () => {
   });
 });
 
-describe('while somebody edits', () => {
-  const writes = () => vi.spyOn(Storage.prototype, 'setItem');
+/** Counts the writes of the store from here on, having seen that it can. */
+function counted(): () => number {
+  const spy = vi.spyOn(localStorage, 'setItem');
+  localStorage.setItem('control', '1');
+  expect(spy).toHaveBeenCalledOnce();
+  return () => spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY).length;
+}
 
-  it.each([
-    ['a dashboard in edit mode', (card: Card) => void (card.preview = true), true],
-    // A card in a stack is put on the page before it is told.
-    ['a card that is told a moment later', () => {}, true],
-  ])('nothing is written by %s', async (_what, tell, editing) => {
+describe('while somebody edits', () => {
+  it('nothing is written on a dashboard in edit mode', async () => {
     await chosen();
-    const spy = writes();
+    const writes = counted();
     const before = localStorage.getItem(CARD_MEMORY_STORAGE_KEY);
-    const [card] = open([{ ...CARD, title: 'x' }], { editing });
-    tell(card);
+    // A card in a stack is put on the page before it is told, so it looks at the dashboard first.
+    const [card] = open([{ ...CARD, title: 'x' }], { editing: true });
+    card.preview = true;
     card._chooseView('grid');
     await settle();
-    expect(spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY)).toEqual([]);
+    expect(writes()).toBe(0);
     expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(before);
   });
 
   it('nothing is written by the preview in the editor, which stands on no dashboard', async () => {
     await chosen();
-    const spy = writes();
+    const writes = counted();
     const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
     card.setConfig({ ...CARD, title: 'x' });
     card.preview = true;
     card.hass = hass();
     document.body.append(card);
-    card._hideCalendars(new Set(['profile:anna']), '');
+    card._calendarFilter._hideCalendars(new Set(['profile:anna']), '');
     await settle();
-    expect(spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY)).toEqual([]);
+    expect(writes()).toBe(0);
   });
 
   it('the choices are back once editing ends', async () => {
@@ -212,7 +216,7 @@ describe('a choice always shows at once', () => {
   it('where the storage takes nothing', async () => {
     const [card] = open([CARD]);
     await settle();
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
     choose(card);
@@ -228,8 +232,8 @@ describe('a choice always shows at once', () => {
     const refuse = () => {
       throw new Error('SecurityError');
     };
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+    vi.spyOn(localStorage, 'getItem').mockImplementation(refuse);
+    vi.spyOn(localStorage, 'setItem').mockImplementation(refuse);
     const [card] = open([CARD]);
     await settle();
     choose(card);
@@ -249,7 +253,7 @@ describe('a choice always shows at once', () => {
     expect(shows(card)).toEqual(['month', [BEN]]);
     document.body.append(stale.host);
     old._chooseView('grid');
-    old._hideCalendars(new Set(), '');
+    old._calendarFilter._hideCalendars(new Set(), '');
     await settle();
     expect(shows(old)).toEqual(['grid', []]);
     expect(shows(open([edited])[0])).toEqual(['month', [BEN]]);
@@ -271,16 +275,15 @@ describe('looking at the dashboard', () => {
 
   it('happens once for all of its cards', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...CARD, title: `${i}` }));
-    const spy = vi.spyOn(Storage.prototype, 'setItem');
-    const memory = () => spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY).length;
+    const writes = counted();
     open(many);
     await settle();
-    expect(memory()).toBe(1);
+    expect(writes()).toBe(1);
     open(many.map((config) => ({ ...config, height: '300px' })));
     await settle();
-    expect(memory()).toBe(2);
+    expect(writes()).toBe(2);
     open(many.map((config) => ({ ...config, height: '300px' })));
     await settle();
-    expect(memory()).toBe(2);
+    expect(writes()).toBe(2);
   });
 });

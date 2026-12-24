@@ -24,8 +24,7 @@ import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
-  readOnlyChoice,
-  readStoredHiddenCalendars,
+  readStoredFilter,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
@@ -503,12 +502,12 @@ describe('device memory across the upgrade', () => {
         'calendar.anna': ['profile:anna'],
       }),
     ).toBe(true);
-    expect(readStoredHiddenCalendars('new', store)).toEqual([
+    expect(readStoredFilter('new', store)?.hidden).toEqual([
       'profile:family',
       'profile:family_2',
       'calendar.family',
     ]);
-    expect(readOnlyChoice('new', store)).toBe('profile:anna');
+    expect(readStoredFilter('new', store)?.only).toBe('profile:anna');
   });
 
   it('clears Only on a chip that split, and never writes over a newer choice', () => {
@@ -517,7 +516,7 @@ describe('device memory across the upgrade', () => {
     storage.set(VIEW_V7, JSON.stringify({ version: 1, choices }));
     const split = { 'calendar.family': ['profile:family', 'profile:family_2'] };
     expect(carry('new', split)).toBe(false);
-    expect(readOnlyChoice('new', store)).toBeUndefined();
+    expect(readStoredFilter('new', store)?.only).toBeUndefined();
     storage.set(VIEW_V7, JSON.stringify({ version: 1, choices }));
     storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices: kept }));
     expect(carry('kept', split)).toBe(false);
@@ -540,7 +539,7 @@ describe('device memory across the upgrade', () => {
     // The Reset: this device forgets the card's choice.
     storage.set(VIEW_CHOICE_STORAGE_KEY, JSON.stringify({ version: 1, choices: {} }));
     expect(carry('new', successors, 3)).toBe(false);
-    expect(readStoredHiddenCalendars('new', store)).toEqual([]);
+    expect(readStoredFilter('new', store)?.hidden).toEqual([]);
   });
 
   it('maps Only on a list whose chip was its own to the profile it became (A6)', () => {
@@ -557,7 +556,7 @@ describe('device memory across the upgrade', () => {
       JSON.stringify({ version: 1, choices: { old: { only: 'todo.a', at: 1 } } }),
     );
     expect(carry('new', receipt.successors)).toBe(true);
-    expect(readOnlyChoice('new', store)).toBe(`profile:${list.id as string}`);
+    expect(readStoredFilter('new', store)?.only).toBe(`profile:${list.id as string}`);
   });
 
   it('carries a list the filter hid to the profile it is under, its own id kept', () => {
@@ -713,7 +712,7 @@ describe('device memory across the upgrade', () => {
         'profile:family',
         'profile:family_2',
       ]);
-      expect(readStoredHiddenCalendars(choiceKey(raw))).toEqual([
+      expect(readStoredFilter(choiceKey(raw))?.hidden).toEqual([
         'profile:family',
         'profile:family_2',
         'calendar.family',

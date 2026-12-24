@@ -1198,14 +1198,17 @@ describe('the To-dos view', () => {
     // The calendar's chips fold, as a change of its calendars can make them. The button already
     // has its own place, before +, so it stays there and keeps focus.
     const internal = card as unknown as {
-      _legend(): unknown;
-      _legendSignature(items: unknown): string;
-      _legendFold: { signature: string; unfoldAtPx: number } | null;
+      _calendarFilter: {
+        filterLegend(): unknown;
+        legendSignature(items: unknown): string;
+        legendFold: { signature: string; unfoldAtPx: number } | null;
+      };
       requestUpdate(): void;
     };
     const { legendItems } = await import('../src/rendering/legend');
-    internal._legendFold = {
-      signature: internal._legendSignature(legendItems(internal._legend() as never)),
+    const filter = internal._calendarFilter;
+    filter.legendFold = {
+      signature: filter.legendSignature(legendItems(filter.filterLegend() as never)),
       unfoldAtPx: 100000,
     };
     internal.requestUpdate();
@@ -1287,10 +1290,11 @@ describe('the To-dos view', () => {
     const other = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     $(card, '.toolbar-start .add-event-button')!.focus();
-    (other as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-      [CHORES, SHOPPING],
-      false,
-    );
+    (
+      other as unknown as {
+        _calendarFilter: { showCalendars(ids: string[], shown: boolean): void };
+      }
+    )._calendarFilter.showCalendars([CHORES, SHOPPING], false);
     await settle([card, other]);
     expect($(card, '.toolbar-start .add-event-button')).toBeNull();
     expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);

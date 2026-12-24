@@ -2582,9 +2582,13 @@ export interface CustomCard {
 export interface Translations {
   loading: string;
   noEvents: string;
+  /** What an empty day says instead while a calendar shown could not be loaded (backlog item 782). */
+  noEventsLoaded: string;
   error: string;
   /** Label before the names of calendars that could not be loaded. */
   loadFailed: string;
+  /** The button beside a calendar that could not be loaded, which asks for the events again. */
+  retry: string;
   /** The title a new event drawn in a grid shows until it has one of its own. */
   newEvent: string;
   /**
@@ -2718,9 +2722,23 @@ export interface Translations {
    * reads for all of them, as Polish does with "kalendarze: {count}".
    */
   filterTotal: string;
+  /**
+   * What the filter's button says after its name while this device hides more than the
+   * configuration starts hidden, and its status after Hide all, with `{names}` where the profiles
+   * go ("Hidden: Anna, Ben").
+   */
+  filterHidden: string;
   /** The calendar filter's menu: the buttons that show every calendar it lists, or hide them. */
   showAll: string;
   hideAll: string;
+  /**
+   * The line at that menu's foot, saying how far its choice reaches: on a card of calendars, and on
+   * one whose filter offers its to-do lists too.
+   */
+  filterScope: string;
+  filterScopeLists: string;
+  /** What the card says in place of its days while the filter hides every calendar on it. */
+  calendarsHidden: string;
   /**
    * The filter's menu on a card with lists (A23): `filterProfiles` its one heading over every
    * profile, "Profiles"; `filterSources` a profile's disclosure button's name, with `{name}` where

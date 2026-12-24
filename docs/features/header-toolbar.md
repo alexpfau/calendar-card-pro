@@ -379,10 +379,10 @@ while the editor is open, else as a menu.
   in its color, as in the editor, and every name is in the text color. While part of a profile is hidden its avatar
   fades, on its chip and in the menu, and its check becomes a dash; a press on the profile's own
   row or its chip shows all of it again.
-- **Show all and Hide all** sit above the profiles in the menu, so one profile can be shown
-  alone in two presses: Hide all, then that profile's row. They come with every menu, the
+- **Show all and Hide all** sit above the profiles in the menu. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
   nothing to change.
+- **A line at the menu's foot** says how far it reaches: every layout of the card, on this device.
 - **Chips that don't all fit scroll sideways** between the month and the arrows, as long as at
   least three whole chips fit. The strip's edge fades out on a side with more chips beyond it,
   and only there. The filter button joins the top row while they scroll, so every calendar is
@@ -394,13 +394,18 @@ while the editor is open, else as a menu.
 - **The To-dos view draws the menu's button**, never the chips, so they never crowd the view's
   heading. The calendar's layouts keep the chips; see
   [The To-dos View](/features/todos#the-to-dos-view).
-- **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
-  closed menu still says so.
+- **The filter button carries a dot** while this device hides a calendar or list the card doesn't
+  [start hidden](#starting-a-calendar-hidden), so a card filtered behind a closed menu still says
+  so. Beside chips, which gray out themselves, it carries none. Its tooltip names who is hidden, and
+  a screen reader hears it with the button's name.
+- **With every calendar hidden, the card says so** in place of its days, "Every calendar is hidden by
+  the filter.", with a **Show all** button. A card whose shown lists have dated to-dos on those days
+  draws the days with them instead, and the [Day Panel](/features/month-view#the-day-panel) of a day
+  whose events are hidden says who is, with the same button.
 - **A list shares its profile's chip.** On a card with to-do lists the menu has one heading,
   **Profiles**, over every profile in the order written, those of lists alone included; see
   [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
-- **On a card with to-do lists and two or more profiles, the menu offers Only**, which shows one
-  profile alone; see [Showing One Profile With Only](#showing-one-profile-with-only).
+- **On a card with two or more profiles, the menu offers Only**, which shows one profile alone; see [Showing One Profile With Only](#showing-one-profile-with-only).
 
 ::: details Scrolling the Chips
 
@@ -465,10 +470,10 @@ tablet each worker sees what is theirs in one press, and the next one switches i
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside refresh"></video><br>
 
-It is chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
-[to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
-its own. A card of plain lists alone, each profile one list and nothing else, draws no filter and so
-no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
+It is chosen in the calendar filter's menu on a card whose toolbar shows the filter and that has two
+or more [profiles](/features/people), and needs no option of its own. A card without to-do lists needs
+two profiles that each hold a calendar. A card of plain lists alone,
+each profile one list and nothing else, draws no filter and so no Only. The [Coffee Shop](/guide/coffee-shop) story's card, with two of its staff:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -503,8 +508,9 @@ toolbar:
   on it again shows everyone. The menu stays open, so the next person is one press away. On a card
   that [assigns to-dos](/features/todos#assignees-priority), **Not assigned** at the menu's end
   shows the to-dos nobody took.
-- **The filter's button is always drawn on such a card**, beside the chips too, so Only is one
-  press away at every width. Under Only every chip but the one shown is gray; where the chips fold
+- **The filter's button stays beside the chips**, so Only is one press away at every width: on a card
+  with to-do lists always, on one without from three chips on. With two, a press on the other chip
+  does the same. Under Only every chip but the one shown is gray; where the chips fold
   into the button, as on most phones, and in the To-dos view, a line under the heading says so,
   **Only Kofi**, and its **×** shows everyone again.
 - **Only Kofi shows Kofi's calendars, every to-do assigned to him on any list, and the to-dos
@@ -527,8 +533,7 @@ toolbar:
 
 ::: details More About Only
 
-- A card of calendars alone offers no Only, and its filter is as it always was. A card of lists
-  alone, each profile one list and no Home Assistant person, draws no filter; see
+- A card of lists alone, each profile one list and no Home Assistant person, draws no filter; see
   [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 - Only works after each profile's [visibility conditions](/features/people#who-sees-a-profile): it
   never shows what they hide from this viewer.
@@ -634,8 +639,8 @@ presses it.
 
 ::: details More About Starting Hidden
 
-- The filter button carries its dot while the profile is hidden, as for any hidden calendar. The
-  reset button appears only once a device shows it, or hides another.
+- The filter button carries no dot for it, since nobody hid it on this device. The reset button
+  appears only once a device shows it, or hides another.
 - A card with `hide_when_empty` stays while it starts a profile hidden, so the filter that shows
   it stays in reach.
 - While the card is being edited, it shows like every other profile.
