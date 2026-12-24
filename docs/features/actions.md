@@ -83,7 +83,7 @@ toolbar:
 
 A tap on a day can add an event on it, so a new event starts on the right day without picking a date. Set `day_tap_action` to `add-event`, and a tap where a day shows no event opens a new event on that day in the [event popover](#the-event-popover).
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_tap_add.mp4#t=0.001" width="740" height="769" loop muted playsinline controls preload="auto" aria-label="Two days of a family's list on a tablet: a tap on Thursday's date opens the popover there with a new event on Thursday at 10:00, Plumber is typed as the title, and Add saves it between WFH and Grandma time"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_tap_add.mp4#t=0.001" width="740" height="769" loop muted playsinline controls preload="auto" aria-label="Two days of a family's list on a tablet: a tap on Thursday's date opens the popover there with a new event on Thursday at 10:00, Plumber is typed as the title, and Add saves it between the trash collection and Grandma time"></video><br>
 
 A tap on Thursday's date opens a new event that day at the hour it is now, and Add saves it.
 
@@ -402,9 +402,9 @@ Event Tap Action and Event Hold Action dropdowns take field names in braces as Y
 
 The popover that opens an event is also where you change it, wherever its calendar [allows it](#what-each-integration-allows). There is no Edit button: each part of the event is edited where it is shown, and the change is saved when you press **Save**.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_popover_edit.mp4#t=0.001" width="740" height="780" loop muted playsinline controls preload="auto" aria-label="A tap on Grandpa visits on Saturday opens the popover beside it; a tap on its date line opens the start, the end, All day and Repeat, All day is switched on, and Save turns the event into an all-day banner"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_popover_edit.mp4#t=0.001" width="840" height="812" loop muted playsinline controls preload="auto" aria-label="A tap on Grandpa visits on Saturday opens the popover beside it; a tap on its date line opens All day, the start, the end and Repeat, a tap on the start date opens the date picker, Thursday the 22nd is chosen, and Save moves the event to Thursday at the same time"></video><br>
 
-Tap the date line to open it, switch on All day, and save: the event moves into the all-day band.
+Tap the date line, tap the start date, choose another day, and save: the event moves there and keeps its time.
 
 - **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
 - **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
