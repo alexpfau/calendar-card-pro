@@ -532,6 +532,30 @@ function activeIn(button: HTMLElement): Element | null {
 }
 
 /**
+ * How far a page key scrolls a menu's rows: the next row not shown clear of the fades comes to the
+ * far end of what shows between them, so none is passed over under a fade, however low the menu.
+ *
+ * @param rows - What scrolls
+ * @param way - 1 down, -1 up
+ * @returns How far, in CSS pixels
+ */
+function pageBy(rows: Element, way: 1 | -1): number {
+  const box = rows.getBoundingClientRect();
+  const fade = Math.min(FADE, box.height / 3);
+  const [from, to] = [box.top + fade, box.bottom - fade];
+  const each = [...rows.querySelectorAll('[class*="menu-row"]')].map((row) =>
+    row.getBoundingClientRect(),
+  );
+  const next =
+    way > 0
+      ? each.find((row) => row.bottom > to + 1)
+      : each.reverse().find((row) => row.top < from - 1);
+  const by = !next ? 0 : way > 0 ? next.top - from : next.bottom - to;
+  // A row taller than what shows between the fades: by all of that.
+  return by * way > 0 ? by : way * (to - from);
+}
+
+/**
  * Opens a menu beside its button. Nothing happens for one already open or not on the page.
  *
  * The dialog gives focus to its first control, or to the one marked `autofocus`, which is where
@@ -597,13 +621,13 @@ export function openMenu(
   const onKey = (ev: KeyboardEvent) => {
     const rows = dialog.querySelector(ROWS);
     if (ev.target !== dialog || ev.defaultPrevented || !rows) return;
-    // What shows clear of both fades, less a row, so no row is passed over under one.
-    const row = rows.querySelector<HTMLElement>('[class*="menu-row"]')?.offsetHeight ?? 0;
-    const fade = Math.min(FADE, rows.clientHeight / 3);
-    const page = Math.max(40, rows.clientHeight - 2 * fade - row);
-    const by = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, End: 1e6, Home: -1e6 }[
-      ev.key
-    ];
+    const by =
+      { ArrowDown: 40, ArrowUp: -40, End: 1e6, Home: -1e6 }[ev.key] ??
+      (ev.key === 'PageDown'
+        ? pageBy(rows, 1)
+        : ev.key === 'PageUp'
+          ? pageBy(rows, -1)
+          : undefined);
     if (by === undefined || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     ev.preventDefault();
     rows.scrollTop += by;

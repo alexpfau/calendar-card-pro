@@ -1897,16 +1897,53 @@ describe("the menu the legend's button opens", () => {
     expect(scrolled).toBe(120);
   });
 
-  it('turns a page by what shows between the fades, less a row, so none is passed over', async () => {
-    const card = await mountMenu();
-    await open(card);
-    const list = dialog(card).querySelector<HTMLElement>('.legend-menu-list')!;
-    Object.defineProperty(list, 'clientHeight', { value: 188 });
-    Object.defineProperty(list.querySelector('.legend-menu-row')!, 'offsetHeight', { value: 44 });
-    list.scrollTop = 0;
-    dialog(card).dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', cancelable: true }));
-    expect(list.scrollTop).toBe(188 - 2 * 32 - 44);
-  });
+  it.each([188, 117])(
+    'turns a page to the next row not shown clear of the fades, none passed over (%ipx high)',
+    async (height) => {
+      const card = await mountMenu();
+      await open(card);
+      const list = dialog(card).querySelector<HTMLElement>('.legend-menu-list')!;
+      // Twenty rows of 44px, 2px apart, over a box that fades 32px at either edge.
+      list.replaceChildren(
+        ...Array.from({ length: 20 }, () => {
+          const each = document.createElement('div');
+          each.className = 'legend-menu-row';
+          return each;
+        }),
+      );
+      const rows = [...list.children];
+      const end = 20 * 46 - 2 - height;
+      let top = 0;
+      Object.defineProperty(list, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (to: number) => (top = Math.max(0, Math.min(end, to))),
+      });
+      list.getBoundingClientRect = () => new DOMRect(0, 0, 200, height);
+      rows.forEach((each, index) => {
+        each.getBoundingClientRect = () => new DOMRect(0, index * 46 - top, 200, 44);
+      });
+      const clear = () =>
+        rows.flatMap((each, index) => {
+          const box = each.getBoundingClientRect();
+          const from = top > 0 ? 32 : 0;
+          return box.top >= from - 1 && box.bottom <= height - (top < end ? 32 : 0) + 1
+            ? [index]
+            : [];
+        });
+      for (const name of ['PageDown', 'PageUp']) {
+        const seen = new Set(clear());
+        let presses = 0;
+        for (let at = -1; at !== top; presses += 1) {
+          at = top;
+          dialog(card).dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+          clear().forEach((index) => seen.add(index));
+        }
+        expect(seen.size, name).toBe(20);
+        expect(presses, name).toBeLessThan(height > 150 ? 12 : 22);
+      }
+    },
+  );
 
   it('closes when the card changes width under it', async () => {
     const card = await mountMenu();
