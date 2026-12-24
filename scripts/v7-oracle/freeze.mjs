@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Freezes v7.3's configuration reader as a test fixture, from any commit:
+ * Freezes v7.3's configuration reader as a test fixture, from any commit since v7.2.0-beta.2:
  *
  *   node scripts/v7-oracle/freeze.mjs <commit, branch or tag> [--list]
  *   node scripts/v7-oracle/freeze.mjs --check
@@ -86,7 +86,18 @@ async function bundle(folder) {
     charset: 'utf8',
     legalComments: 'none',
     plugins: [frozenModules(folder)],
-    logLevel: 'error',
+    // A name the commit doesn't export would otherwise be `undefined` until a card needs it.
+    logOverride: { 'import-is-undefined': 'error' },
+    logLevel: 'silent',
+  }).catch(({ errors }) => {
+    throw new Error(
+      `The reader can't be built from this commit, so nothing was written. It needs every module\n` +
+        `and name reader-entry.mjs imports, which v7.2.0-beta.2 is the first release to have:\n` +
+        errors
+          .slice(0, 5)
+          .map(({ text }) => `  ${text}`)
+          .join('\n'),
+    );
   });
   return result.outputFiles[0].text;
 }
@@ -234,7 +245,7 @@ async function main([ref, flag]) {
       );
     }
     writeFileSync(fixture, text);
-    console.log(`Froze ${commit}.`);
+    console.log(`Froze ${commit}. tests/v7-oracle.test.ts names the commit too: change it there.`);
     console.log(`Held to that commit's own card on ${held} cards, on the dashboard and full size.`);
     if (!changed) return console.log('There was no fixture before, so nothing to compare.');
     const count = changed.reduce((sum, [, each]) => sum + each.length, 0);
@@ -257,4 +268,5 @@ await main(process.argv.slice(2)).catch((error) => {
   console.error(error.message);
   process.exitCode = 2;
 });
-process.exit();
+// The card's timers would keep the process open; a pipe still takes all that was written first.
+process.stdout.write('', () => process.exit());

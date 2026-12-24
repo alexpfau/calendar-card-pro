@@ -18,16 +18,33 @@ export interface Surface {
   readonly offers: ReadonlyArray<View>;
   /** What the switcher draws; none where it draws nothing. */
   readonly switcher: ReadonlyArray<View>;
-  /** `weeks` is the count while the month starts at a week, else null. */
-  readonly month: { readonly start: 'month' | 'week'; readonly weeks: number | null };
-  /** Every option of a layout by its v7 name, as it draws: `OPTIONS` in the frozen reader. */
-  readonly options: Readonly<Record<Layout, Raw>>;
+  /**
+   * `weeks` is the count while the month starts at a week, else null; `count` the same where it
+   * only waits for that, 6 where nothing valid is written.
+   */
+  readonly month: {
+    readonly start: 'month' | 'week';
+    readonly weeks: number | null;
+    readonly count?: number;
+  };
+  /**
+   * Every option of a layout by its v7 name, as it draws: `OPTIONS` in the frozen reader.
+   * `dayList` is Month's again, as its Day List under the narrow weeks reads them.
+   */
+  readonly options: Readonly<Record<Layout, Raw>> & { readonly dayList?: Raw };
   /** The forecast each layout draws, entity and position included, or `none`. */
   readonly weather: Readonly<Record<Layout, 'none' | Raw>>;
   /** Every other option of the card, normalized. */
   readonly card: Raw;
   /** The toolbar's controls, resolved, without its list of layouts. */
   readonly toolbar: Raw;
+  /** How the sidebar starts, resolved, and whether a list shows on the days. */
+  readonly sidebar?: {
+    readonly opens: 'auto' | 'open' | 'closed';
+    readonly mode: 'lists' | 'today';
+    readonly width?: number;
+    readonly listsOnDays: boolean;
+  };
   /** `profiles`, `entities`, `todo_lists` as every reader takes them, and `todos`. */
   readonly sources: Raw;
 }
@@ -66,7 +83,10 @@ export interface Candidate {
   migrate(raw: Raw): Raw;
   /** What the new reader makes of a configuration in the new shape. */
   read(config: Raw, at: { readonly search?: string }): Answer;
-  /** Loads a card on a device: carries older records over, then reads. */
+  /**
+   * Loads a card on a device: carries older records over, then reads. The editor's preview draws
+   * the card as written, so it carries nothing and remembers nothing.
+   */
   remember?(
     raw: Raw,
     storage: ChoiceStorage,
@@ -79,6 +99,8 @@ export interface Candidate {
 export interface Card {
   readonly card: Raw;
   readonly from: ReadonlyArray<string>;
+  /** False to leave out what a device remembers for this one, most of its time. */
+  readonly memory?: boolean;
 }
 
 /** One answer, v7.3's and the candidate's. */
@@ -92,20 +114,28 @@ export interface Point {
 }
 
 export interface Difference extends Point {
-  /** The card's place in the list compared. */
-  readonly card: number;
+  /** The card's place in the list compared; none for a fault of the candidate's as a whole. */
+  readonly card: number | undefined;
   readonly from: ReadonlyArray<string>;
   readonly cause: string;
   /** Whether a viewer can bring up the layout it is in. */
   readonly shown: boolean;
   readonly device?: string;
+  /** The page's query, where it had one. */
+  readonly search?: string;
 }
 
 export interface Rule {
   readonly title: string;
   expects(
     point: Point,
-    context: { readonly raw: Raw; readonly profiles: Raw; readonly was: Answer },
+    context: {
+      readonly raw: Raw;
+      readonly profiles: Raw;
+      readonly was: Answer;
+      /** The frozen reader. */
+      readonly oracle: unknown;
+    },
   ): unknown;
 }
 
@@ -113,6 +143,9 @@ export interface Result {
   readonly compared: number;
   readonly newer: number;
   readonly memory: boolean;
+  /** What the candidate doesn't answer, by name. */
+  readonly unanswered: ReadonlyArray<string>;
+  readonly strict: boolean;
   readonly differences: ReadonlyArray<Difference>;
   readonly applied: Readonly<Record<string, { applied: number; notApplied: number }>>;
   /** How many answers of each kind were compared. */
@@ -125,7 +158,7 @@ export function compare(
   options?: {
     readonly allow?: ReadonlyArray<string | number>;
     readonly rules?: Readonly<Record<string, Rule>>;
-    readonly search?: string;
+    readonly strict?: boolean;
     readonly memory?: boolean;
   },
 ): Result;

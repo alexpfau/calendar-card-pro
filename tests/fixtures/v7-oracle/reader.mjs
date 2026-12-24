@@ -3,11 +3,43 @@
  * commit below by scripts/v7-oracle/freeze.mjs, which its README explains. Never edit it.
  *
  * @commit 1192c1f017f58bd1347d446e69151be013a33f14
- * @entry b2d4b2c14f4fdbb2699701abd4165072fcb88aa7a4f88882a33b69556d2e8a9f
- * @body 0aa8a3adb011b177981569c7846c1ce57c965abb1bf19172e34ea04706cc3cbb
+ * @entry a409c8f23e903db9217d61682ace67cbdb8948cc4f36ea6ebe84ef7d85ec0d72
+ * @body e0c294c1bf321fe0f3707f6ff11f3acf54810a1497b46517cb7c0ab5b945f641
  * @esbuild 0.28.2
  */
+var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
 // src/config/constants.ts
+var constants_exports = {};
+__export(constants_exports, {
+  ADD_EVENT_ACTION: () => ADD_EVENT_ACTION,
+  BACK_ACTION: () => BACK_ACTION,
+  CACHE: () => CACHE,
+  CARD_ACTION_VALUES: () => CARD_ACTION_VALUES,
+  COUNTDOWN_ONCE_PER_DAY: () => COUNTDOWN_ONCE_PER_DAY,
+  COUNTRY_NAMES: () => COUNTRY_NAMES,
+  DUPLICATES_IGNORE_LOCATION: () => DUPLICATES_IGNORE_LOCATION,
+  DUPLICATES_MERGE_LOCATIONS: () => DUPLICATES_MERGE_LOCATIONS,
+  EVENT_DETAILS_ACTION: () => EVENT_DETAILS_ACTION,
+  HA_CARD_KEYS: () => HA_CARD_KEYS,
+  LOGGING: () => LOGGING,
+  MERGED_LOCATION_SEPARATOR: () => MERGED_LOCATION_SEPARATOR,
+  OVERLAY_ACTION: () => OVERLAY_ACTION,
+  PREVIEW_CHANGED_EVENT: () => PREVIEW_CHANGED_EVENT,
+  RESET_ACTION: () => RESET_ACTION,
+  TIMING: () => TIMING,
+  TITLE_SCROLL: () => TITLE_SCROLL,
+  UI: () => UI,
+  VERSION: () => VERSION
+});
+var VERSION = {
+  /** Replaced during build with the version from package.json. */
+  CURRENT: "vPLACEHOLDER"
+};
 var HA_CARD_KEYS = /* @__PURE__ */ new Set([
   "type",
   "index",
@@ -47,6 +79,11 @@ var CACHE = {
    */
   TODO_CACHE_KEY_PREFIX: "cache_todos_"
 };
+var LOGGING = {
+  /** 0 = ERROR, 1 = WARN, 2 = INFO, 3 = DEBUG */
+  CURRENT_LOG_LEVEL: 3,
+  PREFIX: "📅 Calendar Card Pro"
+};
 var ADD_EVENT_ACTION = "add-event";
 var RESET_ACTION = "reset";
 var BACK_ACTION = "back";
@@ -60,7 +97,132 @@ var CARD_ACTION_VALUES = [
   BACK_ACTION
 ];
 var EVENT_DETAILS_ACTION = "details";
+var DUPLICATES_IGNORE_LOCATION = "ignore_location";
+var DUPLICATES_MERGE_LOCATIONS = "merge_locations";
+var MERGED_LOCATION_SEPARATOR = " · ";
 var COUNTDOWN_ONCE_PER_DAY = "once_per_day";
+var TIMING = {
+  HOLD_THRESHOLD: 500,
+  /**
+   * How long after a pointer gesture ends the `click` it owes is still expected.
+   *
+   * Browsers dispatch that click straight after the pointer-up, so the window only bounds a
+   * gesture no click follows. Generous, because a wall tablet can be slow to get to the
+   * click, and an activation by assistive technology of the very event a pointer gesture
+   * just ended on, this soon after it, is not a thing a person does. A click on any other
+   * event is never held back; see `_derivedClick` in the card.
+   */
+  DERIVED_CLICK_WINDOW: 1e3,
+  /**
+   * How long Home Assistant shows the notification a drag's move leaves, with its Undo. Longer
+   * than its own default of three seconds, which is short for reading the time and reaching the
+   * button.
+   */
+  MOVE_UNDO_TOAST: 8e3,
+  HOLD_INDICATOR_TRANSITION: 200,
+  HOLD_INDICATOR_FADEOUT: 300,
+  /** How long the days take to spring back once a swipe's finger lifts or is canceled. */
+  SWIPE_SPRING_BACK: 180,
+  /** How long new content takes to arrive once it is drawn. */
+  SWIPE_ARRIVAL: 220,
+  VISIBILITY_REFRESH_THRESHOLD: 3e5,
+  // 5 minutes
+  /**
+   * How long one calendar may take to answer before it counts as failed.
+   *
+   * `hass.callApi` has no timeout of its own, and a request that never settles used to
+   * pin the shared in-flight entry for good: every later refresh joined it, so the card
+   * silently stopped refreshing until the page was reloaded.
+   */
+  CALENDAR_FETCH_TIMEOUT: 3e4,
+  /**
+   * How much of `CALENDAR_FETCH_TIMEOUT` is kept for the REST request a load makes after a
+   * calendar's live subscription stayed silent, so the two together stay within it.
+   */
+  CALENDAR_REST_RESERVE: 5e3,
+  /**
+   * How long a load waits before the line naming the calendars it waits for shows: the delay of
+   * `.calendar-waiting`'s animation, which reveals it (backlog item 837).
+   */
+  WAITING_NOTICE_DELAY: 2e3,
+  /** Shortest delay the refresh timer is armed with, so it can never spin. */
+  REFRESH_MIN_DELAY: 1e3,
+  /**
+   * Shortest time the refresh button, or the corner spinner where there is no button, turns
+   * after someone asks for a refresh: one turn of the button's icon, which the stylesheet
+   * declares as `ccp-spin 1s`. On a fast network the load itself ends within a frame or two,
+   * which would leave the press with nothing to show for it.
+   */
+  REFRESH_MIN_TURN: 1e3,
+  /**
+   * How long a refresh someone asked for shows how it ended, a check or an alert, before the
+   * button or the corner is itself again. Presses do nothing until then.
+   */
+  REFRESH_CONFIRMATION: 1500,
+  /**
+   * How long the reset button shows its check after a press that did its work, before it hides,
+   * there being nothing left to undo. A little shorter than refresh's, since a reset shows its
+   * outcome on the card itself as well: the days, the layout and the calendars come back.
+   */
+  RESET_CONFIRMATION: 1e3,
+  /**
+   * How long the home button shows a filled house after a press that brought the card back,
+   * as long as reset shows its check.
+   */
+  HOME_CONFIRMATION: 1e3,
+  /**
+   * How long an event a search result paged the card to is ringed in the theme's primary color,
+   * long enough to find it among the others; the stylesheet fades the ring out over its end.
+   */
+  SEARCH_RING: 2e3,
+  /**
+   * How long the reset button takes to fade out after its check, still showing the check. The
+   * stylesheet's fade lasts as long; only then does the button take its U-turn back, unseen.
+   */
+  RESET_FADE: 200,
+  /**
+   * The longest a card waits before it draws for the first time (`scheduleUpdate`) for what its
+   * configuration needs and the card does not hold: `todos.js` for a card with to-do lists, and its
+   * language's file for a card in any language but English. One hold and one timeout for both, so
+   * the card appears once, in its language, its to-dos from the cache with its events, rather than
+   * drawing in English and growing as each part lands. Every file is in well before this on any
+   * load measured; a load slower than this draws without it, as before, the part following.
+   */
+  FIRST_PAINT_HOLD: 1500,
+  /**
+   * Trailing delay, in milliseconds, between the last width measurement and acting on it.
+   *
+   * Home Assistant's sections grid lays a card out at its unconstrained width for at
+   * least one frame before applying the section's own constraint: a card that settles
+   * at 464px is measured at 500px first. Acting on that first measurement lets a card
+   * enter column view above the threshold and then keep it via the hysteresis band all
+   * the way down to its settled width, rendering columns narrower than
+   * `min_day_width` — the exact outcome the threshold exists to prevent.
+   *
+   * Waiting for the measurements to stop means the band is only ever earned by a width
+   * the layout has actually committed to. 100ms is long enough to outlast the transient
+   * and short enough to be imperceptible against Home Assistant's own load.
+   */
+  WIDTH_SETTLE_DELAY: 100,
+  /**
+   * How often the grid view repaints its now line, in milliseconds.
+   *
+   * A minute, because that is the resolution the line is drawn at — anything finer
+   * repaints for a position that has not moved. It is deliberately not aligned to the
+   * wall-clock minute: the line slides continuously, so being up to a minute stale is
+   * invisible where the arithmetic to align it would not be.
+   */
+  NOW_LINE_INTERVAL: 6e4,
+  /**
+   * How often a countdown or progress bar on screen is repainted with nothing else changing.
+   *
+   * A minute, the resolution both are read at. They used to move with every unrelated `hass`
+   * update, which the card no longer renders for.
+   */
+  CLOCK_TICK_INTERVAL: 6e4,
+  /** Longest wait for the next event boundary before the timer re-arms (24 hours). */
+  NOW_BOUNDARY_MAX_DELAY: 864e5
+};
 var UI = {
   /**
    * Pointer travel that still counts as a tap rather than a scroll or drag.
@@ -264,6 +426,56 @@ var UI = {
     POINTER_SIZE: 50
   }
 };
+var TITLE_SCROLL = {
+  /** Overflow past which a title scrolls, in CSS pixels. Below it the title never moves. */
+  MIN_OVERFLOW_PX: 1,
+  /**
+   * Perceived travel speed, in CSS pixels per second, over the part of the cycle actually
+   * moving, except short trips that use the minimum forward duration.
+   */
+  SPEED_PX_PER_S: 45,
+  START_PAUSE_S: 0.6,
+  MIN_FORWARD_S: 2.8,
+  END_PAUSE_S: 0.6,
+  RETURN_SPEED_PX_PER_S: 360,
+  MIN_RETURN_S: 0.2,
+  MAX_RETURN_S: 0.6,
+  /**
+   * Legacy fallback's fraction spent moving rather than paused. Must match the
+   * calendar-card-title-scroll keyframes in styles.ts: 15%->85% is 70% travel, the
+   * remaining 30% split evenly as holds at the start and the end.
+   */
+  TRAVEL_FRACTION: 0.7,
+  /**
+   * Shortest legacy fallback cycle, in seconds.
+   *
+   * It also bounds how often the marquee's reset is seen. The cycle travels the overflow
+   * once and then restarts, so the floor is what stops a title that overflows by a few
+   * pixels from snapping back several times a second.
+   */
+  MIN_DURATION_S: 4
+};
+var COUNTRY_NAMES = [
+  "Germany",
+  "Deutschland",
+  "United States",
+  "USA",
+  "United States of America",
+  "United Kingdom",
+  "Great Britain",
+  "France",
+  "Italy",
+  "Italia",
+  "Spain",
+  "España",
+  "Netherlands",
+  "Nederland",
+  "Austria",
+  "Österreich",
+  "Switzerland",
+  "Schweiz"
+];
+var PREVIEW_CHANGED_EVENT = "calendar-card-pro-preview-changed";
 
 // src/todos/colors.ts
 var PALETTE = [
@@ -3958,6 +4170,8 @@ var OPTIONS = Object.fromEntries(
     return [view, [...new Set(keys)].filter((key) => !["weather", "start", "weeks"].includes(key))];
   })
 );
+var DEFAULTS = DEFAULT_CONFIG;
+var validNumber = toValidNumber;
 var LAYOUT_DEFAULTS = Object.fromEntries(
   VIEWS.map((view) => [view, { ...VIEW_BLOCKS[view].defaultOverrides }])
 );
@@ -4039,6 +4253,9 @@ function surface({ merged, todos, raw }) {
   const todoSettings = todos.kind !== "none" && isConfigBlock(merged.todos) ? { ...merged.todos } : {};
   delete todoSettings.view_in;
   const startsOnTodos = todos.kind === "todo-only" || todos.startsOnTodos;
+  const options = Object.fromEntries(
+    VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)])
+  );
   return {
     kind: todos.kind,
     start: startsOnTodos ? "todos" : merged.view,
@@ -4051,11 +4268,11 @@ function surface({ merged, todos, raw }) {
     month: {
       start: resolveMonthOption(merged, "start"),
       // Read only while the month starts at a week.
-      weeks: monthStartsAtWeek(merged) ? monthWeekRows(merged) : null
+      weeks: monthStartsAtWeek(merged) ? monthWeekRows(merged) : null,
+      // What it would read then, which a count written without `start: week` waits as.
+      count: resolveMonthOption(merged, "weeks")
     },
-    options: Object.fromEntries(
-      VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)])
-    ),
+    options: { ...options, dayList: options.month },
     weather: Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)])),
     card: Object.fromEntries(
       Object.entries(merged).filter(
@@ -4063,6 +4280,12 @@ function surface({ merged, todos, raw }) {
       )
     ),
     toolbar: controls,
+    sidebar: {
+      opens: todos.sidebar,
+      mode: todos.sidebarMode,
+      width: todos.sidebarWidth,
+      listsOnDays: todos.onCalendarDays
+    },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,
@@ -4078,7 +4301,10 @@ function opensFullSize({ merged, raw }) {
     raw.hold_action,
     ...toolbar.show ? toolbar.buttons.map((button) => button.tap_action) : []
   ];
-  return toolbar.show && toolbar.overlay || actions.some((action) => isConfigBlock(action) && action.action === OVERLAY_ACTION);
+  const { OVERLAY_ACTION: OVERLAY_ACTION2 } = constants_exports;
+  return toolbar.show && toolbar.overlay || actions.some((action) => isConfigBlock(action) && action.action === OVERLAY_ACTION2) || dayActionKind(raw.day_tap_action) === OVERLAY_ACTION2 || [raw.event_tap_action, raw.event_hold_action].some(
+    (action) => eventActionKind(action) === OVERLAY_ACTION2
+  );
 }
 function read(raw, { search = "" } = {}) {
   if (shapeOf(raw) === "future") return { newer: true };
@@ -4133,13 +4359,14 @@ var TODO_MEMBERS = [
   "add"
 ];
 function remember(raw, storage, { path = "/", preview = false } = {}) {
+  if (preview) return {};
   const card = configure(raw);
   const { merged, migration } = card;
   const reads = remembers(card);
   const from = fingerprint(raw);
   const to = fingerprint(migration.config);
   const widthKey = (key) => JSON.stringify([path, key]);
-  if (!preview && migration.config !== raw) {
+  if (migration.config !== raw) {
     const { successors } = migration.receipt;
     if (reads.view || reads.legend) importChoice(from, to, successors, storage);
     if (reads.todos) {
@@ -4170,7 +4397,7 @@ function remember(raw, storage, { path = "/", preview = false } = {}) {
     const todo = readTodoChoice(to, storage, any);
     if (Array.isArray(todo.hiddenLists)) todo.hiddenLists = [...todo.hiddenLists].sort();
     if (Object.keys(todo).length > 0) memory.todos = todo;
-    const width = preview ? void 0 : readSidebarWidth(widthKey(to), storage);
+    const width = readSidebarWidth(widthKey(to), storage);
     if (width !== void 0) memory.sidebarWidth = width;
   }
   return memory;
@@ -4200,6 +4427,7 @@ function filterKeys(config) {
   };
 }
 export {
+  DEFAULTS,
   LAYOUTS,
   LAYOUT_DEFAULTS,
   OPTIONS,
@@ -4214,5 +4442,6 @@ export {
   remembers,
   sourceOf,
   store,
-  surface
+  surface,
+  validNumber
 };
