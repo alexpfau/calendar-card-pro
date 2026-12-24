@@ -181,8 +181,8 @@ describe('a label of several parts', () => {
     const { contentParts } = buildEventPresentation(drawn, config, 'en', HASS);
     const name = gridEventAccessibleName(drawn, contentParts, config, 'en', undefined, HASS);
     expect(name.split(', ').slice(0, 3)).toEqual([
-      '\u2068Anna\u2069',
       '\u2068Family\u2069',
+      '\u2068Anna\u2069',
       '\u2068Club\u2069',
     ]);
   });

@@ -34,6 +34,7 @@ import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import { stripHtmlTags } from '../utils/format';
+import { calendarsThenOwners, eventOwners } from '../utils/label-names';
 import * as LiveCalendars from '../utils/live-calendars';
 import * as Logger from '../utils/logger';
 import * as Paging from '../utils/paging';
@@ -483,7 +484,6 @@ export class SearchSession implements SearchSource {
   ): (occurrence: Search.Occurrence) => Search.SearchRow {
     const language = host.language;
     const colors = new Map<unknown, string>();
-    const names = new Map<string, string>();
     const months = new Map<string, string>();
     const cached = <K, V>(cache: Map<K, V>, key: K, make: () => V): V => {
       if (!cache.has(key)) cache.set(key, make());
@@ -541,13 +541,7 @@ export class SearchSession implements SearchSource {
         color: merged
           ? host.colorOf(event)
           : cached(colors, event._matchedConfig ?? entityId, () => host.colorOf(event)),
-        calendar: merged
-          ? merged
-              .map((calendar) =>
-                cached(names, calendar.entityId, () => host.nameOf(calendar.entityId)),
-              )
-              .join(', ')
-          : cached(names, entityId, () => host.nameOf(entityId)),
+        calendar: calendarsThenOwners(eventOwners(event, host.config, host.hass)).join(', '),
         ...(people !== undefined && people.length > 0 && { people }),
         target: Search.ringTargetOf(event),
       };

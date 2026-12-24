@@ -237,7 +237,7 @@ describe('someone the notes name whom the card does not know', () => {
     expect(card.shadowRoot!.querySelector('img[src^="https://example.com"]')).toBeNull();
     // Its words say nobody the card knows has it (DESIGN §3).
     expect(fern?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
-      'Water the fern, not assigned',
+      'Water the fern, Household, not assigned',
     );
     document.body.replaceChildren();
     // On a calendar day too, where the list's own mark stays.

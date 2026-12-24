@@ -120,8 +120,18 @@ reading the snapshot diff and committing it, never `vitest -u`.
   are never targets, and nothing is added while neither event action runs anything.
 - **Day names.** Each event button is described by its day's header (`aria-describedby`,
   `dayLabelId`), so identical events on different days are announced apart.
+- **Whose it is** (backlog item 783). `utils/label-names.ts` › `eventOwners` says whose an event is:
+  its calendar's profile, the calendar too where the profile holds several, each contributor of a
+  merged row. `announce` turns that and the labels into the names an event is announced with, and is
+  the one place that decides what says them. Where the faces and labels drawn say exactly those, they
+  are left to. Otherwise `contentParts.hiddenLabelNames` says all of them in text nothing shows
+  (`.label-name`), and faces and labels are decoration, so nothing is read twice or out of order. A
+  Month line or a banner that draws a face, a tag or a picture always says them there (`lineNames`),
+  since those give way to the title on a narrow line. To-dos say it in their controls' names
+  (`todos/people.ts` › `ownerNames`).
 - **Grid names.** `grid-accessibility.ts` names timed events independently of visual clipping and
-  hides the visual subtree from the accessibility tree.
+  hides the visual subtree from the accessibility tree. The faces and pictures in it carry no name
+  of their own (`silent`): Chromium reads such a name even inside a hidden subtree.
 - **Pictures** (backlog item 698). Every `<img>` the card and its editor draw comes from
   `picture.ts` › `renderPicture`: labels, lane heads, to-do list labels, the all-day pill, a
   picture today indicator, an event's map tiles, and the editor's rows and layout pictures. Each

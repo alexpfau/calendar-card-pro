@@ -192,9 +192,10 @@ describe('timed Grid accessible information', () => {
     const blocks = container.querySelectorAll('.grid-event');
     expect(blocks).toHaveLength(1);
     expect(accessibleGroup(blocks[0]).getAttribute('aria-label')!.split(', ').slice(0, 3)).toEqual([
-      '\u2068Anna\u2069',
+      // Each calendar by its name, which says its label's word too, so neither label repeats it.
+      '\u2068Anna calendar\u2069',
       '\u2068Ben calendar\u2069',
-      '\u2068Family\u2069',
+      '\u2068Family calendar\u2069',
     ]);
     expect(blocks[0].querySelectorAll('.summary > :not(.event-title)')).toHaveLength(3);
   });
