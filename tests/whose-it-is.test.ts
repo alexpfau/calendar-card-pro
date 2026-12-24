@@ -9,8 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW } from './fixtures';
 import { pushed } from './helpers/todo-fakes';
 import { mountStory, settle, shadow } from './story-card';
+import * as Config from '../src/config/config';
+import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
 import { ownerAndSource, saysName } from '../src/todos/names';
+import { announce, eventOwners } from '../src/utils/label-names';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -267,6 +270,53 @@ describe('whose a to-do is', () => {
       { 'todo.anna': [pushed('a1', 'Buy stamps', { due: '2026-06-17' })] },
     );
     for (const name of names(root, 'Buy stamps')) expect(name).not.toContain('Anna');
+  });
+});
+
+describe('the owners of an event', () => {
+  const { config: read, profiles } = Config.readProfileConfig({
+    config_version: 7,
+    profiles: [
+      { id: 'family', name: 'Family', calendars: ['calendar.ben'] },
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna', 'calendar.anna_job'] },
+    ],
+  });
+  const config = Config.mergeConfig(
+    Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+    read,
+  ) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  Config.applyProfiles(config, profiles!);
+  const entry = (entity: string) =>
+    (config.entities as Types.EntityConfig[]).find((each) => each.entity === entity)!;
+  const event = {
+    summary: 'Zoo',
+    _entityId: 'calendar.anna',
+    _matchedConfig: entry('calendar.anna'),
+  };
+  const hassNaming = (name: string) =>
+    ({
+      states: { ...STATES, 'calendar.anna': named('calendar.anna', name) },
+    }) as unknown as Types.Hass;
+
+  it('are read once while Home Assistant stays, and again once it does not', () => {
+    const hass = hassNaming('Sports');
+    const [first] = eventOwners(event as never, config, hass);
+    expect(first).toMatchObject({ name: 'Anna', calendar: 'Sports', several: true });
+    expect(eventOwners(event as never, config, hass)[0]).toBe(first);
+    expect(eventOwners(event as never, config, hassNaming('School'))[0].calendar).toBe('School');
+  });
+
+  it('are each named, one whose name another’s calendar holds included', () => {
+    const merged = {
+      ...event,
+      _mergedFrom: [
+        { entityId: 'calendar.ben', config: entry('calendar.ben') },
+        { entityId: 'calendar.anna', config: entry('calendar.anna') },
+      ],
+    };
+    const owners = eventOwners(merged as never, config, hassNaming('Anna and Family'));
+    expect(announce(merged as never, owners, []).names).toEqual(['Family', 'Anna and Family']);
   });
 });
 
