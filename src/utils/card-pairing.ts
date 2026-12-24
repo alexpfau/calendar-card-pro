@@ -6,31 +6,75 @@
  * remembers which cards a dashboard held; where one is gone and another stands there that was not
  * there before, much like it, that is the same card, edited.
  *
+ * **In doubt, nobody is recognized.** Forgetting a choice is what every edit did before; handing it
+ * to another card could show or hide a calendar nobody meant. So one card has to be clearly nearer
+ * to the other than every rival of either.
+ *
  * Pure: no storage, no DOM. `card-memory.ts` remembers, and `dashboard-around.ts` finds the cards.
  */
 
-import { hashString } from './helpers';
+import { isConfigBlock } from './helpers';
 
 /**
- * What is remembered of a configuration to tell how much another is like it: four characters for
- * each of its calendars and to-do lists, and four for each line of it. A digest rather than the
- * lines, which would take ten times the room.
+ * What is remembered of a configuration to tell how far another is from it: a digest for each of
+ * its calendars and to-do lists, and one for each line of it.
  */
 export interface Outline {
   readonly sources: string;
   readonly lines: string;
 }
 
-/** A card as it was, or as it is: its fingerprint and its outline. */
+/** A card as it was, or as it is: its fingerprint and its outline, where it is known. */
 export interface KnownCard {
   readonly key: string;
-  readonly outline: Outline;
+  readonly outline?: Outline;
 }
 
-const DIGITS = 4;
-const digest = (text: string) => hashString(text).slice(-DIGITS).padStart(DIGITS, '0');
+//-----------------------------------------------------------------------------
+// DIGESTS
+//-----------------------------------------------------------------------------
 
-const SOURCE = /^(?:calendar|todo)\.\w+$/;
+/**
+ * A 53-bit hash of a text. `helpers.ts` › `hashString` gives `calendar.an` and `calendar.c0` the
+ * same value, which costs a cache entry there and would make two cards one here, so a card's
+ * fingerprint in the memory is taken with this one as well.
+ *
+ * @param text - Any text
+ * @returns Its hash in base 36
+ */
+export function hashText(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+const DIGITS = 6;
+const digest = (text: string) => hashText(text).slice(-DIGITS).padStart(DIGITS, '0');
+
+//-----------------------------------------------------------------------------
+// OUTLINES
+//-----------------------------------------------------------------------------
+
+/** The fields that name a calendar or a list, at the root and in a profile. */
+const SOURCE_FIELDS = ['entities', 'calendars', 'todo_lists'] as const;
+
+const items = (value: unknown): ReadonlyArray<unknown> => (Array.isArray(value) ? value : []);
+
+function sourcesOf(config: unknown): Set<string> {
+  const blocks = isConfigBlock(config) ? [config, ...items(config.profiles)] : [];
+  const entries = blocks.flatMap((block) =>
+    isConfigBlock(block) ? SOURCE_FIELDS.flatMap((field) => items(block[field])) : [],
+  );
+  const ids = entries.map((entry) => (isConfigBlock(entry) ? entry.entity : entry));
+  return new Set(ids.filter((id): id is string => typeof id === 'string'));
+}
 
 /**
  * The outline of a configuration.
@@ -42,27 +86,24 @@ const SOURCE = /^(?:calendar|todo)\.\w+$/;
  * @returns Its outline
  */
 export function outlineOf(config: unknown): Outline {
-  const sources = new Set<string>();
   const lines: string[] = [];
   const walk = (value: unknown, path: string): void => {
     if (value === undefined) return;
-    if (typeof value !== 'object' || value === null) {
-      if (typeof value === 'string' && SOURCE.test(value)) sources.add(digest(value));
-      lines.push(digest(`${path}=${String(value)}`));
-    } else if (Array.isArray(value)) {
-      for (const member of value) walk(member, path);
-    } else {
-      for (const [key, member] of Object.entries(value)) walk(member, `${path}.${key}`);
-    }
+    if (typeof value !== 'object' || value === null) lines.push(digest(`${path}=${String(value)}`));
+    else if (Array.isArray(value)) for (const member of value) walk(member, path);
+    else for (const [key, member] of Object.entries(value)) walk(member, `${path}.${key}`);
   };
   walk(config, '');
-  return { sources: [...sources].join(''), lines: lines.join('') };
+  return { sources: [...sourcesOf(config)].map(digest).join(''), lines: lines.join('') };
 }
 
-type Counts = ReadonlyMap<string, number>;
+interface Digests {
+  readonly counts: ReadonlyMap<string, number>;
+  readonly size: number;
+}
 
 /** How often each of an outline's digests stands in it, and how many there are. */
-function countsOf(digests: string): { counts: Counts; size: number } {
+function countsOf(digests: string): Digests {
   const counts = new Map<string, number>();
   for (let at = 0; at < digests.length; at += DIGITS) {
     const one = digests.slice(at, at + DIGITS);
@@ -72,42 +113,48 @@ function countsOf(digests: string): { counts: Counts; size: number } {
 }
 
 /** How many digests two outlines have in common. */
-function inCommon(a: Counts, b: Counts): number {
+function inCommon(a: Digests, b: Digests): number {
   let common = 0;
-  for (const [one, times] of a) common += Math.min(times, b.get(one) ?? 0);
+  for (const [one, times] of a.counts) common += Math.min(times, b.counts.get(one) ?? 0);
   return common;
 }
 
-type Counted = Record<keyof Outline, ReturnType<typeof countsOf>>;
-const count = (outline: Outline): Counted => ({
-  sources: countsOf(outline.sources),
-  lines: countsOf(outline.lines),
+type Counted = Record<keyof Outline, Digests>;
+const count = ({ sources, lines }: Outline): Counted => ({
+  sources: countsOf(sources),
+  lines: countsOf(lines),
 });
 
+/** Whether two sets of digests share at least half of the smaller one, and anything at all. */
+const halfInCommon = (common: number, a: Digests, b: Digests) =>
+  common > 0 && common * 2 >= Math.min(a.size, b.size);
+
 /**
- * How much two cards are alike, from 0 to 2, or undefined where they cannot be one card: less than
- * half of the calendars and lists of the one that has fewer in common, or none.
+ * How many lines stand in one card and not in the other, so one value changed is two of them;
+ * infinite for cards too different to be one: less than half of the calendars and lists, or of the
+ * lines, of the one that has fewer.
  */
-function likeness(a: Counted, b: Counted): number | undefined {
-  const sources = inCommon(a.sources.counts, b.sources.counts);
-  if (sources === 0 || sources * 2 < Math.min(a.sources.size, b.sources.size)) return undefined;
-  const lines = inCommon(a.lines.counts, b.lines.counts);
-  return (
-    sources / (a.sources.size + b.sources.size - sources) +
-    lines / (a.lines.size + b.lines.size - lines)
-  );
+function apart(a: Counted, b: Counted): number {
+  if (!halfInCommon(inCommon(a.sources, b.sources), a.sources, b.sources)) return Infinity;
+  const common = inCommon(a.lines, b.lines);
+  if (!halfInCommon(common, a.lines, b.lines)) return Infinity;
+  return a.lines.size + b.lines.size - 2 * common;
 }
 
-/**
- * What the same place among the dashboard's cards is worth. It decides between cards nearly alike
- * that were all edited, and nothing else: measured over random dashboards (`tests/card-pairing.test.ts`),
- * the right card in the hardest case went from 60% to 97%.
- */
-const SAME_PLACE = 0.15;
+//-----------------------------------------------------------------------------
+// PAIRS
+//-----------------------------------------------------------------------------
 
 /**
- * Pairs the cards that vanished from a dashboard with those that appeared on it, the most alike
- * first.
+ * How many lines nearer a card has to be than its nearest rival: more than one changed value, or
+ * just that where both stand at the same place on a dashboard that holds as many cards as before.
+ * The place alone never decides, since two cards may have changed places as well.
+ */
+const LEAD = 3;
+const LEAD_IN_PLACE = 2;
+
+/**
+ * Pairs the cards that vanished from a dashboard with those that appeared on it.
  *
  * Every card takes part at once, so the answer does not depend on which of them asks. A card that
  * stood there twice and stands there once has vanished once: whichever of the two was edited, both
@@ -115,44 +162,55 @@ const SAME_PLACE = 0.15;
  *
  * @param before - The dashboard's cards as they were, in order
  * @param now - Its cards as they are, in order
+ * @param existed - Whether the device knew a card already; one it knew has a past of its own, takes
+ *   part in no pair and is nobody's rival
  * @returns The fingerprint each edited card had before, by the one it has now
  */
 export function pairCards(
   before: ReadonlyArray<KnownCard>,
   now: ReadonlyArray<KnownCard>,
+  existed: (key: string) => boolean = () => false,
 ): Map<string, string> {
-  const vanished = before.map((card, place) => ({ card, place }));
-  for (const { key } of now) {
-    const still = vanished.findIndex(({ card }) => card.key === key);
-    if (still !== -1) vanished.splice(still, 1);
-  }
-  const known = new Set(before.map(({ key }) => key));
-  const appeared = now
-    .map((card, place) => ({ card, place }))
-    .filter(
-      ({ card, place }) =>
-        !known.has(card.key) && now.findIndex(({ key }) => key === card.key) === place,
-    );
-
-  const were = vanished.map((one) => ({ ...one, counted: count(one.card.outline) }));
-  const comparable = before.length === now.length;
-  const pairs = appeared.flatMap(({ card, place }) => {
-    const counted = count(card.outline);
-    return were.flatMap((was) => {
-      const alike = likeness(counted, was.counted);
-      if (alike === undefined) return [];
-      const stayed = comparable && was.place === place;
-      return [{ to: card.key, was, alike: stayed ? alike + SAME_PLACE : alike }];
+  /** The cards by fingerprint, each with the places it stands at. */
+  const placed = (cards: ReadonlyArray<KnownCard>) => {
+    const byKey = new Map<string, { outline?: Outline; places: number[] }>();
+    cards.forEach(({ key, outline }, place) => {
+      const one = byKey.get(key);
+      if (one) one.places.push(place);
+      else byKey.set(key, { outline, places: [place] });
     });
+    return byKey;
+  };
+  const were = placed(before);
+  const are = placed(now);
+
+  const vanished = [...were].flatMap(([key, { outline, places }]) => {
+    const times = places.length - (are.get(key)?.places.length ?? 0);
+    return times > 0 && outline ? [{ key, places, times, counted: count(outline) }] : [];
   });
-  pairs.sort((a, b) => b.alike - a.alike);
+  const appeared = [...are].flatMap(([key, { outline, places }]) =>
+    outline && !were.has(key) && !existed(key) ? [{ key, places, counted: count(outline) }] : [],
+  );
+  const distances = appeared.map((card) => vanished.map((was) => apart(card.counted, was.counted)));
 
   const paired = new Map<string, string>();
-  const taken = new Set<number>();
-  for (const { to, was } of pairs) {
-    if (paired.has(to) || taken.has(was.place)) continue;
-    paired.set(to, was.card.key);
-    taken.add(was.place);
-  }
+  appeared.forEach((card, row) => {
+    vanished.forEach((was, column) => {
+      const distance = distances[row][column];
+      const inPlace =
+        before.length === now.length && was.places.some((place) => card.places.includes(place));
+      const lead = distance + (inPlace ? LEAD_IN_PLACE : LEAD);
+      const others = distances[row].filter((_, other) => other !== column);
+      const rivals = distances
+        .filter((_, other) => other !== row)
+        .map((theirs) => theirs[column])
+        .sort((a, b) => a - b);
+      // A card gone as many times has room for as many.
+      const rival = rivals[was.times - 1] ?? Infinity;
+      if (distance < Infinity && rival >= lead && others.every((other) => other >= lead)) {
+        paired.set(card.key, was.key);
+      }
+    });
+  });
   return paired;
 }

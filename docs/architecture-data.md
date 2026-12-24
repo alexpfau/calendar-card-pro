@@ -156,11 +156,20 @@ the device choice above and the to-do choice below are what is read and written.
   (`settleDashboard`). It settles a whole dashboard at once, so load order decides nothing. A card
   nobody chose anything on has a record too; without one, an edit of it would take its neighbor's
   choices.
+- **In doubt, forget.** A pair has to be nearer than every rival of either card by more than one
+  changed value, or by one where both stand at the same place (`LEAD`, `LEAD_IN_PLACE`). A choice
+  forgotten is made again; one handed to another card could show or hide the wrong calendar.
 - **One choice, one setting.** A choice keeps the author's value it was made against (`Reference`).
   A default that a new version of the card changes is not the author's doing. A dropped choice is
   kept for a day, unread, and comes back if the edit is undone.
+- **An older page changes nothing.** Each state of a dashboard has an age, from when the page first
+  saw it (`since`). A tab left open settles nothing over a newer state, and its Reset holds for what
+  the card has become. What two tabs can still do to each other, and what else is not promised, is
+  at the top of `card-memory.ts`.
 - **Only what changed is read.** A card is known by its configuration as written, so before the
   first draw only the edited ones are upgraded, which costs far more than all the rest.
+- **Fingerprints by `hashText`.** `hashString` gives `calendar.an` and `calendar.c0` the same value,
+  and `configFingerprint` with it, which would make two cards one here.
 - **One reader of `lovelace`.** `dashboard-around.ts` alone reads the dashboard's configuration off
   Home Assistant's elements, which is no public interface. A card that cannot find itself there,
   as one made by a view's strategy or a template card, forgets everything on an edit, and says why

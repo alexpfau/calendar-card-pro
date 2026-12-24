@@ -16,11 +16,19 @@ import { canonicalJson } from './view-choice';
 export interface DashboardAround {
   /** Its address, which tells it from other dashboards. */
   readonly path: string;
+  /** When this page first saw this state of it, by which an older one is told from a newer. */
+  readonly since: number;
   /** Whether someone is editing it. Right from the start, where a card is told a moment later. */
   readonly editing: boolean;
   /** The configuration of every card of ours on it, on every view, in order. */
   readonly cards: ReadonlyArray<Readonly<Record<string, unknown>>>;
 }
+
+/**
+ * When each configuration was first seen. Home Assistant makes a new object of it whenever it reads
+ * the dashboard again, so a page left open for a week still says how old what it holds is.
+ */
+const firstSeen = new WeakMap<object, number>();
 
 /** What was logged: a pop-up, which is never on a dashboard, must not hide a change in Home Assistant. */
 const said = new Set<string>();
@@ -41,11 +49,19 @@ function unseen(why: string, error?: unknown): undefined {
  * Cards made by a view's or a section's strategy or by a template card, and most pop-ups, are not
  * in the dashboard's configuration: for those there is none.
  *
+ * Ask as soon as the card is on the page, while the dashboard is being edited too: that is when
+ * `since` is noted.
+ *
  * @param card - The card's element
  * @param config - The configuration Home Assistant gave it
+ * @param now - The time
  * @returns The dashboard, or undefined where the card cannot see itself on one
  */
-export function dashboardAround(card: Element, config: unknown): DashboardAround | undefined {
+export function dashboardAround(
+  card: Element,
+  config: unknown,
+  now: number = Date.now(),
+): DashboardAround | undefined {
   try {
     let lovelace: unknown;
     for (let node: Node | null = card; node && !isConfigBlock(lovelace);) {
@@ -54,9 +70,18 @@ export function dashboardAround(card: Element, config: unknown): DashboardAround
     }
     if (!isConfigBlock(lovelace)) return unseen('it finds no dashboard around it');
     const dashboard = lovelace.config;
-    if (!isConfigBlock(dashboard) || !Array.isArray(dashboard.views)) {
-      return unseen("its dashboard's configuration has another shape than expected");
+    const { urlPath, editMode } = lovelace;
+    if (
+      !isConfigBlock(dashboard) ||
+      !Array.isArray(dashboard.views) ||
+      // The default dashboard has no address.
+      (typeof urlPath !== 'string' && urlPath !== null) ||
+      typeof editMode !== 'boolean'
+    ) {
+      return unseen('its dashboard has another shape than expected');
     }
+    const since = firstSeen.get(dashboard) ?? now;
+    firstSeen.set(dashboard, since);
 
     const type = isConfigBlock(config) ? config.type : undefined;
     const cards: Array<Readonly<Record<string, unknown>>> = [];
@@ -71,11 +96,7 @@ export function dashboardAround(card: Element, config: unknown): DashboardAround
     if (!cards.some((one) => one === config || canonicalJson(one) === own)) {
       return unseen("its dashboard's configuration does not hold it");
     }
-    return {
-      path: typeof lovelace.urlPath === 'string' ? lovelace.urlPath : '',
-      editing: lovelace.editMode === true,
-      cards,
-    };
+    return { path: urlPath ?? '', since, editing: editMode, cards };
   } catch (error) {
     return unseen("its dashboard's configuration cannot be read", error);
   }

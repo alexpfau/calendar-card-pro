@@ -32,7 +32,7 @@ function placed(lovelace: PropertyDescriptor): Element {
   return card;
 }
 
-let around: (card: Element, config: unknown) => DashboardAround | undefined;
+let around: (card: Element, config: unknown, now?: number) => DashboardAround | undefined;
 let logged: string[];
 
 beforeEach(async () => {
@@ -68,8 +68,9 @@ describe('the dashboard around a card', () => {
 
   it('holds every card of ours, on every view and inside other cards, in order', () => {
     // Home Assistant freezes the configuration, so this is how it always arrives.
-    expect(around(placed({ value: lovelace }), a)).toEqual({
+    expect(around(placed({ value: lovelace }), a, 7)).toEqual({
       path: 'wall',
+      since: 7,
       editing: false,
       cards: [a, b, c, d],
     });
@@ -86,10 +87,21 @@ describe('the dashboard around a card', () => {
   });
 
   it('tells the default dashboard, which has no address, from the others', () => {
-    const paths = [null, undefined, 'wall'].map(
+    const paths = [null, 'wall'].map(
       (urlPath) => around(placed({ value: { ...lovelace, urlPath } }), a)?.path,
     );
-    expect(paths).toEqual(['', '', 'wall']);
+    expect(paths).toEqual(['', 'wall']);
+  });
+
+  it('says since when the page has had it so, whichever card asks and however often', () => {
+    const element = placed({ value: lovelace });
+    const since = (now: number, value = lovelace) =>
+      around(value === lovelace ? element : placed({ value }), a, now)?.since;
+    const editing = { ...lovelace, editMode: true };
+    const reread = { ...lovelace, config: structuredClone(config) };
+    expect([since(1), since(5), since(6, editing), since(9, reread), since(10)]).toEqual([
+      1, 1, 1, 9, 1,
+    ]);
   });
 
   it('takes only cards of its own kind, so a dev build beside a release is another', () => {
@@ -106,7 +118,10 @@ describe('a card that finds none', () => {
       throw new Error('gone');
     },
   };
-  const holding = (config: unknown): PropertyDescriptor => ({ value: { config, editMode: false } });
+  const holding = (config: unknown, more: object = {}): PropertyDescriptor => ({
+    value: { config, editMode: false, urlPath: null, ...more },
+  });
+  const fine = { views: [{ cards: [card] }] };
 
   it.each<[string, PropertyDescriptor]>([
     ['nothing on any ancestor', { value: undefined }],
@@ -120,6 +135,10 @@ describe('a card that finds none', () => {
     ['no view at all', holding({ views: [] })],
     ['views without cards or sections', holding({ views: [{ title: 'One' }, null, 3] })],
     ['a view made by a strategy', holding({ views: [{ strategy: { type: 'x' } }] })],
+    ['an address that is no text', holding(fine, { urlPath: 7 })],
+    ['no address', holding(fine, { urlPath: undefined })],
+    ['an edit mode that is neither on nor off', holding(fine, { editMode: 'yes' })],
+    ['no edit mode', holding(fine, { editMode: undefined })],
     ['a getter that throws', holding(throwing)],
     ['`lovelace` itself throwing', { get: () => throwing.views }],
     [

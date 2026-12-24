@@ -16,6 +16,7 @@ import {
   type Choices,
   DAY,
   MAX_CARDS,
+  MAX_PLACES,
   choicesInText,
   choose,
   forgetChoices,
@@ -78,10 +79,15 @@ function device() {
     /** The configurations read since the last look. */
     read: () => read.splice(0),
     wait: (ms: number) => void (now += ms),
-    /** Opens a dashboard and says what each card of it shows, in order. */
-    open(dashboard: string, configs: Config[], defaults?: Config) {
+    /** What a card shows, as any tab would find it. */
+    shows: (config: Config) => values(readChoices(configFingerprint(config), storage)),
+    /**
+     * Opens a dashboard and says what each card of it shows, in order. `since` is when the page got
+     * it as it is, for one that was open all along.
+     */
+    open(path: string, configs: Config[], defaults?: Config, since = now) {
       settleDashboard(
-        dashboard,
+        { path, since },
         configs.map((config) => ({
           written: configFingerprint({ written: config }),
           read: () => {
@@ -103,9 +109,11 @@ function device() {
         const against = authorOf(config)(name, { value });
         return [name, against === true ? { value } : { value, against }];
       });
-      choose(configFingerprint(config), Object.fromEntries(patch), storage, now);
+      return choose(configFingerprint(config), Object.fromEntries(patch), storage, now);
     },
     reset: (config: Config) => forgetChoices(configFingerprint(config), undefined, storage, now),
+    /** The store as it is written. */
+    text: () => JSON.parse(items.get(CARD_MEMORY_STORAGE_KEY) ?? '{}') as Record<string, never>,
     records: () => {
       const text = items.get(CARD_MEMORY_STORAGE_KEY);
       return text ? Object.keys((JSON.parse(text) as { cards: object }).cards).length : 0;
@@ -168,6 +176,28 @@ describe('an edit', () => {
     const unwritten = without(CARD, 'days_to_show');
     const rest = without(PICKS, 'days');
     expect(chosen().open('home', [unwritten])).toEqual([rest]);
+  });
+
+  it('of a value takes the choice only where it says something else, however it is written', () => {
+    const settings =
+      (value: unknown, setting = 'span') =>
+      () => ({ setting, value, written: true });
+    const keeps = (now: Author) => {
+      const { storage } = device();
+      const card = (title: string, author: Author) => ({
+        written: title,
+        read: () => ({ key: title, outline: outlineOf({ ...CARD, title }), author }),
+      });
+      const home = { path: 'home', since: 1 };
+      settleDashboard(home, [card('a', now)], storage, 1);
+      choose('a', { span: { value: 1, against: settings({ from: 1, to: 2 })() } }, storage, 1);
+      settleDashboard(home, [card('b', now)], storage, 1);
+      return 'span' in readChoices('b', storage);
+    };
+    expect(keeps(settings({ to: 2, from: 1 }))).toBe(true);
+    expect(keeps(settings({ to: 3, from: 1 }))).toBe(false);
+    // The same value of another setting is another setting: a card that opens in its narrow view.
+    expect(keeps(settings({ from: 1, to: 2 }, 'narrow.span'))).toBe(false);
   });
 
   it('beside a new default of the card, which is not the author’s, takes nothing', () => {
@@ -286,16 +316,25 @@ describe('similar cards on one page', () => {
   });
 });
 
-describe('cards nearly the same that changed places', () => {
-  it('are told apart by where they stood last, once both are edited', () => {
-    const near = { ...CARD, title: 'Near' };
-    const one = chosen([near]);
-    one.open('home', [near, CARD]);
-    const now = [
-      { ...CARD, title: 'x' },
-      { ...CARD, title: 'y' },
-    ];
+describe('cards nearly the same, all edited in one absence', () => {
+  const near = { ...CARD, title: 'Near' };
+  const renamed = (config: Config, title: string) => ({ ...config, title });
+
+  it('take nobody’s choices where nothing says which is which', () => {
+    // Staying and changing places look the same here, so neither is taken for granted.
+    const now = [renamed(CARD, 'x'), renamed(near, 'y')];
+    expect(chosen([near]).open('home', now)).toEqual([{}, {}]);
+    expect(chosen([near]).open('home', [...now].reverse())).toEqual([{}, {}]);
+  });
+
+  it('keep their own at the place they last had, where one more value tells them apart', () => {
+    const other = { ...CARD, days_to_show: 9 };
+    const one = chosen([other]);
+    one.open('home', [other, CARD]);
+    const now = [renamed(other, 'x'), renamed(CARD, 'y')];
     expect(one.open('home', now)).toEqual([{}, PICKS]);
+    const swapped = chosen([other]);
+    expect(swapped.open('home', now)).toEqual([{}, {}]);
   });
 });
 
@@ -329,6 +368,73 @@ describe('another dashboard', () => {
   });
 });
 
+describe('a card edited into one the device knew already', () => {
+  const other = { ...CARD, title: 'Tablet' };
+
+  it('leaves that one its own choices, and its own Undo to itself', () => {
+    const one = chosen();
+    one.open('tablet', [other]);
+    one.choose(other, { view: 'month' });
+    expect(one.open('home', [other])).toEqual([{ view: 'month' }]);
+    expect(one.open('home', [CARD])).toEqual([PICKS]);
+    expect(one.open('tablet', [other])).toEqual([{ view: 'month' }]);
+  });
+
+  it('on the same dashboard too', () => {
+    const one = chosen([other]);
+    one.choose(other, { view: 'month' });
+    expect(one.open('home', [other, other])).toEqual([{ view: 'month' }, { view: 'month' }]);
+    expect(one.open('home', [CARD, other])).toEqual([PICKS, { view: 'month' }]);
+  });
+});
+
+describe('a tab that still shows the dashboard as it was', () => {
+  const edited = { ...CARD, title: 'Hall' };
+
+  /** An hour ago this page got the dashboard; since then another tab settled an edit of it. */
+  const behind = () => {
+    const one = chosen();
+    const old = Date.UTC(2026, 11, 24);
+    one.wait(60 * 60 * 1000);
+    one.open('home', [edited]);
+    one.choose(edited, { days: 14 });
+    return { one, look: () => one.open('home', [CARD], undefined, old) };
+  };
+
+  it('takes nothing back and undoes nothing', () => {
+    const { one, look } = behind();
+    look();
+    expect(one.shows(edited)).toEqual({ ...PICKS, days: 14 });
+    expect(one.open('home', [edited])).toEqual([{ ...PICKS, days: 14 }]);
+  });
+
+  it('cannot choose for the card as it is now, and says so', () => {
+    const { one } = behind();
+    expect(one.choose(CARD, { days: 1 })).toBe(false);
+    expect(one.shows(edited)).toEqual({ ...PICKS, days: 14 });
+  });
+
+  it('resets what the card has become', () => {
+    const { one } = behind();
+    const again = { ...edited, color: 'red' };
+    one.open('home', [again]);
+    expect(one.reset(CARD)).toBe(true);
+    expect(one.shows(again)).toEqual({});
+  });
+
+  it('is told from an Undo, which is newer', () => {
+    const { one } = behind();
+    one.wait(1);
+    expect(one.open('home', [CARD])).toEqual([{ ...PICKS, days: 14 }]);
+  });
+
+  it('may be the only one left once the clock was set back', () => {
+    const { one } = behind();
+    one.wait(-2 * DAY);
+    expect(one.open('home', [CARD])).toEqual([{ ...PICKS, days: 14 }]);
+  });
+});
+
 describe('a card moved, deleted or replaced', () => {
   it('keeps its choices in another place, edited or not', () => {
     const work = { ...CARD, title: 'Work', entities: [{ entity: 'calendar.work' }] };
@@ -343,12 +449,22 @@ describe('a card moved, deleted or replaced', () => {
     expect(chosen().open('home', [now])).toEqual([{}]);
   });
 
-  it('hands its choices to one built anew in its place, but to none that comes later', () => {
+  it('hands its choices to one built anew just like it, unless a visit came between', () => {
+    const work = { ...CARD, title: 'Work', entities: [{ entity: 'calendar.work' }] };
     const anew = { type: CARD.type, entities: CARD.entities, title: 'New', days_to_show: 5 };
-    expect(chosen().open('home', [anew])).toEqual([PICKS]);
-    const one = chosen();
-    one.open('home', []);
-    expect(one.open('home', [anew])).toEqual([{}]);
+    expect(chosen([work]).open('home', [work, anew])).toEqual([{}, PICKS]);
+    const one = chosen([work]);
+    one.open('home', [work]);
+    expect(one.open('home', [work, anew])).toEqual([{}, {}]);
+  });
+
+  it('takes nothing from the one in its place where little but the calendars is the same', () => {
+    const anew = { type: CARD.type, entities: CARD.entities, color: 'red', height: '300px', a: 1 };
+    const rich = { ...CARD, b: 2, c: 3, d: 4, e: 5 };
+    const one = device();
+    one.open('home', [rich]);
+    one.choose(rich, PICKS);
+    expect(one.open('home', [{ ...anew, f: 6, g: 7, h: 8 }])).toEqual([{}]);
   });
 });
 
@@ -382,6 +498,45 @@ describe('Reset', () => {
     const key = configFingerprint(CARD);
     expect(choicesInText(before, key)).toMatchObject({ days: { value: 3 } });
     expect([choicesInText(after, key), choicesInText(null, key)]).toEqual([{}, {}]);
+  });
+});
+
+describe('two tabs at once', () => {
+  it('keep a Reset made while the other was reading the configurations', () => {
+    const one = chosen();
+    const edited = { ...CARD, title: 'x' };
+    const read = () => {
+      one.reset(CARD);
+      return { key: 'edited', outline: outlineOf(edited), author: authorOf(edited) };
+    };
+    settleDashboard(
+      { path: 'home', since: Date.UTC(2027, 0) },
+      [{ written: 'x', read }],
+      one.storage,
+      Date.UTC(2027, 0),
+    );
+    expect(knowsCard('edited', one.storage)).toBe(true);
+    expect(readChoices('edited', one.storage)).toEqual({});
+  });
+});
+
+describe('the clock', () => {
+  it('set back brings no dropped choice back once anything was written since', () => {
+    const edited = { ...CARD, days_to_show: 7 };
+    const rest = without(PICKS, 'days');
+    const one = chosen();
+    one.open('home', [edited]);
+    one.wait(DAY / 2);
+    one.choose(edited, { view: 'month' });
+    one.wait(-DAY / 4);
+    expect(one.open('home', [CARD])).toEqual([{ ...rest, view: 'month' }]);
+  });
+
+  it('corrected by a few seconds changes nothing', () => {
+    const one = chosen();
+    one.open('home', [{ ...CARD, days_to_show: 7 }]);
+    one.wait(-10 * 1000);
+    expect(one.open('home', [CARD], undefined, Date.UTC(2026, 11, 24))).toEqual([PICKS]);
   });
 });
 
@@ -420,14 +575,17 @@ describe('the store', () => {
     expect(one.read()).toEqual([edited]);
   });
 
-  it('reads them all again after an update of the card, whose fingerprints may be others', () => {
+  it('reads a dashboard’s cards again after an update of the card, each dashboard for itself', () => {
     const one = chosen();
+    const tablet = { ...CARD, title: 'Tablet' };
+    one.open('tablet', [tablet]);
+    one.choose(tablet, { view: 'month' });
     const text = one.storage.getItem(CARD_MEMORY_STORAGE_KEY)!;
-    const older = JSON.stringify({ ...(JSON.parse(text) as object), by: 'v7.9.0' });
+    one.storage.setItem(CARD_MEMORY_STORAGE_KEY, text.replace(/"by":"[^"]*"/g, '"by":"v7.9.0"'));
     one.read();
-    one.storage.setItem(CARD_MEMORY_STORAGE_KEY, older);
     expect(one.open('home', [CARD])).toEqual([PICKS]);
-    expect(one.read()).toEqual([CARD]);
+    expect(one.open('tablet', [tablet])).toEqual([{ view: 'month' }]);
+    expect(one.read()).toEqual([CARD, tablet]);
     one.open('home', [CARD]);
     expect(one.read()).toEqual([]);
   });
@@ -452,28 +610,92 @@ describe('the store', () => {
     expect(one.records()).toBe(1);
   });
 
+  const knows = (one: ReturnType<typeof device>, i: number) =>
+    knowsCard(configFingerprint(work(i)), one.storage);
+
   it('lets cards nobody chose on go first, then those not seen for longest', () => {
     const one = device();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < MAX_CARDS + 5; i++) {
       one.open(`d${i}`, [work(i)]);
-      one.choose(work(i), { days: 1 });
-      one.wait(DAY);
-    }
-    for (let i = 10; i < MAX_CARDS + 5; i++) {
-      one.open(`d${i}`, [work(i)]);
+      if (i < 10) one.choose(work(i), { days: 1 });
       one.wait(DAY);
     }
     expect(one.records()).toBe(MAX_CARDS);
-    const knows = (i: number) => knowsCard(configFingerprint(work(i)), one.storage);
-    expect([0, 9, 10, 14, 15, 54].map(knows)).toEqual([true, true, false, false, true, true]);
+    expect([0, 9, 10, 14, 15, 104].map((i) => knows(one, i))).toEqual(
+      [true, true, false, false, true, true], // 15 is the first that fits beside the ten.
+    );
   });
 
-  it('never lets a card of the open dashboard go', () => {
+  it('keeps the choices of a dashboard with many cards when another one is opened', () => {
     const one = device();
-    const open = Array.from({ length: MAX_CARDS + 10 }, (_, i) => work(i));
-    one.open('home', open);
-    one.choose(work(0), { days: 1 });
-    expect(one.records()).toBe(MAX_CARDS + 10);
+    const many = Array.from({ length: 60 }, (_, i) => work(i));
+    one.open('home', many);
+    for (const card of many) one.choose(card, { days: 1 });
+    for (let i = 100; i < 200; i++) one.open(`d${i}`, [work(i)]);
+    expect(one.open('home', many)).toEqual(many.map(() => ({ days: 1 })));
+  });
+
+  it('does not read a card again whose record went for want of room', () => {
+    const one = device();
+    const [a, b] = [0, 100].map((from) => Array.from({ length: 60 }, (_, i) => work(from + i)));
+    one.open('home', a);
+    one.wait(1);
+    one.open('tablet', b);
+    expect(a.some((_, i) => !knows(one, i))).toBe(true);
+    one.read();
+    one.open('home', a);
+    expect(one.read()).toEqual([]);
+  });
+
+  it('remembers no more places than it may, those of the dashboard seen last above all', () => {
+    const one = device();
+    for (let i = 0; i < 30; i++) {
+      one.open(`d${i}`, Array<Config>(10).fill(CARD));
+      one.wait(1);
+    }
+    const { dashboards } = one.text() as unknown as {
+      dashboards: Record<string, { cards: unknown[] }>;
+    };
+    expect(Object.values(dashboards).flatMap(({ cards }) => cards)).toHaveLength(MAX_PLACES);
+    expect([knowsDashboard('d29', one.storage), knowsDashboard('d9', one.storage)]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('does not settle a dashboard with more cards than it could remember', () => {
+    const one = device();
+    one.open('home', Array<Config>(MAX_CARDS + 1).fill(CARD));
+    expect(one.storage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
+    expect(one.read()).toEqual([]);
+  });
+
+  it('keeps what a newer version added to what this one can read', () => {
+    const one = chosen();
+    const text = one.text() as unknown as {
+      cards: Record<string, { choices: Record<string, object> }>;
+      dashboards: Record<string, object>;
+    };
+    const [[key, record]] = Object.entries(text.cards);
+    const newer = {
+      ...text,
+      more: 1,
+      cards: {
+        [key]: {
+          ...record,
+          more: 2,
+          choices: { ...record.choices, view: { ...record.choices.view, more: 3 } },
+        },
+      },
+      dashboards: { home: { ...text.dashboards.home, more: 4 } },
+    };
+    one.storage.setItem(CARD_MEMORY_STORAGE_KEY, JSON.stringify(newer));
+    one.open('home', [{ ...CARD, title: 'x' }]);
+    const after = one.text() as unknown as typeof newer;
+    const [now] = Object.values(after.cards);
+    expect([after.more, now.more, now.choices.view.more, after.dashboards.home.more]).toEqual([
+      1, 2, 3, 4,
+    ]);
   });
 
   it('keeps a choice on a card its dashboard does not hold, and never pairs that card', () => {
@@ -483,7 +705,7 @@ describe('the store', () => {
     expect(one.open('home', [{ ...CARD, title: 'x' }])).toEqual([{}]);
   });
 
-  it('leaves alone what a newer version wrote', () => {
+  it('leaves alone what a version with another way to write it wrote', () => {
     const one = device();
     const newer = JSON.stringify({ version: 2, cards: 'of another kind' });
     one.storage.setItem(CARD_MEMORY_STORAGE_KEY, newer);
@@ -496,14 +718,17 @@ describe('the store', () => {
   it.each([
     ['no JSON', '{'],
     ['no object', '[]'],
-    ['cards of the wrong kind', '{"version":1,"cards":[1],"dashboards":{"home":[["x","y"]]}}'],
+    [
+      'cards of the wrong kind',
+      '{"version":1,"cards":[1],"dashboards":{"home":{"since":1,"seen":1,"cards":[["x","y"]]}}}',
+    ],
     [
       'a record without choices',
-      '{"version":1,"cards":{"x":{"seen":1}},"dashboards":{"home":[["x","y"]]}}',
+      '{"version":1,"cards":{"x":{"seen":1}},"dashboards":{"home":{"since":1,"seen":1,"cards":[["x","y"]]}}}',
     ],
     [
       'choices of the wrong kind',
-      '{"version":1,"cards":{"x":{"seen":1,"choices":{"view":1,"days":{"value":1,"against":2}}}},"dashboards":{"home":[["x","y"],3]}}',
+      '{"version":1,"cards":{"x":{"seen":1,"choices":{"view":1,"days":{"value":1,"against":2}}}},"dashboards":{"home":{"since":1,"seen":1,"cards":[["x","y"],3]}}}',
     ],
   ])('starts over from %s without an error', (_what, text) => {
     const one = device();
@@ -523,7 +748,7 @@ describe('the store', () => {
     const read = () => ({ key: 'x', outline: outlineOf(CARD), author: authorOf(CARD) });
     const card = { written: 'x', read };
     for (const storage of [full, blocked, null]) {
-      expect(settleDashboard('home', [card], storage)).toBe(false);
+      expect(settleDashboard({ path: 'home', since: 1 }, [card], storage)).toBe(false);
       expect(choose('x', { view: { value: 'year' } }, storage)).toBe(false);
       expect(readChoices('x', storage)).toEqual({});
     }
