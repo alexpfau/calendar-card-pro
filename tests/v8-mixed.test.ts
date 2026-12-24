@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
+import { membersOf } from './helpers/config-types';
 import { ANNA, type Raw, chooser, mixedCard, omit } from './helpers/v8-cards';
 import { DEFAULT_CONFIG, coercePixelLength } from '../src/config/config';
 import {
@@ -13,11 +14,12 @@ import {
   SIZE_OPTIONS,
   overlayConfig,
 } from '../src/config/overlay';
+import { LAYOUT_NAMES, modesOf } from '../src/config/v8/layouts';
 import { migrate } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { isWritten, layoutModes, nearest } from '../src/config/v8/resolve';
 import { shapeOf, splitLines } from '../src/config/v8/shape';
-import type { Layout, Mode } from '../src/config/v8/types';
+import { type Layout, type Mode, V8_KEYS } from '../src/config/v8/types';
 import { VIEW_BLOCKS } from '../src/config/view';
 
 type Card = Record<string, unknown>;
@@ -271,6 +273,110 @@ describe('each case, before the save and in what is saved', () => {
       const drawn = reads(card).full('agenda', 'list', 'weather') as Raw;
       expect(drawn.position).toBe('event');
       expect([drawn.event?.color, drawn.event?.show_temp ?? true]).toEqual([undefined, true]);
+    }
+  });
+
+  it('a new forecast is settled against an old one before there is an entity to draw it from', () => {
+    const { saved, config } = reads({
+      list: { weather: { position: 'date', date: { color: 'red' } } },
+      overlay: { agenda: { weather: { position: 'event' } } },
+    });
+    expect(config).not.toHaveProperty('weather_entity');
+    expect(saved.overlay).not.toHaveProperty('weather_entity');
+    const later = reads({ ...saved, weather_entity: 'weather.home' });
+    const drawn = later.full('agenda', 'list', 'weather') as Raw;
+    expect([drawn.position, drawn.date?.color]).toEqual(['event', undefined]);
+    // So is one emptied for full size, and no entity is made up for either.
+    const emptied = reads({
+      list: { weather: { position: 'date' } },
+      column: { weather: { position: 'date' } },
+      overlay: { column: null },
+    });
+    expect(JSON.stringify(emptied.saved)).not.toContain('weather_entity');
+    const full = reads({ ...emptied.saved, weather_entity: 'weather.home' }).full;
+    expect((full('agenda', 'list', 'weather') as Raw).position).toBe('date');
+    expect((full('agenda', 'day_cards', 'weather') as Raw).position).toBe('none');
+  });
+
+  it('nothing written as undefined stands in the way', () => {
+    const loose = { ...ANNA, list: {}, agenda: { list: { days_to_show: undefined } } };
+    expect(migrate(loose)).toEqual({ ...ANNA, config_version: 8 });
+    expect(migrate({ entities: ['calendar.anna'], profiles: undefined, agenda: {} })).toEqual(
+      migrate({ entities: ['calendar.anna'], agenda: {} }),
+    );
+    expect(migrate({ ...ANNA, list: undefined, title: undefined })).toEqual({
+      ...ANNA,
+      config_version: 8,
+    });
+  });
+
+  it('every key only v8 has is in what is saved, on the card and full size', () => {
+    const LAYOUT_TYPES = {
+      agenda: ['AgendaBlock', 'AgendaListBlock', 'AgendaSummaryBlock', 'AgendaDayCardsBlock'],
+      time_grid: ['TimeGridBlock', 'TimeGridDayBlock', 'TimeGridDaysBlock'],
+      month: ['MonthBlock', 'MonthModeBlock', 'MonthWeeksBlock', 'MonthDayListBlock'],
+      year: ['YearBlock', 'YearPlannerBlock', 'YearMonthColumnsBlock', 'YearModeBlock'],
+    } satisfies Record<Layout, string[]>;
+    const types = membersOf(
+      ['src/config/v8/types.ts'],
+      ['ConfigV8', 'NarrowStart', 'IdleReturn', ...Object.values(LAYOUT_TYPES).flat()],
+    );
+    const filled = (type: string, but: ReadonlyArray<string> = []) =>
+      Object.fromEntries(
+        Object.keys(types[type])
+          .filter((key) => !but.includes(key))
+          .map((key) => [key, `${type}.${key}`]),
+      );
+    const blocks = Object.fromEntries(
+      LAYOUT_NAMES.map((layout) => {
+        const [own, ...modes] = LAYOUT_TYPES[layout];
+        const names = modesOf(layout);
+        // What both versions spell the same at a layout is on neither side.
+        const shared = layout === 'time_grid' || layout === 'month';
+        const news = Object.keys(shared ? V8_KEYS[layout] : types[own]);
+        const at = filled(own, [
+          ...names,
+          ...Object.keys(types[own]).filter((k) => !news.includes(k)),
+        ]);
+        return [
+          layout,
+          { ...at, ...Object.fromEntries(names.map((name, i) => [name, filled(modes[i])])) },
+        ];
+      }),
+    );
+    const rest = { narrow: filled('NarrowStart'), idle_return: filled('IdleReturn') };
+    const plain = Object.keys(V8_KEYS.root).filter(
+      (key) => !(key in blocks) && !(key in rest) && key !== 'views',
+    );
+    const news: Raw = {
+      ...blocks,
+      ...rest,
+      ...Object.fromEntries(plain.map((key) => [key, `ConfigV8.${key}`])),
+      views: ['agenda', 'year'],
+    };
+    /** Every value of the new lines that is not where it was written. */
+    const lost = (want: unknown, got: unknown, path = ''): string[] =>
+      isBlock(want)
+        ? Object.entries(want).flatMap(([key, value]) =>
+            lost(value, isBlock(got) ? got[key] : undefined, `${path}.${key}`),
+          )
+        : JSON.stringify(want) === JSON.stringify(got)
+          ? []
+          : [path];
+    const olds: Raw[] = [
+      { list: { event_gap: '1px' }, column: { event_gap: '2px' } },
+      { time_grid: { min_day_width: 90, hour_height: '40px' }, month: { start: 'week', weeks: 2 } },
+    ];
+    for (const old of olds) {
+      const card: Raw = { ...ANNA, ...old, ...news };
+      for (const layout of ['time_grid', 'month'])
+        card[layout] = { ...old[layout], ...news[layout] };
+      expect(shapeOf(card)).toBe('mixed');
+      expect(lost(news, migrate(card))).toEqual([]);
+      const inFull = omit(news, 'narrow');
+      const full = migrate({ ...ANNA, ...old, overlay: inFull }) as Raw;
+      // Full size has no size of its own to say.
+      expect(lost(inFull, full.overlay).filter((path) => !path.includes('height'))).toEqual([]);
     }
   });
 

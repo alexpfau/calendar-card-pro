@@ -578,6 +578,7 @@ describe('what the editor still has to tell the author', () => {
     const { config, hidden } = upgradeWithNotice(card);
     expect(config).toEqual(migrate(card));
     expect(hidden).toHaveLength(1);
+    expect(JSON.stringify(config)).not.toContain('_hides');
     const [{ profile, calendar, fields }] = hidden;
     const held = (config as Raw).profiles[profile].calendars[calendar];
     expect([held.entity, held.event_type, fields]).toEqual([
@@ -585,6 +586,26 @@ describe('what the editor still has to tell the author', () => {
       'all_day',
       ['location'],
     ]);
+  });
+
+  it('names no calendar that stood under a profile already, though it is the same one', () => {
+    const card = {
+      config_version: 5,
+      entities: [{ entity: 'calendar.anna', show_location: false }],
+      profiles: [
+        { id: 'a', calendars: [{ entity: 'calendar.anna', show_description: false }] },
+        { id: 'b', calendars: [{ entity: 'calendar.anna', show_location: false }] },
+      ],
+    };
+    const { config, hidden } = upgradeWithNotice(card);
+    const named = hidden.map(({ profile, calendar, fields }) => [
+      (config as Raw).profiles[profile].id,
+      (config as Raw).profiles[profile].calendars[calendar].entity,
+      fields,
+    ]);
+    expect(named).toHaveLength(1);
+    expect(['a', 'b']).not.toContain(named[0][0]);
+    expect(named[0].slice(1)).toEqual(['calendar.anna', ['location']]);
   });
 
   it('names what v7.3 names, on every card, and nothing once it was told', () => {

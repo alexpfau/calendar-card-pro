@@ -7,6 +7,9 @@ import { type DetailField, hiddenDetails, toldBefore } from './hidden-details';
 import { migrate } from '../../config/v8/migrate';
 import { isConfigBlock } from '../../utils/helpers';
 
+/** What an old entry is known by for the length of an upgrade. */
+const MARK = '_hides_details';
+
 /** One calendar of a profile that hides a field the details show. */
 export interface HiddenInProfile {
   /** The profile's place in `profiles`. */
@@ -30,24 +33,21 @@ export function upgradeWithNotice(raw: Readonly<Record<string, unknown>>): {
   readonly hidden: ReadonlyArray<HiddenInProfile>;
 } {
   const config = migrate(raw);
-  // A calendar that was written under a profile already was written for these details.
-  const old = new Set(
-    (toldBefore(raw) ? [] : hiddenDetails(raw)).map(({ entry }) =>
-      String((raw.entities as Record<string, unknown>[])[entry].entity).trim(),
-    ),
+  const told = toldBefore(raw) ? [] : hiddenDetails(raw);
+  if (told.length === 0) return { config, hidden: [] };
+  // Which entry is which shows by a mark of its own, carried through the upgrade beside it.
+  const entries = new Set(told.map(({ entry }) => entry));
+  const entities = (raw.entities as unknown[]).map((entity, at) =>
+    entries.has(at) && isConfigBlock(entity) ? { ...entity, [MARK]: true } : entity,
   );
-  if (old.size === 0) return { config, hidden: [] };
-  const profiles = Array.isArray(config.profiles) ? (config.profiles as unknown[]) : [];
+  const { profiles } = migrate({ ...raw, entities });
   return {
     config,
-    hidden: profiles.flatMap((held, profile) =>
-      isConfigBlock(held)
-        ? hiddenDetails({ entities: held.calendars })
-            .filter(({ entry }) =>
-              old.has(String((held.calendars as Record<string, unknown>[])[entry].entity)),
-            )
-            .map(({ entry, fields }) => ({ profile, calendar: entry, fields }))
-        : [],
-    ),
+    hidden: (Array.isArray(profiles) ? (profiles as unknown[]) : []).flatMap((held, profile) => {
+      const calendars = isConfigBlock(held) ? held.calendars : undefined;
+      return hiddenDetails({ entities: calendars })
+        .filter(({ entry }) => (calendars as Record<string, unknown>[])[entry][MARK] === true)
+        .map(({ entry, fields }) => ({ profile, calendar: entry, fields }));
+    }),
   };
 }

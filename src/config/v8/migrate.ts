@@ -531,6 +531,16 @@ function whole(weather: Block, other: Block): Block {
   return out;
 }
 
+const NO_ENTITY = 'weather.none';
+
+/**
+ * A configuration with an entity to draw a forecast from. What a card without one says about its
+ * forecasts is settled as if it had one: the day it is given one, they draw.
+ */
+const withEntity = (config: Raw): Raw =>
+  namesEntity(config) ? config : { ...config, weather_entity: NO_ENTITY };
+const namesEntity = (config: Raw) => !!(block(config.weather).entity || config.weather_entity);
+
 /**
  * Writes each layout's forecast, full size, where v8 would draw another than v7, or than a new line.
  *
@@ -538,16 +548,21 @@ function whole(weather: Block, other: Block): Block {
  * @param card - The card it is laid over
  * @param read - The composed configuration as it stands
  * @param added - The new line that decides a layout's forecast, if any
- * @param was - The forecast v7 drew
+ * @param oldFull - Full size as v7 composed it
  */
 function settleWeather(
   overlay: Block,
   card: Raw,
   read: () => Raw,
   added: (view: Types.EffectiveView, place: Place) => Written | undefined,
-  was: (view: Types.EffectiveView) => Block | undefined,
+  oldFull: Raw,
 ): void {
   let now = read();
+  // The card's entity stands for full size as well, so only where neither has one is there none.
+  const none = !namesEntity(now);
+  if (none) now = withEntity(now);
+  const was = (view: Types.EffectiveView) =>
+    drawnWeather(none ? withEntity(oldFull) : oldFull, view);
   const old = VIEWS.filter((view) => !added(view, placeOf(now, view)));
   const drawn = old.map(was).find((each) => each !== undefined);
   if (drawn && drawn.entity !== now.weather_entity) {
@@ -759,19 +774,19 @@ export const migrate = (raw: Raw): Raw => upgrade(raw).config;
 /**
  * {@link migrate}, with the step into profiles for whoever needs both.
  *
- * @param raw - The configuration as written, in any shape
+ * @param input - The configuration as written, in any shape
  * @returns Both
  */
-export function upgrade(raw: Raw): Upgrade {
-  const shape = shapeOf(raw);
-  if (shape === 'future') return { config: raw };
+export function upgrade(input: Raw): Upgrade {
+  const shape = shapeOf(input);
+  if (shape === 'future') return { config: input };
+  const raw = holdsUndefined(input) ? clone(input) : input;
   if (shape === 'v8') {
-    const config = holdsUndefined(raw) ? clone(raw) : raw;
     return {
       config:
-        config.config_version === V8_CONFIG_VERSION
-          ? config
-          : { ...config, config_version: V8_CONFIG_VERSION },
+        raw.config_version === V8_CONFIG_VERSION
+          ? raw
+          : { ...raw, config_version: V8_CONFIG_VERSION },
     };
   }
 
@@ -877,7 +892,7 @@ export function upgrade(raw: Raw): Upgrade {
     card,
     composed,
     (view, place) => newInFull(view, place, 'weather'),
-    (view) => drawnWeather(oldFull, view),
+    oldFull,
   );
 
   prune(card);

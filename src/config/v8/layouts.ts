@@ -30,6 +30,8 @@ export interface ModeDef {
   readonly own: ReadonlyArray<string>;
   /** The display options it takes while it has no view, which brings its own. */
   readonly reads?: ReadonlyArray<string>;
+  /** What the layout's other modes share and this one doesn't read. */
+  readonly skips?: ReadonlyArray<string>;
 }
 
 /** One layout. */
@@ -78,7 +80,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
   },
   month: {
     modes: {
-      full_month: { view: 'month', own: [] },
+      full_month: { view: 'month', own: [], skips: ['scroll'] },
       weeks: { view: 'month', own: ['count'] },
       // Drawn as a month until it has a form of its own; its heights are the narrow month's.
       day_list: { view: 'month', own: ['narrow_scroll', ...NARROW_CARD_KEYS] },
@@ -95,7 +97,7 @@ export const LAYOUTS: Readonly<Record<Layout, LayoutDef>> = {
     modes: {
       planner: { own: [], reads: COUNTDOWNS },
       month_columns: { own: ['months'], reads: COUNTDOWNS },
-      dates: { own: [], reads: COUNTDOWNS },
+      dates: { own: [], reads: COUNTDOWNS, skips: ['max_rows'] },
     },
     opens: 'planner',
     shared: ['start_month', 'sources', 'max_rows'],
@@ -176,7 +178,9 @@ export function isDisplayOption(place: Place, key: string): boolean {
  */
 export function appliesToMode(key: string, place: Place): boolean {
   const { modes, shared } = LAYOUTS[place.layout];
-  if (modes[place.mode].own.includes(key) || shared.includes(key)) return true;
+  const { own, skips } = modes[place.mode];
+  if (skips?.includes(key)) return false;
+  if (own.includes(key) || shared.includes(key)) return true;
   if (Object.values(modes).some(({ own }) => own.includes(key))) return false;
   const view = viewOf(place);
   return view === undefined ? isDisplayOption(place, key) : appliesToView(key, view);

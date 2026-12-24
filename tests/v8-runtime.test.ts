@@ -169,7 +169,7 @@ describe('what each mode reads', () => {
       year: [
         'YearBlock',
         {
-          planner: 'YearModeBlock',
+          planner: 'YearPlannerBlock',
           month_columns: 'YearMonthColumnsBlock',
           dates: 'YearModeBlock',
         },
@@ -193,7 +193,11 @@ describe('what each mode reads', () => {
       for (const mode of modesOf(layout)) {
         expect([mode, sorted(Object.keys(members[modes[mode]]))]).toEqual([
           mode,
-          sorted(shared, rows[mode].own, displayOptions({ layout, mode })),
+          sorted(
+            shared.filter((key) => !rows[mode].skips?.includes(key)),
+            rows[mode].own,
+            displayOptions({ layout, mode }),
+          ),
         ]);
       }
     }
@@ -218,6 +222,15 @@ describe('what each mode reads', () => {
     });
     expect(switched({ lanes_switch: false })).toBeUndefined();
     expect(switched({ time_grid: { day: { lanes_switch: false } } })).toBeUndefined();
+  });
+
+  it('is nothing in a mode that doesn’t read what the others share', () => {
+    const rows = { year: { max_rows: 4 } };
+    const at = (mode: Mode) => nearest(rows, { layout: 'year', mode }, 'max_rows')?.value;
+    expect([at('planner'), at('month_columns'), at('dates')]).toEqual([4, 4, undefined]);
+    expect(appliesToMode('max_rows', { layout: 'year', mode: 'dates' })).toBe(false);
+    const full = { layout: 'month', mode: 'full_month' } as const;
+    expect(nearest({ month: { scroll: 'on' } }, full, 'scroll')).toBeUndefined();
   });
 
   it('says on and off where YAML made them booleans', () => {

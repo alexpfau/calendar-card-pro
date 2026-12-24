@@ -107,6 +107,7 @@ export function nearest(config: Raw, place: Place, key: string): Written | undef
     from,
   });
   if (frame.includes(key)) return isWritten(layout, key) ? found(layout, 'layout') : undefined;
+  if (modes[place.mode].skips?.includes(key)) return undefined;
   const mode = isConfigBlock(layout) ? layout[place.mode] : undefined;
   const display = isDisplayOption(place, key);
   const own = modes[place.mode].own.includes(key);

@@ -7,6 +7,7 @@
  * v8 does not is left out here, and what only v8 has is what {@link V8_KEYS} lists.
  */
 
+import type { VisibilityCondition } from '../../utils/visibility';
 import type * as Types from '../types';
 
 //-----------------------------------------------------------------------------
@@ -94,12 +95,16 @@ export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
 type MonthMovedKeys = 'start' | 'weeks' | 'narrow_card_height' | 'narrow_card_max_height';
 
 /** `month.full_month`, and what Month's modes share. */
-export interface MonthModeBlock extends Omit<Types.MonthOverrides, MonthMovedKeys> {
+export type MonthModeBlock = Omit<Types.MonthOverrides, MonthMovedKeys>;
+
+/** What Weeks and the Day List beside the grid share. */
+interface MonthScroll {
+  /** Whether they scroll through dates inside the card. */
   scroll?: AutoSwitch;
 }
 
 /** `month.weeks`. */
-export interface MonthWeeksBlock extends MonthModeBlock {
+export interface MonthWeeksBlock extends MonthModeBlock, MonthScroll {
   /** The weeks shown, 1 to 6. */
   count?: number;
 }
@@ -108,6 +113,7 @@ export interface MonthWeeksBlock extends MonthModeBlock {
 export interface MonthDayListBlock
   extends
     MonthModeBlock,
+    MonthScroll,
     Pick<Types.MonthOverrides, 'narrow_card_height' | 'narrow_card_max_height'> {
   /**
    * Whether the list under the grid scrolls through days. `auto`, the default, is `on` full size
@@ -117,13 +123,13 @@ export interface MonthDayListBlock
 }
 
 /** `month`. */
-export interface MonthBlock extends MonthModeBlock, Modes<'month'> {
+export interface MonthBlock extends MonthModeBlock, MonthScroll, Modes<'month'> {
   full_month?: MonthModeBlock;
   weeks?: MonthWeeksBlock;
   day_list?: MonthDayListBlock;
 }
 
-/** `year.planner`, `year.dates`, and what Year's modes share. */
+/** `year.dates`, and what Year's modes share. */
 export interface YearModeBlock extends Pick<
   Types.SharedViewOverrides,
   'show_countdown' | 'show_countdown_allday'
@@ -131,18 +137,22 @@ export interface YearModeBlock extends Pick<
   start_month?: 'current' | 'january' | number;
   /** The calendars Year shows; every one where unwritten. */
   sources?: string[];
+}
+
+/** `year.planner`, and what it shares with Month Columns. */
+export interface YearPlannerBlock extends YearModeBlock {
   max_rows?: number;
 }
 
 /** `year.month_columns`. */
-export interface YearMonthColumnsBlock extends YearModeBlock {
+export interface YearMonthColumnsBlock extends YearPlannerBlock {
   /** The months side by side. */
   months?: 'auto' | number;
 }
 
 /** `year`. */
-export interface YearBlock extends YearModeBlock, Modes<'year'> {
-  planner?: YearModeBlock;
+export interface YearBlock extends YearPlannerBlock, Modes<'year'> {
+  planner?: YearPlannerBlock;
   month_columns?: YearMonthColumnsBlock;
   dates?: YearModeBlock;
 }
@@ -159,10 +169,13 @@ export interface NarrowStart {
   below?: number;
 }
 
-/** What a shared screen goes back to by itself. */
+/** What goes back to its start by itself, on the devices named, and nowhere where none is. */
 export interface IdleReturn {
+  /** Whole minutes, at least 1. */
   minutes?: number;
-  to?: string | string[];
+  to?: ('view' | 'today' | 'calendars') | ('view' | 'today' | 'calendars')[];
+  /** Every device, or those that meet all of the conditions. */
+  devices?: 'all' | VisibilityCondition[];
 }
 
 /** One calendar under `profiles[].calendars`. */

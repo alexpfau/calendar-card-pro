@@ -28,6 +28,9 @@ const YAML = `
 - weather: { entity: weather.home, position: both, date: { color: red }, event: { color: blue } }
   month: { weather: { position: event } }
   overlay: { weather: null, weather_entity: weather.lake }
+- weather: { entity: weather.home }
+  time_grid: { weather: { position: both } }
+  overlay: { weather: null }
 - weather: { entity: weather.home, date: { color: red } }
   list: { weather: { position: date } }
   overlay: { view: list, weather: null, weather_entity: weather.home }
