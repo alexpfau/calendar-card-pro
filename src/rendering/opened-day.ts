@@ -319,6 +319,7 @@ export class OpenedDayController {
     if (!day) return null;
     this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
     this._release();
+    this._area?.style.removeProperty('overflow-anchor');
     this._host.requestUpdate();
     return day;
   }
@@ -851,6 +852,9 @@ export class OpenedDayController {
       : this._firstMinute(config) - LEAD_MINUTES.event;
     const share = (minute - band.startMin) / (band.endMin - band.startMin);
     // The rows over the hours stay at the area's top as it scrolls, so the hours move under them.
+    // They are pinned only once measured, and WebKit's scroll anchoring then follows what they
+    // covered, an hour or two on.
+    area.style.setProperty('overflow-anchor', 'none');
     area.scrollTop = Math.max(0, share * body.offsetHeight - LEAD_ROOM);
   }
 
