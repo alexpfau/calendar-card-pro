@@ -88,6 +88,10 @@ screen a swipe pages too.
 
 On a phone, a swipe to the left shows the next days and a swipe to the right the previous ones.
 
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_date_picker.png" alt="A wide grid with its month pressed: a panel titled Choose a date hangs from October 2026, with arrows either side of the month and the year, the weeks of October from Monday with today, the 21st, filled, the weekend shaded, and Today and Cancel at its foot"><br>
+
+Press the month to choose a day, in this month or any other.
+
 ```yaml
 type: custom:calendar-card-pro
 config_version: 7
@@ -183,7 +187,7 @@ The view switcher lets each device show the card as List, Columns, Grid or Month
 it, so a wall tablet can show Grid while a phone keeps List. It comes with the toolbar, wherever
 the card offers more than one layout.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="740" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_view_switcher.mp4#t=0.001" width="800" height="728" loop muted playsinline controls preload="auto" aria-label="Two days of a family's calendar on a tablet in Grid; a tap on Columns lays the same two days out side by side, a tap on List stacks them under their dates, and a tap on Grid brings back the time grid"></video><br>
 
 Each press redraws the same two days: as Columns, then as List, then as Grid again.
 
@@ -329,7 +333,7 @@ The calendar filter lets anyone hide or show each [profile](/features/people)'s 
 on this device, without editing the card. It comes with the toolbar as a menu, or as a row of chips
 that doubles as a key to the profiles' colors.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_calendar_chips.mp4#t=0.001" width="740" height="742" loop muted playsinline controls preload="auto" aria-label="A family's four days in grid view with a chip for each calendar; a tap on Anna's chip hides her events and grays it, a tap on Ben's hides his, and taps on Ben's chip and then Anna's bring them back"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_calendar_chips.mp4#t=0.001" width="800" height="742" loop muted playsinline controls preload="auto" aria-label="A family's four days in grid view with a chip for each calendar; a tap on Anna's chip hides her events and grays it, a tap on Ben's hides his, and taps on Ben's chip and then Anna's bring them back"></video><br>
 
 Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's chip and then Anna's shows them again.
 
@@ -459,7 +463,7 @@ chips and the filter button do nothing.
 **Only** shows one profile's calendars and to-dos and hides everything else, so on a shared wall
 tablet each worker sees what is theirs in one press, and the next one switches in one more.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside the chips"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_assign_only.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="The coffee shop's back-room tablet on the week: a tap on Set up the birthday party in the sidebar opens its details, Kofi and Elif are checked under Assigned to, and Save puts K and E on the job in the sidebar and in the café's lane; then Only on Elif's row of the filter's menu leaves her shifts and the one job she shares, with Reset beside refresh"></video><br>
 
 It is chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
 [to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
@@ -809,7 +813,7 @@ where they are and what they say, and on a card with to-do lists [its to-dos](/f
 too. It is on whenever the toolbar is, beside the
 [date navigation](#paging-through-dates) it needs to open a result's day.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="740" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="800" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
 
 Type, and the matches are listed under the field by month. A pick turns the card to that day and rings the event. The ✕ in the field clears what you typed and keeps the cursor there, and Close beside the field, or Escape, closes the search.
 
