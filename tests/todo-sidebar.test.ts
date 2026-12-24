@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { CHOICES_KEY, storedChoices } from './helpers/device-choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -24,7 +25,6 @@ import { stepsFontSize } from '../src/todos/density';
 import { SEND_TIMEOUT } from '../src/todos/ops';
 import { HOLD_IDLE_MS } from '../src/todos/sidebar';
 import { todoStyles } from '../src/todos/styles';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -240,10 +240,7 @@ const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, 
 
 /** Every card's entry in what the device stores for to-dos. */
 function choices(): Record<string, unknown>[] {
-  const stored = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
-  return Object.values(
-    Object.values(stored).find((member) => typeof member === 'object') ?? {},
-  ) as Record<string, unknown>[];
+  return storedChoices();
 }
 
 /**
@@ -1301,7 +1298,7 @@ describe('the sidebar', () => {
     expect($(card, '.todo-view-surface')).not.toBeNull();
     expect(text($(card, '#todo-pane-title .todo-pane-name'))).toBe('Shopping');
     expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
-    expect(writes.mock.calls.filter(([name]) => name === TODO_CHOICE_STORAGE_KEY)).toHaveLength(1);
+    expect(writes.mock.calls.filter(([name]) => name === CHOICES_KEY)).toHaveLength(1);
     expect(choices()[0]).toMatchObject({ surface: 'todos', destination: `list:${SHOPPING}` });
     writes.mockRestore();
 
@@ -1444,7 +1441,7 @@ describe('the sidebar', () => {
     await measure(card);
     expect(blocks(card)).toEqual(['overdue', 'today', 'coming']);
     expect($(card, '.todo-sb')?.hasAttribute('inert')).toBe(true);
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
   });
 
   it('starts in the author’s mode, then the device’s, and starts over on Reset', async () => {
@@ -1485,7 +1482,7 @@ describe('the sidebar', () => {
     await measure(card);
     const mode = () => $(card, '.todo-sb-segment[aria-pressed="true"]')?.dataset.mode;
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     // Each of these disposes the sidebar, which makes it again on the way back.
     await press(card, '.view-switcher-segment[data-view="todos"]');
     await press(card, '.view-switcher-segment[data-view="month"]');
@@ -1817,8 +1814,8 @@ describe('the sidebar under the filter', () => {
     expect(blocks(card)).toEqual([`list:${CHORES}`, `list:${SHOPPING}`]);
     window.dispatchEvent(
       new StorageEvent('storage', {
-        key: TODO_CHOICE_STORAGE_KEY,
-        newValue: localStorage.getItem(TODO_CHOICE_STORAGE_KEY),
+        key: CHOICES_KEY,
+        newValue: localStorage.getItem(CHOICES_KEY),
         storageArea: localStorage,
       }),
     );

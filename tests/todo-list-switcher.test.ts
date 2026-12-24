@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
+import { storedChoices } from './helpers/device-choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -18,7 +19,6 @@ import type * as Types from '../src/config/types';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { modality } from '../src/todos/checkoff';
 import { todoStyles } from '../src/todos/styles';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -210,12 +210,7 @@ const place = (card: Card) =>
   $(card, '.todo-sb-segment[data-mode="today"]')?.getAttribute('aria-pressed') === 'true'
     ? 'today'
     : pressed(card)[0];
-const stored = () => {
-  const parsed = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{"choices":{}}') as {
-    choices: Record<string, Record<string, unknown>>;
-  };
-  return Object.values(parsed.choices)[0];
-};
+const stored = () => storedChoices()[0];
 
 /** One finger across the sidebar, from a part of it. */
 async function swipe(card: Card, dx: number, dy = 4, from = '.todo-sb-scroll'): Promise<void> {

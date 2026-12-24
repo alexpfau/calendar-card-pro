@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
+import { storedChoices } from './helpers/device-choice';
 import { openEventDatePicker, pickEventDate } from './helpers/event-date-picker';
 import { headingDatePicker } from './helpers/heading-date-picker';
 import { dueRow, dueWords } from './helpers/todo-due';
@@ -25,7 +26,6 @@ import type * as PopoverModel from '../src/interaction/popover-model';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
 import { todoStyles } from '../src/todos/styles';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -216,9 +216,7 @@ function eventStart(popover: Popover): string | undefined {
 }
 
 function stored(): Record<string, unknown> | undefined {
-  const all = JSON.parse(localStorage.getItem(TODO_CHOICE_STORAGE_KEY) ?? '{}') as object;
-  const cards = Object.values(all).find((member) => typeof member === 'object') ?? {};
-  return Object.values(cards as Record<string, Record<string, unknown>>)[0];
+  return storedChoices()[0];
 }
 
 /** Lets the card's and the dialogs' timers run, a step at a time. */

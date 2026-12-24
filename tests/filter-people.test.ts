@@ -10,6 +10,7 @@ import { mdiCalendarBlankOutline, mdiFormatListChecks } from '@mdi/js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { storedChoices } from './helpers/device-choice';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
@@ -18,7 +19,6 @@ import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import * as TodoLists from '../src/todos/config';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 
 // The card's own load of todos.js never settles here, so the lists are named and colored from
 // the configuration, as a card is before todos.js arrives.
@@ -186,13 +186,7 @@ async function press(card: Card, element: HTMLElement): Promise<void> {
 
 /** The lists the device remembers as hidden, every card's entry together. */
 function storedLists(): unknown[] {
-  const text = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
-  if (text === null) return [];
-  const value = JSON.parse(text) as Record<string, unknown>;
-  const cards = Object.values(value).find((member) => typeof member === 'object') as object;
-  return Object.values(cards).flatMap(
-    (entry) => (entry as { hiddenLists?: unknown[] }).hiddenLists ?? [],
-  );
+  return storedChoices().flatMap(({ hiddenLists }) => (hiddenLists as unknown[]) ?? []);
 }
 
 describe('a list that belongs to a calendar, in the filter', () => {

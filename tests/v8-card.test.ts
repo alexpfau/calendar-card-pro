@@ -7,7 +7,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
-import { VIEW_CHOICE_BEFORE_V8, choiceKey } from './helpers/device-choice';
+import {
+  CHOICES_KEY,
+  VIEW_CHOICE_BEFORE_V8,
+  choiceKey,
+  readHidden,
+  readView,
+} from './helpers/device-choice';
 import { configure, migrate } from './helpers/v8-candidate';
 import type { Raw } from './helpers/v8-cards';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
@@ -19,8 +25,6 @@ import { readStarts } from '../src/config/v8/resolve';
 import { toRuntime } from '../src/config/v8/runtime';
 import { shapeOf } from '../src/config/v8/shape';
 import type { OverlayFrame, OverlayParams } from '../src/rendering/overlay';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
-import { VIEW_CHOICE_STORAGE_KEY } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -245,14 +249,13 @@ describe('what a device keeps for an older card', () => {
   const store = () => v7.store(v7.fingerprint(v7.migrate(RAW).config), CHOICE, localStorage);
   const records = (name: string): Raw =>
     (JSON.parse(localStorage.getItem(name) ?? '{"choices":{}}') as Raw).choices;
-  const KEPT = { view: 'time_grid', hidden: CHOICE.hidden };
 
   it('is carried over by the first load, and found by every later one, saved or not', async () => {
     store();
     const card = await mount(RAW);
     expect(card.effectiveView).toBe('grid');
     expect(records(VIEW_CHOICE_BEFORE_V8)).toEqual({});
-    expect(records(VIEW_CHOICE_STORAGE_KEY)[choiceKey(RAW)]).toMatchObject(KEPT);
+    expect([readView(choiceKey(RAW)), readHidden(choiceKey(RAW))]).toEqual(['grid', CHOICE.hidden]);
     card.remove();
     const saved = JSON.parse(text(migrate(RAW))) as Raw;
     expect((await mount(saved)).effectiveView).toBe('grid');
@@ -263,13 +266,13 @@ describe('what a device keeps for an older card', () => {
     const card = await mount(RAW, true);
     expect(card.effectiveView).toBe('list');
     expect(Object.values(records(VIEW_CHOICE_BEFORE_V8))).toHaveLength(1);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     // As a keystroke configures it again, on the page by now.
     card.setConfig({ ...RAW });
     await card.updateComplete;
     expect(card.effectiveView).toBe('list');
     expect(Object.values(records(VIEW_CHOICE_BEFORE_V8))).toHaveLength(1);
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     card.preview = false;
     await card.updateComplete;
     card.fitToWidth(1000);
@@ -284,7 +287,7 @@ describe('what a device keeps for an older card', () => {
       getItem: (name: string) => real.getItem(name),
       removeItem: (name: string) => real.removeItem(name),
       setItem(name: string, value: string) {
-        if (name === VIEW_CHOICE_STORAGE_KEY) throw new Error('full');
+        if (name === CHOICES_KEY) throw new Error('full');
         real.setItem(name, value);
       },
     });
@@ -297,7 +300,7 @@ describe('what a device keeps for an older card', () => {
     later._resetToConfiguration();
     await later.updateComplete;
     expect(later.effectiveView).toBe('list');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
     expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toBeNull();
   });
 
@@ -329,6 +332,6 @@ describe('what a device keeps for an older card', () => {
       Object.entries({ ...localStorage }).filter(([name]) => !name.startsWith('cache_data')),
     );
     expect(after).toEqual(before);
-    expect(after).not.toHaveProperty(TODO_CHOICE_STORAGE_KEY);
+    expect(after).not.toHaveProperty(CHOICES_KEY);
   });
 });

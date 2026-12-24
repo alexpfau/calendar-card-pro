@@ -8,7 +8,7 @@ import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
-import { choiceKey } from './helpers/device-choice';
+import { CHOICES_KEY, choiceKey, writeHidden } from './helpers/device-choice';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
@@ -27,7 +27,6 @@ import {
   shellStyles,
 } from '../src/rendering/popover-shell';
 import * as EventUtils from '../src/utils/events';
-import * as ViewChoice from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -729,9 +728,9 @@ describe('what comes in and what stays out', () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
     // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
     const fingerprint = choiceKey(config);
-    ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
+    writeHidden(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
-    const stored = localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY);
+    const stored = localStorage.getItem(CHOICES_KEY);
     const opened = await open(card);
 
     expect(lastParams().hidden).toEqual(['profile:ben']);
@@ -746,7 +745,7 @@ describe('what comes in and what stays out', () => {
       .click();
     await settle();
     expect(opened.shadowRoot!.querySelector('.month-container')).not.toBe(null);
-    expect(localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY)).toBe(stored);
+    expect(localStorage.getItem(CHOICES_KEY)).toBe(stored);
     expect(card.shadowRoot!.querySelector('.month-container')).toBe(null);
   });
 });

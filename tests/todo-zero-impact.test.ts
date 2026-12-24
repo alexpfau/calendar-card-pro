@@ -282,6 +282,7 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CHOICES_KEY } from './helpers/device-choice';
 import {
   type CardRecord,
   TODO_TRACES,
@@ -309,7 +310,6 @@ import { adoptTodoSeams } from '../src/rendering/todo-styles';
 import { LINGER } from '../src/todos/store';
 import * as EventUtils from '../src/utils/events';
 import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
-import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -1710,7 +1710,7 @@ describe('a card without a to-do list, against the same build', () => {
       ({ hass }) => Object.keys(hass.states).filter((id) => id.startsWith('todo.')),
     ],
     ['a list asked for', 'a read of hass', ({ hass }) => 'todo.chores' in hass.states],
-    ['a read key', 'storage', () => localStorage.getItem(TODO_CHOICE_STORAGE_KEY)],
+    ['a read key', 'storage', () => localStorage.getItem(CHOICES_KEY)],
     ['a session’s key', 'storage', () => sessionStorage.setItem('calendar_card_pro_todo', '1')],
     [
       'a list under a neutral key',

@@ -27,7 +27,7 @@ import {
   settleDashboard,
 } from './card-memory';
 import { hashText, outlineOf } from './card-pairing';
-import { OLD_STORES, type OldKeys, forgetOld, readOld } from './choice-carry';
+import { type OldKeys, forgetOld, holdsOld, readOld } from './choice-carry';
 import type { DashboardAround } from './dashboard-around';
 import { isConfigBlock } from './helpers';
 import type { ChoiceMembers, TodoChoice } from './todo-choice';
@@ -39,6 +39,7 @@ import { LAYOUT_NAMES, viewOf } from '../config/v8/layouts';
 import { type Raw, type Starts, kindOf, layoutModes, readStarts } from '../config/v8/resolve';
 import type { Layout, Mode } from '../config/v8/types';
 import { VIEWS } from '../config/views';
+import { isTodoListId } from '../todos/id';
 import { fixedSidebarWidth } from '../todos/sidebar-width';
 
 //-----------------------------------------------------------------------------
@@ -306,6 +307,20 @@ export function chosenHidden(choices: Choices, start: ReadonlyArray<string>): st
   return [...hidden];
 }
 
+/**
+ * The keys a card's configuration starts hidden: every profile whose chip starts so, and its lists.
+ *
+ * @param config - A configuration in v8's shape
+ * @returns The filter's keys
+ */
+export const startsHidden = (config: Raw): string[] =>
+  readProfiles(config.profiles)
+    .filter(({ profile }) => profile.show_in_legend !== false && profile.hidden_by_default === true)
+    .flatMap(({ profile, lists }) => [
+      profileKey(profile.id),
+      ...lists.map(({ entity }) => entity),
+    ]);
+
 /** What of a hidden set differs from the start, as values, everything stored before forgotten. */
 function filterValues(
   hidden: Iterable<string>,
@@ -356,7 +371,8 @@ const widthName = (path: string | undefined) => `width.${path ?? ''}`;
 export function chosenTodos(choices: Choices, members: ChoiceMembers): TodoChoice {
   const sorts = Object.entries(choices)
     .filter(([name]) => name.startsWith(SORTS))
-    .map(([name, { value }]) => [name.slice(SORTS.length), value] as const);
+    .map(([name, { value }]) => [name.slice(SORTS.length), value] as const)
+    .filter(([id, value]) => members.listSorts?.({ [id]: value }));
   const found: Record<string, unknown> = {
     ...(sorts.length > 0 && { listSorts: Object.fromEntries(sorts) }),
   };
@@ -421,7 +437,7 @@ export function resetChoices(
   old: () => OldKeys,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (OLD_STORES.some((name) => storage?.getItem(name) != null)) forgetOld(old(), storage);
+  if (holdsOld(storage)) forgetOld(old(), storage);
   const here = widthName(path);
   return forgetChoices(
     card.key,
@@ -453,18 +469,17 @@ export function olderChoices(
   const old = readOld(keys, storage);
   if (!old) return undefined;
   const { view, only, hidden, hiddenLists, widths, ...todos } = old;
-  const held = readProfiles(config.profiles).filter(
-    ({ profile }) => profile.show_in_legend !== false,
-  );
-  const starts = held.filter(({ profile }) => profile.hidden_by_default === true);
-  const units = (of: ReadonlyArray<ReadProfile>) => of.map(({ profile }) => profileKey(profile.id));
-  const lists = (of: ReadonlyArray<ReadProfile>) =>
-    of.flatMap((each) => each.lists.map(({ entity }) => entity));
+  const start = startsHidden(config);
   const drawn = VIEWS.find((each) => each === view);
   const { under } = readStarts(config, kindOf(config));
   const values: Record<string, unknown> = {
-    ...(hidden && filterValues(hidden, units(starts), {})),
-    ...(hiddenLists && filterValues(hiddenLists, lists(starts), {})),
+    ...(hidden &&
+      filterValues(
+        hidden,
+        start.filter((key) => !isTodoListId(key)),
+        {},
+      )),
+    ...(hiddenLists && filterValues(hiddenLists, start.filter(isTodoListId), {})),
     ...todoValues(todos, {}),
     only,
   };
@@ -532,15 +547,17 @@ export function settleAround(
   if (!isUnsettled(around) || around.editing) return false;
   settled.add(around.cards);
   const carried: OldKeys[] = [];
+  const holds = holdsOld(storage);
   const cards = around.cards.map((written): DashboardCard => ({
     written: keyOf(written),
     read: () => {
       const { config, old } = upgrade(written);
-      const card = choosingCard(config);
+      const card = { ...choosingCard(config), outline: outlineOf(config) };
+      if (!holds) return card;
       const keys = old();
       const older = olderChoices(card, config, keys, storage);
       if (older) carried.push(keys);
-      return { ...card, outline: outlineOf(config), older };
+      return { ...card, older };
     },
   }));
   if (!settleDashboard(around, cards, storage)) return false;
@@ -560,8 +577,7 @@ export function carryOlder(
   { config, old }: Upgraded,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (!OLD_STORES.some((name) => storage?.getItem(name) != null)) return false;
-  if (knowsCard(card.key, storage)) return false;
+  if (!holdsOld(storage) || knowsCard(card.key, storage)) return false;
   const keys = old();
   const older = olderChoices(card, config, keys, storage);
   if (!older || !choose(card.key, older, storage)) return false;

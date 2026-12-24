@@ -433,7 +433,12 @@ describe('the comparison', () => {
       {
         // Written before profiles, so that its choices move.
         card: {
-          entities: [{ entity: 'calendar.anna' }, { entity: 'calendar.ben' }],
+          // Mia starts hidden, so a device that shows everything chose to.
+          entities: [
+            { entity: 'calendar.anna' },
+            { entity: 'calendar.mia', hidden_by_default: true },
+            { entity: 'calendar.ben' },
+          ],
           todo_lists: ['todo.anna'],
           toolbar: { show: true, legend: 'menu' },
         },

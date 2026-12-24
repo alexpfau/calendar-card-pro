@@ -20,8 +20,21 @@ const VIEW_STORE = 'calendar_card_pro_view_choice';
 const TODO_STORE = 'calendar_card_pro_todo_choice';
 const WIDTH_STORE = 'calendar_card_pro_sidebar_width';
 
-/** v7's stores. */
-export const OLD_STORES = [VIEW_STORE, TODO_STORE, WIDTH_STORE] as const;
+const STORES = [VIEW_STORE, TODO_STORE, WIDTH_STORE] as const;
+
+/**
+ * Whether v7 kept anything on this device, which is asked before the work of finding what it kept a
+ * card's choices under.
+ *
+ * @param storage - The device's storage
+ */
+export function holdsOld(storage: ChoiceStorage | null): boolean {
+  try {
+    return STORES.some((name) => storage !== null && storage.getItem(name) !== null);
+  } catch {
+    return false;
+  }
+}
 
 type Successors = Readonly<Record<string, ReadonlyArray<string>>>;
 type Records = Record<string, Record<string, unknown>>;
@@ -150,7 +163,7 @@ export function readOld(keys: OldKeys, storage: ChoiceStorage | null): OldChoice
  */
 export function forgetOld(keys: OldKeys, storage: ChoiceStorage | null): void {
   const mine = new Set<unknown>([keys.profiles, keys.written]);
-  for (const name of OLD_STORES) {
+  for (const name of STORES) {
     const records = storage && readRecords(storage, name);
     if (!records) continue;
     const kept = Object.entries(records).filter(
