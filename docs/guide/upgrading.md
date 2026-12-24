@@ -13,9 +13,9 @@ A Month card with [week numbers](/features/month-view#week-numbers) now turns na
 width as one without. From 594 to 615 pixels wide, such a card opened in the
 [narrow month](/features/month-view#the-narrow-month) before and opens in the wide one now, and a
 card that a resize made narrow turns wide again from 622 pixels instead of 644. A Month card without
-week numbers keeps its form at every width. To keep the narrow month at those
-widths, set the month's Minimum Day Width to 84, which makes it wide from 622 pixels and, once
-narrow, again from 650:
+week numbers keeps its form at every width. To keep the narrow month at those widths, set
+the month's Minimum Day Width to 84, which makes it wide from 622 pixels and, once narrow, again
+from 650:
 
 ```yaml
 view: month
