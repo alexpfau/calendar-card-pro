@@ -379,7 +379,7 @@ describe('Only', () => {
     expect(await titles(again.card)).toEqual(['Descale the machine', 'Prepare the party']);
     await press(again.card, '.reset-button');
     expect(await titles(again.card)).toHaveLength(JOBS.length + BENS.length);
-    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
+    expect(storedChoices().some((choices) => 'only' in choices)).toBe(false);
   });
 
   it('starts over under a changed configuration, as the chips do', async () => {

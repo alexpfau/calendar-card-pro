@@ -22,15 +22,19 @@ const WIDTH_STORE = 'calendar_card_pro_sidebar_width';
 
 const STORES = [VIEW_STORE, TODO_STORE, WIDTH_STORE] as const;
 
+/** The stores that may say something about a card: a card without lists has nothing in two. */
+const storesOf = (lists: boolean) => (lists ? STORES : [VIEW_STORE]);
+
 /**
  * Whether v7 kept anything on this device, which is asked before the work of finding what it kept a
  * card's choices under.
  *
  * @param storage - The device's storage
+ * @param lists - Whether the card has lists
  */
-export function holdsOld(storage: ChoiceStorage | null): boolean {
+export function holdsOld(storage: ChoiceStorage | null, lists: boolean): boolean {
   try {
-    return STORES.some((name) => storage !== null && storage.getItem(name) !== null);
+    return storesOf(lists).some((name) => storage !== null && storage.getItem(name) !== null);
   } catch {
     return false;
   }
@@ -107,9 +111,11 @@ const texts = (value: unknown): string[] | undefined =>
 /** A record with the filter's keys from before profiles in the words of the upgrade into them. */
 function translate(old: Records[string], successors: Successors): Records[string] {
   const { hidden, hiddenLists, only, ...rest } = old;
+  const became = (key: string) =>
+    Object.prototype.hasOwnProperty.call(successors, key) ? successors[key] : undefined;
   const now = (keys: unknown) =>
-    texts(keys) && [...new Set(texts(keys)!.flatMap((key) => [...(successors[key] ?? []), key]))];
-  const after = typeof only === 'string' ? (successors[only] ?? [only]) : [];
+    texts(keys) && [...new Set(texts(keys)!.flatMap((key) => [...(became(key) ?? []), key]))];
+  const after = typeof only === 'string' ? (became(only) ?? [only]) : [];
   return {
     ...rest,
     ...(hidden !== undefined && { hidden: now(hidden) }),
@@ -125,9 +131,14 @@ function translate(old: Records[string], successors: Successors): Records[string
  *
  * @param keys - What v7 kept it under
  * @param storage - The device's storage
+ * @param lists - Whether the card has lists
  * @returns The choices, or undefined where there are none
  */
-export function readOld(keys: OldKeys, storage: ChoiceStorage | null): OldChoices | undefined {
+export function readOld(
+  keys: OldKeys,
+  storage: ChoiceStorage | null,
+  lists = true,
+): OldChoices | undefined {
   if (!storage) return undefined;
   const places = [
     [keys.profiles, {}],
@@ -135,7 +146,7 @@ export function readOld(keys: OldKeys, storage: ChoiceStorage | null): OldChoice
   ] as const;
   let found = false;
   let choices: Record<string, unknown> = {};
-  for (const name of [VIEW_STORE, TODO_STORE]) {
+  for (const name of lists ? [VIEW_STORE, TODO_STORE] : [VIEW_STORE]) {
     const records = readRecords(storage, name) ?? {};
     const place = places.find(([key]) => Object.prototype.hasOwnProperty.call(records, key));
     if (!place) continue;
@@ -145,7 +156,8 @@ export function readOld(keys: OldKeys, storage: ChoiceStorage | null): OldChoice
   // When it was chosen, which is no choice.
   delete choices.at;
   const widths = new Map<string, unknown>();
-  const stored = Object.entries(readRecords(storage, WIDTH_STORE) ?? {});
+  const stored = Object.entries((lists && readRecords(storage, WIDTH_STORE)) || {});
+  // v7.3's own key last, so that it counts where both hold a page.
   for (const [key] of [...places].reverse()) {
     for (const [at, record] of stored) {
       const [path, card] = readWidthKey(at);
@@ -160,10 +172,11 @@ export function readOld(keys: OldKeys, storage: ChoiceStorage | null): OldChoice
  *
  * @param keys - What v7 kept it under
  * @param storage - The device's storage
+ * @param lists - Whether the card has lists
  */
-export function forgetOld(keys: OldKeys, storage: ChoiceStorage | null): void {
+export function forgetOld(keys: OldKeys, storage: ChoiceStorage | null, lists = true): void {
   const mine = new Set<unknown>([keys.profiles, keys.written]);
-  for (const name of STORES) {
+  for (const name of storesOf(lists)) {
     const records = storage && readRecords(storage, name);
     if (!records) continue;
     const kept = Object.entries(records).filter(

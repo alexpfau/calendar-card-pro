@@ -116,7 +116,6 @@ import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
-import * as CardMemory from './utils/card-memory';
 import { keysOf } from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
@@ -366,10 +365,10 @@ interface StartMenuDrawn {
 const SETTLE_DELAY = 1000;
 
 /** A card's configuration as another card on its dashboard brings it up to date. */
-const upgradeWritten = (raw: Readonly<Record<string, unknown>>): DeviceChoices.Upgraded => {
+const upgradeWritten = (raw: Readonly<Record<string, unknown>>): DeviceChoices.ChoosingCard => {
   const written = Config.withoutReading(raw);
   const upgrade = UpgradeV8.upgrade(written);
-  return { config: upgrade.config, old: () => keysOf(upgrade, written) };
+  return DeviceChoices.choosingCard(upgrade.config, () => keysOf(upgrade, written));
 };
 
 /**
@@ -1683,7 +1682,10 @@ class CalendarCardPro extends LitElement {
       stored: (members) =>
         this._choosing === null
           ? {}
-          : DeviceChoices.chosenTodos(CardMemory.readChoices(this._choosing.key), members),
+          : DeviceChoices.chosenTodos(
+              DeviceChoices.chosenOn(this._choosing)?.choices ?? {},
+              members,
+            ),
       store: (patch) => {
         if (patch.sidebarMode && !this._isBeingEdited) this._heldSidebarMode = patch.sidebarMode;
         if ('sidebarList' in patch && !this._isBeingEdited) {
@@ -8599,7 +8601,7 @@ class CalendarCardPro extends LitElement {
     this._sidebarWidthPlace = none ? undefined : { card, path };
     this._storedSidebarWidth = none
       ? undefined
-      : DeviceChoices.chosenWidth(CardMemory.readChoices(card.key), path);
+      : DeviceChoices.chosenWidth(DeviceChoices.chosenOn(card)?.choices ?? {}, path);
     return true;
   }
 
@@ -8632,6 +8634,12 @@ class CalendarCardPro extends LitElement {
   /** Settles the dashboard once the card has drawn, where nothing depends on it before. */
   private _settleTimer?: ReturnType<typeof setTimeout>;
 
+  /** Whether the card shows what v7 kept for it, which is still to be written down. */
+  private _showsOlder = false;
+
+  /** Whether anything on the card is a device's choice: its layout, its filter or its to-dos. */
+  private _readsChoices = false;
+
   /** How often this page had settled a dashboard when the card last read its choices. */
   private _readAt = -1;
 
@@ -8644,16 +8652,20 @@ class CalendarCardPro extends LitElement {
   private _carryPendingChoice(): boolean {
     if (this._choosing === null || !this.isConnected || this._isBeingEdited) return false;
     if (this._pendingSettle) this._settleChoices(this._choosing);
-    if (this._holdsChoices || this._readAt === DeviceChoices.timesSettled()) return false;
+    if (!this._missedChoices) return false;
     this._readChoicesAgain();
     return true;
   }
 
   /**
    * Has the dashboard this card stands on settled (`DeviceChoices.settleAround`): at once where the
-   * card may be one that was edited, else once it has drawn. What v7 kept for the card is taken
-   * over first, so that its first draw shows it. A card that finds no dashboard around it keeps its
-   * choices until it is edited, as ever.
+   * card may be one that was edited, else once it has drawn, and what v7 kept for the card, which
+   * shows by then, written down with it. A card that finds no dashboard around it keeps its choices
+   * until it is edited, as ever.
+   *
+   * Nothing is written before the card has drawn but for a dashboard whose own configuration says
+   * that nobody is editing it, since a preview may be told that it is one only after its
+   * configuration.
    *
    * @param card - The card
    */
@@ -8664,23 +8676,35 @@ class CalendarCardPro extends LitElement {
     if (around?.editing) return;
     this._pendingSettle = false;
     if (around && DeviceChoices.isUrgent(around, card)) {
+      // Whoever asked reads the choices next, so this card has no use for the announcement.
+      const was = this._choosing;
+      this._choosing = null;
       DeviceChoices.settleAround(around, upgradeWritten);
-      return;
+      this._choosing = was;
     }
-    const upgraded = { config: this._upgrade.config, old: () => this._oldKeys() };
-    DeviceChoices.carryOlder(card, upgraded);
-    if (!around || !DeviceChoices.isUnsettled(around)) return;
+    const unsettled = around !== undefined && DeviceChoices.isUnsettled(around);
+    if (!unsettled && !this._showsOlder) return;
     clearTimeout(this._settleTimer);
     this._settleTimer = setTimeout(() => {
       this._settleTimer = undefined;
-      if (this._isBeingEdited) this._pendingSettle = true;
-      else if (this.isConnected) DeviceChoices.settleAround(around, upgradeWritten);
+      if (this._isBeingEdited || !this.isConnected) {
+        this._pendingSettle = true;
+        return;
+      }
+      this._showsOlder = false;
+      DeviceChoices.carryOlder(card);
+      if (around) DeviceChoices.settleAround(around, upgradeWritten);
     }, SETTLE_DELAY);
   }
 
-  /** What v7 kept this card's choices under. */
-  private _oldKeys() {
-    return keysOf(this._upgrade, this._writtenConfig);
+  /**
+   * Whether a dashboard was settled since the card read its choices: never for one that reads none,
+   * nor for one that shows a choice the storage did not take, which stays until the page goes.
+   */
+  private get _missedChoices(): boolean {
+    return (
+      this._readsChoices && !this._holdsChoices && this._readAt !== DeviceChoices.timesSettled()
+    );
   }
 
   /** Reads the card's choices again, and fits the layout they bring to the width measured. */
@@ -8691,14 +8715,11 @@ class CalendarCardPro extends LitElement {
     this.requestUpdate();
   }
 
-  /**
-   * Takes up what a settled dashboard gave the card, unless it shows a choice the storage did not
-   * take, which stays until the page goes.
-   */
+  /** Takes up what a settled dashboard gave the card. */
   private readonly _handleChoicesSettled = (): void => {
-    if (this._choosing === null || this._isBeingEdited || this._holdsChoices) return;
-    if (this._readAt === DeviceChoices.timesSettled()) return;
-    this._readChoicesAgain();
+    if (this._choosing !== null && !this._isBeingEdited && this._missedChoices) {
+      this._readChoicesAgain();
+    }
   };
 
   /**
@@ -8717,13 +8738,18 @@ class CalendarCardPro extends LitElement {
     const config = this._upgrade.config;
     const key = DeviceChoices.keyOf(config);
     if (this.overlayFrame) return this._adoptOverlayChoice(key, this.overlayFrame);
-    const card = this._choosing?.key === key ? this._choosing : DeviceChoices.choosingCard(config);
+    const [upgrade, written] = [this._upgrade, this._writtenConfig];
+    const card =
+      this._choosing?.key === key
+        ? this._choosing
+        : DeviceChoices.choosingCard(config, () => keysOf(upgrade, written));
     // Only a card that reads the device's choices looks at its dashboard, so one that reads none
     // still touches no storage.
     const reads =
       this._wantsViewSwitcher ||
       this._calendarFilter.wantsLegend ||
       this._todoSetup.kind !== 'none';
+    this._readsChoices = reads;
     if (card !== this._choosing) this._pendingSettle = reads;
     if (this._pendingSettle && this.isConnected && !this._isBeingEdited) this._settleChoices(card);
     const again = this._configFingerprint === null;
@@ -8734,8 +8760,10 @@ class CalendarCardPro extends LitElement {
     this._configFingerprint = key;
     this._holdsChoices = false;
     this._readAt = DeviceChoices.timesSettled();
-    const stored = reads ? CardMemory.readStoredChoices(key) : undefined;
-    const choices = stored ?? {};
+    const chosen = reads ? DeviceChoices.chosenOn(card) : undefined;
+    const choices = chosen?.choices ?? {};
+    this._showsOlder = chosen?.older === true;
+    if (this._showsOlder && !this._pendingSettle) this._settleChoices(card);
     const remembered = this._wantsViewSwitcher
       ? DeviceChoices.chosenView(choices, config)
       : undefined;
@@ -8760,7 +8788,7 @@ class CalendarCardPro extends LitElement {
     this._heldSidebarMode = this._heldSidebarList = undefined;
     this._sidebarDecided = false;
 
-    this._calendarFilter.startFromDevice(stored);
+    this._calendarFilter.startFromDevice(chosen?.choices);
     return true;
   }
 
@@ -12375,7 +12403,7 @@ class CalendarCardPro extends LitElement {
 
     const choice = view === this.config.view ? null : view;
     if (this._choosing !== null) {
-      this._kept(DeviceChoices.rememberView(this._choosing, this._upgrade.config, view));
+      this._kept(DeviceChoices.rememberView(this._choosing, view));
     }
     if (choice === this._viewChoice && view === this._effectiveView) return;
 
@@ -12612,9 +12640,7 @@ class CalendarCardPro extends LitElement {
       // The to-do choices go with it: the body, sidebar and list sort orders, and the sidebar's
       // width on this page. So does what v7 kept, which would come back.
       const path = this.ownerDocument.location?.pathname;
-      forgotten = this._kept(
-        DeviceChoices.resetChoices(this._choosing, path, () => this._oldKeys()),
-      );
+      forgotten = this._kept(DeviceChoices.resetChoices(this._choosing, path));
     }
     if (this._todoSetup.kind !== 'none') {
       this._sidebarResize?.cancel();

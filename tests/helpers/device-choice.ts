@@ -60,8 +60,7 @@ export const readView = (key: string): Types.EffectiveView | undefined =>
 
 /** Picks a view on a card, or takes the pick back. */
 export function writeView(key: string, view: Types.EffectiveView | undefined): boolean {
-  const { config, card } = cardAt(key);
-  if (view) return rememberView(card, config, view);
+  if (view) return rememberView(cardAt(key).card, view);
   return forgetChoices(key, (name) => name === 'view' || name.startsWith('mode.'));
 }
 

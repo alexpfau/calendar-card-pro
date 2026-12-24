@@ -20,9 +20,9 @@ import {
   choicesInText,
   choose,
   forgetChoices,
-  knowsCard,
   knowsDashboard,
   readChoices,
+  recall,
   settleDashboard,
 } from '../src/utils/card-memory';
 import { outlineOf } from '../src/utils/card-pairing';
@@ -522,7 +522,7 @@ describe('two tabs at once', () => {
       one.storage,
       Date.UTC(2027, 0),
     );
-    expect(knowsCard('edited', one.storage)).toBe(true);
+    expect(recall('edited', one.storage)?.known).toBe(true);
     expect(readChoices('edited', one.storage)).toEqual({});
   });
 });
@@ -618,7 +618,7 @@ describe('the store', () => {
   });
 
   const knows = (one: ReturnType<typeof device>, i: number) =>
-    knowsCard(configFingerprint(work(i)), one.storage);
+    recall(configFingerprint(work(i)), one.storage)?.known;
 
   it('lets cards nobody chose on go first, then those not seen for longest', () => {
     const one = device();

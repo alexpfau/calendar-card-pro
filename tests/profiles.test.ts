@@ -667,6 +667,8 @@ describe('device memory across the upgrade', () => {
         'profile:family',
         'profile:family_2',
       ]);
+      // Written down once the card has drawn.
+      await vi.advanceTimersByTimeAsync(1000);
       expect(readHidden(choiceKey(raw))).toEqual(['profile:family', 'profile:family_2']);
     });
   });

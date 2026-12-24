@@ -426,7 +426,7 @@ describe('the To-dos view', () => {
       .click();
     await settle([card]);
     expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
-    expect(localStorage.getItem(CHOICES_KEY)).toContain('"listSorts"');
+    expect(localStorage.getItem(CHOICES_KEY)).toContain(`"listSorts.${CHORES}"`);
     await press(card, '.reset-button');
     expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
     expect(localStorage.getItem(CHOICES_KEY)).toBeNull();

@@ -18,7 +18,6 @@ import {
   readChoices,
 } from '../src/utils/card-memory';
 import {
-  type Upgraded,
   choosingCard,
   chosenHidden,
   chosenOnly,
@@ -37,8 +36,7 @@ import {
 
 type Config = Record<string, unknown>;
 
-const NO_OLD = { profiles: '', written: '', successors: {} };
-const upgrade = (config: Config): Upgraded => ({ config, old: () => NO_OLD });
+const upgrade = (config: Config) => choosingCard(config);
 
 /** A card in v8's shape with every kind of thing to choose. */
 const CARD: Config = {
@@ -205,7 +203,7 @@ describe('choosing', () => {
       ['column', { 'mode.agenda': 'day_cards' }],
       ['list', {}],
     ] as const) {
-      rememberView(card, CARD, view, storage);
+      rememberView(card, view, storage);
       expect([kept(), chosenView(keptBy(CARD), CARD)]).toEqual([
         stored,
         view === 'list' ? undefined : view,
@@ -214,8 +212,8 @@ describe('choosing', () => {
   });
 
   it('a mode is still the choice for its layout after a look at another', () => {
-    rememberView(card, CARD, 'column', storage);
-    rememberView(card, CARD, 'month', storage);
+    rememberView(card, 'column', storage);
+    rememberView(card, 'month', storage);
     expect(kept()).toEqual({ view: 'month', 'mode.agenda': 'day_cards' });
     expect(chosenView(keptBy(CARD), CARD)).toBe('month');
   });
@@ -257,8 +255,8 @@ describe('choosing', () => {
   it('the width goes by the page, and a Reset takes this page’s alone', () => {
     rememberWidth(card, '/home', 320, storage);
     rememberWidth(card, '/wall', 340, storage);
-    rememberView(card, CARD, 'month', storage);
-    resetChoices(card, '/home', () => NO_OLD, storage);
+    rememberView(card, 'month', storage);
+    resetChoices(card, '/home', storage);
     expect(kept()).toEqual({ 'width./wall': 340 });
   });
 
@@ -273,9 +271,9 @@ describe('choosing', () => {
       },
     };
     const start = startsHidden(CARD);
-    expect(rememberView(card, CARD, 'month', storage)).toBe(true);
+    expect(rememberView(card, 'month', storage)).toBe(true);
     for (const at of [refusing, null]) {
-      expect(rememberView(card, CARD, 'month', at)).toBe(false);
+      expect(rememberView(card, 'month', at)).toBe(false);
       expect(rememberFilter(card, [], start, undefined, at)).toBe(false);
       expect(rememberTodos(card, { surface: 'todos' }, at)).toBe(false);
       expect(rememberWidth(card, '/home', 320, at)).toBe(false);

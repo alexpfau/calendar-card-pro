@@ -18,12 +18,12 @@ import {
   type Choice,
   type Choices,
   type DashboardCard,
+  type Recalled,
   type Reference,
   choose,
   forgetChoices,
-  knowsCard,
   knowsDashboard,
-  readChoices,
+  recall,
   settleDashboard,
 } from './card-memory';
 import { hashText, outlineOf } from './card-pairing';
@@ -66,11 +66,18 @@ const says = (setting: string, value: unknown, line: unknown): Reference => ({
   written: line !== undefined,
 });
 
-/** A setting of `todos:`, for a card with lists. */
+/** A setting of `todos:`, for a card with lists, and what a choice about it may be. */
 const ofTodos =
-  (key: string, applies: (value: unknown) => unknown): Row =>
-  ({ kind, todos }) =>
-    kind === 'none' ? undefined : says(`todos.${key}`, applies(todos[key]), todos[key]);
+  (key: string, applies: (value: unknown) => unknown, fits: (value: unknown) => boolean): Row =>
+  ({ kind, todos }, _about, value) =>
+    kind === 'none' || !fits(value)
+      ? undefined
+      : says(`todos.${key}`, applies(todos[key]), todos[key]);
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+/** A width as the sidebar's divider leaves it. */
+const isWidth = (value: unknown): value is number =>
+  typeof value === 'number' && fixedSidebarWidth(value) === value;
 
 /** The profile a key of the filter belongs to: a profile's own, one of its calendars', or a list's. */
 const holderOf = ({ profiles }: Read, key: string): ReadProfile | undefined =>
@@ -89,7 +96,8 @@ const isLayout = (value: unknown): value is Layout =>
 
 /**
  * Every choice, and the author's setting it answers to as the configuration has it now; `true` for
- * one that answers to none and still names something here, undefined for one nobody can make here.
+ * one that answers to none and still names something here, undefined for one nobody can make here,
+ * whether what it names is gone or it never was one.
  */
 const TABLE: Readonly<Record<string, Row>> = {
   /** The layout the switcher picked. */
@@ -99,7 +107,8 @@ const TABLE: Readonly<Record<string, Row>> = {
       : undefined,
   /** Whether To-dos is shown, apart from the layout, which stays for the way back. */
   surface: ({ config, kind, starts }, _about, value) =>
-    kind === 'mixed' && (value === 'calendar' || starts.offered.includes('todos'))
+    kind === 'mixed' &&
+    (value === 'calendar' || (value === 'todos' && starts.offered.includes('todos')))
       ? says('view', starts.start, config.view)
       : undefined,
   /** The mode a layout is drawn in, by layout. */
@@ -111,44 +120,52 @@ const TABLE: Readonly<Record<string, Row>> = {
       : undefined;
   },
   /** Hidden or shown, by the filter's key: kept only where it differs from the start. */
-  filter: (card, about) => {
-    const hidden = holderOf(card, about)?.profile.hidden_by_default;
-    return holderOf(card, about) && says(`${about}.hidden_by_default`, hidden === true, hidden);
+  filter: (card, about, value) => {
+    const holder = value === 'hidden' || value === 'shown' ? holderOf(card, about) : undefined;
+    const hidden = holder?.profile.hidden_by_default;
+    return holder && says(`${about}.hidden_by_default`, hidden === true, hidden);
   },
   /** The one person shown alone. */
   only: (card, _about, value) =>
-    typeof value === 'string' && (value === ONLY_UNASSIGNED || holderOf(card, value) !== undefined)
+    isText(value) && (value === ONLY_UNASSIGNED || holderOf(card, value) !== undefined)
       ? true
       : undefined,
-  sidebarOpen: ofTodos('sidebar', (value) =>
-    value === 'open' || value === 'closed' ? value : 'auto',
+  sidebarOpen: ofTodos(
+    'sidebar',
+    (value) => (value === 'open' || value === 'closed' ? value : 'auto'),
+    (value) => typeof value === 'boolean',
   ),
-  sidebarMode: ofTodos('sidebar_mode', (value) => (value === 'today' ? value : 'lists')),
+  sidebarMode: ofTodos(
+    'sidebar_mode',
+    (value) => (value === 'today' ? value : 'lists'),
+    (value) => value === 'today' || value === 'lists',
+  ),
   /** The sidebar's width, by the page's path. */
-  width: ofTodos('sidebar_width', fixedSidebarWidth),
+  width: ofTodos('sidebar_width', fixedSidebarWidth, isWidth),
   /** A list's order, by list. */
   listSorts: (card, about, value) =>
     holdsList(card, about)
-      ? ofTodos('default_sort', (sort) => sort)(card, about, value)
+      ? ofTodos('default_sort', (sort) => sort, isText)(card, about, value)
       : undefined,
   /** The list shown alone: `list:` or `profile:` and an id. */
   sidebarList: (card, _about, value) => namesList(card, value),
   /** The To-dos view's page: a word, or `list:` and an id. */
   destination: (card, _about, value) =>
-    typeof value === 'string' && value.startsWith('list:')
+    isText(value) && value.startsWith('list:')
       ? namesList(card, value)
-      : card.kind === 'none'
-        ? undefined
-        : true,
+      : isText(value) && card.kind !== 'none'
+        ? true
+        : undefined,
   /** The add form's mode. */
-  add: ({ kind }) => (kind === 'none' ? undefined : true),
+  add: ({ kind }, _about, value) =>
+    kind !== 'none' && (value === 'event' || value === 'todo') ? true : undefined,
 };
 
 const holdsList = ({ profiles }: Read, id: string) =>
   profiles.some(({ lists }) => lists.some(({ entity }) => entity === id));
 
 const namesList = (card: Read, value: unknown): true | undefined => {
-  if (typeof value !== 'string') return undefined;
+  if (!isText(value)) return undefined;
   const held = value.startsWith('list:')
     ? holdsList(card, value.slice('list:'.length))
     : card.profiles.some(
@@ -162,6 +179,10 @@ export interface ChoosingCard {
   /** What its choices are kept under. */
   readonly key: string;
   readonly author: Author;
+  /** Its configuration in v8's shape. */
+  readonly config: Raw;
+  /** What v7 kept its choices under, for a card v7 may have drawn. */
+  readonly old?: () => OldKeys;
 }
 
 /** What choices are kept under: a hash of the configuration in v8's shape, or as written. */
@@ -171,10 +192,12 @@ export const keyOf = (config: unknown): string => hashText(canonicalJson(config)
  * A card as its choices see it.
  *
  * @param config - Its configuration in v8's shape
+ * @param old - Works out what v7 kept its choices under, which is asked for once at most
  * @returns The card
  */
-export function choosingCard(config: Raw): ChoosingCard {
+export function choosingCard(config: Raw, old?: () => OldKeys): ChoosingCard {
   let read: Read | undefined;
+  let keys: OldKeys | undefined;
   const card = (): Read => {
     if (read) return read;
     const kind = kindOf(config);
@@ -190,6 +213,8 @@ export function choosingCard(config: Raw): ChoosingCard {
   };
   return {
     key: keyOf(config),
+    config,
+    old: old && (() => (keys ??= old())),
     author(name, { value, against }) {
       const dot = name.indexOf('.');
       const [row, about] = dot < 0 ? [name, ''] : [name.slice(0, dot), name.slice(dot + 1)];
@@ -201,8 +226,46 @@ export function choosingCard(config: Raw): ChoosingCard {
 }
 
 //-----------------------------------------------------------------------------
-// WRITING
+// READING AND WRITING
 //-----------------------------------------------------------------------------
+
+/**
+ * Whether what a device has of a card says anything: that nobody chose, or a choice somebody can
+ * make. A record of nothing but nonsense is as good as none.
+ */
+const saysSomething = ({ author }: ChoosingCard, { known, choices }: Recalled): boolean => {
+  const all = Object.entries(choices);
+  return known && (all.length === 0 || all.some(([name, choice]) => author(name, choice)));
+};
+
+/** What a device's viewers chose on a card. */
+export interface Chosen {
+  readonly choices: Choices;
+  /** Whether it is what v7 kept, which this version has not written down yet (`carryOlder`). */
+  readonly older: boolean;
+}
+
+/**
+ * What a device's viewers chose on a card. Where this version has nothing on it, what v7 kept:
+ * read, never written, so it shows on a storage with no room and in a card that turns out to be a
+ * preview.
+ *
+ * @param card - The card
+ * @param storage - Where choices are kept
+ * @returns The choices, or undefined where the storage cannot be read
+ */
+export function chosenOn(
+  card: ChoosingCard,
+  storage: ChoiceStorage | null = deviceStorage(),
+): Chosen | undefined {
+  const recalled = recall(card.key, storage);
+  if (!recalled) return undefined;
+  const older = saysSomething(card, recalled) ? undefined : olderChoices(card, storage);
+  return { choices: older ?? recalled.choices, older: older !== undefined };
+}
+
+const choicesOf = (card: ChoosingCard, storage: ChoiceStorage | null): Choices =>
+  chosenOn(card, storage)?.choices ?? {};
 
 /** Values by choice, undefined for one to forget. */
 type Values = Readonly<Record<string, unknown>>;
@@ -220,12 +283,17 @@ function asChoices({ author }: ChoosingCard, values: Values): Record<string, Cho
 }
 
 /**
- * Remembers what a viewer chose. The card shows it whether or not that works.
+ * Remembers what a viewer chose, and with it what v7 kept, which nobody would find again once this
+ * version has a record. The card shows the choice whether or not that works.
  *
  * @returns Whether the storage holds it now
  */
 function remember(card: ChoosingCard, values: Values, storage: ChoiceStorage | null): boolean {
-  return choose(card.key, asChoices(card, values), storage);
+  const { choices = {}, older = false } = chosenOn(card, storage) ?? {};
+  const patch = { ...(older && choices), ...asChoices(card, values) };
+  const taken = choose(card.key, patch, storage);
+  if (taken && older) forgetOlder(card, storage);
+  return taken;
 }
 
 //-----------------------------------------------------------------------------
@@ -263,10 +331,10 @@ export function chosenView(choices: Choices, config: Raw): Types.EffectiveView |
  */
 export function rememberView(
   card: ChoosingCard,
-  config: Raw,
   view: Types.EffectiveView,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
+  const { config } = card;
   const { layout, mode } = DRAWN[view];
   const { under } = readStarts(config, kindOf(config));
   return remember(
@@ -344,7 +412,7 @@ export function rememberFilter(
   only: string | undefined,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  const before = readChoices(card.key, storage);
+  const before = choicesOf(card, storage);
   return remember(card, { ...filterValues(hidden, start, before), only }, storage);
 }
 
@@ -398,13 +466,13 @@ export function rememberTodos(
   patch: TodoChoice,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  return remember(card, todoValues(patch, readChoices(card.key, storage)), storage);
+  return remember(card, todoValues(patch, choicesOf(card, storage)), storage);
 }
 
 /** The width a device gave the sidebar on a page, or undefined for the card's. */
 export function chosenWidth(choices: Choices, path: string | undefined): number | undefined {
   const width = choices[widthName(path)]?.value;
-  return typeof width === 'number' && fixedSidebarWidth(width) === width ? width : undefined;
+  return isWidth(width) ? width : undefined;
 }
 
 /** Remembers the sidebar's width on a page, or forgets it. */
@@ -423,51 +491,54 @@ export function rememberWidth(
 
 /**
  * Forgets what a device chose on a card, as the toolbar's Reset does: everything but the sidebar's
- * width on other pages. What v7 kept for it goes too, so nothing is carried over afterwards.
+ * width on other pages. What v7 kept for it goes too, whether or not the rest works, so it never
+ * comes back.
  *
  * @param card - The card
  * @param path - The page
- * @param old - What v7 kept its choices under
  * @param storage - Where choices are kept
  * @returns Whether the storage holds none of it now
  */
 export function resetChoices(
   card: ChoosingCard,
   path: string | undefined,
-  old: () => OldKeys,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
-  if (holdsOld(storage)) forgetOld(old(), storage);
   const here = widthName(path);
-  return forgetChoices(
-    card.key,
-    (name) => !name.startsWith(widthName('')) || name === here,
-    storage,
-  );
+  const goes = (name: string) => !name.startsWith(widthName('')) || name === here;
+  const chosen = chosenOn(card, storage);
+  // The other pages' widths stay, so v7's have to be taken over first.
+  if (chosen?.older && !Object.keys(chosen.choices).every(goes)) carryOlder(card, storage);
+  forgetOlder(card, storage);
+  if (forgetChoices(card.key, goes, storage)) return true;
+  // A card nobody chose anything on has nothing to forget.
+  const left = chosenOn(card, storage);
+  return left !== undefined && !Object.keys(left.choices).some(goes);
 }
 
 //-----------------------------------------------------------------------------
 // WHAT V7 KEPT
 //-----------------------------------------------------------------------------
 
+const hasLists = ({ config }: ChoosingCard) => kindOf(config) !== 'none';
+
 /**
  * What v7 kept for a card on this device, as choices made against the author's settings as they
  * are now, since v7 kept no others.
  *
  * @param card - The card
- * @param config - Its configuration in v8's shape
- * @param keys - What v7 kept its choices under
  * @param storage - Where choices are kept
  * @returns The choices, or undefined where v7 kept none
  */
 export function olderChoices(
   card: ChoosingCard,
-  config: Raw,
-  keys: OldKeys,
   storage: ChoiceStorage | null = deviceStorage(),
 ): Choices | undefined {
-  const old = readOld(keys, storage);
+  const lists = hasLists(card);
+  if (!card.old || !holdsOld(storage, lists)) return undefined;
+  const old = readOld(card.old(), storage, lists);
   if (!old) return undefined;
+  const { config } = card;
   const { view, only, hidden, hiddenLists, widths, ...todos } = old;
   const start = startsHidden(config);
   const drawn = VIEWS.find((each) => each === view);
@@ -495,16 +566,30 @@ export function olderChoices(
   return Object.fromEntries(choices);
 }
 
+/** Forgets what v7 kept for a card. */
+function forgetOlder(card: ChoosingCard, storage: ChoiceStorage | null): void {
+  const lists = hasLists(card);
+  if (card.old && holdsOld(storage, lists)) forgetOld(card.old(), storage, lists);
+}
+
+/**
+ * Writes down what v7 kept for a card where this version has nothing on it, and only then lets go
+ * of it there. Once the card has drawn: what it shows is the same either way ({@link chosenOn}).
+ *
+ * @param card - The card
+ * @param storage - Where choices are kept
+ * @returns Whether it was written down
+ */
+export function carryOlder(
+  card: ChoosingCard,
+  storage: ChoiceStorage | null = deviceStorage(),
+): boolean {
+  return chosenOn(card, storage)?.older === true && remember(card, {}, storage);
+}
+
 //-----------------------------------------------------------------------------
 // A DASHBOARD
 //-----------------------------------------------------------------------------
-
-/** What a card's configuration as written comes to, as `config/v8/migrate.ts` upgrades it. */
-export interface Upgraded {
-  readonly config: Raw;
-  /** What v7 kept its choices under. */
-  readonly old: () => OldKeys;
-}
 
 /** Fired on `window` once a dashboard was settled and its cards have to read their choices again. */
 export const CHOICES_SETTLED_EVENT = 'calendar-card-pro-choices-settled';
@@ -529,58 +614,40 @@ export const isUrgent = (
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean => !knowsCard(key, storage) && knowsDashboard(path, storage);
 
+const knowsCard = (key: string, storage: ChoiceStorage | null) =>
+  recall(key, storage)?.known === true;
+
 /**
  * Settles the dashboard around a card, once for each state of it (`card-memory.ts` ›
  * `settleDashboard`), with what v7 kept for its cards, and tells every card on the page where
  * anything changed.
  *
  * @param around - The dashboard
- * @param upgrade - Brings a configuration as written up to date
+ * @param upgrade - Makes a card of a configuration as written
  * @param storage - Where choices are kept
  * @returns Whether anything changed
  */
 export function settleAround(
   around: DashboardAround,
-  upgrade: (written: Raw) => Upgraded,
+  upgrade: (written: Raw) => ChoosingCard,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   if (!isUnsettled(around) || around.editing) return false;
   settled.add(around.cards);
-  const carried: OldKeys[] = [];
-  const holds = holdsOld(storage);
+  const carried: ChoosingCard[] = [];
   const cards = around.cards.map((written): DashboardCard => ({
     written: keyOf(written),
     read: () => {
-      const { config, old } = upgrade(written);
-      const card = { ...choosingCard(config), outline: outlineOf(config) };
-      if (!holds) return card;
-      const keys = old();
-      const older = olderChoices(card, config, keys, storage);
-      if (older) carried.push(keys);
-      return { ...card, older };
+      const card = upgrade(written);
+      // One there is a record of is looked at when it draws, since the record may be nonsense.
+      const older = knowsCard(card.key, storage) ? undefined : olderChoices(card, storage);
+      if (older) carried.push(card);
+      return { ...card, outline: outlineOf(card.config), older };
     },
   }));
   if (!settleDashboard(around, cards, storage)) return false;
-  for (const keys of carried) forgetOld(keys, storage);
+  for (const card of carried) forgetOlder(card, storage);
   changes += 1;
   window.dispatchEvent(new CustomEvent(CHOICES_SETTLED_EVENT));
-  return true;
-}
-
-/**
- * Carries what v7 kept for one card, for the first draw of a card this device has no record of.
- *
- * @returns Whether it carried any
- */
-export function carryOlder(
-  card: ChoosingCard,
-  { config, old }: Upgraded,
-  storage: ChoiceStorage | null = deviceStorage(),
-): boolean {
-  if (!holdsOld(storage) || knowsCard(card.key, storage)) return false;
-  const keys = old();
-  const older = olderChoices(card, config, keys, storage);
-  if (!older || !choose(card.key, older, storage)) return false;
-  forgetOld(keys, storage);
   return true;
 }

@@ -841,7 +841,7 @@ describe('◧ and the sidebar', () => {
     $(card, '.todos-button')!.click();
     await settle([card]);
     expect($(card, '.todo-sidebar')).toBeNull();
-    expect(stored()).toEqual([{ sidebarOpen: false, at: expect.any(Number) }]);
+    expect(stored()).toEqual([{ sidebarOpen: false }]);
     card.remove();
     const again = await mount({ ...LIST_CARD, view: 'month' }, 1200);
     expect($(again, '.todos-button')!.getAttribute('aria-expanded')).toBe('false');
@@ -939,7 +939,8 @@ describe('◧ and the sidebar', () => {
     expect(runtime.attachStyles).not.toHaveBeenCalled();
     $<HTMLInputElement>(card, '.legend-menu-row[data-calendar="profile:anna"] input')!.click();
     await settle([card]);
-    expect(localStorage.getItem(CHOICES_KEY)).toBeNull();
+    // Its own filter's choice, and nothing about lists.
+    expect(stored()).toEqual([{ hidden: ['profile:anna'] }]);
   });
 
   it('starts afresh on Reset, as on a first visit, inside the hysteresis too', async () => {
@@ -1979,7 +1980,6 @@ describe('the filter with lists', () => {
     row(card, id).querySelector<HTMLInputElement>('input')!.click();
     await settle([card]);
   };
-  const legacy = () => localStorage.getItem(CHOICES_KEY) ?? '';
 
   it('draws one section, Profiles, in the order written, and a ringed chip for each list', async () => {
     const card = await mount(MENU);
@@ -2040,14 +2040,13 @@ describe('the filter with lists', () => {
     expect(of(todoSeamStyles.cssText, '.legend-menu-heading')).toContain('padding: 6px 10px 2px');
   });
 
-  it('keeps a hidden list in the to-do choice, never in the calendars’ key, across a reload', async () => {
+  it('keeps a hidden list beside a hidden calendar, across a reload', async () => {
     const card = await mount(MENU);
     await toggle(card, CHORES);
     expect(checked(card, CHORES)).toBe(false);
-    expect(stored()).toEqual([expect.objectContaining({ hiddenLists: [CHORES] })]);
-    expect(legacy()).not.toContain(CHORES);
+    expect(stored()).toEqual([{ hiddenLists: [CHORES] }]);
     await toggle(card, ANNA);
-    expect(legacy()).toContain(KEY[ANNA]);
+    expect(stored()).toEqual([{ hiddenLists: [CHORES], hidden: [KEY[ANNA]] }]);
     card.remove();
     // Restored with the configuration, before the card is attached and reads storage again.
     const fresh = document.createElement('calendar-card-pro-dev') as Card;
@@ -2055,7 +2054,7 @@ describe('the filter with lists', () => {
     expect([
       ...(fresh as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } })._calendarFilter
         .hiddenCalendars,
-    ]).toEqual([KEY[ANNA], CHORES]);
+    ]).toEqual(expect.arrayContaining([KEY[ANNA], CHORES]));
     const again = await mount(MENU);
     expect([checked(again, CHORES), checked(again, ANNA)]).toEqual([false, false]);
   });
@@ -2067,17 +2066,17 @@ describe('the filter with lists', () => {
     expect(checked(second, CHORES)).toBe(false);
   });
 
-  it('takes up another tab’s write to either key, keeping what the other key holds', async () => {
+  it('takes up another tab’s write, calendars and lists together', async () => {
     const card = await mount(MENU);
     const writer = await mount(MENU);
     await toggle(writer, CHORES);
     await toggle(writer, ANNA);
     writer.remove();
-    const tab = (key: string) =>
+    const tab = () =>
       window.dispatchEvent(
         new StorageEvent('storage', {
-          key,
-          newValue: localStorage.getItem(key),
+          key: CHOICES_KEY,
+          newValue: localStorage.getItem(CHOICES_KEY),
           storageArea: localStorage,
         }),
       );
@@ -2089,17 +2088,14 @@ describe('the filter with lists', () => {
     card.requestUpdate();
     await settle([card]);
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, true]);
-    tab(CHOICES_KEY);
-    await settle([card]);
-    expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([true, false]);
-    tab(CHOICES_KEY);
+    tab();
     await settle([card]);
     expect([checked(card, ANNA), checked(card, CHORES)]).toEqual([false, false]);
   });
 
   it('keeps a hidden list storage would not take, as it keeps such a calendar', async () => {
     const [card, other] = [await mount(MENU), await mount(MENU)];
-    // A device that takes the calendars' key and refuses the to-do one, as a full one can.
+    // A full device.
     const real = localStorage;
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => real.getItem(key),

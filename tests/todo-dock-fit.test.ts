@@ -408,7 +408,7 @@ describe('the sidebar’s own edge', () => {
     await settle([card]);
   };
   const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
-  const key = () => JSON.stringify([location.pathname, cardFingerprint(config)]);
+  const key = () => cardFingerprint(config);
 
   it('sits on the sidebar’s edge in both reading directions', () => {
     const rules = declarations(todoStyles(css).cssText).filter((decl) =>

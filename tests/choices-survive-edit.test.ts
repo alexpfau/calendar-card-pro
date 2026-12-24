@@ -9,6 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import { CARD_MEMORY_STORAGE_KEY } from '../src/utils/card-memory';
 import '../src/calendar-card-pro';
@@ -85,13 +86,45 @@ const choose = (card: Card) => {
 const shows = (card: Card) => [card.requestedView, hides(card)];
 const settle = () => vi.advanceTimersByTimeAsync(2000);
 
+/** The device's storage, which can refuse, and counts the writes of the store of choices. */
+class Device {
+  refuses: 'nothing' | 'writing' | 'everything' = 'nothing';
+  writes = 0;
+  private readonly _items = memoryStorage();
+
+  getItem(key: string): string | null {
+    if (this.refuses === 'everything') throw new DOMException('denied', 'SecurityError');
+    return this._items.getItem(key);
+  }
+  setItem(key: string, text: string): void {
+    if (this.refuses !== 'nothing') throw new DOMException('full', 'QuotaExceededError');
+    if (key === CARD_MEMORY_STORAGE_KEY) this.writes += 1;
+    this._items.setItem(key, text);
+  }
+  removeItem(key: string): void {
+    if (this.refuses !== 'nothing') throw new DOMException('denied', 'SecurityError');
+    this._items.removeItem(key);
+  }
+  get length(): number {
+    return this._items.length;
+  }
+  clear(): void {
+    this._items.clear();
+  }
+  key(at: number): string | null {
+    return this._items.key(at);
+  }
+}
+let device: Device;
+
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-24T09:00:00Z') });
-  localStorage.clear();
+  device = new Device();
+  vi.stubGlobal('localStorage', device);
 });
 afterEach(() => {
   document.body.replaceChildren();
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -163,31 +196,23 @@ describe('an edit of the card', () => {
   });
 });
 
-/** Counts the writes of the store from here on, having seen that it can. */
-function counted(): () => number {
-  const spy = vi.spyOn(localStorage, 'setItem');
-  localStorage.setItem('control', '1');
-  expect(spy).toHaveBeenCalledOnce();
-  return () => spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY).length;
-}
-
 describe('while somebody edits', () => {
   it('nothing is written on a dashboard in edit mode', async () => {
     await chosen();
-    const writes = counted();
+    device.writes = 0;
     const before = localStorage.getItem(CARD_MEMORY_STORAGE_KEY);
     // A card in a stack is put on the page before it is told, so it looks at the dashboard first.
     const [card] = open([{ ...CARD, title: 'x' }], { editing: true });
     card.preview = true;
     card._chooseView('grid');
     await settle();
-    expect(writes()).toBe(0);
+    expect(device.writes).toBe(0);
     expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(before);
   });
 
   it('nothing is written by the preview in the editor, which stands on no dashboard', async () => {
     await chosen();
-    const writes = counted();
+    device.writes = 0;
     const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
     card.setConfig({ ...CARD, title: 'x' });
     card.preview = true;
@@ -195,7 +220,7 @@ describe('while somebody edits', () => {
     document.body.append(card);
     card._calendarFilter._hideCalendars(new Set(['profile:anna']), '');
     await settle();
-    expect(writes()).toBe(0);
+    expect(device.writes).toBe(0);
   });
 
   it('the choices are back once editing ends', async () => {
@@ -216,9 +241,7 @@ describe('a choice always shows at once', () => {
   it('where the storage takes nothing', async () => {
     const [card] = open([CARD]);
     await settle();
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new Error('QuotaExceededError');
-    });
+    device.refuses = 'writing';
     choose(card);
     expect(shows(card)).toEqual(['month', [BEN]]);
     document.dispatchEvent(new Event('visibilitychange'));
@@ -229,11 +252,7 @@ describe('a choice always shows at once', () => {
   });
 
   it('where the storage cannot even be read', async () => {
-    const refuse = () => {
-      throw new Error('SecurityError');
-    };
-    vi.spyOn(localStorage, 'getItem').mockImplementation(refuse);
-    vi.spyOn(localStorage, 'setItem').mockImplementation(refuse);
+    device.refuses = 'everything';
     const [card] = open([CARD]);
     await settle();
     choose(card);
@@ -275,15 +294,15 @@ describe('looking at the dashboard', () => {
 
   it('happens once for all of its cards', async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...CARD, title: `${i}` }));
-    const writes = counted();
+    device.writes = 0;
     open(many);
     await settle();
-    expect(writes()).toBe(1);
+    expect(device.writes).toBe(1);
     open(many.map((config) => ({ ...config, height: '300px' })));
     await settle();
-    expect(writes()).toBe(2);
+    expect(device.writes).toBe(2);
     open(many.map((config) => ({ ...config, height: '300px' })));
     await settle();
-    expect(writes()).toBe(2);
+    expect(device.writes).toBe(2);
   });
 });

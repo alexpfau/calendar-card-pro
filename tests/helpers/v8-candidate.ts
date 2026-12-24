@@ -24,7 +24,6 @@ import * as View from '../../src/config/view';
 import { VIEWS } from '../../src/config/views';
 import { TODO_CHOICE_MEMBERS } from '../../src/todos/choice';
 import { isTodoListId } from '../../src/todos/id';
-import { readChoices } from '../../src/utils/card-memory';
 import { keysOf } from '../../src/utils/choice-carry';
 import * as DeviceChoices from '../../src/utils/device-choices';
 import { isConfigBlock } from '../../src/utils/helpers';
@@ -300,9 +299,10 @@ export const remember: Candidate['remember'] = (raw, storage, { path, preview = 
   if (preview) return {};
   const card = deviceOf(raw);
   if (!card.switcher && !card.legend && !card.lists) return {};
-  const choosing = DeviceChoices.choosingCard(card.config);
-  DeviceChoices.carryOlder(choosing, card, storage);
-  const choices = readChoices(choosing.key, storage);
+  const choosing = DeviceChoices.choosingCard(card.config, card.old);
+  const choices = DeviceChoices.chosenOn(choosing, storage)?.choices ?? {};
+  // Once it has drawn.
+  DeviceChoices.carryOlder(choosing, storage);
   const memory: Record<string, unknown> = {};
   if (card.switcher) {
     const view = DeviceChoices.chosenView(choices, card.config);
@@ -325,5 +325,5 @@ export const remember: Candidate['remember'] = (raw, storage, { path, preview = 
 
 export const forget: Candidate['forget'] = (raw, storage, { path }) => {
   const { config, old } = deviceOf(raw);
-  DeviceChoices.resetChoices(DeviceChoices.choosingCard(config), path, old, storage);
+  DeviceChoices.resetChoices(DeviceChoices.choosingCard(config, old), path, storage);
 };

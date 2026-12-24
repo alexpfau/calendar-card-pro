@@ -19,12 +19,7 @@ import type { SearchSession } from '../interaction/search-session';
 import type { TodoHost, TodoPeopleFilter, TodoRoster, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as CalendarNames from '../utils/calendar-names';
-import {
-  CARD_MEMORY_STORAGE_KEY,
-  type Choices,
-  choicesInText,
-  readStoredChoices,
-} from '../utils/card-memory';
+import { CARD_MEMORY_STORAGE_KEY, type Choices, choicesInText } from '../utils/card-memory';
 import { computedPx } from '../utils/content-box';
 import * as DeviceChoices from '../utils/device-choices';
 import * as EntityColors from '../utils/entity-colors';
@@ -316,7 +311,7 @@ export class FilterController {
   resyncHiddenCalendars(): void {
     const card = this._host.choosing();
     if (!this.wantsLegend || card === null || !this._hiddenMatchesStorage) return;
-    const choices = readStoredChoices(card.key);
+    const choices = DeviceChoices.chosenOn(card)?.choices;
     if (choices === undefined) return;
     if (this.wantsOnly) this._adoptOnly(DeviceChoices.chosenOnly(choices) ?? null);
 

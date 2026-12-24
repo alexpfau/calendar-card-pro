@@ -347,28 +347,30 @@ const became = (memory: Memory, key: string) =>
     ? []
     : Object.entries(memory.cards).filter(([, { earlier }]) => earlier?.includes(key));
 
-/** Whether the device has a record of a card, chosen on or not. */
-export function knowsCard(key: string, storage: ChoiceStorage | null = deviceStorage()): boolean {
-  return has(load(storage, Date.now())?.cards ?? {}, key);
+/** What a device has of a card. */
+export interface Recalled {
+  /** Whether it has a record of it, chosen on or not. */
+  readonly known: boolean;
+  readonly choices: Choices;
 }
 
 /**
- * What the device's viewers chose on a card, or undefined where the storage cannot be read, which
- * says nothing about the card.
+ * What a device has of a card, or undefined where the storage cannot be read, which says nothing
+ * about the card.
  *
  * @param key - The card's fingerprint
  * @param storage - Where choices are kept
  */
-export function readStoredChoices(
+export function recall(
   key: string,
   storage: ChoiceStorage | null = deviceStorage(),
-): Choices | undefined {
+): Recalled | undefined {
   const memory = load(storage, Date.now());
-  return memory && standingIn(memory.cards[key]);
+  return memory && { known: has(memory.cards, key), choices: standingIn(memory.cards[key]) };
 }
 
 /**
- * The same, none where nothing is remembered or can be read.
+ * What the device's viewers chose on a card, none where nothing is remembered or can be read.
  *
  * @param key - The card's fingerprint
  * @param storage - Where choices are kept
@@ -377,7 +379,7 @@ export function readStoredChoices(
 export const readChoices = (
   key: string,
   storage: ChoiceStorage | null = deviceStorage(),
-): Choices => readStoredChoices(key, storage) ?? {};
+): Choices => recall(key, storage)?.choices ?? {};
 
 /**
  * A card's choices in one side of a `storage` event, by which another tab's write is heard.

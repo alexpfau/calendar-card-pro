@@ -17,13 +17,7 @@ import {
   readChoices,
 } from '../src/utils/card-memory';
 import { keysOf } from '../src/utils/choice-carry';
-import {
-  type Upgraded,
-  carryOlder,
-  choosingCard,
-  olderChoices,
-  resetChoices,
-} from '../src/utils/device-choices';
+import { carryOlder, choosingCard, olderChoices, resetChoices } from '../src/utils/device-choices';
 
 /** A card from v7.1, whose Anna is one calendar in two lanes, so her chip splits. */
 const CARD = {
@@ -37,8 +31,7 @@ const CARD = {
 };
 const KEYS = keysOf(upgradeV8(CARD), CARD);
 const { successors: SUCCESSORS } = KEYS;
-const UP: Upgraded = { config: migrate(CARD) as Raw, old: () => KEYS };
-const CHOOSING = choosingCard(UP.config);
+const CHOOSING = choosingCard(migrate(CARD) as Raw, () => KEYS);
 const OLD = {
   view: 'calendar_card_pro_view_choice',
   todos: 'calendar_card_pro_todo_choice',
@@ -68,7 +61,7 @@ function storage() {
 }
 type Store = ReturnType<typeof storage>;
 
-const carry = (at: Store) => carryOlder(CHOOSING, UP, at);
+const carry = (at: Store) => carryOlder(CHOOSING, at);
 const records = (at: Store, name: string): Raw => {
   const text = at.items.get(name);
   return text === undefined ? {} : JSON.parse(text).choices;
@@ -178,15 +171,15 @@ describe('what v7 kept moves once', () => {
         },
       ],
     };
-    const up = { config, old: () => KEYS };
+    const card = choosingCard(config, () => KEYS);
     const at = storage();
     v7.store(KEYS.profiles, { hidden: [] }, at);
     // Each of v7's two stores for itself: his lists stay as they start.
-    expect(values(olderChoices(choosingCard(config), config, up.old(), at)!)).toEqual({
+    expect(values(olderChoices(card, at)!)).toEqual({
       'filter.profile:ben': 'shown',
     });
     v7.store(KEYS.profiles, { todos: { hiddenLists: [] } }, at);
-    expect(values(olderChoices(choosingCard(config), config, up.old(), at)!)).toEqual({
+    expect(values(olderChoices(card, at)!)).toEqual({
       'filter.profile:ben': 'shown',
       'filter.todo.ben': 'shown',
     });
@@ -262,7 +255,7 @@ describe('nothing is lost on the way', () => {
 });
 
 describe('a Reset', () => {
-  const reset = (at: Store) => resetChoices(CHOOSING, '/home', UP.old, at);
+  const reset = (at: Store) => resetChoices(CHOOSING, '/home', at);
 
   it("leaves nothing to come back, and another page's width alone", () => {
     const at = storage();
