@@ -9,7 +9,7 @@ Calendar Card Pro shows Home Assistant's to-do lists beside the calendars. Put e
 own, such as a name or a color. The profile is who or what the list is for, and gives it its chip,
 lane, color and avatar.
 
-<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="A family wall card with a lane for each person: a to-do is checked off in the sidebar and shows as done on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view"></video><br>
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="A family wall card with a lane for each person: a to-do is checked off in the sidebar and shows as done on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view, on Scheduled and then on Home's list"></video><br>
 
 ```yaml
 type: custom:calendar-card-pro
@@ -647,6 +647,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 With several lists, each gets only a row or two of the sidebar. `sidebar_list_switcher` adds a row of
 avatars above them, so one press shows the whole shopping list while the calendar stays beside it.
 
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_switcher.mp4#t=0.001" width="800" height="389" loop muted playsinline controls preload="auto" aria-label="A wide card with the to-do sidebar beside three days in Columns: under Lists, a row of avatars for All, Anna, Ben, Household and Shopping stands above the lists, each cut to one to-do; a tap on Shopping shows its five to-dos alone and grays the other avatars, a swipe across the sidebar moves to Household's five, and a tap on All brings every list back"></video><br>
+
+Shopping alone, a swipe to Household, and **All** to bring every list back.
+
 ```yaml
 type: custom:calendar-card-pro
 config_version: 7
@@ -1250,6 +1254,10 @@ tap_action:
 On a card with to-do lists, **+** adds a to-do as well as an event. Where the card can add both, its
 form opens with **Event | To-do** at the top, so a new to-do goes in from the same place as a new
 appointment.
+
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_grid_add_todo.png" alt="A wide grid beside the to-do sidebar with the add form open on To-do next to Thursday: Buy flowers, due tomorrow at 9:00 on Anna's list, with Priority and Assigned to below, and the same to-do already drawn on Thursday at 9 with Anna's face"><br>
+
+Thursday pressed at 9:00 in Grid, then **To-do**: the to-do stands on its day while you type.
 
 ```yaml
 type: custom:calendar-card-pro

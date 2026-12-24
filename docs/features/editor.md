@@ -179,7 +179,7 @@ what a story cannot know about your home: the title, your calendars, your weathe
 card should answer a tap. Use it on a new card to get a finished-looking one in a few steps, or
 on an existing card to try a different look without retyping anything.
 
-Quick Setup offers seven starting points: a Simple Agenda and six of the stories. Pick one and the
+Quick Setup offers six starting points: a Simple Agenda and five of the stories. Pick one and the
 preview draws it at once, on your own calendars as soon as you name them.
 
 A fresh card offers Quick Setup in a banner at the top of the overview. A card that already holds
@@ -921,8 +921,12 @@ filtering events.
 
 ### Label & Color by Words
 
-Under **Name & Look**, a calendar's page lists its [rules](/features/filtering#labels-colors-by-words):
-each row shows the rule's label as the card draws it, its words, and how they match and its color
+A calendar's [rules](/features/filtering#labels-colors-by-words) give the events whose titles hold
+certain words a label or a color of their own.
+
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_rule.png" alt="One rule open in the visual editor: birthday and party on a line each with Add Words and Use a Pattern below, Match Words set to Anywhere, Label Type to Text or Emoji with a birthday cake as the label, and Color open on Pink, with Calendar Color and Follow Home Assistant above the color swatches and Custom below them" width="400"><br>
+
+Under **Name & Look**, a calendar's page lists its rules: each row shows the rule's label as the card draws it, its words, and how they match and its color
 where it sets them. A row opens in place to **Move Up**, **Move Down** and **Remove**, then
 **Words**, **Match Words**, **Label Type**, **Label** and **Color**; **Add Rule** after the last adds
 one, open and ready for its words. The first rule whose words an event's title holds gives the event
