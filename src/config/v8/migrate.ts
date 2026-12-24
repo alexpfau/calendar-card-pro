@@ -17,6 +17,10 @@
  *   default nobody wrote is only written where no new line decides, so it never stands in one's way.
  * - **Nothing it drops did anything,** and it says nothing about it.
  *
+ * What v7 says today is written out here where a later change to the card would move it: the layouts'
+ * defaults, the order of the lines, what the switcher's list and `todos.view_in` meant. The card's own
+ * modules answer for v8 from here on, and `tests/v8-oracle.test.ts` holds these to v7.3's.
+ *
  * Pure: no hass, no clock, no storage. The input is not changed, no key comes out `undefined`, and
  * a second run returns what it is given.
  */
@@ -31,8 +35,16 @@ import {
   type Place,
   modesOf,
 } from './layouts';
-import { CLEARED_BY_NULL, composeFullSize } from './overlay';
-import { type Raw, type Written, isWritten, kindOf, layoutModes, nearest } from './resolve';
+import { composeFullSize, stripLayout } from './overlay';
+import {
+  type Raw,
+  type Written,
+  emptyMeansNothing,
+  isWritten,
+  kindOf,
+  layoutModes,
+  nearest,
+} from './resolve';
 import { placeOf } from './runtime';
 import { V8_CONFIG_VERSION, shapeOf, splitLines } from './shape';
 import type { Mode, View } from './types';
@@ -42,6 +54,7 @@ import {
   DEFAULT_CONFIG,
   DEPRECATED_CONFIG_MAP,
   DEPRECATED_ENTITY_CONFIG_MAP,
+  PICKER_CALENDAR_KEY,
   coercePixelLength,
   mergeConfig,
   normalizeLengthOptions,
@@ -84,7 +97,7 @@ function within(at: Block, ...path: string[]): Block {
  * The defaults v7 gave a layout of its own, which beat a line for the whole card. v7's, whatever a
  * later version makes them: `tests/v8-migrate.test.ts` holds them to its frozen reader.
  */
-export const V7_LAYOUT_DEFAULTS: Readonly<Record<Types.EffectiveView, Raw>> = {
+const V7_LAYOUT_DEFAULTS: Readonly<Record<Types.EffectiveView, Raw>> = {
   list: {},
   column: { show_empty_days: true, split_multiday_events: true },
   grid: {
@@ -313,7 +326,9 @@ function moveBlocks(from: Raw, apart: ReadonlyArray<string> = []): Block {
 
 /** The keys of the root that {@link moveBlocks} and the starts give a new place, or that go. */
 const REPLACED = ['list', 'column', 'time_grid', 'month', 'view', 'weather', 'config_version'];
-const REMOVED = Object.keys(DEPRECATED_CONFIG_MAP);
+/** What the step into profiles leaves where it had nothing to read there. */
+const BEFORE_PROFILES = ['entities', 'todo_lists', 'identities'];
+const REMOVED = [...Object.keys(DEPRECATED_CONFIG_MAP), PICKER_CALENDAR_KEY];
 /** What full size takes from the card alone, or never read. */
 const NOT_IN_OVERLAY = ['profiles', 'identities', 'todo_lists', 'todos', ...SIZE_OPTIONS];
 
@@ -336,15 +351,12 @@ function keepRoot(from: Raw): Block {
   return out;
 }
 
-/** Takes the options v3 removed off the card's calendars. */
-function dropRemovedFromCalendars(config: Block): void {
-  const profiles = Array.isArray(config.profiles) ? (config.profiles as unknown[]) : [];
-  for (const profile of profiles) {
-    const calendars = block(profile).calendars;
-    if (!Array.isArray(calendars)) continue;
-    for (const calendar of calendars as unknown[]) {
-      for (const key of Object.keys(DEPRECATED_ENTITY_CONFIG_MAP)) delete block(calendar)[key];
-    }
+const itemsOf = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
+
+/** Takes the options v3 removed off calendars. */
+function dropRemovedFrom(calendars: unknown): void {
+  for (const calendar of itemsOf(calendars)) {
+    for (const key of Object.keys(DEPRECATED_ENTITY_CONFIG_MAP)) delete block(calendar)[key];
   }
 }
 
@@ -357,6 +369,8 @@ interface OldLine {
   /** Whether a line decides it, a layout's default does over a line, or nothing is written. */
   readonly by: 'line' | 'default' | 'nothing';
   readonly value: unknown;
+  /** Where a value for it goes, other than where the view's own lines go. */
+  readonly at?: 'mode' | 'layout';
 }
 
 /**
@@ -401,11 +415,20 @@ function placeFor(config: Raw, view: Types.EffectiveView, key: string): Place {
   return fits ? OLD_BLOCKS.grid.place : placeOf(config, view);
 }
 
-function writeFor(at: Block, view: Types.EffectiveView, key: string, value: unknown): void {
+const fitsDays = (view: Types.EffectiveView, key: string) =>
+  view === 'grid' && (DAYS_FIT_KEYS as readonly string[]).includes(key);
+
+function writeFor(
+  at: Block,
+  view: Types.EffectiveView,
+  key: string,
+  value: unknown,
+  to: 'mode' | 'layout' = view === 'list' || view === 'column' || fitsDays(view, key)
+    ? 'mode'
+    : 'layout',
+): void {
   const { layout, mode } = OLD_BLOCKS[view].place;
-  const exact =
-    layout === 'agenda' || (view === 'grid' && (DAYS_FIT_KEYS as readonly string[]).includes(key));
-  within(at, layout, ...(exact ? [mode] : []))[key] = value ?? null;
+  within(at, layout, ...(to === 'mode' ? [mode] : []))[key] = value ?? null;
 }
 
 /**
@@ -432,8 +455,9 @@ function settle(
       const want = wanted(view, key, place, line);
       if (line === undefined && want.by === 'nothing') continue;
       const drawn = (value: unknown) => coercePixelLength(key, value) ?? null;
-      if (line !== undefined && same(drawn(line.value), drawn(want.value))) continue;
-      writeFor(at, view, key, want.value);
+      const isSaid = line !== undefined && same(drawn(line.value), drawn(want.value));
+      if (isSaid && want.at === undefined) continue;
+      writeFor(at, view, key, want.value, want.at);
     }
   }
 }
@@ -466,11 +490,16 @@ function drawnWeather(config: Raw, view: Types.EffectiveView): Block | undefined
 
 /** The same for a configuration in v8's shape, whose modes hold their weather whole. */
 function drawnNow(config: Raw, view: Types.EffectiveView): Block | undefined {
-  const line = nearest(config, placeOf(config, view), 'weather');
-  return drawnWeather(
-    { weather_entity: config.weather_entity, [OLD_BLOCKS[view].key]: { weather: line?.value } },
-    view,
-  );
+  return drawnBy(config, view, nearest(config, placeOf(config, view), 'weather')?.value);
+}
+
+/** The forecast a line draws in a view, for the configuration's entity. */
+function drawnBy(
+  { weather_entity }: Raw,
+  view: Types.EffectiveView,
+  weather: unknown,
+): Block | undefined {
+  return drawnWeather({ weather_entity, [OLD_BLOCKS[view].key]: { weather } }, view);
 }
 
 /**
@@ -489,24 +518,52 @@ function moveWeather(old: Raw, card: Block): void {
   delete within(card, 'month').weather;
 }
 
-/** Writes each layout's forecast, full size, where v8 would draw another than v7. */
+/**
+ * A forecast that leaves nothing of another it is laid over part by part, as full size's is over the
+ * card's: what only the other one says is emptied.
+ */
+function whole(weather: Block, other: Block): Block {
+  const out: Block = { ...weather };
+  for (const [key, value] of Object.entries(other)) {
+    if (isConfigBlock(value) && isConfigBlock(out[key])) out[key] = whole(out[key], value);
+    else if (!hasOwn(out, key) || out[key] === undefined) out[key] = null;
+  }
+  return out;
+}
+
+/**
+ * Writes each layout's forecast, full size, where v8 would draw another than v7, or than a new line.
+ *
+ * @param overlay - Where to write
+ * @param card - The card it is laid over
+ * @param read - The composed configuration as it stands
+ * @param added - The new line that decides a layout's forecast, if any
+ * @param was - The forecast v7 drew
+ */
 function settleWeather(
   overlay: Block,
+  card: Raw,
   read: () => Raw,
-  wanted: (view: Types.EffectiveView, place: Place) => Block | undefined | 'as is',
+  added: (view: Types.EffectiveView, place: Place) => Written | undefined,
+  was: (view: Types.EffectiveView) => Block | undefined,
 ): void {
-  const want = VIEWS.map((view) => [view, wanted(view, placeOf(read(), view))] as const);
-  const drawn = want.map(([, each]) => each).find((each): each is Block => isConfigBlock(each));
-  if (drawn && drawn.entity !== read().weather_entity) overlay.weather_entity = drawn.entity;
-  const now = read();
-  for (const [view, each] of want) {
-    if (each === 'as is' || same(each, drawnNow(now, view))) continue;
+  let now = read();
+  const old = VIEWS.filter((view) => !added(view, placeOf(now, view)));
+  const drawn = old.map(was).find((each) => each !== undefined);
+  if (drawn && drawn.entity !== now.weather_entity) {
+    overlay.weather_entity = drawn.entity;
+    now = read();
+  }
+  for (const view of VIEWS) {
+    const line = added(view, placeOf(now, view));
+    const each = line ? drawnBy(now, view, line.value) : was(view);
+    if (same(each, drawnNow(now, view))) continue;
     const { layout, mode } = OLD_BLOCKS[view].place;
-    const at = layout === 'agenda' ? block(overlay[layout])[mode] : overlay[layout];
-    // Whole, since full size's forecast is laid over the card's part by part.
+    const held = (from: Raw) =>
+      block(block(layout === 'agenda' ? block(from[layout])[mode] : from[layout]).weather);
     const weather = each
-      ? without(each, ['entity'])
-      : { ...block(block(at).weather), position: 'none' };
+      ? whole(without(each, ['entity']), without(held(card), ['entity']))
+      : { ...held(overlay), position: 'none' };
     writeFor(overlay, view, 'weather', weather);
   }
 }
@@ -527,7 +584,7 @@ function yieldTo(added: Raw, at: Block): void {
 /** Lays the new lines over a block. One that stands for no value takes nothing's place. */
 function lay(at: Block, added: Raw): void {
   for (const [key, value] of Object.entries(added)) {
-    if (isConfigBlock(value) && isConfigBlock(at[key]) && key !== 'weather') lay(at[key], value);
+    if (isConfigBlock(value) && isConfigBlock(at[key])) lay(at[key], value);
     else if (isConfigBlock(value) || !hasOwn(at, key) || isWritten(added, key)) {
       at[key] = clone(value);
     }
@@ -584,10 +641,10 @@ function writeCardStarts(card: Block, old: Raw, was: OldSurface, kind: TodoKind)
   if (was.byWeek || countsWeeks(old.month)) within(card, 'month', 'weeks').count = was.weeks;
 }
 
-/** The new lines on the card's modes, where they meet what the old ones made of them. */
-function layCard(card: Block, added: Raw): void {
-  lay(card, without(added, ['overlay']));
-  const agenda = block(card.agenda);
+/** Lays the new lines over the card or `overlay`, its modes where the old ones made something else. */
+function layOver(at: Block, added: Raw): void {
+  lay(at, without(added, ['overlay']));
+  const agenda = block(at.agenda);
   const own = block(added.agenda);
   if (!Array.isArray(agenda.modes) || agenda.modes.includes(agenda.mode)) return;
   if (agenda.mode === undefined) return;
@@ -632,7 +689,14 @@ function writeFullStarts(
   const newMode = block(added.month).mode !== undefined;
   const mode = was.byWeek !== on.byWeek || (newMode && ownStart);
   if (mode) within(overlay, 'month').mode = was.byWeek ? 'weeks' : 'full_month';
-  if (was.weeks !== on.weeks || (mode && was.byWeek) || countsWeeks(month)) {
+  // A count written away in `overlay` stays away, whatever a new line says on the card.
+  const counts = block(block(card.month).weeks).count;
+  const away =
+    counts !== undefined &&
+    counts !== was.weeks &&
+    month !== undefined &&
+    (!isConfigBlock(month) || month.weeks !== undefined);
+  if (was.weeks !== on.weeks || (mode && was.byWeek) || countsWeeks(month) || away) {
     within(overlay, 'month', 'weeks').count = was.weeks;
   }
 }
@@ -668,29 +732,59 @@ function inOrder(config: Block, like: Raw): Block {
   );
 }
 
+/** Whether a key anywhere is `undefined`, which Home Assistant's dialog cannot write as YAML. */
+const holdsUndefined = (value: unknown): boolean =>
+  value === undefined ||
+  (typeof value === 'object' && value !== null && Object.values(value).some(holdsUndefined));
+
+/** A configuration in v8's shape, and what was found on the way. */
+export interface Upgrade {
+  /** The input itself where it is v8's already, or needs a newer version. */
+  readonly config: Raw;
+  /**
+   * The step into profiles of a card without a new line, which is by far the longest on a card of
+   * many calendars, and which what a device remembers is found by (`utils/choice-carry.ts`).
+   */
+  readonly profiles?: Profiles.Migration;
+}
+
 /**
  * A configuration in v8's shape.
  *
  * @param raw - The configuration as written, in any shape
  * @returns It: the input itself where it is v8's already, or needs a newer version
  */
-export function migrate(raw: Raw): Raw {
+export const migrate = (raw: Raw): Raw => upgrade(raw).config;
+
+/**
+ * {@link migrate}, with the step into profiles for whoever needs both.
+ *
+ * @param raw - The configuration as written, in any shape
+ * @returns Both
+ */
+export function upgrade(raw: Raw): Upgrade {
   const shape = shapeOf(raw);
-  if (shape === 'future') return raw;
+  if (shape === 'future') return { config: raw };
   if (shape === 'v8') {
-    return raw.config_version === V8_CONFIG_VERSION
-      ? raw
-      : { ...raw, config_version: V8_CONFIG_VERSION };
+    const config = holdsUndefined(raw) ? clone(raw) : raw;
+    return {
+      config:
+        config.config_version === V8_CONFIG_VERSION
+          ? config
+          : { ...config, config_version: V8_CONFIG_VERSION },
+    };
   }
 
   // A card that says 8 was written under v8's order, whatever old line it holds as well.
   const newOrder = raw.config_version === V8_CONFIG_VERSION;
   const { added, rest } = splitLines(raw);
-  const profiles = Profiles.migrate(
+  const step = Profiles.migrate(
     newOrder ? { ...rest, config_version: Profiles.PROFILES_CONFIG_VERSION } : rest,
-  ).config;
-  const kind = kindOf(profiles);
-  let old = withoutAnswered(clone(profiles), added);
+  );
+  const tree = step.config;
+  const kind = kindOf(tree);
+  // What follows never reads who the card shows, which on a large card is most of it.
+  let old = withoutAnswered(clone(without(tree, ['profiles'])), added);
   const on = oldCard(old, kind);
   const oldFull = overlayConfig(old);
   const full = oldFullSize(old, oldFull, kind, on);
@@ -700,15 +794,19 @@ export function migrate(raw: Raw): Raw {
   const settledFull = overlayConfig(old);
 
   // The card: its old lines in their new places, the new ones on top, then what v8 reads otherwise.
-  // A countdown has no line that means no limit, so what full size can only clear stays apart.
+  // What full size can take away for one mode only stays apart.
   const clears = ['list', 'column'].some((key) => block(old.overlay)[key] !== undefined);
-  const card: Block = { ...keepRoot(old), ...moveBlocks(old, clears ? [CLEARED_BY_NULL] : []) };
+  const apart = clears ? COLUMN_OVERRIDE_KEYS.filter(emptyMeansNothing) : [];
+  const card: Block = { ...without(keepRoot(old), BEFORE_PROFILES), ...moveBlocks(old, apart) };
   delete card.overlay;
-  dropRemovedFromCalendars(card);
+  if (hasOwn(tree, 'profiles')) {
+    card.profiles = clone(tree.profiles);
+    itemsOf(card.profiles).forEach((profile) => dropRemovedFrom(block(profile).calendars));
+  }
   moveWeather(old, card);
   writeCardStarts(card, old, on, kind);
   yieldTo(added, card);
-  layCard(card, added);
+  layOver(card, added);
   settle(card, card, (view, key, place) => {
     const line = newLine(added, place, key);
     return line ? { by: 'line', value: line.value } : oldLine(old, view, key, newOrder);
@@ -717,49 +815,78 @@ export function migrate(raw: Raw): Raw {
   // Full size, judged as it is composed.
   const written = block(old.overlay);
   const moved = moveBlocks(written);
-  for (const each of Object.values(moved)) {
-    for (const part of [each as Block, ...Object.values(each as Block).filter(isConfigBlock)]) {
-      for (const key of SIZE_OPTIONS) delete part[key];
+  for (const layout of LAYOUT_NAMES) {
+    if (hasOwn(moved, layout)) {
+      moved[layout] = stripLayout(layout, block(moved[layout]), (key) =>
+        SIZE_OPTIONS.includes(key),
+      );
     }
   }
   const overlay: Block = { ...without(keepRoot(written), NOT_IN_OVERLAY), ...moved };
+  dropRemovedFrom(overlay.entities);
   const addedFull = block(added.overlay);
   writeFullStarts(overlay, { old, card, added, kind }, on, full, settled.day);
   yieldTo(addedFull, overlay);
-  lay(overlay, addedFull);
-  const composed = () => composeFullSize({ ...card, overlay });
+  layOver(overlay, addedFull);
+  const composed = () => composeFullSize({ ...without(card, ['profiles']), overlay });
   const newFull = composeFullSize(added);
   /** The new line that decides an option full size, unless an old one of `overlay`'s own does. */
   const newInFull = (view: Types.EffectiveView, place: Place, key: string) => {
     const own = OLD_BLOCKS[view];
     const oldOwn =
-      own.place.layout === 'agenda' &&
+      (own.place.layout === 'agenda' || fitsDays(view, key)) &&
       isWritten(written[own.key], key) &&
       !newLine(addedFull, place, key);
     return oldOwn ? undefined : newLine(newFull, place, key);
   };
+  let brought: Block | undefined;
+  const byDayLine = (key: string) =>
+    (brought ??= lineDefaults({ ...old, profiles: tree.profiles }, oldFull))[key];
   const builtIn = (view: Types.EffectiveView, key: string) =>
-    lineDefaults(old, oldFull)[key] ??
+    byDayLine(key) ??
     (DEFAULT_CONFIG as unknown as Block)[key] ??
     VIEW_BLOCKS[view]!.onlyDefaults[key];
-  settle(overlay, composed(), (view, key, place, found) => {
+  const now = composed();
+  const outside = without(now, LAYOUT_NAMES);
+  settle(overlay, now, (view, key, place, found) => {
     const line = newInFull(view, place, key);
     if (line) return { by: 'line', value: line.value };
     const was = oldLine(key === DAYS ? settledFull : oldFull, view, key, newOrder);
+    // Without the line v8 finds in a layout's block it would read what v7 did, and it can go.
+    if (
+      found &&
+      found.from !== 'card' &&
+      emptyMeansNothing(key) &&
+      (was.value === undefined || !same(found.value, was.value))
+    ) {
+      const left = nearest(outside, place, key)?.value;
+      if (same(left ?? null, was.value ?? null)) return { by: 'line', value: null, at: found.from };
+    }
+    // The day line takes an empty line for the whole card as none.
+    const fromRoot = was.by === 'line' && !isWritten(oldFull[OLD_BLOCKS[view].key], key);
+    if (found && found.from !== 'card' && fromRoot && was.value === null && byDayLine(key)) {
+      return { by: 'nothing', value: byDayLine(key) };
+    }
     // Nothing was written, and v8 finds a line: the built-in value has to be said.
     return found && was.by === 'nothing' && was.value === undefined
       ? { by: 'nothing', value: builtIn(view, key) }
       : was;
   });
-  settleWeather(overlay, composed, (view, place) =>
-    newInFull(view, place, 'weather') ? 'as is' : drawnWeather(oldFull, view),
+  settleWeather(
+    overlay,
+    card,
+    composed,
+    (view, place) => newInFull(view, place, 'weather'),
+    (view) => drawnWeather(oldFull, view),
   );
 
   prune(card);
   prune(overlay);
+  // A key v7 didn't know, whose name v8 gave a layout, and no block: it says nothing in either.
+  if (!hasOwn(card, 'agenda') && hasOwn(old, 'agenda')) card.agenda = old.agenda;
   if (Object.keys(overlay).length > 0) card.overlay = overlay;
   card.config_version = V8_CONFIG_VERSION;
-  return inOrder(card, profiles);
+  return { config: inOrder(card, tree), ...(shape === 'old' && { profiles: step }) };
 }
 
 /** What the day line brings where nothing is written, which counts as a default of the card's. */

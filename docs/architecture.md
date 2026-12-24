@@ -613,15 +613,18 @@ the card calls it yet.
 - **`migrate.ts`** upgrades any older card. `config/migrate.ts` runs first and never changes what it
   returns, since devices keep their choices under its fingerprint.
 - **`resolve.ts`** holds the rule for which value wins (`nearest`), and what a card opens in and
-  offers. **`overlay.ts`** composes the card opened full size.
+  offers. **`overlay.ts`** composes the card opened full size. A default written out is not the same
+  as nothing written where an option's default is that nobody wrote it (`emptyMeansNothing`), so
+  there an empty line in `overlay` takes the card's away.
 - **`runtime.ts`** is the only link to the rest of the card. It turns v8's modes into today's four
   views, handing each view the lines `nearest` finds in the block that view has always read, so
   `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
   the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
-  fills in its own row.
+  fills in its own row, and `tests/v8-runtime.test.ts` holds each row to its types, option by option.
 
 `tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
-corpus (`scripts/v7-oracle/README.md`).
+corpus (`scripts/v7-oracle/README.md`), and `tests/v8-by-hand.test.ts` over cards written the way
+people write them, with what no card in the docs holds.
 
 ### The Editor
 

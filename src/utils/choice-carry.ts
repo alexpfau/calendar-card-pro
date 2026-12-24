@@ -6,9 +6,10 @@
  * fingerprint of the upgraded configuration, which the first save doesn't change, and in stores of
  * its own, so that a v7 card on the same Home Assistant can't strip what it doesn't know.
  *
- * A record is written to its new place before the old one goes, so a full storage loses nothing:
- * the next load tries again. Nothing marks it as carried. Every old record of the card goes with
- * the first one carried, so a Reset finds nothing left to come back.
+ * A record is written to its new place, and seen among those kept there, before the old one goes, so
+ * neither a full storage nor a store full of newer records loses anything: the next load tries
+ * again. Nothing marks it as carried. Every old record of a place goes with the first one carried
+ * there, so a Reset finds nothing left to come back.
  *
  * Each store goes by itself: a device may hold a layout under one key and its to-dos under the
  * other. The caller keeps the editor's preview out, and a card that reads none of it.
@@ -66,16 +67,20 @@ function readRecords(storage: ChoiceStorage, name: string): Records | undefined 
   }
 }
 
-/** Writes a store back with its newest records; whether it holds them now. */
-function writeRecords(storage: ChoiceStorage, name: string, records: Records): boolean {
-  const kept = Object.entries(records)
-    .sort(([, a], [, b]) => Number(b.at ?? 0) - Number(a.at ?? 0))
-    .slice(0, MAX_RECORDS);
+/** The newest records, as many as a store keeps. */
+function newest(records: Records): Records {
+  return Object.fromEntries(
+    Object.entries(records)
+      .sort(([, a], [, b]) => Number(b.at ?? 0) - Number(a.at ?? 0))
+      .slice(0, MAX_RECORDS),
+  );
+}
+
+/** Writes a store back; whether it holds the records now. */
+function writeRecords(storage: ChoiceStorage, name: string, choices: Records): boolean {
   try {
-    if (kept.length === 0) storage.removeItem(name);
-    else {
-      storage.setItem(name, JSON.stringify({ version: 1, choices: Object.fromEntries(kept) }));
-    }
+    if (Object.keys(choices).length === 0) storage.removeItem(name);
+    else storage.setItem(name, JSON.stringify({ version: 1, choices }));
     return true;
   } catch {
     return false;
@@ -149,24 +154,28 @@ export function carryChoices(
     const old = readRecords(storage, STORES[store]);
     const kept = readRecords(storage, storeName(store));
     if (!old || !kept) continue;
-    const found: string[] = [];
-    let added = false;
+    /** The card's old records, each with the place it goes to; none for one that holds nothing. */
+    const found = new Map<string, string | undefined>();
+    const added = new Set<string>();
     for (const from of new Set([keys.profiles, keys.written])) {
       const mine = Object.keys(old).filter((key) =>
         store === 'width' ? readWidthKey(key)[1] === from : key === from,
       );
       for (const key of mine) {
-        found.push(key);
         const to = store === 'width' ? widthKey(readWidthKey(key)[0], keys.key) : keys.key;
-        if (Object.prototype.hasOwnProperty.call(kept, to)) continue;
         const record = translate(old[key], from === keys.profiles ? {} : successors);
-        if (record === undefined) continue;
+        found.set(key, record && to);
+        if (record === undefined || Object.prototype.hasOwnProperty.call(kept, to)) continue;
         kept[to] = { ...record, at: now };
-        added = true;
+        added.add(to);
       }
     }
-    if (found.length === 0 || (added && !writeRecords(storage, storeName(store), kept))) continue;
-    for (const key of found) delete old[key];
+    const holds = newest(kept);
+    const lasts = (to: string) => Object.prototype.hasOwnProperty.call(holds, to);
+    if ([...added].some(lasts) && !writeRecords(storage, storeName(store), holds)) continue;
+    const gone = [...found].filter(([, to]) => to === undefined || lasts(to));
+    if (gone.length === 0) continue;
+    for (const [key] of gone) delete old[key];
     writeRecords(storage, STORES[store], old);
   }
 }

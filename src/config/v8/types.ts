@@ -109,7 +109,10 @@ export interface MonthDayListBlock
   extends
     MonthModeBlock,
     Pick<Types.MonthOverrides, 'narrow_card_height' | 'narrow_card_max_height'> {
-  /** Whether the list under the grid scrolls through days. */
+  /**
+   * Whether the list under the grid scrolls through days. `auto`, the default, is `on` full size
+   * and `off` on any card, a Panel view's included.
+   */
   narrow_scroll?: AutoSwitch;
 }
 

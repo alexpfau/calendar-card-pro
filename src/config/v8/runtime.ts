@@ -19,7 +19,6 @@ import {
   OLD_BLOCKS,
   type Place,
   displayOptions,
-  modesOf,
   viewOf,
 } from './layouts';
 import { type Raw, kindOf, layoutModes, nearest, readStarts } from './resolve';
@@ -31,8 +30,8 @@ import { VIEW_BLOCKS, hasDivergentDefault } from '../view';
 import { VIEWS } from '../views';
 
 /**
- * The mode each of today's views draws: List and Columns their own, Grid and Month the one their
- * layout opens in.
+ * The mode each of today's views draws: the one its layout opens in, where the view draws that one,
+ * else the one v7's block for it speaks for.
  *
  * @param config - A configuration in v8's shape
  * @param view - The view
@@ -41,8 +40,7 @@ import { VIEWS } from '../views';
 export function placeOf(config: Raw, view: Types.EffectiveView): Place {
   const { place } = OLD_BLOCKS[view];
   const opens = { layout: place.layout, mode: layoutModes(config, place.layout).opens };
-  // Agenda's modes are two views; a view that draws every mode of its layout draws the open one.
-  return modesOf(place.layout).every((mode) => viewOf({ ...place, mode }) === view) ? opens : place;
+  return viewOf(opens) === view ? opens : place;
 }
 
 /** A view's block, from the lines v8 finds for it. */
@@ -112,7 +110,9 @@ function switcherLayouts(config: Raw, kind: TodoKind): unknown[] | undefined {
 export function toRuntime(config: Raw, kind: TodoKind = kindOf(config)): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
-    if (key !== 'views' && !(LAYOUT_NAMES as ReadonlyArray<string>).includes(key)) out[key] = value;
+    // A layout's name that holds no block says nothing, and is no part of today's shape either.
+    const isLayout = (LAYOUT_NAMES as ReadonlyArray<string>).includes(key) && isConfigBlock(value);
+    if (key !== 'views' && !isLayout) out[key] = value;
   }
   out.config_version = 7;
   // Nothing draws Year yet; until then a card that opens in it opens in List.

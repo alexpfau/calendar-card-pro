@@ -11,11 +11,16 @@ import { ANNA, type Raw, omit } from './helpers/v8-cards';
 import type { Card } from '../scripts/v7-oracle/comparison.mjs';
 import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
 import * as Profiles from '../src/config/migrate';
-import { V7_LAYOUT_DEFAULTS, migrate } from '../src/config/v8/migrate';
+import { migrate, upgrade } from '../src/config/v8/migrate';
 import { composeFullSize } from '../src/config/v8/overlay';
 import { kindOf, layoutModes, nearest, readStarts } from '../src/config/v8/resolve';
 import type { Mode } from '../src/config/v8/types';
 import { MONTH_PINNED } from '../src/config/view';
+import {
+  hiddenDetails,
+  toldBefore,
+  upgradeWithNotice,
+} from '../src/rendering/editor/hidden-details';
 import { configFingerprint } from '../src/utils/view-choice';
 
 const CORPUS = (readCorpus() as Card[]).map(({ card }) => card as Raw);
@@ -35,9 +40,12 @@ function frozen<T>(value: T): T {
 
 describe('the step into profiles', () => {
   it("returns what v7.3's does, which devices' choices are kept under", () => {
-    for (const card of CORPUS) {
-      const [now, then] = [Profiles.migrate(card).config, v7.migrate(card).config];
-      expect(configFingerprint(now)).toBe(v7.fingerprint(then));
+    for (const [at, card] of CORPUS.entries()) {
+      const then = v7.fingerprint(v7.migrate(card).config);
+      expect(configFingerprint(Profiles.migrate(card).config)).toBe(then);
+      // The same where the upgrade hands it on, which spares a card a second one.
+      const { profiles } = at % 5 === 0 ? upgrade(card) : {};
+      if (profiles) expect(configFingerprint(profiles.config)).toBe(then);
     }
   });
 });
@@ -57,6 +65,11 @@ describe('what it is given', () => {
     expect(migrate(v8)).toBe(v8);
     const newer = frozen({ config_version: 9, column: { days_to_show: 5 } });
     expect(migrate(newer)).toBe(newer);
+    // Home Assistant's dialog can't write `undefined`, which a card made by code may hold.
+    const loose = { ...v8, title: undefined, agenda: { event_gap: undefined, lines: [1] } };
+    expect(Object.entries(migrate(loose))).toEqual(
+      Object.entries({ ...v8, agenda: { lines: [1] } }),
+    );
     // The number is written where it is missing or is no whole one.
     expect(migrate({ ...ANNA, config_version: '7', agenda: {} }).config_version).toBe(8);
   });
@@ -244,14 +257,31 @@ describe('every key has a place', () => {
         },
       }),
     ).toEqual({ overlay: { size: 'screen', entities: ['calendar.ben'] } });
+    // Nor what the card picker left behind, or what v3 took off a calendar.
+    expect(
+      upgraded({
+        _ccp_picker_calendar: ['calendar.anna'],
+        overlay: { entities: [{ entity: 'calendar.ben', max_events_to_show: 3 }] },
+      }),
+    ).toEqual({ overlay: { entities: [{ entity: 'calendar.ben' }] } });
+    // What the step into profiles had nothing to read in, so the saved card is v8's for good.
+    for (const identities of [[], null, ['wrong']]) {
+      expect(migrate({ ...ANNA, identities, list: {} })).toEqual({ ...ANNA, config_version: 8 });
+    }
+    // A key v7 didn't know stays, and says nothing, though a block of that name now would.
+    expect(upgraded({ agenda: 'orange' })).toEqual({ agenda: 'orange' });
+    // Full size's sizes go from where a size stands, not from what the card doesn't know.
+    const odd = { card_height: '1px' };
+    expect(upgraded({ overlay: { time_grid: { ...odd, odd } } })).toEqual({
+      overlay: { time_grid: { odd } },
+    });
   });
 });
 
 describe('the defaults a card relied on', () => {
   it("are v7.3's, 24 of them, and are written where a line for the whole card reaches", () => {
-    expect(V7_LAYOUT_DEFAULTS).toEqual(v7.LAYOUT_DEFAULTS);
     let written = 0;
-    for (const [view, defaults] of Object.entries(V7_LAYOUT_DEFAULTS)) {
+    for (const [view, defaults] of Object.entries<Raw>(v7.LAYOUT_DEFAULTS)) {
       const block = { list: '', column: 'day_cards', grid: 'time_grid', month: 'month' }[view]!;
       for (const [key, value] of Object.entries(defaults)) {
         const other = typeof value === 'boolean' ? !value : typeof value === 'number' ? 77 : '77px';
@@ -532,9 +562,52 @@ describe('one day, full size', () => {
     expect(upgraded({ overlay: five }).overlay.days_to_show).toBeUndefined();
   });
 
-  it('is one day for every view in a card that says 8', () => {
+  it('is one day for every view in a card that says 8, and Time Grid opens in Day', () => {
     const v8 = { config_version: 8, overlay: { days_to_show: 1 } };
-    expect(days(v8)).toEqual(['time_grid', 'days', 1, 1, 1]);
+    expect(days(v8)).toEqual(['time_grid', 'day', 1, 1, 1]);
+  });
+});
+
+describe('what the editor still has to tell the author', () => {
+  const ANNAS = [
+    { entity: 'calendar.anna', event_type: 'timed' },
+    { entity: 'calendar.anna', event_type: 'all_day', show_location: false },
+    'calendar.ben',
+    { entity: 'calendar.cafe', show_description: false, private: true },
+  ];
+
+  it('is taken with the upgrade: the entry that hides a detail, in its new place', () => {
+    const card = { config_version: 5, entities: ANNAS };
+    const { config, hidden } = upgradeWithNotice(card);
+    expect(config).toEqual(migrate(card));
+    expect(hidden).toHaveLength(1);
+    const [{ profile, calendar, fields }] = hidden;
+    const held = (config as Raw).profiles[profile].calendars[calendar];
+    expect([held.entity, held.event_type, fields]).toEqual([
+      'calendar.anna',
+      'all_day',
+      ['location'],
+    ]);
+  });
+
+  it('names what v7.3 names, on every card, and nothing once it was told', () => {
+    let named = 0;
+    CORPUS.forEach((card, at) => {
+      const then = toldBefore(card) ? [] : hiddenDetails(card);
+      // Every card with something to tell, and one in ten of the rest.
+      if (then.length === 0 && at % 10 !== 0) return;
+      const { config, hidden } = upgradeWithNotice(card);
+      const now = hidden.map(
+        ({ profile, calendar }) => (config as Raw).profiles[profile].calendars[calendar].entity,
+      );
+      const before = then.map(({ entry }) => (card.entities as Raw[])[entry].entity);
+      expect(now.sort()).toEqual(before.sort());
+      named += now.length;
+    });
+    expect(named).toBeGreaterThan(10);
+    for (const config_version of [6, 7, 8]) {
+      expect(upgradeWithNotice({ config_version, entities: ANNAS }).hidden).toEqual([]);
+    }
   });
 });
 

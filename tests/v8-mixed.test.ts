@@ -7,9 +7,14 @@ import { describe, expect, it } from 'vitest';
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
 import { ANNA, type Raw, chooser, mixedCard, omit } from './helpers/v8-cards';
 import { DEFAULT_CONFIG, coercePixelLength } from '../src/config/config';
-import { overlayConfig } from '../src/config/overlay';
+import {
+  COMPACT_OPTIONS,
+  DAY_COUNT_OPTIONS,
+  SIZE_OPTIONS,
+  overlayConfig,
+} from '../src/config/overlay';
 import { migrate } from '../src/config/v8/migrate';
-import { CLEARED_BY_NULL, NOT_FROM_THE_CARD, composeFullSize } from '../src/config/v8/overlay';
+import { composeFullSize } from '../src/config/v8/overlay';
 import { isWritten, layoutModes, nearest } from '../src/config/v8/resolve';
 import { shapeOf, splitLines } from '../src/config/v8/shape';
 import type { Layout, Mode } from '../src/config/v8/types';
@@ -151,6 +156,124 @@ describe('each case, before the save and in what is saved', () => {
     expect(reads(saved).config).toEqual(migrate({ ...ANNA, ...saved, config_version: 8 }));
   });
 
+  it('a forecast counts whole over one List and Columns share', () => {
+    const event = { show_temp: false };
+    const shared = { weather: { position: 'event', event } };
+    const { card } = reads({
+      weather_entity: 'weather.home',
+      list: shared,
+      column: shared,
+      agenda: { weather: { position: 'date' } },
+    });
+    expect(card('agenda', 'list', 'weather')).toEqual({ position: 'date' });
+    const { full } = reads({
+      weather_entity: 'weather.home',
+      overlay: { list: shared, column: shared, agenda: { weather: { position: 'date' } } },
+    });
+    expect(full('agenda', 'day_cards', 'weather')).toEqual({ position: 'date' });
+  });
+
+  it('a new forecast full size beats the card’s old ones, before the save and after', () => {
+    const old = { weather: { position: 'date', date: { show_low_temp: true } } };
+    const cases: [Raw, Layout, Mode][] = [
+      [{ list: old, overlay: { agenda: { weather: { position: 'event' } } } }, 'agenda', 'list'],
+      [
+        { column: old, overlay: { agenda: { day_cards: { weather: { position: 'event' } } } } },
+        'agenda',
+        'day_cards',
+      ],
+      [
+        { time_grid: old, overlay: { time_grid: { days: { weather: { position: 'event' } } } } },
+        'time_grid',
+        'days',
+      ],
+    ];
+    for (const [card, layout, mode] of cases) {
+      const first = reads({ weather_entity: 'weather.home', ...card });
+      for (const { full } of [first, reads(first.saved)]) {
+        const drawn = full(layout, mode, 'weather') as Raw;
+        // Whole: nothing of the old one's, which showed the low.
+        expect([layout, mode, drawn.position]).toEqual([layout, mode, 'event']);
+        expect(drawn.date?.show_low_temp ?? false).toBe(false);
+      }
+      expect((first.card(layout, mode, 'weather') as Raw).position).toBe('date');
+    }
+    // One that says the same place away.
+    const none = reads({
+      weather_entity: 'weather.home',
+      list: old,
+      overlay: { agenda: { weather: { position: 'none' } } },
+    });
+    expect((none.full('agenda', 'list', 'weather') as Raw).position).toBe('none');
+  });
+
+  it('a new mode full size opens what it says, whatever the old list offers', () => {
+    const opens = (overlay: Raw) => {
+      const { config, saved } = reads({ overlay });
+      const { opens: mode, offered } = layoutModes(composeFullSize(config), 'agenda');
+      const again = layoutModes(composeFullSize(reads(saved).config), 'agenda');
+      expect(again).toEqual({ opens: mode, offered });
+      return [mode, offered];
+    };
+    const only = (...views: string[]) => ({ toolbar: { view_switcher_layouts: views } });
+    expect(opens({ view: 'column', ...only(), agenda: { mode: 'list' } })).toEqual([
+      'list',
+      ['list', 'day_cards'],
+    ]);
+    expect(opens({ view: 'list', ...only('list'), agenda: { mode: 'day_cards' } })).toEqual([
+      'day_cards',
+      ['list', 'summary', 'day_cards'],
+    ]);
+    expect(opens({ view: 'column', ...only('column'), agenda: { modes: ['summary'] } })).toEqual([
+      'summary',
+      ['summary'],
+    ]);
+  });
+
+  it('full size keeps its own old fit, and its own count of weeks, against a new line', () => {
+    for (const [key, card, full] of [
+      ['min_day_width', 70, 100],
+      ['min_days_to_show', 2, 4],
+      ['min_days_fallback', 'cramp', 'list'],
+    ] as const) {
+      const config = migrate({
+        ...ANNA,
+        time_grid: { days: { [key]: card } },
+        overlay: { time_grid: { [key]: full } },
+      });
+      const at = (from: Raw) => nearest(from, { layout: 'time_grid', mode: 'days' }, key)?.value;
+      expect([key, at(config), at(composeFullSize(config))]).toEqual([key, card, full]);
+    }
+    const weeks = (month: unknown) => {
+      const { config } = reads({ month: { weeks: { count: 4 } }, overlay: { month } });
+      const count = (from: Raw) => nearest(from, { layout: 'month', mode: 'weeks' }, 'count');
+      return [count(config)?.value, count(composeFullSize(config))?.value];
+    };
+    expect(weeks({ weeks: null })).toEqual([4, 6]);
+    expect(weeks({ weeks: 2 })).toEqual([4, 2]);
+    expect(weeks({ event_gap: '1px' })).toEqual([4, 4]);
+    expect(weeks({ weeks: { count: 3 } })).toEqual([4, 3]);
+  });
+
+  it('a forecast keeps nothing of the one it replaces full size', () => {
+    const cases: Raw[] = [
+      {
+        weather_entity: 'weather.home',
+        list: { weather: { position: 'event', event: { show_temp: false, color: 'red' } } },
+        overlay: { agenda: { weather: { position: 'event' } } },
+      },
+      {
+        weather: { entity: 'weather.home', event: { color: 'red' } },
+        overlay: { agenda: { weather: { position: 'event' } } },
+      },
+    ];
+    for (const card of cases) {
+      const drawn = reads(card).full('agenda', 'list', 'weather') as Raw;
+      expect(drawn.position).toBe('event');
+      expect([drawn.event?.color, drawn.event?.show_temp ?? true]).toEqual([undefined, true]);
+    }
+  });
+
   it('views answers what To-dos’ own place said', () => {
     const profiles = [{ id: 'a', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }];
     const card = { profiles, todos: { view_in: 'full_size' }, views: ['agenda', 'todos'] };
@@ -202,9 +325,10 @@ function expectations(card: Raw) {
       return (ofCard[0] ?? ofCard[1] ?? { value: old(rest, view, key, says8) }).value;
     }
     const ofFull = at(added.overlay).map((each) => line(each, key));
-    // An empty line for a limit takes the card's for the same place away, as v7 composes it.
-    const clears = at(added.overlay).map((each) => key === CLEARED_BY_NULL && each?.[key] === null);
-    const taken = NOT_FROM_THE_CARD.includes(key)
+    // An empty line that says nothing takes the card's for the same place away, as v7 composes it.
+    const nothing = ['countdown_max_days', 'past_event_opacity', 'min_lane_width'].includes(key);
+    const clears = at(added.overlay).map((each) => nothing && each?.[key] === null);
+    const taken = [...SIZE_OPTIONS, ...COMPACT_OPTIONS, ...DAY_COUNT_OPTIONS].includes(key)
       ? []
       : ofCard.map((each, index) => (clears[index] ? undefined : each));
     const oldOwn = layout === 'agenda' ? line(rest.overlay?.[block], key) : undefined;

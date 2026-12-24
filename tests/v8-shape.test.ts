@@ -66,6 +66,12 @@ describe('the shape of a card', () => {
     ['old and new, one in overlay', { list: {}, overlay: { view: 'agenda' } }, 'mixed'],
     ['weeks as a number', { config_version: 8, month: { weeks: 3 } }, 'mixed'],
     ['weeks as a block', { config_version: 8, month: { weeks: { count: 3 } } }, 'v8'],
+    [
+      "a new option on one of full size's own calendars",
+      { overlay: { entities: ['calendar.ben', { entity: 'calendar.anna', day_tint: true }] } },
+      'v8',
+    ],
+    ['which are old ones without', { overlay: { entities: [{ entity: 'calendar.anna' }] } }, 'old'],
     ["full size's own calendars", { config_version: 8, overlay: { entities: [] } }, 'v8'],
     ['a new key of the wrong kind', { agenda: null, views: 'month', year: 3 }, 'old'],
   ])('%s', (_name, card, shape) => {

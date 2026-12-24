@@ -227,6 +227,54 @@ describe('nothing is lost on the way', () => {
   });
 });
 
+describe('a store full of later records', () => {
+  const later = (store: ChoiceStore, record: Raw) =>
+    [
+      storeName(store),
+      JSON.stringify({
+        version: 1,
+        choices: Object.fromEntries(
+          Array.from({ length: 50 }, (_, index) => ['["/","card ' + index + '"]', record]),
+        ),
+      }),
+    ] as const;
+
+  it('keeps the old one, and its page’s, until there is room', () => {
+    const at = storage();
+    v7.store(KEYS.profiles, { view: 'grid', widths: { '/wall': 300 } }, at);
+    const crowded = [
+      later('view', { view: 'month', at: 5000 }),
+      later('width', { sidebarWidth: 200, at: 5000 }),
+    ];
+    for (const [name, text] of crowded) at.items.set(name, text);
+    const before = [...at.items];
+    carry(at, EVERY, 1000);
+    expect([...at.items]).toEqual(before);
+    for (const [name] of crowded) at.items.delete(name);
+    carry(at, EVERY, 1000);
+    expect([held(at, '/wall').view, held(at, '/wall').width]).toEqual([
+      { view: 'time_grid' },
+      { sidebarWidth: 300 },
+    ]);
+  });
+
+  it('takes each page that fits, and leaves the rest where it was', () => {
+    const at = storage();
+    const pages = Object.fromEntries(
+      Array.from({ length: 40 }, (_, index) => ['/page-' + index, 200 + index]),
+    );
+    v7.store(KEYS.profiles, { widths: pages }, at);
+    const [name, text] = later('width', { sidebarWidth: 200, at: 5000 });
+    const choices = Object.fromEntries(Object.entries(JSON.parse(text).choices).slice(0, 30));
+    at.items.set(name, JSON.stringify({ version: 1, choices }));
+    carry(at, ['width'], 1000);
+    const moved = Object.keys(pages).filter((path) => held(at, path).width.sidebarWidth);
+    const left = Object.keys(records(at, OLD.width));
+    expect([moved.length, left.length]).toEqual([20, 20]);
+    for (const path of moved) expect(left).not.toContain(JSON.stringify([path, KEYS.profiles]));
+  });
+});
+
 describe('a Reset', () => {
   it("leaves nothing to come back, and another page's width alone", () => {
     const at = storage();

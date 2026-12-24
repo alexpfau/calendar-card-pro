@@ -22,7 +22,7 @@ import {
 } from './layouts';
 import type { Layout, Mode, View } from './types';
 import { hasOwn, isConfigBlock } from '../../utils/helpers';
-import { toValidCardHeight, toValidCardMaxHeight } from '../config';
+import { toValidCardHeight, toValidCardMaxHeight, toValidNumber } from '../config';
 import { readProfiles } from '../profiles';
 import type { TodoKind } from '../todo-config';
 import { inheritsInView } from '../view';
@@ -36,6 +36,10 @@ export type Written = { readonly value: unknown; readonly from: 'mode' | 'layout
 //-----------------------------------------------------------------------------
 // ONE OPTION
 //-----------------------------------------------------------------------------
+
+/** The keys that say `on` or `off`, which YAML 1.1 reads as booleans where they stand bare. */
+const SWITCHES: ReadonlyArray<string> = ['scroll', 'narrow_scroll'];
+const spelledOut = (value: unknown) => (value === true ? 'on' : value === false ? 'off' : value);
 
 /**
  * The heights that take the card's own while unset, in a narrow month and in a compact List: one
@@ -64,11 +68,31 @@ export function isWritten(block: unknown, key: string): block is Record<string, 
 }
 
 /**
+ * The options whose default is that nobody wrote them, which no value says: the days Columns and
+ * Grid shrink to follow the toolbar then, and today's mark sits on the date where the day line is.
+ */
+const DEFAULT_IS_UNWRITTEN: ReadonlyArray<string> = [
+  'min_days_to_show',
+  'today_indicator_position',
+];
+
+/**
+ * Whether an empty line (`null`) for an option says nothing, where for most it resets the option to
+ * its default. In `overlay` such a line takes the card's own for the same place away.
+ *
+ * @param key - The option
+ * @returns True where it does
+ */
+export function emptyMeansNothing(key: string): boolean {
+  return DEFAULT_IS_UNWRITTEN.includes(key) || !isWritten({ [key]: null }, key);
+}
+
+/**
  * The line that decides an option in a mode, and where it stands: the nearest one written.
  *
  * What only one mode reads is read from its block alone. What a layout's modes share without a
- * line for the whole card, `weather` among it, stops at the layout. An option no layout may
- * override is the card's.
+ * line for the whole card, `weather` among it, stops at the layout. What a layout says for all of
+ * its modes at once is read there alone. An option no layout may override is the card's.
  *
  * @param config - A configuration in v8's shape
  * @param place - The mode
@@ -76,17 +100,20 @@ export function isWritten(block: unknown, key: string): block is Record<string, 
  * @returns The line, or undefined where nobody wrote one
  */
 export function nearest(config: Raw, place: Place, key: string): Written | undefined {
-  const { modes, shared } = LAYOUTS[place.layout];
+  const { modes, shared, frame } = LAYOUTS[place.layout];
   const layout = config[place.layout];
+  const found = (block: Raw, from: Written['from']): Written => ({
+    value: SWITCHES.includes(key) ? spelledOut(block[key]) : block[key],
+    from,
+  });
+  if (frame.includes(key)) return isWritten(layout, key) ? found(layout, 'layout') : undefined;
   const mode = isConfigBlock(layout) ? layout[place.mode] : undefined;
   const display = isDisplayOption(place, key);
   const own = modes[place.mode].own.includes(key);
-  const inBlocks = display || key === 'weather' || shared.includes(key);
-  if ((own || inBlocks) && isWritten(mode, key)) return { value: mode[key], from: 'mode' };
-  if (inBlocks && isWritten(layout, key)) return { value: layout[key], from: 'layout' };
-  if ((display || !(own || inBlocks)) && isWritten(config, key)) {
-    return { value: config[key], from: 'card' };
-  }
+  const inBlocks = display || shared.includes(key);
+  if ((own || inBlocks) && isWritten(mode, key)) return found(mode, 'mode');
+  if (inBlocks && isWritten(layout, key)) return found(layout, 'layout');
+  if ((display || !(own || inBlocks)) && isWritten(config, key)) return found(config, 'card');
   return undefined;
 }
 
@@ -104,12 +131,17 @@ export interface LayoutModes {
 /**
  * A layout's modes as its block says. `modes` unwritten, or no list, offers every one; one that
  * names none leaves the layout's own `mode`. A `mode` outside the list is read as the list's first.
+ * A Time Grid of one day is Day, and offers nothing else.
  *
  * @param config - A configuration in v8's shape
  * @param layout - The layout
  * @returns The modes
  */
 export function layoutModes(config: Raw, layout: Layout): LayoutModes {
+  if (layout === 'time_grid') {
+    const days = nearest(config, { layout, mode: 'days' }, 'days_to_show')?.value;
+    if (toValidNumber(days, 1) === 1) return { opens: 'day', offered: ['day'] };
+  }
   const all = modesOf(layout);
   const block = config[layout];
   const { mode, modes } = isConfigBlock(block) ? block : ({} as Record<string, unknown>);

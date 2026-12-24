@@ -5,19 +5,43 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { membersOf } from './helpers/config-types';
 import { configure } from './helpers/v8-candidate';
-import { ANNA, type Raw, chooser, newBlocks, someOptions } from './helpers/v8-cards';
+import { ANNA, type Raw, chooser, newBlocks, omit, someOptions } from './helpers/v8-cards';
 import { DEFAULT_CONFIG, coercePixelLength, switcherEntries } from '../src/config/config';
-import { LAYOUTS, appliesToMode, displayOptions, modesOf, viewOf } from '../src/config/v8/layouts';
-import { composeFullSize } from '../src/config/v8/overlay';
-import { layoutModes, narrowStart, nearest, readStarts } from '../src/config/v8/resolve';
-import { placeOf, toRuntime } from '../src/config/v8/runtime';
-import type { Layout, Mode } from '../src/config/v8/types';
+import * as DayLine from '../src/config/day-line';
 import {
+  LAYOUTS,
+  LAYOUT_NAMES,
+  appliesToMode,
+  displayOptions,
+  modesOf,
+  viewOf,
+} from '../src/config/v8/layouts';
+import { composeFullSize } from '../src/config/v8/overlay';
+import {
+  emptyMeansNothing,
+  layoutModes,
+  narrowStart,
+  nearest,
+  readStarts,
+} from '../src/config/v8/resolve';
+import { placeOf, toRuntime } from '../src/config/v8/runtime';
+import type { Layout, Mode, ModeOf } from '../src/config/v8/types';
+import {
+  COLUMN_DEFAULTS,
+  MONTH_DEFAULTS,
+  TIME_GRID_DEFAULTS,
   VIEW_BLOCKS,
   appliesToView,
   isPinned,
+  narrowFit,
+  resolveCardSize,
+  resolveColumnOption,
+  resolveCompactCardSize,
   resolveEffectiveConfig,
+  resolveMinDayWidth,
+  resolveMinDaysToShow,
   resolveMonthOption,
   resolveTimeGridOption,
 } from '../src/config/view';
@@ -113,7 +137,9 @@ describe('what each mode reads', () => {
       for (const mode of modesOf(layout)) {
         const view = viewOf({ layout, mode });
         for (const key of displayOptions({ layout, mode })) {
-          expect(appliesToMode(key, { layout, mode })).toBe(appliesToView(key, view!));
+          // What nothing draws yet applies as its row says.
+          const applies = view === undefined || appliesToView(key, view);
+          expect(appliesToMode(key, { layout, mode })).toBe(applies);
         }
         for (const key of LAYOUTS[layout].modes[mode].own) {
           const readers = modesOf(layout).filter((each) =>
@@ -123,14 +149,94 @@ describe('what each mode reads', () => {
         }
       }
     }
-    // Nothing draws these yet, so no display option reaches them.
-    for (const [layout, mode] of [
-      ['agenda', 'summary'],
-      ['year', 'planner'],
-    ] as const) {
-      expect(displayOptions({ layout, mode })).toEqual([]);
-      expect(appliesToMode('event_font_size', { layout, mode })).toBe(false);
+  });
+
+  it('is what its types say, option by option, in every mode', () => {
+    const TYPES = {
+      agenda: [
+        'AgendaBlock',
+        {
+          list: 'AgendaListBlock',
+          summary: 'AgendaSummaryBlock',
+          day_cards: 'AgendaDayCardsBlock',
+        },
+      ],
+      time_grid: ['TimeGridBlock', { day: 'TimeGridDayBlock', days: 'TimeGridDaysBlock' }],
+      month: [
+        'MonthBlock',
+        { full_month: 'MonthModeBlock', weeks: 'MonthWeeksBlock', day_list: 'MonthDayListBlock' },
+      ],
+      year: [
+        'YearBlock',
+        {
+          planner: 'YearModeBlock',
+          month_columns: 'YearMonthColumnsBlock',
+          dates: 'YearModeBlock',
+        },
+      ],
+    } satisfies { [L in Layout]: [string, Record<ModeOf[L], string>] };
+    const names = Object.values(TYPES).flatMap(([layout, modes]) => [
+      layout,
+      ...Object.values(modes),
+    ]);
+    const members = membersOf(['src/config/v8/types.ts'], names);
+    const sorted = (...keys: ReadonlyArray<string>[]) => [...new Set(keys.flat())].sort();
+    for (const layout of LAYOUT_NAMES) {
+      const [block, modes] = TYPES[layout] as [string, Record<string, string>];
+      const { shared, frame, modes: rows } = LAYOUTS[layout];
+      expect(modesOf(layout)).toEqual(Object.keys(modes));
+      const display = modesOf(layout).flatMap((mode) => displayOptions({ layout, mode }));
+      expect([block, sorted(Object.keys(members[block]))]).toEqual([
+        block,
+        sorted(Object.keys(modes), frame, shared, display),
+      ]);
+      for (const mode of modesOf(layout)) {
+        expect([mode, sorted(Object.keys(members[modes[mode]]))]).toEqual([
+          mode,
+          sorted(shared, rows[mode].own, displayOptions({ layout, mode })),
+        ]);
+      }
     }
+  });
+
+  it('is found where it stands, in a mode nothing draws yet as well', () => {
+    const at = (layout: Layout, mode: Mode, key: string, card: Raw) =>
+      nearest(card, { layout, mode }, key);
+    const card = { event_gap: '1px', agenda: { event_gap: '2px', summary: { event_gap: '3px' } } };
+    expect(at('agenda', 'summary', 'event_gap', card)).toEqual({ value: '3px', from: 'mode' });
+    const year = { show_countdown: true, year: { dates: { show_countdown: false } } };
+    expect(at('year', 'dates', 'show_countdown', year)).toEqual({ value: false, from: 'mode' });
+    expect(at('year', 'planner', 'show_countdown', year)).toEqual({ value: true, from: 'card' });
+  });
+
+  it('is the layout’s alone where it is about its menu', () => {
+    const switched = (card: Raw) =>
+      nearest(card, { layout: 'time_grid', mode: 'day' }, 'lanes_switch');
+    expect(switched({ time_grid: { lanes_switch: false } })).toEqual({
+      value: false,
+      from: 'layout',
+    });
+    expect(switched({ lanes_switch: false })).toBeUndefined();
+    expect(switched({ time_grid: { day: { lanes_switch: false } } })).toBeUndefined();
+  });
+
+  it('says on and off where YAML made them booleans', () => {
+    const scroll = (month: Raw, mode: Mode = 'weeks', key = 'scroll') =>
+      nearest({ month }, { layout: 'month', mode }, key)?.value;
+    expect([true, false, 'on', 'off', 'auto'].map((value) => scroll({ scroll: value }))).toEqual([
+      'on',
+      'off',
+      'on',
+      'off',
+      'auto',
+    ]);
+    const list = (value: unknown) =>
+      scroll({ day_list: { narrow_scroll: value } }, 'day_list', 'narrow_scroll');
+    expect([list(true), list(false), list('auto')]).toEqual(['on', 'off', 'auto']);
+    // No other option's booleans are touched.
+    expect(
+      nearest({ show_time: true }, { layout: 'month', mode: 'weeks' }, 'show_time')?.value,
+    ).toBe(true);
   });
 
   it("stops at the mode for what is a mode's own, and at the layout for the forecast", () => {
@@ -214,6 +320,30 @@ describe('what opens, and what is offered', () => {
     });
   });
 
+  it('a Time Grid of one day is Day and offers nothing else', () => {
+    const DAY = { opens: 'day', offered: ['day'] };
+    const BOTH = { opens: 'days', offered: ['day', 'days'] };
+    const grid = (card: Raw) => layoutModes(card, 'time_grid');
+    for (const card of [
+      { days_to_show: 1 },
+      { days_to_show: '1' },
+      { time_grid: { days_to_show: 1, mode: 'days', modes: ['days'] } },
+      { days_to_show: 5, time_grid: { days: { days_to_show: 1 } } },
+    ]) {
+      expect([card, grid(card)]).toEqual([card, DAY]);
+    }
+    for (const card of [
+      {},
+      { days_to_show: 5 },
+      { days_to_show: 1, time_grid: { days_to_show: 5 } },
+    ]) {
+      expect([card, grid(card)]).toEqual([card, BOTH]);
+    }
+    // Its own values, and no other layout's modes.
+    expect(placeOf({ days_to_show: 1 }, 'grid').mode).toBe('day');
+    expect(layoutModes({ days_to_show: 1 }, 'agenda').offered).toHaveLength(3);
+  });
+
   it('a narrow card has a start of its own', () => {
     const card = { view: 'month', agenda: { mode: 'day_cards', modes: ['day_cards'] } };
     const at = (narrow: Raw) => {
@@ -228,6 +358,21 @@ describe('what opens, and what is offered', () => {
 });
 
 describe('the modes a view draws', () => {
+  it('stay with their view when another mode of the layout gets one of its own', () => {
+    const row = LAYOUTS.month.modes as Record<string, { view?: string }>;
+    const before = row.day_list;
+    row.day_list = { ...before, view: undefined };
+    try {
+      expect(placeOf({ month: { mode: 'weeks' } }, 'month').mode).toBe('weeks');
+      expect(placeOf({ month: { mode: 'day_list' } }, 'month').mode).toBe('full_month');
+    } finally {
+      row.day_list = before;
+    }
+    expect(placeOf({ month: { mode: 'day_list' } }, 'month').mode).toBe('day_list');
+    expect(placeOf({ agenda: { mode: 'day_cards' } }, 'list').mode).toBe('list');
+    expect(placeOf({ agenda: { mode: 'summary' } }, 'column').mode).toBe('day_cards');
+  });
+
   it('Month in weeks, by its count', () => {
     const month = (block: Raw) => {
       const { merged } = configure(toRuntime({ ...ANNA, month: block }));
@@ -256,6 +401,57 @@ describe('the modes a view draws', () => {
     expect(resolveTimeGridOption(merged, 'min_day_width')).toBe(90);
     expect(placeOf(card, 'grid')).toEqual({ layout: 'time_grid', mode: 'day' });
     expect(resolveEffectiveConfig(merged, 'list').days_to_show).toBe(5);
+  });
+});
+
+describe('an option whose default is that nobody wrote it', () => {
+  /** Everything the card asks a view's options for, whether one was written among it. */
+  const observed = (raw: Raw, view: (typeof VIEWS)[number]) => {
+    const { merged, raw: written, todos } = configure({ config_version: 7, ...raw });
+    const effective = resolveEffectiveConfig(merged, view);
+    const options = omit(effective as Raw, 'list', 'column', 'time_grid', 'month');
+    const line = view === 'list' && DayLine.drawsDayLine(written, view, todos);
+    return JSON.stringify([
+      // Every reader of an option without a built-in value takes `null` as none.
+      Object.entries(options).filter(([, value]) => (value ?? null) !== null),
+      line && DayLine.withDayLine(effective, written, view)._dayLine,
+      DayLine.writtenDayLine(written, view),
+      [resolveCardSize(merged, view), resolveCardSize(merged, view, 'narrow')],
+      view === 'list' && resolveCompactCardSize(merged),
+      (view === 'column' || view === 'grid') && [
+        resolveMinDayWidth(merged, view),
+        resolveMinDaysToShow(merged, view),
+        narrowFit(merged, view),
+      ],
+      Object.keys(TIME_GRID_DEFAULTS).map((key) => resolveTimeGridOption(merged, key as never)),
+      Object.keys(MONTH_DEFAULTS).map((key) => resolveMonthOption(merged, key as never)),
+      Object.keys(COLUMN_DEFAULTS).map((key) => resolveColumnOption(merged, key as never)),
+    ]);
+  };
+
+  it('is one full size can take away, and no other tells a default from nothing', () => {
+    const CARD = {
+      profiles: [{ id: 'a', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }],
+    };
+    const told = VIEWS.flatMap((view) => {
+      const { blockKey, overrideKeys, onlyKeys, onlyDefaults, defaultOverrides } =
+        VIEW_BLOCKS[view]!;
+      const nothing = observed(CARD, view);
+      return [...overrideKeys, ...onlyKeys].filter((key) => {
+        const shipped = defaultOverrides[key] ?? (DEFAULT_CONFIG as unknown as Raw)[key];
+        const value = shipped ?? onlyDefaults[key] ?? null;
+        return observed({ ...CARD, [blockKey]: { [key]: value } }, view) !== nothing;
+      });
+    });
+    // Their built-in values follow the day line, which reads the top level: written, they stand.
+    const byDayLine = ['date_vertical_alignment', 'event_gap'];
+    const sensitive = [...new Set(told)].filter((key) => !byDayLine.includes(key));
+    expect(sensitive).toEqual(
+      expect.arrayContaining(['today_indicator_position', 'min_days_to_show']),
+    );
+    expect(sensitive.filter((key) => !emptyMeansNothing(key))).toEqual([]);
+    // Most options say the same either way, and an empty line resets them.
+    expect(emptyMeansNothing('event_font_size')).toBe(false);
   });
 });
 
@@ -292,7 +488,36 @@ describe('full size, in v8’s shape', () => {
     });
     expect(full.month).toEqual({ day_list: { scroll: 'off' } });
     expect(full.days_to_show).toBe(7);
+    expect('config_version' in composeFullSize({ ...card, config_version: undefined })).toBe(false);
     // A line for a mode beats one for its layout, wherever each stands.
     expect(nearest(full, { layout: 'agenda', mode: 'list' }, 'event_gap')?.value).toBe('4px');
+  });
+
+  it('takes its to-dos from the card, whatever overlay says about them', () => {
+    const card = { ...ANNA, todos: { sidebar: 'auto' }, overlay: { todos: { sidebar: 'open' } } };
+    expect(composeFullSize(card).todos).toEqual({ sidebar: 'auto' });
+    expect('todos' in composeFullSize({ ...ANNA, overlay: { todos: {} } })).toBe(false);
+  });
+
+  it('strips the modes’ blocks of size and nothing the card doesn’t know', () => {
+    const odd = { odd: { card_height: '1px' }, list: { card_height: '2px' } };
+    const full = composeFullSize({ agenda: odd, overlay: { time_grid: odd } });
+    expect(full.agenda).toEqual({ odd: odd.odd, list: {} });
+    expect(full.time_grid).toEqual(odd);
+  });
+
+  it('takes a line away where overlay says none', () => {
+    for (const key of ['countdown_max_days', 'min_days_to_show']) {
+      const card = { agenda: { day_cards: { [key]: 2 } } };
+      const place = { layout: 'agenda', mode: 'day_cards' } as const;
+      const full = (value: unknown) =>
+        nearest(
+          composeFullSize({ ...card, overlay: { agenda: { day_cards: { [key]: value } } } }),
+          place,
+          key,
+        );
+      expect([key, full(null)]).toEqual([key, undefined]);
+      expect([key, full(4)?.value]).toEqual([key, 4]);
+    }
   });
 });
