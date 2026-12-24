@@ -82,6 +82,7 @@ const SURFACE_FAULTS: Record<string, (surface: Surface) => Partial<Surface>> = {
   }),
   card: ({ card }) => ({ card: { ...card, title: 'Another title' } }),
   sidebar: ({ sidebar }) => ({ sidebar: { ...sidebar!, mode: 'today', width: 1 } }),
+  todoText: ({ todoText }) => ({ todoText: { ...todoText, time_font_size: '1px' } }),
   toolbar: ({ toolbar }) => ({ toolbar: { ...toolbar, search: !toolbar.search } }),
   sources: ({ sources }) => ({ sources: { ...sources, entities: [] } }),
 };
@@ -218,6 +219,7 @@ describe('the comparison', () => {
 
   it.each<[string, (surface: Surface) => Partial<Surface>, string]>([
     ['sidebar', () => ({ sidebar: undefined }), 'not answered: sidebar.mode'],
+    ['todoText', () => ({ todoText: undefined }), 'not answered: todoText.event_font_size'],
     [
       'month.count',
       ({ month: { start, weeks } }) => ({ month: { start, weeks } }),
@@ -713,11 +715,11 @@ describe('the generated forecasts and emptied blocks', () => {
       },
     ],
     [
-      'a position that is no word, taken for none',
+      'a position that is no word, taken for the date’s',
       ['forecasts', 'found'],
       (config) => {
         for (const { weather } of surfaces(config)) {
-          if (isBlock(weather) && weather.position === true) weather.position = 'none';
+          if (isBlock(weather) && weather.position === true) weather.position = 'date';
         }
       },
     ],
@@ -737,14 +739,6 @@ describe('the generated forecasts and emptied blocks', () => {
       },
     ],
     [
-      'an emptied block, taken for a line that says null',
-      ['emptied', 'found'],
-      ({ overlay }) => {
-        const full = block({ overlay }, 'overlay');
-        if (full.column === null) full.column = { min_days_to_show: 'null' };
-      },
-    ],
-    [
       'a block full size empties, taken for one it leaves alone',
       ['emptied', 'found'],
       ({ overlay }) => {
@@ -759,6 +753,46 @@ describe('the generated forecasts and emptied blocks', () => {
       const { differences } = compare(misread(change), some(set), options);
       expect(differences.length, set).toBeGreaterThan(0);
     }
+  });
+
+  it('take two texts for one where v7.3 draws them alike, and no more', () => {
+    const on = (lines: Raw): Card[] => [{ card: { ...calendar, ...lines }, from: ['a card'] }];
+    const saying = (position: unknown, days: unknown) =>
+      misread((config) => {
+        if (isBlock(config.weather)) config.weather.position = position;
+        if (isBlock(config.column)) config.column.min_days_to_show = days;
+      });
+    const cards = on({
+      weather: { entity: 'weather.home', position: true },
+      column: { min_days_to_show: null },
+    });
+    for (const [position, days] of [
+      ['none', 'null'],
+      ['off', ''],
+    ]) {
+      expect(compare(saying(position, days), cards, options).differences).toEqual([]);
+    }
+    const faults = compare(saying('date', 3), cards, options).differences;
+    expect(new Set(faults.map(({ option }) => option))).toEqual(
+      new Set(['weather', 'min_days_to_show']),
+    );
+  });
+
+  it('find a text size for the whole card moved into its layouts, which the to-dos then lose', () => {
+    const lines = { todo_lists: ['todo.anna'], event_font_size: '20px' };
+    const cards: Card[] = [{ card: { ...calendar, ...lines }, from: ['a card of its own'] }];
+    const moving = misread((config) => {
+      const { event_font_size: size } = config;
+      delete config.event_font_size;
+      for (const key of ['list', 'column', 'time_grid', 'month']) {
+        config[key] = { ...block(config, key), event_font_size: size };
+      }
+    });
+    const { differences } = compare(moving, cards, options);
+    expect(new Set(differences.map(({ what, option }) => `${what} ${option}`))).toContain(
+      'todoText event_font_size',
+    );
+    expect(differences.some(({ what }) => what === 'option' || what === 'card')).toBe(true);
   });
 
   it('tell week numbers that are off from an answer that is missing', () => {
