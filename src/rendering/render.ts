@@ -1912,7 +1912,7 @@ function renderDayAddButton(
 ): TemplateResult {
   if (!dayAdd) return content;
   return html`<div
-    class=${dayAdd.apart ? 'day-add-button day-opens-apart' : 'day-add-button'}
+    class=${dayAdd.apart ? 'day-opens-apart' : 'day-add-button'}
     role="button"
     tabindex="0"
     aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}

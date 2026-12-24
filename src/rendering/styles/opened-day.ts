@@ -1,7 +1,6 @@
 /**
  * An opened day (backlog item 772): the way back over the heading, what follows the day's name in
- * it, the marks a date that opens its day carries, and a wide month's days while a press opens
- * them.
+ * it, and the marks a date that opens its day carries.
  */
 
 import { type CSSResult, css } from 'lit';
@@ -23,20 +22,25 @@ export const openedDayStyles: CSSResult = css`
   /* ----- The way back -----
 
      It stands where the title stands over the month, on a line of the title's height, so opening a
-     day on a card with a title moves nothing under it. Its press area reaches past the line, to
-     32px, as the month's button does below it. */
+     day on a card with a title moves nothing under it. The button reaches past the line, to 32px,
+     and past the words, so what a press answers is what the pointer washes; its hover, press and
+     ring are the month button's (HOVER MOTION, styles.ts). */
   .day-way-back {
-    position: relative;
     display: flex;
     flex: none;
     align-items: center;
     align-self: flex-start;
     gap: 4px;
+    box-sizing: border-box;
     width: max-content;
     max-width: 100%;
+    height: 32px;
     margin: 0;
-    padding: 0;
+    margin-block: calc((1.2em - 32px) / 2);
+    margin-inline-start: -8px;
+    padding: 0 8px;
     border: none;
+    border-radius: 999px;
     background: none;
     color: ${DAY_LINK_INK};
     font: inherit;
@@ -46,14 +50,6 @@ export const openedDayStyles: CSSResult = css`
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  .day-way-back::before {
-    content: '';
-    position: absolute;
-    inset-block: calc((1.2em - 32px) / 2);
-    inset-inline: -8px;
-    border-radius: 999px;
   }
 
   .day-way-back > svg {
@@ -73,30 +69,11 @@ export const openedDayStyles: CSSResult = css`
     white-space: nowrap;
   }
 
-  @media (hover: hover) {
-    .day-way-back:hover::before {
-      background-color: ${EVENT_WASH_HOVER};
-    }
-  }
-
-  .day-way-back:active::before {
-    background-color: ${EVENT_WASH_PRESSED};
-  }
-
-  .day-way-back:focus {
-    outline: none;
-  }
-
-  .day-way-back:focus-visible::before {
-    outline: 2px solid var(--calendar-card-focus-ring-color);
-    outline-offset: -2px;
-  }
-
   /* Without the toolbar's heading it stands on a line of its own, under the title and over the
      day's date. */
   .header-container > .day-way-back {
     clear: both;
-    margin-block-end: 12px;
+    margin-block-end: calc((1.2em - 32px) / 2 + 12px);
   }
 
   /* ----- The day in the heading ----- */
@@ -141,7 +118,7 @@ export const openedDayStyles: CSSResult = css`
   }
 
   .day-facts > .weather ha-icon {
-    --mdc-icon-size: 18px;
+    --mdc-icon-size: 1.3em;
   }
 
   .day-facts > .week-number {
@@ -208,12 +185,23 @@ export const openedDayStyles: CSSResult = css`
   }
 
   /* Where the rest of the day adds an event, the date's own box is what opens it, and a hairline
-     says where the two meet: one look in every view. */
+     says where the two meet: one look in every view. It washes as an image, so today's tile stays
+     under it. */
   .day-opens-apart {
     border-radius: 6px;
     outline: 1px solid var(--divider-color);
     outline-offset: 2px;
     cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .day-opens-apart:hover {
+      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
+    }
+  }
+
+  .day-opens-apart:active {
+    background-image: linear-gradient(${EVENT_WASH_PRESSED}, ${EVENT_WASH_PRESSED});
   }
 
   .day-opens-apart:focus-visible {
@@ -226,32 +214,32 @@ export const openedDayStyles: CSSResult = css`
     max-width: 100%;
   }
 
-  /* ----- A wide month's days while a press opens them -----
-
-     The whole day answers, its number and its empty space alike. A background image, so the
-     weekend's and today's tints stay under it. */
-  .month-container.month-opens .month-day {
-    cursor: pointer;
-  }
-
-  @media (hover: hover) {
-    .month-container.month-opens .month-day:hover {
-      background-image: linear-gradient(${EVENT_WASH_HOVER}, ${EVENT_WASH_HOVER});
-    }
-  }
-
   .month-date > .day.day-opens-apart {
     outline-offset: 1px;
     pointer-events: auto;
   }
 
-  @supports not (color: color-mix(in srgb, red, blue)) {
+  @media (forced-colors: active) {
     @media (hover: hover) {
-      .day-way-back:hover::before {
-        background-color: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      .day-opens-apart:hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
       }
+    }
 
-      .month-container.month-opens .month-day:hover {
+    .day-opens-apart:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .day-way-back {
+      color: var(--primary-text-color);
+    }
+
+    @media (hover: hover) {
+      .day-opens-apart:hover {
         background-image: linear-gradient(
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX},
           ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX}
@@ -259,8 +247,11 @@ export const openedDayStyles: CSSResult = css`
       }
     }
 
-    .day-way-back:active::before {
-      background-color: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    .day-opens-apart:active {
+      background-image: linear-gradient(
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX},
+        ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX}
+      );
     }
   }
 `;

@@ -124,13 +124,17 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   Assistant action, or nothing (the card's own actions act on the whole card, so they count as
   nothing here). `_runEventAction` opens the popover or forwards the filled action under the
   event's own calendar.
-- **Day taps.** `dayActionKind` reads `day_tap_action` as `add`, a Home Assistant action, or
-  nothing, as `eventActionKind` reads an event's. `_runDayTap` runs both through one path, from a
+- **Day taps.** `dayActionKind` reads `day_tap_action` as `open`, `panel`, `add`, a Home Assistant
+  action, or nothing, as `eventActionKind` reads an event's. `dayPresses` (`day-press.ts`) turns that
+  into what a press does on a day's date, on its empty space and on an hour, in one order for every
+  view: the author's own action, the card's tap, then the day itself; an action that adds leaves the
+  date to the day. `_runDayPress` runs the answer through one path, from a
   press, a day's button or the day panel's title: `_addEventAt` opens the popover on a new event,
-  as the add button does, and a Home Assistant action is forwarded filled under the first calendar
-  the card shows (`handleDayAction`). Only `add` draws in a grid, and only where a
-  calendar takes new events (`GridEditsController.drawsNewEvents`); it also names a day's button as + is named
-  (`_dayTapsAdd`, `_addName`), and another action leaves the button named by its date.
+  as the add button does, a Home Assistant action is forwarded filled under the first calendar
+  the card shows (`handleDayAction`), and `OpenedDayController.pressDay` opens the day. Only `add`
+  draws in a grid, and only where a calendar takes new events (`GridEditsController.drawsNewEvents`).
+  A day's button is named by what it does (`_dayAddButtons`): as + is named, by the day it opens, or
+  by its date alone.
 
 `eventFields` reads the event from `_source`, not the row, with the calendar's text replacement
 applied, and `fillEventAction` fills `{title}`, `{start}` and the rest into the action's strings.

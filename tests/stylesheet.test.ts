@@ -3728,6 +3728,8 @@ describe("the card's ripple over the toolbar", () => {
   const CONTROLS = [
     '.toolbar-button',
     '.toolbar-month-button',
+    // The way back from an opened day.
+    '.day-way-back',
     '.view-switcher',
     '.date-navigation',
     '.toolbar-legend',

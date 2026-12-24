@@ -10,6 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { pressDaySpace } from './helpers/day-space';
 import { choose } from './helpers/choice';
 import { pickEventDate } from './helpers/event-date-picker';
 import { layOutGrid, setPlaneHeight } from './helpers/grid-geometry';
@@ -43,7 +44,7 @@ type Drawn = HTMLElement & {
 };
 type Card = Drawn & {
   setConfig(config: Record<string, unknown>): void;
-  _runDayTap(hit: Hit | undefined): void;
+  _runDayPress(press: 'add', hit: Hit | undefined): void;
 };
 type Popover = Drawn & { showDialog(params: unknown): void };
 
@@ -147,7 +148,7 @@ async function play(ms = 300): Promise<void> {
 
 /** A press on a day of June, at an hour or on its all-day band. */
 async function press(date: number, hour?: number, lane?: string): Promise<void> {
-  card._runDayTap({
+  card._runDayPress('add', {
     timestamp: Date.UTC(2026, 5, date),
     ...(hour === undefined ? { allDay: true } : { minute: hour * 60 }),
     ...(lane !== undefined && { lane }),
@@ -382,9 +383,9 @@ describe('the to-do an add form shows on Grid', { timeout: 30_000 }, () => {
     expect(events()).toEqual([]);
   });
 
-  it('shows a day’s in the band from a press on its date, and its event in the hours', async () => {
+  it('shows a day’s in the band from a press beside its date, and its event in the hours', async () => {
     await mount();
-    drawn('.grid-day-header .day-add-button, .grid-day-header.day-add-button')[3].click();
+    pressDaySpace(card, 3);
     await play();
     expect(events()).toEqual([expect.stringContaining('10:00 - 11:00')]);
     await show('To-do');

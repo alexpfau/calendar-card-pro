@@ -316,9 +316,7 @@ export class OpenedDayController {
     const day = this.dayAsked;
     if (!day) return null;
     this._asked = this._drawn = this._held = this._placed = this._focus = this._config = null;
-    const at = OPENED.indexOf(this);
-    if (at >= 0) OPENED.splice(at, 1);
-    if (OPENED.length === 0) window.removeEventListener('keydown', onPageKey);
+    this._release();
     this._host.requestUpdate();
     return day;
   }
@@ -936,8 +934,14 @@ export class OpenedDayController {
    */
   dayDetached(): void {
     if (this.dayIsOpen && location.pathname !== this._at) this.dropDay();
+    this._release();
+  }
+
+  /** Takes this card's day off those the page's Escape leaves. */
+  private _release(): void {
     const at = OPENED.indexOf(this);
-    if (at >= 0) OPENED.splice(at, 1);
+    if (at < 0) return;
+    OPENED.splice(at, 1);
     if (OPENED.length === 0) window.removeEventListener('keydown', onPageKey);
   }
 

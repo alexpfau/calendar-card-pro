@@ -15,7 +15,6 @@ import * as ViewConfig from '../config/view';
 import * as AddEvent from '../interaction/add-event';
 import * as CalendarChanges from '../interaction/calendar-changes';
 import * as Writes from '../interaction/calendar-writes';
-import type { DayPresses } from '../interaction/day-press';
 import * as EventActions from '../interaction/event-actions';
 import * as EventDetails from '../interaction/event-details';
 import type * as Times from '../interaction/event-times';
@@ -105,7 +104,6 @@ export interface GridEditsHost {
   addEventHiddenIds(): ReadonlySet<string>;
   canAddEvents(): boolean;
   config(): Types.Config;
-  dayPresses(): DayPresses;
   detailsParams(
     event: Types.CalendarEventData,
     color: string | undefined,
@@ -123,6 +121,8 @@ export interface GridEditsHost {
   ): { canEdit: boolean; canDelete: boolean };
   hass(): Types.Hass | undefined;
   holdIndicator(): HTMLElement | null;
+  /** Whether an hour is set to take a new event, whichever calendars could take one now. */
+  hoursAdd(): boolean;
   isBeingEdited(): boolean;
   isExpanded(): boolean;
   laneCalendars(lane: string | undefined): ReadonlyArray<string>;
@@ -303,7 +303,7 @@ export class GridEditsController {
       this._host.effectiveView(),
       this._host.pageShown(),
       this._host.isBeingEdited(),
-      this._host.dayPresses().hours,
+      this._host.hoursAdd(),
       lanes,
       ...days,
     ].join('|');
@@ -698,7 +698,7 @@ export class GridEditsController {
 
   /** Whether a press on this card's day adds in Grid, which shows there what the form is adding. */
   get gridDaysAdd(): boolean {
-    return this._host.effectiveView() === 'grid' && this._host.dayPresses().hours === 'add';
+    return this._host.effectiveView() === 'grid' && this._host.hoursAdd();
   }
 
   /**

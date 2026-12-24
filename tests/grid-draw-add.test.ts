@@ -231,10 +231,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('a press on a date in a grid', () => {
-  /** Presses Thursday's date, June 18, as a mouse or a finger does. */
+describe('a press on a day’s header in a grid', () => {
+  /** Presses Thursday's header beside its date, June 18, as a mouse or a finger does. */
   const pressDate = async (card: Card) => {
-    const date = all(card, '.grid-day-header')[1].querySelector<HTMLElement>('.day-add-button')!;
+    const date = all(card, '.grid-day-header')[1].querySelector<HTMLElement>('.column-day-header')!;
     pointer(date, 'pointerdown', X(1), 20, 'mouse');
     pointer(date, 'pointerup', X(1), 20, 'mouse');
     await settle();

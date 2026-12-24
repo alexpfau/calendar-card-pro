@@ -859,11 +859,21 @@ class CalendarCardPro extends LitElement {
 
   /** What a press does on each place of a day now, in the one order every view follows. */
   private get _dayPresses(): DayPresses {
+    return this._pressesWhere(() => this._addsOnDay);
+  }
+
+  /**
+   * What a press on a day does here.
+   *
+   * @param canAdd - Whether an event or a to-do can be added
+   * @returns What each place on the day does
+   */
+  private _pressesWhere(canAdd: () => boolean): DayPresses {
     return dayPresses({
       action: this.config.day_tap_action,
       written: 'day_tap_action' in this._rawConfig,
-      canAdd: this._addsOnDay,
-      cardTaps: this._hasTapAction,
+      canAdd,
+      cardTaps: () => this._hasTapAction,
       fullSize: this.overlayFrame !== undefined,
       alone: this.effectiveView === 'grid' && this._drawnGridDays === 1,
       edited: this._isBeingEdited,
@@ -1829,7 +1839,7 @@ class CalendarCardPro extends LitElement {
       config: () => this.config,
       dayAddButtons: () => this._dayAddButtons,
       dayIsOpen: () => this._day.dayIsOpen,
-      dayPresses: () => this._dayPresses,
+      hoursAdd: () => this._pressesWhere(() => true).hours === 'add',
       emptyDays: () => this._emptyDays,
       filterEmptied: (day) =>
         this._filterEmptied(day, {
@@ -9873,6 +9883,7 @@ class CalendarCardPro extends LitElement {
           (day, button) => this._openDayPanel(day, button, false, true),
           this._scroll.daysScrollPx,
           this._day.dayNote(days, Toolbar.drawsToolbar(toolbarNow())),
+          this._dayPresses.hours !== 'card',
         );
       }
 

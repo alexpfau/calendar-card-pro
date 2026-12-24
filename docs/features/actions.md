@@ -79,13 +79,48 @@ toolbar:
 
 :::
 
+## 🔎 Opening a Day
+
+A tap on a day can open that day large, inside the card: its hours, its all-day events and to-dos, and everything on it, with one press to come back. Set `day_tap_action` to `open-day`:
+
+```yaml
+type: custom:calendar-card-pro
+view: month
+profiles:
+  - calendars:
+      - calendar.anna
+day_tap_action:
+  action: open-day
+```
+
+- **What opens a day.** In a wide month, the whole day, its number and its empty part alike. In the other layouts the day's date: in List the date beside the events, in Columns and Grid the day's header, and on a narrow month the selected day's name over its list. An event and a "+N more" keep their own tap. A small arrow beside a date in Grid and over a narrow month's list says that it opens.
+- **What it shows.** The whole day, as [grid view](/features/grid-view) draws one: events that are over too, and as many hours as the day's events need. What the calendar filter hides stays hidden. Where a profile names a [lane](/features/lanes), or a layout draws lanes, and each has room, the day is in lanes.
+- **Where you are.** The heading names the day. A tap on it picks another date, and ‹ and ›, or a swipe, turn a day at a time.
+- **The way back** stands over the heading, named for the layout you came from, such as **← Month**. Escape and the marked layout in the switcher do the same. The layout comes back on the page of the day you saw last, so from December 31 one day on, **← Month** shows January.
+
+The card keeps its height, and the hours scroll inside it, so nothing around it moves. A card taller than the screen shows the day on one screen. Nothing is remembered: a reload, another layout, a change to the card, or going to another page and back ends the day.
+
+Every "+N more" opens the [Day Panel](/features/month-view#the-day-panel) instead, a quick look without leaving the layout, which ends in **Open Day**. To have a tap on a day open the panel too, set `day_tap_action` to `day-panel`. The panel also opens in place of the day on a card too low to show one.
+
+::: details More About Opening a Day
+
+- With `day_tap_action: add-event`, or one of Home Assistant's actions, that action runs on the day instead; with `add-event` the date still [opens the day](#where-you-can-tap-a-day).
+- Written in the card's YAML, `open-day` and `day-panel` win over `tap_action` on a day. A tap anywhere else on the card still runs it.
+- On a day, a tap on an hour does nothing by itself; with `add-event` it adds there. The [add button](#add-event-button) starts a new event on the day shown.
+- The day opens an hour before now for today, and just before the first timed event for any other day.
+- On a card without a toolbar, the way back stands over the day's date.
+- In the [full-size overlay](#opening-the-card-full-size) the day opens inside the overlay, and Escape closes the day first.
+- Nothing opens while the card is being edited.
+
+:::
+
 ## 📆 Tapping a Day to Add an Event
 
 A tap on a day can add an event on it, so a new event starts on the right day without picking a date. Set `day_tap_action` to `add-event`, and a tap where a day shows no event opens a new event on that day in the [event popover](#the-event-popover).
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_list_tap_add.mp4#t=0.001" width="740" height="769" loop muted playsinline controls preload="auto" aria-label="Two days of a family's list on a tablet: a tap on Thursday's date opens the popover there with a new event on Thursday at 10:00, Plumber is typed as the title, and Add saves it between the trash collection and Grandma time"></video><br>
 
-A tap on Thursday's date opens a new event that day at the hour it is now, and Add saves it.
+A tap beside Thursday's date opens a new event that day at the hour it is now, and Add saves it.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -99,7 +134,8 @@ day_tap_action:
 ```
 
 Left at `none`, the default, a tap on a day is a tap on the card and runs `tap_action`. A day can
-also [run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
+also [open large inside the card](#opening-a-day), or
+[run one of Home Assistant's own actions](#running-another-action-from-a-day), such as your
 own script, with the day you tapped filled in. The card's other own actions read as `none`. The
 visual editor's Day Tap Action dropdown, on the **Taps & Refresh** page, offers Add Event, Nothing
 and Home Assistant's actions. Like the add button, adding needs a calendar that
@@ -111,17 +147,21 @@ alone where no calendar takes new events.
 
 Wherever a day shows no event, in every layout:
 
-- **List view:** the day's date, its "No events" line, and the space between its events.
+- **List view:** beside the day's date, its "No events" line, and the space between its events.
 - **Column view:** the day's header, and the empty space under its events.
 - **[Grid view](/features/grid-view):** any empty point of the time grid, which adds at that
   quarter hour; the day's header; and the empty part of the all-day band above it, which adds an
   all-day event. In the grid you can also [draw the event](#drawing-an-event-in-grid-view).
-- **[Month view](/features/month-view):** the empty part of a day, and the day's name over its
-  events: on a narrow month, where a tap on a day selects it, the selected day's name over its
-  list, and its "No events" line, while a press between or under the list's rows runs nothing,
-  not even `tap_action`, so a tap that just misses a row never opens a new event; and on a wide
-  month, the day's name at the top of the panel a day opens in, which is where the keyboard adds,
-  as [Enter and Space open the day](#from-the-keyboard).
+- **[Month view](/features/month-view):** the empty part of a wide month's day, and on a narrow
+  month, where a tap on a day selects it, the "No events" line of a day without any. A press
+  between or under the list's rows runs nothing, not even `tap_action`, so a tap that just misses a
+  row never opens a new event. The day's name at the top of the
+  [Day Panel](/features/month-view#the-day-panel) adds too.
+
+**The date itself opens the day.** With `add-event`, the date, or a wide month's number, stands in a
+thin outline: a tap on it [opens the day](#opening-a-day) inside the card, and a tap anywhere around
+it adds an event. With one of Home Assistant's actions the date runs that action like the rest of the
+day.
 
 A tap on an event is never the day's: the tap is the event's unless its `event_tap_action` is
 `none`, and the card's then. Nor do a grid's `+N` block, which stands for several events, the week numbers,
@@ -194,12 +234,12 @@ anywhere else, on an event included, still runs that action.
 
 ### From the Keyboard
 
-While `day_tap_action` adds events, each day's date in list view, and each day's header in column
-and grid view, is a button named with Home Assistant's own "Add event", or as **+** is on a card
-with to-do lists, and described by its date. Tab to it and press Enter or Space to add on that day, at the hour it is now. A month is
-one stop whose arrow keys move between days: Enter or Space opens a day, and the day's name over
-it, in a narrow month's list or at the top of a wide month's panel, is the button that adds.
-While `day_tap_action` runs another action, the same buttons are named by their date and run it.
+Each day's date in list, column and grid view is a button: Tab to it and press Enter or Space. With
+`add-event` it opens the day, as a tap on it does, and [the add button](#add-event-button) then adds
+on that day; with another action it is named by its date and runs it. A month is one stop whose arrow
+keys move between days. On a wide month Enter does what a tap that opens a day does, the card's own
+`tap_action` included, and Space lists the day in the [Day Panel](/features/month-view#the-day-panel),
+where the day's name adds. On a narrow month both select the day.
 
 ### Running Another Action From a Day
 

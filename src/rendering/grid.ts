@@ -2049,6 +2049,8 @@ export function gridDrawsRing(
  * @param scrollDayPx - The width each day keeps while the grid holds its days below
  *   `min_day_width` under `cramp` and the events area scrolls them sideways, `0` while they
  *   fit
+ * @param dayNote - What it draws of an opened day's date, or undefined while none is open
+ * @param takesHours - Whether a press or a hold on an hour adds there or runs an action
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -2069,6 +2071,7 @@ export function renderGridGroupedEvents(
   openDay?: (date: Date, button: HTMLElement) => void,
   scrollDayPx = 0,
   dayNote?: DayNote,
+  takesHours = false,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2292,7 +2295,7 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
+      class=${`grid-container${scrolls && showAxisLabels ? ' axis-pinned' : ''}${takesHours ? ' takes-hours' : ''}`}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,

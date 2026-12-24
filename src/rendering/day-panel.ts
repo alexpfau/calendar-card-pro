@@ -1423,32 +1423,37 @@ export class DayPanel extends Shell.PopoverShell {
       .day-panel-close:active {
         background-image: linear-gradient(var(--press-wash), var(--press-wash));
       }
-      /* The title's wash fades as the card's do, and in forced colors the title and Close outline
-         their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
+      /* The title's and Open Day's washes fade as the card's do, and in forced colors they and Close
+         outline their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
          backlog item 732). Close's step is a gradient, which cannot fade. */
-      .day-panel-add {
+      .day-panel-add,
+      .day-panel-open {
         transition-property: background-color, box-shadow;
         transition-duration: var(--calendar-card-motion-out, 15ms);
         transition-timing-function: linear;
       }
       @media (hover: hover) {
-        .day-panel-add:hover {
+        .day-panel-add:hover,
+        .day-panel-open:hover {
           transition-duration: var(--calendar-card-motion-in, 15ms);
         }
       }
-      .day-panel-add:active {
+      .day-panel-add:active,
+      .day-panel-open:active {
         transition-duration: var(--calendar-card-motion-press, 15ms);
       }
       @media (forced-colors: active) {
         @media (hover: hover) {
           .day-panel-add:hover:not(:focus-visible),
-          .day-panel-close:hover:not(:focus-visible) {
+          .day-panel-close:hover:not(:focus-visible),
+          .day-panel-open:hover:not(:focus-visible) {
             outline: 1px dashed Highlight;
             outline-offset: -1px;
           }
         }
         .day-panel-add:active:not(:focus-visible),
-        .day-panel-close:active:not(:focus-visible) {
+        .day-panel-close:active:not(:focus-visible),
+        .day-panel-open:active:not(:focus-visible) {
           outline: 3px double Highlight;
           outline-offset: -3px;
         }

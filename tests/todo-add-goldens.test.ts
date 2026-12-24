@@ -31,6 +31,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { pressDaySpace } from './helpers/day-space';
 import { Recorder, deliverWidth, serializeNodes, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -246,13 +247,13 @@ const CASES: ReadonlyArray<Case> = [
     name: 'list-day',
     config: { view: 'list', days_to_show: 3, ...ADD },
     width: 800,
-    open: pressing('.day-add-button'),
+    open: pressDaySpace,
   },
   {
     name: 'columns-day',
     config: { view: 'column', days_to_show: 3, ...ADD },
     width: 900,
-    open: pressing('.column-day-header.day-add-button'),
+    open: pressDaySpace,
   },
   {
     name: 'day-list-header',

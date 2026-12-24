@@ -32,10 +32,10 @@ export interface DayPressContext {
   readonly action: Types.ActionConfig | null | undefined;
   /** Whether the configuration writes one, rather than taking the card's default. */
   readonly written: boolean;
-  /** Whether the card can add an event or a to-do now. */
-  readonly canAdd: boolean;
-  /** Whether the card's own `tap_action` runs something now. */
-  readonly cardTaps: boolean;
+  /** Whether the card can add an event or a to-do now; asked only where the answer counts. */
+  readonly canAdd: () => boolean;
+  /** Whether the card's own `tap_action` runs something now; asked the same way. */
+  readonly cardTaps: () => boolean;
   /** Whether Grid draws this day alone, which is the day opened already. */
   readonly alone: boolean;
   /** Whether this is the full-size card, whose hours take a new event whatever a day's tap opens. */
@@ -68,11 +68,11 @@ export function dayPresses(context: DayPressContext): DayPresses {
   const kind = dayActionKind(context.action);
   if (kind === 'forward') return { date: kind, space: kind, hours: kind };
   if (kind === 'add') {
-    const rest = context.canAdd ? 'add' : 'card';
+    const rest = context.canAdd() ? 'add' : 'card';
     return { date: context.alone ? rest : 'open', space: rest, hours: rest };
   }
   if (kind === 'none') return CARD_ALONE;
-  const hours = context.fullSize && context.canAdd ? 'add' : 'card';
-  if (context.alone || (!context.written && context.cardTaps)) return { ...CARD_ALONE, hours };
+  const hours = context.fullSize && context.canAdd() ? 'add' : 'card';
+  if (context.alone || (!context.written && context.cardTaps())) return { ...CARD_ALONE, hours };
   return { date: kind, space: kind, hours };
 }
