@@ -764,7 +764,7 @@ describe("the list view's event button", () => {
   });
 
   it('wraps the content of every event cell, and leaves the cell a cell', async () => {
-    const { card } = await mount({ ...DETAILS, show_empty_days: true });
+    const { card } = await mount({ ...DETAILS, days_to_show: 4, show_empty_days: true });
 
     expect(cells(card).length).toBeGreaterThan(1);
     for (const cell of cells(card)) {

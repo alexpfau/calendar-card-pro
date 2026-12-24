@@ -41,7 +41,10 @@ they draw what is stored first and when they ask Home Assistant.
    distinct events never merge. List view's `event_order: latest_first` reverses the days and
    each day's events before any limit or empty-day fill, so every one of them keeps from the top
    (`listsLatestFirst`). Each calendar's cap runs next, then `skip_first_events`, then the day and
-   event limits, and the empty-day fill starts where the skip stopped (`continueFrom`).
+   event limits. Once the rows are settled, `stampDayRows` tells each day of a split event a day or
+   more long what it says (`Types.DayRow`): List's first row of an event names its end and keeps its
+   details, its later ones are short. The empty-day fill starts where the skip stopped
+   (`continueFrom`).
 6. **Present.** `buildEventPresentation` runs at render (see
    [Rendering & Views](/architecture-rendering)).
 

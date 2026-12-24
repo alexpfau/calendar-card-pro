@@ -1,5 +1,189 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`list view DOM > keeps a multi-day event on one row with split_multiday_events off 1`] = `
+"<table class=" day-table today ">
+<tr>
+<td style="position: relative;" class="date-column " rowspan="4">
+<div class="weekday">
+      Wed
+    </div>
+<div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
+      17
+    </div>
+<div class="month">
+            Jun
+          </div>
+</td>
+<td class=" event event-first " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Public holiday
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock-outline"></ha-icon>
+<span>All day</span>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<tr>
+<td class=" event event-middle event-now " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Currently running review
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock"></ha-icon>
+<span class="now-time"><span class="now-indicator">Now</span><span>⁨9:30&nbsp;AM⁩ - ⁨11:00&nbsp;AM⁩</span></span>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<tr>
+<td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Upcoming one-to-one
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock-outline"></ha-icon>
+<span>⁨2:00&nbsp;PM⁩ - ⁨3:00&nbsp;PM⁩</span>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<tr>
+<td class=" event event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Dentist
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock-outline"></ha-icon>
+<span>⁨4:00&nbsp;PM⁩ - ⁨5:00&nbsp;PM⁩</span>
+</div>
+</div>
+<div class="location">
+<ha-icon icon="mdi:map-marker-outline"></ha-icon>
+<span>12 High Street</span>
+</div>
+</div>
+</div>
+</td>
+</tr>
+</table>
+<table class=" day-table tomorrow future-day ">
+<tr>
+<td style="position: relative;" class="date-column " rowspan="1">
+<div class="weekday">
+      Thu
+    </div>
+<div class="day">
+      18
+    </div>
+<div class="month">
+            Jun
+          </div>
+</td>
+<td class=" event event-first event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Conference
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock-outline"></ha-icon>
+<span>All day, until Friday, Jun 19</span>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+</table>
+<table class=" day-table future-day ">
+<tr>
+<td style="position: relative;" class="date-column " rowspan="1">
+<div class="weekday">
+      Fri
+    </div>
+<div class="day">
+      19
+    </div>
+<div class="month">
+            Jun
+          </div>
+</td>
+<td class=" event event-first event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
+<span class="event-accent-bar"></span>
+<div class="event-content">
+<div class="summary-row">
+<div class="summary">
+<span class="event-title ">
+          Delivery window
+        </span>
+</div>
+<!--?-->
+</div>
+<div class="time-location">
+<div class="time">
+<div class="time-actual">
+<ha-icon icon="mdi:clock-outline"></ha-icon>
+<span>⁨10:00&nbsp;AM⁩ - ⁨10:30&nbsp;AM⁩</span>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+</table>"
+`;
+
 exports[`list view DOM > renders a custom today indicator position 1`] = `
 "<table class=" day-table today ">
 <tr>
@@ -1210,7 +1394,7 @@ exports[`list view DOM > renders past events when show_past_events is on 1`] = `
 </table>"
 `;
 
-exports[`list view DOM > renders split multi-day events 1`] = `
+exports[`list view DOM > renders the default configuration 1`] = `
 "<table class=" day-table today ">
 <tr>
 <td style="position: relative;" class="date-column " rowspan="4">
@@ -1393,190 +1577,6 @@ exports[`list view DOM > renders split multi-day events 1`] = `
 </tr>
 <tr>
 <td class=" event event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Delivery window
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>⁨10:00&nbsp;AM⁩ - ⁨10:30&nbsp;AM⁩</span>
-</div>
-</div>
-</div>
-</div>
-</td>
-</tr>
-</table>"
-`;
-
-exports[`list view DOM > renders the default configuration 1`] = `
-"<table class=" day-table today ">
-<tr>
-<td style="position: relative;" class="date-column " rowspan="4">
-<div class="weekday">
-      Wed
-    </div>
-<div class="day today-tile" style="color:var(--calendar-card-today-indicator-ink);">
-      17
-    </div>
-<div class="month">
-            Jun
-          </div>
-</td>
-<td class=" event event-first " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Public holiday
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day</span>
-</div>
-</div>
-</div>
-</div>
-</td>
-</tr>
-<tr>
-<td class=" event event-middle event-now " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Currently running review
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock"></ha-icon>
-<span class="now-time"><span class="now-indicator">Now</span><span>⁨9:30&nbsp;AM⁩ - ⁨11:00&nbsp;AM⁩</span></span>
-</div>
-</div>
-</div>
-</div>
-</td>
-</tr>
-<tr>
-<td class=" event event-middle " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Upcoming one-to-one
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>⁨2:00&nbsp;PM⁩ - ⁨3:00&nbsp;PM⁩</span>
-</div>
-</div>
-</div>
-</div>
-</td>
-</tr>
-<tr>
-<td class=" event event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Dentist
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>⁨4:00&nbsp;PM⁩ - ⁨5:00&nbsp;PM⁩</span>
-</div>
-</div>
-<div class="location">
-<ha-icon icon="mdi:map-marker-outline"></ha-icon>
-<span>12 High Street</span>
-</div>
-</div>
-</div>
-</td>
-</tr>
-</table>
-<table class=" day-table tomorrow future-day ">
-<tr>
-<td style="position: relative;" class="date-column " rowspan="1">
-<div class="weekday">
-      Thu
-    </div>
-<div class="day">
-      18
-    </div>
-<div class="month">
-            Jun
-          </div>
-</td>
-<td class=" event event-first event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
-<span class="event-accent-bar"></span>
-<div class="event-content">
-<div class="summary-row">
-<div class="summary">
-<span class="event-title ">
-          Conference
-        </span>
-</div>
-<!--?-->
-</div>
-<div class="time-location">
-<div class="time">
-<div class="time-actual">
-<ha-icon icon="mdi:clock-outline"></ha-icon>
-<span>All day, until Friday, Jun 19</span>
-</div>
-</div>
-</div>
-</div>
-</td>
-</tr>
-</table>
-<table class=" day-table future-day ">
-<tr>
-<td style="position: relative;" class="date-column " rowspan="1">
-<div class="weekday">
-      Fri
-    </div>
-<div class="day">
-      19
-    </div>
-<div class="month">
-            Jun
-          </div>
-</td>
-<td class=" event event-first event-last " style="--calendar-card-event-accent-bar-color: var(--primary-color, #03a9f4); background-color: ;">
 <span class="event-accent-bar"></span>
 <div class="event-content">
 <div class="summary-row">

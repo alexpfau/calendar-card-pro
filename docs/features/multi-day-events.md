@@ -1,91 +1,100 @@
 # Split Multi-Day Events
 
-`split_multiday_events` shows a multi-day event on every day it covers instead of only on its
-first, so a conference, a trip or an on-call week stays visible on each of its days and clashes
-with other events are easy to spot. Set it for the whole card or per calendar:
+A trip, a school break or an on-call week stands on every day it covers, so none of its days reads
+as free. Later days take a short row that says which day it is: "Day 2 of 3". This is
+`split_multiday_events`, on by default in list and column view. Turn it off for the whole card or
+for one calendar to show each event once, on its first day in view:
 
 ```yaml
-# Global option for all calendars
-split_multiday_events: true
+# For all calendars
+split_multiday_events: true # the default
 
-# Entity-specific settings
+# For one calendar
 profiles:
   - calendars:
-      - entity: calendar.family
-        split_multiday_events: true # Show family events on each day
+      - entity: calendar.family # follows the card
   - calendars:
       - entity: calendar.work
-        split_multiday_events: false # Show work events only on first day (default)
+        split_multiday_events: false # one row for the whole event
 ```
 
-It is off by default, except in column view. Grid and Month ignore it and place multi-day events
-themselves.
+Grid and Month ignore it and place multi-day events themselves.
 
 ## ✂️ How Each Day Is Shown
 
-When enabled, multi-day events are split in a way that preserves their original properties:
+For an event a [full day or longer](#which-events-count-their-days), List draws:
 
-- **All-day events** appear as single-day all-day events on each day they cover
-- **Timed multi-day events** are split into:
-  - First day: its start and its own end, as the event reads unsplit (below), such as
-    "10:00 until Friday, Oct 23 at 15:00"
-  - Middle days: full all-day events, reading "All day"
-  - Last day: its end alone, such as "Until 15:00"
+| Day                                             | What its row says                               | Example                               |
+| ----------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| The day it begins                               | The whole event, with its location and details  | "16:00 until Sunday, Dec 13 at 17:00" |
+| The first day in view of one that began earlier | Its real end and the day, with the same details | "Until Friday, Jan 8 · day 3 of 14"   |
+| Every later day                                 | A short row: the title and the day              | "Day 4 of 14"                         |
+| The last day of an event with an end time       | The same, with the time it ends                 | "Until 17:00 · day 3 of 3"            |
 
-Each row names a time the event really starts or ends at, so a day seen on its own, as a month's
-[day list](/features/month-view#the-day-list) shows it, reads true.
+- **Short rows** keep the calendar's avatar or label and leave out the location, the description and
+  the countdown. A tap on any day opens the whole event.
+- **Columns** draw every day in full. A whole day reads "Day 2 of 3" there in place of "All day".
+- **The day stands where the time stands**: under the title, or beside it with
+  [`time_position: title`](/features/event-content#time-beside-the-title). `show_time: false` hides
+  both.
+- **An event under a day that passes midnight**, such as a party from 20:00 to 1:30, has a row on
+  each of its two days, both with its location: "20:00, ends tomorrow at 1:30", then "Until 1:30".
 
-A timed event ending exactly at midnight has no row on the date that midnight opens, even when
-it spans several days. An event ending after midnight still has a final-day row.
+### Limits Count Every Day
 
-Left unsplit, a timed event shows its whole span on its first day: an event from 22:30 to 0:30
-the next day reads "22:30, ends tomorrow at 0:30", and one running on to Friday "9:00 until
-Friday, Oct 23 at 17:00".
+Each day an event covers counts as one event toward
+[`compact_events_to_show`](/features/list-view#compact-mode-event-limits), a calendar's own limit
+and [`skip_first_events`](/features/list-view#continuing-a-list-on-a-second-card). During a school
+break, a card that shows five events can fill with days of the break. To keep the limit for real
+events, show long events once:
 
-Each row stands for its day, which changes what other features show on it:
+```yaml
+list:
+  compact_events_to_show: 5
+  split_multiday_events: false
+```
 
-- A [countdown](/features/event-content#countdown-display) counts to the row's own start, a
-  [count-up](/features/event-content#counting-up-from-past-events) from its own end, and a row
-  under way has neither.
+::: details Options That Read Each Day on Its Own
+
+- With `show_past_events: false`, each day goes once it is over, and the first day left names the
+  event's end.
+- A [countdown](/features/event-content#countdown-display) stands on the event's first row in List,
+  and on every row to come in Columns, each counting to its own day.
 - A [progress bar](/features/event-content#progress-bar-display) measures the whole event and
-  is drawn on today's row, so it keeps growing from one day to the next.
+  is drawn on today's row, so it keeps growing from one day to the next. An event a day or longer
+  shows its day instead.
 - The middle days of a timed event are whole days, so they get an
-  [all-day badge](/features/event-content#which-events-get-one).
-- Every row occupies a single day, so
-  [`show_single_allday_time`](/features/event-content#hiding-the-time-row) governs every all-day
-  row, a timed event's middle days included; its first and last days keep their times.
-- The [day counter](#day-counter) names the row's own day.
+  [all-day badge](/features/event-content#which-events-get-one), and the day follows it.
+- [`show_multiday_allday_time: false`](/features/event-content#hiding-the-time-row) hides the time
+  row, and the day in it, on every day of an all-day event. The days of a timed event keep theirs.
+- An event ending exactly at midnight has no row on the date that midnight opens.
+
+:::
 
 ## 🔢 Day Counter
 
-With the [progress bar](/features/event-content#progress-bar-display) on, an event a day or
-longer says which of its days it is on, such as "Day 12 of 45", in place of its bar, so a course,
-a trip or a vacation shows how far along it is at a glance.
+Each day of a split event names itself. With the
+[progress bar](/features/event-content#progress-bar-display) on, an event you keep in one row does
+too, in place of its bar: "Day 12 of 45", so a course or a vacation shows how far along it is.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_day_counter.png" alt="A list card in dark mode on a phone: a daycare closure over today and tomorrow reads Day 1 of 2 at the end of its time line, while the parcel collection under way below it fills its progress bar with five minutes left" width="386"><br>
 
 A daycare closure over two days reads "Day 1 of 2"; the shorter event under way keeps its bar.
 
-The counter goes where the countdown and the bar go:
+There the counter goes where the countdown and the bar go:
 
 ```yaml
+split_multiday_events: false
 show_progress_bar: true
 ```
 
-| Option              | Type    | Default | Description                                                                                                                       |
-| ------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `show_progress_bar` | boolean | `false` | Show a progress bar on events under way. In list and column view, an event a day or longer shows "Day 2 of 3" on each row instead |
+| Option              | Type    | Default | Description                                                                                                           |
+| ------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `show_progress_bar` | boolean | `false` | Show a progress bar on events under way. In list and column view, an event a day or longer shows "Day 2 of 3" instead |
 
-- **Which events count.** An all-day event over two or more dates, and a timed event at least a
-  full day long that takes up two or more dates: it ends at least two dates after it starts, or
-  on the next date no earlier than its start time. An end at 0:00 takes up none of the date it
-  opens, so a single day from midnight to midnight takes up one date and counts none, like a
-  night from 22:00 to 06:00. Days are calendar dates, so Monday 18:00 to Wednesday 10:00 runs
-  three days.
-- **Which day a row names.** The day it is drawn on. Split, each day's row names its own; left
-  unsplit, a row names the day it stands under, so a course that began before the card's first
-  day reads "Day 12 of 45" there.
-- **The countdown comes first.** Before an event starts, a row with a
+- **Which day a row names.** The day it is drawn on. Left unsplit, a row names the day it stands
+  under, so a course that began before the card's first day reads "Day 12 of 45" there.
+- **The countdown comes first.** Before an event starts, an unsplit row with a
   [countdown](/features/event-content#countdown-display) keeps it, and the counter takes over
   once the event is under way. A row with no countdown to show, because it is off, the event
   is beyond [`countdown_max_days`](/features/event-content#countdown-range), or `once_per_day`
@@ -100,6 +109,14 @@ show_progress_bar: true
   their time is not drawn green: on a 45-day course "Now" would be true every day. A night shift
   shorter than a day keeps its mark.
 
+### Which Events Count Their Days
+
+An all-day event over two or more dates, and a timed event at least a full day long that takes up
+two or more dates: it ends at least two dates after it starts, or on the next date no earlier than
+its start time. An end at 0:00 takes up none of the date it opens, so a single day from midnight to
+midnight takes up one date and counts none, like a night from 22:00 to 06:00. Days are calendar
+dates, so Monday 18:00 to Wednesday 10:00 runs three days.
+
 ::: details Midnight, Later Windows, Grid & Month
 
 - A timed event ending at 0:00 does not count the date that midnight opens: Nov 1 0:00 to Dec 16
@@ -111,17 +128,18 @@ show_progress_bar: true
   their days, and its blocks keep their progress bars.
 - [Month view](/features/month-view) draws no counter and no progress bar; see
   [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
-- In List and Columns the counter takes the countdown's place, including
+- On an unsplit row the counter takes the countdown's place, including
   [beside the title](/features/event-content#time-beside-the-title), and its look. A theme can
-  tell the two apart by the counter's `day-counter` class.
+  tell the two apart by the counter's `day-counter` class. On a day of a split event it is part of
+  the time.
 
 :::
 
 ## 🧭 Column & Grid View
 
-In the [column layout](/features/column-view) this option starts from `true` rather than from
-your top-level value, so setting `split_multiday_events: false` at the top level changes the list
-layout only. To keep multi-day events whole in columns too, say so in the block:
+In the [column layout](/features/column-view) this option does not take your top-level value, so
+setting `split_multiday_events: false` at the top level changes the list layout only. To keep
+multi-day events whole in columns too, say so in the block:
 
 ```yaml
 split_multiday_events: false
@@ -165,4 +183,4 @@ and the panel show a multi-day event on every day it covers, and with `show_past
 bar keeps its earlier days there until the whole event is past. `multiday_banners` applies to Grid's
 banners too, and a calendar's own value wins over the card's.
 
-This page covers `split_multiday_events`, in [Core Settings in the configuration reference](/reference/configuration#core-settings), and the day counter, which `show_progress_bar` turns on, in [Event Column](/reference/configuration#event-column).
+This page covers `split_multiday_events`, in [Core Settings in the configuration reference](/reference/configuration#core-settings), and the day counter on unsplit events, which `show_progress_bar` turns on, in [Event Column](/reference/configuration#event-column).
