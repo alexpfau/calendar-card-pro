@@ -2311,11 +2311,10 @@ describe("the menu the legend's button opens", () => {
       themeTheMenu(card, colors);
       await open(card);
       const grid = card as unknown as {
-        _gridDisclosureObserver: ResizeObserver | null;
-        _reconcileGridStructure(): void;
+        _grid: { gridDisclosureObserver: ResizeObserver | null; reconcileGridStructure(): void };
       };
-      expect(grid._gridDisclosureObserver).not.toBeNull();
-      const refits = vi.spyOn(grid, '_reconcileGridStructure');
+      expect(grid._grid.gridDisclosureObserver).not.toBeNull();
+      const refits = vi.spyOn(grid._grid, 'reconcileGridStructure');
 
       for (let update = 0; update < 5; update += 1) {
         card.hass = hass();

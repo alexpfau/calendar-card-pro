@@ -56,26 +56,10 @@ import * as Helpers from '../src/utils/helpers';
  */
 
 /**
- * The stylesheet with comments stripped, so a selector named in prose never matches.
- *
- * 🚨 A `css` template whose text holds an invalid escape sequence *anywhere, comments included*,
- * cooks to `undefined` (ES2018 template literal revision), so one single-backslash `\200B` written
- * as prose inside a CSS comment silently deletes every rule beside it. The card's sheet is put
- * together from pieces, which joins that as the word "undefined" and still reads as a sheet:
- * `tests/stylesheet-structure.test.ts` checks each piece on its own. Double the backslash.
+ * The stylesheet with comments stripped, so a selector named in prose never matches. A piece lost to
+ * an invalid escape is simply absent here: `tests/stylesheet-structure.test.ts` checks each on its own.
  */
-const RAW_CSS = cardStyles.cssText;
-
-const CSS = typeof RAW_CSS === 'string' ? RAW_CSS.replace(/\/\*[\s\S]*?\*\//g, '') : 'undefined';
-
-if (/\bundefined\b/.test(CSS)) {
-  throw new Error(
-    'A piece of cardStyles is missing: a `css` tagged template cooks to undefined when its text ' +
-      'carries an invalid escape sequence, including inside a CSS comment. ' +
-      'tests/stylesheet-structure.test.ts names the file; look for a single-backslash `\\200B` ' +
-      'or similar in it and double it.',
-  );
-}
+const CSS = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /**
  * Every top-level rule as a `{ selectors, body }` pair.
@@ -2997,7 +2981,7 @@ describe('card stylesheet', () => {
         // before the host measured anything, and it hid a time row that fit: a 33px box
         // at `event_font_size: 13px` holds the title row and the time row with nothing
         // overflowing, and drew the title alone. So it opens at the title's own 19px, and
-        // `_applyGridDisclosureSafety` withdraws the row wherever the block's content
+        // `_grid.applyGridDisclosureSafety` withdraws the row wherever the block's content
         // overflows with it -- see `grid-disclosure.test.ts`, which pins the time as the
         // last row that pass gives up.
         {

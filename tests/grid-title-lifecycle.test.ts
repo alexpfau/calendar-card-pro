@@ -12,18 +12,20 @@ interface TestCard extends HTMLElement {
   shouldUpdate(changes: Map<string, unknown>): boolean;
   readonly updateComplete: Promise<boolean>;
   readonly isUpdatePending: boolean;
-  _gridDisclosureChanged(changes: Map<string, unknown>): boolean;
-  _gridDisclosureObserver: ResizeObserver | null;
-  _gridDisclosureRaf: number | null;
-  _gridDisclosureReleaseRaf: number | null;
-  _gridDisclosureMutations: MutationObserver | null;
-  _gridDisclosureDirty: Set<HTMLElement>;
-  _applyGridDisclosureSafety(): void;
-  _scheduleGridDisclosureSafety(all?: boolean): void;
-  _syncGridDisclosureSafety(remeasure?: boolean): void;
+  _grid: {
+    gridDisclosureChanged(changes: Map<string, unknown>): boolean;
+    gridDisclosureObserver: ResizeObserver | null;
+    gridDisclosureRaf: number | null;
+    gridDisclosureReleaseRaf: number | null;
+    gridDisclosureMutations: MutationObserver | null;
+    gridDisclosureDirty: Set<HTMLElement>;
+    applyGridDisclosureSafety(): void;
+    scheduleGridDisclosureSafety(all?: boolean): void;
+    syncGridDisclosureSafety(remeasure?: boolean): void;
+    syncOverflowStrip(): void;
+    tickNowLine(): void;
+  };
   _scheduleGridScaleSync(): void;
-  _syncOverflowStrip(): void;
-  _tickNowLine(): void;
   requestUpdate(): void;
 }
 
@@ -90,16 +92,16 @@ describe('Grid fitting invalidation', () => {
     const element = card();
     const previous = hass();
     element.hass = { ...previous, locale: { language: 'en' }, states: { ...previous.states } };
-    expect(element._gridDisclosureChanged(new Map([['hass', previous]]))).toBe(false);
+    expect(element._grid.gridDisclosureChanged(new Map([['hass', previous]]))).toBe(false);
   });
 
   it('invalidates language, config, event, and weather changes', () => {
     const element = card();
     const previous = hass();
     element.hass = { ...previous, locale: { language: 'he' } };
-    expect(element._gridDisclosureChanged(new Map([['hass', previous]]))).toBe(true);
+    expect(element._grid.gridDisclosureChanged(new Map([['hass', previous]]))).toBe(true);
     for (const property of ['config', 'events', 'weatherForecasts', '_language']) {
-      expect(element._gridDisclosureChanged(new Map([[property, undefined]]))).toBe(true);
+      expect(element._grid.gridDisclosureChanged(new Map([[property, undefined]]))).toBe(true);
     }
   });
 
@@ -128,7 +130,7 @@ describe('Grid fitting invalidation', () => {
       const previousLanguage = target.getAttribute('lang');
       target.setAttribute('lang', 'en');
       const schedule = vi
-        .spyOn(element, '_scheduleGridDisclosureSafety')
+        .spyOn(element._grid, 'scheduleGridDisclosureSafety')
         .mockImplementation(() => {});
       const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -177,19 +179,19 @@ describe('Grid fitting invalidation', () => {
         '</div></div></div>',
     );
     element.updated(new Map());
-    const firstObserver = element._gridDisclosureObserver;
+    const firstObserver = element._grid.gridDisclosureObserver;
     expect(firstObserver).not.toBeNull();
     element.remove();
-    expect(element._gridDisclosureObserver).toBeNull();
-    expect(element._gridDisclosureMutations).toBeNull();
+    expect(element._grid.gridDisclosureObserver).toBeNull();
+    expect(element._grid.gridDisclosureMutations).toBeNull();
     const render = vi.spyOn(element, 'updated');
     expect(element.isUpdatePending).toBe(false);
 
     document.body.append(element);
-    expect(element._gridDisclosureObserver).not.toBeNull();
-    expect(element._gridDisclosureObserver).not.toBe(firstObserver);
-    expect(element._gridDisclosureMutations).not.toBeNull();
-    expect(element._gridDisclosureRaf).not.toBeNull();
+    expect(element._grid.gridDisclosureObserver).not.toBeNull();
+    expect(element._grid.gridDisclosureObserver).not.toBe(firstObserver);
+    expect(element._grid.gridDisclosureMutations).not.toBeNull();
+    expect(element._grid.gridDisclosureRaf).not.toBeNull();
     expect(render).not.toHaveBeenCalled();
     // Lit marks a requested update at once and runs it later, when this card skips it.
     expect(element.isUpdatePending).toBe(false);
@@ -201,13 +203,13 @@ describe('Grid fitting invalidation', () => {
     document.body.append(element);
     await element.updateComplete;
     const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame');
-    element._applyGridDisclosureSafety();
-    const release = element._gridDisclosureReleaseRaf;
+    element._grid.applyGridDisclosureSafety();
+    const release = element._grid.gridDisclosureReleaseRaf;
     expect(release).not.toBeNull();
     element.remove();
     expect(cancel).toHaveBeenCalledWith(release);
-    expect(element._gridDisclosureReleaseRaf).toBeNull();
-    expect(element._gridDisclosureRaf).toBeNull();
+    expect(element._grid.gridDisclosureReleaseRaf).toBeNull();
+    expect(element._grid.gridDisclosureRaf).toBeNull();
   });
 });
 
@@ -229,13 +231,13 @@ describe('Grid fitting on the now line repaint', () => {
     // Let anything the first render requested settle before the spy starts counting.
     await new Promise((resolve) => setTimeout(resolve, 0));
     await element.updateComplete;
-    const sync = vi.spyOn(element, '_syncGridDisclosureSafety');
+    const sync = vi.spyOn(element._grid, 'syncGridDisclosureSafety');
     return { element, sync };
   }
 
   it('skips the full fitting pass for an update caused only by the tick', async () => {
     const { element, sync } = await connected();
-    element._tickNowLine();
+    element._grid.tickNowLine();
     await element.updateComplete;
     expect(sync).toHaveBeenCalledExactlyOnceWith(false);
   });
@@ -250,12 +252,12 @@ describe('Grid fitting on the now line repaint', () => {
   it('refits when another bare request lands in the same update as the tick', async () => {
     const { element, sync } = await connected();
     element.requestUpdate();
-    element._tickNowLine();
+    element._grid.tickNowLine();
     await element.updateComplete;
     expect(sync).toHaveBeenCalledExactlyOnceWith(true);
 
     sync.mockClear();
-    element._tickNowLine();
+    element._grid.tickNowLine();
     element.requestUpdate();
     await element.updateComplete;
     expect(sync).toHaveBeenCalledExactlyOnceWith(true);
@@ -264,7 +266,7 @@ describe('Grid fitting on the now line repaint', () => {
   it('refits for a request a scale pass makes from inside updated()', async () => {
     const { element, sync } = await connected();
     let requested = false;
-    vi.spyOn(element, '_syncOverflowStrip').mockImplementation(() => {
+    vi.spyOn(element._grid, 'syncOverflowStrip').mockImplementation(() => {
       if (requested) return;
       requested = true;
       element.requestUpdate();
@@ -297,7 +299,7 @@ describe('Grid structure changes outside a full refit', () => {
       `<div class="grid-day-body"><div class="grid-day-plane">${block('Library pickup')}</div></div>`,
     );
     element.updated(new Map([['config', undefined]]));
-    expect(element._gridDisclosureObserver).not.toBeNull();
+    expect(element._grid.gridDisclosureObserver).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 0));
     return element;
   }
@@ -305,7 +307,7 @@ describe('Grid structure changes outside a full refit', () => {
   it('refits every block when one arrives, and remeasures the scale', async () => {
     const element = await observed();
     const schedule = vi
-      .spyOn(element, '_scheduleGridDisclosureSafety')
+      .spyOn(element._grid, 'scheduleGridDisclosureSafety')
       .mockImplementation(() => {});
     const scale = vi.spyOn(element, '_scheduleGridScaleSync').mockImplementation(() => {});
     const plane = element.shadowRoot!.querySelector('.grid-day-plane')!;
@@ -326,7 +328,7 @@ describe('Grid structure changes outside a full refit', () => {
       .insertAdjacentHTML('beforeend', block('Standup'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     const schedule = vi
-      .spyOn(element, '_scheduleGridDisclosureSafety')
+      .spyOn(element._grid, 'scheduleGridDisclosureSafety')
       .mockImplementation(() => {});
     const scale = vi.spyOn(element, '_scheduleGridScaleSync').mockImplementation(() => {});
     element.shadowRoot!.querySelectorAll('.grid-event')[1].remove();

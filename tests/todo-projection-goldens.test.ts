@@ -369,7 +369,8 @@ async function record(entry: Case, lists: boolean): Promise<string> {
     );
     await play(card);
     if (entry.capacity !== undefined) {
-      (card as unknown as { _monthCapacity: number })._monthCapacity = entry.capacity;
+      (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity =
+        entry.capacity;
       card.requestUpdate();
       await play(card);
     }

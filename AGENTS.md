@@ -750,8 +750,8 @@ list to name. `npm test` with neither set, as anywhere but CI, runs and reports 
 
 ### `scripts/`
 
-Sixteen files, and only three are reachable through `package.json`, so the rest are easy to
-mistake for leftovers. They are not. What each one is:
+Sixteen files and a folder, and only three are reachable through `package.json`, so the rest are
+easy to mistake for leftovers. They are not. What each one is:
 
 | Script                      | Kind           | How it runs                          |
 | --------------------------- | -------------- | ------------------------------------ |
@@ -771,6 +771,17 @@ mistake for leftovers. They are not. What each one is:
 | `vitest-guard.mjs`          | test library   | `vitest.config.mjs` and every fork   |
 | `vitest-limits.mjs`         | test library   | imported by `vitest.config.mjs`      |
 | `vitest-sequencer.mjs`      | test library   | imported by `vitest.config.mjs`      |
+| `v7-oracle/`                | proof          | by hand and in tests — see below     |
+
+**`v7-oracle/` holds v7.3's configuration reader, frozen as a test fixture,** and the comparison
+that holds v8.0's to it: every existing card has to go on drawing what it draws today, and that
+reader is what defines it. `node scripts/v7-oracle/freeze.mjs <ref>` freezes it again from any
+commit since v7.2.0-beta.2 and says for which cards the answers changed; `node scripts/v7-oracle/compare.mjs
+<candidate>` compares another reader, on the corpus or on a private dashboard kept outside the
+repository, and with `--gate` holds a finished one to everything. Its [README](./scripts/v7-oracle/README.md) has the interface a candidate implements.
+Never edit `tests/fixtures/v7-oracle/reader.mjs` or run a formatter over it, and never add a rule to
+`changed-defaults.mjs` to silence a difference: a rule names a change v8.0 makes on purpose, by its
+number, and explains only the value that change gives.
 
 `compact-payloads.mjs` subsets Day.js locale data for the card's relative-time-only API
 and packs the editor's English and translated string maps behind one shared key vector,
@@ -821,7 +832,17 @@ A production build renames the card's own members too (`rollup.config.mjs` ›
 every undecorated `private` or `protected` member whose name starts with `_`, in every class
 outside the editor, unless `src/` uses that name anywhere a rename cannot follow. That means
 declared public or with a decorator, declared in an interface or a type, written as an object
-literal's or a destructuring key, or read off anything but `this`. The one thing to avoid is
+literal's or a destructuring key, or read off anything but `this`.
+
+What the card and a view's controller call on each other is renamed too, without an underscore
+(`controllerMembers`). A controller is a class whose constructor takes `private readonly _host:
+XHost`, an interface in its own file, as `rendering/month-controller.ts` does. Its public members and
+the interface's are renamed where nothing else in `src/` uses the name, as a property, a key, a
+member or a string. So give such a member a name of its own (`monthSelection`, not `selection`): one
+shared with anything else ships in full wherever it is called. Before this rule, moving Month's and
+Grid's parts out of the card cost about 1.7 KB gzip -9; with it, about 0.75 KB.
+
+In both cases the one thing to avoid is
 reading a member by its name: every build, dev included, refuses to start on a string naming a
 renamed member outside a type (`CalendarCardPro['_move']` is fine, `changed.has('_move')` is
 not) and on a template binding such as `._move=`. Decorate a member Lit has to see by name. A
@@ -2937,10 +2958,10 @@ main piece comes after. A view's rule that stands among shared ones is a small p
 that place (`columnReachStyles`), or says in a comment why it is written there. So moving a rule
 from one piece to another is a change to check, not a tidy-up, and it moves the stylesheet's
 fingerprint in every record of `tests/todo-zero-impact.test.ts`. Tests read `cardStyles`,
-whichever file a rule is in, but a mistyped escape is lost in it: `css` cooks a piece holding a
-single-backslash `\200B` to the word "undefined", and the rest still reads as a stylesheet.
-`tests/stylesheet-structure.test.ts` therefore checks every template of every file in `styles/` as
-it is made.
+whichever file a rule is in, and it cannot show a piece that is missing: a single-backslash `\200B`
+in a piece, in a comment even, makes JavaScript cook its whole text to `undefined`, joining drops
+it, and what is left still reads as a stylesheet. `tests/stylesheet-structure.test.ts` therefore
+checks every template of every file in `styles/` as it is made.
 
 One syntax trap comes with that freedom: **a CSS comment lives inside a template literal, so
 a backtick in one ends the literal.** Quoting a property as `` `align-self` `` — the habit

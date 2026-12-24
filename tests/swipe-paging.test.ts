@@ -115,7 +115,7 @@ let allDayEvents = false;
 /**
  * Answers with all-day events from here on, for a case that reads no event. A grid draws an
  * all-day event in its band and a timed one as a block, and fits every block by reading computed
- * styles (`_applyGridDisclosureSafety`), which happy-dom answers by parsing the card's whole
+ * styles (`_grid.applyGridDisclosureSafety`), which happy-dom answers by parsing the card's whole
  * stylesheet. That pass was most of a crammed grid's cost: about 300 ms a draw locally and over a
  * second on CI, where a case drawing the grid three times ran out its 5 s (backlog item 808).
  * Where the days scroll and which page a gesture turns to are the same either way.

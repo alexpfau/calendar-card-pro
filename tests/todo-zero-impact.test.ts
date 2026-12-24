@@ -1092,8 +1092,8 @@ const REBUILT_ONCE = 'reconfigured-from-a-list';
 const OBSERVER_ROLES: Readonly<Record<string, string>> = {
   _syncHeadPin: 'head pin',
   _stopHeadPinObserver: 'head pin',
-  _watchMonthProbes: 'month probes',
-  _stopMonthProbes: 'month probes',
+  watchMonthProbes: 'month probes',
+  stopMonthProbes: 'month probes',
 };
 
 /** The observers the rebuild makes again, once each. */
@@ -1173,8 +1173,7 @@ const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, st
     ['background-color', undefined, 'color-mix(in srgb, var(--red-color) 20%, transparent)'],
   ];
 
-const OBSERVER_LINE =
-  /ResizeObserver #\d+ (?:created|observe|disconnect).* by CalendarCardPro\.(\w+) @/;
+const OBSERVER_LINE = /ResizeObserver #\d+ (?:created|observe|disconnect).* by \w+\.(\w+) @/;
 const STYLE = / style="([^"]*)"/g;
 
 /**

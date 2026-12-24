@@ -2163,8 +2163,8 @@ describe('Grid’s events beside its to-dos', () => {
   const refits = (card: Card) => {
     const calls: boolean[] = [];
     const sync = vi.spyOn(
-      card as unknown as { _syncGridDisclosureSafety(remeasure?: boolean): void },
-      '_syncGridDisclosureSafety',
+      (card as unknown as { _grid: { syncGridDisclosureSafety(remeasure?: boolean): void } })._grid,
+      'syncGridDisclosureSafety',
     );
     sync.mockImplementation((remeasure) => {
       calls.push(remeasure !== false);

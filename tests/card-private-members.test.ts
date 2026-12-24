@@ -80,6 +80,58 @@ describe('cardPrivateMembers', () => {
     });
   });
 
+  it('renames what the card and a controller call on each other, where nothing else uses the name', () => {
+    const files = {
+      'controller.ts': `
+        export interface MonthHost { config(): Config; pageShown(): string; onlyHere(): void }
+        export class MonthController {
+          constructor(private readonly _host: MonthHost) {}
+          narrow = false;
+          selected: Day | null = null;
+          render() {}
+          sync(): boolean { return this.narrow && this._host.pageShown() === this._host.config().day; }
+        }
+      `,
+      'card.ts': `
+        class Card {
+          public config = {};
+          private readonly _month = new MonthController(this._makeHost());
+          private _makeHost(): MonthHost & OtherHost {
+            return { config: () => this.config, pageShown: () => this._page, onlyHere: () => {} };
+          }
+          update() { if (this._month.sync()) this._month.selected = null; }
+        }
+      `,
+      'other.ts': `
+        export interface OtherHost { pages(): number }
+        export class OtherController { constructor(private readonly _host: OtherHost) {} }
+      `,
+    };
+    const plain = (more: Record<string, string> = {}) =>
+      cardPrivateMembers(tree({ ...files, ...more })).names.filter((name) => !name.startsWith('_'));
+    // `config` is the card's public member, too.
+    const all = ['narrow', 'onlyHere', 'pageShown', 'pages', 'render', 'selected', 'sync'];
+    expect(plain()).toEqual(all);
+
+    // Any other use of a name, anywhere in src, keeps it.
+    const without = (...names: string[]) => all.filter((name) => !names.includes(name));
+    expect(plain({ 'x.ts': 'const w = other.narrow;' })).toEqual(without('narrow'));
+    expect(plain({ 'x.ts': `const s = 'selected';` })).toEqual(without('selected'));
+    expect(plain({ 'x.ts': 'const { sync } = month;' })).toEqual(without('sync'));
+    expect(plain({ 'x.ts': 'const o = { pageShown: 1 };' })).toEqual(without('pageShown'));
+    expect(plain({ 'x.ts': 'interface Kit { pages: number }' })).toEqual(without('pages'));
+    expect(plain({ 'x.ts': 'class Dialog extends Base { protected render() {} }' })).toEqual(
+      without('render'),
+    );
+    // A host's names only off its own controller's host, and only a literal made to be one.
+    expect(plain({ 'x.ts': 'class X { _host: any; f() { this._host.onlyHere(); } }' })).toEqual(
+      without('onlyHere'),
+    );
+    expect(plain({ 'x.ts': 'class X { make(): Kit { return { onlyHere: () => {} }; } }' })).toEqual(
+      without('onlyHere'),
+    );
+  });
+
   it('rejects a quoted card-only private name at the start of a dev build', () => {
     const src = tree({
       'entry.js': 'export const entry = true;',

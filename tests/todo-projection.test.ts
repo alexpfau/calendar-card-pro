@@ -2033,7 +2033,7 @@ describe('a wide month', () => {
     lists[CHORES] = chores;
     const card = await mount({ view: 'month', ...config }, 1200);
     if (capacity !== undefined) {
-      (card as unknown as { _monthCapacity: number })._monthCapacity = capacity;
+      (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = capacity;
       card.requestUpdate();
       await play(card);
     }
@@ -2233,7 +2233,7 @@ describe('a wide month', () => {
       busy.remove();
       nothingOnDays();
       const plain = await mount({ view: 'month' }, 1200);
-      (plain as unknown as { _monthCapacity: number })._monthCapacity = capacity;
+      (plain as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = capacity;
       plain.requestUpdate();
       await play(plain);
       const without = eventPlaces(plain);
@@ -2278,7 +2278,7 @@ describe('a wide month’s date-row mark beside a week number', () => {
     };
     const card = await mount({ view: 'month', ...config }, 1200);
     // No free track under a date: today's overdue entry and each day's to-dos go to its mark.
-    (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
+    (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = 0;
     card.requestUpdate();
     await play(card);
     return card;
@@ -2314,7 +2314,7 @@ describe('a wide month’s date-row mark beside a week number', () => {
         [SHOPPING]: [],
       };
       const card = await mount({ view: 'month', show_week_numbers: 'iso', ...config }, 1200);
-      (card as unknown as { _monthCapacity: number })._monthCapacity = 0;
+      (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = 0;
       card.requestUpdate();
       await play(card);
       const mark = markOf(card, '2026-06-01');
@@ -2603,7 +2603,7 @@ describe('a wide month’s lines as a status changes', () => {
   const setUp = async (items: unknown[]) => {
     lists = { [CHORES]: items, [SHOPPING]: [] };
     const card = await mount({ view: 'month', todos: { sidebar: 'closed' } }, 1200);
-    (card as unknown as { _monthCapacity: number })._monthCapacity = 7;
+    (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = 7;
     card.requestUpdate();
     await play(card);
     return card;
@@ -2677,7 +2677,7 @@ describe('a wide month’s lines as a status changes', () => {
       { view: 'month', todos: { sidebar: 'closed', show_completed: false } },
       1200,
     );
-    (card as unknown as { _monthCapacity: number })._monthCapacity = 7;
+    (card as unknown as { _month: { monthCapacity: number } })._month.monthCapacity = 7;
     card.requestUpdate();
     await play(card);
     expect(today(card)).toEqual(['2 overdue@5', 'Walk the dog@6']);

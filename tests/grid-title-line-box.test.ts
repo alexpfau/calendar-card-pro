@@ -96,7 +96,7 @@ function measurable(): void {
 /** Drive the real pass over a shadow root holding the given blocks. */
 function pass(...geometries: Geometry[]): HTMLElement[] {
   const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-    _applyGridDisclosureSafety(): void;
+    _grid: { applyGridDisclosureSafety(): void };
   };
   const root = card.attachShadow({ mode: 'open' });
   Object.defineProperty(card, 'renderRoot', { value: root });
@@ -104,7 +104,7 @@ function pass(...geometries: Geometry[]): HTMLElement[] {
   const blocks = geometries.map(block);
   root.append(...blocks);
   measurable();
-  card._applyGridDisclosureSafety();
+  card._grid.applyGridDisclosureSafety();
   return blocks;
 }
 
