@@ -19,12 +19,15 @@ function canonical(value) {
 }
 const same = (a, b) => a === b || canonical(a) === canonical(b);
 
+/** The layouts' options that are off by `null` alone, and on where nothing is there. */
+const OFF_BY_NULL = new Set(['show_week_numbers']);
+
 /**
- * Whether two answers are one. A layout draws an option that is `null` as one that is not there;
- * a line of the card's own that is `null` is still a line someone wrote.
+ * Whether two answers are one. A layout draws an option that is `null` as one that is not there,
+ * but for those above; a line of the card's own that is `null` is still a line someone wrote.
  */
-const agree = ({ what, was, now }) =>
-  what === 'card' || what === 'sources'
+const agree = ({ what, option, was, now }) =>
+  what === 'card' || what === 'sources' || (what === 'option' && OFF_BY_NULL.has(option))
     ? (was === undefined) === (now === undefined) && same(was, now)
     : same(was ?? null, now ?? null);
 const copy = (value) => JSON.parse(JSON.stringify(value));

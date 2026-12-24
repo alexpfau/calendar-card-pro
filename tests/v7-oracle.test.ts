@@ -159,11 +159,14 @@ describe('the corpus', () => {
       weather: 6000,
       days: 5832,
       address: 64,
+      forecasts: 6240,
+      emptied: 3648,
+      found: 16,
       newer: 3,
     });
     // Their options are the frozen reader's, so a freeze that brings one changes this as well.
     expect(digest(JSON.stringify(generatedCards()))).toBe(
-      'bead3a7a63e065566a3740103e122b4a00d0b05cafff2af1468450427cc4d0f0',
+      '78712048547ca18885a2e384df427c30662cac6aaa52d9da68a4b90b132c2891',
     );
   });
 });
@@ -651,6 +654,171 @@ describe('the comparison', () => {
         `device, a device ${cause}`,
       );
     });
+  });
+});
+
+/**
+ * Faults an independent run of v8's upgrade found where the comparison had been quiet, each as the
+ * frozen reader over a card changed the way that upgrade read it.
+ */
+describe('the generated forecasts and emptied blocks', () => {
+  const sets = new Map<string, Card[]>();
+  for (const each of generatedCards() as Card[]) {
+    const set = each.from[0].split(' ')[1];
+    sets.set(set, [...(sets.get(set) ?? []), each]);
+  }
+  /** One card in seven of a large set, a step that meets every place and every `overlay` in turn. */
+  const some = (set: string) => sets.get(set)!.filter((_, at) => set === 'found' || at % 7 === 0);
+  const isBlock = (value: unknown): value is Raw =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const misread = (change: (config: Raw) => void): Candidate => ({
+    ...ITSELF,
+    read(config, at) {
+      const changed = structuredClone(config);
+      change(changed);
+      return v7.read(changed, at);
+    },
+  });
+  const options = { memory: false };
+  const surfaces = (config: Raw) => [config, config.overlay].filter(isBlock);
+  const block = (of: Raw, key: string) => (isBlock(of[key]) ? of[key] : {});
+
+  it('hold nothing against v7.3 itself', () => {
+    for (const set of ['forecasts', 'emptied', 'found']) {
+      expect(compare(ITSELF, some(set), options).differences, set).toEqual([]);
+    }
+  });
+
+  it.each<[string, string[], (config: Raw) => void]>([
+    [
+      'a layout’s forecast on the card that colors the one full size has',
+      ['forecasts', 'found'],
+      ({ time_grid, overlay }) => {
+        const [mine, full] = [
+          block({ time_grid }, 'time_grid').weather,
+          block({ overlay }, 'overlay'),
+        ];
+        if (!isBlock(mine) || !isBlock(full.weather)) return;
+        for (const part of ['date', 'event']) {
+          full.weather[part] = { ...block(mine, part), ...block(full.weather, part) };
+        }
+      },
+    ],
+    [
+      'a layout’s forecast that stays asleep once full size clears the one over it',
+      ['forecasts', 'found'],
+      ({ overlay }) => {
+        const full = block({ overlay }, 'overlay');
+        if (full.weather === null) delete full.weather;
+      },
+    ],
+    [
+      'a position that is no word, taken for none',
+      ['forecasts', 'found'],
+      (config) => {
+        for (const { weather } of surfaces(config)) {
+          if (isBlock(weather) && weather.position === true) weather.position = 'none';
+        }
+      },
+    ],
+    [
+      'the place of Today’s mark, written out where it was open',
+      ['emptied', 'found'],
+      ({ overlay }) => {
+        const full = block({ overlay }, 'overlay');
+        if (full.list === null) full.list = { today_indicator_position: '15% 50%' };
+      },
+    ],
+    [
+      'a color someone emptied, given the shipped one',
+      ['emptied', 'found'],
+      (config) => {
+        if (config.now_color === '') delete config.now_color;
+      },
+    ],
+    [
+      'an emptied block, taken for a line that says null',
+      ['emptied', 'found'],
+      ({ overlay }) => {
+        const full = block({ overlay }, 'overlay');
+        if (full.column === null) full.column = { min_days_to_show: 'null' };
+      },
+    ],
+    [
+      'a block full size empties, taken for one it leaves alone',
+      ['emptied', 'found'],
+      ({ overlay }) => {
+        const full = block({ overlay }, 'overlay');
+        for (const key of ['list', 'column', 'time_grid', 'month']) {
+          if (full[key] === null) delete full[key];
+        }
+      },
+    ],
+  ])('find %s', (_name, where, change) => {
+    for (const set of where) {
+      const { differences } = compare(misread(change), some(set), options);
+      expect(differences.length, set).toBeGreaterThan(0);
+    }
+  });
+
+  it('tell week numbers that are off from an answer that is missing', () => {
+    const cards: Card[] = [{ card: calendar, from: ['a card of its own'] }];
+    const missing = answering('card', ({ options: { month, ...others } }) => ({
+      options: { ...others, month: { ...month, show_week_numbers: undefined } },
+    }));
+    const { differences } = compare(missing, cards, options);
+    expect(differences.map(({ layout, option }) => [layout, option])).toEqual([
+      ['month', 'show_week_numbers'],
+    ]);
+  });
+
+  it('find any one key of a forecast lost, on the card and full size', () => {
+    const { date, event } = v7.DEFAULTS.weather as Record<'date' | 'event', Raw>;
+    const keys = [
+      ...Object.keys({ ...date, color: '' }).map((key) => ['date', key]),
+      ...Object.keys({ ...event, color: '' }).map((key) => ['event', key]),
+    ];
+    expect(keys.length).toBeGreaterThan(15);
+    for (const [part, key] of keys) {
+      const cards = sets
+        .get('forecasts')!
+        .filter(({ card }) => JSON.stringify(card).includes(`"${part}":{"${key}":`));
+      const forgets = misread((config) => {
+        for (const surface of surfaces(config)) {
+          for (const place of [
+            surface,
+            ...['list', 'column', 'time_grid', 'month'].map((each) => block(surface, each)),
+          ]) {
+            delete block(block(place, 'weather'), part)[key];
+          }
+        }
+      });
+      const { differences } = compare(
+        forgets,
+        cards.filter((_, at) => at % 3 === 0),
+        options,
+      );
+      expect(new Set(differences.map(({ where }) => where)), `${part}.${key}`).toEqual(
+        new Set(['card', 'full']),
+      );
+    }
+  });
+
+  it('judge a full size with an obsolete version by the rest of it', () => {
+    const cards = sets
+      .get('emptied')!
+      .filter(({ card }) => 'config_version' in block(card, 'overlay'))
+      .filter((_, at) => at % 2 === 0);
+    const allowed = { ...options, allow: ['E4'] };
+    const ignoring = misread(({ overlay }) => delete block({ overlay }, 'overlay').config_version);
+    const right = compare(ignoring, cards, allowed);
+    expect(right.differences).toEqual([]);
+    expect(right.applied.E4.applied).toBeGreaterThan(100);
+    // One that leaves the block out with its version.
+    const dropping = misread((config) => {
+      if (Number(block(config, 'overlay').config_version) > 7) delete config.overlay;
+    });
+    expect(compare(dropping, cards, allowed).differences.length).toBeGreaterThan(100);
   });
 });
 
