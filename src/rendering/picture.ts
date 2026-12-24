@@ -39,6 +39,11 @@ export interface PictureOptions {
   readonly className?: string;
   /** Its text alternative; `''` marks it as decorative. */
   readonly alt: string;
+  /**
+   * Whether something beside it says its name: it is hidden from assistive technology, and its text
+   * alternative is only what the browser draws where it fails to load.
+   */
+  readonly quiet?: boolean;
   /** Inline style: as written, or a `styleMap`. A call site always passes the same kind. */
   readonly style?: string | DirectiveResult;
   /** `false` keeps a drag from picking the picture up. */
@@ -61,6 +66,7 @@ export function renderPicture(src: string, options: PictureOptions): TemplateRes
     src=${src}
     class=${options.className ?? nothing}
     alt=${options.alt}
+    aria-hidden=${options.quiet ? 'true' : nothing}
     style=${options.style ?? nothing}
     draggable=${options.draggable === false ? 'false' : nothing}
     decoding="sync"

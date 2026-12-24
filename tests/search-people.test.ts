@@ -349,13 +349,59 @@ describe('the panel', () => {
     expect(stack?.getAttribute('data-count')).toBe('2');
     expect(stack?.querySelectorAll(':scope > .ccp-avatar.row-avatar')).toHaveLength(2);
     expect(zoo.getAttribute('aria-label')).toMatch(/, Anna, Ben$/);
+    // The option's name says so, so no image inside it says it again.
+    expect(stack?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('[role="img"]')).toBeNull();
     expect(adoptsIdentities(root)).toBe(true);
+  });
+
+  it('names whose each result is where nothing drawn says so, once (backlog item 783)', async () => {
+    const off = { show_avatar: false };
+    const params = await openSearch({
+      ...CARD,
+      filter_duplicates: true,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Mia',
+          calendars: [{ entity: ANNA, ...off }],
+          todo_lists: [{ entity: CHORES, ...off }],
+        },
+        { id: 'ben', name: 'Ben', calendars: [{ entity: BEN, ...off }] },
+      ],
+    });
+    const said = async (term: string, title: string) => {
+      document.querySelector(SEARCH_PANEL_TAG)?.remove();
+      return option(await showPanel(params, term), title).getAttribute('aria-label');
+    };
+    expect(await said('swim', 'Swim')).toMatch(/, Anna, Mia$/);
+    expect(await said('piano', 'Piano')).toMatch(/[^,]*, Ben$/);
+    expect((await said('piano', 'Piano'))!.match(/Ben/g)).toHaveLength(1);
+    expect(await said('zoo', 'Zoo trip')).toMatch(/, Anna, Ben, Mia$/);
+    expect(await said('water the', 'Water the plants')).toMatch(/, Chores, Mia$/);
+    expect(await said('buy a', 'Buy a watering can')).toMatch(/, Chores, Ben$/);
+  });
+
+  it('names two calendars of one name once (backlog item 783)', async () => {
+    const named = (entity: string) => [{ entity, name: 'Community', show_avatar: false }];
+    const params = await openSearch({
+      ...CARD,
+      filter_duplicates: true,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: named(ANNA) },
+        { id: 'ben', name: 'Ben', calendars: named(BEN) },
+      ],
+    });
+    const zoo = option(await showPanel(params, 'zoo'), 'Zoo trip');
+    expect(zoo.getAttribute('aria-label')).toMatch(/, Community, Anna, Ben$/);
+    expect(zoo.getAttribute('aria-label')!.match(/Community/g)).toHaveLength(1);
   });
 
   it('draws one avatar alone, and a shared to-do’s faces stacked', async () => {
     const params = await openSearch(CARD);
     const swim = option(await showPanel(params, 'swim'), 'Swim');
-    expect(swim.querySelector('.result-title > .ccp-avatar.row-avatar')).not.toBeNull();
+    const alone = swim.querySelector('.result-title > .ccp-avatar.row-avatar');
+    expect(alone?.getAttribute('aria-hidden')).toBe('true');
     expect(swim.querySelector('.ccp-avatar-stack')).toBeNull();
     document.querySelector(SEARCH_PANEL_TAG)?.remove();
     const wash = option(await showPanel(params, 'wash'), 'Wash the car');

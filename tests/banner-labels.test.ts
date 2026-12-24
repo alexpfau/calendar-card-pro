@@ -97,8 +97,9 @@ describe('a banner’s label (backlog item 486)', () => {
   it('leads the title with each kind of label, inside it', () => {
     const [emoji] = banners({ label: '🏖️' });
     expect(lead(emoji)).toEqual(['span.calendar-label label-emoji']);
-    // One real space between them, so a banner named by its text reads two words.
-    expect(emoji.textContent?.trim()).toBe('🏖️ Holiday');
+    // Whose it is and its label's words are said ahead of it, so the label drawn is decoration.
+    expect(text(emoji)).toBe('\u2068Anna\u2069, \u2068🏖️\u2069, 🏖️ Holiday');
+    expect(emoji.querySelector('.calendar-label')?.getAttribute('aria-hidden')).toBe('true');
 
     const [words] = banners({ label: 'Anna' });
     expect(lead(words)).toEqual(['span.calendar-label']);
@@ -112,7 +113,9 @@ describe('a banner’s label (backlog item 486)', () => {
     const [picture] = banners({ label: 'person.anna' });
     expect(lead(picture)).toEqual(['img.label-image']);
     expect(picture.querySelector('img')!.getAttribute('src')).toBe('/anna.png');
-    expect(picture.querySelector('img')!.getAttribute('alt')).toBe('Anna');
+    // The picture gives way to the title on a narrow bar, so the text beside it says the name.
+    expect(picture.querySelector('img')!.getAttribute('aria-hidden')).toBe('true');
+    expect(text(picture.querySelector('.label-name'))).toBe('\u2068Anna\u2069,');
   });
 
   it('draws none where the calendar has no label, or its shape is none', () => {

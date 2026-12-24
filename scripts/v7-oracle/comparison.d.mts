@@ -39,6 +39,11 @@ export interface Surface {
   readonly card: Raw;
   /** The toolbar's controls, resolved, without its list of layouts. */
   readonly toolbar: Raw;
+  /**
+   * The event and time sizes the sidebar and the To-dos view take, from the lines for the whole
+   * card and never a layout's; empty on a card without lists.
+   */
+  readonly todoText?: { readonly event_font_size?: unknown; readonly time_font_size?: unknown };
   /** How the sidebar starts, resolved, and whether a list shows on the days. */
   readonly sidebar?: {
     readonly opens: 'auto' | 'open' | 'closed';
@@ -103,6 +108,7 @@ export interface FinishedSurface extends Surface {
   readonly options: Readonly<Record<Layout | 'dayList', Raw>>;
   readonly weather: Readonly<Record<Layout | 'dayList', 'none' | Raw>>;
   readonly sidebar: NonNullable<Surface['sidebar']>;
+  readonly todoText: NonNullable<Surface['todoText']>;
 }
 
 export interface FinishedAnswer extends Answer {

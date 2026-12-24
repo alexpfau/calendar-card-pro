@@ -783,9 +783,8 @@ time_grid:
   [lane](/features/lanes#telling-lanes-apart) it shows its label alone instead where that fits,
   since grid view draws no lane headers and the label is what says whose the event is.
 - Screen readers still get each timed event's full information, even where its block shows
-  little or none of it. Picture and icon labels are read by name: a calendar by its
-  [`name`](/features/core-settings#naming-a-calendar-in-the-card) where it has one, and a person
-  always by their own.
+  little or none of it, beginning with
+  [whose it is](/features/people#telling-profiles-apart-without-avatars).
 
 ::: details More About Fitted Titles
 

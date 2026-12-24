@@ -20,13 +20,34 @@ function canonical(value) {
 const same = (a, b) => a === b || canonical(a) === canonical(b);
 
 /**
- * Whether two answers are one. A layout draws an option that is `null` as one that is not there;
- * a line of the card's own that is `null` is still a line someone wrote.
+ * A value as it is drawn, where v7.3 takes several for one: any position of a forecast but the
+ * three it knows draws none, and a least number of days that is no number is the layout's own.
  */
-const agree = ({ what, was, now }) =>
-  what === 'card' || what === 'sources'
+function drawn({ what, layout, option }, value) {
+  if (what === 'weather') {
+    return isBlock(value) && !['date', 'event', 'both'].includes(value.position) ? 'none' : value;
+  }
+  if (what === 'option' && option === 'min_days_to_show') {
+    if (Number.isFinite(Number.parseFloat(String(value)))) return value;
+    return layout === 'grid' ? 1 : undefined;
+  }
+  return value;
+}
+
+/** The layouts' options that are off by `null` alone, and on where nothing is there. */
+const OFF_BY_NULL = new Set(['show_week_numbers']);
+
+/**
+ * Whether two answers are one. A layout draws an option that is `null` as one that is not there,
+ * but for those above; a line of the card's own that is `null` is still a line someone wrote.
+ */
+const agree = ({ was: ours, now: theirs, ...point }) => {
+  const { what, option } = point;
+  const [was, now] = [drawn(point, ours), drawn(point, theirs)];
+  return what === 'card' || what === 'sources' || (what === 'option' && OFF_BY_NULL.has(option))
     ? (was === undefined) === (now === undefined) && same(was, now)
     : same(was ?? null, now ?? null);
+};
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** What v7.3's value of an option came from, in a report's words. */
@@ -83,8 +104,8 @@ function* points(was, now) {
         unanswered: layout === 'dayList' && b.weather?.dayList === undefined,
       };
     }
-    for (const what of ['card', 'toolbar', 'sources', 'sidebar']) {
-      const unanswered = what === 'sidebar' && b.sidebar === undefined;
+    for (const what of ['card', 'toolbar', 'sources', 'sidebar', 'todoText']) {
+      const unanswered = ['sidebar', 'todoText'].includes(what) && b[what] === undefined;
       const [mine, theirs] = [a[what], b[what] ?? {}];
       for (const option of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
         yield { where, what, option, was: mine[option], now: theirs[option], unanswered };
@@ -103,7 +124,10 @@ function expected(was, now) {
     if (now[where].newer === true) return 1;
     const a = was[where].newer ? was[where].otherwise : was[where];
     const options = OPTION_LAYOUTS.reduce((sum, layout) => sum + size(a.options[layout]), 0);
-    const others = size(a.card) + size(a.toolbar) + size(a.sources) + size(a.sidebar);
+    const others = ['card', 'toolbar', 'sources', 'sidebar', 'todoText'].reduce(
+      (sum, what) => sum + size(a[what]),
+      0,
+    );
     return 1 + PARTS.length + 3 + options + OPTION_LAYOUTS.length + others;
   };
   return 2 + of('card') + of('full');
@@ -123,6 +147,7 @@ const SHAPE = {
   toolbar: isBlock,
   sources: isBlock,
   sidebar: (value) => value === undefined || isBlock(value),
+  todoText: (value) => value === undefined || isBlock(value),
   // A surface that needs a newer version is `{ newer: true }`, and any other doesn't name it.
   newer: (value) => value === undefined,
 };
@@ -210,6 +235,7 @@ function causeOf(point, raw) {
       card: 'an option of the whole card',
       toolbar: 'the toolbar',
       sidebar: 'how the sidebar starts',
+      todoText: "the to-dos' text size, from a line for the whole card",
     }[what] ?? 'calendars, lists and profiles'
   );
 }

@@ -53,7 +53,7 @@ export const OVERLAY_DEFAULTS: Readonly<Record<string, unknown>> = {
  * pair included. The overlay's card fills the overlay instead, so none of them reaches it, from
  * the card or from `overlay:`.
  */
-const SIZE_OPTIONS: ReadonlyArray<string> = [
+export const SIZE_OPTIONS: ReadonlyArray<string> = [
   'height',
   'max_height',
   'card_height',
@@ -87,7 +87,7 @@ export function ignoredInOverlay(path: ReadonlyArray<string>): 'size' | 'todos' 
  * The limits of a compact list, which make sense on a small card and not on one opened full size.
  * Left out of the card's own configuration; the `overlay:` block may set them again.
  */
-const COMPACT_OPTIONS: ReadonlyArray<string> = [
+export const COMPACT_OPTIONS: ReadonlyArray<string> = [
   'compact_days_to_show',
   'compact_events_to_show',
   'compact_events_complete_days',
@@ -100,7 +100,7 @@ const COMPACT_OPTIONS: ReadonlyArray<string> = [
  * since the editor writes a count set on a layout's page there; the `overlay:` block may set it
  * again.
  */
-const DAY_COUNT_OPTIONS: ReadonlyArray<string> = ['days_to_show'];
+export const DAY_COUNT_OPTIONS: ReadonlyArray<string> = ['days_to_show'];
 
 /**
  * The card's actions for a press on an event or a day, each with whether a value runs something

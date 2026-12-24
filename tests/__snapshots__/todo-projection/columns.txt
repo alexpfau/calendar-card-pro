@@ -87,12 +87,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nc1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Call the dentist, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+              <input type="checkbox" class="todo-ring" aria-label="Call the dentist, Chores, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Call the dentist, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
+            <button type="button" class="todo-body" aria-label="Call the dentist, Chores, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -109,7 +109,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c1-about">
               #comment "?lit$#$"
-              #text "Today, Chores"
+              #text "Today"
             #text "\n  "
           #comment "?lit$#$"
           <span hidden="" id="todo-column-2026-06-17-edit">
@@ -126,12 +126,12 @@
           <div class="todo-row todo-completed" data-key="uid\ntodo.chores\nc3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+              <input type="checkbox" class="todo-ring" aria-label="Empty the dishwasher, Chores, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
                 @checked true
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Empty the dishwasher, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
+            <button type="button" class="todo-body" aria-label="Empty the dishwasher, Chores, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -157,7 +157,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c3-about">
               #comment "?lit$#$"
-              #text "8:00, Chores"
+              #text "8:00"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -174,6 +174,11 @@
           #text "\n    "
           <div class="event-content">
             #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
             #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
@@ -192,6 +197,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -249,6 +255,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -266,6 +277,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -309,12 +321,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nc2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Take out the recycling, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+              <input type="checkbox" class="todo-ring" aria-label="Take out the recycling, Chores, not assigned" aria-describedby="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Take out the recycling, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
+            <button type="button" class="todo-body" aria-label="Take out the recycling, Chores, not assigned" aria-describedby="todo-column-2026-06-17-edit todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -340,7 +352,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-17-uid_a_todo_2e_chores_a_c2-about">
               #comment "?lit$#$"
-              #text "18:00, Chores"
+              #text "18:00"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -404,12 +416,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nc5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Pack the swim bag, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+              <input type="checkbox" class="todo-ring" aria-label="Pack the swim bag, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Pack the swim bag, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
+            <button type="button" class="todo-body" aria-label="Pack the swim bag, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -426,7 +438,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_c5-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           <span hidden="" id="todo-column-2026-06-18-edit">
@@ -443,12 +455,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt0" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 1, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 1, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 1, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
+            <button type="button" class="todo-body" aria-label="Errand 1, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -465,7 +477,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t0-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -479,12 +491,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt1" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 2, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 2, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 2, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
+            <button type="button" class="todo-body" aria-label="Errand 2, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -501,7 +513,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t1-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -515,12 +527,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt2" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 3, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 3, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 3, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
+            <button type="button" class="todo-body" aria-label="Errand 3, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -537,7 +549,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t2-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -551,12 +563,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt3" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 4, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 4, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 4, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
+            <button type="button" class="todo-body" aria-label="Errand 4, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -573,7 +585,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t3-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -587,12 +599,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt4" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 5, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 5, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 5, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
+            <button type="button" class="todo-body" aria-label="Errand 5, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -609,7 +621,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t4-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -623,12 +635,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt5" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 6, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 6, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 6, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
+            <button type="button" class="todo-body" aria-label="Errand 6, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -645,7 +657,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t5-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -659,12 +671,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt6" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 7, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 7, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 7, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
+            <button type="button" class="todo-body" aria-label="Errand 7, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -681,7 +693,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t6-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -695,12 +707,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt7" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 8, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 8, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 8, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
+            <button type="button" class="todo-body" aria-label="Errand 8, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -717,7 +729,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t7-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -731,12 +743,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt8" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 9, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 9, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 9, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
+            <button type="button" class="todo-body" aria-label="Errand 9, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -753,7 +765,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t8-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -767,12 +779,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nt9" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Errand 10, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
+              <input type="checkbox" class="todo-ring" aria-label="Errand 10, Chores, not assigned" aria-describedby="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Errand 10, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
+            <button type="button" class="todo-body" aria-label="Errand 10, Chores, not assigned" aria-describedby="todo-column-2026-06-18-edit todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -789,7 +801,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-18-uid_a_todo_2e_chores_a_t9-about">
               #comment "?lit$#$"
-              #text "Tomorrow, Chores"
+              #text "Tomorrow"
             #text "\n  "
           #comment "?lit$#$"
           #comment "?"
@@ -806,6 +818,11 @@
           #text "\n    "
           <div class="event-content">
             #text "\n      "
+            #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
             #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
@@ -824,6 +841,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -871,6 +889,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -888,6 +911,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -935,6 +959,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -952,6 +981,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -999,6 +1029,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -1016,6 +1051,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -1063,6 +1099,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Anna⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -1080,6 +1121,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -1177,6 +1219,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -1194,6 +1241,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -1291,6 +1339,11 @@
           <div class="event-content">
             #text "\n      "
             #comment "?lit$#$"
+            #comment "?lit$#$"
+            <span class="label-name">
+              #comment "?lit$#$"
+              #text "⁨Ben⁩, "
+            #comment "?lit$#$"
             #text "\n    "
             <div class="summary-row">
               #text "\n      "
@@ -1308,6 +1361,7 @@
               #comment "?"
               #text "\n    "
             #text "\n  "
+            #comment "?"
             #text "\n      "
             <div class="time-location">
               #text "\n        "
@@ -1351,12 +1405,12 @@
           <div class="todo-row" data-key="uid\ntodo.chores\nsat" style="--calendar-card-todo-ring: color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))">
             #text "\n    "
             <label class="todo-check">
-              <input type="checkbox" class="todo-ring" aria-label="Change the bed sheets, not assigned" aria-describedby="todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+              <input type="checkbox" class="todo-ring" aria-label="Change the bed sheets, Chores, not assigned" aria-describedby="todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
                 @checked false
                 @value "on"
                 @indeterminate false
             #text "\n    "
-            <button type="button" class="todo-body" aria-label="Change the bed sheets, not assigned" aria-describedby="todo-column-2026-06-20-edit todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
+            <button type="button" class="todo-body" aria-label="Change the bed sheets, Chores, not assigned" aria-describedby="todo-column-2026-06-20-edit todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
               #text "\n      "
               <span class="todo-text">
                 #comment "?lit$#$"
@@ -1373,7 +1427,7 @@
             #comment "?lit$#$"
             <span hidden="" id="todo-column-2026-06-20-uid_a_todo_2e_chores_a_sat-about">
               #comment "?lit$#$"
-              #text "Sat, Chores"
+              #text "Sat"
             #text "\n  "
           #comment "?lit$#$"
           <span hidden="" id="todo-column-2026-06-20-edit">
