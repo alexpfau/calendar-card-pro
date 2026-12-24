@@ -19,7 +19,7 @@ import type { SearchSession } from '../interaction/search-session';
 import type { TodoHost, TodoPeopleFilter, TodoRoster, TodoRuntime } from '../todos/kit';
 import * as Localize from '../translations/localize';
 import * as CalendarNames from '../utils/calendar-names';
-import { px } from '../utils/content-box';
+import { computedPx } from '../utils/content-box';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
@@ -53,7 +53,7 @@ export interface FilterHost {
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
   element(): HTMLElement;
-  entryVerdicts(): Visibility.EntryVerdicts;
+
   focusedInCard(): Element | null;
   goneIds(): ReadonlySet<string>;
   haString(key: string): string | undefined;
@@ -70,9 +70,10 @@ export interface FilterHost {
   todoChoice(fingerprint: string | null): TodoChoice.TodoChoice;
   todoHost(): TodoHost;
   todoRoster(): TodoRoster;
-  todoRuntime(): TodoRuntime | null | undefined;
+  todos(): TodoRuntime | null | undefined;
   todoSetup(): TodoConfig.TodoSetup;
   toolbarFontGeneration(): number;
+  visibility(): Visibility.EntryVerdicts;
   wantsNavigation(): boolean;
   watchToolbarFonts(): void;
 }
@@ -840,7 +841,7 @@ export class FilterController {
     const listIds = new Set(this._host.todoSetup().lists);
     const known = new Map(
       listIds.size
-        ? (this._host.todoRuntime()?.chrome?.(this._host.todoHost()).lists ?? []).map((list) => [
+        ? (this._host.todos()?.chrome?.(this._host.todoHost()).lists ?? []).map((list) => [
             list.id,
             list,
           ])
@@ -1061,7 +1062,7 @@ export class FilterController {
     // key, as its chip's row always toggled it; two or more are hidden one at a time.
     // A calendar the viewer's conditions hide has no row, as a profile they hide has no chip; each
     // keeps the key it has while they show it.
-    const verdicts = this._host.entryVerdicts();
+    const verdicts = this._host.visibility();
     const split = this._splitSources.has(id);
     const entityIds = [
       ...new Set(
@@ -1499,7 +1500,7 @@ export class FilterController {
       firstChipsPx: [...chips.children]
         .slice(0, 3)
         .map((chip) => chip.getBoundingClientRect().width),
-      chipGapPx: px(getComputedStyle(chips).columnGap),
+      chipGapPx: computedPx(getComputedStyle(chips).columnGap),
     });
     if (plan.mode === 'scroll' && scrolling) {
       // A strip drawn for these chips and still right: nothing to change, nothing more to read.
@@ -1565,22 +1566,22 @@ export class FilterController {
     const navigation = row.querySelector<HTMLElement>('.date-navigation');
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
-    const monthMargin = monthBox ? px(getComputedStyle(monthBox).marginInlineStart) : 0;
+    const monthMargin = monthBox ? computedPx(getComputedStyle(monthBox).marginInlineStart) : 0;
     return (
       rowWidth -
-      px(rowStyle.paddingLeft) -
-      px(rowStyle.paddingRight) -
+      computedPx(rowStyle.paddingLeft) -
+      computedPx(rowStyle.paddingRight) -
       (month + monthMargin) -
       (navigation?.getBoundingClientRect().width ?? 0) -
-      2 * px(rowStyle.columnGap) -
-      px(laneStyle.paddingLeft) -
-      px(laneStyle.paddingRight) -
+      2 * computedPx(rowStyle.columnGap) -
+      computedPx(laneStyle.paddingLeft) -
+      computedPx(laneStyle.paddingRight) -
       // A strip's line in forced colors takes its width from the padding beside it, so the two
       // together read the same whether it is drawn or not.
-      px(laneStyle.borderLeftWidth) -
-      px(laneStyle.borderRightWidth) -
-      px(laneStyle.marginLeft) -
-      px(laneStyle.marginRight)
+      computedPx(laneStyle.borderLeftWidth) -
+      computedPx(laneStyle.borderRightWidth) -
+      computedPx(laneStyle.marginLeft) -
+      computedPx(laneStyle.marginRight)
     );
   }
 

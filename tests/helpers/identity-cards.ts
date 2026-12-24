@@ -29,14 +29,16 @@ export interface CardInternals {
   config: Types.Config;
   effectiveConfig: Types.Config;
   _calendarFilter: { filterIds: string[] };
-  _shownLanes: ReadonlyArray<{ key: string }>;
-  _laneHeads(lanes: unknown): Array<{
-    key: string;
-    name: string;
-    accent: string;
-    labels: Array<{ value: string }>;
-    avatar?: { data: AvatarData };
-  }>;
+  _lanes: {
+    lanesDrawn: ReadonlyArray<{ key: string }>;
+    laneHeadings(lanes: unknown): Array<{
+      key: string;
+      name: string;
+      accent: string;
+      labels: Array<{ value: string }>;
+      avatar?: { data: AvatarData };
+    }>;
+  };
   _todos?: {
     chrome?(host: unknown): {
       lists: Array<{ id: string; name: string; color: string; label?: unknown }>;
@@ -492,7 +494,7 @@ export function visible(card: Card): unknown {
     label: row.querySelector('.legend-menu-label')?.textContent?.replace(/\s+/g, ' ').trim(),
     color: custom(row),
   }));
-  const lanes = internals._laneHeads(internals._shownLanes).map((head) => ({
+  const lanes = internals._lanes.laneHeadings(internals._lanes.lanesDrawn).map((head) => ({
     key: head.key,
     name: head.name,
     accent: head.accent,

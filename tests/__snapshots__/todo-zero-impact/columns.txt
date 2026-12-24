@@ -2658,11 +2658,11 @@ todos: policy and lock: dom 1, activity 1
   "observers": [
     "ResizeObserver #0 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
     "ResizeObserver #0 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 created by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.column-grid by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe div.content-container by CalendarCardPro._syncHeadPin @ src/calendar-card-pro.ts",
+    "ResizeObserver #1 created by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.column-grid by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
+    "ResizeObserver #1 observe div.content-container by ScrollController.syncHeadPin @ src/rendering/scroll-controller.ts",
     "ResizeObserver #0 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopHeadPinObserver @ src/calendar-card-pro.ts"
+    "ResizeObserver #1 disconnect by ScrollController.stopHeadPinObserver @ src/rendering/scroll-controller.ts"
   ],
   "listeners": [
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",

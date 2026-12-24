@@ -3501,7 +3501,7 @@ describe('a to-do-only card', () => {
   });
 
   const pageAskedFor = (card: Card) =>
-    (card as unknown as { _pageRequested: string | null })._pageRequested;
+    (card as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested;
 
   it('pages nothing on a flick, on the To-dos heading included', async () => {
     // A to-do-only card, and a card with a calendar showing To-dos: the heading lets a press

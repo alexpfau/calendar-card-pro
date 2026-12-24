@@ -8,8 +8,8 @@
  * compares one of them with text, a label or the room left on a line reads these instead.
  */
 
-/** A px value of a computed style, or 0. */
-export function px(value: string): number {
+/** A px value of a computed style, the first of several, or 0. */
+export function computedPx(value: string): number {
   return Number.parseFloat(value) || 0;
 }
 
@@ -45,10 +45,10 @@ export function pageScale(
 ): number {
   const style = styleOf(element);
   const inline =
-    px(style.borderLeftWidth) +
-    px(style.paddingLeft) +
-    px(style.borderRightWidth) +
-    px(style.paddingRight);
+    computedPx(style.borderLeftWidth) +
+    computedPx(style.paddingLeft) +
+    computedPx(style.borderRightWidth) +
+    computedPx(style.paddingRight);
   const borderBox = ownBorderBox(style, inline);
   return borderBox > 0 && rect.width > 0 ? rect.width / borderBox : 1;
 }
@@ -69,8 +69,8 @@ export function inlineContentBox(
   rect: DOMRect = element.getBoundingClientRect(),
 ): DOMRect {
   const style = styleOf(element);
-  const left = px(style.borderLeftWidth) + px(style.paddingLeft);
-  const right = px(style.borderRightWidth) + px(style.paddingRight);
+  const left = computedPx(style.borderLeftWidth) + computedPx(style.paddingLeft);
+  const right = computedPx(style.borderRightWidth) + computedPx(style.paddingRight);
   if (left === 0 && right === 0) return rect;
   // An unlaid-out box reports no width in pixels, and is read at the scale of 1.
   const borderBox = ownBorderBox(style, left + right);
@@ -96,5 +96,5 @@ export function inlineContentBox(
  */
 export function inlineContentWidth(element: HTMLElement): number {
   const style = styleOf(element);
-  return element.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+  return element.clientWidth - computedPx(style.paddingLeft) - computedPx(style.paddingRight);
 }

@@ -21,14 +21,7 @@
  * This package includes lit/LitElement (BSD-3-Clause License)
  */
 
-import {
-  LitElement,
-  PropertyValues,
-  TemplateResult,
-  html,
-  render as litRender,
-  nothing,
-} from 'lit';
+import { LitElement, PropertyValues, TemplateResult, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -53,7 +46,6 @@ import * as EventDetails from './interaction/event-details';
 import type * as Times from './interaction/event-times';
 import * as Feedback from './interaction/feedback';
 import * as GridDraft from './interaction/grid-draft';
-import * as GridMove from './interaction/grid-move';
 import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
@@ -71,24 +63,33 @@ import { FilterController, type FilterHost } from './rendering/filter-controller
 import * as GridRender from './rendering/grid';
 import { GridController, type GridHost } from './rendering/grid-controller';
 import {
+  GridEditsController,
+  type GridEditsHost,
+  type NewShown,
+} from './rendering/grid-edits-controller';
+import {
   hasIdentityStyles,
   mayDrawAvatar,
   needsIdentityStyles,
   syncIdentityStyles,
 } from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
+import { LanesController, type LanesHost, shownLaneLists } from './rendering/lanes-controller';
 import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
 import * as Overlay from './rendering/overlay';
+import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
 import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
+import { ScrollController, type ScrollHost } from './rendering/scroll-controller';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
+import { SwipeController, type SwipeHost } from './rendering/swipe-controller';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
@@ -120,21 +121,18 @@ import * as FormatUtils from './utils/format';
 import * as GridUtils from './utils/grid';
 import * as GridTitleFit from './utils/grid-title-fit';
 import * as HassRelevance from './utils/hass-relevance';
-import * as HeadPin from './utils/head-pin';
 import * as Helpers from './utils/helpers';
-import * as Lanes from './utils/lanes';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
-import { mediaMatches, prefersReducedMotion } from './utils/media';
+import { mediaMatches } from './utils/media';
 import * as MonthDay from './utils/month-day';
 import * as MonthLineFit from './utils/month-line-fit';
 import * as Paging from './utils/paging';
 import * as PersonPictures from './utils/person-pictures';
-import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
-import { type SwitchSide, arrive, arriveFrom } from './utils/switch-motion';
+import type { SwitchSide } from './utils/switch-motion';
 import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
@@ -219,35 +217,6 @@ export function adoptEditorComponent(module: unknown, tagName: string): void {
   }
 }
 
-/**
- * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
- * an event, a day's add button and a month's cell have, and a button or a form field. Not a link:
- * Safari's Tab passes over links unless an option of its own is on, even with the Mac's keyboard
- * navigation on, which its Tab needs to reach a button at all.
- */
-const FOCUSABLE =
-  '[tabindex]:not([tabindex^="-"]), ' +
-  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
-
-/**
- * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
- * or not drawn, does not count.
- *
- * @param area - The events area
- * @returns True where it holds such an element
- */
-function holdsFocusable(area: Element): boolean {
-  for (const element of area.querySelectorAll(FOCUSABLE)) {
-    if (element.closest('[inert]')) continue;
-    const shown =
-      typeof element.checkVisibility === 'function'
-        ? element.checkVisibility({ checkVisibilityCSS: true })
-        : element.getClientRects().length > 0;
-    if (shown) return true;
-  }
-  return false;
-}
-
 /** Takes a title's scroll state off it: still, it shows its beginning and its ellipsis. */
 function clearTitleOverflow(title: HTMLElement): void {
   title.classList.remove('title-overflowing');
@@ -274,32 +243,6 @@ function originOf(node: EventTarget | null): Feedback.PressOrigin | undefined {
     rect: Feedback.eventBox(node),
   };
 }
-
-/**
- * How far the days follow a swipe's finger: half its pace at first, easing toward
- * `SWIPE_NUDGE_MAX` and never past it, so the hint stays a hint however far the finger goes.
- *
- * @param deltaX - Horizontal travel from pointer-down, positive to the right
- * @returns The offset to draw the days at, in CSS pixels, with the finger's sign
- */
-function resistedSwipeOffset(deltaX: number): number {
-  const max = Constants.UI.SWIPE_NUDGE_MAX;
-  return Math.sign(deltaX) * max * (1 - Math.exp(-Math.abs(deltaX) / (2 * max)));
-}
-
-/**
- * Takes a swipe's offset off an element, and its `style` attribute with it when nothing else
- * is left in it, so the card's markup reads as it did before the swipe.
- *
- * @param element - The content container the swipe moved
- */
-function clearInlineTransform(element: HTMLElement): void {
-  element.style.removeProperty('transform');
-  if (!element.getAttribute('style')) element.removeAttribute('style');
-}
-
-/** The widest a lane fade is, in pixels (A26). */
-const LANE_FADE = 48;
 
 //-----------------------------------------------------------------------------
 // MAIN COMPONENT CLASS
@@ -334,53 +277,10 @@ const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 /** A sidebar width key no card reads, so the width a device choice brings is read again. */
 const IMPORTED_WIDTH = '\u0000imported';
 
-/** No lanes: the layout on screen draws none (`_shownLanes`). */
-const NO_LANES: ReadonlyArray<Lanes.Lane> = Object.freeze([]);
-
-/**
- * The lists that make a lane their own, without those the viewer's visibility conditions hide, so
- * a lane of a hidden list's own takes no room and is not drawn (backlog item 671).
- *
- * @param lists - `_laneLists`
- * @param gone - The lists the conditions hide
- * @returns The lists shown
- */
-function shownLaneLists(
-  lists: Types.Config['todo_lists'],
-  gone: ReadonlySet<string>,
-): Types.Config['todo_lists'] {
-  if (gone.size === 0 || !Array.isArray(lists)) return lists;
-  return lists.filter((list) => !gone.has(typeof list === 'string' ? list : String(list.entity)));
-}
-
 /** No lists to judge: a card without lists. */
 const NO_LIST_ENTRIES: ReadonlyArray<Visibility.ListEntry> = Object.freeze([]);
 
-/** The window a load drawn was asked for (`_loadedWindowShown`), as its load config names it. */
-interface LoadedWindow {
-  /** The load's `start_date`: the configuration's own, or for a month's load its first day. */
-  readonly startDate: string | undefined;
-  /** The load's `days_to_show`, counted from `startDate`. */
-  readonly days: number;
-  /** Whether the load spans a month's weeks, and so names a first day of its own. */
-  readonly spansMonth: boolean;
-}
-
 /** What the card drew of a complete load (`_commitEvents`), and the query it was loaded for. */
-/**
- * The rows `_syncHeadPin` may pin, what holds them and the scrolling events area. `head` is what
- * the card marks: a grid's head, a column view's grid, whose day headers stick, a wide month's
- * weekday names, or the row naming a list's lanes; `band` is the box holding a grid's all-day
- * band.
- */
-interface HeadPinParts {
-  readonly kind: 'grid' | 'column' | 'month' | 'lanes';
-  readonly head: HTMLElement;
-  readonly band?: HTMLElement;
-  readonly grid: HTMLElement;
-  readonly area: HTMLElement;
-}
-
 interface CompleteDrawing {
   /** Query identity the events were loaded for (`_eventsInstanceId`). */
   readonly instanceId: string;
@@ -555,12 +455,12 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Home's query identity (`_instanceIdForPage`), as of now: it follows the configuration and,
+   * Home's query identity (`_pages.instanceIdForPage`), as of now: it follows the configuration and,
    * under `first_day_of_week: system` with a week-relative `start_date` or a reachable month,
    * the profile.
    */
   private get _instanceId(): string {
-    return this._instanceIdForPage(null);
+    return this._pages.instanceIdForPage(null);
   }
   /**
    * The `_instanceId` the events currently held in `events` were fetched for.
@@ -754,7 +654,7 @@ class CalendarCardPro extends LitElement {
     loaded: LoadedWindow | null;
     /** The day and first weekday a month's rows, or a clamp against a month's load, read. */
     dayKey: string;
-    /** How the list draws its lanes (`_listLaneMode`), whose `list` draws it without them. */
+    /** How the list draws its lanes (`_lanes.listLaneMode`), whose `list` draws it without them. */
     laneMode: ViewConfig.ListLaneMode | null;
     resolved: Types.Config;
     /** The view's own `days_to_show`, before the days drawn wait for a wider load. */
@@ -776,49 +676,6 @@ class CalendarCardPro extends LitElement {
    * gesture runs `event_tap_action` for it instead of the card's `tap_action`.
    */
   private _pointerTapTarget: Activation.EventTapHit | null = null;
-  /**
-   * Whether the active gesture may end as a swipe that pages: a touch or pen press, away from
-   * the screen's edges, on a card that swipes (`_swipeAvailable`). Decided at pointer-down.
-   */
-  private _pointerSwipeable = false;
-  private _edgeSwipe: {
-    edges: ReturnType<typeof ScrollEdge.scrollEdges>;
-    direction: -1 | 0 | 1;
-  } | null = null;
-  /**
-   * The content container the active swipe nudges, while its days follow the finger, and the
-   * offset last written. Written straight onto that element's style, which no render binds.
-   */
-  private _swipeNudge: { element: HTMLElement; offset: number } | null = null;
-  /** The motion last started on the content container: a spring-back or an arrival. */
-  private _swipeMotion: Animation | null = null;
-  /**
-   * The page a swipe asked for, until it is drawn, and the side its days arrive from: `1` from
-   * the right, `-1` from the left. Physical rather than logical: the days arrive from where the
-   * finger came from, in either reading direction.
-   */
-  private _swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null =
-    null;
-  /**
-   * The layout and page the card last drew, so another of either starts a crammed area at its
-   * first day, and a list's scrolling lanes at their first lane (`_syncDaysScrollStart`), while a
-   * redraw of the same keeps the user's own scroll.
-   */
-  private _daysScrollDrawn: { view: string; page: string } | null = null;
-  /**
-   * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
-   * a tab stop of its own (`_syncAreaScrollStop`, backlog item 759).
-   */
-  private _areaScrollsAlone = false;
-  /** What `_watchArea` observes: the events area and the elements it draws directly. */
-  private _areaWatch: ResizeObserver | null = null;
-  private _areaWatched: Element[] = [];
-  private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
-  /**
-   * Whether the next update fades in the form a month just took as the sidebar beside it opened or
-   * closed (`_syncFormFade`).
-   */
-  private _formFade = false;
   /**
    * The `click` a browser owes the pointer gesture that just ended, and until when.
    *
@@ -887,100 +744,6 @@ class CalendarCardPro extends LitElement {
    */
   private _pointerOnLink = false;
   /**
-   * Where a new event may be drawn from, for the active press: a grid's time area or all-day
-   * band, while a tap on a day adds. Such a press has a hold of its own, which draws instead of
-   * running `hold_action` (`_startDraft`).
-   */
-  private _pointerDraftFrom: GridDraft.DraftAnchor | null = null;
-  /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
-  private _dragScrollLeft: number | null = null;
-  /** The new event the active press is drawing, if any; see `_startDraft`. */
-  private _draft: {
-    readonly anchor: GridDraft.DraftAnchor;
-    /** Whether the pointer has left the slot the draft began in. */
-    moved: boolean;
-    /** The day element under the pointer, for the popover to open beside. */
-    under: Element | null;
-  } | null = null;
-  /**
-   * The event the active press may move, from pointer-down on a block a drag moves
-   * (`_moveFrom`), and once the press lifts it (`_startMove`), where the pointer is taking it.
-   */
-  private _move: {
-    /** The block pressed, and the event and color it carries. */
-    readonly element: Element;
-    /**
-     * What a browser aims the click it derives from the press at: the event a touch was handed
-     * to, where the press is read from under the finger (`_pressPath`), else the block.
-     */
-    readonly clickOwner: EventTarget;
-    readonly target: Activation.EventTapTarget;
-    /** The event as stored, and its span. */
-    readonly entry: EventDetails.DetailEntry;
-    readonly times: Times.EventTimes;
-    readonly key: GridMove.MoveKey;
-    /** Where the pointer grabbed it. */
-    readonly grab: GridMove.MovePoint;
-    /** Whether the press has lifted it, so it follows the pointer. */
-    started: boolean;
-    /** Whether the pointer has had it anywhere but where it was. */
-    left: boolean;
-    /** Whether the event cannot fit on the day under the pointer. */
-    blocked: boolean;
-    /** The day element under the pointer, for the popover to open beside. */
-    under: Element | null;
-  } | null = null;
-  /**
-   * The new event a grid shows as a block of its own: while a press draws it, and then while
-   * the popover adds it, following what is typed and chosen there, as Calendar on macOS shows
-   * a "New Event" until it is saved or thrown away (`_paintNew`).
-   */
-  private _newShown: {
-    times: Times.EventTimes;
-    /** The title typed so far; until there is one, the block says "New event". */
-    title: string;
-    /** The calendar it would be added to, whose options draw it as they draw its events. */
-    calendarId?: string;
-    /** The location and description typed so far, which an event's block may show. */
-    location?: string;
-    description?: string;
-    /**
-     * What the grid showed when it was first drawn (`_draftContext`). A block on days the card
-     * no longer shows, after a page turn, a view switch or anything else that redrew other days,
-     * is taken away, and a press drawing it is thrown away rather than added on dates nobody can
-     * see.
-     */
-    context: string;
-    /** Whether the form it is added in shows its to-do half, while the block is off the grid. */
-    aside?: boolean;
-    /** Whether the add popover is open on it, which it outlives the press that drew it for. */
-    inPopover: boolean;
-    /** Whether the popover saved it, so it stays until the card's events bring the real one. */
-    saved: boolean;
-    /** Whether the refresh after its save has put the card's events on it (`_newArrived`). */
-    arrived: boolean;
-    /** A complete response older than this write cannot replace the block. */
-    writeGeneration?: number;
-    /**
-     * For an event a drag moves rather than a new one: which it is, and the event as Home
-     * Assistant returned it, which the block is drawn from at its new times.
-     */
-    moving?: { key: GridMove.MoveKey; source: Types.SourceEvent };
-    /**
-     * The lane it belongs to where the grid draws lanes: the one the press drew it in, or the
-     * lane of the event it moves. Its block is drawn in that lane's slice while the lane holds
-     * its calendar (`_newLane`).
-     */
-    lane?: string;
-  } | null = null;
-  /**
-   * What the new event is drawn into, by the element holding each: a day's plane for a timed
-   * one, the all-day band for an all-day one (`_paintNew`).
-   */
-  private _newHosts = new Map<Element, HTMLElement>();
-  /** The new event's blocks the grid's fitting observes, to be forgotten once they go. */
-  private _newObserved = new Set<HTMLElement>();
-  /**
    * Until when the `touchend` of a finger that just opened the popover or the overlay is refused,
    * which keeps the mouse events and click a browser derives from it off that panel
    * (`_swallowTouchEnd`).
@@ -988,18 +751,8 @@ class CalendarCardPro extends LitElement {
   private _swallowTouchEndUntil = 0;
   /** Ends the ripple's press where the event that would end it never reaches `ha-card`. */
   private readonly _rippleRelease = new RippleRelease();
-  /**
-   * What is lifting, while its pointer-up runs what the press does: `touch`, `pen` or `mouse`;
-   * null otherwise.
-   */
-  private _lifting: string | null = null;
   /** The day the press under way is washing, so it can be unwashed however the press ends. */
   private _washedDay: Element | null = null;
-  /**
-   * Whether the grid draws the new event as a banner (`_paintNew`), which opens its all-day
-   * band, one row, on days that hold no all-day event of their own (`_openBandForNew`).
-   */
-  private _bandOpenForNew = false;
 
   /**
    * Whether the card's own action of this kind would run: one is configured, and it is not
@@ -1152,7 +905,7 @@ class CalendarCardPro extends LitElement {
    */
   private _refreshAfterWrite(
     changed: CalendarChanges.ChangedCalendars,
-    shown?: NonNullable<CalendarCardPro['_newShown']>,
+    shown?: NewShown,
   ): undefined {
     this._markHomeStaleIfAway();
     const hass = this.safeHass;
@@ -1191,7 +944,8 @@ class CalendarCardPro extends LitElement {
    * store drops what was fetched before a write.
    */
   private _markHomeStaleIfAway(): void {
-    if (this._pageRequested !== null || this._pageShown !== null) this._homeStale = true;
+    if (this._pages.pageRequested !== null || this._pages.pageShown !== null)
+      this._homeStale = true;
   }
 
   /**
@@ -1442,7 +1196,7 @@ class CalendarCardPro extends LitElement {
       ...params,
       ...(above && { attach: (close: () => void) => above.opened(close) }),
     });
-    this._refuseLiftingTouch();
+    this._edits.refuseLiftingTouch();
     this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
     Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
@@ -1753,7 +1507,7 @@ class CalendarCardPro extends LitElement {
       ? (Activation.findEventTap(own, ev.currentTarget) ?? laneHit())
       : // Where a tap on a day runs nothing, the card's own `add-event` still adds a to-do in a
         // list's own lane.
-        this._hasListLanes && this._cardAddsTodoIn(laneHit());
+        this._lanes.hasListLanes && this._cardAddsTodoIn(laneHit());
     Logger.debug(
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
@@ -1997,76 +1751,131 @@ class CalendarCardPro extends LitElement {
 
   /**
    * This card as its views' controllers reach it, one object for all of them: each asks for what
-   * its own interface names (`MonthHost`, `GridHost`, `FilterHost`) and sees nothing else of the card.
+   * its own interface names (`MonthHost`, `GridHost`) and sees nothing else of the card.
    *
    * @returns The host
    */
-  private _makeViewHost(): MonthHost & GridHost & FilterHost {
+  private _makeViewHost(): MonthHost &
+    GridHost &
+    LanesHost &
+    ScrollHost &
+    SwipeHost &
+    GridEditsHost &
+    PagesHost &
+    FilterHost {
     return {
+      activeHiddenCalendars: () => this._calendarFilter.activeHiddenCalendars,
+      activePointerId: () => this._activePointerId,
+      addEventHiddenIds: () => this._addEventHiddenIds,
       bareUpdateRequests: () => this._bareUpdateRequests,
       bareUpdateRequestsSeen: () => this._bareUpdateRequestsSeen,
       calendarBodyWidth: (cardPx) => this._calendarBodyWidth(cardPx),
       calendarName: (entityId) => this._calendarName(entityId),
+      canAddEvents: () => this._canAddEvents,
+      canSwipeDates: () => this._canSwipeDates,
       cardRightToLeft: () => this._cardRightToLeft,
       config: () => this.config,
-      configFingerprint: () => this._configFingerprint,
       dayAddButtons: () => this._dayAddButtons,
+      cardDayKey: (now) => this._dayKey(now),
+      configFingerprint: () => this._configFingerprint,
+      detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
+      drawnHidden: () => this._calendarFilter.drawnHidden,
+      drawsSidebar: () => this._drawsSidebar,
       effectiveConfig: () => this.effectiveConfig,
+      effectiveConfigCache: () => this._effectiveConfigCache,
       effectiveLanguage: () => this.effectiveLanguage,
       effectiveView: () => this.effectiveView,
       element: () => this,
-      entryVerdicts: () => this._visibility,
-      firstDayOfWeek: () => this._firstDayOfWeek,
+      endGesture: () => this._endGesture(),
+      eventPermissions: (event, entry) => this._eventPermissions(event, entry),
+      cardFirstWeekday: () => this._firstDayOfWeek,
+      fitConfig: () => this._fitConfig,
       focusedInCard: () => this._focusedInCard(),
       goneIds: () => this._goneIds,
-      goToPage: (start) => this._goToPage(start),
-      haString: (key) => this._haString(key),
+      goToPage: (start) => this._pages.goToPage(start),
       hass: () => this.hass,
+      haString: (key) => this._haString(key),
+      holdIndicator: () => this._holdIndicator,
       holdsSectionsSlot: () => this._holdsSectionsSlot,
-      homeWindowStart: (now) => this._homeWindowStart(now),
+      homeStale: () => this._homeStale,
+      homeWindowStart: (now) => this._pages.homeWindowStart(now),
       isBeingEdited: () => this._isBeingEdited,
       isConnected: () => this.isConnected,
+      isExpanded: () => this.isExpanded,
       isInitialLoad: () => this.isInitialLoad,
+      laneCalendars: (lane) => this._lanes.laneCalendars(lane),
+      listLaneMode: () => this._lanes.listLaneMode,
+      listLanesScroll: () => this._lanes.listLanesScroll,
+      measuredWidthPx: () => this._measuredWidthPx,
       measureTitleScroll: (titles) => this._measureTitleScroll(titles),
+      newLane: (shown) => this._lanes.newLane(shown),
+      notifyUser: (message, action) => this._notify(message, action),
+      openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      openEventPopover: (params) => this._openPopover(params),
       overlayFrame: () => this.overlayFrame,
-      pageRange: (page, now) => this._pageRange(page, now),
-      pageRequested: () => this._pageRequested,
-      pageShown: () => this._pageShown,
-      rawConfig: () => this._rawConfig,
+      pageRange: (page, now) => this._pages.pageRange(page, now),
+      pageRequested: () => this._pages.pageRequested,
+      pageShown: () => this._pages.pageShown,
+      pointerDayHit: () => this._pointerDayHit,
+      writtenConfig: () => this._rawConfig,
+      refreshAfterWrite: (changed, shown) => this._refreshAfterWrite(changed, shown),
       renderRoot: () => this.renderRoot,
       repaintInPlace: () => this._repaintInPlace(),
       requestUpdate: () => this.requestUpdate(),
       safeHass: () => this.safeHass,
       scheduleGridScaleSync: () => this._scheduleGridScaleSync(),
+      scrollsSideways: () => this._scroll.scrollsSideways,
       searchRing: () => this._searchRing,
       searchRingPending: () => this._searchRingPending,
       searchSession: () => this._search,
-      setMonthListShownDrawn: (value) => {
-        this._monthListShownDrawn = value;
+      setDerivedClick: (value) => {
+        this._derivedClick = value;
+      },
+      setHoldIndicator: (value) => {
+        this._holdIndicator = value;
+      },
+      setHomeStale: (value) => {
+        this._homeStale = value;
       },
       setSpaceArmedOn: (value) => {
         this._spaceArmedOn = value;
       },
+      setSwallowTouchEndUntil: (value) => {
+        this._swallowTouchEndUntil = value;
+      },
+      setSwipeArrival: (value) => {
+        this._swipe.swipeArrival = value;
+      },
+      settleSearchRing: () => this._settleSearchRing(),
       shadowRoot: () => this.shadowRoot,
+      shedColumns: () => this._shedColumns,
+      shownColumnCount: () => this._shownColumnCount,
       shownEvents: () => this._shownEvents,
       showsTodos: () => this._showsTodos,
       storeTodoChoice: (patch) => this._storeTodoChoice(patch),
+      lanesDrawn: () => this._lanes.lanesDrawn,
+      turnPage: (direction) => this._pages.turnPage(direction),
+      syncTitleScroll: () => this._syncTitleScroll(),
       titleMotion: () => this._titleMotion,
       todoAxis: () => this._todoAxis,
       todoChoice: (fingerprint) => this._todoChoice(fingerprint),
+      todoDays: () => this._todoDays,
       todoHost: () => this._todoHost,
       todoRoster: () => this._todoRoster(),
-      todoRuntime: () => this._todos,
+      todos: () => this._todos,
       todoSetup: () => this._todoSetup,
       todosOn: (start, days) => this._todosOn(start, days),
       toolbarFontGeneration: () => this._toolbarFontGeneration,
-      updateEvents: (mode) => void this.updateEvents(mode),
+      updateEvents: (mode: 'cache' | 'network' | 'page') => void this.updateEvents(mode),
+      visibility: () => this._visibility,
       visibilityChanged: () => this._visibilityChanged,
-      wantsNavigation: () => this._wantsNavigation,
+      wantsNavigation: () => this._pages.wantsNavigation,
+      washDay: (hit) => this._washDay(hit),
       watchToolbarFonts: () => this._watchToolbarFonts(),
       weatherForecasts: () => this.weatherForecasts,
+      writableCalendars: () => this._writableCalendars,
     };
   }
 
@@ -2080,7 +1889,7 @@ class CalendarCardPro extends LitElement {
   private _todoCalendar(): TodoCalendar {
     const view = this.effectiveView;
     const config = this.effectiveConfig;
-    const range = this._pageRange(this._pageShown);
+    const range = this._pages.pageRange(this._pages.pageShown);
     const toolbar = Config.resolveToolbar(this.config);
     // Folded by a limit as grouping reads one: an event limit of 0 holds every row back.
     const limit = (value: unknown, least: number) =>
@@ -2093,7 +1902,9 @@ class CalendarCardPro extends LitElement {
       (events !== undefined || days !== undefined);
     // The lanes the layout on screen draws: List's only while it draws them at this width.
     const lanes =
-      view === 'list' && !this._listLanes() ? [] : this._shownLanes.map((lane) => lane.key);
+      view === 'list' && !this._lanes.lanesInList()
+        ? []
+        : this._lanes.lanesDrawn.map((lane) => lane.key);
     return {
       view,
       first: range.start,
@@ -2107,7 +1918,7 @@ class CalendarCardPro extends LitElement {
         show: config.show_time !== false,
         beside: Helpers.resolveTimePosition(config.time_position) === 'title',
       },
-      latestFirst: this._listsLatestFirst,
+      latestFirst: this._pages.listsNewestFirst,
       sidebar:
         this._todoSetup.kind !== 'mixed' || !this._docked
           ? undefined
@@ -2235,6 +2046,16 @@ class CalendarCardPro extends LitElement {
   private readonly _grid = new GridController(this._viewHost);
   /** What the calendar filter hides, remembers and draws. */
   private readonly _calendarFilter = new FilterController(this._viewHost);
+  /** Which lanes a day draws, and how List draws them. */
+  private readonly _lanes = new LanesController(this._viewHost);
+  /** The events area as it scrolls: sideways days, pinned rows, its tab stop. */
+  private readonly _scroll = new ScrollController(this._viewHost);
+  /** Swiping to another page, and how a page and a body arrive. */
+  private readonly _swipe = new SwipeController(this._viewHost);
+  /** A new event drawn into Grid, and one dragged to another time. */
+  private readonly _edits = new GridEditsController(this._viewHost, this._grid);
+  /** The page shown, the one asked for, and the days each holds. */
+  private readonly _pages = new PagesController(this._viewHost, this._month);
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -2368,14 +2189,6 @@ class CalendarCardPro extends LitElement {
   private _resetConfirmTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * Set for a moment after a press on home brought the card back, while home shows a filled
-   * house (`_pressHome`); the timer that clears it.
-   */
-  private _homeConfirming = false;
-
-  private _homeConfirmTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /**
    * A refresh someone asked for whose load another replaced before it answered, waiting for
    * that load to end before it shows how it went (`_requestRefresh`).
    */
@@ -2397,64 +2210,12 @@ class CalendarCardPro extends LitElement {
     ids: ReadonlySet<string>;
   };
 
-  /** The lists that make a lane their own (`_laneLists`), and what they were read from. */
-  private _laneListsCache?: {
-    config: Types.Config;
-    source: unknown;
-    lists: NonNullable<Types.Config['todo_lists']>;
-  };
-
   /** The configuration widths are fitted against (`_fitConfig`), and what it was made from. */
   private _fitConfigCache: {
     config: Types.Config;
     visibility: Visibility.EntryVerdicts;
     fitted: Types.Config;
   } | null = null;
-
-  /** The legend's hidden set with the lists taken off empty (`_laneHiddenIds`), and its parts. */
-  private _laneHiddenCache: {
-    hidden: ReadonlySet<string>;
-    veiled: ReadonlySet<string>;
-    ids: ReadonlySet<string>;
-  } | null = null;
-
-  /** The lanes the layout on screen draws (`_shownLanes`), and what they were found from. */
-  private _shownLanesCache: {
-    config: Types.Config;
-    view: Types.EffectiveView;
-    visibility: Visibility.EntryVerdicts;
-    hidden: ReadonlySet<string>;
-    lanes: ReadonlyArray<Lanes.Lane>;
-  } | null = null;
-
-  /**
-   * How the list drew its lanes last (`_listLaneMode`), which its next fit holds against, as a
-   * day-column view's holds against its columns on screen.
-   */
-  private _listLaneModeDrawn: ViewConfig.ListLaneMode | null = null;
-
-  /** How the list draws its lanes (`_listLaneMode`), and what that was decided from. */
-  private _listLaneModeCache: {
-    config: Types.Config;
-    width: number | null;
-    drawn: ViewConfig.ListLaneMode | null;
-    dateColumn: number | null;
-    mode: ViewConfig.ListLaneMode | null;
-  } | null = null;
-
-  /**
-   * The list's date column's width as drawn, padding aside, and the configuration it was drawn
-   * under: what the lanes' fit reads in place of its estimate, which cannot size a day number
-   * given in `em` or `calc()` (`_measureListDateColumn`).
-   */
-  private _listDateColumn: { config: Types.Config; px: number } | null = null;
-
-  /** The date column `_measureListDateColumn` watches for a change of size, and its observer. */
-  private _dateColumnWatched: HTMLElement | null = null;
-  private _dateColumnObserver: ResizeObserver | null = null;
-
-  /** The events area whose sideways scroll the card watches while a list's lanes scroll. */
-  private _laneScrollArea: HTMLElement | null = null;
 
   /** `events` without the hidden calendars' and hidden entries', and what it was filtered from. */
   private _shownEventsCache: {
@@ -2607,12 +2368,6 @@ class CalendarCardPro extends LitElement {
   private _searchRingPending = false;
 
   /**
-   * The day a narrow month's Day List was last drawn for and the rows it drew, undefined before the
-   * card had fitted it: what a to-do search's reveal waits on (`_openSearchPanel`).
-   */
-  private _monthListShownDrawn: { day: string; shown: number | undefined } | null = null;
-
-  /**
    * Whether no search panel is open or closing, and Home Assistant has had its moment to put
    * focus back on the magnifier: only then may a ringed event take focus, which that would move
    * back otherwise.
@@ -2696,65 +2451,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * First day of the page the date navigation asked for, as `YYYY-MM-DD`, or null for home:
-   * the window the card is configured to open with.
-   *
-   * A day every layout reads alike: List, Columns and Grid start on it, and Month draws the weeks
-   * of the month holding it, so a layout switch that keeps it keeps the load as well.
-   *
-   * Never stored anywhere: a reload, any change to the configuration and the start of editing
-   * all bring the card home. A fixed day rather than a distance from home, so a page stays on
-   * its dates at midnight while home moves on.
-   */
-  private _pageRequested: string | null = null;
-
-  /**
-   * First day of the page whose events `events` holds, or null for home.
-   *
-   * Lags `_pageRequested` while a page loads: the days on screen stay those of the page the
-   * events belong to, dimmed, rather than drawing one window's events under another's dates.
-   */
-  private _pageShown: string | null = null;
-
-  /**
-   * The day, `YYYY-MM-DD`, that anchors a page opened by a layout switch or on the weekly
-   * paging path. Width changes may recut the page around it (`_refitPage`). The heading's
-   * selection can travel between layouts without changing the existing resize anchor.
-   */
-  private _carriedDay: string | null = null;
-
-  /**
-   * The window the events in `events` were loaded for, or null before any load has put events
-   * there.
-   *
-   * Lags the configuration while a wider load is out, as `_pageShown` lags a page: raising
-   * `days_to_show` past the days loaded keeps the days on screen those the events cover, rather
-   * than adding days that read as empty before anything has been asked about them. A complete
-   * load moves it, failures included, since the card names a calendar that failed. A partial one
-   * (`_schedulePartialCommit`) moves it only for a window starting elsewhere, such as the next
-   * month: it has not heard from every calendar yet, but measured against the window before, a
-   * page would draw only the days the two share.
-   */
-  private _loadedWindowShown: LoadedWindow | null = null;
-
-  /** The configuration each page is loaded with, for one configuration, day and first weekday. */
-  private _loadConfigs: {
-    config: Types.Config;
-    key: string;
-    pages: Map<string, Types.Config>;
-  } | null = null;
-
-  /** The configuration a page is drawn and fetched with, per page, for one configuration. */
-  private _pageConfigs: { config: Types.Config; pages: Map<string, Types.Config> } | null = null;
-
-  /**
    * Set when a calendar changed while the card was away from home: home's cached events may
    * predate the change, and nothing refreshes them meanwhile, so the way home fetches.
    */
   private _homeStale = false;
-
-  /** First day of the configured window, for the local day and options it was resolved for. */
-  private _homeWindowCache: { key: string; start: Date } | null = null;
 
   private _effectiveView: Types.EffectiveView = 'list';
 
@@ -2821,11 +2521,6 @@ class CalendarCardPro extends LitElement {
   private _gridScaleRaf: number | null = null;
 
   private _resizeObserver: ResizeObserver | null = null;
-  /** Watches the rows pinned over a scrolling events area, and the area (`_syncHeadPin`). */
-  private _headPinObserver: ResizeObserver | null = null;
-  private _headPinWatched: HeadPinParts | null = null;
-  /** The day headers a column view's pin also watches, while a day draws an overdue entry. */
-  private _headPinHeaders = new Set<Element>();
 
   /**
    * Bare `requestUpdate()` calls other than the now line's own repaint, and how many of them
@@ -3140,7 +2835,7 @@ class CalendarCardPro extends LitElement {
    * The configuration a layout's width is fitted against: the card's, with only the entries its
    * visibility conditions show this viewer, so a lane hidden from someone takes no room on their
    * card (`ViewConfig.laneFit`), and its lists reduced to the lanes they make their own
-   * (`_laneLists`), so the fit counts the lanes `_shownLanes` draws. The card's own configuration
+   * (`_lanes.laneLists`), so the fit counts the lanes `_lanes.lanesDrawn` draws. The card's own configuration
    * wherever no layout asks for lanes, or no condition hides an entry and the card has no list, so
    * the fit of such a card reads exactly what it always did.
    */
@@ -3148,7 +2843,7 @@ class CalendarCardPro extends LitElement {
     const config = this.config;
     const visibility = this._visibility;
     if (!ViewConfig.asksForLanes(config)) return config;
-    const lists = this._laneLists(config);
+    const lists = this._lanes.laneLists(config);
     if (visibility === Visibility.NO_VERDICTS && lists === config.todo_lists) return config;
 
     const cache = this._fitConfigCache;
@@ -3164,354 +2859,6 @@ class CalendarCardPro extends LitElement {
     };
     this._fitConfigCache = { config, visibility, fitted };
     return fitted;
-  }
-
-  /**
-   * The lists that make a lane their own (backlog item 494), each as the lane it makes, for the
-   * fit and the lanes drawn alike: read once against every calendar on the card, those hidden
-   * from this viewer included, so a calendar's lane name is never a list's own for one viewer and
-   * a calendar's for another; from the opener's lists in the overlay, as `todos.js` reads them;
-   * and none on a card whose to-dos are off, so no lane stands empty there. The configuration's
-   * own `todo_lists` where it has none, which leaves a card without lists as it was.
-   *
-   * @param config - The card's configuration
-   * @returns `{ entity, lane }` per list, or the configuration's own `todo_lists`
-   */
-  private _laneLists(config: Types.Config): Types.Config['todo_lists'] {
-    const source =
-      this._todoSetup.kind === 'none'
-        ? undefined
-        : (this.overlayFrame?.todos?.lists ?? config.todo_lists);
-    if (source == null && config.todo_lists == null) return config.todo_lists;
-    const cache = this._laneListsCache;
-    if (cache && cache.config === config && cache.source === source) return cache.lists;
-    const lists = Lanes.listLanes(source, config.entities).flatMap((lane) =>
-      lane.lists!.map((entity) => ({ entity, lane: lane.key })),
-    );
-    this._laneListsCache = { config, source, lists };
-    return lists;
-  }
-
-  /**
-   * The lanes the layout on screen draws, in order (`lanes`): those of the entries shown to this
-   * viewer, less those whose every calendar the calendar filter hides. None where the layout
-   * draws none.
-   */
-  private get _shownLanes(): ReadonlyArray<Lanes.Lane> {
-    const config = this.effectiveConfig;
-    const view = this.effectiveView;
-    if (!Lanes.lanesOn(config, view)) return NO_LANES;
-
-    const visibility = this._visibility;
-    const hidden = this._laneHiddenIds;
-    const cache = this._shownLanesCache;
-    if (
-      cache &&
-      cache.config === config &&
-      cache.view === view &&
-      cache.visibility === visibility &&
-      cache.hidden === hidden
-    ) {
-      return cache.lanes;
-    }
-
-    const entities =
-      visibility.hidden.size === 0
-        ? config.entities
-        : config.entities.filter((entry) => !Visibility.configEntryHidden(entry, visibility));
-    const lanes = Lanes.shownLanes(
-      Lanes.laneUniverse(
-        {
-          ...config,
-          entities,
-          todo_lists: shownLaneLists(this._laneLists(config), visibility.lists),
-        },
-        view,
-      ),
-      hidden,
-      this._identityLaneLists(visibility.lists),
-    );
-    this._shownLanesCache = { config, view, visibility, hidden, lanes };
-    return lanes;
-  }
-
-  /**
-   * The lists drawn into a profile's lane, by lane, without those this viewer's conditions hide or
-   * that stay off calendar days: what keeps the lane while its calendars are hidden. A list whose
-   * profile draws no lane (`lane: false`) keeps none.
-   *
-   * @param gone - The lists this viewer's conditions hide
-   * @returns The lists, by lane key
-   */
-  private _identityLaneLists(
-    gone: ReadonlySet<string>,
-  ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
-    const projection = this.config._profiles;
-    if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
-    // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
-    const lanes = new Map<string, string[]>();
-    const seen = new Set<string>();
-    for (const item of [this.config.todo_lists ?? []].flat()) {
-      const entry = typeof item === 'string' ? { entity: item } : item;
-      const id = entry?.entity;
-      if (typeof id !== 'string' || seen.has(id)) continue;
-      seen.add(id);
-      const key = typeof entry.lane === 'string' ? entry.lane : undefined;
-      if (key === undefined || entry.show_in_calendar === false || gone.has(id)) continue;
-      if (projection.lists[id] === undefined || !this._todoSetup.lists.includes(id)) continue;
-      lanes.set(key, [...(lanes.get(key) ?? []), id]);
-    }
-    return lanes;
-  }
-
-  /**
-   * What the lanes drawn leave out: the calendars and lists the legend hides, and the lists
-   * `hide_when_empty` takes off while they hold no open to-do (#1365), so a lane of an empty
-   * list's own takes no room. The legend's own set where no list is taken off, which a card
-   * without lists always is, and the same set while neither moved.
-   */
-  private get _laneHiddenIds(): ReadonlySet<string> {
-    const hidden = this._calendarFilter.drawnHidden;
-    const veiled = this._todos?.veiledLists?.(this._todoHost, this.effectiveView);
-    if (!veiled?.size) return hidden;
-    const cache = this._laneHiddenCache;
-    if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;
-    const ids = new Set([...hidden, ...veiled]);
-    this._laneHiddenCache = { hidden, veiled, ids };
-    return ids;
-  }
-
-  /**
-   * Each lane's head, a lane of a list's own named, labeled and colored as `todos.js` draws its
-   * lists (`LaneRender.laneHeads`).
-   *
-   * @param lanes - The lanes drawn
-   * @returns Their heads
-   */
-  private _laneHeads(lanes: ReadonlyArray<Lanes.Lane>): LaneRender.LaneHead[] {
-    const listed = lanes.some((lane) => lane.lists);
-    const lists = listed
-      ? new Map((this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list]))
-      : undefined;
-    // A list `hide_when_empty` takes off (#1365) names and colors no lane it shares with another.
-    const veiled = listed
-      ? this._todos?.veiledLists?.(this._todoHost, this.effectiveView)
-      : undefined;
-    const heads = veiled?.size
-      ? lanes.map((lane) =>
-          lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
-        )
-      : lanes;
-    return LaneRender.laneHeads(
-      heads,
-      this.effectiveConfig,
-      this.safeHass,
-      lists,
-      this.effectiveLanguage,
-    );
-  }
-
-  /**
-   * Which of the lanes drawn holds the new event, or the event a press moves: the lane the press
-   * was in while it holds the event's calendar, else the first lane that does.
-   *
-   * @param shown - The new event
-   * @returns The lane, its place and how many there are, or undefined where none holds it
-   */
-  private _newLane(
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-  ): { key: string; index: number; count: number } | undefined {
-    const lanes = this._shownLanes;
-    if (lanes.length === 0) return undefined;
-
-    const holds = (lane: Lanes.Lane) =>
-      shown.calendarId === undefined || lane.entityIds.includes(shown.calendarId);
-    let index = lanes.findIndex((lane) => lane.key === shown.lane && holds(lane));
-    if (index < 0 && shown.calendarId !== undefined) index = lanes.findIndex(holds);
-    return index < 0 ? undefined : { key: lanes[index].key, index, count: lanes.length };
-  }
-
-  /**
-   * The calendars of a lane drawn, in order, for a new event pressed in it to start in.
-   *
-   * @param lane - The lane's key, if the press was in one
-   * @returns Its calendars, or none
-   */
-  private _laneCalendars(lane: string | undefined): ReadonlyArray<string> {
-    if (lane === undefined) return [];
-    const shown = this._shownLanes.find((candidate) => candidate.key === lane);
-    if (!shown) return [];
-    // A calendar visible elsewhere can still be hidden in the pressed lane.
-    const hidden = this._calendarFilter.activeHiddenCalendars;
-    return [
-      ...new Set(
-        shown.entries
-          .filter((entry) => !Profiles.entryFiltered(entry, hidden))
-          .map((entry) => entry.entity),
-      ),
-    ];
-  }
-
-  /**
-   * How the list on screen draws its lanes at the card's width (`ViewConfig.resolveListLaneMode`):
-   * side by side, scrolling sideways, or not at all under `lanes_fallback: list`. Null where the
-   * layout on screen is not List, or the list draws no lanes.
-   */
-  private get _listLaneMode(): ViewConfig.ListLaneMode | null {
-    if (this.effectiveView !== 'list') return null;
-    const config = this._fitConfig;
-    const width = this._measuredWidthPx;
-    const drawn = this._listLaneModeDrawn;
-    const measured = this._listDateColumn;
-    const dateColumn = measured && measured.config === config ? measured.px : null;
-    const cache = this._listLaneModeCache;
-    if (
-      cache &&
-      cache.config === config &&
-      cache.width === width &&
-      cache.drawn === drawn &&
-      cache.dateColumn === dateColumn
-    ) {
-      return cache.mode;
-    }
-    const mode = ViewConfig.resolveListLaneMode(config, width, drawn, dateColumn);
-    this._listLaneModeCache = { config, width, drawn, dateColumn, mode };
-    return mode;
-  }
-
-  /** Whether the list on screen draws lanes that scroll sideways, which a swipe then leaves be. */
-  private get _listLanesScroll(): boolean {
-    return this._listLaneMode === 'scroll' && this._shownLanes.length > 0;
-  }
-
-  /**
-   * The lanes the list on screen draws a column for each of, and whether they scroll, or
-   * undefined for the plain list.
-   */
-  private _listLanes(): Render.ListLanes | undefined {
-    const mode = this._listLaneMode;
-    if (mode !== 'matrix' && mode !== 'scroll') return undefined;
-    const lanes = this._shownLanes;
-    if (lanes.length === 0) return undefined;
-    return {
-      heads: this._laneHeads(lanes),
-      scrolls: mode === 'scroll',
-    };
-  }
-
-  /**
-   * Follows the events area's sideways scroll while a list's lanes scroll, and marks it
-   * `data-lanes-beyond` while more lanes lie past its inline end and `data-lanes-before` while some
-   * lie scrolled under the dates, which the stylesheet fades those edges for (A26). Reconciled
-   * after every update, as the area or the mode may have changed.
-   */
-  private _syncLaneScroll(): void {
-    const area = this._listLanesScroll
-      ? this.renderRoot.querySelector<HTMLElement>('.content-container')
-      : null;
-    if (area !== this._laneScrollArea) {
-      this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
-      this._laneScrollArea?.removeAttribute('data-lanes-beyond');
-      this._laneScrollArea?.removeAttribute('data-lanes-before');
-      this._laneScrollArea = area;
-      area?.addEventListener('scroll', this._markLanesBeyond, { passive: true });
-    }
-    this._markLanesBeyond();
-    this._pinLaneNotice();
-  }
-
-  /**
-   * Writes on a scrolling list's lane matrix where its dates end and how wide the events area
-   * is, for the notice a day with nothing in any lane keeps beside its date while the lanes
-   * scroll under it (the stylesheet's `.lane-matrix-scrolls > .lane-day > .lane-over`), and on
-   * the area where the dates end within it, for the fade past them (A26). Read
-   * after every update and resize, and as the date column changes size; written only when moved.
-   */
-  private _pinLaneNotice(): void {
-    const area = this._laneScrollArea;
-    const matrix = area?.querySelector<HTMLElement>('.lane-matrix-scrolls');
-    const corner = matrix?.querySelector<HTMLElement>(':scope > .lane-heads > .lane-corner');
-    if (!area || !matrix || !corner) return;
-    const end = `${corner.getBoundingClientRect().width}px`;
-    const room = `${area.clientWidth}px`;
-    if (matrix.style.getPropertyValue('--calendar-card-lane-date-end') !== end) {
-      matrix.style.setProperty('--calendar-card-lane-date-end', end);
-    }
-    // Where the dates end, measured from the area's inline start, for the fade its mask draws
-    // past them while lanes lie scrolled under them (A26).
-    const box = area.getBoundingClientRect();
-    const dates = corner.getBoundingClientRect();
-    const rtl = getComputedStyle(area).direction === 'rtl';
-    const from = Math.max(0, rtl ? box.right - dates.left : dates.right - box.left);
-    const start = `${from}px`;
-    if (area.style.getPropertyValue('--calendar-card-lane-fade-start') !== start) {
-      area.style.setProperty('--calendar-card-lane-fade-start', start);
-    }
-    // Each fade is 48px, or a third of what the dates leave where that is less, so both keep their
-    // ramp on a narrow card, and the notice keeps clear of the same width.
-    const fade = `${Math.max(0, Math.min(LANE_FADE, (area.clientWidth - from) / 3))}px`;
-    if (area.style.getPropertyValue('--calendar-card-lane-fade') !== fade) {
-      area.style.setProperty('--calendar-card-lane-fade', fade);
-    }
-    if (matrix.style.getPropertyValue('--calendar-card-lane-room') !== room) {
-      matrix.style.setProperty('--calendar-card-lane-room', room);
-    }
-  }
-
-  /**
-   * Marks whether more lanes lie past the events area's inline end, and whether some lie scrolled
-   * under the dates at its start (`_syncLaneScroll`).
-   */
-  private readonly _markLanesBeyond = (): void => {
-    const area = this._laneScrollArea;
-    if (!area) return;
-    // Right to left, scrollLeft runs from 0 down, so its size is how far the area has scrolled.
-    const scrolled = Math.abs(area.scrollLeft);
-    const beyond = scrolled + area.clientWidth < area.scrollWidth - 1;
-    area.toggleAttribute('data-lanes-beyond', beyond);
-    area.toggleAttribute('data-lanes-before', scrolled > 1);
-  };
-
-  /**
-   * Measures the list's date column, padding aside, and redraws when that moves the lanes' fit.
-   * Every day's date column is as wide as the largest date, beside lanes or in the plain list
-   * alike, so one measurement holds in every mode, and the plain list a narrow card falls back to
-   * measures it too. The column is watched as well, so a size the configuration does not change,
-   * such as an inherited font, refits the lanes. Nothing laid out, as in a test DOM, measures
-   * nothing and leaves the estimate.
-   */
-  private _measureListDateColumn(): void {
-    // Not once the card has left the page: an update queued before it left still runs, and
-    // would watch a column `disconnectedCallback` has already stopped watching.
-    const date =
-      !this.isConnected || this._listLaneMode === null
-        ? null
-        : this.renderRoot.querySelector<HTMLElement>('.content-container .date-column');
-    if (date !== this._dateColumnWatched) {
-      this._dateColumnObserver?.disconnect();
-      this._dateColumnObserver = null;
-      this._dateColumnWatched = date;
-      if (date && typeof ResizeObserver !== 'undefined') {
-        this._dateColumnObserver = new ResizeObserver(() => this._readListDateColumn());
-        this._dateColumnObserver.observe(date);
-      }
-    }
-    this._readListDateColumn();
-  }
-
-  /** Reads the watched date column's width (`_measureListDateColumn`). */
-  private _readListDateColumn(): void {
-    const date = this._dateColumnWatched;
-    if (!date?.isConnected) return;
-    this._pinLaneNotice();
-    const px = Number.parseFloat(getComputedStyle(date).width);
-    if (!(px > 0)) return;
-    const config = this._fitConfig;
-    const last = this._listDateColumn;
-    if (last && last.config === config && Math.abs(last.px - px) < 0.5) return;
-    const before = this._listLaneMode;
-    this._listDateColumn = { config, px };
-    if (this._listLaneMode !== before) this.requestUpdate();
   }
 
   /**
@@ -3569,7 +2916,7 @@ class CalendarCardPro extends LitElement {
     const view = this.effectiveView;
     const config = this.effectiveConfig;
     const draws = (days: Types.EventsByDay[]): boolean => {
-      const onScreen = this._daysOnScreen(days, this._pageShown);
+      const onScreen = this._daysOnScreen(days, this._pages.pageShown);
       return Render.drawsEvent(view, onScreen, config) || Render.drawsMore(view, onScreen, config);
     };
     if (draws(grouped())) return true;
@@ -3577,7 +2924,7 @@ class CalendarCardPro extends LitElement {
       const lists = MonthDay.monthDayLists(
         this._shownEvents,
         config,
-        this._month.monthRowsStart(this._pageShown),
+        this._month.monthRowsStart(this._pages.pageShown),
         this._month.monthPageDays,
         this.effectiveLanguage,
         this.hass,
@@ -3701,7 +3048,7 @@ class CalendarCardPro extends LitElement {
       this._todoHold = null;
       this._todoCold = false;
     }
-    if (shown !== was) this._queueBodyArrival(side);
+    if (shown !== was) this._swipe.queueBodyArrival(side);
     this._todosShown = shown;
     this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar', ...also });
     this._reconcileDock();
@@ -4022,12 +3369,13 @@ class CalendarCardPro extends LitElement {
   /**
    * Decides the dock again after the viewer opened or closed the left column, by `◧` or the
    * overdue entry, and has a month whose form that changed fade its new form in as the column
-   * slides (`_syncFormFade`, backlog item 607).
+   * slides (`_swipe.syncFormFade`, backlog item 607).
    */
   private _reconcileLeft(): void {
     const narrow = this._month.monthNarrow;
     this._reconcileDock();
-    if (this._month.monthNarrow !== narrow && this.effectiveView === 'month') this._formFade = true;
+    if (this._month.monthNarrow !== narrow && this.effectiveView === 'month')
+      this._swipe.formFade = true;
   }
 
   /**
@@ -4317,7 +3665,7 @@ class CalendarCardPro extends LitElement {
         ? this._fitAt(px)
         : ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
     // Keeping its form, a layout keeps a day at least (`resolveMinDaysToShow`). Crammed is asked
-    // as `_swipeAvailable` asks it of the layout once drawn there.
+    // as `_swipe.swipeAvailable` asks it of the layout once drawn there.
     const docked = fit(calendarPx);
     return (
       docked.view === view && !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, docked)
@@ -4529,15 +3877,15 @@ class CalendarCardPro extends LitElement {
    */
   get effectiveConfig(): Types.Config {
     const view = this.effectiveView;
-    const page = this._pageShown;
-    const config = this._configForPage(page);
-    const loaded = this._loadedWindowShown;
+    const page = this._pages.pageShown;
+    const config = this._pages.configForPage(page);
+    const loaded = this._pages.loadedWindowShown;
     const now = new Date();
     // A month's rows follow the day and the first weekday, and so does a clamp against a load
     // that spans a month; nothing else here does.
     const dayKey = view === 'month' || loaded?.spansMonth ? this._dayKey(now) : '';
     // A list too narrow for its lanes under `lanes_fallback: list` draws as one without them.
-    const laneMode = this._listLaneMode;
+    const laneMode = this._lanes.listLaneMode;
     const cache = this._effectiveConfigCache;
 
     if (
@@ -4551,10 +3899,10 @@ class CalendarCardPro extends LitElement {
       return cache.resolved;
     }
 
-    let resolved = this._drawnConfig(page, view, now);
+    let resolved = this._pages.drawnConfig(page, view, now);
     const configuredDays = resolved.days_to_show;
     // Days past those the events were loaded for are drawn once a load covering them lands.
-    const room = loaded === null ? null : this._loadedRoom(loaded, page, view, now);
+    const room = loaded === null ? null : this._pages.loadedRoom(loaded, page, view, now);
     if (room !== null && configuredDays > room) {
       resolved = { ...resolved, days_to_show: room };
     }
@@ -4572,43 +3920,6 @@ class CalendarCardPro extends LitElement {
     return resolved;
   }
 
-  /**
-   * The configuration a view draws a page with: the page's own, resolved for the view. For month
-   * it is its weeks, from the page's first row (`_month.monthRowsStart`), so grouping holds exactly
-   * the grid's days. A List or Columns page of a card drawing the day line takes what the line
-   * brings where the author wrote nothing (`DayLine.withDayLine`).
-   *
-   * @param page - First day of the page, or null for home
-   * @param view - The view drawing it
-   * @param now - The current moment
-   * @returns The configuration the view draws with, before any wait for a wider load
-   */
-  private _drawnConfig(
-    page: string | null,
-    view: Types.EffectiveView,
-    now: Date = new Date(),
-  ): Types.Config {
-    const config = this._configForPage(page);
-    const effective = ViewConfig.resolveEffectiveConfig(config, view);
-    const resolved = DayLine.drawsDayLine(this._rawConfig, view, this._todoSetup)
-      ? DayLine.withDayLine(effective, this._rawConfig, view)
-      : effective;
-    // A list too narrow for its lanes under `lanes_fallback: list` is drawn, grouped and
-    // deduplicated as one without them. Grouping resolves the `list:` block again, so the lanes
-    // go off there too, or a `list: { lanes: true }` would bring them back for deduplication.
-    if (view === 'list' && resolved.lanes && this._listLaneMode === 'list') {
-      return { ...resolved, lanes: false, list: { ...resolved.list, lanes: false } };
-    }
-    if (view !== 'month') return resolved;
-    return {
-      ...resolved,
-      start_date: Paging.pageKey(this._month.monthRowsStart(page, now)),
-      days_to_show: this._month.monthPageDays,
-      // Month draws none of the weather written before v6.
-      weather: ViewConfig.drawnViewWeather(config, 'month'),
-    };
-  }
-
   /** The first day of the week, 0 for Sunday, from the configuration or the profile as it is now. */
   private get _firstDayOfWeek(): number {
     return FormatUtils.getFirstDayOfWeek(this.config.first_day_of_week, this.hass?.locale);
@@ -4624,316 +3935,14 @@ class CalendarCardPro extends LitElement {
     return `${FormatUtils.getLocalDateKey(now)}|${this._firstDayOfWeek}`;
   }
 
-  /**
-   * How many of a view's days, from its first, the events loaded cover.
-   *
-   * A load that does not span a month starts where every view does, at `start_date`, so its
-   * length is the answer, as it always was. A month's load starts on a first day of its own,
-   * before the view's first day wherever the month's weeks begin earlier, so the days between
-   * the two are taken off.
-   *
-   * @param loaded - The window the events were loaded for
-   * @param page - First day of the page drawn, or null for home
-   * @param view - The view drawing it
-   * @param now - The current moment
-   * @returns Days from the view's first day that the load covers, at least one
-   */
-  private _loadedRoom(
-    loaded: LoadedWindow,
-    page: string | null,
-    view: Types.EffectiveView,
-    now: Date,
-  ): number {
-    if (!loaded.spansMonth || loaded.startDate === undefined) return loaded.days;
-    const viewStart =
-      view === 'month'
-        ? this._month.monthRowsStart(page, now)
-        : page === null
-          ? this._homeWindowStart(now)
-          : Paging.pageStart(page);
-    const offset = FormatUtils.getCalendarDayDiff(Paging.pageStart(loaded.startDate), viewStart);
-    return Math.max(1, loaded.days - offset);
-  }
-
-  /**
-   * The configuration a page is fetched and drawn with: home's is the card's own; any other's
-   * starts on that page's first day and shows past events.
-   *
-   * Past events because `show_past_events: false` hides whatever has ended, which on a page in
-   * the past is everything; looking back is the reason to page there. It is set in every view
-   * block that sets it too, since a block's value outranks the shared one. Memoized per
-   * configuration, so the caches downstream that compare configurations by identity keep
-   * hitting while a page stays on screen.
-   *
-   * @param page - First day of the page, or null for home
-   * @returns The configuration for that page
-   */
-  private _configForPage(page: string | null): Types.Config {
-    if (page === null) return this.config;
-
-    if (this._pageConfigs?.config !== this.config) {
-      this._pageConfigs = { config: this.config, pages: new Map() };
-    }
-    const cached = this._pageConfigs.pages.get(page);
-    if (cached) return cached;
-
-    const derived: Types.Config = { ...this.config, start_date: page, show_past_events: true };
-    for (const view of ViewConfig.VIEWS) {
-      const blockKey = ViewConfig.VIEW_BLOCKS[view]?.blockKey as keyof Types.Config | undefined;
-      const block = blockKey ? this.config[blockKey] : undefined;
-      if (blockKey && Helpers.isConfigBlock(block) && 'show_past_events' in block) {
-        (derived as unknown as Record<string, unknown>)[blockKey] = {
-          ...block,
-          show_past_events: true,
-        };
-      }
-    }
-
-    this._pageConfigs.pages.set(page, derived);
-    return derived;
-  }
-
-  /**
-   * The query identity a page's events are fetched and cached under: home's is the card's
-   * own; a page's is that of a card configured to open on its first day, so two cards on one
-   * page share its request and its entry. Keyed by the window loaded (`_loadConfigForPage`),
-   * which spans every view the card can show, so switching views never changes it, as that
-   * window names itself (`ViewConfig.loadIdentity`): home's, where month is reachable, by its
-   * window as configured, so it does not move with the months.
-   *
-   * The first weekday is resolved here, from the profile as it is now, and counts only where it
-   * moves the window (`Helpers.firstDayKeyPart`). So `system` and the weekday it resolves to
-   * share a query, and home's identity moves when a profile change moves its week. A page's load
-   * that spans a month names its first day as a date, which already says where its weeks begin;
-   * home's names the weekday. Resolved on every call rather than kept from `setConfig`, which
-   * usually runs before Home Assistant hands over `hass`.
-   *
-   * @param page - First day of the page, or null for home
-   * @returns The instance id
-   */
-  private _instanceIdForPage(page: string | null): string {
-    const identity = ViewConfig.loadIdentity(this._loadConfigForPage(page));
-    return Helpers.generateDeterministicId(
-      this.config.entities,
-      identity.days,
-      identity.startDate,
-      this._firstDayOfWeek,
-      identity.variant,
-    );
-  }
-
-  /**
-   * The configuration a page's events are loaded with (`ViewConfig.loadConfig`): the page's own,
-   * with `days_to_show` as long as the longest view the card can show, so every view draws from
-   * one load, and where month is reachable, widened to the month's weeks.
-   *
-   * Memoized per configuration, day and first weekday, which are all a month's weeks depend on,
-   * so the caches downstream that compare configurations by identity keep hitting, and resolving
-   * a relative `start_date`, which logs, happens once a day.
-   *
-   * @param page - First day of the page, or null for home
-   * @returns The configuration to fetch and read the cache with
-   */
-  private _loadConfigForPage(page: string | null): Types.Config {
-    const now = new Date();
-    const key = this._dayKey(now);
-    if (this._loadConfigs?.config !== this.config || this._loadConfigs.key !== key) {
-      this._loadConfigs = { config: this.config, key, pages: new Map() };
-    }
-    const cached = this._loadConfigs.pages.get(page ?? '');
-    if (cached) return cached;
-
-    const load = ViewConfig.loadConfig(
-      this._configForPage(page),
-      this._firstDayOfWeek,
-      page === null,
-      now,
-    );
-    this._loadConfigs.pages.set(page ?? '', load);
-    return load;
-  }
-
-  /**
-   * How many days the view on screen spans: its own `days_to_show`. Paging, the date picker and
-   * the range follow it at once; only the days drawn wait for a wider load (`_loadedDaysShown`),
-   * so pages stay lined up with home whenever the arrows are pressed.
-   */
-  private get _viewDays(): number {
-    void this.effectiveConfig;
-    return this._effectiveConfigCache!.configuredDays;
-  }
-
-  /** Whether the configuration asks for the date navigation. */
-  private get _wantsNavigation(): boolean {
-    const toolbar = Config.resolveToolbar(this.config);
-    return toolbar.show && toolbar.navigation;
-  }
-
-  /** Whether the card can reserve horizontal pans for date paging through `touch-action`. */
-  private get _swipeAvailable(): boolean {
-    return this._canSwipeDates && !this._scrollsSideways;
-  }
-
   /** Swiping needs date arrows and a visible calendar outside the editor. */
   private get _canSwipeDates(): boolean {
-    return this._wantsNavigation && !this._isBeingEdited && !this._showsTodos;
-  }
-
-  /** Whether a fresh touch at a native horizontal scroll edge can page instead. */
-  private get _edgeSwipeAvailable(): boolean {
-    return this._canSwipeDates && this._scrollsSideways;
-  }
-
-  private get _scrollsSideways(): boolean {
-    return this._listLanesScroll || this._daysScroll;
-  }
-
-  /**
-   * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
-   * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
-   * sideways (backlog item 663), in the events area (`days-scroll` on the card), so the rows it
-   * pins stay pinned. Asked of the fit drawn, which in the editor's preview is the preview's own
-   * rather than the dashboard's.
-   */
-  private get _daysScroll(): boolean {
-    const view = this.effectiveView;
-    return (
-      (view === 'grid' || view === 'column') &&
-      ViewConfig.columnFitCrams(view, this._fitConfig, this._measuredWidthPx, {
-        view,
-        columns: this._shownColumnCount,
-      })
-    );
-  }
-
-  /**
-   * The width each day keeps while they scroll sideways (`_daysScroll`), `0` while they fit. Read
-   * from the configuration the card is fitted with, as the fit is, so a lane a visibility
-   * condition hides widens no day.
-   */
-  private get _daysScrollPx(): number {
-    const view = this.effectiveView;
-    return this._daysScroll && (view === 'grid' || view === 'column')
-      ? ViewConfig.resolveMinDayWidth(this._fitConfig, view)
-      : 0;
+    return this._pages.wantsNavigation && !this._isBeingEdited && !this._showsTodos;
   }
 
   /** Day columns this render draws while the layout drops some, `0` when it draws them all. */
   private get _shedColumns(): number {
     return this.effectiveView === 'list' ? 0 : this._shownColumnCount;
-  }
-
-  /**
-   * First day of the window the card is configured to open with, at local midnight.
-   *
-   * Memoized per local day and per the options that decide it, because resolving a relative
-   * `start_date` logs, and this is read on every render while the date navigation is on.
-   *
-   * @param now - The current moment
-   * @returns The configured window's first day
-   */
-  private _homeWindowStart(now: Date): Date {
-    const firstDayOfWeek = this._firstDayOfWeek;
-    const key = [
-      FormatUtils.getLocalDateKey(now),
-      this.config.start_date ?? '',
-      this.config.days_to_show,
-      firstDayOfWeek,
-      // The same date is another moment in another zone.
-      Zone.key(),
-    ].join('|');
-    if (this._homeWindowCache?.key !== key) {
-      const { start } = EventUtils.getTimeWindow(
-        this.config.days_to_show,
-        this.config.start_date,
-        firstDayOfWeek,
-      );
-      this._homeWindowCache = { key, start };
-    }
-    return this._homeWindowCache.start;
-  }
-
-  /**
-   * The page the card opens with, as drawn now: the configured window, or the slice of it the
-   * card draws while the layout drops columns. For month, the weeks of Month's home month:
-   * the start date's, or today's (`_month.monthHomeDay`), or under `month → start: week` the weeks from
-   * that day's.
-   *
-   * @param now - The current moment
-   * @returns Home
-   */
-  private _homeRange(now: Date = new Date()): Paging.PageRange {
-    if (this.effectiveView === 'month') {
-      return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
-    }
-    if (this._pagesByWeek)
-      return Paging.homeWeekPage(this._weekWindow(now), this._weekColumns, now);
-    return Paging.homeRange(this._homeWindowStart(now), this._viewDays, this._shedColumns, now);
-  }
-
-  /**
-   * Whether the layout on screen pages through weeks (`Paging.pagesByWeek`): a week-relative
-   * `start_date` and fewer than seven days, so its pages stay inside each week's window. Never
-   * Month, which pages by its own months or weeks.
-   */
-  private get _pagesByWeek(): boolean {
-    // The start date first: it reads nothing of Home Assistant, so a card without a week-relative
-    // start reads what it always did. Without the date navigation nothing pages, and home stays
-    // the slice the days drawn show (`Paging.homeRange`).
-    const startDate = this.config.start_date;
-    if (typeof startDate !== 'string' || !StartDate.isWeekRelative(startDate)) return false;
-    return (
-      this._wantsNavigation &&
-      this.effectiveView !== 'month' &&
-      Paging.pagesByWeek(startDate, this._viewDays, this._firstDayOfWeek)
-    );
-  }
-
-  /**
-   * The configured window of a layout that pages through weeks: its first day, and the days the
-   * layout on screen shows.
-   *
-   * @param now - The current moment
-   * @returns The window
-   */
-  private _weekWindow(now: Date = new Date()): Paging.PageRange {
-    return { start: this._homeWindowStart(now), days: this._viewDays };
-  }
-
-  /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
-  private get _weekColumns(): number {
-    return Paging.pageSpan(this._viewDays, this._shedColumns);
-  }
-
-  /**
-   * Whether the view on screen lists its days latest first. The toolbar then names a page by
-   * its top day, the most recent, rather than its first; paging itself stays in time order.
-   */
-  private get _listsLatestFirst(): boolean {
-    return ViewConfig.listsLatestFirst(this.effectiveConfig, this.effectiveView);
-  }
-
-  /**
-   * The days a page covers as drawn now: as many as the view on screen shows, from the page's
-   * first day. Month draws the weeks of the month holding that day, or under
-   * `month → start: week` the weeks from that day's.
-   *
-   * @param page - First day of the page, or null for home
-   * @param now - The current moment
-   * @returns The page's days
-   */
-  private _pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
-    if (page === null) return this._homeRange(now);
-    if (this.effectiveView === 'month') {
-      return { start: this._month.monthRowsStart(page, now), days: this._month.monthPageDays };
-    }
-    const start = Paging.pageStart(page);
-    return {
-      start,
-      days: this._pagesByWeek
-        ? Paging.weekPageDays(start, this._weekWindow(now), this._weekColumns, this._firstDayOfWeek)
-        : Paging.pageSpan(this._viewDays, this._shedColumns),
-    };
   }
 
   /**
@@ -5271,8 +4280,8 @@ class CalendarCardPro extends LitElement {
    * the network, around the day on screen.
    */
   private _zoneMoved(): void {
-    this._endMove();
-    if (this._draft) this._endDraft();
+    this._edits.endMove();
+    if (this._edits.heldDraft) this._edits.endDraft();
     this._search?.close();
     // Its day is a midnight of the old zone, and its title, rows and Add all read it.
     this._dayPanel?.close();
@@ -5283,8 +4292,8 @@ class CalendarCardPro extends LitElement {
     this._weatherSetupVersion++;
     this._cleanupWeatherSubscriptions();
     if (this.hass) this._scheduleWeatherSetup();
-    if (this._pageRequested !== null) {
-      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
+    if (this._pages.pageRequested !== null) {
+      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
       // Loaded again whether or not the page's key moved: a request for the old zone's window
       // still in flight must not be drawn, and every load supersedes the one before.
       this.updateEvents('page');
@@ -5435,7 +4444,7 @@ class CalendarCardPro extends LitElement {
     this._syncTitleScroll();
     this._syncTitleFits();
     this._grid.syncGridDisclosureSafety();
-    this._syncHeadPin();
+    this._scroll.syncHeadPin();
     this._syncDockRadius();
   }
 
@@ -5456,7 +4465,7 @@ class CalendarCardPro extends LitElement {
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
-    this._stopAreaWatch();
+    this._scroll.stopAreaWatch();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener(
       'focusout',
@@ -5472,12 +4481,12 @@ class CalendarCardPro extends LitElement {
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
     this._todos?.release?.(this._todoHost);
     this._grid.stopGridDisclosureObserver();
-    this._stopHeadPinObserver();
-    this._laneScrollArea?.removeEventListener('scroll', this._markLanesBeyond);
-    this._laneScrollArea = null;
-    this._dateColumnObserver?.disconnect();
-    this._dateColumnObserver = null;
-    this._dateColumnWatched = null;
+    this._scroll.stopHeadPinObserver();
+    this._lanes.laneScrollArea?.removeEventListener('scroll', this._lanes.markLanesBeyond);
+    this._lanes.laneScrollArea = null;
+    this._lanes.dateColumnObserver?.disconnect();
+    this._lanes.dateColumnObserver = null;
+    this._lanes.dateColumnWatched = null;
     this._stopTitleScrollObserver();
     this._stopTitleFits();
     this._month.stopMonthList();
@@ -5490,7 +4499,7 @@ class CalendarCardPro extends LitElement {
     this._toolbarFontsCleanup?.();
     this._toolbarFontsCleanup = null;
     this._settleResetConfirmation();
-    this._settleHomeConfirmation();
+    this._pages.settleHomeConfirmation();
     this._calendarFilter.cancelLegendFit();
 
     this._weatherSetupVersion++;
@@ -5521,10 +4530,10 @@ class CalendarCardPro extends LitElement {
     this._endGesture();
     this._derivedClick = null;
     this._spaceArmedOn = null;
-    this._swipeArrival = null;
-    this._swipeMotion?.cancel();
-    this._swipeMotion = null;
-    this._bodyArrival = undefined;
+    this._swipe.swipeArrival = null;
+    this._swipe.swipeMotion?.cancel();
+    this._swipe.swipeMotion = null;
+    this._swipe.bodyArrival = undefined;
 
     this._grid.stopNowLineTimer();
     this._stopMidnightTimer();
@@ -5594,10 +4603,10 @@ class CalendarCardPro extends LitElement {
       // only after a re-render.
       this._scheduleGridScaleSync();
       // And whether more of a list's scrolling lanes lie past the events area's edge.
-      this._markLanesBeyond();
-      this._pinLaneNotice();
+      this._lanes.markLanesBeyond();
+      this._lanes.pinLaneNotice();
       // And whether the events area still scrolls up and down.
-      this._syncAreaScrollStop();
+      this._scroll.syncAreaScrollStop();
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_month._watchMonthList`).
@@ -5676,7 +4685,7 @@ class CalendarCardPro extends LitElement {
   }
 
   //-----------------------------------------------------------------------------
-  // NOW LINE
+  // WHAT THE CLOCK CHANGES
   //-----------------------------------------------------------------------------
 
   /**
@@ -6205,194 +5214,6 @@ class CalendarCardPro extends LitElement {
   // PINNED ROWS
   //-----------------------------------------------------------------------------
 
-  /**
-   * The rows of the current layout that may stay at the top of the events area while it scrolls:
-   * a grid's head and the box holding its all-day band, a column view's grid of day headers, or a
-   * wide month's weekday names. A narrow month and a list pin nothing. Crammed days pin as any do:
-   * they scroll sideways in the area too (`days-scroll`, backlog item 663).
-   *
-   * @returns The parts, or `null` where nothing pins
-   */
-  private _headPinParts(): HeadPinParts | null {
-    if (!this.isConnected) return null;
-    const root = this.renderRoot;
-    let parts: Omit<HeadPinParts, 'area'> | null = null;
-    switch (this.effectiveView) {
-      case 'grid': {
-        const head = root.querySelector<HTMLElement>('.grid-head');
-        const band = head?.parentElement?.querySelector<HTMLElement>(':scope > .grid-allday-row');
-        if (head && band) {
-          parts = { kind: 'grid', head, band, grid: head.parentElement! };
-        }
-        break;
-      }
-      case 'column': {
-        const grid = root.querySelector<HTMLElement>('.column-grid');
-        if (grid) parts = { kind: 'column', head: grid, grid };
-        break;
-      }
-      case 'month': {
-        const head = root.querySelector<HTMLElement>(
-          '.month-container:not(.month-narrow) > .month-weekdays',
-        );
-        if (head) parts = { kind: 'month', head, grid: head.parentElement! };
-        break;
-      }
-      case 'list': {
-        const head = root.querySelector<HTMLElement>('.lane-matrix > .lane-heads');
-        if (head) parts = { kind: 'lanes', head, grid: head.parentElement! };
-        break;
-      }
-    }
-    const area = parts?.grid.closest<HTMLElement>('.content-container');
-    return parts && area ? { ...parts, area } : null;
-  }
-
-  /**
-   * Keeps the rows above what scrolls pinned to the top of the events area while the area
-   * scrolls and they leave it room (`HeadPin.headPin`), and lets them scroll with the rest
-   * otherwise, by `data-pinned`, which the stylesheet makes sticky: on a grid's head, and on the
-   * box holding its all-day band while the band stays with it (the head is then marked `alone`
-   * where it stays without the band), on a column view's grid, whose day headers then stick (with
-   * lanes, its whole band, the week numbers and the corner included), and on a wide month's
-   * weekday names.
-   *
-   * While anything is pinned its height is written on the area as
-   * `--calendar-card-pinned-head-height`, which the stylesheet gives what scrolls under it as a
-   * scroll margin, so an event or a day that takes focus, or that a search rings, is scrolled into
-   * view below the pinned rows rather than under them. A column view drawing lanes also writes
-   * its week numbers' row height there (`--calendar-card-pinned-week-row-height`), which sets its
-   * day headers under the week numbers. The area carries no style binding of its own, so nothing
-   * else writes either property.
-   *
-   * Read by a resize observer on the rows, what holds them and the area rather than once per
-   * render: a header grows with weather and fonts that arrive after it is drawn, the grid with
-   * its hours, and the area with the card. Bound again only when one of them is replaced, which
-   * the observer then reads at once. Pinning moves nothing in the layout, so a reading cannot
-   * change the sizes it was taken from.
-   */
-  private _syncHeadPin(): void {
-    const parts = typeof ResizeObserver === 'undefined' ? null : this._headPinParts();
-    if (!parts) {
-      this._stopHeadPinObserver();
-      return;
-    }
-    const watched = this._headPinWatched;
-    if (
-      watched?.kind === parts.kind &&
-      watched.head === parts.head &&
-      watched.band === parts.band &&
-      watched.grid === parts.grid &&
-      watched.area === parts.area
-    ) {
-      this._watchEntryHeaders(parts);
-      return;
-    }
-
-    this._stopHeadPinObserver();
-    this._headPinWatched = parts;
-    this._headPinObserver = new ResizeObserver(() => {
-      const current = this._headPinWatched;
-      if (current) this._applyHeadPin(current);
-    });
-    for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
-      if (target) this._headPinObserver.observe(target);
-    }
-    this._watchEntryHeaders(parts);
-  }
-
-  /**
-   * Watches a column view's day headers while a day draws an overdue entry. The entry takes a
-   * second line under its date, or goes back up to it, by the padding its header keeps, which
-   * changes the header's border box and no content box a resize observer reports by default, and
-   * which the grid's own size need not follow where another day is taller. A card without an
-   * entry watches none, so it observes what it always did.
-   *
-   * @param parts - The rows and the area
-   */
-  private _watchEntryHeaders(parts: HeadPinParts): void {
-    const observer = this._headPinObserver;
-    if (!observer) return;
-    const wanted =
-      parts.kind === 'column' && parts.grid.querySelector(':scope > .day-column > .todo-entry-date')
-        ? new Set(parts.grid.querySelectorAll(':scope > .day-column > .column-day-header'))
-        : new Set<Element>();
-    for (const header of this._headPinHeaders) {
-      if (wanted.has(header)) continue;
-      observer.unobserve(header);
-      this._headPinHeaders.delete(header);
-    }
-    for (const header of wanted) {
-      if (this._headPinHeaders.has(header)) continue;
-      observer.observe(header, { box: 'border-box' });
-      this._headPinHeaders.add(header);
-    }
-  }
-
-  /**
-   * Reads the pinned rows and the area once and marks what stays (`_syncHeadPin`).
-   *
-   * @param parts - The rows and the area
-   */
-  private _applyHeadPin(parts: HeadPinParts): void {
-    const { area } = parts;
-    const height = (element: Element) => element.getBoundingClientRect().height;
-    let headPx: number;
-    let bandPx = 0;
-    let weekRowPx: number | null = null;
-    if (parts.kind === 'grid') {
-      headPx = height(parts.head);
-      // The band's box spans the head's rows too. Without banners it holds only the rule under
-      // the headers, which stays with them.
-      const boxPx = height(parts.band!);
-      if (parts.band!.querySelector(':scope > .grid-allday-band')) bandPx = boxPx - headPx;
-      else headPx = boxPx;
-    } else if (parts.kind === 'column') {
-      // With lanes the whole band stays, the week numbers' row and the corner included, as List's
-      // row naming the lanes does, and the headers stay under the week numbers, by that row's
-      // height: the grid's first track, which no sticky offset moves.
-      const laneBand = parts.grid.querySelector(':scope > .lane-band');
-      if (laneBand) {
-        headPx = height(laneBand);
-        weekRowPx = parseFloat(getComputedStyle(parts.grid).gridTemplateRows) || 0;
-      } else {
-        const headers = parts.grid.querySelectorAll(':scope > .day-column > .column-day-header');
-        headPx = Math.max(0, ...Array.from(headers, height));
-      }
-    } else {
-      headPx = height(parts.head);
-    }
-
-    const pin = HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight);
-    if (parts.kind === 'grid') {
-      if (pin === 'none') parts.head.removeAttribute('data-pinned');
-      else parts.head.setAttribute('data-pinned', pin === 'head' ? 'alone' : '');
-      parts.band!.toggleAttribute('data-pinned', pin === 'all');
-    } else {
-      parts.head.toggleAttribute('data-pinned', pin !== 'none');
-    }
-
-    if (pin === 'none') area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
-    else {
-      const pinnedPx = pin === 'all' ? headPx + bandPx : headPx;
-      area.style.setProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY, `${pinnedPx}px`);
-    }
-    if (pin === 'none' || weekRowPx === null) {
-      area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
-    } else {
-      area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
-    }
-  }
-
-  private _stopHeadPinObserver(): void {
-    this._headPinObserver?.disconnect();
-    this._headPinObserver = null;
-    this._headPinHeaders.clear();
-    this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
-    this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
-    this._headPinWatched = null;
-  }
-
   //-----------------------------------------------------------------------------
   // GRID SCALE
   //-----------------------------------------------------------------------------
@@ -6473,7 +5294,7 @@ class CalendarCardPro extends LitElement {
     const config = () =>
       this.effectiveView === 'month'
         ? this.effectiveConfig
-        : this._drawnConfig(this._pageShown, 'month');
+        : this._pages.drawnConfig(this._pages.pageShown, 'month');
     // Once available, keep the live region for in-flight check-offs even if the last row leaves.
     let showTodoStatus = false;
     const params: DayPanel.DayPanelParams = {
@@ -6506,7 +5327,7 @@ class CalendarCardPro extends LitElement {
           if (root) this._todos?.attachStyles(root);
           this._syncPanelIdentityStyles();
           return MonthRender.renderMonthDayRows(
-            ring && ring.page === this._pageShown
+            ring && ring.page === this._pages.pageShown
               ? Search.ringRows(events, ring.target).rows
               : events,
             config(),
@@ -6711,7 +5532,7 @@ class CalendarCardPro extends LitElement {
    */
   private _homeWeekMoved(changedProps: PropertyValues): boolean {
     const startDate = this.config?.start_date;
-    if (this._pageRequested !== null) return false;
+    if (this._pages.pageRequested !== null) return false;
     // A month's weeks start on the first weekday whatever `start_date` is.
     const weekMovesHome =
       ViewConfig.reachesMonth(this.config) ||
@@ -6769,13 +5590,13 @@ class CalendarCardPro extends LitElement {
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
     // holding its days is crammed, which decides whether its days scroll sideways at
-    // `min_day_width` (`_daysScroll`, backlog item 663) and so whether it swipes, with or without
+    // `min_day_width` (`_scroll.daysScroll`, backlog item 663) and so whether it swipes, with or without
     // the date navigation. A list's lanes too, which fit the width side by side, scrolling, or
     // not at all.
     const shownBefore = this._shownColumnCount;
-    const swipeBefore = this._swipeAvailable;
-    const daysScrollBefore = this._daysScroll;
-    const lanesBefore = this._listLaneMode;
+    const swipeBefore = this._swipe.swipeAvailable;
+    const daysScrollBefore = this._scroll.daysScroll;
+    const lanesBefore = this._lanes.listLaneMode;
 
     const previousWidth = this._measuredWidthPx;
     this._measuredWidthPx = widthPx;
@@ -6798,18 +5619,18 @@ class CalendarCardPro extends LitElement {
     }
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
-      const lanesNow = this._listLaneMode;
+      const lanesNow = this._lanes.listLaneMode;
       if (
         this._shownColumnCount !== shownBefore ||
-        this._swipeAvailable !== swipeBefore ||
-        this._daysScroll !== daysScrollBefore ||
+        this._swipe.swipeAvailable !== swipeBefore ||
+        this._scroll.daysScroll !== daysScrollBefore ||
         lanesNow !== lanesBefore
       ) {
         this.requestUpdate();
-      } else if (lanesNow !== null && this._listLaneModeDrawn === null) {
+      } else if (lanesNow !== null && this._lanes.listLaneModeDrawn === null) {
         // The first width to confirm the lanes as drawn renders nothing, so the update that
         // records what they were drawn as (`updated`) never comes: it is recorded here.
-        this._listLaneModeDrawn = lanesNow;
+        this._lanes.listLaneModeDrawn = lanesNow;
       }
       return;
     }
@@ -6819,7 +5640,7 @@ class CalendarCardPro extends LitElement {
         `${next.view}/${next.columns} at ${Math.round(widthPx)}px`,
     );
 
-    if (!switchingView) this._clearExpiredHeadingAnchor();
+    if (!switchingView) this._pages.clearExpiredHeadingAnchor();
     this._effectiveView = next.view;
     this._columnCount = next.columns;
     if (!switchingView) this._refitPage();
@@ -6828,23 +5649,24 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Keeps a switch's carried day, or recognizes a page that now matches the resized home. A page
-   * of the weekly windows is cut again around the day it holds (`_pagesByWeek`), so its pages
+   * of the weekly windows is cut again around the day it holds (`_pages.turnsByWeek`), so its pages
    * stay those the arrows walk at the new width.
    */
   private _refitPage(): void {
     const heading = this._month.headingSelection;
-    if (this._pageRequested === null) {
-      if (this._carriedDay !== null) this._openOnDate(Paging.pageStart(this._carriedDay));
-    } else if (this._pagesByWeek) {
-      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
+    if (this._pages.pageRequested === null) {
+      if (this._pages.carriedDay !== null)
+        this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay));
+    } else if (this._pages.turnsByWeek) {
+      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
     } else if (
       this.effectiveView !== 'month' &&
-      this._pageRequested === Paging.pageKey(this._homeRange().start)
+      this._pages.pageRequested === Paging.pageKey(this._pages.homePageRange().start)
     ) {
-      this._openOnDate(Paging.pageStart(this._pageRequested));
+      this._pages.openOnDate(Paging.pageStart(this._pages.pageRequested));
     }
     if (heading && heading !== this._month.headingSelection) {
-      this._month.headingSelection = { ...heading, page: this._pageRequested };
+      this._month.headingSelection = { ...heading, page: this._pages.pageRequested };
     }
   }
 
@@ -7070,8 +5892,8 @@ class CalendarCardPro extends LitElement {
     // Before the pointer's answers, which rewrite every sheet the root has adopted.
     this._syncIdentitySheet();
     this._drawPointerFeedback();
-    this._syncNewShown();
-    if (this._syncBodyArrival()) this._formFade = false;
+    this._edits.syncNewShown();
+    if (this._swipe.syncBodyArrival()) this._swipe.formFade = false;
     this._keepTapFocus();
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
@@ -7121,10 +5943,10 @@ class CalendarCardPro extends LitElement {
     if (
       (changedProps.has('editMode') || changedProps.has('preview')) &&
       this._isBeingEdited &&
-      this._pageRequested !== null
+      this._pages.pageRequested !== null
     ) {
-      this._requestPage(null);
-      this._loadPage();
+      this._pages.requestPage(null);
+      this._pages.loadPage();
     }
     // Editing draws the configured layout and ending it the dashboard's, each docked by its own
     // fit (`_syncDock`), so the dock is decided again where it was last decided for the other.
@@ -7136,10 +5958,10 @@ class CalendarCardPro extends LitElement {
       this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
-      this._bodyArrival = undefined;
-      this._swipeMotion?.cancel();
-      this._swipeMotion = null;
-      this._carriedDay = null;
+      this._swipe.bodyArrival = undefined;
+      this._swipe.swipeMotion?.cancel();
+      this._swipe.swipeMotion = null;
+      this._pages.carriedDay = null;
       if (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) {
         this._month.headingSelection = null;
         this._month.monthSelection = null;
@@ -7181,9 +6003,9 @@ class CalendarCardPro extends LitElement {
     this._syncNowBoundaryTimer();
     this._syncClockTimer();
     this._syncVisibilityWatch();
-    this._syncDaysScrollStart();
-    this._syncSwipeArrival();
-    this._syncFormFade();
+    this._scroll.syncDaysScrollStart();
+    this._swipe.syncSwipeArrival();
+    this._swipe.syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
     // the cascade through the width observer.
@@ -7194,14 +6016,14 @@ class CalendarCardPro extends LitElement {
     // that request belongs to the next update, not to this one.
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._grid.syncGridDisclosureSafety(gridChanged);
-    this._syncHeadPin();
+    this._scroll.syncHeadPin();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
-    this._listLaneModeDrawn =
-      this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._listLaneMode : null;
-    this._measureListDateColumn();
-    this._syncLaneScroll();
-    this._syncAreaScrollStop();
+    this._lanes.listLaneModeDrawn =
+      this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._lanes.listLaneMode : null;
+    this._lanes.measureListDateColumn();
+    this._lanes.syncLaneScroll();
+    this._scroll.syncAreaScrollStop();
     if (gridChanged && calendarShown) {
       this._grid.syncCascadeThreshold();
       this._grid.syncOverflowStrip();
@@ -7236,12 +6058,12 @@ class CalendarCardPro extends LitElement {
     } else if (!this._appearLoadPending && this._homeWeekMoved(changedProps)) {
       this.updateEvents('cache');
     } else if (
-      this._pageRequested !== null &&
-      this._pagesByWeek &&
+      this._pages.pageRequested !== null &&
+      this._pages.turnsByWeek &&
       this._firstWeekdayMoved(changedProps)
     ) {
       // The weekly windows moved with the first weekday: the page is cut again around its day.
-      this._openOnDate(Paging.pageStart(this._carriedDay ?? this._pageRequested));
+      this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
     }
 
     // The entity and the forecasts every view the card can show needs, together: a layout
@@ -7305,7 +6127,7 @@ class CalendarCardPro extends LitElement {
     this._handFocusFromMenu();
     this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
-    this._syncPinnedScrollPadding();
+    this._scroll.syncPinnedScrollPadding();
     this._syncSearchRing();
     this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
@@ -7403,8 +6225,8 @@ class CalendarCardPro extends LitElement {
       listsGone ||
       (this.config.hide_when_empty === true &&
         this._todoSetup.kind === 'none' &&
-        this._pageRequested === null &&
-        this._pageShown === null &&
+        this._pages.pageRequested === null &&
+        this._pages.pageShown === null &&
         !this._calendarFilter.legendHidesAShownCalendar &&
         !this.preview &&
         !this.editMode &&
@@ -8036,8 +6858,8 @@ class CalendarCardPro extends LitElement {
       this._liveConnection = hass.connection;
     }
 
-    const page = this._pageShown;
-    const config = this._loadConfigForPage(page);
+    const page = this._pages.pageShown;
+    const config = this._pages.loadConfigForPage(page);
     const scope = EventUtils.liveScope(hass, config);
     const releases = scope.entityIds.flatMap(
       (entityId) => LiveCalendars.hold(hass, entityId, scope.window) ?? [],
@@ -8054,7 +6876,7 @@ class CalendarCardPro extends LitElement {
         const snapshot = EventUtils.readEventSnapshot(
           hass,
           config,
-          this._instanceIdForPage(page),
+          this._pages.instanceIdForPage(page),
           store,
         );
         this._scheduleRefresh(snapshot?.nextAttemptAt ?? Date.now() + this._refreshIntervalMs());
@@ -8304,8 +7126,8 @@ class CalendarCardPro extends LitElement {
     // The ripple follows every press that reaches `ha-card`, whatever the card makes of it.
     this._rippleRelease.pressed(ev);
     // A second contact while a new event is drawn has thrown it away already
-    // (`_draftSecondContact`), and is no new gesture of its own.
-    if (this._draft && ev.pointerId !== this._activePointerId) return;
+    // (`_edits._draftSecondContact`), and is no new gesture of its own.
+    if (this._edits.heldDraft && ev.pointerId !== this._activePointerId) return;
     if (typeof ev.button === 'number' && ev.button !== 0) {
       return;
     }
@@ -8337,16 +7159,16 @@ class CalendarCardPro extends LitElement {
       'data-own-press',
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
-    const canSwipe = this._swipeStartsAt(ev);
-    const swipeable = canSwipe && this._swipeAvailable;
+    const canSwipe = this._swipe.swipeStartsAt(ev);
+    const swipeable = canSwipe && this._swipe.swipeAvailable;
     const edges =
-      canSwipe && ev.pointerType === 'touch' && this._edgeSwipeAvailable
+      canSwipe && ev.pointerType === 'touch' && this._swipe.edgeSwipeAvailable
         ? ScrollEdge.scrollEdges(ev)
         : [];
     const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
-    const draftFrom = this._draftAnchorFor(dayHit);
+    const draftFrom = this._edits.draftAnchorFor(dayHit);
     const moveFrom = press?.lifts
-      ? this._moveFrom(ev, tapTarget, press.path, press.handedTo)
+      ? this._edits.moveFrom(ev, tapTarget, press.path, press.handedTo)
       : undefined;
     const addContext = onLink ? undefined : this._addContextAt(ev, path);
     // A press where a new event may be drawn has a hold of its own, which draws one, and so does
@@ -8386,14 +7208,14 @@ class CalendarCardPro extends LitElement {
     this._pointerOverlayDay = onLink ? null : (this._overlayDayAt(ev, path) ?? null);
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
-    this._pointerSwipeable = swipeable;
+    this._swipe.pointerSwipeable = swipeable;
     if (edgeSwipe) {
-      this._edgeSwipe = { edges, direction: 0 };
-      window.addEventListener('pointerdown', this._edgeSecondContact, true);
+      this._swipe.edgeSwipe = { edges, direction: 0 };
+      window.addEventListener('pointerdown', this._swipe.edgeSecondContact, true);
     }
     this._pointerOnLink = onLink;
-    this._pointerDraftFrom = draftFrom ?? null;
-    this._move = moveFrom ?? null;
+    this._edits.pointerDraftFrom = draftFrom ?? null;
+    this._edits.heldMove = moveFrom ?? null;
     // A new gesture: whatever click the last one owed has had its chance.
     this._derivedClick = null;
     // Not for a link: capture would retarget the click a tap derives to `ha-card`, and the
@@ -8426,16 +7248,16 @@ class CalendarCardPro extends LitElement {
           this._washDay(undefined);
 
           // The slot's own hold: the draft is its feedback, under the finger.
-          if (this._pointerDraftFrom) {
-            this._startDraft();
+          if (this._edits.pointerDraftFrom) {
+            this._edits.startDraft();
             return;
           }
 
           // An event's that a drag may move: it lifts, under the finger. Lifted and let go where
           // it was, it runs what the press would on an event that cannot move: the hold where
           // one runs, else the tap (`_handlePointerUp`).
-          if (this._move) {
-            this._startMove();
+          if (this._edits.heldMove) {
+            this._edits.startMove();
             return;
           }
 
@@ -8455,483 +7277,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Keeps the new event's block in step with a render: painted again, so its label follows the
-   * language and the time format, and taken away once the grid shows other days (and a press
-   * drawing it thrown away).
-   */
-  private _syncNewShown(): void {
-    const shown = this._newShown;
-    // Off the grid while the form shows its to-do half, whose to-do may open a lane meanwhile: it
-    // is held to the days and lanes shown again once it is back.
-    if (!shown || shown.aside) return;
-    if ((this._draft && !this._drawsNewEvents) || this._draftContext() !== shown.context) {
-      if (this._drawingPress) this._draftStillShown();
-      else this._dropNew();
-      return;
-    }
-    this._paintNew();
-  }
-
-  /**
-   * Whether the active press is drawing on the grid: a new event (`_draft`), or an event it
-   * moves, once lifted (`_move`). Escape, a second contact, and the days giving way to others
-   * end either, and a finger's scroll is refused while either is under way.
-   */
-  private get _drawingPress(): boolean {
-    return Boolean(this._draft || this._move?.started);
-  }
-
-  /**
-   * Where a press may draw a new event from: a grid's time area or its all-day band, while a
-   * tap on a day adds an event there (`_drawsNewEvents`), so the same switch turns both on. A day
-   * tap that runs another action draws nothing, and a hold there is the card's.
-   *
-   * @param hit - The day the press landed on, if any
-   * @returns The draft's anchor, or undefined where nothing may be drawn
-   */
-  private _draftAnchorFor(hit: Activation.DayHit | undefined): GridDraft.DraftAnchor | undefined {
-    if (!hit || !this._drawsNewEvents) return undefined;
-    if (hit.allDay) return { allDay: true, timestamp: hit.timestamp };
-    if (hit.minute === undefined) return undefined;
-    return { allDay: false, point: { timestamp: hit.timestamp, minute: hit.minute } };
-  }
-
-  /**
-   * Begins drawing a new event, from the slot or day the press is on: what a tap there would
-   * add, until the pointer moves (`_moveDraft`). Escape throws it away.
-   */
-  private _startDraft(): void {
-    const anchor = this._pointerDraftFrom;
-    if (!anchor || this._draft) return;
-    this._dropNew();
-    this._draft = { anchor, moved: false, under: this._pointerDayHit?.element ?? null };
-    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
-    this._newShown = {
-      times: anchor.allDay
-        ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
-        : GridDraft.timedDraft(anchor.point, anchor.point, false),
-      title: '',
-      calendarId: this._draftCalendarId(this._pointerDayHit?.lane),
-      lane: this._pointerDayHit?.lane,
-      context: this._draftContext(),
-      inPopover: false,
-      saved: false,
-      arrived: false,
-    };
-    window.addEventListener('keydown', this._draftKeyDown, true);
-    window.addEventListener('pointerdown', this._draftSecondContact, true);
-    this._paintNew();
-  }
-
-  /**
-   * What the grid shows now, as far as a draft depends on it: the view, page, edit mode,
-   * day action and slots. A load failure may disable new Adds but does not displace a saved
-   * block on the same slots.
-   *
-   * @returns A string that changes whenever any of them does
-   */
-  private _draftContext(): string {
-    const days = [...this.renderRoot.querySelectorAll('.grid-day-body')].map((body) => {
-      const slot = Activation.daySlotOn(body);
-      return slot?.kind === 'time' ? GridDraft.dayOf(slot.timestamp) : '';
-    });
-    // The lanes too, so hiding or regrouping one ends a press drawing or moving in it.
-    const lanes = this._shownLanes.map((lane) => lane.key).join('\u0000');
-    return [
-      this.effectiveView,
-      this._pageShown,
-      this._isBeingEdited,
-      DayActions.dayActionKind(this.config.day_tap_action),
-      lanes,
-      ...days,
-    ].join('|');
-  }
-
-  /**
-   * Whether the draft, or the event a press moves, still stands on the days the grid shows;
-   * throws it away, and the press with it, where it does not.
-   *
-   * @returns True while the draft may go on
-   */
-  private _draftStillShown(): boolean {
-    if (!this._drawingPress || !this._newShown) return false;
-    if ((!this._draft || this._drawsNewEvents) && this._draftContext() === this._newShown.context)
-      return true;
-    Logger.debug('The days an event was drawn on are gone; throwing the press away');
-    this._endGesture();
-    return false;
-  }
-
-  /**
-   * A second contact anywhere while a new event is drawn, or an event moved, throws it away.
-   * Heard on the window in the capture phase, because the toolbar's controls keep their presses
-   * from the card (`stopCardGesture`) and a second finger on one would otherwise never be heard.
-   */
-  private readonly _draftSecondContact = (ev: PointerEvent): void => {
-    if (this._drawingPress && ev.pointerId !== this._activePointerId) this._endGesture();
-  };
-
-  /**
-   * Follows the pointer while a new event is drawn: the slot under it in the time area of the
-   * day whose column is nearest, or that day in the all-day band, which may be another day
-   * than the one the press began on.
-   *
-   * @param x - The pointer's viewport x
-   * @param y - The pointer's viewport y
-   */
-  private _moveDraft(x: number, y: number): void {
-    if (!this._draftStillShown()) return;
-    const draft = this._draft;
-    const shown = this._newShown;
-    if (!draft || !shown) return;
-    const anchor = draft.anchor;
-    const before = shown.times;
-    if (anchor.allDay) {
-      const day = Activation.nearestDayAt(
-        this.renderRoot.querySelectorAll('.grid-day-header'),
-        x,
-        this._gridDaysInView(),
-      );
-      if (!day) return;
-      if (day.timestamp !== anchor.timestamp) draft.moved = true;
-      shown.times = GridDraft.allDayDraft(anchor.timestamp, day.timestamp);
-      draft.under = day.element;
-    } else {
-      const day = Activation.nearestDayAt(
-        this.renderRoot.querySelectorAll('.grid-day-body'),
-        x,
-        this._gridDaysInView(),
-      );
-      if (!day?.band) return;
-      const point = {
-        timestamp: day.timestamp,
-        minute: Activation.minuteAt(
-          day.element.getBoundingClientRect(),
-          y,
-          day.band.startMin,
-          day.band.endMin,
-        ),
-      };
-      if (!GridDraft.sameSlot(point, anchor.point)) draft.moved = true;
-      shown.times = GridDraft.timedDraft(anchor.point, point, draft.moved);
-      draft.under = day.element;
-    }
-    // A pointer moves many times within one quarter hour; only a new span is drawn again.
-    if (GridDraft.sameSpan(before, shown.times)) return;
-    this._paintNew();
-  }
-
-  /**
-   * Draws the new event as the grid draws its events: on each day it covers, the timed block it
-   * will be once saved, or for an all-day one the banner, through the grid's own templates, so
-   * every option that styles an event styles it. Each is rendered into an element of its own,
-   * `NEW_EVENT_HOST_CLASS`, put into the day's plane or the all-day band, which the grid's
-   * structure observer leaves alone: that it comes and goes changes nothing else the grid
-   * draws, and its block is fitted on its own (`_fitNewBlocks`). Every render paints it again.
-   * A banner on days with no all-day event of their own opens the band it is drawn into
-   * (`_openBandForNew`).
-   */
-  private _paintNew(): void {
-    this._paintNewBlocks();
-    this._newBlocksMoved();
-  }
-
-  /**
-   * Grid's to-dos step around the new event's block, and back once it goes, which happens outside
-   * the card's update (spec §4.4).
-   */
-  private _newBlocksMoved(): void {
-    if (this._todoDays) this._todos?.gridPreviewed?.(this._todoHost);
-  }
-
-  /** The new event's blocks as `_paintNew` paints them. */
-  private _paintNewBlocks(): void {
-    const shown = this._newShown;
-    if (!shown || shown.aside) {
-      this._clearNewDrawing();
-      this._openBandForNew(false);
-      this._markMoveOrigin();
-      return;
-    }
-    const config = this.effectiveConfig;
-    const language = this.effectiveLanguage;
-    const hass = this.safeHass;
-    const daysOn = (selector: string, kind: 'day' | 'time') =>
-      [...this.renderRoot.querySelectorAll(selector)].flatMap((element) => {
-        const slot = Activation.daySlotOn(element);
-        return slot?.kind === kind ? [{ element, slot, day: GridDraft.dayOf(slot.timestamp) }] : [];
-      });
-    const wanted = new Map<Element, unknown>();
-    const dayStarts = daysOn('.grid-day-header', 'day').map(({ day }) => day);
-    const byHeaderDay = this._newEventByDay(shown, dayStarts);
-    // A timed event a full day or longer is drawn as the banner it will be once saved
-    // (`multiday_banners`), so drawing or editing it across that length moves it to the band.
-    if (shown.times.allDay || [...byHeaderDay.values()].some((event) => event._gridBanner)) {
-      const byDay = byHeaderDay;
-      const columns = dayStarts.flatMap((day, column) => (byDay.has(day) ? [column] : []));
-      const shownAs = byDay.values().next().value;
-      const banners: unknown[] = [];
-      if (shownAs && columns.length) {
-        // As the grid lays out a banner: the event's whole span, over each run of its days.
-        const event = { ...shownAs, ...(shownAs._gridSource ?? {}) };
-        let runStart = 0;
-        for (let index = 1; index <= columns.length; index++) {
-          if (index < columns.length && columns[index] === columns[index - 1] + 1) continue;
-          const first = columns[runStart];
-          const run = dayStarts.slice(first, columns[index - 1] + 1).map((day) => new Date(day));
-          const placement = GridUtils.computeBannerPlacement(event, run);
-          if (placement) {
-            banners.push(
-              GridRender.renderNewBanner(
-                event,
-                { ...placement, columnIndex: placement.columnIndex + first },
-                config,
-                language,
-                hass,
-              ),
-            );
-          }
-          runStart = index;
-        }
-      }
-      // Where the days shown hold no all-day event there is no band yet: the render this asks
-      // for opens one, and paints the banner into it.
-      this._openBandForNew(banners.length > 0);
-      const band = this.renderRoot.querySelector('.grid-allday-band');
-      if (band && banners.length) wanted.set(band, banners);
-    } else {
-      this._openBandForNew(false);
-      const bodies = daysOn('.grid-day-body', 'time');
-      const byDay = this._newEventByDay(
-        shown,
-        bodies.map(({ day }) => day),
-      );
-      const showNowLine = ViewConfig.resolveTimeGridOption(config, 'show_now_line');
-      const now = new Date();
-      Zone.setSeconds(now, 0, 0);
-      // Where the grid draws lanes, the block keeps to its calendar's slice of each day.
-      const lane = this._newLane(shown);
-      for (const { element, slot, day } of bodies) {
-        const plane = element.querySelector(':scope > .grid-day-plane');
-        const event = byDay.get(day);
-        const extent = event && GridUtils.segmentMinutes(event);
-        if (slot.kind !== 'time' || !plane || !event || !extent) continue;
-        const band = { startMin: slot.startMin, endMin: slot.endMin, usedFallback: false };
-        // As the grid marks the block under way, on today's column only.
-        const nowMin =
-          showNowLine &&
-          day === GridDraft.dayOf(now.getTime()) &&
-          GridUtils.computeNowLinePct(now, band) !== null
-            ? GridUtils.minutesFromMidnight(now)
-            : null;
-        const raised = this._coversAnEvent(plane, extent.startMin, extent.endMin, band, lane?.key);
-        wanted.set(
-          plane,
-          GridRender.renderNewTimedEvent(
-            { ...event, ...extent },
-            band,
-            raised,
-            nowMin,
-            config,
-            language,
-            this.weatherForecasts,
-            hass,
-            lane,
-          ),
-        );
-      }
-    }
-
-    for (const [holder, host] of this._newHosts) {
-      if (!wanted.has(holder) || host.parentNode !== holder) this._removeNewHost(holder);
-    }
-    for (const [holder, template] of wanted) {
-      let host = this._newHosts.get(holder);
-      if (!host) {
-        host = document.createElement('div');
-        host.className = GridRender.NEW_EVENT_HOST_CLASS;
-        host.setAttribute('data-add-draft', '');
-        host.setAttribute('aria-hidden', 'true');
-        litRender(template, host, { host: this });
-        holder.append(host);
-        this._newHosts.set(holder, host);
-      } else {
-        litRender(template, host, { host: this });
-      }
-      // While a drag carries an event it floats over the now line (.grid-new-event).
-      host.toggleAttribute('data-lifted', shown.moving !== undefined && !shown.saved);
-    }
-    this._fitNewBlocks();
-    this._markMoveOrigin();
-  }
-
-  /**
-   * Whether the new event's piece of a day lies over an event the day draws, which is when it
-   * is drawn raised, hiding what is beneath it as a block over another does.
-   *
-   * @param plane - The day's plane
-   * @param fromMin - Where the piece starts, in minutes of the day
-   * @param untilMin - Where it ends
-   * @param band - The day's visible band
-   * @param lane - The lane it is drawn in, where the grid draws lanes: only that lane's blocks
-   *   lie under it
-   * @returns True where it covers part of one
-   */
-  private _coversAnEvent(
-    plane: Element,
-    fromMin: number,
-    untilMin: number,
-    band: { startMin: number; endMin: number },
-    lane?: string,
-  ): boolean {
-    const { topPct, heightPct } = Activation.spanPct(fromMin, untilMin, band);
-    const blocks = [...plane.querySelectorAll<HTMLElement>(':scope > .grid-event')];
-    const under =
-      lane === undefined ? blocks : blocks.filter((block) => block.dataset.lane === lane);
-    return under.some((block) => {
-      const top = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-top'));
-      const height = parseFloat(block.style.getPropertyValue('--calendar-card-grid-block-height'));
-      return top < topPct + heightPct && topPct < top + height;
-    });
-  }
-
-  /**
-   * Has the new event's blocks fitted as any block is: its title clamped to the room it has,
-   * and fitted again whenever it is resized or its text changes, as the grid's observers do for
-   * every block, with its title scrolling where long titles scroll. The full refit a block's
-   * arrival sets off elsewhere would measure every block on the grid, twice a press, for one
-   * that changes nothing about them. A block that has gone, with its host or replaced inside
-   * it, is forgotten.
-   */
-  private _fitNewBlocks(): void {
-    for (const block of [...this._newObserved]) {
-      if (block.isConnected) continue;
-      for (const [target, observed] of this._grid.gridDisclosureTargets) {
-        if (observed !== block) continue;
-        this._grid.gridDisclosureObserver?.unobserve(target);
-        this._grid.gridDisclosureTargets.delete(target);
-      }
-      this._newObserved.delete(block);
-    }
-    const blocks = [...this._newHosts.values()].flatMap((host) => [
-      ...host.querySelectorAll<HTMLElement>(':scope > .grid-event'),
-    ]);
-    if (!blocks.length) return;
-    // A grid with no timed block of its own has no observers yet.
-    if (!this._grid.gridDisclosureObserver) this._grid.syncGridDisclosureSafety(false);
-    const observer = this._grid.gridDisclosureObserver;
-    if (!observer) return;
-    let added = false;
-    for (const block of blocks) {
-      this._newObserved.add(block);
-      for (const target of [block, ...block.querySelectorAll('.summary, .event-title')]) {
-        if (this._grid.gridDisclosureTargets.has(target)) continue;
-        this._grid.gridDisclosureTargets.set(target, block);
-        observer.observe(target);
-        this._grid.gridDisclosureDirty.add(block);
-        added = true;
-      }
-    }
-    if (!added) return;
-    this._grid.scheduleGridDisclosureSafety(false);
-    this._syncTitleScroll();
-  }
-
-  /**
-   * Takes the new event out of one element.
-   *
-   * @param holder - The day's plane or the all-day band it is drawn into
-   */
-  private _removeNewHost(holder: Element): void {
-    this._newHosts.get(holder)?.remove();
-    this._newHosts.delete(holder);
-  }
-
-  /** Takes the new event off the grid, and its blocks off the observers. */
-  private _clearNewDrawing(): void {
-    for (const holder of [...this._newHosts.keys()]) this._removeNewHost(holder);
-    this._fitNewBlocks();
-  }
-
-  /**
-   * Ends the press drawing a new event. Its block goes with it, unless the popover has just
-   * opened on it, which keeps it until the popover closes (`_newClosed`).
-   */
-  private _endDraft(): void {
-    if (!this._draft) return;
-    this._draft = null;
-    window.removeEventListener('keydown', this._draftKeyDown, true);
-    window.removeEventListener('pointerdown', this._draftSecondContact, true);
-    if (!this._newShown?.inPopover) this._dropNew();
-  }
-
-  /** Takes the new event's block away, whatever it was waiting for. */
-  private _dropNew(): void {
-    this._clearNewDrawing();
-    this._newShown = null;
-    this._markMoveOrigin();
-    this._openBandForNew(false);
-    this._newBlocksMoved();
-  }
-
-  /**
-   * Opens the grid's all-day band for the new event's banner, or closes it once the banner goes.
-   * A grid draws its band for the all-day events of the days it shows, and a new one is not
-   * among them until it is saved and the card's events bring it, so on days without one the
-   * band opens, one row, while the banner is drawn: switched to all-day in the popover, the new
-   * event would otherwise have nowhere to be drawn. That row is the banner's own, as every row
-   * of the band is, so it costs the height one all-day event does. A grid whose days hold an
-   * all-day event draws its band anyway, and is unchanged by this. Renders only where it changes.
-   *
-   * @param open - Whether the new event is drawn as a banner
-   */
-  private _openBandForNew(open: boolean): void {
-    if (open === this._bandOpenForNew) return;
-    this._bandOpenForNew = open;
-    this.requestUpdate();
-  }
-
-  /**
-   * Follows the popover adding the new event: its block moves with the times, takes the
-   * calendar's color, and is titled as it is typed.
-   *
-   * @param draft - The popover's draft
-   */
-  private _followNew(draft: PopoverModel.Draft): void {
-    const shown = this._newShown;
-    if (!shown?.inPopover) return;
-    shown.times = draft.times;
-    shown.title = draft.summary;
-    shown.calendarId = draft.calendarId;
-    shown.location = draft.location;
-    shown.description = draft.description;
-    this._paintNew();
-  }
-
-  /**
-   * The popover adding the new event has closed. Thrown away, its block goes at once; saved,
-   * it stays until a successful load replaces it or the card leaves those Grid slots.
-   */
-  private _newClosed(): void {
-    const shown = this._newShown;
-    if (!shown?.inPopover) return;
-    shown.inPopover = false;
-    if (!shown.saved || shown.arrived) this._dropNew();
-  }
-
-  /**
-   * A full load committed the saved calendar's answer without carrying its stale events.
-   * The block goes, or goes as the popover closes if it is still open.
-   *
-   * @param shown - The block the saved event was added from
-   */
-  private _newArrived(shown: NonNullable<CalendarCardPro['_newShown']>): void {
-    if (this._newShown !== shown) return;
-    shown.arrived = true;
-    if (!shown.inPopover) this._dropNew();
-  }
-
-  /**
    * A `touchend` reaching `ha-card`, which ends the ripple's press (`_rippleRelease` notes it),
    * and the lifting finger's is refused while it opens the popover or the overlay
    * (`_swallowTouchEnd`).
@@ -8940,18 +7285,6 @@ class CalendarCardPro extends LitElement {
     this._rippleRelease.heard();
     this._swallowTouchEnd(ev);
   };
-
-  /**
-   * Refuses the `touchend` of the finger lifting now, for a moment (`_swallowTouchEnd`), as what
-   * its press runs opens a panel over the card: the popover or the overlay. The finger lifts onto
-   * that panel, where the mouse events and click a browser derives from the touch would act. Not
-   * a click, whose touch has ended already, nor a pen, which sends no touch events.
-   */
-  private _refuseLiftingTouch(): void {
-    if (this._lifting === 'touch') {
-      this._swallowTouchEndUntil = Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW;
-    }
-  }
 
   /**
    * Refuses the `touchend` of a finger that just opened the popover or the overlay, for a moment:
@@ -8971,32 +7304,20 @@ class CalendarCardPro extends LitElement {
   };
 
   /**
-   * Escape while a new event is drawn, or an event moved, throws it away, and the press with
-   * it. Heard on the window, since a pointer press leaves no focus in the card for a key to
-   * reach it by.
-   */
-  private readonly _draftKeyDown = (ev: KeyboardEvent): void => {
-    if (ev.key !== 'Escape' || !this._drawingPress) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    this._endGesture();
-  };
-
-  /**
    * Refuses native scrolling during event drawing/moving and for a fresh outward swipe at a
    * horizontal scroll edge. Only those layouts bind a non-passive listener.
    */
   private readonly _touchMove = {
     handleEvent: (ev: TouchEvent): void => {
-      if (this._drawingPress) {
+      if (this._edits.drawingPress) {
         if (ev.cancelable) ev.preventDefault();
         return;
       }
-      const edge = this._edgeSwipe;
+      const edge = this._swipe.edgeSwipe;
       const start = this._pointerStart;
       if (!edge || !start) return;
-      if (!ev.cancelable || ev.touches.length !== 1 || !this._edgeSwipeAvailable) {
-        this._clearEdgeSwipe();
+      if (!ev.cancelable || ev.touches.length !== 1 || !this._swipe.edgeSwipeAvailable) {
+        this._swipe.clearEdgeSwipe();
         return;
       }
       const dx = ev.touches[0].clientX - start.x;
@@ -9006,492 +7327,19 @@ class CalendarCardPro extends LitElement {
         // Take the first clear outward move or leave this gesture to native scrolling.
         if (Math.hypot(dx, dy) <= 4) return;
         if (this._holdTriggered || !sideways || !ScrollEdge.pullsPastEdge(edge.edges, dx)) {
-          this._clearEdgeSwipe();
+          this._swipe.clearEdgeSwipe();
           return;
         }
         edge.direction = dx < 0 ? -1 : 1;
       } else if (!sideways || edge.direction !== Math.sign(dx)) {
-        this._clearEdgeSwipe();
-        this._springBackSwipe();
+        this._swipe.clearEdgeSwipe();
+        this._swipe.springBackSwipe();
         return;
       }
       ev.preventDefault();
     },
     passive: false,
   };
-
-  private readonly _edgeSecondContact = (ev: PointerEvent): void => {
-    if (ev.pointerType === 'touch' && ev.pointerId !== this._activePointerId) this._endGesture();
-  };
-
-  private _clearEdgeSwipe(): void {
-    if (!this._edgeSwipe) return;
-    this._edgeSwipe = null;
-    window.removeEventListener('pointerdown', this._edgeSecondContact, true);
-  }
-
-  /**
-   * Whether a press on this card may draw a new event: a grid whose day taps add, and a calendar
-   * that takes one, since a length drawn is an event's.
-   */
-  private get _drawsNewEvents(): boolean {
-    return this._gridDaysAdd && this._canAddEvents;
-  }
-
-  /** Whether a press on this card's day adds in Grid, which shows there what the form is adding. */
-  private get _gridDaysAdd(): boolean {
-    return (
-      this.effectiveView === 'grid' &&
-      DayActions.dayActionKind(this.config.day_tap_action) === 'add'
-    );
-  }
-
-  /**
-   * The calendar a new event would be added to, as the popover will preselect it.
-   *
-   * @param lane - The lane the press was in, where the grid draws lanes
-   * @returns Its entity id, or undefined where no calendar takes one
-   */
-  private _draftCalendarId(lane?: string): string | undefined {
-    return AddEvent.preselectedCalendarId(
-      this._writableCalendars,
-      this._addEventHiddenIds,
-      this._laneCalendars(lane),
-    );
-  }
-
-  /**
-   * The new event as Home Assistant will return it once saved: its title, or "New event", its
-   * times, location and description, on its calendar.
-   *
-   * @param shown - The new event
-   * @returns Its event data, before the card has matched it to a calendar entry
-   */
-  private _newEventSource(
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-  ): Types.CalendarEventData {
-    const { times } = shown;
-    const dayAfter = (date: Date) =>
-      Zone.at(Zone.year(date), Zone.month(date), Zone.date(date) + 1);
-    const span = {
-      start: times.allDay
-        ? { date: FormatUtils.getLocalDateKey(times.start) }
-        : { dateTime: times.start.toISOString() },
-      end: times.allDay
-        ? { date: FormatUtils.getLocalDateKey(dayAfter(times.end)) }
-        : { dateTime: times.end.toISOString() },
-    };
-    // An event a drag moves is drawn as itself, at its new times.
-    if (shown.moving) return { ...shown.moving.source, ...span, _entityId: shown.calendarId };
-    return {
-      summary: shown.title.trim() || Localize.getTranslations(this.effectiveLanguage).newEvent,
-      ...span,
-      ...(shown.location?.trim() && { location: shown.location }),
-      ...(shown.description?.trim() && { description: shown.description }),
-      _entityId: shown.calendarId,
-    };
-  }
-
-  /**
-   * The new event as the card will show it once saved, by day: matched to the calendar entry
-   * that will admit it (`processEvents`) and grouped into days as the card's events are
-   * (`groupEventsByDay`), so that entry's options, its text replacements and every rule about
-   * which days show what apply as they will. Where the card would not show it at all, as a
-   * title an entry's filter turns away or a time a hidden past covers, it is split into days as
-   * it stands, with the entry it matched, else its calendar's first entry, so a press drawing it
-   * still sees where it goes.
-   *
-   * @param shown - The new event
-   * @param dayStarts - The days the grid shows, as the start of each
-   * @returns Its pieces, by the start of the day each is on
-   */
-  private _newEventByDay(
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-    dayStarts: readonly number[],
-  ): Map<number, Types.CalendarEventData> {
-    const config = this.effectiveConfig;
-    const source = this._newEventSource(shown);
-    const byDay = new Map<number, Types.CalendarEventData>();
-    const [matched] = EventUtils.processEvents([source], config);
-    if (matched) {
-      const days = EventUtils.groupEventsByDay(
-        [matched],
-        config,
-        this.isExpanded,
-        this.effectiveLanguage,
-        this.effectiveView,
-        this.hass,
-      );
-      for (const day of days) {
-        const event = day.events.find((candidate) => !candidate._isEmptyDay);
-        if (event) byDay.set(GridDraft.dayOf(day.timestamp), event);
-      }
-      if (byDay.size) return byDay;
-    }
-    if (!dayStarts.length) return byDay;
-    // The entry it matched where one admits it, a private one included, which the first may not be.
-    const calendarEntry = config.entities.find(
-      (candidate) => typeof candidate === 'object' && candidate.entity === source._entityId,
-    );
-    const entry =
-      matched?._matchedConfig ??
-      (typeof calendarEntry === 'object'
-        ? EventUtils.entryForTitle(calendarEntry, (source._source ?? source).summary)
-        : calendarEntry);
-    const asItStands: Types.CalendarEventData = {
-      ...source,
-      ...(typeof entry === 'object' && { _matchedConfig: entry }),
-    };
-    // A private entry keeps its words off the card even here, as `groupEventsByDay` does.
-    if (PrivateEvents.isPrivate(asItStands)) {
-      const shown = PrivateEvents.privateText(
-        source,
-        asItStands._matchedConfig,
-        this.effectiveLanguage,
-      );
-      asItStands.summary = shown.title;
-      asItStands.location = '';
-      asItStands.description = '';
-      asItStands._privateTitle = shown.locked.title || undefined;
-    }
-    asItStands._entityLabel = EventUtils.getEntityLabel(source._entityId, config, asItStands);
-    const first = new Date(Math.min(...dayStarts));
-    const last = new Date(Math.max(...dayStarts));
-    const end = Zone.at(Zone.year(last), Zone.month(last), Zone.date(last) + 1);
-    const asBanner = EventUtils.drawsAsGridBanner(asItStands, config);
-    for (const piece of GridUtils.splitGridEventByDay(asItStands, first, end)) {
-      const day = piece.start.dateTime
-        ? Zone.parse(piece.start.dateTime)
-        : FormatUtils.parseAllDayDate(piece.start.date ?? '');
-      byDay.set(GridDraft.dayOf(day.getTime()), asBanner ? { ...piece, _gridBanner: true } : piece);
-    }
-    return byDay;
-  }
-
-  /**
-   * The box of the draft's piece on one day, for the popover to open beside.
-   *
-   * @param element - A day's time area, or its header for an all-day draft
-   * @returns The box, in viewport coordinates
-   */
-  private _draftBoxOn(element: Element): Feedback.PressOrigin['rect'] {
-    const rect = element.getBoundingClientRect();
-    const slot = Activation.daySlotOn(element);
-    const times = this._newShown?.times;
-    const piece =
-      times && !times.allDay && slot?.kind === 'time'
-        ? GridDraft.pieceOnDay(times, slot.timestamp)
-        : undefined;
-    if (!piece || slot?.kind !== 'time') return rect;
-    const { topPct, heightPct } = Activation.spanPct(piece.fromMin, piece.untilMin, slot);
-    const top = rect.top + (rect.height * topPct) / 100;
-    return {
-      left: rect.left,
-      right: rect.right,
-      top,
-      bottom: top + (rect.height * heightPct) / 100,
-    };
-  }
-
-  /**
-   * Whether a press on this card may move an event by drag: a grid whose events open their
-   * popover (`event_tap_action` or `event_hold_action` is `details`), where it may change them.
-   * Which events, among those, is each event's own (`_moveFrom`).
-   */
-  private get _movesEvents(): boolean {
-    if (this.effectiveView !== 'grid' || this._isBeingEdited) return false;
-    if (this.config.allow_event_edit === false) return false;
-    return [this.config.event_tap_action, this.config.event_hold_action].some(
-      (action) => EventActions.eventActionKind(action) === 'details',
-    );
-  }
-
-  /**
-   * The event a press may move, read at pointer-down: a grid's timed block for an event that
-   * starts and ends on one day (`movableTimes`) and that the popover may change. Repeating
-   * events included; their drop asks which occurrences it moves (`_dropMove`).
-   *
-   * @param ev - A pointer-down on `ha-card`
-   * @param hit - The event it landed on, if any
-   * @param path - The path the press is read from (`_pressPath`)
-   * @param handedTo - The event the browser handed a touch to, where that is not `hit`
-   * @returns The move it arms, not yet started, or undefined
-   */
-  private _moveFrom(
-    ev: PointerEvent,
-    hit: Activation.EventTapHit | undefined,
-    path: ReadonlyArray<EventTarget>,
-    handedTo?: EventTarget,
-  ): NonNullable<CalendarCardPro['_move']> | undefined {
-    if (!hit || !this._movesEvents) return undefined;
-    const element = hit.element;
-    if (!(element instanceof Element) || !element.classList.contains('grid-event')) {
-      return undefined;
-    }
-    const { event } = hit.target;
-    const entityId = event._entityId;
-    const entry = EventDetails.buildDetailEntry(event);
-    if (!entityId || !entry?.uid) return undefined;
-    const times = GridMove.movableTimes(entry);
-    if (!times || !this._eventPermissions(event, entry).canEdit) return undefined;
-
-    const body = path.find((node) => Activation.daySlotOn(node)?.kind === 'time') as
-      Element | undefined;
-    const slot = Activation.daySlotOn(body);
-    if (!body || slot?.kind !== 'time') return undefined;
-    return {
-      element,
-      clickOwner: handedTo ?? element,
-      target: hit.target,
-      entry,
-      times,
-      key: {
-        entityId,
-        uid: entry.uid,
-        recurrenceId: entry.recurrence_id,
-        start: times.start.getTime(),
-      },
-      grab: {
-        timestamp: slot.timestamp,
-        minute: GridMove.preciseMinuteAt(
-          body.getBoundingClientRect(),
-          ev.clientY,
-          slot.startMin,
-          slot.endMin,
-        ),
-      },
-      started: false,
-      left: false,
-      blocked: false,
-      under: body,
-    };
-  }
-
-  /**
-   * Lifts the event the press is on: drawn as itself, where it is, raised over its own block,
-   * which fades (`_markMoveOrigin`), to follow the pointer from here (`_followMove`). Escape
-   * puts it back.
-   */
-  private _startMove(): void {
-    const move = this._move;
-    if (!move || move.started || this._draft) return;
-    this._dropNew();
-    move.started = true;
-    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
-    this._washDay(undefined);
-    if (this._holdIndicator) {
-      Feedback.removeHoldIndicator(this._holdIndicator);
-      this._holdIndicator = null;
-    }
-    const { event } = move.target;
-    this._newShown = {
-      times: move.times,
-      title: '',
-      calendarId: move.key.entityId,
-      context: this._draftContext(),
-      inPopover: false,
-      saved: false,
-      arrived: false,
-      moving: { key: move.key, source: event._source ?? event },
-      lane: Lanes.eventLaneKey(event),
-    };
-    window.addEventListener('keydown', this._draftKeyDown, true);
-    window.addEventListener('pointerdown', this._draftSecondContact, true);
-    this._paintNew();
-  }
-
-  /**
-   * The span the grid's days are seen in, so a drag never lands on a day scrolled out of view
-   * or under the pinned hour axis (`Activation.daysInView`).
-   *
-   * @returns The viewport span, or undefined without an events area
-   */
-  private _gridDaysInView(): { left: number; right: number } | undefined {
-    const area = this._daysArea();
-    this._dragScrollLeft = area?.scrollLeft ?? null;
-    return Activation.daysInView(
-      area,
-      this.renderRoot.querySelector('.grid-container > .grid-axis'),
-    );
-  }
-
-  /**
-   * The events area, which scrolls a crammed grid's days sideways.
-   *
-   * @returns The area, or null before it is drawn
-   */
-  private _daysArea(): Element | null {
-    return this.renderRoot.querySelector('.content-container');
-  }
-
-  /**
-   * Follows the pointer with the event a press moves: the time area of the day whose column is
-   * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`).
-   *
-   * @param x - The pointer's viewport x
-   * @param y - The pointer's viewport y
-   */
-  private _followMove(x: number, y: number): void {
-    if (!this._draftStillShown()) return;
-    const move = this._move;
-    const shown = this._newShown;
-    if (!move || !shown) return;
-    const day = Activation.nearestDayAt(
-      this.renderRoot.querySelectorAll('.grid-day-body'),
-      x,
-      this._gridDaysInView(),
-    );
-    if (!day?.band) return;
-    const at = {
-      timestamp: day.timestamp,
-      minute: GridMove.preciseMinuteAt(
-        day.element.getBoundingClientRect(),
-        y,
-        day.band.startMin,
-        day.band.endMin,
-      ),
-    };
-    const times = GridMove.movedTimes(move.times, move.grab, at);
-    move.under = day.element;
-    move.blocked = times === undefined;
-    if (!times) {
-      move.left = true;
-      return;
-    }
-    if (GridDraft.sameSpan(shown.times, times)) return;
-    shown.times = times;
-    if (!GridDraft.sameSpan(times, move.times)) move.left = true;
-    this._paintNew();
-  }
-
-  /**
-   * Moves the event where the press let it go. A single event is written at once, as Calendar
-   * on macOS moves one, and stays drawn there until the refresh after the write. A repeating one
-   * opens its popover at the new times: an occurrence asks first whether the move is for it or
-   * for it and every later one, a series stored with its rule offers Save, and either puts it
-   * back on Cancel.
-   *
-   * @param move - The move
-   * @param shown - Its block
-   * @param ev - The pointer-up
-   */
-  private _dropMove(
-    move: NonNullable<CalendarCardPro['_move']>,
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-    ev: PointerEvent,
-  ): void {
-    // An event that repeats, an occurrence of a series or a series stored with its rule, is moved
-    // in the popover, which keeps the rule and moves it with the event; written here, the rule
-    // would be lost.
-    if (!move.entry.recurrence_id && !move.entry.rrule) {
-      shown.saved = true;
-      this._markMoveOrigin();
-      void this._writeMove(move, shown);
-      return;
-    }
-    const box = move.under ? this._draftBoxOn(move.under) : undefined;
-    const params = this._detailsParams(move.target.event, move.target.color, {
-      x: ev.clientX,
-      y: ev.clientY,
-      pointerType: ev.pointerType,
-      rect: box,
-    });
-    if (!params) return;
-    shown.inPopover = true;
-    this._openPopover({
-      ...params,
-      moved: shown.times,
-      updated: (...ids) => {
-        if (this._newShown === shown) {
-          shown.saved = true;
-          shown.calendarId = ids[0] ?? move.key.entityId;
-          this._markMoveOrigin();
-        }
-        return this._refreshAfterWrite(
-          { ids: ids.length ? ids : [move.key.entityId] },
-          this._newShown === shown ? shown : undefined,
-        );
-      },
-      closed: () => {
-        if (this._newShown === shown) this._newClosed();
-        return undefined;
-      },
-    });
-  }
-
-  /**
-   * Writes a single event at the times it was dropped at. Refused, it goes back where it was and
-   * Home Assistant shows why, in its own notification. Saved, that notification says where it
-   * went and offers Undo (`_undoMove`), since a drop is written with nothing asked first.
-   *
-   * @param move - The move
-   * @param shown - Its block, drawn where it was dropped
-   */
-  private async _writeMove(
-    move: NonNullable<CalendarCardPro['_move']>,
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-  ): Promise<void> {
-    const hass = this.safeHass;
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, shown.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event failed', error);
-      if (this._newShown === shown) this._dropNew();
-      this._notify(Writes.writeErrorMessage(error) ?? 'Unknown error');
-      return;
-    }
-    Logger.debug(`Moved an event of ${entityId}`);
-    this._refreshAfterWrite({ ids: [entityId] }, this._newShown === shown ? shown : undefined);
-    const translations = Localize.getTranslations(this.effectiveLanguage);
-    this._notify(
-      GridMove.movedMessage(
-        move.times,
-        shown.times,
-        translations,
-        FormatUtils.resolveTimeFormat24h(this.effectiveConfig, hass),
-        this.effectiveConfig.time_two_digit_hours,
-        this.effectiveLanguage,
-      ),
-      { text: translations.undo, action: () => void this._undoMove(move, shown) },
-    );
-  }
-
-  /**
-   * Moves an event a drag moved back to the times it had, for the Undo in the notification the
-   * move left (`_writeMove`). Writes the event as it was stored before the move, so nothing but
-   * its times changes twice. Refused, Home Assistant shows why, as for the move.
-   *
-   * @param move - The move to undo
-   * @param shown - Its block, which goes if it is still drawn where it was dropped
-   */
-  private async _undoMove(
-    move: NonNullable<CalendarCardPro['_move']>,
-    shown: NonNullable<CalendarCardPro['_newShown']>,
-  ): Promise<void> {
-    const hass = this.safeHass;
-    const entityId = move.key.entityId;
-    try {
-      if (!hass) throw new Error('Home Assistant is not connected');
-      await Writes.updateEvent(
-        hass,
-        { entityId, uid: move.key.uid },
-        GridMove.moveWrite(move.entry, move.times),
-      );
-    } catch (error) {
-      Logger.warn('Moving the event back failed', error);
-      this._notify(Writes.writeErrorMessage(error) ?? 'Unknown error');
-      return;
-    }
-    Logger.debug(`Moved an event of ${entityId} back`);
-    if (this._newShown === shown) this._dropNew();
-    this._refreshAfterWrite({ ids: [entityId] });
-  }
 
   /**
    * Shows a message in Home Assistant's own notification, at the foot of the screen.
@@ -9508,64 +7356,11 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Ends the press moving an event. Its block goes with it, unless it was dropped, which keeps
-   * it while the popover asks about it or until the refresh after its write brings it.
-   */
-  private _endMove(): void {
-    const move = this._move;
-    if (!move) return;
-    this._move = null;
-    if (!move.started) return;
-    // However it ended, the click a browser derives from the press is not a tap on the event:
-    // thrown away by Escape or a second contact before the pointer lifted, it would otherwise
-    // open the event the press set out to move. Pointer-up guards the same element already,
-    // which for a touch handed to an event beside the finger is that event, not the block.
-    this._derivedClick = {
-      element: move.clickOwner,
-      deadline: Date.now() + Constants.TIMING.DERIVED_CLICK_WINDOW,
-    };
-    if (!this._draft) {
-      window.removeEventListener('keydown', this._draftKeyDown, true);
-      window.removeEventListener('pointerdown', this._draftSecondContact, true);
-    }
-    const shown = this._newShown;
-    if (shown?.moving && !shown.inPopover && !shown.saved) this._dropNew();
-  }
-
-  /**
-   * Fades the block of the event a drag moves while it is lifted, and hides it once it is
-   * dropped, through an attribute on the block the grid drew, which its structure observers do
-   * not see. Found by the event it draws rather than kept from the press, since a render may
-   * draw another event in that element meanwhile, and the refresh after the move draws the
-   * event in its new place.
-   */
-  private _markMoveOrigin(): void {
-    const shown = this._newShown;
-    const key = shown?.moving?.key;
-    const state = shown?.saved ? 'dropped' : 'lifted';
-    const blocks = this.renderRoot.querySelectorAll(key ? '.grid-event' : '[data-move-origin]');
-    for (const block of blocks) {
-      const tap =
-        key && !block.closest(`.${GridRender.NEW_EVENT_HOST_CLASS}`)
-          ? Activation.tapTargetOn(block)
-          : undefined;
-      const origin =
-        key !== undefined &&
-        tap !== undefined &&
-        GridMove.isMoveOrigin(key, tap.event._entityId, EventDetails.buildDetailEntry(tap.event));
-      if (!origin) block.removeAttribute('data-move-origin');
-      else if (block.getAttribute('data-move-origin') !== state) {
-        block.setAttribute('data-move-origin', state);
-      }
-    }
-  }
-
-  /**
    * Refuses the browser's own text selection and drag while a press is on an event a drag may
    * move, which would otherwise take the pointer from the card.
    */
   private readonly _refuseNativeDrag = (ev: Event): void => {
-    if (this._move && ev.cancelable) ev.preventDefault();
+    if (this._edits.heldMove && ev.cancelable) ev.preventDefault();
   };
 
   /**
@@ -9613,14 +7408,6 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a lane a to-do list has of its own is drawn (backlog item 494). False on a card
-   * without lists, which never reads its lanes for it.
-   */
-  private get _hasListLanes(): boolean {
-    return this._todoSetup.kind !== 'none' && this._shownLanes.some((lane) => lane.lists);
-  }
-
-  /**
    * Whether the card's own `add-event`, on tap or hold, adds a to-do for a press there: in a list's
    * own lane that takes one (`_addTodoInLane`), whether or not a calendar takes new events.
    *
@@ -9631,25 +7418,7 @@ class CalendarCardPro extends LitElement {
     const adds = (action: Types.ActionConfig | null | undefined) =>
       action?.action === Constants.ADD_EVENT_ACTION;
     if (!adds(this.config.tap_action) && !adds(this.config.hold_action)) return false;
-    return this._laneTakesTodo(hit);
-  }
-
-  /**
-   * Whether a press there is in a list's own lane, one of whose lists can take a to-do now, while
-   * the card is not being edited: where `add-event` adds a to-do (`_addTodoInLane`).
-   *
-   * @param hit - Where the press landed
-   * @returns Whether it is
-   */
-  private _laneTakesTodo(hit: Activation.DayHit | null | undefined): boolean {
-    if (hit?.lane === undefined || this._isBeingEdited) return false;
-    const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
-    if (!lists) return false;
-    const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
-    const hidden = this._calendarFilter.drawnHidden;
-    return chrome.some(
-      (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
-    );
+    return this._lanes.laneTakesTodo(hit);
   }
 
   /**
@@ -9768,16 +7537,16 @@ class CalendarCardPro extends LitElement {
    * before that threshold turns the gesture into a drag.
    *
    * A gesture that may become a swipe keeps being followed past that point, and its days
-   * follow the finger (`_nudgeSwipe`).
+   * follow the finger (`_swipe.nudgeSwipe`).
    */
   private _handlePointerMove(ev: PointerEvent) {
     if (ev.pointerId !== this._activePointerId || !this._pointerStart) return;
-    if (this._draft) {
-      this._moveDraft(ev.clientX, ev.clientY);
+    if (this._edits.heldDraft) {
+      this._edits.dragDraft(ev.clientX, ev.clientY);
       return;
     }
-    if (this._move?.started) {
-      this._followMove(ev.clientX, ev.clientY);
+    if (this._edits.heldMove?.started) {
+      this._edits.followMove(ev.clientX, ev.clientY);
       return;
     }
     if (this._holdTriggered) return;
@@ -9791,28 +7560,28 @@ class CalendarCardPro extends LitElement {
 
       // A mouse dragging an event a drag may move moves it at once, as Calendar on macOS does.
       // Moved, it is no tap, and no hold either, since the mouse never held still for one.
-      if (this._move && ev.pointerType === 'mouse') {
+      if (this._edits.heldMove && ev.pointerType === 'mouse') {
         if (this._holdTimer) {
           clearTimeout(this._holdTimer);
           this._holdTimer = null;
         }
         this._pointerMoved = true;
-        this._startMove();
-        this._followMove(ev.clientX, ev.clientY);
+        this._edits.startMove();
+        this._edits.followMove(ev.clientX, ev.clientY);
         return;
       }
 
       // A mouse never swipes or scrolls the card, so where a hold would draw a new event, a
       // drag draws it at once, as Calendar on macOS does. Touch and pen hold first.
-      if (this._pointerDraftFrom && ev.pointerType === 'mouse') {
+      if (this._edits.pointerDraftFrom && ev.pointerType === 'mouse') {
         if (this._holdTimer) {
           clearTimeout(this._holdTimer);
           this._holdTimer = null;
         }
         this._holdTriggered = true;
         this._washDay(undefined);
-        this._startDraft();
-        this._moveDraft(ev.clientX, ev.clientY);
+        this._edits.startDraft();
+        this._edits.dragDraft(ev.clientX, ev.clientY);
         return;
       }
 
@@ -9832,10 +7601,10 @@ class CalendarCardPro extends LitElement {
     }
 
     if (
-      this._pointerSwipeable ||
-      (deltaX !== 0 && this._edgeSwipe?.direction === Math.sign(deltaX))
+      this._swipe.pointerSwipeable ||
+      (deltaX !== 0 && this._swipe.edgeSwipe?.direction === Math.sign(deltaX))
     ) {
-      this._nudgeSwipe(deltaX, deltaY);
+      this._swipe.nudgeSwipe(deltaX, deltaY);
     }
   }
 
@@ -9851,13 +7620,13 @@ class CalendarCardPro extends LitElement {
    *
    * A hold, an event's tap, a day's and the card's all need a pointer that stayed put. A
    * gesture that moved, held nothing and could swipe ends as a swipe instead, which pages the
-   * card when it went far enough and mostly sideways (`_swipeEnded`).
+   * card when it went far enough and mostly sideways (`_swipe.swipeEnded`).
    */
   private _handlePointerUp(ev: PointerEvent) {
     this._rippleRelease.lifted(ev);
     if (ev.pointerId !== this._activePointerId) return;
     if (typeof ev.button === 'number' && ev.button !== 0) return;
-    this._lifting = ev.pointerType;
+    this._edits.lifting = ev.pointerType;
 
     if (this._holdTimer) {
       clearTimeout(this._holdTimer);
@@ -9893,16 +7662,17 @@ class CalendarCardPro extends LitElement {
     const actions = this._cardActions(this._pointerAddContext, origin, this._pointerOverlayDay);
     let ranOffEvents = false;
     // The days scrolled since the drag last placed its day: read it again where it is let go.
-    const scrolled = this._dragScrollLeft;
-    this._dragScrollLeft = null;
-    if (scrolled !== null && (this._daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
-      if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
-      else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
+    const scrolled = this._edits.dragScrollLeft;
+    this._edits.dragScrollLeft = null;
+    if (scrolled !== null && (this._edits.daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
+      if (this._edits.heldMove?.started) this._edits.followMove(ev.clientX, ev.clientY);
+      else if (this._edits.heldDraft) this._edits.dragDraft(ev.clientX, ev.clientY);
     }
-    const move = this._move?.started && this._draftStillShown() ? this._move : null;
-    const moved = move ? this._newShown : null;
-    const draft = this._draftStillShown() ? this._draft : null;
-    const drawn = draft ? this._newShown : null;
+    const move =
+      this._edits.heldMove?.started && this._edits.draftStillShown() ? this._edits.heldMove : null;
+    const moved = move ? this._edits.newShown : null;
+    const draft = this._edits.draftStillShown() ? this._edits.heldDraft : null;
+    const drawn = draft ? this._edits.newShown : null;
     // Lifted by the hold and let go where it was, on an event whose hold runs nothing: the hold
     // was only there to lift it, so the press ends as a tap, as the same press does in every
     // other layout and on an event a drag may not move.
@@ -9913,19 +7683,19 @@ class CalendarCardPro extends LitElement {
         this._notify(Writes.invalidDurationMessage(this.safeHass));
       } else if (!GridDraft.sameSpan(moved.times, move.times)) {
         this._releasePressFocus();
-        this._dropMove(move, moved, ev);
+        this._edits.dropMove(move, moved, ev);
       }
-    } else if (draft && !draft.moved && this._laneTakesTodo(dayHit)) {
+    } else if (draft && !draft.moved && this._lanes.laneTakesTodo(dayHit)) {
       // A hold let go where it began, in a list's own lane, adds the to-do a tap there adds.
       this._releasePressFocus();
-      this._endDraft();
+      this._edits.endDraft();
       this._runDayTap(dayHit ?? undefined, origin);
     } else if (draft && drawn) {
       // The new event drawn: the popover opens on it, beside its piece under the pointer, and
       // the block stays while it is open. A hold let go where it began drew no length, and adds
       // what a tap there would, a to-do too; a length drawn is an event's.
       Logger.debug('Adding the event drawn');
-      const box = draft.under ? this._draftBoxOn(draft.under) : undefined;
+      const box = draft.under ? this._edits.draftBoxOn(draft.under) : undefined;
       this._releasePressFocus();
       this._openCreateEventDialog(
         drawn.times,
@@ -9966,12 +7736,13 @@ class CalendarCardPro extends LitElement {
         Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
         ranOffEvents = true;
       }
-    } else if (this._pointerSwipeable || this._edgeSwipe?.direction) {
+    } else if (this._swipe.pointerSwipeable || this._swipe.edgeSwipe?.direction) {
       const start = this._pointerStart;
       if (start) {
         const dx = ev.clientX - start.x;
-        const edge = this._edgeSwipe?.direction === Math.sign(dx) && dx !== 0;
-        if (edge || this._pointerSwipeable) this._swipeEnded(dx, ev.clientY - start.y, edge);
+        const edge = this._swipe.edgeSwipe?.direction === Math.sign(dx) && dx !== 0;
+        if (edge || this._swipe.pointerSwipeable)
+          this._swipe.swipeEnded(dx, ev.clientY - start.y, edge);
       }
     }
 
@@ -10026,7 +7797,7 @@ class CalendarCardPro extends LitElement {
    *
    * Leaves `_derivedClick` alone, which outlives the gesture on purpose: pointer-up sets it
    * just before calling this, for the click that follows. The one exception is a press that
-   * lifted an event to move it, which guards that event's click however it ends (`_endMove`).
+   * lifted an event to move it, which guards that event's click however it ends (`_edits.endMove`).
    */
   private _endGesture(): void {
     if (this._holdTimer) {
@@ -10047,15 +7818,15 @@ class CalendarCardPro extends LitElement {
     this._pointerOverlayDay = null;
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
-    this._pointerSwipeable = false;
-    this._clearEdgeSwipe();
+    this._swipe.pointerSwipeable = false;
+    this._swipe.clearEdgeSwipe();
     this._pointerOnLink = false;
-    this._pointerDraftFrom = null;
-    this._lifting = null;
-    this._endDraft();
-    this._endMove();
+    this._edits.pointerDraftFrom = null;
+    this._edits.lifting = null;
+    this._edits.endDraft();
+    this._edits.endMove();
     this._washDay(undefined);
-    this._springBackSwipe();
+    this._swipe.springBackSwipe();
 
     if (this._holdIndicator) {
       Feedback.removeHoldIndicator(this._holdIndicator);
@@ -10113,298 +7884,6 @@ class CalendarCardPro extends LitElement {
     }
 
     this._handlePointerCancel(ev);
-  }
-
-  /**
-   * Whether a press may end as a swipe that pages: a touch or a pen, on a card that can page,
-   * away from the screen's edges. A mouse never swipes: it has the
-   * arrows, and a drag with it selects text. The edges belong to the host's own swipes
-   * (`SWIPE_EDGE_GUARD`).
-   *
-   * @param ev - The pointer-down
-   * @returns Whether the gesture it starts may page
-   */
-  private _swipeStartsAt(ev: PointerEvent): boolean {
-    if (ev.pointerType !== 'touch' && ev.pointerType !== 'pen') return false;
-    if (!this._canSwipeDates) return false;
-
-    const guard = Constants.UI.SWIPE_EDGE_GUARD;
-    const width = window.innerWidth;
-    return ev.clientX >= guard && (!(width > 0) || ev.clientX <= width - guard);
-  }
-
-  /**
-   * Which way a swipe pages once its finger lifts: far enough sideways
-   * (`SWIPE_MIN_DISTANCE`), and mostly sideways (`SWIPE_MIN_SLOPE_RATIO`).
-   *
-   * A finger moving left turns to the next page, as a page of a book turns, and right to the
-   * previous one. Reading right to left, the days run the other way and so does the swipe,
-   * as the arrows do: the direction is the card's own, the authority its `:dir(rtl)` rules
-   * follow too.
-   *
-   * @param deltaX - Horizontal travel from pointer-down to pointer-up, positive to the right
-   * @param deltaY - Vertical travel, positive downward
-   * @returns `1` forward, `-1` back, `0` for a gesture that does not page
-   */
-  private _swipeDirection(deltaX: number, deltaY: number): -1 | 0 | 1 {
-    const across = Math.abs(deltaX);
-    if (across < Constants.UI.SWIPE_MIN_DISTANCE) return 0;
-    if (across < Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY)) return 0;
-
-    return deltaX < 0 !== this._cardRightToLeft ? 1 : -1;
-  }
-
-  /**
-   * Ends a gesture that moved and could swipe: pages the card through the arrows' own path,
-   * when it went far enough and mostly sideways, and remembers the page asked for so its days
-   * slide in from the side the finger came from once they are drawn (`_syncSwipeArrival`).
-   *
-   * @param deltaX - Horizontal travel from pointer-down to pointer-up, positive to the right
-   * @param deltaY - Vertical travel, positive downward
-   * @param edge - Whether the swipe took over at a horizontal scroll edge
-   */
-  private _swipeEnded(deltaX: number, deltaY: number, edge: boolean): void {
-    const direction = this._swipeDirection(deltaX, deltaY);
-    // Asked again rather than trusted from pointer-down: the configuration or the layout may
-    // have taken swiping away while the finger was down.
-    if (direction === 0 || !(edge ? this._edgeSwipeAvailable : this._swipeAvailable)) return;
-
-    Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
-    const before = this._pageRequested;
-    this._stepPage(direction);
-    if (this._pageRequested === before || prefersReducedMotion()) return;
-    this._swipeArrival = {
-      page: this._pageRequested,
-      from: deltaX < 0 ? 1 : -1,
-      ...(edge && { edge: true }),
-    };
-  }
-
-  /**
-   * Lets the days follow a swipe's finger while it moves mostly sideways: with resistance and
-   * no further than `SWIPE_NUDGE_MAX`, a hint at the page to come rather than a drag of this
-   * one. Back where they belong once the finger turns mostly vertical, and never under
-   * `prefers-reduced-motion`.
-   *
-   * The offset is written straight onto the content container's style, which no render binds,
-   * and only while a swipe is under way: a transform left standing would make the container a
-   * containing block and a stacking context for everything drawn in it.
-   *
-   * @param deltaX - Horizontal travel from pointer-down, positive to the right
-   * @param deltaY - Vertical travel, positive downward
-   */
-  private _nudgeSwipe(deltaX: number, deltaY: number): void {
-    const sideways = Math.abs(deltaX) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(deltaY);
-    let nudge = this._swipeNudge;
-    if (!nudge) {
-      if (!sideways || prefersReducedMotion()) return;
-      const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
-      if (!element) return;
-      this._bodyArrival = undefined;
-      this._swipeMotion?.cancel();
-      this._swipeMotion = null;
-      nudge = this._swipeNudge = { element, offset: 0 };
-    }
-
-    const offset = sideways ? resistedSwipeOffset(deltaX) : 0;
-    if (offset === nudge.offset) return;
-    nudge.offset = offset;
-    if (offset === 0) {
-      clearInlineTransform(nudge.element);
-    } else {
-      nudge.element.style.transform = `translateX(${offset.toFixed(1)}px)`;
-    }
-  }
-
-  /** Springs the days a swipe moved back to where they belong, as its gesture ends. */
-  private _springBackSwipe(): void {
-    const nudge = this._swipeNudge;
-    if (!nudge) return;
-    this._swipeNudge = null;
-    clearInlineTransform(nudge.element);
-    if (nudge.offset === 0) return;
-
-    const { element, offset } = nudge;
-    this._swipeMotion?.cancel();
-    this._swipeMotion = null;
-    if (typeof element.animate !== 'function' || prefersReducedMotion()) return;
-    const motion = element.animate(
-      [{ transform: `translateX(${offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
-      { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
-    );
-    motion.finished?.catch(() => undefined);
-    this._swipeMotion = motion;
-    for (const running of element.getAnimations?.() ?? []) {
-      if ((running as Partial<CSSTransition>).transitionProperty === 'opacity') running.cancel();
-    }
-  }
-
-  /**
-   * Starts crammed days at their first day whenever the card draws another page or another
-   * layout (backlog item 725): an edge swipe, the arrows, the date picker, home and a switch
-   * between two crammed layouts alike, and with or without motion. The days scroll sideways in
-   * the events area (`_daysScroll`, backlog item 663), which outlives both, so without this the
-   * new page would open as far along as the last was scrolled. A redraw of the same page and
-   * layout keeps the user's own scroll, and a search's pick is scrolled into view after this,
-   * once its page is drawn (`_syncSearchRing`).
-   *
-   * A list whose lanes scroll sideways (`_listLanesScroll`) scrolls in the same area, and starts
-   * at its first lane on the same terms (backlog item 728): every page it turns to, and a switch
-   * to it from another layout, as it opens on a fresh load.
-   *
-   * Zero is inline start in both directions. The sticky strip and its scroll padding already
-   * leave the first day or lane clear there; no child needs to be scrolled into view.
-   */
-  private _syncDaysScrollStart(): void {
-    if (this.isInitialLoad) return;
-    const view = this.effectiveView;
-    const page = this._pageShown ?? '';
-    const last = this._daysScrollDrawn;
-    if (last?.view === view && last.page === page) return;
-    this._daysScrollDrawn = { view, page };
-    if (!this._scrollsSideways) return;
-    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
-  }
-
-  /**
-   * Gives the events area a tab stop of its own where it scrolls up and down and holds nothing that
-   * takes focus (backlog item 759), as a list or a grid at a height of its own whose events run no
-   * action does. Chromium makes such a scroller a stop by itself and WebKit does not, so in Safari
-   * a keyboard could neither reach the area nor scroll it. Where anything in it takes focus, Tab
-   * reaches that, and the arrows and Page Down scroll the area from there, so it takes no stop.
-   *
-   * Read after every update, which covers what the area draws and its events gaining or losing a
-   * tap, as the card resizes, and, while the area holds nothing to focus, as it or anything it draws
-   * changes size without either, as a font arriving late does (`_watchArea`). Only a change redraws,
-   * and the stop moves nothing the reading depends on. A stop that holds focus stays until focus
-   * leaves it, so a keyboard scrolling the area is never dropped to the page.
-   */
-  private _syncAreaScrollStop(): void {
-    const area = this.isConnected
-      ? this.renderRoot.querySelector<HTMLElement>('.content-container')
-      : null;
-    // The loading and error notices are a line each and never scroll, so a card still loading
-    // watches nothing.
-    const candidate =
-      area !== null && !area.querySelector(':scope > .calendar-card') && !holdsFocusable(area);
-    this._watchArea(candidate ? area : null);
-    const alone = candidate && area.scrollHeight - area.clientHeight > 1;
-    if (alone === this._areaScrollsAlone) return;
-    if (!alone && area !== null && this.shadowRoot?.activeElement === area) {
-      area.addEventListener('blur', this._onAreaBlur, { once: true });
-      return;
-    }
-    this._areaScrollsAlone = alone;
-    this.requestUpdate();
-  }
-
-  /** Reads the events area again once focus leaves the stop it kept (`_syncAreaScrollStop`). */
-  private readonly _onAreaBlur = (): void => this._syncAreaScrollStop();
-
-  /**
-   * Watches the events area and each element it draws directly, while it holds nothing to focus,
-   * so a change of size that no update or resize of the card brings is read too. Bound again only
-   * when what it draws is replaced; a card whose events take focus watches nothing.
-   *
-   * @param area - The area to watch, or null to watch nothing
-   */
-  private _watchArea(area: HTMLElement | null): void {
-    const targets = area ? [area, ...area.children] : [];
-    const watched = this._areaWatched;
-    if (targets.length === watched.length && targets.every((each, at) => each === watched[at])) {
-      return;
-    }
-    this._areaWatch?.disconnect();
-    this._areaWatched = [];
-    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
-    this._areaWatch ??= new ResizeObserver(() => this._syncAreaScrollStop());
-    for (const target of targets) this._areaWatch.observe(target);
-    this._areaWatched = targets;
-  }
-
-  /** Stops watching the events area (`_watchArea`). */
-  private _stopAreaWatch(): void {
-    this._areaWatch?.disconnect();
-    this._areaWatch = null;
-    this._areaWatched = [];
-  }
-
-  /**
-   * Slides in the page a swipe or a step asked for once its days are drawn: at once for a page
-   * already loaded, after its events arrive for one that is not.
-   * A page asked for any other way since, by the arrows, the picker, home or another swipe,
-   * takes the arrival with it (`_requestPage`), and so does the card ceasing to swipe.
-   *
-   * A page already loaded is drawn in the update straight after the finger lifts, before the
-   * days have sprung back, and the arrival takes over from the spring-back. That is the turn of
-   * a page rather than a jump: the days that followed the finger are gone by then, and the new
-   * ones come in from the other side.
-   *
-   * Through the Web Animations API, so nothing is added to the card's DOM or attributes: the
-   * observers that refit the grid when its structure changes see nothing.
-   */
-  private _syncSwipeArrival(): void {
-    const arrival = this._swipeArrival;
-    if (!arrival) return;
-    // A page the arrows asked for slides in wherever they do, a crammed grid's included.
-    if (
-      arrival.step
-        ? this._isBeingEdited
-        : !(arrival.edge ? this._edgeSwipeAvailable : this._swipeAvailable)
-    ) {
-      this._swipeArrival = null;
-      return;
-    }
-    if (this._pageShown !== arrival.page || this.isInitialLoad) return;
-
-    this._swipeArrival = null;
-    const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    if (!element) return;
-
-    const offset =
-      arrival.from *
-      (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this._swipeMotion?.cancel();
-    this._swipeMotion = arrive(element, offset) ?? null;
-  }
-
-  /** Plays the next body (or just the days if the sidebar stays docked) after Lit draws it. */
-  private _queueBodyArrival(side?: SwitchSide, dockWas?: boolean): void {
-    this._swipeArrival = null;
-    this._bodyArrival = { side, dockWas };
-  }
-
-  /** Plays before the paint of the new layout, without replaying on its later data updates. */
-  private _syncBodyArrival(): boolean {
-    const arrival = this._bodyArrival;
-    if (!arrival) return false;
-    this._bodyArrival = undefined;
-    if (this._isBeingEdited) return false;
-    const selector =
-      arrival.dockWas === this._drawsSidebar
-        ? '.content-container'
-        : 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
-    const pane = this.renderRoot.querySelector<HTMLElement>(selector);
-    if (!pane) return false;
-    this._swipeArrival = null;
-    this._swipeMotion?.cancel();
-    this._swipeMotion = arriveFrom(pane, arrival.side) ?? null;
-    return true;
-  }
-
-  /**
-   * Fades in the form a month just took as the sidebar beside it opened or closed
-   * (`_reconcileLeft`). The column's slide already moves the calendar, so the new form fades
-   * in place, from the first frame that paints it (backlog item 607).
-   */
-  private _syncFormFade(): void {
-    if (!this._formFade) return;
-    this._formFade = false;
-    const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    if (!element || this._isBeingEdited) return;
-    this._swipeMotion?.cancel();
-    this._swipeMotion = arrive(element) ?? null;
   }
 
   /**
@@ -10684,9 +8163,9 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._futureConfig = undefined;
-    this._bodyArrival = undefined;
-    this._swipeMotion?.cancel();
-    this._swipeMotion = null;
+    this._swipe.bodyArrival = undefined;
+    this._swipe.swipeMotion?.cancel();
+    this._swipe.swipeMotion = null;
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
@@ -10837,12 +8316,12 @@ class CalendarCardPro extends LitElement {
     const replaced = this._syncDeviceChoice(written);
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
-    const leftPage = replaced && this._pageRequested !== null;
-    if (leftPage) this._requestPage(null);
+    const leftPage = replaced && this._pages.pageRequested !== null;
+    if (leftPage) this._pages.requestPage(null);
     if (replaced) {
       // Nor is a day carried or selected at home kept: it would carry on from a configuration
       // it was never chosen under.
-      this._carriedDay = null;
+      this._pages.carriedDay = null;
       this._month.headingSelection = null;
       this._month.monthSelection = null;
       this._month.monthFocusDay = null;
@@ -10894,7 +8373,7 @@ class CalendarCardPro extends LitElement {
       Logger.debug('Per-calendar configuration changed, reprocessing cached data');
       this.updateEvents('reprocess');
     } else if (leftPage) {
-      this._loadPage();
+      this._pages.loadPage();
     }
     // Once the configuration is whole: resolving it earlier would remember a half-normalized one.
     if (dropsTodos || todos.kind !== 'none') this._reconcileDock();
@@ -10991,9 +8470,9 @@ class CalendarCardPro extends LitElement {
     // A new object, never an edit: a configuration is not changed once it has been resolved.
     this.config = { ...this.config, start_date: startDate };
     // A page's query names its own first day, so only home's moves with the form.
-    if (!moved) return this._pageRequested === null ? 'reload' : 'none';
-    if (this._pageRequested !== null) this._requestPage(null);
-    this._carriedDay = null;
+    if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
+    if (this._pages.pageRequested !== null) this._pages.requestPage(null);
+    this._pages.carriedDay = null;
     this._month.headingSelection = null;
     this._month.monthSelection = null;
     this._month.monthFocusDay = null;
@@ -11199,7 +8678,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the card on a day, as a layout switch carries one to the next layout (`_openOnDate`): a
+   * Opens the card on a day, as a layout switch carries one to the next layout (`_pages.openOnDate`): a
    * month on the weeks of the month holding it, the day selected, any other layout on the page
    * starting that day; its own home for null. For the overlay's card, before it is attached, so
    * the first load it makes is that page's.
@@ -11208,8 +8687,8 @@ class CalendarCardPro extends LitElement {
    * @param headingDay - A heading pick to keep, independently of the page's starting day
    */
   public openOn(day: Date | null, headingDay?: Date): void {
-    this._openOnDate(day);
-    if (headingDay !== undefined) this._keepHeadingDay(headingDay);
+    this._pages.openOnDate(day);
+    if (headingDay !== undefined) this._pages.keepHeadingDay(headingDay);
   }
 
   /**
@@ -11281,7 +8760,7 @@ class CalendarCardPro extends LitElement {
    * too. It grows out of the press, as a popover does, or out of
    * the card's middle without one, and starts focus where a press leaves no ring
    * (`OverlayParams.pointer`). A finger or a pen whose lifting opens it lifts onto it: a finger's
-   * `touchend` is refused (`_refuseLiftingTouch`), and the overlay swallows what either may still
+   * `touchend` is refused (`_edits.refuseLiftingTouch`), and the overlay swallows what either may still
    * send it (`OverlayParams.lifted`). A click that opens it, the toolbar's button, has nothing left
    * to send. Nothing opens while the card is being edited, nor from the overlay's own card.
    *
@@ -11296,11 +8775,11 @@ class CalendarCardPro extends LitElement {
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
     const config = OverlayConfig.overlayConfig(this._rawConfig);
-    const page = this._pageRequested;
+    const page = this._pages.pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const sameLayout =
       hasHeadingPick && OverlayConfig.overlayView(this.config) === this.effectiveView;
-    const keepPick = sameLayout ? this.effectiveView === 'month' : this._canCarryHeadingDay();
+    const keepPick = sameLayout ? this.effectiveView === 'month' : this._pages.canCarryHeadingDay();
     const headingDay =
       hasHeadingPick && keepPick ? this._month.headingDayOnPage(page, new Date()) : null;
     const openerDay = () =>
@@ -11308,7 +8787,7 @@ class CalendarCardPro extends LitElement {
         ? page === null
           ? null
           : Paging.pageStart(page)
-        : (headingDay ?? this._dateInView());
+        : (headingDay ?? this._pages.dateInView());
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
     if (todos && !todos.lists) {
       // A cold overlay resolves the opener's lists and settings until the frame can carry them:
@@ -11329,9 +8808,9 @@ class CalendarCardPro extends LitElement {
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
-      lifted: this._lifting === 'touch' || this._lifting === 'pen',
+      lifted: this._edits.lifting === 'touch' || this._edits.lifting === 'pen',
     };
-    this._refuseLiftingTouch();
+    this._edits.refuseLiftingTouch();
     this._showDialog(Overlay.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
@@ -11375,7 +8854,7 @@ class CalendarCardPro extends LitElement {
    *
    * A boolean is still accepted: `true` is `network`, `false` is `cache`.
    *
-   * Every mode loads the page the date navigation asks for (`_pageRequested`): home from
+   * Every mode loads the page the date navigation asks for (`_pages.pageRequested`): home from
    * `localStorage`, any other page from the in-memory page store, so paging leaves nothing
    * behind in a store shared with Home Assistant.
    *
@@ -11433,8 +8912,8 @@ class CalendarCardPro extends LitElement {
         // Nothing to load, and so nothing failing either, and no wider load to draw days for.
         // The page asked for is drawn at once: nothing will arrive to show it, and its days
         // would otherwise stay dimmed, waiting for a load that never comes.
-        this._pageShown = this._pageRequested;
-        this._loadedWindowShown = null;
+        this._pages.pageShown = this._pages.pageRequested;
+        this._pages.loadedWindowShown = null;
         this._setFailures([]);
         this.isInitialLoad = false;
       }
@@ -11444,9 +8923,9 @@ class CalendarCardPro extends LitElement {
     const isAppearLoad = load === 'navigate';
     this._appearLoadPending = false;
 
-    const page = this._pageRequested;
-    const config = this._loadConfigForPage(page);
-    const instanceId = this._instanceIdForPage(page);
+    const page = this._pages.pageRequested;
+    const config = this._pages.loadConfigForPage(page);
+    const instanceId = this._pages.instanceIdForPage(page);
     const store: EventUtils.CacheStore = page === null ? 'persistent' : 'page';
     const usesCache = load !== 'network' && load !== 'reload' && load !== 'live';
     // Another query's failures are not this one's (`_failureCountHint`). Asked here rather than
@@ -11488,7 +8967,7 @@ class CalendarCardPro extends LitElement {
     }
 
     const ageMs = snapshot ? Date.now() - snapshot.fetchedAt : Infinity;
-    const savedBlock = this._newShown;
+    const savedBlock = this._edits.newShown;
     // A cached draw can supersede the write's reload after its response was cached but before
     // it committed. Ask for an answer this load can commit; a fresh snapshot proves no write
     // generation. If the destination failed, leave its scheduled retry in charge.
@@ -11592,7 +9071,7 @@ class CalendarCardPro extends LitElement {
         page,
         config,
       );
-      const shown = this._newShown;
+      const shown = this._edits.newShown;
       if (
         shown?.writeGeneration !== undefined &&
         result.writeGeneration !== undefined &&
@@ -11600,7 +9079,7 @@ class CalendarCardPro extends LitElement {
         shown.calendarId &&
         result.answeredCalendars?.includes(shown.calendarId)
       ) {
-        this._newArrived(shown);
+        this._edits.newArrived(shown);
       }
 
       this.isLoading = false;
@@ -11640,7 +9119,7 @@ class CalendarCardPro extends LitElement {
    * @param instanceId Query identity the events were loaded for
    * @param page The page they belong to, null for home; it becomes the page on screen
    * @param loaded The configuration they were loaded with, which names the window
-   *   (`_loadedWindowShown`)
+   *   (`_pages.loadedWindowShown`)
    */
   private _commitEvents(
     result: Types.EventFetchResult,
@@ -11652,7 +9131,7 @@ class CalendarCardPro extends LitElement {
 
     this.events = [...(result.events ?? [])];
     this._eventsInstanceId = instanceId;
-    this._pageShown = page;
+    this._pages.pageShown = page;
     this._recordLoadedWindow(loaded);
     this._eventsFetchedAt = result.loadedAt ?? result.fetchedAt ?? Date.now();
     this._drawnRaw = result.raw ?? [];
@@ -11684,7 +9163,7 @@ class CalendarCardPro extends LitElement {
    * @param loaded The configuration the load was made with
    */
   private _recordLoadedWindow(loaded: Types.Config): void {
-    const previous = this._loadedWindowShown;
+    const previous = this._pages.loadedWindowShown;
     const spansMonth = ViewConfig.reachesMonth(loaded);
     if (
       previous !== null &&
@@ -11694,7 +9173,7 @@ class CalendarCardPro extends LitElement {
     ) {
       return;
     }
-    this._loadedWindowShown = {
+    this._pages.loadedWindowShown = {
       startDate: loaded.start_date,
       days: loaded.days_to_show,
       spansMonth,
@@ -11777,7 +9256,7 @@ class CalendarCardPro extends LitElement {
    * @param instanceId Query identity the events were loaded for
    * @param page The page they belong to, null for home
    * @param loaded The configuration they were loaded with, which names the window
-   *   (`_loadedWindowShown`)
+   *   (`_pages.loadedWindowShown`)
    * @param generation The request they belong to; a newer one discards them
    */
   private _schedulePartialCommit(
@@ -11804,12 +9283,12 @@ class CalendarCardPro extends LitElement {
       this._drawnRaw = pending.partial.raw ?? [];
       this._drawnLoadedAt = pending.partial.lastSuccess ?? {};
       this._eventsInstanceId = pending.instanceId;
-      this._pageShown = pending.page;
+      this._pages.pageShown = pending.page;
       // A wider load from the same first day keeps the days drawn until every calendar has
       // answered, since one still out may have events on the days it adds. A load starting
       // elsewhere, the next month above all, is measured against its own window: against the
       // one before, it would draw only the days the two share.
-      const shown = this._loadedWindowShown;
+      const shown = this._pages.loadedWindowShown;
       if (
         shown === null ||
         shown.startDate !== pending.loaded.start_date ||
@@ -11841,8 +9320,8 @@ class CalendarCardPro extends LitElement {
    */
   private _drawsEventOn(page: string | null): boolean {
     if (this.events.length === 0) return false;
-    let days = this._daysOnScreen(this.groupedEvents, this._pageShown);
-    if (page !== this._pageShown) {
+    let days = this._daysOnScreen(this.groupedEvents, this._pages.pageShown);
+    if (page !== this._pages.pageShown) {
       const span = this._daysSpan(page);
       days = days.filter((day) => day.timestamp >= span.from && day.timestamp < span.until);
     }
@@ -11850,13 +9329,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The days a page draws now, from its first to midnight after its last (`_pageRange`).
+   * The days a page draws now, from its first to midnight after its last (`_pages.pageRange`).
    *
    * @param page First day of the page, or null for home
    * @returns Epoch milliseconds
    */
   private _daysSpan(page: string | null): { from: number; until: number } {
-    const range = this._pageRange(page);
+    const range = this._pages.pageRange(page);
     return {
       from: range.start.getTime(),
       until: Dates.addDays(range.start, range.days).getTime(),
@@ -11880,9 +9359,9 @@ class CalendarCardPro extends LitElement {
     // loaded for it, and never a day between two windows. A page a change of first weekday left
     // between windows, or across two, draws nothing of the old windows while its replacement
     // loads: none of its days, where it starts between two.
-    if (this._pagesByWeek) {
-      const window = this._weekWindow();
-      const range = this._pageRange(page);
+    if (this._pages.turnsByWeek) {
+      const window = this._pages.weekWindow();
+      const range = this._pages.pageRange(page);
       if (!Paging.inWeekWindow(range.start, window)) return [];
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
@@ -11896,8 +9375,8 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'list') return days;
 
     const count = this._shownColumnCount;
-    if (this._wantsNavigation && count > 0 && count < this._viewDays) {
-      const range = this._pageRange(page);
+    if (this._pages.wantsNavigation && count > 0 && count < this._pages.viewDays) {
+      const range = this._pages.pageRange(page);
       const from = range.start.getTime();
       const until = Dates.addDays(range.start, range.days).getTime();
       return days.filter((day) => day.timestamp >= from && day.timestamp < until);
@@ -11921,7 +9400,7 @@ class CalendarCardPro extends LitElement {
    */
   private _partialDrawsAnEvent(events: Types.CalendarEventData[], page: string | null): boolean {
     const shown = events.filter((event) => this._eventShown(event));
-    const config = this._drawnConfig(page, this.effectiveView);
+    const config = this._pages.drawnConfig(page, this.effectiveView);
     const days = EventUtils.groupEventsByDay(
       shown,
       config,
@@ -12028,7 +9507,8 @@ class CalendarCardPro extends LitElement {
 
     const now = Date.now();
     const maxStaleMs = Constants.CACHE.MAX_STALE_HOURS * 60 * 60 * 1000;
-    const sameQuery = this._eventsInstanceId === this._instanceIdForPage(this._pageRequested);
+    const sameQuery =
+      this._eventsInstanceId === this._pages.instanceIdForPage(this._pages.pageRequested);
     const drawable = (event: Types.CalendarEventData): boolean =>
       sameQuery && now - this._drawnLoadedAtOf(event._entityId) < maxStaleMs;
     const events = this.events.filter(drawable);
@@ -12128,11 +9608,11 @@ class CalendarCardPro extends LitElement {
       pointerLeave: (ev: PointerEvent) => this._handlePointerLeave(ev),
       lostPointerCapture: (ev: PointerEvent) => this._handleLostPointerCapture(ev),
       touchMove:
-        this._drawsNewEvents || this._movesEvents || this._edgeSwipeAvailable
+        this._edits.drawsNewEvents || this._edits.movesEvents || this._swipe.edgeSwipeAvailable
           ? this._touchMove
           : undefined,
       touchEnd: this._handleTouchEnd,
-      nativeDrag: this._movesEvents ? this._refuseNativeDrag : undefined,
+      nativeDrag: this._edits.movesEvents ? this._refuseNativeDrag : undefined,
     };
 
     let content: TemplateResult;
@@ -12143,7 +9623,7 @@ class CalendarCardPro extends LitElement {
     const dayAdd = this._dayAddButtons;
 
     const shownDays = (days: Types.EventsByDay[]): Types.EventsByDay[] =>
-      this._daysOnScreen(days, this._pageShown);
+      this._daysOnScreen(days, this._pages.pageShown);
     // The days drawn, to-dos composed in, where deciding whether to draw them asked for them first:
     // composed once, as `todos.js` counts each composition as a draw (`_drawsDaysBesideFailures`).
     let onScreen: Types.EventsByDay[] | undefined;
@@ -12171,16 +9651,16 @@ class CalendarCardPro extends LitElement {
           this._grid.overflowStripPct,
           this._eventsActivatable,
           dayAdd,
-          this._bandOpenForNew,
+          this._edits.bandOpenForNew,
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
-          this._laneHeads(this._shownLanes),
+          this._lanes.laneHeadings(this._lanes.lanesDrawn),
           (day, button) => this._openDayPanel(day, button, false, true),
-          this._daysScrollPx,
+          this._scroll.daysScrollPx,
         );
       }
 
       if (this.effectiveView === 'month') {
-        const rowsStart = this._month.monthRowsStart(this._pageShown);
+        const rowsStart = this._month.monthRowsStart(this._pages.pageShown);
         return Render.renderMonthGroupedEvents(
           days,
           rowsStart,
@@ -12193,7 +9673,7 @@ class CalendarCardPro extends LitElement {
             more: (day, button) => this._openDayPanel(day, button),
             narrow: monthNarrow,
             focusDay: this._month.monthTabStop(rowsStart),
-            selectedDay: this._month.headingDayOnPage(this._pageShown, new Date()),
+            selectedDay: this._month.headingDayOnPage(this._pages.pageShown, new Date()),
             scaleLines: this._month.monthScaleLines,
             unknownEmptyDays,
           },
@@ -12209,8 +9689,8 @@ class CalendarCardPro extends LitElement {
             this.safeHass,
             this._eventsActivatable,
             dayAdd,
-            this._laneHeads(this._shownLanes),
-            this._daysScrollPx,
+            this._lanes.laneHeadings(this._lanes.lanesDrawn),
+            this._scroll.daysScrollPx,
           )
         : Render.renderGroupedEvents(
             days,
@@ -12221,7 +9701,7 @@ class CalendarCardPro extends LitElement {
             this._eventsActivatable,
             dayAdd,
             this._headingMonth(toolbarNow()),
-            this._listLanes(),
+            this._lanes.lanesInList(),
           );
     };
 
@@ -12254,7 +9734,7 @@ class CalendarCardPro extends LitElement {
       // an eventless card still fills from here — with empty day columns in column view
       // and a full empty time axis in grid.
       const ring = this._searchRing;
-      const ringTarget = ring && this._pageShown === ring.page ? ring.target : null;
+      const ringTarget = ring && this._pages.pageShown === ring.page ? ring.target : null;
       // To-dos join the days before the width sheds any, so it sheds them alike (spec §4.1).
       const composed = onScreen ?? shownDays(this._composeTodoDays(grouped()));
       const ringed = Search.ringIn(composed, ringTarget);
@@ -12283,7 +9763,7 @@ class CalendarCardPro extends LitElement {
           this._grid.cascadeThresholds,
           this._grid.overflowStripPct,
           LaneRender.laneHeads(
-            this._shownLanes,
+            this._lanes.lanesDrawn,
             this.effectiveConfig,
             this.safeHass,
             undefined,
@@ -12292,7 +9772,7 @@ class CalendarCardPro extends LitElement {
         );
       }
       const month = this.effectiveView === 'month';
-      const rowsStart = month ? this._month.monthRowsStart(this._pageShown) : undefined;
+      const rowsStart = month ? this._month.monthRowsStart(this._pages.pageShown) : undefined;
       const narrowView = rowsStart && this._month.monthNarrowView(rowsStart, ringTarget);
       monthNarrow = narrowView ? narrowView.narrow : undefined;
       this._month.monthListDrawn = narrowView ? narrowView.list : null;
@@ -12343,15 +9823,15 @@ class CalendarCardPro extends LitElement {
       this._renderFetchErrorNotice(),
       drawnToolbar,
       this._hostsControls(toolbar, drawsEventTarget),
-      this._pageRequested !== this._pageShown && !this.isInitialLoad,
+      this._pages.pageRequested !== this._pages.pageShown && !this.isInitialLoad,
       this._refreshPhase,
-      this._swipeAvailable,
+      this._swipe.swipeAvailable,
       this._tapControl(),
       this._weatherStale(Date.now()),
-      this._listLanesScroll,
+      this._lanes.listLanesScroll,
       this._todoStructure(),
-      this._daysScroll,
-      this._areaScrollsAlone,
+      this._scroll.daysScroll,
+      this._scroll.areaScrollsAlone,
       this.effectiveTitle ||
         Localize.getTranslations(this.effectiveLanguage)[
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
@@ -12456,7 +9936,7 @@ class CalendarCardPro extends LitElement {
       : this._calendarFilter.filterLegend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
-      navigation: todoOnly ? undefined : this._dateNavigation(),
+      navigation: todoOnly ? undefined : this._pages.dateNavigation(),
       legend,
       viewSwitcher:
         this._viewSwitcher() ??
@@ -12625,7 +10105,7 @@ class CalendarCardPro extends LitElement {
    * The one place that answers it, so every control that makes the card a host joins here:
    * the toolbar's controls, the events while they are targets, the days while each is a
    * button that runs `day_tap_action`, the links in event rows (`open_links`), and the events area
-   * while it takes a tab stop of its own (`_syncAreaScrollStop`). Answered from what
+   * while it takes a tab stop of its own (`_scroll.syncAreaScrollStop`). Answered from what
    * this render draws rather than from the configuration: `event_tap_action: details` on a
    * card showing only "No events", an error or the loading line hosts nothing, and stays a
    * button. A card that hosts controls hands its tap action to a control of its own
@@ -12651,9 +10131,9 @@ class CalendarCardPro extends LitElement {
       drawsEventTarget ||
       // The events area's own tab stop, where days or lanes scroll sideways or it scrolls with
       // nothing in it to focus (backlog items 663 and 759).
-      this._daysScroll ||
-      this._listLanesScroll ||
-      this._areaScrollsAlone ||
+      this._scroll.daysScroll ||
+      this._lanes.listLanesScroll ||
+      this._scroll.areaScrollsAlone ||
       // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
       this._todoSetup.kind !== 'none'
     );
@@ -12766,10 +10246,10 @@ class CalendarCardPro extends LitElement {
    * @returns The dialog's `selectedDate`
    */
   private _newEventDate(): Date {
-    const range = this._pageRange(this._pageShown);
+    const range = this._pages.pageRange(this._pages.pageShown);
     if (this.effectiveView === 'month') {
       const now = new Date();
-      return AddEvent.newEventDate(this._month.monthOwnDay(this._pageShown, now), 1, now);
+      return AddEvent.newEventDate(this._month.monthOwnDay(this._pages.pageShown, now), 1, now);
     }
     return AddEvent.newEventDate(range.start, range.days);
   }
@@ -12893,7 +10373,7 @@ class CalendarCardPro extends LitElement {
         : this._sharedAdd(pressed ? times.start : undefined, hit?.minute !== undefined, form);
     if (add && !add.renderSwitch) {
       this._openTodoPopover(add.todo, undefined, origin);
-      if (inGrid && this._gridDaysAdd) add.todo.preview?.(true);
+      if (inGrid && this._edits.gridDaysAdd) add.todo.preview?.(true);
       return;
     }
     this._openCreateEventDialog(times, origin, inGrid, hit?.lane, add);
@@ -12944,7 +10424,7 @@ class CalendarCardPro extends LitElement {
   ): boolean {
     const lane = hit?.lane;
     if (lane === undefined || this._isBeingEdited) return false;
-    const lists = this._shownLanes.find((candidate) => candidate.key === lane)?.lists;
+    const lists = this._lanes.lanesDrawn.find((candidate) => candidate.key === lane)?.lists;
     if (!lists || !this._listsTakeTodos) return false;
     const times = AddEvent.newEventTimesOn(hit!.timestamp, hit!.allDay ? 'all-day' : hit!.minute);
     const add = this._todos?.sharedAdd?.(this._todoHost, {
@@ -12959,7 +10439,7 @@ class CalendarCardPro extends LitElement {
     if (add.renderSwitch) this._openCreateEventDialog(times, origin, true, undefined, add);
     else {
       this._openTodoPopover(add.todo, undefined, origin);
-      if (this._gridDaysAdd) add.todo.preview?.(true);
+      if (this._edits.gridDaysAdd) add.todo.preview?.(true);
     }
     return true;
   }
@@ -12973,7 +10453,7 @@ class CalendarCardPro extends LitElement {
    * @param times - The span the new event starts with
    * @param origin - Where the press was, for the popover to open beside
    * @param showNew - Whether a grid shows what is added while the popover is open, one a press drew
-   *   or a tap adds: a new event as a block (`_newShown`), and the to-do half's to-do while the form
+   *   or a tap adds: a new event as a block (`_edits.newShown`), and the to-do half's to-do while the form
    *   shows that half (`TodoPopoverSession.preview`)
    * @param lane - The lane the press was in, where the grid draws lanes, whose calendars the
    *   popover starts in
@@ -12989,7 +10469,7 @@ class CalendarCardPro extends LitElement {
     if (this._isBeingEdited) {
       Logger.debug('Not opening a new event while the card is being edited');
       shared?.todo.dispose();
-      this._dropNew();
+      this._edits.dropNew();
       return;
     }
 
@@ -12997,23 +10477,23 @@ class CalendarCardPro extends LitElement {
     const calendarId = AddEvent.preselectedCalendarId(
       writable,
       this._addEventHiddenIds,
-      this._laneCalendars(lane),
+      this._lanes.laneCalendars(lane),
     );
     if (!calendarId) {
       shared?.todo.dispose();
-      this._dropNew();
+      this._edits.dropNew();
       return;
     }
 
     // Only the block this press drew carries on into the popover. Any other is left from an
     // earlier one, still open or waiting on its saved event, and gives way.
-    let shown = this._draft ? this._newShown : null;
-    if (!shown) this._dropNew();
-    if (showNew && this._drawsNewEvents) {
+    let shown = this._edits.heldDraft ? this._edits.newShown : null;
+    if (!shown) this._edits.dropNew();
+    if (showNew && this._edits.drawsNewEvents) {
       shown ??= {
         times,
         title: '',
-        context: this._draftContext(),
+        context: this._edits.draftContext(),
         inPopover: false,
         saved: false,
         arrived: false,
@@ -13023,11 +10503,11 @@ class CalendarCardPro extends LitElement {
       shown.lane ??= lane;
       shown.aside = shared?.mode === 'todo';
       shown.inPopover = true;
-      this._newShown = shown;
-      this._paintNew();
+      this._edits.newShown = shown;
+      this._edits.paintNew();
     }
     const follows = shown !== null && shown.inPopover;
-    const todo = showNew && this._gridDaysAdd ? shared?.todo : undefined;
+    const todo = showNew && this._edits.gridDaysAdd ? shared?.todo : undefined;
 
     this._openPopover({
       mode: 'new',
@@ -13044,9 +10524,9 @@ class CalendarCardPro extends LitElement {
         (follows || todo) && {
           modeShown: (mode) => {
             todo?.preview?.(mode === 'todo');
-            if (!shown || this._newShown !== shown) return;
+            if (!shown || this._edits.newShown !== shown) return;
             shown.aside = mode === 'todo';
-            this._paintNew();
+            this._edits.paintNew();
             this.requestUpdate();
           },
         }),
@@ -13054,7 +10534,7 @@ class CalendarCardPro extends LitElement {
       // new events.
       updated: (...ids) => {
         shared?.added('event');
-        const saved = follows && shown && this._newShown === shown ? shown : null;
+        const saved = follows && shown && this._edits.newShown === shown ? shown : null;
         if (saved) {
           saved.saved = true;
           saved.calendarId = ids[0] ?? saved.calendarId;
@@ -13067,13 +10547,13 @@ class CalendarCardPro extends LitElement {
       unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
       changed: follows
         ? (draft) => {
-            if (this._newShown === shown) this._followNew(draft);
+            if (this._edits.newShown === shown) this._edits.followNew(draft);
             return undefined;
           }
         : undefined,
       closed: follows
         ? () => {
-            if (this._newShown === shown) this._newClosed();
+            if (this._edits.newShown === shown) this._edits.newClosed();
             return undefined;
           }
         : undefined,
@@ -13106,7 +10586,7 @@ class CalendarCardPro extends LitElement {
 
     const now = new Date();
     const language = this.effectiveLanguage;
-    const page = this._pageRange(this._pageRequested, now);
+    const page = this._pages.pageRange(this._pages.pageRequested, now);
     const short = !chipsShown && this._monthFormShort();
     const form: Paging.MonthForm = short ? 'short' : 'long';
 
@@ -13128,7 +10608,7 @@ class CalendarCardPro extends LitElement {
    */
   private _headingMonth(toolbar: Toolbar.HeaderToolbar): Date | undefined {
     if (!toolbar.heading || !Toolbar.drawsToolbar(toolbar)) return undefined;
-    return this._headerMonth(this._pageRange(this._pageRequested, new Date()));
+    return this._headerMonth(this._pages.pageRange(this._pages.pageRequested, new Date()));
   }
 
   /**
@@ -13147,7 +10627,7 @@ class CalendarCardPro extends LitElement {
     }
     return this.effectiveView === 'month'
       ? Paging.majorityMonth(page)
-      : Paging.leadingDay(page, this._listsLatestFirst);
+      : Paging.leadingDay(page, this._pages.listsNewestFirst);
   }
 
   /**
@@ -13161,7 +10641,7 @@ class CalendarCardPro extends LitElement {
       // The heading row's inline padding follows the view.
       this.effectiveView,
       String(this._toolbarFontGeneration),
-      this._wantsNavigation ? 'navigation' : '',
+      this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
       // The arrows beside the month are larger under `large`.
       Config.resolveToolbar(this.config).size,
@@ -13312,47 +10792,12 @@ class CalendarCardPro extends LitElement {
     }
   }
 
-  /**
-   * The date navigation, when the configuration asks for it.
-   *
-   * While the card is being edited everything is drawn and nothing responds. Previous and next
-   * are named by Home Assistant's own strings, in its language, as the add button is; without
-   * them the wrapper falls back to English accessible names that are never shown. Home is named
-   * through `Intl` in the card's language, so no card string is needed.
-   *
-   * @returns Navigation description for the wrapper, or undefined for none
-   */
-  private _dateNavigation(): Toolbar.DateNavigation | undefined {
-    if (!this._wantsNavigation) return undefined;
-
-    const now = new Date();
-    const language = this.effectiveLanguage;
-    const latestFirst = this._listsLatestFirst;
-
-    return {
-      homeName:
-        this.effectiveView === 'month' && !this._month.monthStartsAtWeek
-          ? Paging.monthHomeButtonName(this._homeRange(now), language, now)
-          : Paging.homeButtonName(this._homeRange(now), language, now, latestFirst),
-      languageMark: TextDirection.languageMark(language, this.hass),
-      previousName: this._haString('ui.common.previous'),
-      nextName: this._haString('ui.common.next'),
-      inert: this._isBeingEdited,
-      // Only while the card is still home: paging away ends it at once.
-      homeConfirming: this._homeConfirming && this._pageRequested === null,
-      onPrevious: () => this._slidePage(() => this._stepPage(-1)),
-      onHome: () => this._slidePage(() => this._pressHome()),
-      onNext: () => this._slidePage(() => this._stepPage(1)),
-      onOpenPicker: (button, pressed) => this._openDatePicker(button, pressed),
-    };
-  }
-
   /** Builds the Month conventions the heading, event and to-do pickers share. */
   private _datePickerCalendar(now = new Date()): DatePicker.DatePickerCalendar {
     const month =
       this.effectiveView === 'month'
         ? this.effectiveConfig
-        : this._drawnConfig(this._pageRequested, 'month', now);
+        : this._pages.drawnConfig(this._pages.pageRequested, 'month', now);
     return {
       firstDay: this._firstDayOfWeek,
       todayColor: this._resolvedColor(month.today_indicator_color),
@@ -13369,26 +10814,26 @@ class CalendarCardPro extends LitElement {
   private _openDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void {
     if (this._isBeingEdited || this._datePicker) return;
     const now = new Date();
-    const requested = this._pageRequested;
+    const requested = this._pages.pageRequested;
     const view = this.effectiveView;
     const config = this.config;
     const language = this.effectiveLanguage;
     const calendar = this._datePickerCalendar(now);
     const zone = Zone.currentRevision();
-    const page = this._pageRange(requested, now);
+    const page = this._pages.pageRange(requested, now);
     const date =
       this._month.headingDayOnPage(requested, now) ??
-      (view === 'month' || this._carriedDay !== null ? this._dateInView(now) : null) ??
+      (view === 'month' || this._pages.carriedDay !== null ? this._pages.dateInView(now) : null) ??
       (view === 'month' ? this._month.monthOwnDay(requested, now) : this._headerMonth(page));
     const current = () =>
       button.isConnected &&
       this.isConnected &&
       !this.hidden &&
-      this._wantsNavigation &&
+      this._pages.wantsNavigation &&
       !this._isBeingEdited &&
       this.config === config &&
       this.effectiveView === view &&
-      this._pageRequested === requested &&
+      this._pages.pageRequested === requested &&
       this.effectiveLanguage === language &&
       this._firstDayOfWeek === calendar.firstDay &&
       Zone.currentRevision() === zone;
@@ -13407,8 +10852,8 @@ class CalendarCardPro extends LitElement {
       ...this._panelFeedback,
       pick: (day) => {
         if (!current()) return;
-        this._slidePage(() => this._pickDate(Paging.pageKey(day)));
-        this._keepHeadingDay(day);
+        this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
+        this._pages.keepHeadingDay(day);
         this.requestUpdate();
       },
       attach: (close) => {
@@ -13422,208 +10867,6 @@ class CalendarCardPro extends LitElement {
       },
     };
     this._showDialog(DatePicker.DATE_PICKER_TAG, params);
-  }
-
-  /**
-   * Turns the page as `turn` does, and has the page it asks for slide in once drawn, as a swipe's
-   * does (`_syncSwipeArrival`): from the inline end going forward in time, from the inline start
-   * going back, so the side it comes from says which way the card went (backlog item 556).
-   *
-   * @param turn - What turns the page: an arrow, home or the date picker
-   */
-  private _slidePage(turn: () => void): void {
-    const before = this._pageRequested;
-    const was = this._pageRange(before).start.getTime();
-    turn();
-    const page = this._pageRequested;
-    if (page === before) return;
-    const forward = this._pageRange(page).start.getTime() > was;
-    this._swipeArrival = { page, from: forward !== this._cardRightToLeft ? 1 : -1, step: true };
-  }
-
-  /**
-   * Goes home from a press on the home button, and shows that it did for `HOME_CONFIRMATION`.
-   * A press with the card already home, or while it is being edited, moves nothing and shows
-   * nothing.
-   */
-  private _pressHome(): void {
-    const away = this._pageRequested !== null;
-    // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
-    // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
-    // carry on from it.
-    if (!this._isBeingEdited) this._carriedDay = null;
-    if (
-      (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
-      !this._isBeingEdited
-    ) {
-      this._month.headingSelection = null;
-      this._month.monthSelection = null;
-      this._month.monthFocusDay = null;
-      this.requestUpdate();
-    }
-    this._goToPage(null);
-    if (!away || this._pageRequested !== null) return;
-
-    clearTimeout(this._homeConfirmTimer);
-    this._homeConfirming = true;
-    this._homeConfirmTimer = setTimeout(() => {
-      this._homeConfirmTimer = undefined;
-      this._homeConfirming = false;
-      this.requestUpdate();
-    }, Constants.TIMING.HOME_CONFIRMATION);
-  }
-
-  /** Ends home's filled house at once, as on disconnect, so a card put back is never stuck on it. */
-  private _settleHomeConfirmation(): void {
-    clearTimeout(this._homeConfirmTimer);
-    this._homeConfirmTimer = undefined;
-    this._homeConfirming = false;
-  }
-
-  /**
-   * Moves one page back or forward, by exactly the days on screen, or through the weekly windows
-   * on a layout that pages through weeks (`_pagesByWeek`); for month, to the weeks of the month
-   * before or after the one the heading names, or under `month → start: week` by its weeks, as
-   * the other layouts move.
-   *
-   * From the page asked for rather than the one shown, so quick presses add up while a page
-   * is still loading.
-   *
-   * @param direction - `-1` for back, `1` for forward
-   */
-  private _stepPage(direction: -1 | 1): void {
-    const from = this._pageRange(this._pageRequested);
-    if (this.effectiveView === 'month' && !this._month.monthStartsAtWeek) {
-      const month = Paging.majorityMonth(from);
-      this._goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
-      return;
-    }
-    if (this._pagesByWeek) {
-      this._goToPage(
-        Paging.weekPageStep(
-          from.start,
-          this._weekWindow(),
-          this._weekColumns,
-          this._firstDayOfWeek,
-          direction,
-        ),
-      );
-      return;
-    }
-    this._goToPage(Paging.stepPage(from.start, from.days, direction));
-  }
-
-  /**
-   * Opens the page holding a day picked in the date picker, lined up with home, or home when
-   * the day is one of its own; on a layout that pages through weeks, the page of the day's
-   * week's window that holds it (`Paging.weekPageStart`). For month, the weeks of the picked day's month, or home when
-   * those are home's; under `month → start: week`, the page lined up with home that holds the
-   * day, as the other layouts open.
-   *
-   * @param value - The picked day, `YYYY-MM-DD`
-   */
-  private _pickDate(value: string): void {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-    const date = Paging.pageStart(value);
-    if (isNaN(date.getTime())) return;
-
-    if (this.effectiveView === 'month' && !this._month.monthStartsAtWeek) {
-      this._goToPage(Zone.at(Zone.year(date), Zone.month(date), 1));
-      return;
-    }
-
-    const home = this._homeRange();
-    const weekly = this._pagesByWeek;
-    if (Paging.rangeContains(home, date)) {
-      this._goToPage(null);
-    } else if (weekly) {
-      this._goToPage(
-        Paging.weekPageStart(date, this._weekWindow(), this._weekColumns, this._firstDayOfWeek),
-      );
-    } else {
-      this._goToPage(Paging.pageContaining(date, home, home.days));
-    }
-    // The day picked, for a change of width to cut the page again around (`_refitPage`).
-    if (weekly) this._carriedDay = this._pageRequested === value ? null : value;
-  }
-
-  /**
-   * Asks for a page, and loads it.
-   *
-   * A page that draws what home does is home: it draws the card's own window, past events
-   * hidden as configured. For Month that is any day of home's month, whose weeks are home's, or
-   * under `month → start: week` any day of home's first week; for the other layouts home's first
-   * day. Nothing happens for the page already asked for, so the home button at home is inert, and
-   * nothing at all while the card is being edited.
-   *
-   * A month page under `start: week` is keyed by its first row's first day, the week holding the
-   * day asked for, so a layout switch's day opens the weeks from its own.
-   *
-   * @param start - First day of the page, or null for home
-   */
-  private _goToPage(start: Date | null): void {
-    if (this._isBeingEdited) {
-      Logger.debug('Not paging while the card is being edited');
-      return;
-    }
-
-    const month = this.effectiveView === 'month';
-    const first =
-      start !== null && month && this._month.monthStartsAtWeek
-        ? ViewConfig.monthRowsStart(start, this._firstDayOfWeek)
-        : start;
-    const page =
-      first === null ||
-      (month
-        ? Paging.pageKey(
-            ViewConfig.monthPageRowsStart(first, this.config, this._firstDayOfWeek),
-          ) === Paging.pageKey(this._month.monthRowsStart(null))
-        : Paging.pageKey(first) === Paging.pageKey(this._homeRange().start))
-        ? null
-        : Paging.pageKey(first);
-    if (page === this._pageRequested) return;
-
-    Logger.debug(`Paging to ${page ?? 'home'}`);
-    this._requestPage(page);
-    this.requestUpdate();
-    this._loadPage();
-  }
-
-  /**
-   * Asks for another page without loading it yet.
-   *
-   * @param page - First day of the page, or null for home
-   */
-  private _requestPage(page: string | null): void {
-    this._pageRequested = page;
-    this._carriedDay = null;
-    this._month.headingSelection = null;
-    // Another page lists its own day, and keeps a month's tab stop on it. A key or a pick that
-    // moves a month's focus onto it says so once this returns (`_month._moveMonthFocus`,
-    // `_pickSearchResult`); a page asked for any other way does not.
-    if (this._month.monthSelection && this._month.monthSelection.page !== page)
-      this._month.monthSelection = null;
-    this._month.monthFocusDay = null;
-    this._month.monthFocusPending = false;
-    // A page asked for any way at all ends the slide a swipe's page was waiting for. A swipe
-    // asks through here as well, and records its arrival only once this returns.
-    this._swipeArrival = null;
-    // Likewise a search ring waiting for another page than this one: it would otherwise ring,
-    // and take focus, whenever that page was next shown, however long after.
-    if (this._searchRing && this._searchRing.page !== page) this._settleSearchRing();
-  }
-
-  /**
-   * Loads the page asked for: drawn from its cache at once when there is one, fetched when it
-   * is due or missing. Home after a calendar changed while the card was away is fetched.
-   */
-  private _loadPage(): void {
-    if (this._pageRequested === null && this._homeStale) {
-      this._homeStale = false;
-      void this.updateEvents('network');
-      return;
-    }
-    void this.updateEvents('page');
   }
 
   //-----------------------------------------------------------------------------
@@ -13903,7 +11146,7 @@ class CalendarCardPro extends LitElement {
     this._pickSearchDay(row.day);
     this._searchRing = {
       target: row.target,
-      page: this._pageRequested,
+      page: this._pages.pageRequested,
       day: row.day,
       focus: true,
       listFitted: false,
@@ -13931,7 +11174,7 @@ class CalendarCardPro extends LitElement {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
       // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
-      this._syncPinnedScrollPadding();
+      this._scroll.syncPinnedScrollPadding();
       anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
       return true;
@@ -13940,7 +11183,7 @@ class CalendarCardPro extends LitElement {
     if (this._month.drawsNarrowMonth) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
-      const drawn = this._monthListShownDrawn;
+      const drawn = this._month.monthListShownDrawn;
       const fit = this._month.monthListFit;
       if (
         drawn?.day !== key ||
@@ -13967,12 +11210,12 @@ class CalendarCardPro extends LitElement {
   private _pickSearchDay(day: string): void {
     if (this._isBeingEdited) return;
     this._month.headingSelection = null;
-    this._pickDate(day);
+    this._pages.goToPickedDate(day);
     if (this.effectiveView === 'month') {
       // After the page, which lets go of a selection made on another.
       this._month.monthSelection = MonthDay.monthSelectionOf(
         Paging.pageStart(day),
-        this._pageRequested,
+        this._pages.pageRequested,
       );
       this._month.monthFocusDay = day;
     }
@@ -13995,29 +11238,6 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       }),
     );
-  }
-
-  /**
-   * Keeps what scrolls into view in a crammed area clear of the strip pinned at its start: Grid's
-   * hour axis, or Columns' lane names (backlog item 663). The area's scroll padding is that strip's
-   * width, so `scrollIntoView`, and the browser's own scroll to a focused element, stop beside it
-   * rather than under it, either way the card runs. Measured, since the axis is `max-content` by
-   * default; none where nothing is pinned.
-   */
-  private _syncPinnedScrollPadding(): void {
-    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    if (!area) return;
-    const strip = this._daysScroll
-      ? this.renderRoot.querySelector<HTMLElement>(
-          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
-        )
-      : null;
-    // Layout pixels, as the padding is, whatever transform draws the card scaled.
-    const width = strip?.offsetWidth ?? 0;
-    const padding = width > 0 ? `${width}px` : '';
-    if (area.style.getPropertyValue('scroll-padding-inline-start') !== padding) {
-      area.style.setProperty('scroll-padding-inline-start', padding);
-    }
   }
 
   /**
@@ -14076,7 +11296,7 @@ class CalendarCardPro extends LitElement {
         this._startSearchRing(ring);
         ring.inPanel = true;
         // Where the panel opens beside, and focus goes back to: a crammed grid starts a new page
-        // at its first day (`_syncDaysScrollStart`), which may leave this day out of view.
+        // at its first day (`_scroll.syncDaysScrollStart`), which may leave this day out of view.
         gridMore.button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         this._openDayPanel(gridMore.day, gridMore.button, focus, true);
         Logger.debug(
@@ -14092,7 +11312,7 @@ class CalendarCardPro extends LitElement {
         ring.focus = false;
         this._ringBehindMore(ring, behindMore, focus);
         return;
-      } else if (this._pageShown === ring.page && !this.isLoading && !this.isInitialLoad) {
+      } else if (this._pages.pageShown === ring.page && !this.isLoading && !this.isInitialLoad) {
         Logger.debug('Search: the page does not draw the result picked; nothing to ring');
         this._searchRing = null;
         return;
@@ -14937,7 +12157,7 @@ class CalendarCardPro extends LitElement {
    * pill's press back from To-dos (`returning`) only returns to the calendar and keeps the pick,
    * since the pill shows the list without naming it as a choice.
    *
-   * The date in view comes along (`_dateInView`, `_openOnDate`) whenever the drawn layout changes,
+   * The date in view comes along (`_pages.dateInView`, `_pages.openOnDate`) whenever the drawn layout changes,
    * and from home with nothing selected the next view opens on its own home. Every view draws from
    * one load, as far as the longest view the card can show, and a page's load holds the weeks of
    * the month its day falls in, so a switch fetches nothing unless it carries a day to a page no
@@ -14981,14 +12201,14 @@ class CalendarCardPro extends LitElement {
 
     // Read before the view changes: each view names the date in view its own way.
     const now = new Date();
-    const headingDay = this._canCarryHeadingDay()
-      ? this._month.headingDayOnPage(this._pageRequested, now)
+    const headingDay = this._pages.canCarryHeadingDay()
+      ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
-    const carried = headingDay ?? this._dateInView(now);
+    const carried = headingDay ?? this._pages.dateInView(now);
     const before = this._effectiveView;
     const columnsBefore = this._columnCount;
 
-    this._clearExpiredHeadingAnchor(now);
+    this._pages.clearExpiredHeadingAnchor(now);
     this._viewChoice = choice;
     const fit = ViewConfig.resolveColumnFitIfPicked(
       this.requestedView,
@@ -15002,114 +12222,11 @@ class CalendarCardPro extends LitElement {
     this._reconcileDock(true);
     if (this._effectiveView !== before) {
       this._month.headingSelection = null;
-      this._openOnDate(carried);
-      if (headingDay !== null) this._keepHeadingDay(headingDay);
+      this._pages.openOnDate(carried);
+      if (headingDay !== null) this._pages.keepHeadingDay(headingDay);
     } else if (this._columnCount !== columnsBefore) this._refitPage();
-    if (this._effectiveView !== before && !fromTodos) this._queueBodyArrival(side, dockWas);
+    if (this._effectiveView !== before && !fromTodos) this._swipe.queueBodyArrival(side, dockWas);
     this.requestUpdate();
-  }
-
-  /**
-   * The date in view, which a view switch carries to the next view: on a month the day selected
-   * on the page asked for, else that page's own (`_month.monthOwnDay`: today where its month holds it,
-   * else its 1st); on any other view its page's first day, in time order whichever way a list
-   * reads, so List, Columns and Grid switch among themselves on the same days. At home it is the
-   * day selected, or the day a switch carried there (`_carriedDay`), and otherwise null, where the
-   * next view opens on its own home. A page of the weekly windows that a switch or a change of
-   * width opened around a day keeps that day too, so a round trip comes back to it.
-   *
-   * @param now - The current moment
-   * @returns The day, at local midnight, or null
-   */
-  private _dateInView(now: Date = new Date()): Date | null {
-    const page = this._pageRequested;
-    if (this.effectiveView === 'month') {
-      const selected = MonthDay.selectionOnPage(
-        this._month.monthSelection,
-        page,
-        this._month.monthRowsStart(page, now),
-        now,
-        this._month.monthPageDays,
-      );
-      if (selected !== null) return selected;
-      return page === null ? null : this._month.monthOwnDay(page, now);
-    }
-    if (
-      this._carriedDay !== null &&
-      (page !== null ||
-        !this._month.headingSelection ||
-        this._month.headingDayOnPage(page, now) !== null)
-    ) {
-      return Paging.pageStart(this._carriedDay);
-    }
-    return page === null ? null : Paging.pageStart(page);
-  }
-
-  /**
-   * Opens the view on screen on a day another view carried (`_dateInView`), or on its own home
-   * for none. A month opens on the weeks of the month holding the day, with the day selected,
-   * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
-   * way. Any other view opens on the page starting that day, or on a layout that pages through
-   * weeks on the page of its week's window that holds it. A page that draws what home does is
-   * home (`_goToPage`), which keeps the day for the next switch (`_carriedDay`).
-   *
-   * The day is kept as a date, never as today's token, since the page it came from stays on its
-   * dates at midnight.
-   *
-   * @param day - The day carried, or null
-   */
-  private _openOnDate(day: Date | null): void {
-    this._month.monthSelection = null;
-    this._month.monthFocusDay = null;
-    this._carriedDay = null;
-    this._goToPage(
-      day !== null && this._pagesByWeek
-        ? Paging.weekPageStart(day, this._weekWindow(), this._weekColumns, this._firstDayOfWeek)
-        : day,
-    );
-    if (day === null) return;
-    const key = Paging.pageKey(day);
-    if (this.effectiveView === 'month') {
-      // An ordinary layout switch carries its page's calendar date, not a Today selection.
-      this._month.monthSelection = { page: this._pageRequested, day: key };
-      this._month.monthFocusDay = key;
-    } else if (this._pageRequested !== key) {
-      this._carriedDay = key;
-    }
-  }
-
-  private _keepHeadingDay(day: Date): void {
-    this._month.headingSelection = MonthDay.monthSelectionOf(day, this._pageRequested);
-    if (
-      this._pageRequested === null &&
-      this._month.headingSelection.day === MonthDay.SELECTED_TODAY
-    ) {
-      this._carriedDay = null;
-    }
-    if (this.effectiveView === 'month') {
-      this._month.monthSelection = null;
-      this._month.monthFocusDay = null;
-    }
-  }
-
-  /** Before changing the fit, discard a heading anchor that already fell off the home page. */
-  private _clearExpiredHeadingAnchor(now?: Date): void {
-    if (
-      this._pageRequested === null &&
-      this._carriedDay !== null &&
-      this._month.headingSelection &&
-      this._month.headingDayOnPage(null, now ?? new Date()) === null
-    ) {
-      this._carriedDay = null;
-      this._month.headingSelection = null;
-    }
-  }
-
-  /** Choosing Today at home does not override the next layout's own home. */
-  private _canCarryHeadingDay(): boolean {
-    return !(
-      this._pageRequested === null && this._month.headingSelection?.day === MonthDay.SELECTED_TODAY
-    );
   }
 
   //-----------------------------------------------------------------------------
@@ -15130,7 +12247,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _hasResettable(): boolean {
     return (
-      this._wantsNavigation ||
+      this._pages.wantsNavigation ||
       this._wantsViewSwitcher ||
       this._calendarFilter.wantsLegend ||
       this._hasExpandAction ||
@@ -15178,7 +12295,7 @@ class CalendarCardPro extends LitElement {
   private get _differsFromConfiguration(): boolean {
     if (this._isBeingEdited) return false;
     return (
-      this._pageRequested !== null ||
+      this._pages.pageRequested !== null ||
       this._viewChoiceShows ||
       this._calendarFilter.legendDiffersFromStart ||
       this._calendarFilter.onlyActive !== null ||
@@ -15305,7 +12422,7 @@ class CalendarCardPro extends LitElement {
     // What the days were, to fade them in where Reset brings back another layout, page or body.
     const was = {
       view: this._effectiveView,
-      page: this._pageRequested,
+      page: this._pages.pageRequested,
       todos: this._todosShown,
       dock: this._drawsSidebar,
       sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
@@ -15365,8 +12482,8 @@ class CalendarCardPro extends LitElement {
     this._month.headingSelection = null;
     this._month.monthSelection = null;
     this._month.monthFocusDay = null;
-    this._carriedDay = null;
-    this._goToPage(null);
+    this._pages.carriedDay = null;
+    this._pages.goToPage(null);
     // Reset switches the body without the motion a press makes, so the body it draws anew fades
     // in here: another body, or the calendar on another layout or page. The calendars it shows
     // again alone do not.
@@ -15374,11 +12491,11 @@ class CalendarCardPro extends LitElement {
       this._todosShown !== was.todos ||
       (!this._todosShown &&
         (this._effectiveView !== was.view ||
-          this._pageRequested !== was.page ||
+          this._pages.pageRequested !== was.page ||
           this._drawsSidebar !== was.dock ||
           was.sidebar))
     ) {
-      this._queueBodyArrival(
+      this._swipe.queueBodyArrival(
         undefined,
         this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
       );

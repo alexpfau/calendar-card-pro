@@ -565,8 +565,7 @@ describe('a page with the same dates home loads', () => {
     const hass = dailyHass({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 3000 } });
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
       _handleWidthMeasured(widthPx: number): void;
-      _pickDate(value: string): void;
-      _pageShown: string | null;
+      _pages: { goToPickedDate(value: string): void; pageShown: string | null };
     };
     card.setConfig({
       view: 'grid',
@@ -581,10 +580,10 @@ describe('a page with the same dates home loads', () => {
     card._handleWidthMeasured(200);
     await settleFor(card, 3100);
 
-    card._pickDate('2026-06-15');
+    card._pages.goToPickedDate('2026-06-15');
     await settleFor(card, 200);
 
-    expect(card._pageShown).toBe('2026-06-15');
+    expect(card._pages.pageShown).toBe('2026-06-15');
     expect(card.shadowRoot!.textContent).toContain('Anna swim 2026-06-15');
   });
 });
@@ -592,8 +591,7 @@ describe('a page with the same dates home loads', () => {
 describe('days drawn, against days loaded', () => {
   type Measured = CardUnderTest & {
     _handleWidthMeasured(widthPx: number): void;
-    _pickDate(value: string): void;
-    _pageShown: string | null;
+    _pages: { goToPickedDate(value: string): void; pageShown: string | null };
   };
 
   function weekGrid(hass: Types.Hass): Measured {
@@ -618,10 +616,10 @@ describe('days drawn, against days loaded', () => {
     card._handleWidthMeasured(200);
     await card.updateComplete;
 
-    card._pickDate('2026-06-18');
+    card._pages.goToPickedDate('2026-06-18');
     await settleFor(card, 200);
 
-    expect(card._pageShown).toBe('2026-06-18');
+    expect(card._pages.pageShown).toBe('2026-06-18');
     expect(card.shadowRoot!.textContent).toContain('Anna swim 2026-06-18');
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.

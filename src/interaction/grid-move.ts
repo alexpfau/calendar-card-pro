@@ -3,7 +3,7 @@
  * the change Home Assistant is sent once it is dropped.
  *
  * No DOM here. The recognizer in `calendar-card-pro.ts` reads the day and the height under the
- * pointer and draws the moved event as it draws a new one (`_paintNew`).
+ * pointer and draws the moved event as it draws a new one (`GridEditsController.paintNew`).
  */
 
 import type { EventWrite } from './calendar-writes';
