@@ -2,8 +2,8 @@
  * A month's day list, the panel "+N more" opens on it, and the narrow form a narrow card draws.
  *
  * The day model is pure (`utils/month-day.ts`) and is pinned on its own first: what a day lists,
- * in what order, which of List's rules it keeps and which it drops. The narrow form's switch and
- * the selected day are pure too, and pinned at their thresholds. Then the card itself, from a
+ * in what order, which of List's rules it keeps and which it drops. The selected
+ * day is pure too, and the width the narrow form switches at is in `wide-line.test.ts`. Then the card itself, from a
  * fake Home Assistant: the form at the widths a resize observer reports, each day's capsule, the
  * selected day's list and every rule that moves it, adding on it, and the day panel through a
  * stand-in for Home Assistant's dialog manager. happy-dom lays nothing out, so the list is laid out
@@ -29,6 +29,7 @@ import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import * as MonthDay from '../src/utils/month-day';
+import * as WideLine from '../src/utils/wide-line';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -249,37 +250,6 @@ describe('the day model', () => {
 //-----------------------------------------------------------------------------
 // THE FORM AND THE SELECTED DAY, AS NUMBERS
 //-----------------------------------------------------------------------------
-
-describe('the narrow form’s threshold', () => {
-  const band = Constants.UI.MONTH_NARROW_HYSTERESIS;
-
-  it('measures a day from the card’s width, less its border, padding and gutter', () => {
-    expect(MonthDay.monthDayWidth(594, false)).toBe(80);
-    expect(MonthDay.monthDayWidth(594 + Constants.UI.MONTH_WEEK_GUTTER, true)).toBe(80);
-  });
-
-  it('turns narrow below min_day_width, and wide again only past the band', () => {
-    expect(MonthDay.monthNarrowAt(79.99, 80, false)).toBe(true);
-    expect(MonthDay.monthNarrowAt(80, 80, false)).toBe(false);
-    expect(MonthDay.monthNarrowAt(80, 80, true)).toBe(true);
-    expect(MonthDay.monthNarrowAt(80 + band - 0.01, 80, true)).toBe(true);
-    expect(MonthDay.monthNarrowAt(80 + band, 80, true)).toBe(false);
-  });
-
-  it('keeps a band wider than a page scroll bar takes from a day', () => {
-    // A classic scroll bar is about 17px of the card's width, a seventh of it per day.
-    expect(band).toBeGreaterThanOrEqual(17 / 7);
-  });
-
-  it('keeps the gutter the stylesheet draws', () => {
-    const gutter = declarations(cardStyles.cssText).find(
-      (d) =>
-        d.property === '--calendar-card-month-week-gutter' &&
-        d.selectors.includes('.month-container.month-narrow'),
-    );
-    expect(gutter?.value).toBe(`${Constants.UI.MONTH_WEEK_GUTTER}px`);
-  });
-});
 
 describe('the selected day', () => {
   const home = ViewConfig.monthHomeRowsStart(NOW, 1);
@@ -594,16 +564,116 @@ describe('the form a card draws', () => {
     expect(haCard.querySelector(':scope > .card-tap-control')).not.toBeNull();
   });
 
-  it('counts the week numbers’ gutter, and follows min_day_width', async () => {
-    const numbered = await mount({ show_week_numbers: 'iso' }, 615);
+  it('follows min_day_width, and lets no week numbers move its line', async () => {
+    const numbered = await mount({ show_week_numbers: 'iso' }, 594);
+    expect(narrowForm(numbered)).toBeNull();
+    await setWidth(numbered, 593);
     expect(narrowForm(numbered)).not.toBeNull();
-    await setWidth(numbered, 650);
+    await setWidth(numbered, 621);
+    expect(narrowForm(numbered)).not.toBeNull();
+    await setWidth(numbered, 622);
     expect(narrowForm(numbered)).toBeNull();
 
     const narrow = await mount({ month: { min_day_width: 40 } }, 375);
     expect(narrowForm(narrow)).toBeNull();
     await setWidth(narrow, 300);
     expect(narrowForm(narrow)).not.toBeNull();
+  });
+});
+
+describe('the form at rest', () => {
+  /** The card at rest at a width: reported, then left alone until it counts as settled. */
+  const rest = async (card: CardUnderTest, width: number) => {
+    await setWidth(card, width);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await card.updateComplete;
+  };
+
+  it('starts wide from the width a wide card is held to, and no narrower', async () => {
+    const { holdPx } = WideLine.WIDE_LINE;
+    // Straight away, and where a sections dashboard lays the card out wider for a frame first.
+    for (const first of [undefined, 900]) {
+      for (const [width, narrow] of [
+        [holdPx, false],
+        [holdPx - 1, true],
+      ] as const) {
+        const card = await mount({}, first);
+        await rest(card, width);
+        expect(narrowForm(card) !== null, `${first ?? 'no'} first, then ${width}`).toBe(narrow);
+      }
+    }
+  });
+
+  it('is no narrow card where nobody saw it narrow: measured under another layout', async () => {
+    const config = {
+      view: 'list',
+      toolbar: { show: true, view_switcher: true },
+    };
+    const card = await mount(config, 580);
+    await rest(card, 580);
+    await rest(card, 600);
+    root(card).querySelector<HTMLElement>('.view-switcher-segment[data-view="month"]')!.click();
+    await settle(card);
+    expect(root(card).querySelector('.month-container')).not.toBeNull();
+    expect(narrowForm(card)).toBeNull();
+    // Seen narrow, it holds: from there the wide month waits for its own width.
+    await rest(card, 580);
+    expect(narrowForm(card)).not.toBeNull();
+    await rest(card, 600);
+    expect(narrowForm(card)).not.toBeNull();
+    await rest(card, WideLine.WIDE_LINE.enterPx);
+    expect(narrowForm(card)).toBeNull();
+  });
+
+  it('is no narrow card where nobody saw it narrow: laid out before it shows', async () => {
+    const view = document.createElement('div');
+    view.style.visibility = 'hidden';
+    document.body.appendChild(view);
+    const card = await mount();
+    view.appendChild(card);
+    await setWidth(card, 580);
+    expect(narrowForm(card)).not.toBeNull();
+    view.style.visibility = '';
+    await setWidth(card, 600);
+    expect(narrowForm(card)).toBeNull();
+    // The same card shown at 580 first is a narrow one.
+    await setWidth(card, 580);
+    await setWidth(card, 600);
+    expect(narrowForm(card)).not.toBeNull();
+  });
+
+  it('comes to rest where its own height moves its width', async () => {
+    // The wide month is the taller: the page draws its scroll bar beside it, which takes 17px of
+    // the card's width, and takes it away again under the narrow one.
+    const { holdPx, enterPx } = WideLine.WIDE_LINE;
+    const edges = [holdPx, holdPx + 17, enterPx, enterPx + 17];
+    for (const page of [...edges, ...edges.map((edge) => edge - 1), 605]) {
+      const card = await mount();
+      const forms: boolean[] = [];
+      let width = 0;
+      for (let step = 0; step < 10; step++) {
+        const next = page - (narrowForm(card) ? 0 : 17);
+        if (next === width) break;
+        width = next;
+        // The first few before the card's width counts as settled, as a browser reports them.
+        await (step < 3 ? setWidth(card, width) : rest(card, width));
+        forms.push(narrowForm(card) !== null);
+      }
+      await rest(card, width);
+      for (let step = 0; step < 6; step++) {
+        const next = page - (narrowForm(card) ? 0 : 17);
+        if (next === width) break;
+        width = next;
+        await rest(card, width);
+        forms.push(narrowForm(card) !== null);
+      }
+      // At rest, the width it has is the one its form gives it.
+      expect(width, `a page of ${page}px: ${forms.join()}`).toBe(
+        page - (narrowForm(card) ? 0 : 17),
+      );
+      expect(forms.length, `a page of ${page}px: ${forms.join()}`).toBeLessThan(6);
+      card.remove();
+    }
   });
 });
 

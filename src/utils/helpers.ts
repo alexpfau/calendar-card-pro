@@ -1002,3 +1002,16 @@ export function resolveAlldayBadgeColor(value: unknown): AlldayBadgeColor {
 
   return { source: 'custom', color: trimmed };
 }
+
+/**
+ * Whether an element is drawn where someone could see it: laid out, and `visibility` not hiding it.
+ * Its opacity does not count, since a part fading in starts at none.
+ *
+ * @param element - The element
+ * @returns True where it shows
+ */
+export function isShown(element: Element): boolean {
+  return typeof element.checkVisibility === 'function'
+    ? element.checkVisibility({ checkVisibilityCSS: true })
+    : element.getClientRects().length > 0;
+}

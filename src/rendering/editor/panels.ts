@@ -78,8 +78,8 @@ export interface FitSummaryRow {
 }
 
 /**
- * Panel content that is not a form field: one layout's width table, or the fit summary, which
- * names each layout the card can show and what it draws at a few common card widths.
+ * Panel content that is not a form field: one layout's width table, the fit summary, which names
+ * each layout the card can show and what it draws at a few common card widths, or a line under them.
  */
 export type PanelExtra =
   | {
@@ -93,7 +93,8 @@ export type PanelExtra =
       title: string;
       layouts: ReadonlyArray<string>;
       rows: ReadonlyArray<FitSummaryRow>;
-    };
+    }
+  | { kind: 'width-note'; note: string };
 
 /**
  * A schema the panel renders itself, outside its own `<ha-form>`.
