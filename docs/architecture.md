@@ -251,6 +251,9 @@ src/
     ├── title-motion-controller.ts # Visible per-card membership and native clock alignment
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
+    ├── card-memory.ts            # What a device's viewers chose, kept across an edit (not wired yet)
+    ├── card-pairing.ts           # Which card on a dashboard is one from before an edit
+    ├── dashboard-around.ts       # The dashboard a card stands on, the one reader of `lovelace`
     ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
     ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
