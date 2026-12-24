@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EVENTS, FROZEN_NOW, WEATHER, buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
-import { GRID_DETAIL_ROWS } from '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
@@ -15,6 +14,7 @@ import { cardStyles } from '../src/rendering/styles';
 import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
+import { GRID_DETAIL_ROWS } from '../src/utils/grid-detail-fit';
 
 /**
  * An axis label's wording. A 12-hour label is drawn inside invisible bidi isolates, so a

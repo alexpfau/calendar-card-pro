@@ -181,7 +181,7 @@ function contentOverflow(content: HTMLElement, scale: number): number {
  * The least a narrow month's list may be, in the card's own pixels: its header and padding, and
  * the taller of its "+N more" and its "No events", or null where it is not laid out. Below it the
  * card's content scrolls the weeks and the list as one; nothing inside the list scrolls, except in
- * the overlay, whose list lists every row and is never fitted (`_monthListScrolls`).
+ * the overlay, whose list lists every row and is never fitted (`MonthController._monthListScrolls`).
  *
  * The header and padding are what the list holds above and below its rows' box: the box's offset
  * from the list's top, and the list's bottom padding and border. Never the list's height less the
@@ -221,4 +221,14 @@ export function measureMonthListMin(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
   return Math.ceil(above + below + Math.max(known.more ?? 0, known.empty ?? 0) - 0.01);
+}
+
+/**
+ * The room a narrow month's list that scrolls keeps at its foot, its bottom padding.
+ *
+ * @param box - The list's rows' box
+ * @returns CSS pixels
+ */
+export function listFootPx(box: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(box).paddingBottom) || 0;
 }
