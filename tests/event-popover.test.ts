@@ -2547,6 +2547,42 @@ describe('its fields, in a to-do’s order', () => {
     }
   });
 
+  it('keeps Start and End in columns of their own to share, so their fields break together or not at all', async () => {
+    const { root, press } = await open({});
+    await press(root.querySelector('button.cell.time')!);
+    const bounds = root.querySelector('.cell.time.open > .bounds')!;
+    expect(
+      [...bounds.children].map((row) => [
+        row.className,
+        [...row.children].map((part) => part.getAttribute('class')),
+      ]),
+    ).toEqual([
+      ['row', ['field-icon', 'key', 'fields']],
+      ['row', ['field-icon', 'key', 'fields']],
+    ]);
+    const rules = declarations(
+      root.adoptedStyleSheets
+        .map((sheet) => Array.from(sheet.cssRules, ({ cssText }) => cssText).join('\n'))
+        .join('\n'),
+    );
+    const of = (selector: string, property: string) =>
+      rules.find((rule) => rule.selectors.includes(selector) && rule.property === property)?.value;
+    expect(of('.bounds', 'display')).toBe('grid');
+    expect(of('.bounds', 'grid-template-columns')).toBe('24px minmax(0, auto) minmax(0, 1fr)');
+    // The rows' boxes are gone, so their parts are the grid's own.
+    expect(of('.bounds > .row', 'display')).toBe('contents');
+  });
+
+  it('starts the question before deleting on Cancel, so Return alone never deletes', async () => {
+    const { root, press, button, writes } = await open({});
+    await press(button('Delete'));
+    const cancel = root.querySelector<HTMLButtonElement>('.ask .btn.cancel')!;
+    expect(root.activeElement).toBe(cancel);
+    await press(cancel);
+    expect(root.querySelector('.ask')).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
   it('draws an open editor’s rows as the closed one’s, for an event and a to-do alike', async () => {
     const { root } = await open({});
     const rules = declarations(
