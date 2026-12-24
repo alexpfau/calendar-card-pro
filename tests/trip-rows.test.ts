@@ -11,11 +11,11 @@ import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
 import { renderEventContent } from '../src/rendering/leaves';
 import { buildEventPresentation } from '../src/rendering/presentation';
+import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import * as EventUtils from '../src/utils/events';
 import * as FormatUtils from '../src/utils/format';
 import * as MonthDay from '../src/utils/month-day';
