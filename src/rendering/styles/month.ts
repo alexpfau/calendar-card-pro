@@ -754,8 +754,8 @@ export const monthStyles: CSSResult = css`
    * centered over their days, and each day its number with one capsule under it, a segment per
    * event in its calendar's color, a single event a dot. Rows are as tall as their days, and the
    * weeks as tall as their rows, whatever the card's height; the wide form's floors do nothing
-   * here. Week numbers sit in a narrow gutter before the first day, UI.MONTH_WEEK_GUTTER wide,
-   * which the card counts when it decides the form. The day selected is listed under the weeks
+   * here. Week numbers sit in a narrow gutter before the first day, which the days give up: they
+   * never move the width the card turns narrow at. The day selected is listed under the weeks
    * (.month-day-list). */
   /* The narrow form closes its weeks with a rule, which sets them off from the day's list under
      them. The wide form draws none: its last week ends at the card's own edge, a few pixels below,

@@ -406,6 +406,7 @@
   "width_table.month_wide": "kaip platus mėnuo",
   "width_table.month_narrow": "kaip siauras mėnuo",
   "width_table.month_hysteresis": "Kartą tapęs siauras, mėnuo vėl rodomas platus tik nuo {width} px, todėl ties riba atsidūrusi kortelė nusistovi, o ne mirga.",
+  "width_table.sidebar": "Kai užduočių šoninė juosta atidaryta, šie pločiai reiškia kalendoriaus, o ne kortelės plotį.",
   "fit_summary.title": "Esant įprastiems kortelės pločiams",
   "fit_summary.width_phone": "{width} px · telefonas",
   "fit_summary.width_sections": "{width} px · skyrių stulpelis",

@@ -427,20 +427,19 @@ export const UI = {
   LANE_TRACK: 72,
 
   /**
-   * The gutter a narrow month keeps before its first day for the week numbers, in CSS pixels,
-   * the stylesheet's (`--calendar-card-month-week-gutter`), which `stylesheet.test.ts`
-   * reconciles. A wide month sets its numbers in the first day's corner and keeps none.
+   * The one wide line (`utils/wide-line.ts`): the narrowest calendar a layout draws its wide
+   * form at, first drawn or resized, in CSS pixels. Month's default `min_day_width` stands on it, seven
+   * days of 80px and the card's inset, which `wide-line.test.ts` reconciles.
    */
-  MONTH_WEEK_GUTTER: 22,
+  WIDE_LINE_HOLD: 594,
 
   /**
-   * How much wider than `month → min_day_width` a narrow month's days must grow, in CSS pixels,
-   * before it draws its wide form again (`MonthDay.monthNarrowAt`). The card's width is the
-   * dashboard's, but a narrow month is far shorter than a wide one, and the page's scroll bar
-   * coming or going with that height takes up to about 17px of the card's width, under 3px of a
-   * day's. Four keeps a card resting at the threshold from switching back and forth.
+   * How much wider than that a calendar drawn narrow must grow before it draws its wide form
+   * again, in CSS pixels. The card's width is the dashboard's, but a layout's two forms differ in
+   * height, and the page's scroll bar coming or going with that height takes up to about 17px of
+   * the card's width. The band is wider than that, so a card resting at the line keeps one form.
    */
-  MONTH_NARROW_HYSTERESIS: 4,
+  WIDE_LINE_BAND: 28,
 
   /**
    * The least an hour of the time grid takes while a fixed height compresses its hours, as a CSS

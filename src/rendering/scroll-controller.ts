@@ -9,6 +9,7 @@ import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { computedPx } from '../utils/content-box';
 import * as HeadPin from '../utils/head-pin';
+import * as Helpers from '../utils/helpers';
 
 /**
  * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
@@ -29,12 +30,7 @@ const FOCUSABLE =
  */
 function holdsFocusable(area: Element): boolean {
   for (const element of area.querySelectorAll(FOCUSABLE)) {
-    if (element.closest('[inert]')) continue;
-    const shown =
-      typeof element.checkVisibility === 'function'
-        ? element.checkVisibility({ checkVisibilityCSS: true })
-        : element.getClientRects().length > 0;
-    if (shown) return true;
+    if (!element.closest('[inert]') && Helpers.isShown(element)) return true;
   }
   return false;
 }

@@ -121,6 +121,12 @@ export class Recorder {
   readonly observers: string[] = [];
   readonly listeners: string[] = [];
   readonly storageCalls: string[] = [];
+  /**
+   * Listeners added to elements, and `sessionStorage`'s calls: beside the activity rather than in
+   * it, since the records were taken without them.
+   */
+  readonly elementListeners: string[] = [];
+  readonly sessionCalls: string[] = [];
   private readonly timerIds = new Map<unknown, number>();
   private readonly restores: Array<() => void> = [];
   private readonly proxies = new WeakMap<object, object>();
@@ -166,6 +172,7 @@ export class Recorder {
     );
     this.installTimers();
     this.installObservers();
+    this.installElementListeners();
     this.installListeners();
     this.installRequests();
     this.installStorage(seed);
@@ -340,6 +347,28 @@ export class Recorder {
     }
   }
 
+  private installElementListeners(): void {
+    // The class happy-dom's nodes inherit it from, which its global `EventTarget` is not.
+    let target = Node.prototype as EventTarget;
+    while (!Object.prototype.hasOwnProperty.call(target, 'addEventListener'))
+      target = Object.getPrototypeOf(target);
+    const add = target.addEventListener;
+    const note = (on: EventTarget, type: string) => {
+      if (!this.recording || on === window || on === document) return;
+      const caller = callerInSrc();
+      if (caller !== '(outside src)') {
+        this.elementListeners.push(`${describeNode(on)} add ${type} by ${caller}`);
+      }
+    };
+    target.addEventListener = function (this: EventTarget, ...args: Parameters<typeof add>) {
+      note(this, args[0]);
+      return add.apply(this, args);
+    } as typeof add;
+    this.restores.push(() => {
+      target.addEventListener = add;
+    });
+  }
+
   private installListeners(): void {
     const note = (text: string, caller: string) => {
       if (this.recording && caller !== '(outside src)') this.listeners.push(`${text} by ${caller}`);
@@ -395,11 +424,16 @@ export class Recorder {
 
   private installStorage(seed: Record<string, string>): void {
     this.storageMap = new Map(Object.entries(seed));
-    const map = this.storageMap;
+    vi.stubGlobal('localStorage', this.recordedStorage(this.storageMap, this.storageCalls));
+    vi.stubGlobal('sessionStorage', this.recordedStorage(new Map(), this.sessionCalls));
+  }
+
+  /** A storage over a map, every call written to a list. */
+  private recordedStorage(map: Map<string, string>, calls: string[]): Storage {
     const note = (text: string) => {
-      if (this.recording) this.storageCalls.push(text);
+      if (this.recording) calls.push(text);
     };
-    const storage = {
+    return {
       getItem: (key: string) => {
         note(`getItem ${key}`);
         return map.get(key) ?? null;
@@ -421,7 +455,6 @@ export class Recorder {
         return map.size;
       },
     } as Storage;
-    vi.stubGlobal('localStorage', storage);
   }
 }
 

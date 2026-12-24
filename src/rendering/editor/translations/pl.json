@@ -405,6 +405,7 @@
   "width_table.month_wide": "szeroki miesiąc",
   "width_table.month_narrow": "wąski miesiąc",
   "width_table.month_hysteresis": "Po przejściu na wąski miesiąc karta wraca do szerokiego dopiero od {width} px, dzięki czemu przy samej granicy nie miga.",
+  "width_table.sidebar": "Gdy pasek boczny zadań jest otwarty, te szerokości dotyczą kalendarza, a nie karty.",
   "fit_summary.title": "Przy typowych szerokościach karty",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · kolumna sekcji",

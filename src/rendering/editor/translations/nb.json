@@ -407,6 +407,7 @@
   "width_table.month_wide": "den brede måneden",
   "width_table.month_narrow": "den smale måneden",
   "width_table.month_hysteresis": "Når kortet først viser den smale måneden, bytter det ikke tilbake til den brede før ved {width} px, slik at et kort som ligger på grensen, faller til ro i stedet for å veksle fram og tilbake.",
+  "width_table.sidebar": "Ved siden av et åpent sidepanel for gjøremål gjelder disse breddene kalenderen, ikke kortet.",
   "fit_summary.title": "Ved vanlige kortbredder",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · seksjonskolonne",

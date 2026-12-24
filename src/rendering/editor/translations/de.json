@@ -407,6 +407,7 @@
   "width_table.month_wide": "den breiten Monat",
   "width_table.month_narrow": "den schmalen Monat",
   "width_table.month_hysteresis": "Zeigt die Karte einmal den schmalen Monat, wechselt sie erst ab {width} px wieder zum breiten Monat, damit eine Karte direkt auf der Grenze zur Ruhe kommt statt zu flackern.",
+  "width_table.sidebar": "Neben einer geöffneten Aufgaben-Seitenleiste gelten diese Breiten für den Kalender, nicht für die Karte.",
   "fit_summary.title": "Bei gängigen Kartenbreiten",
   "fit_summary.width_phone": "{width} px · Smartphone",
   "fit_summary.width_sections": "{width} px · Abschnitt",
