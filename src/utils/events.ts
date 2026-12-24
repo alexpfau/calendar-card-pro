@@ -1772,10 +1772,10 @@ export function groupEventsByDay(
 
   // Which day of its event a row stands for while the progress bar is on, whose form the counter
   // is on an event a day or more long. A day of a split event says it with the bar off as well,
-  // once it is settled which rows are drawn (`stampDayRows`). Not in grid or month, whose all-day banners and bars already
-  // span their days and whose later blocks of a timed event draw a title alone; the gate decides
-  // nothing there today, since their splitter hands this function one-day segments, which never
-  // count. It is here so that stays a decision.
+  // once it is settled which rows are drawn (`stampDayRows`). Not in grid or month, whose all-day
+  // banners and bars already span their days and whose later blocks of a timed event draw a title
+  // alone; the gate decides nothing there today, since their splitter hands this function one-day
+  // segments, which never count. It is here so that stays a decision.
   const stampsDayOfEvent = Boolean(config.show_progress_bar) && !splitsForGrid;
 
   const referenceDate = getStartDateReference(

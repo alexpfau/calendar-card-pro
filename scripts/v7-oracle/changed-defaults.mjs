@@ -45,10 +45,10 @@ export const CHANGED_DEFAULTS = {
       // Grid resolves the option from the same default and never reads it.
       if (what !== 'option' || option !== 'split_multiday_events') return undefined;
       if (layout !== 'list' && layout !== 'grid') return undefined;
-      // A line for the whole card, or for List alone, stands in full size too.
+      // A line for the whole card, or for the layout alone, stands in full size too.
       const surfaces = where === 'card' ? [profiles] : [profiles.overlay, profiles];
       const written = surfaces.some(
-        (block) => has(block, option) || (layout === 'list' && has(block?.list, option)),
+        (block) => has(block, option) || has(block?.[BLOCK[layout]], option),
       );
       return written ? undefined : true;
     },

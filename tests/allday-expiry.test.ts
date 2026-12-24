@@ -73,6 +73,9 @@ function allDay(summary: string, start: string, endExclusive: string): Types.Cal
  * @param overrides Card configuration beyond the defaults
  * @returns The surviving summaries, in day order
  */
+/** An event over several days on one row, which retires as a whole. */
+const WHOLE = { split_multiday_events: false };
+
 function render(
   events: Types.CalendarEventData[],
   entity: Partial<Types.EntityConfig>,
@@ -187,7 +190,9 @@ describe('a finished all-day event is past, with no option set', () => {
 
   /** A multi-day event is judged on its last day, not its first. */
   it('keeps a multi-day event that is still running', () => {
-    expect(render([allDay('Away', '2026-06-15', '2026-06-19')], {}, BACKWARDS)).toEqual(['Away']);
+    expect(render([allDay('Away', '2026-06-15', '2026-06-19')], WHOLE, BACKWARDS)).toEqual([
+      'Away',
+    ]);
   });
 
   it('hides a multi-day event that finished yesterday', () => {
@@ -266,7 +271,7 @@ describe('allday_expires_at: which day it reads', () => {
   it('keeps a multi-day event until the morning of its last day', () => {
     const trip = [allDay('Away', TODAY, '2026-06-20')];
 
-    expect(render(trip, { allday_expires_at: '10:00' })).toEqual(['Away']);
+    expect(render(trip, { allday_expires_at: '10:00', ...WHOLE })).toEqual(['Away']);
   });
 
   it('retires it once that last morning is past', () => {

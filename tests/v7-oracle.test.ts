@@ -916,6 +916,7 @@ describe('the changed defaults', () => {
     expect(differences({ split_multiday_events: false })).toBe(4);
     expect(differences({ list: { split_multiday_events: false } })).toBe(2);
     expect(differences({ overlay: { list: { split_multiday_events: false } } })).toBe(1);
+    expect(differences({ time_grid: { split_multiday_events: false } })).toBe(2);
     expect(differences({ column: { split_multiday_events: false } })).toBe(0);
   });
 

@@ -816,8 +816,8 @@ export function buildEventPresentation(
   // The badge draws the all-day label itself, so at the TIME position the time text keeps
   // only what follows it — empty for a single-day all-day event, the end-date phrase for a
   // multi-day one, and the day it is on a split one. A split middle segment of a timed event is
-  // all-day for the day it occupies, so it qualifies; an unsplit timed multi-day event carries no label and never
-  // does.
+  // all-day for the day it occupies, so it qualifies; an unsplit timed multi-day event carries no
+  // label and never does.
   //
   // At the TITLE position the time row is left exactly as it would be with no badge at all,
   // reading "All day" or "All day, until Monday, Jun 29". That is deliberate and it is what makes
