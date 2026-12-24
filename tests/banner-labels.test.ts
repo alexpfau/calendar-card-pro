@@ -97,8 +97,9 @@ describe('a banner’s label (backlog item 486)', () => {
   it('leads the title with each kind of label, inside it', () => {
     const [emoji] = banners({ label: '🏖️' });
     expect(lead(emoji)).toEqual(['span.calendar-label label-emoji']);
-    // One real space between them, so a banner named by its text reads two words, after whose it is.
-    expect(text(emoji)).toBe('\u2068Anna\u2069, 🏖️ Holiday');
+    // Whose it is and its label's words are said ahead of it, so the label drawn is decoration.
+    expect(text(emoji)).toBe('\u2068Anna\u2069, \u2068🏖️\u2069, 🏖️ Holiday');
+    expect(emoji.querySelector('.calendar-label')?.getAttribute('aria-hidden')).toBe('true');
 
     const [words] = banners({ label: 'Anna' });
     expect(lead(words)).toEqual(['span.calendar-label']);

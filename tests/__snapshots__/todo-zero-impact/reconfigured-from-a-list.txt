@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 187252 4b1a2f6a79300eaf
+      #adopted 187271 ccf859e3aba2a0e7
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -1669,7 +1669,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 187252 4b1a2f6a79300eaf
+      #adopted 187271 ccf859e3aba2a0e7
       #adopted 17621 0b50a4cdbf7a136e
       #comment ""
       #text "\n    "
@@ -3029,14 +3029,14 @@ todos: policy and lock: dom 1, activity 1
     "locale.first_weekday": 31,
     "locale.time_format": 14,
     "localize": 6,
-    "states": 8,
-    "states.calendar.anna": 3,
-    "states.calendar.anna.attributes": 3,
-    "states.calendar.anna.attributes.friendly_name": 2,
+    "states": 13,
+    "states.calendar.anna": 6,
+    "states.calendar.anna.attributes": 6,
+    "states.calendar.anna.attributes.friendly_name": 5,
     "states.calendar.anna.attributes.supported_features": 1,
-    "states.calendar.ben": 4,
-    "states.calendar.ben.attributes": 4,
-    "states.calendar.ben.attributes.friendly_name": 3,
+    "states.calendar.ben": 6,
+    "states.calendar.ben.attributes": 6,
+    "states.calendar.ben.attributes.friendly_name": 5,
     "states.calendar.ben.attributes.supported_features": 1,
     "themes": 2,
     "themes.darkMode": 2,
@@ -3087,14 +3087,14 @@ todos: policy and lock: dom 1, activity 1
     "locale.first_weekday": 29,
     "locale.time_format": 7,
     "localize": 6,
-    "states": 7,
-    "states.calendar.anna": 3,
-    "states.calendar.anna.attributes": 3,
-    "states.calendar.anna.attributes.friendly_name": 2,
+    "states": 9,
+    "states.calendar.anna": 4,
+    "states.calendar.anna.attributes": 4,
+    "states.calendar.anna.attributes.friendly_name": 3,
     "states.calendar.anna.attributes.supported_features": 1,
-    "states.calendar.ben": 3,
-    "states.calendar.ben.attributes": 3,
-    "states.calendar.ben.attributes.friendly_name": 2,
+    "states.calendar.ben": 4,
+    "states.calendar.ben.attributes": 4,
+    "states.calendar.ben.attributes.friendly_name": 3,
     "states.calendar.ben.attributes.supported_features": 1,
     "themes": 2,
     "themes.darkMode": 2,

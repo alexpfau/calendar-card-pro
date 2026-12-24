@@ -149,7 +149,8 @@ describe.each(VIEWS)('whose an event is, in %s', (view) => {
     expect(names(root, 'Gym')[0].match(/Ben/g)).toHaveLength(1);
     // Both are still drawn.
     expect(root.querySelector('.ccp-avatar')).not.toBeNull();
-    expect(root.querySelector('.calendar-label')?.textContent).toContain('Anna');
+    const labels = [...root.querySelectorAll('.calendar-label')].map((each) => each.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['👩 Anna', 'Ben']));
   });
 
   it('is said beside a rule’s label, which is a style and not the owner', async () => {
