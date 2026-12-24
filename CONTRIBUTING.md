@@ -19,7 +19,8 @@ Before contributing code, I strongly recommend reviewing my [architecture docume
 4. Start development mode: `npm run dev`
 5. The build emits into `dist/` the card, `calendar-card-pro-dev.js`, one file per card
    language, `calendar-card-pro-dev-de.js` and so on, the editor, `editor-dev.js`, one file per
-   editor language, `editor-dev-de.js` and so on, and the to-do file, `todos-dev.js` — the card
+   editor language, `editor-dev-de.js` and so on, the to-do file, `todos-dev.js`, and the
+   time-zone file, `zone-dev.js` — the card
    fetches its language before it first draws and the editor by URL when someone opens it, and
    the editor fetches the language it is drawn in. All of them are installed together; a production build (`npm run build`) emits
    the same files without the `-dev` suffix, and those are exactly what a release attaches
@@ -51,6 +52,7 @@ To test your changes in a real Home Assistant environment:
    - `dist/editor-dev.js`
    - `dist/editor-dev-*.js`, the editor's languages
    - `dist/todos-dev.js`, for a card with to-do lists
+   - `dist/zone-dev.js`, for a card that shows a time zone other than the device's
 2. Add the resource to Home Assistant. Register **only the card** — the editor is never a
    Lovelace resource, because the card loads it on demand:
    ```yaml
@@ -87,18 +89,19 @@ To test your changes in a real Home Assistant environment:
 >    ```
 >
 > You only ever bump this on the card. The card copies its own query string onto the URLs
-> it builds for its language file, the editor and the to-do file, and the editor onto its
-> language file's, so `?v=2` fetches `calendar-card-pro-dev-de.js?v=2`, `editor-dev.js?v=2`
+> it builds for its language file, the editor, the to-do file and the time-zone file, and the
+> editor onto its language file's, so `?v=2` fetches `calendar-card-pro-dev-de.js?v=2`, `editor-dev.js?v=2`
 > and `editor-dev-de.js?v=2` as well and none can fall out of sync —
 > provided you remembered to copy the new files across.
 
 > **Note:** The build system emits the card, its language files, the editor, the editor's
-> language files and the to-do file, and renames all of them depending on the build mode:
+> language files, the to-do file and the time-zone file, and renames all of them depending on the build mode:
 >
 > - Development build (`npm run dev`): `calendar-card-pro-dev.js` +
->   `calendar-card-pro-dev-<code>.js` + `editor-dev.js` + `editor-dev-<code>.js` + `todos-dev.js`
+>   `calendar-card-pro-dev-<code>.js` + `editor-dev.js` + `editor-dev-<code>.js` + `todos-dev.js` +
+>   `zone-dev.js`
 > - Production build (`npm run build`): `calendar-card-pro.js` + `calendar-card-pro-<code>.js` +
->   `editor.js` + `editor-<code>.js` + `todos.js`
+>   `editor.js` + `editor-<code>.js` + `todos.js` + `zone.js`
 >
 > This naming convention allows both development and production versions to coexist in the same Home Assistant directory, making it easier to test changes alongside the stable version installed via HACS. The Home Assistant card element name also includes the `-dev` suffix in development mode, ensuring there's no conflict between versions.
 
