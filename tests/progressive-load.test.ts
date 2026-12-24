@@ -756,7 +756,7 @@ describe('a calendar the legend hides', () => {
   it('keeps the loading state while only it has answered', async () => {
     const { hass } = hassFor({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 3000 } });
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
-      _hiddenCalendars: ReadonlySet<string>;
+      _calendarFilter: { hiddenCalendars: ReadonlySet<string> };
     };
     card.setConfig({
       entities: ['calendar.anna', 'calendar.ben'],
@@ -767,7 +767,7 @@ describe('a calendar the legend hides', () => {
     document.body.appendChild(card);
     // After attaching, which reads the calendars this device hides from its storage. The filter
     // hides profiles: Anna's calendar's, named for its object id.
-    card._hiddenCalendars = new Set(['profile:anna']);
+    card._calendarFilter.hiddenCalendars = new Set(['profile:anna']);
 
     await settleFor(card, 200);
 
@@ -944,7 +944,7 @@ describe('a calendar still out (backlog item 837)', () => {
       'calendar.ben': { after: 100, empty: true },
     });
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest & {
-      _hiddenCalendars: ReadonlySet<string>;
+      _calendarFilter: { hiddenCalendars: ReadonlySet<string> };
     };
     card.setConfig({
       entities: ['calendar.anna', 'calendar.ben'],
@@ -954,7 +954,7 @@ describe('a calendar still out (backlog item 837)', () => {
     card.hass = hass;
     document.body.appendChild(card);
     // The key the filter holds: Ben's calendar's profile, as a press on its chip stores it.
-    card._hiddenCalendars = new Set(['profile:ben']);
+    card._calendarFilter.hiddenCalendars = new Set(['profile:ben']);
 
     await settleFor(card, 30_200);
     expect(drawn(card)).toEqual([]);
@@ -1097,7 +1097,7 @@ describe('a calendar still out (backlog item 837)', () => {
 });
 
 describe('a calendar the legend hides, with events, at the deadline (backlog item 863)', () => {
-  type Hiding = CardUnderTest & { _hiddenCalendars: ReadonlySet<string> };
+  type Hiding = CardUnderTest & { _calendarFilter: { hiddenCalendars: ReadonlySet<string> } };
   const TOOLBAR = { show: true, legend: true, view_switcher: false, add_event: false };
   const content = (card: CardUnderTest): Element =>
     card.shadowRoot!.querySelector('.content-container')!;
@@ -1113,7 +1113,7 @@ describe('a calendar the legend hides, with events, at the deadline (backlog ite
     card.setConfig({ days_to_show: 1, toolbar: TOOLBAR, ...config });
     card.hass = hass;
     document.body.appendChild(card);
-    if (hidden) card._hiddenCalendars = new Set(hidden);
+    if (hidden) card._calendarFilter.hiddenCalendars = new Set(hidden);
     await settleFor(card, 30_200);
     return card;
   }
@@ -1179,7 +1179,7 @@ describe('a calendar the legend hides, with events, at the deadline (backlog ite
       ['profile:ben'],
     );
 
-    card._hiddenCalendars = new Set();
+    card._calendarFilter.hiddenCalendars = new Set();
     (card as unknown as { requestUpdate(): void }).requestUpdate();
     await card.updateComplete;
 

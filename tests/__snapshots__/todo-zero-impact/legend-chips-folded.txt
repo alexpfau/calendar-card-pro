@@ -1300,7 +1300,7 @@ todos: policy and lock: dom 1, activity 1
     "#15 setTimeout(18001000) by CalendarCardPro._syncNowBoundaryTimer @ src/calendar-card-pro.ts",
     "clearTimeout(#7) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts",
     "#16 setTimeout(50401000) by CalendarCardPro._syncClockTimer @ src/calendar-card-pro.ts",
-    "#17 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleLegendFit @ src/calendar-card-pro.ts",
+    "#17 requestAnimationFrame(\"-\") by FilterController.scheduleLegendFit @ src/rendering/filter-controller.ts",
     "#18 setTimeout(100) by CalendarCardPro._scheduleWidthMeasurement @ src/calendar-card-pro.ts",
     "#19 requestAnimationFrame(\"-\") by CalendarCardPro._scheduleGridScaleSync @ src/calendar-card-pro.ts",
     "clearTimeout(#14) by CalendarCardPro._stopMidnightTimer @ src/calendar-card-pro.ts",

@@ -174,7 +174,10 @@ const split = (card: Card) =>
     row.querySelector('input')!.checked,
   ]);
 const hidden = (card: Card) =>
-  [...(card as unknown as { _hiddenCalendars: Set<string> })._hiddenCalendars].sort();
+  [
+    ...(card as unknown as { _calendarFilter: { hiddenCalendars: Set<string> } })._calendarFilter
+      .hiddenCalendars,
+  ].sort();
 
 async function press(card: Card, element: HTMLElement): Promise<void> {
   element.click();
@@ -232,10 +235,11 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect(chip(card, P_ANNA).getAttribute('aria-checked')).toBe('true');
     // Partly shown either way, a press shows all of them.
     for (const part of [CHORES, P_ANNA]) {
-      (card as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-        [part],
-        false,
-      );
+      (
+        card as unknown as {
+          _calendarFilter: { showCalendars(ids: string[], shown: boolean): void };
+        }
+      )._calendarFilter.showCalendars([part], false);
       await settle([card]);
       expect(chip(card, P_ANNA).getAttribute('aria-checked')).toBe('mixed');
       // Drawn as partly shown whichever part is hidden, never as hidden.
@@ -309,10 +313,11 @@ describe('a list that belongs to a calendar, in the filter', () => {
 
   it('opens a person partly shown on this device by itself, and draws them so', async () => {
     const first = await mount(CHIPS);
-    (first as unknown as { _showCalendars(ids: string[], shown: boolean): void })._showCalendars(
-      [CHORES],
-      false,
-    );
+    (
+      first as unknown as {
+        _calendarFilter: { showCalendars(ids: string[], shown: boolean): void };
+      }
+    )._calendarFilter.showCalendars([CHORES], false);
     await settle([first]);
     first.remove();
     // The same configuration again, as after a reload: it reads what the device remembers.
@@ -375,9 +380,11 @@ describe('a list that belongs to a calendar, in the filter', () => {
               : 0;
       return { left: 0, right: width, width, top: 0, bottom: 20, height: 20 } as DOMRect;
     });
-    const fit = card as unknown as { _syncLegendFit(mayUnfold?: boolean): void };
-    const syncs = vi.spyOn(fit, '_syncLegendFit');
-    fit._syncLegendFit();
+    const fit = (
+      card as unknown as { _calendarFilter: { syncLegendFit(mayUnfold?: boolean): void } }
+    )._calendarFilter;
+    const syncs = vi.spyOn(fit, 'syncLegendFit');
+    fit.syncLegendFit();
     for (
       let pass = 0;
       pass < 12 && (card as unknown as { isUpdatePending: boolean }).isUpdatePending;
@@ -501,7 +508,7 @@ describe('a profile split into its calendars and lists, in the filter’s menu (
   type Internals = Card & {
     config: Types.Config;
     _eventShown(event: Partial<Types.CalendarEventData>): boolean;
-    _setOnly(key: string | null): void;
+    _calendarFilter: { setOnly(key: string | null): void };
   };
   /** Whether the card draws an event of this calendar under Anna. */
   const draws = (card: Card, entity: string) => {
@@ -575,10 +582,10 @@ describe('a profile split into its calendars and lists, in the filter’s menu (
     const again = await mount(SPLIT);
     expect(hidden(again)).toEqual([A_BEN]);
     // Only Anna shows every calendar and list of hers, as it always did, the choice kept for after.
-    (again as Internals)._setOnly(P_ANNA);
+    (again as Internals)._calendarFilter.setOnly(P_ANNA);
     await settle([again]);
     expect([draws(again, ANNA), draws(again, BEN)]).toEqual([true, true]);
-    (again as Internals)._setOnly(null);
+    (again as Internals)._calendarFilter.setOnly(null);
     await settle([again]);
     expect([draws(again, ANNA), draws(again, BEN)]).toEqual([true, false]);
   });

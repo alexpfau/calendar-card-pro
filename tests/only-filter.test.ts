@@ -79,7 +79,7 @@ const CAFE = {
 
 type Hosted = Card & {
   _todoHost: { hiddenLists(): ReadonlyArray<string> };
-  _activeHiddenCalendars: ReadonlySet<string>;
+  _calendarFilter: { activeHiddenCalendars: ReadonlySet<string> };
 };
 
 /** A café card in List, its sidebar docked in Lists mode, its lists delivered. */
@@ -248,14 +248,14 @@ describe('Only', () => {
       'profile:cafe': false,
     });
     // Ben's calendar hides with everything else that is not Maya's.
-    expect((card as Hosted)._activeHiddenCalendars.has('profile:ben')).toBe(true);
+    expect((card as Hosted)._calendarFilter.activeHiddenCalendars.has('profile:ben')).toBe(true);
   });
 
   it('shows a person with sources everything of theirs, and their to-dos elsewhere', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Ben');
     expect(await titles(card)).toEqual(['Charge the drill', 'Order oat milk', 'Prepare the party']);
-    expect((card as Hosted)._activeHiddenCalendars.has('profile:ben')).toBe(false);
+    expect((card as Hosted)._calendarFilter.activeHiddenCalendars.has('profile:ben')).toBe(false);
   });
 
   it('shows the to-dos nobody took under Not assigned, on every list, a profile’s own too (A4)', async () => {
@@ -425,7 +425,7 @@ describe('Only', () => {
     await settle([card]);
     // Café's conditions hide it from this viewer: no chip of its own, and Only shows everyone.
     expect(chips(card)['profile:cafe']).toBeUndefined();
-    expect((card as Hosted)._activeHiddenCalendars.size).toBe(0);
+    expect((card as Hosted)._calendarFilter.activeHiddenCalendars.size).toBe(0);
     expect(await titles(card)).toEqual(['Charge the drill']);
   });
 
@@ -434,7 +434,7 @@ describe('Only', () => {
     await onlyFromMenu(card, 'Maya');
     (card as Card & { editMode: boolean }).editMode = true;
     await settle([card]);
-    expect((card as Hosted)._activeHiddenCalendars.size).toBe(0);
+    expect((card as Hosted)._calendarFilter.activeHiddenCalendars.size).toBe(0);
   });
 
   it('is not offered on a card without lists, which keeps its strip and menu as they were', async () => {
@@ -472,7 +472,10 @@ describe('Only', () => {
     const again = await mount(plain, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([again]);
-    expect((again as unknown as { _onlyActive: string | null })._onlyActive).toBeNull();
+    expect(
+      (again as unknown as { _calendarFilter: { onlyActive: string | null } })._calendarFilter
+        .onlyActive,
+    ).toBeNull();
     expect(rows(again)).toBe(all);
   });
 

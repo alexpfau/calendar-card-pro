@@ -9,7 +9,7 @@
  */
 
 /** A px value of a computed style, or 0. */
-function px(value: string): number {
+export function px(value: string): number {
   return Number.parseFloat(value) || 0;
 }
 

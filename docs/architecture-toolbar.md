@@ -187,6 +187,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
 
 The filter (`legend`) changes what is drawn, never what is loaded.
 
+Its part of the card element is `rendering/filter-controller.ts` (`FilterController`, the card's
+`_calendarFilter`): what this device hides, what Only shows, their memory, and whether the chips
+fit. `rendering/legend.ts` draws what it describes. A member named below without a file is the
+controller's.
+
 - **Display only.** `_shownEvents` is `events` without the hidden calendars, a set replaced rather
   than mutated. Grouping, counts and the now-boundary timer read it; the cache, the page store, the
   request identity and the failure notice stay on `events`, so a press fetches nothing.
@@ -197,13 +202,13 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   `legendCalendarIds`, which leaves out a calendar with `show_in_legend: false`, and a press comes
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
   list (`_setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
-  device remembers, and a legend left with no calendar is no legend (`_wantsLegend`).
+  device remembers, and a legend left with no calendar is no legend (`wantsLegend`).
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
   calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
   `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
   entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
-- **Chips fit, scroll or fold by measurement.** `_syncLegendFit` reads the chips after a render
+- **Chips fit, scroll or fold by measurement.** `syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
   while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
   `chip-strip.ts`), its fades charged nothing since they mask its ends rather than take room from
@@ -212,7 +217,7 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   whichever form comes back first, so the two cannot alternate. The plan reasons from the room
   chips that fit have (`fitRoomFromStrip` converts a strip's), so drawing the strip, with its
   wider gaps, never changes the answer. The fold and the strip are judged by `Legend.legendItems`,
-  in `_legend()` and `_syncLegendFit` alike: two readings of the chips that disagreed would fold
+  in `filterLegend()` and `syncLegendFit` alike: two readings of the chips that disagreed would fold
   and unfold them on every render.
 - **The strip is the chips' own box.** `.toolbar-legend.scrolls` scrolls, so a card moving between
   chips that fit and a strip keeps every chip element and its focus. Its listeners (wheel, mouse
@@ -221,18 +226,18 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   every measurement and scroll, and clears them from chips that fit.
 - **A profile's chip holds its calendars and lists.** A list under a profile is one of its chip's
   `parts`, not a chip of its own (`_profileChip`); pressing it, or its menu row, hides or shows them
-  together (`_showCalendars`), and each id is stored where it always was. Its split
+  together (`showCalendars`), and each id is stored where it always was. Its split
   lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
-  toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
+  toolbar, the row's label signature and `legendMenuMayStayOpen` all ask it, never `folded`.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
-  `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `_hiddenCalendars`, which it never
+  `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
   changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
   `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists only on a card
-  with lists and two or more profiles that is not lists alone (`_wantsOnly`), and `_onlyActive`
-  drops a choice the card no longer offers. While it is on, `_activeHiddenCalendars` is
+  with lists and two or more profiles that is not lists alone (`wantsOnly`), and `onlyActive`
+  drops a choice the card no longer offers. While it is on, `activeHiddenCalendars` is
   `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
   the lists under its profile), listed or not, so a calendar left out of the filter hides too.
-  `_drawnHidden` gives back every list when Only shows a profile or Not assigned on a card that
+  `drawnHidden` gives back every list when Only shows a profile or Not assigned on a card that
   assigns (`_onlyReadsLists`), since their rows are then filtered one by one, and lanes and
   `TodoHost.hiddenLists` read it.
   Its control, picker and the line under the heading are drawn by `legend.ts` (`renderOnlyControl`,
@@ -246,7 +251,7 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   under Not assigned, every to-do no recognized profile was given. `Session.emptied()` names the
   lists it emptied, which the display leaves out as it does a hidden list. Nothing reads a row's
   assignees on a list that does not assign. A profile that holds nothing gets a chip
-  (`_sourcelessPeople`) on a card whose lists take assignees.
+  (`sourcelessPeople`) on a card whose lists take assignees.
 
 ## 📋 Menus
 
@@ -351,10 +356,10 @@ fits (`railButton`).
   To-dos view is reachable has lists beside its calendars, so it offers Only, or one of its
   profiles holds both and has a split: either way the calendar body draws the button beside the
   chips too, before +, and both bodies plan the same start group. The chips
-  are measured and folded on the calendar's heading row alone (`_syncLegendFit`), a frame after
+  are measured and folded on the calendar's heading row alone (`FilterController.syncLegendFit`), a frame after
   the card returns to it; a switch of bodies never folds or unfolds them. Focus on a chip that
   folds goes to the filter's button, and focus on the button when they unfold goes back to that
-  chip, else the first (`_handFocusFromChips`). The magnifier finds events and to-dos, as in a
+  chip, else the first (`FilterController.handFocusFromChips`). The magnifier finds events and to-dos, as in a
   layout, the heading row holds the title, and + adds a to-do to a list the filter shows (`todoAdd`,
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
@@ -399,7 +404,7 @@ alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
 
 The filter offers a card's lists after its calendars (`config/todo-config.ts` › `filterableIds`); a
 list also named under `entities:` is offered once, as a list. The chips, and the menu's rows, follow
-the order the profiles are written (`_legend`, A23): the menu then holds one section, **Profiles**,
+the order the profiles are written (`FilterController.filterLegend`, A23): the menu then holds one section, **Profiles**,
 a list no profile holds in a second, and Not assigned in a third with no heading. A list's chip and
 row carry the `todo-list` class: an 8px ring in the chip's start padding
 (`rendering/todo-styles.ts`), and the lists' heading as its description (`listsName`).

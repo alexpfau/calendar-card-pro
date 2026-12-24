@@ -1949,7 +1949,7 @@ const frameStyles = css`
 
   /* The legend's chips, in the middle of the heading row. All of them, or a strip that scrolls
      while three of them fit (below), or none: below three they fold into the filter button in the
-     action row instead (_syncLegendFit in the card), so chips that fit never move under a finger.
+     action row instead (syncLegendFit in filter-controller.ts), so chips that fit never move under a finger.
      The box leaves the month and the arrows their room and shrinks itself. Padded all round and
      pulled back by as much, so a focus ring and the touch target around a chip are not clipped
      with it. */

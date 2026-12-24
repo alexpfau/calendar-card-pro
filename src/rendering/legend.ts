@@ -256,7 +256,7 @@ function legendColor(calendar: LegendCalendar) {
 
 /**
  * Everything a legend lists, in its order: each calendar with the lists that share its chip, then
- * the lists with chips of their own. The card judges a fold by these (`_legendSignature`), in the
+ * the lists with chips of their own. The card judges a fold by these (`FilterController.legendSignature`), in the
  * render that draws the legend and in the measurement that folds it alike: the two once judged
  * different chips, and folded and unfolded the chips on every render.
  *
