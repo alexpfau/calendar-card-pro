@@ -740,8 +740,8 @@ list to name. `npm test` with neither set, as anywhere but CI, runs and reports 
 
 ### `scripts/`
 
-Sixteen files, and only three are reachable through `package.json`, so the rest are easy to
-mistake for leftovers. They are not. What each one is:
+Sixteen files and a folder, and only three are reachable through `package.json`, so the rest are
+easy to mistake for leftovers. They are not. What each one is:
 
 | Script                      | Kind           | How it runs                          |
 | --------------------------- | -------------- | ------------------------------------ |
@@ -761,6 +761,17 @@ mistake for leftovers. They are not. What each one is:
 | `vitest-guard.mjs`          | test library   | `vitest.config.mjs` and every fork   |
 | `vitest-limits.mjs`         | test library   | imported by `vitest.config.mjs`      |
 | `vitest-sequencer.mjs`      | test library   | imported by `vitest.config.mjs`      |
+| `v7-oracle/`                | proof          | by hand and in tests — see below     |
+
+**`v7-oracle/` holds v7.3's configuration reader, frozen as a test fixture,** and the comparison
+that holds v8.0's to it: every existing card has to go on drawing what it draws today, and that
+reader is what defines it. `node scripts/v7-oracle/freeze.mjs <ref>` freezes it again from any
+commit and says for which cards the answers changed; `node scripts/v7-oracle/compare.mjs
+<candidate>` compares another reader, on the corpus or on a private dashboard kept outside the
+repository. Its [README](./scripts/v7-oracle/README.md) has the interface a candidate implements.
+Never edit `tests/fixtures/v7-oracle/reader.mjs` or run a formatter over it, and never add a rule to
+`changed-defaults.mjs` to silence a difference: a rule names a change v8.0 makes on purpose, by its
+number, and explains only the value that change gives.
 
 `compact-payloads.mjs` subsets Day.js locale data for the card's relative-time-only API
 and packs the editor's English and translated string maps behind one shared key vector,
