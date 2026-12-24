@@ -348,7 +348,10 @@ describe('Pick From Preview part map', () => {
       // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
+      '.legend-menu ⊃ button.legend-menu-only',
+      '.legend-menu ⊃ p.legend-menu-scope',
       '.legend-menu ⊃ span.legend-menu-page',
+      '.legend-menu ⊃ span.legend-menu-status',
       '.legend-menu ⊃ span.legend-menu-surface',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ ha-icon.ccp-avatar-mdi',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',

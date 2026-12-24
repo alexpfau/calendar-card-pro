@@ -17,7 +17,18 @@
       "state": "true"
     }
   ],
-  "menu": [],
+  "menu": [
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "#3f51b5"
+    },
+    {
+      "id": "profile:ben_work",
+      "label": "Work",
+      "color": "#757575"
+    }
+  ],
   "filter": [
     "profile:ben",
     "profile:ben_work"

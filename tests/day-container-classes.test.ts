@@ -887,6 +887,10 @@ describe('theming.md card-mod selectors', () => {
       turning,
     );
     collect(turning);
+    // The filter hiding every calendar, in place of the days.
+    const emptied = document.createElement('div');
+    litRender(Render.renderCalendarsHidden('en', undefined, noop), emptied);
+    collect(emptied);
     // The line naming the calendars a load still waits for, hidden and then shown (backlog item
     // 837), drawn only while a slow load is out.
     for (const shown of [null, { names: ['Ben'], language: 'en' }]) {

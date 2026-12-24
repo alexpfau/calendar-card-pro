@@ -230,6 +230,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   100: ['d338b5442bc21ab0'],
   // Wide Month tells the to-do leaves which timed track it yielded (backlog item 830).
   101: ['b7b0c1772895e098'],
+  // v8.0 kits start at 200 so they never collide with v7.3's.
+  // The card's strings, which the kit hands over, say what the filter hides (backlog item 782).
+  201: ['93abd447dab4853d'],
 };
 
 describe('the kit version', () => {

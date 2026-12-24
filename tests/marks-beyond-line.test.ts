@@ -410,6 +410,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
     "the chips' box as a strip that scrolls, padded as the box always is",
   '.legend-chip-label': [OUTSIDE_TEXT],
   '.legend-menu, .custom-menu, .layout-menu': 'a menu, whose own padding is its room',
+  '.legend-menu-status': 'what a press in the filter’s menu did, read out, never drawn',
   '.column-date-content .weather': [OUTSIDE_TEXT],
   [CONDITION]: [CONDITION],
   '.grid-axis': 'its own padding is its room (pinned below)',
