@@ -472,7 +472,7 @@ describe('Only', () => {
 
   it('draws its button beside chips only where it saves a press, on a card without lists (782)', async () => {
     const at = home();
-    const card = (profiles: unknown[]) =>
+    const card = (profiles: unknown[], legend = 'chips') =>
       mount(
         {
           type: 'custom:calendar-card-pro',
@@ -480,7 +480,7 @@ describe('Only', () => {
           profiles,
           entities: undefined,
           todo_lists: undefined,
-          toolbar: { show: true, legend: 'chips' },
+          toolbar: { show: true, legend },
         },
         at,
       );
@@ -492,8 +492,10 @@ describe('Only', () => {
     expect(Object.keys(chips(two))).toHaveLength(2);
     expect($(two, '.legend-button')).toBeNull();
     // Leo holds nothing, so Only has nobody to leave out.
-    const empty = await card([anna, { id: 'leo', name: 'Leo' }]);
-    expect($(empty, '.legend-button, .legend-menu-only')).toBeNull();
+    const empty = await card([anna, { id: 'leo', name: 'Leo' }], 'menu');
+    expect($(empty, '.legend-button')).not.toBeNull();
+    expect($(empty, '.legend-menu-only')).toBeNull();
+    expect($(await card([anna, ben], 'menu'), '.legend-menu-only')).not.toBeNull();
     const three = await card([anna, ben, leo]);
     expect($(three, '.legend-button')).not.toBeNull();
     // The chips show who is hidden, so the button beside them says it without a dot.
