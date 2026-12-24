@@ -203,7 +203,7 @@ describe('before Save', () => {
         (each) => text(each) === 'Save',
       )!;
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, whole and ready to save.
-    expect([time.value, time.className]).toEqual(['10:00', '']);
+    expect([time.value, time.className]).toEqual(['10:00', 'clock-field']);
     expect(root.querySelector('.todo-required')).toBeNull();
     expect(save().disabled).toBe(false);
     // Cleared by hand, it stays cleared: Save waits, and leaving it says so in the error ink.
@@ -214,7 +214,7 @@ describe('before Save', () => {
     time.dispatchEvent(new Event('blur'));
     await draw();
     expect(text(root.querySelector('.todo-required.todo-error'))).toBe('Required');
-    expect([time.value, time.className]).toEqual(['', 'todo-blank']);
+    expect([time.value, time.className]).toEqual(['', 'clock-field todo-blank']);
     // Another list and back starts it again, as a new choice.
     await pick(CHORES);
     await pick(REPAIRS);

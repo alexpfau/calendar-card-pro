@@ -455,8 +455,9 @@ function dueInWords(session: Session, due: Due, state: DueState): { words: strin
 /**
  * A due as one row and, where it can be changed, a chevron and a press that opens its editor
  * (`dueEditor`), as an event's time row opens its own. A date and time are drawn as the event's
- * are, by the popover's own rules for both (`.time`, `.when`): they lead the row, and Due date is
- * only its name. "No date" follows its label, as quiet as any "None".
+ * are, by the popover's own rules for both (`.time`, `.when`) and behind the same clock: they lead
+ * the row, and Due date is only its name. "No date" follows its label, as quiet as any "None". Open,
+ * Due date's own line has a calendar, since Time under it has the clock.
  *
  * @param session - The host's session
  * @param due - The due
@@ -478,7 +479,7 @@ function dueRow(
   const { words, name } = dueInWords(session, due, state);
   const dated = due.kind !== 'none';
   const look = `cell${dated ? ' time' : ''} todo-due-summary field`;
-  const inner = html`${fieldIcon(lit, ICON_DUE)}${
+  const inner = html`${fieldIcon(lit, ICON_CLOCK)}${
     dated
       ? html`<span class="field-label"
           >${open ? nothing : html`<span class="visually-hidden">${name}</span>`}<span
@@ -548,7 +549,7 @@ function dueEditor(
   const setTime = (ev: Event) =>
     set((current) => ({ ...current, time: (ev.target as HTMLInputElement).value }));
   // Safari's empty time reads as one already set on the popover's translucent field.
-  const blank = (value: string) => (value ? nothing : 'todo-blank');
+  const look = (value: string) => (value ? 'clock-field' : 'clock-field todo-blank');
   const lit = parts.session.kit.lit;
   const language = parts.session.host.language();
   const locale = parts.session.host.hass()?.locale;
@@ -598,7 +599,7 @@ function dueEditor(
                           parts.held.step ??
                           timeFieldStep(draft.time, parts.session.host.config().minute_step)
                         }
-                        class=${blank(draft.time)}
+                        class=${look(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}
                         .value=${draft.time}
@@ -1571,7 +1572,7 @@ export function itemSession(
                   editable() && !busy
                     ? html`<textarea
                         class="cell title todo-grow"
-                        dir="auto"
+                        dir=${shown.summary ? 'auto' : nothing}
                         rows="1"
                         .value=${shown.summary}
                         aria-label=${strings.todo}
@@ -1603,7 +1604,7 @@ export function itemSession(
                   : editable(FEATURE.notes) && !busy
                     ? html`<textarea
                         class="cell notes todo-grow"
-                        dir="auto"
+                        dir=${shown.description ? 'auto' : nothing}
                         .value=${shown.description ?? ''}
                         placeholder=${session.strings().notes}
                         aria-label=${session.strings().notes}
@@ -2290,7 +2291,7 @@ export function addSession(
             <div class="cell todo-joined">
               <textarea
                 class="cell title todo-grow"
-                dir="auto"
+                dir=${title ? 'auto' : nothing}
                 rows="1"
                 autofocus
                 .value=${title}
@@ -2313,7 +2314,7 @@ export function addSession(
                 form?.keeps.notes
                   ? html`<textarea
                       class="cell notes todo-grow"
-                      dir="auto"
+                      dir=${notes ? 'auto' : nothing}
                       .value=${notes}
                       ?disabled=${!editing}
                       placeholder=${session.strings().notes}

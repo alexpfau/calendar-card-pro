@@ -613,7 +613,8 @@ export class EventPopover extends Shell.PopoverShell {
   }
 
   /**
-   * Brings the question into sight and focuses the answer chosen, else the first. On a panel that
+   * Brings the question into sight and focuses the answer chosen, else the first; Cancel where the
+   * first would delete, so Return alone never does, as in a to-do's details. On a panel that
    * scrolls, the foot stays over the last rows, so the panel scrolls until the question starts at
    * its top or its foot has come to rest under the answers, with a refusal above it in sight too.
    */
@@ -625,7 +626,9 @@ export class EventPopover extends Shell.PopoverShell {
     panel.scrollTop += from.getBoundingClientRect().top - panel.getBoundingClientRect().top;
     this._focusOnPurpose(
       ask.querySelector<HTMLElement>('input:checked') ??
-        ask.querySelector<HTMLElement>('input, button'),
+        ask.querySelector<HTMLElement>(
+          this._phase === 'delete' ? 'input, .cancel' : 'input, button',
+        ),
     );
   }
 
@@ -2144,50 +2147,52 @@ export class EventPopover extends Shell.PopoverShell {
           @change=${(ev: Event) => this._setAllDay((ev.target as HTMLInputElement).checked)}
         />
       </label>
-      <div class="row">
-        ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
-        <span class="fields">
-          ${this._dateField('start', Times.dateValue(times.start))}
-          ${
-            times.allDay
-              ? nothing
-              : html`<input
-                  class="clock-field"
-                  type="time"
-                  step=${step('start')}
-                  aria-label=${this._t('start')}
-                  .value=${Times.timeValue(times.start)}
-                  @focus=${() => {
-                    this._holdStart();
-                    holdStep('start')();
-                  }}
-                  @input=${startTime}
-                  @change=${startTime}
-                  @blur=${startTimeLeft}
-                />`
-          }
-        </span>
-      </div>
-      <div class="row">
-        ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
-        <span class="fields">
-          ${this._dateField('end', Times.dateValue(times.end))}
-          ${
-            times.allDay
-              ? nothing
-              : html`<input
-                  class="clock-field"
-                  type="time"
-                  step=${step('end')}
-                  aria-label=${this._t('end')}
-                  .value=${Times.timeValue(times.end)}
-                  @focus=${holdStep('end')}
-                  @input=${endTime}
-                  @change=${endTime}
-                  @blur=${endTimeLeft}
-                />`
-          }
-        </span>
+      <div class="bounds">
+        <div class="row">
+          ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
+          <span class="fields">
+            ${this._dateField('start', Times.dateValue(times.start))}
+            ${
+              times.allDay
+                ? nothing
+                : html`<input
+                    class="clock-field"
+                    type="time"
+                    step=${step('start')}
+                    aria-label=${this._t('start')}
+                    .value=${Times.timeValue(times.start)}
+                    @focus=${() => {
+                      this._holdStart();
+                      holdStep('start')();
+                    }}
+                    @input=${startTime}
+                    @change=${startTime}
+                    @blur=${startTimeLeft}
+                  />`
+            }
+          </span>
+        </div>
+        <div class="row">
+          ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
+          <span class="fields">
+            ${this._dateField('end', Times.dateValue(times.end))}
+            ${
+              times.allDay
+                ? nothing
+                : html`<input
+                    class="clock-field"
+                    type="time"
+                    step=${step('end')}
+                    aria-label=${this._t('end')}
+                    .value=${Times.timeValue(times.end)}
+                    @focus=${holdStep('end')}
+                    @input=${endTime}
+                    @change=${endTime}
+                    @blur=${endTimeLeft}
+                  />`
+            }
+          </span>
+        </div>
       </div>
       <div class="divider"></div>
       ${this._renderRepeat()}
@@ -2874,7 +2879,7 @@ export class EventPopover extends Shell.PopoverShell {
       overflow: hidden;
       field-sizing: content;
     }
-    /* A prompt, a label and a tag are words that step back: the shell's --dim-text, which holds
+    /* A prompt and a tag are words that step back: the shell's --dim-text, which holds
        4.5:1 on a field (popover-shell.ts). */
     .title::placeholder,
     input::placeholder,
@@ -2894,6 +2899,10 @@ export class EventPopover extends Shell.PopoverShell {
     .when {
       font-weight: 600;
       font-size: 16px;
+    }
+    /* The closed row's chevron points to the row's end, an undated to-do's as well. */
+    :is(.cell.time, .todo-due-summary) > .field-end:dir(rtl) {
+      transform: scaleX(-1);
     }
     .time-part {
       display: inline-block;
@@ -2919,8 +2928,14 @@ export class EventPopover extends Shell.PopoverShell {
     .row > :last-child {
       justify-self: end;
     }
+    /* A switch's row is 24px, so its icon and label stand where the closed row's do as the tile
+       opens, and a tile holding it alone is 44px, as every other is (backlog item 843). */
+    .row:has(> .switch) {
+      min-block-size: 24px;
+    }
+    /* A label is in the text's ink, as a closed row's is, and a switch's whether it is on or off:
+       the switch says which (DESIGN A27). */
     .key {
-      color: var(--dim-text);
       text-align: start;
     }
     .fields {
@@ -2928,13 +2943,26 @@ export class EventPopover extends Shell.PopoverShell {
       flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
-      gap: 6px;
+      gap: 6px 4px;
+    }
+    /* Start and End share their columns, so their fields have the same room: a date and its time
+       stand on one line in both or in neither. The label's column is as wide as the longer label,
+       nearer its fields than a row's to its control, which with the fields' own spacing leaves
+       room for "Beginn" and "Début" at the popover's width (backlog item 934). */
+    .bounds {
+      display: grid;
+      grid-template-columns: 24px minmax(0, auto) minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 6px;
+    }
+    .bounds > .row {
+      display: contents;
     }
     .open input:not(.switch),
     .date-field,
     .row-choice {
       height: 28px;
-      padding: 0 8px;
+      padding: 0 7px;
       border: 0;
       border-radius: 6px;
       background: var(--button);
@@ -2972,8 +3000,12 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .date-field {
       justify-content: space-between;
-      gap: 6px;
-      padding-inline: 8px;
+      gap: 4px;
+      padding-inline: 7px;
+    }
+    /* Chromium sets its clock well off the time. */
+    .clock-field::-webkit-calendar-picker-indicator {
+      margin-inline-start: 0;
     }
     .date-field > bdi {
       overflow-wrap: anywhere;
@@ -3074,6 +3106,11 @@ export class EventPopover extends Shell.PopoverShell {
       display: flex;
       align-items: flex-start;
       gap: 10px;
+    }
+    /* One line stands in the middle of its tile, as every other row's; a longer place starts there,
+       its icon beside its first line. */
+    .with-pin > :is(.field-icon, .text, .plain) {
+      margin-block: 2px;
     }
     .with-pin .text,
     .plain {

@@ -3479,10 +3479,6 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       text-align: start;
     }
 
-    .todo-due-summary > .key {
-      color: inherit;
-    }
-
     /* A field row's value in the details steps back, as Reminders' do; the List's keeps the text
        color beside its dot, and a date and time are drawn as an event's (.when, backlog item 932),
        so only No date is left to. */
@@ -3507,28 +3503,16 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     /* The Due date and Time switches stand on full-width rows, as a to-do's details put theirs: the
-       label at the row's start and its switch at the end, and the date and time fields under them
-       from the start. The event editor's grid, a 76px label column aligned to its end with the
-       control beside it, which its multi-row form needs, left this row's label indented and its
-       switch stranded mid-row. */
+       label at the row's start and its switch at the end. The date and time fields have the row
+       under them, ending where an event's Start and End do (backlog item 934). */
     .todo-due.open > .row {
       grid-template-columns: 20px minmax(0, 1fr) auto;
     }
 
-    /* A switch's row is 24px, so the tile with its date switched off is 44px, as every other field
-       tile is (backlog item 843). */
-    .todo-due.open > .row:has(> .switch) {
-      min-block-size: 24px;
-    }
-
-    .todo-due.open > .row > .key {
-      text-align: start;
-    }
-
-    /* A switch's label is a field row's label, in the text's ink whether the switch is on or off:
-       the switch says which (DESIGN A27). */
-    .todo-due.open > label.row > .key {
-      color: inherit;
+    /* Undated, Due date and its switch stand for the closed row, open in the details as well, so its
+       label is the other rows' size until it is switched on. */
+    .todo-due.open > label.row:first-child:has(> .switch:not(:checked)) > .key {
+      font-size: 15px;
     }
 
     .todo-due.open > .row > .key:empty {
@@ -3537,9 +3521,18 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
 
     .todo-due.open > .row > .fields {
       grid-column: 2 / -1;
-      justify-self: start;
-      justify-content: flex-start;
     }
+
+    /* Said under the fields it is about, so it ends where they do. */
+    .todo-due.open > .todo-required {
+      text-align: end;
+    }
+
+    /* As far under Time as an event's fold is under Repeat, whose row is a field's 28px. */
+    .todo-due.open > label.row + .done {
+      margin-block-start: 2px;
+    }
+
     .todo-status-line {
       padding-inline: 14px;
     }

@@ -2547,6 +2547,63 @@ describe('its fields, in a to-do’s order', () => {
     }
   });
 
+  it('keeps Start and End in columns of their own to share, so their fields break together or not at all', async () => {
+    const { root, press } = await open({});
+    await press(root.querySelector('button.cell.time')!);
+    const bounds = root.querySelector('.cell.time.open > .bounds')!;
+    expect(
+      [...bounds.children].map((row) => [
+        row.className,
+        [...row.children].map((part) => part.getAttribute('class')),
+      ]),
+    ).toEqual([
+      ['row', ['field-icon', 'key', 'fields']],
+      ['row', ['field-icon', 'key', 'fields']],
+    ]);
+    const rules = declarations(
+      root.adoptedStyleSheets
+        .map((sheet) => Array.from(sheet.cssRules, ({ cssText }) => cssText).join('\n'))
+        .join('\n'),
+    );
+    const of = (selector: string, property: string) =>
+      rules.find((rule) => rule.selectors.includes(selector) && rule.property === property)?.value;
+    expect(of('.bounds', 'display')).toBe('grid');
+    expect(of('.bounds', 'grid-template-columns')).toBe('24px minmax(0, auto) minmax(0, 1fr)');
+    // The rows' boxes are gone, so their parts are the grid's own.
+    expect(of('.bounds > .row', 'display')).toBe('contents');
+  });
+
+  it('starts the question before deleting on Cancel, so Return alone never deletes', async () => {
+    const { root, press, button, writes } = await open({});
+    await press(button('Delete'));
+    const cancel = root.querySelector<HTMLButtonElement>('.ask .btn.cancel')!;
+    expect(root.activeElement).toBe(cancel);
+    await press(cancel);
+    expect(root.querySelector('.ask')).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
+  it('draws an open editor’s rows as the closed one’s, for an event and a to-do alike', async () => {
+    const { root } = await open({});
+    const rules = declarations(
+      root.adoptedStyleSheets
+        .map((sheet) => Array.from(sheet.cssRules, ({ cssText }) => cssText).join('\n'))
+        .join('\n'),
+    );
+    const of = (selector: string) =>
+      rules
+        .filter((rule) => rule.selectors.includes(selector))
+        .map((rule) => `${rule.property}: ${rule.value}`);
+    // Its label in the text's ink, and a switch's row as high as the line it opens from.
+    expect(of('.key')).toEqual(['text-align: start']);
+    expect(of('.row:has(> .switch)')).toEqual(['min-block-size: 24px']);
+    // One line of a place in the middle of its 44px tile: 10px of padding, and 20px between 2px.
+    expect(of('.with-pin > :is(.field-icon, .text, .plain)')).toEqual(['margin-block: 2px']);
+    expect(of(':is(.cell.time, .todo-due-summary) > .field-end:dir(rtl)')).toEqual([
+      'transform: scaleX(-1)',
+    ]);
+  });
+
   it('allows the range to wrap within a part only when the part itself cannot fit', async () => {
     const { root } = await open({});
     const rule = declarations(
@@ -4920,14 +4977,13 @@ describe('the words that step back', () => {
     return (high + 0.05) / (low + 0.05);
   };
 
-  it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
+  it('writes every prompt and tag in --dim-text, a label in the text’s ink, and keeps --dim for marks', () => {
     const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
     expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
       // A menu's option that cannot be picked (choice-menu.ts).
       ".choice-option[aria-disabled='true'] | var(--dim-text, var(--secondary-text-color))",
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
-      '.key | var(--dim-text)',
       'button.done | var(--dim-text)',
       '.btn.words.cancel | var(--dim-text)',
     ]);
