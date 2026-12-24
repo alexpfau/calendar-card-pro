@@ -29,11 +29,16 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
-import * as Migrate from './config/migrate';
 import * as OverlayConfig from './config/overlay';
 import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
+import { VIEW_NAMES } from './config/v8/layouts';
+import * as UpgradeV8 from './config/v8/migrate';
+import * as OverlayV8 from './config/v8/overlay';
+import * as ResolveV8 from './config/v8/resolve';
+import * as RuntimeV8 from './config/v8/runtime';
+import * as ShapeV8 from './config/v8/shape';
 import * as ViewConfig from './config/view';
 import * as Actions from './interaction/actions';
 import * as AddEvent from './interaction/add-event';
@@ -112,6 +117,7 @@ import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import { entitySuggestion } from './translations/starter-names';
 import * as CalendarNames from './utils/calendar-names';
+import * as ChoiceCarry from './utils/choice-carry';
 import { inlineContentWidth } from './utils/content-box';
 import { CoreConditions } from './utils/core-conditions';
 import * as Dates from './utils/dates';
@@ -777,7 +783,7 @@ class CalendarCardPro extends LitElement {
    * the card is being edited, when leaving the page would take the editor with it, nor `overlay`
    * then, which would open over the editor. Such an action is no action at all: no tab stop,
    * ripple or hold indicator promises what a press then refuses. The overlay's own card never
-   * holds `overlay` (`OverlayConfig.overlayConfig`).
+   * holds `overlay` (`OverlayV8.composeFullSize`).
    *
    * @param kind - Which of the card's actions
    * @returns Whether a press of that kind runs something
@@ -1681,11 +1687,15 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The configuration as Home Assistant last handed it to `setConfig`, before defaults are merged
-   * in, which the overlay builds its card's from (`_openOverlay`).
+   * in, in the form the views read (`config/v8/runtime.ts`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
-  /** What reading the configuration as profiles did (`config/migrate.ts`). */
-  private _migration: Migrate.Migration | undefined;
+  /**
+   * The same in v8's shape (`config/v8/migrate.ts`), upgraded once per configuration: what the
+   * overlay builds its card's from (`_openOverlay`), and what this device's choices are kept under
+   * (`ChoiceCarry.keysOf`).
+   */
+  private _upgrade: UpgradeV8.Upgrade = { config: {} };
   private _futureConfig?: Pick<Types.Config, 'language'>;
 
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
@@ -8779,8 +8789,8 @@ class CalendarCardPro extends LitElement {
   setConfig(config: Partial<Types.Config>): void {
     this.given = { config };
     const wasBlocked = this._futureConfig !== undefined;
-    // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
-    if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
+    // The card reads every shape up to v8's (`config_version: 8`, backlog items 761, 762).
+    if (ShapeV8.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
       if (!wasBlocked && this.isConnected) this._stopCard();
       this._futureConfig = { language: config.language };
       this._endFirstPaintWait('todos');
@@ -8799,15 +8809,16 @@ class CalendarCardPro extends LitElement {
     for (const message of Config.findDeprecatedKeys(config)) {
       Logger.deprecation(message);
     }
-    // Every shape is read as profiles (backlog item 821): an older card is migrated in memory, and
-    // from here on `config` is the profile shape, with its calendars and lists flattened into the
-    // `entities` and `todo_lists` every reader takes.
-    const written = config;
+    // Every shape is read as v8's: an older card is upgraded in memory, and nothing is written. From
+    // here on `config` is that configuration in the form the views read, its layouts' modes in the
+    // four views' blocks and its profiles' calendars and lists flattened into the `entities` and
+    // `todo_lists` every reader takes.
+    const written = Config.withoutReading(config as Readonly<Record<string, unknown>>);
     this._writtenConfig = written;
     this._sourcelessRead = false;
-    const read = Config.readProfileConfig(config as Readonly<Record<string, unknown>>);
+    this._upgrade = UpgradeV8.upgrade(written);
+    const read = Config.readProfileConfig(RuntimeV8.toRuntime(this._upgrade.config));
     config = read.config as Partial<Types.Config>;
-    this._migration = read.migration;
     this._rawConfig = config as Readonly<Record<string, unknown>>;
 
     // Deep rather than a plain spread: a nested block the user writes partly — a
@@ -8837,16 +8848,6 @@ class CalendarCardPro extends LitElement {
     if (dropsTodos) {
       this._deactivateTodos();
       this._endFirstPaintWait('todos');
-    }
-    // The full-size card of a card with lists reads its own `view` as one of the layouts, else
-    // Grid, before the rule below: the opener's body decides whether it starts on To-dos
-    // (spec §8.6). One without lists reads it as it always has.
-    if (this.overlayFrame?.todos && !ViewConfig.VIEWS.includes(mergedConfig.view)) {
-      Logger.warn(
-        `Ignoring "overlay.view: ${JSON.stringify(mergedConfig.view)}": the full-size card opens ` +
-          'on a layout, and on To-dos where the card it opens from shows them. Opening "grid".',
-      );
-      mergedConfig.view = 'grid';
     }
     // `view: todos` on a card with lists starts on the To-dos view; the layout underneath is the
     // one a calendar choice returns to. On a card without lists it is a typo like any other.
@@ -8891,13 +8892,20 @@ class CalendarCardPro extends LitElement {
           'Each needs an icon; a name and an entity are text, and a tap_action is an action.',
       );
     }
-    for (const member of Config.unknownSwitcherViews(this.config)) {
-      // A card with lists offers To-dos for it; on one without, it names no layout, as before.
-      if (member === 'todos' && todos.kind !== 'none') continue;
-      Logger.warn(
-        'Layout left out of toolbar.view_switcher_layouts, as it names none: ' +
-          `${JSON.stringify(member)}. Expected ${ViewConfig.VIEWS.map((view) => `"${view}"`).join(', ')}.`,
-      );
+    // As written, since the upgrade leaves them out.
+    const unknown = [
+      ['toolbar.view_switcher_layouts', Config.unknownSwitcherViews(written), ViewConfig.VIEWS],
+      ['views', ResolveV8.unknownViews(written), VIEW_NAMES],
+    ] as const;
+    for (const [list, members, names] of unknown) {
+      for (const member of members) {
+        // A card with lists offers To-dos for it; on one without, it names no layout, as before.
+        if (member === 'todos' && todos.kind !== 'none') continue;
+        Logger.warn(
+          `Layout left out of ${list}, as it names none: ${JSON.stringify(member)}. ` +
+            `Expected ${names.map((name) => `"${name}"`).join(', ')}.`,
+        );
+      }
     }
     for (const entry of this.config.entities) {
       const unjudged =
@@ -9143,7 +9151,7 @@ class CalendarCardPro extends LitElement {
   }
 
   /** The configuration as Home Assistant last passed it, which `_syncDeviceChoice` reads. */
-  private _writtenConfig: unknown;
+  private _writtenConfig: Readonly<Record<string, unknown>> = {};
 
   /** Whether the chips of the profiles that hold nothing were read for this configuration. */
   private _sourcelessRead = false;
@@ -9163,24 +9171,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * An older card's device choices, carried to its profile shape once it is connected and not
-   * being edited (`_carryPendingChoice`).
+   * Whether v7's choices for the card wait to be carried until it is connected and not being
+   * edited (`_carryPendingChoice`).
    */
-  private _pendingImport: { rawConfig: unknown; migration: Migrate.Migration } | null = null;
+  private _pendingImport = false;
 
   /**
-   * Carries an older card's device choices to its profile shape, once it is connected and not being
-   * edited, and reads them again from there.
+   * Carries what v7 kept for the card on this device, once it is connected and not being edited,
+   * and reads it again from where v8 keeps it.
    *
    * @returns Whether it carried them
    */
   private _carryPendingChoice(): boolean {
-    const pending = this._pendingImport;
-    if (pending === null || !this.isConnected || this._isBeingEdited) return false;
+    if (!this._pendingImport || !this.isConnected || this._isBeingEdited) return false;
     // Connected and not edited, the sync carries them itself; a layout it brings is fitted at the
     // width already measured.
     this._configFingerprint = null;
-    this._syncDeviceChoice(pending.rawConfig);
+    this._syncDeviceChoice(this._writtenConfig);
     if (this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
     this.requestUpdate();
     return true;
@@ -9203,22 +9210,20 @@ class CalendarCardPro extends LitElement {
    * @returns True when the configuration is a different one from the last
    */
   private _syncDeviceChoice(rawConfig: unknown): boolean {
-    // Keyed by the profile shape, so a card keeps its device's choices across the save that
-    // writes that shape; an older card's first load carries them over once (backlog item 821).
-    const migration = this._migration;
-    const fingerprint = ViewChoice.configFingerprint(migration?.config ?? rawConfig);
+    // Keyed by v8's shape, so a card keeps its device's choices across the save that writes it; an
+    // older card's first load carries over what v7 kept (`ChoiceCarry`).
+    const fingerprint = ChoiceCarry.keyOf(this._upgrade.config);
     if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
     // Only a card that reads the device's choices carries them, so one that reads none still
     // touches no storage.
     const reads = this._wantsViewSwitcher || this._wantsLegend || this._todoSetup.kind !== 'none';
-    this._pendingImport = null;
-    if (migration && migration.config !== rawConfig && reads) {
+    this._pendingImport = false;
+    if (this._upgrade.config !== rawConfig && reads) {
       // Home Assistant says a card is the editor's preview only after it is configured, and a
       // preview, configured anew on every keystroke, must never move them: carried once it is
       // connected and known not to be one (`_startCard`).
-      if (!this.isConnected || this._isBeingEdited) this._pendingImport = { rawConfig, migration };
-      else
-        this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
+      if (!this.isConnected || this._isBeingEdited) this._pendingImport = true;
+      else this._importDeviceChoice();
     }
     this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;
@@ -9267,29 +9272,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Carries this device's choices for a card written in an older shape over to its profile shape,
-   * once: the layout, the hidden chips mapped to the profiles that hold them now, Only where its
-   * chip did not split, the to-do choices and the sidebar's width (`ViewChoice.importChoice`,
-   * `TodoChoice.importTodoChoice`). Nothing where the profile shape already has a choice.
-   *
-   * @param from - The fingerprint of the configuration as written
-   * @param to - The fingerprint of its profile shape
-   * @param migration - What reading it as profiles did
+   * Carries what v7 kept for this card on this device over to v8's stores, once: the layout, the
+   * hidden chips, Only, the to-do choices and the sidebar's width on every page
+   * (`ChoiceCarry.carryChoices`). Nothing where v8 already has a choice.
    */
-  private _importDeviceChoice(from: string, to: string, migration: Migrate.Migration): void {
-    const successors = migration.receipt.successors;
-    if (this._wantsViewSwitcher || this._wantsLegend) {
-      // What it moved is read again, even under a fingerprint the card already reads.
-      if (ViewChoice.importChoice(from, to, successors)) this._configFingerprint = null;
-    }
-    if (this._todoSetup.kind === 'none') return;
-    this._sidebarWidthKey = IMPORTED_WIDTH;
-    const path = this.ownerDocument.location?.pathname;
-    TodoChoice.importTodoChoice(
-      { fingerprint: from, widthKey: JSON.stringify([path, from]) },
-      { fingerprint: to, widthKey: JSON.stringify([path, to]) },
-      successors,
+  private _importDeviceChoice(): void {
+    const lists = this._todoSetup.kind !== 'none';
+    const carried = ChoiceCarry.carryChoices(
+      ChoiceCarry.keysOf(this._upgrade, this._writtenConfig),
+      [
+        ...(this._wantsViewSwitcher || this._wantsLegend ? (['view'] as const) : []),
+        ...(lists ? (['todos', 'width'] as const) : []),
+      ],
     );
+    if (!carried) return;
+    // What it moved is read again, even under a fingerprint the card already reads.
+    this._configFingerprint = null;
+    if (lists) this._sidebarWidthKey = IMPORTED_WIDTH;
   }
 
   /**
@@ -9361,30 +9360,19 @@ class CalendarCardPro extends LitElement {
    * device's state, so the full-size card opens as this one shows, and can neither add lists nor
    * widen the lock.
    *
+   * @param config - The full-size card's configuration, composed
    * @returns The opener's to-do state
    */
-  private _overlayTodos(): TodoConfig.OverlayTodos {
+  private _overlayTodos(config: Readonly<Record<string, unknown>>): TodoConfig.OverlayTodos {
     const lists = new Set(this._todoSetup.lists);
-    // The overlay offers To-dos as an `overlay.toolbar.view_switcher_layouts` the author wrote
-    // says, else where this card does, or where `todos.view_in` keeps it for the full-size card; its
-    // own `view` never starts it there (spec §8.6).
-    const overlay = this._rawConfig.overlay;
-    const written =
-      Helpers.isConfigBlock(overlay) && Helpers.isConfigBlock(overlay.toolbar)
-        ? overlay.toolbar.view_switcher_layouts
-        : undefined;
-    const authored = Array.isArray(written) ? (written as unknown[]) : undefined;
     return {
       setup: {
         ...this._todoSetup,
         startsOnTodos: false,
-        rawSwitcher: authored,
-        // A card with no calendars is its to-dos, whatever the switcher it writes leaves out.
-        reachable:
-          this._todoSetup.kind === 'todo-only' ||
-          (authored
-            ? authored.includes('todos')
-            : TodoConfig.fullSizeReachable(this.config, this._todoSetup)),
+        rawSwitcher: undefined,
+        // As the views full size offers say, every one of them where nothing says; its own `view`
+        // never starts it there (spec §8.6).
+        reachable: ResolveV8.readStarts(config, this._todoSetup.kind).offered.includes('todos'),
       },
       openerCardId: this._todoHost.cardId,
       draftOwner: this._todoHost.draftOwner,
@@ -9402,7 +9390,7 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Opens the card full size in the overlay (`rendering/overlay.ts`): its configuration with its
-   * `overlay:` block on top (`OverlayConfig.overlayConfig`), on the day pressed where a press on a
+   * `overlay:` block on top (`OverlayV8.composeFullSize`), on the day pressed where a press on a
    * day opened it and otherwise on the date in view, the calendars its legend hides hidden there
    * too. It grows out of the press, as a popover does, or out of
    * the card's middle without one, and starts focus where a press leaves no ring
@@ -9421,11 +9409,18 @@ class CalendarCardPro extends LitElement {
     }
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
-    const config = OverlayConfig.overlayConfig(this._rawConfig);
+    const upgraded = this._upgrade.config;
+    const config = OverlayV8.composeFullSize(upgraded);
+    const asked = Helpers.isConfigBlock(upgraded.overlay) ? upgraded.overlay.view : undefined;
+    if (asked !== undefined && asked !== config.view) {
+      Logger.warn(
+        `Ignoring "overlay.view: ${JSON.stringify(asked)}": the full-size card opens on a layout, ` +
+          `and on To-dos where the card it opens from shows them. Opening "${config.view as string}".`,
+      );
+    }
     const page = this._pages.pageRequested;
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
-    const sameLayout =
-      hasHeadingPick && OverlayConfig.overlayView(this.config) === this.effectiveView;
+    const sameLayout = hasHeadingPick && RuntimeV8.openingView(config) === this.effectiveView;
     const keepPick = sameLayout ? this.effectiveView === 'month' : this._pages.canCarryHeadingDay();
     const headingDay =
       hasHeadingPick && keepPick ? this._month.headingDayOnPage(page, new Date()) : null;
@@ -9435,13 +9430,7 @@ class CalendarCardPro extends LitElement {
           ? null
           : Paging.pageStart(page)
         : (headingDay ?? this._pages.dateInView());
-    const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
-    if (todos && !todos.lists) {
-      // A cold overlay resolves the opener's lists and settings until the frame can carry them:
-      // its profiles hold the lists, and its `todos:` block the settings.
-      if ('todos' in this._rawConfig) config.todos = this._rawConfig.todos;
-      else delete config.todos;
-    }
+    const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos(config);
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
       config,
@@ -9451,7 +9440,7 @@ class CalendarCardPro extends LitElement {
       ...(this._onlyActive !== null && { only: this._onlyActive }),
       ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
-      ...(OverlayConfig.overlaySize(this._rawConfig) === 'screen' && { screen: true }),
+      ...(OverlayConfig.overlaySize(upgraded) === 'screen' && { screen: true }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
       pointer: origin?.pointerType !== undefined,
@@ -13922,10 +13911,13 @@ class CalendarCardPro extends LitElement {
       sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
     };
     if (this._configFingerprint !== null) {
-      this._hiddenMatchesStorage = ViewChoice.forgetChoice(this._configFingerprint);
-      // The to-do choices go with it: the body, sidebar, hidden lists and list sort orders.
+      // The to-do choices go with it: the body, sidebar, hidden lists and list sort orders. So does
+      // what v7 kept and there was no room to carry, which would come back.
+      const keys = ChoiceCarry.keysOf(this._upgrade, this._writtenConfig);
+      this._hiddenMatchesStorage = ChoiceCarry.forgetChoices(keys, ['view']);
       if (this._todoSetup.kind !== 'none') {
-        TodoChoice.writeTodoChoice(this._configFingerprint, null);
+        const path = this.ownerDocument.location?.pathname;
+        ChoiceCarry.forgetChoices(keys, ['todos', 'width'], path);
       }
     }
     if (this._todoSetup.kind !== 'none') {
@@ -13970,7 +13962,7 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
     const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
-    // Only goes with the chips' choices (backlog item 823), which `forgetChoice` forgot.
+    // Only goes with the chips' choices (backlog item 823), which `forgetChoices` forgot.
     const leftOnly = this._only !== null;
     this._only = null;
     this._onlyStatus = '';

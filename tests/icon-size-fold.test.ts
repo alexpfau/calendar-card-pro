@@ -373,6 +373,12 @@ interface CardUnderTest extends HTMLElement {
   updateComplete: Promise<boolean>;
 }
 
+/** A path as a card draws it: a forecast's stands in a layout's block, beside its entity. */
+const onCard = (view: Types.EffectiveView, path: string, value: unknown) =>
+  path.startsWith('weather.')
+    ? { weather_entity: 'weather.home', [View.OVERRIDE_BLOCK_BY_VIEW[view]!]: at(path, value) }
+    : at(path, value);
+
 /**
  * Mount a real card and read the custom properties off the rendered `ha-card`.
  *
@@ -412,8 +418,8 @@ describe('the rendered card', () => {
       ['column', '1.5 em', '1.5em'],
       ['column', 'large', DEFAULT],
       ['grid', '50%', DEFAULT],
-    ])('in %s view draws %o at %o', async (view, input, size) => {
-      const style = await renderedProperties({ view, ...at(path, input) });
+    ] as const)('in %s view draws %o at %o', async (view, input, size) => {
+      const style = await renderedProperties({ view, ...onCard(view, path, input) });
 
       expect(style.getPropertyValue(property)).toBe(size);
     });
@@ -431,7 +437,10 @@ describe('the rendered card', () => {
     async (path, property) => {
       // Kept rather than dropped: the flag is what let the configured size outrank a card-mod
       // `!important` on the same property, and a size alone would lose to it.
-      const style = await renderedProperties({ view: 'list', ...at(path, '20px !important') });
+      const style = await renderedProperties({
+        view: 'list',
+        ...onCard('list', path, '20px !important'),
+      });
 
       expect(style.getPropertyValue(property)).toBe('20px');
       expect(style.getPropertyPriority(property)).toBe('important');
@@ -449,7 +458,7 @@ describe('a folded icon size is reported', () => {
     const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
 
-    card.setConfig({ entities: ['calendar.personal'], ...at(path, 'big') });
+    card.setConfig({ entities: ['calendar.personal'], ...onCard('list', path, 'big') });
 
     const reports = warn.mock.calls.filter(([message]) => String(message).includes(path));
     expect(reports).toHaveLength(1);

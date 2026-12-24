@@ -268,6 +268,12 @@
  * An open editor's labels, its switch's row and its Start and End's shared columns, the location's
  * place in its tile and the closed row's chevron right to left (backlog item 934) change only the
  * event popover's stylesheet fingerprint.
+ *
+ * v8 keeps a device's choices in stores of its own, under the configuration in v8's shape
+ * (`utils/choice-carry.ts`): the records name the new store, and an older card reads the old one
+ * once more, for what it could carry over. A key Full Size never read, such as `overlay.todos`, no
+ * longer makes it another card, so those variants record what the plain card does. No line of any
+ * card's DOM moved.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

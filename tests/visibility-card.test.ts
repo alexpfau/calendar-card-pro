@@ -17,11 +17,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { storeBeforeV8 } from './helpers/device-choice';
 import type * as Types from '../src/config/types';
 import { SearchSession } from '../src/interaction/search-session';
 import * as EventUtils from '../src/utils/events';
 import * as Logger from '../src/utils/logger';
-import { configFingerprint, writeHiddenCalendars } from '../src/utils/view-choice';
+
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -404,7 +405,7 @@ describe('a calendar every entry of which is hidden', () => {
   });
 
   it('never lights reset, though the legend remembers it as hidden', async () => {
-    writeHiddenCalendars(configFingerprint(configFor()), [ANNA]);
+    storeBeforeV8(configFor(), { hidden: [ANNA] });
 
     const shown = await mount({}, { hass: makeHass({ user: 'u-ben' }) });
     expect(shown._differsFromConfiguration).toBe(true);

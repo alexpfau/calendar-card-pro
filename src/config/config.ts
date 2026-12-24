@@ -1848,6 +1848,23 @@ export function normalizeEntities(
 }
 
 /**
+ * A configuration as it could have been written. One the card already read, handed back whole,
+ * carries its flattened children beside its profiles: they are the profiles', and read again from
+ * them.
+ *
+ * @param raw - The configuration
+ * @returns It, the same object where nothing was read into it
+ */
+export function withoutReading(
+  raw: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  if (!Helpers.hasOwn(raw, '_profiles')) return raw;
+  const rest: Record<string, unknown> = { ...raw };
+  for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
+  return rest;
+}
+
+/**
  * The card's configuration as its runtime reads it (backlog item 821): migrated into profiles
  * (`config/migrate.ts`), whatever shape it was written in, with the profiles flattened into
  * `entities` and `todo_lists` in the shape every reader takes (`config/profiles.ts`). The
@@ -1861,14 +1878,7 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
   readonly profiles: Types.ProfileProjection;
   readonly migration: Migrate.Migration;
 } {
-  // A configuration the card already read, handed back whole, carries its flattened children
-  // beside its profiles: they are the profiles', and read again from them.
-  if (Object.prototype.hasOwnProperty.call(raw, '_profiles')) {
-    const rest: Record<string, unknown> = { ...raw };
-    for (const key of ['entities', 'todo_lists', '_profiles']) delete rest[key];
-    raw = rest;
-  }
-  const migration = Migrate.migrate(raw);
+  const migration = Migrate.migrate(withoutReading(raw));
   const flat = Profiles.flattenProfiles(
     migration.config.profiles,
     migration.config.accent_color,

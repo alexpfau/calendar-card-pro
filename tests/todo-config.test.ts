@@ -549,5 +549,12 @@ describe('the card reading its to-do lists', () => {
     card({ entities: ['calendar.anna'], toolbar });
     const without = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
     expect(without.filter((message) => /names none: "todos"/.test(message))).toHaveLength(1);
+
+    // The same for v8's own list, which names To-dos on any card.
+    vi.mocked(Logger.warn).mockClear();
+    card({ entities: undefined, profiles: [], views: ['agenda', 'todos', 'list'] });
+    const inV8 = vi.mocked(Logger.warn).mock.calls.map(([message]) => message);
+    expect(inV8.filter((message) => /left out of views/.test(message))).toHaveLength(1);
+    expect(inV8.some((message) => /names none: "list"/.test(message))).toBe(true);
   });
 });

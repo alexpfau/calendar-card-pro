@@ -1,5 +1,7 @@
 /**
- * What a device remembers for a card, carried into v8 once.
+ * Which card a device's choices belong to ({@link keyOf}), and what v7 kept for one, carried into v8
+ * once. `view-choice.ts` and `todo-choice.ts` read and write the choices themselves, under the key
+ * they are handed; how a card is known again is decided here alone.
  *
  * v7 keeps each choice under the fingerprint of a card's profile shape, or, on a device that has
  * not loaded the card since v7.1, under that of the YAML as written. v8 keeps it under the
@@ -16,25 +18,39 @@
  */
 
 import { isConfigBlock } from './helpers';
-import { type ChoiceStorage, deviceStorage } from './view-choice';
+import { TODO_CHOICE_STORAGE_KEY, WIDTH_STORAGE_KEY } from './todo-choice';
+import {
+  type ChoiceStorage,
+  STORED_VIEWS,
+  VIEW_CHOICE_STORAGE_KEY,
+  configFingerprint,
+  deviceStorage,
+} from './view-choice';
+import { migrate } from '../config/migrate';
+import type { Upgrade } from '../config/v8/migrate';
 
-/** The stores, and what v7 calls each. */
+/** The stores, by v7's name for each. The sidebar's is keyed by the page's path as well. */
 const STORES = {
   view: 'calendar_card_pro_view_choice',
   todos: 'calendar_card_pro_todo_choice',
-  /** Keyed by the page's path and the fingerprint together. */
   width: 'calendar_card_pro_sidebar_width',
 } as const;
+const NOW: Readonly<Record<keyof typeof STORES, string>> = {
+  view: VIEW_CHOICE_STORAGE_KEY,
+  todos: TODO_CHOICE_STORAGE_KEY,
+  width: WIDTH_STORAGE_KEY,
+};
 
 /** One of the stores. */
 export type ChoiceStore = keyof typeof STORES;
 
 /** v8's name for a store. */
-export const storeName = (store: ChoiceStore): string => `${STORES[store]}_v8`;
+export const storeName = (store: ChoiceStore): string => NOW[store];
 
 /** The most records a store keeps, the oldest going first, as in v7. */
 const MAX_RECORDS = 50;
 
+type Successors = Readonly<Record<string, ReadonlyArray<string>>>;
 type Choice = Record<string, unknown>;
 type Records = Record<string, Choice>;
 
@@ -46,6 +62,37 @@ export interface CardKeys {
   readonly profiles: string;
   /** The YAML's as written, which came before. */
   readonly written: string;
+}
+
+/** The keys, and what each filter key from before profiles became. */
+export interface OldKeys extends CardKeys {
+  readonly successors: Successors;
+}
+
+/**
+ * What a card's choices are kept under.
+ *
+ * @param config - The configuration in v8's shape, which the first save doesn't change
+ * @returns The key
+ */
+export const keyOf = (config: Readonly<Record<string, unknown>>): string =>
+  configFingerprint(config);
+
+/**
+ * The same with what v7 kept them under, which only a card not in v8's shape yet asks for.
+ *
+ * @param upgrade - The card's upgrade
+ * @param written - The configuration as written
+ * @returns The keys
+ */
+export function keysOf(upgrade: Upgrade, written: Readonly<Record<string, unknown>>): OldKeys {
+  const { config, receipt } = upgrade.profiles ?? migrate(written);
+  return {
+    key: keyOf(upgrade.config),
+    profiles: configFingerprint(config),
+    written: configFingerprint(written),
+    successors: receipt.successors,
+  };
 }
 
 /** Every record of a store, or undefined where it can't be read, or is a newer version's. */
@@ -87,24 +134,13 @@ function writeRecords(storage: ChoiceStorage, name: string, choices: Records): b
   }
 }
 
-/** v7's layouts in v8's words. Month and Time Grid open in the mode the card says. */
-const VIEWS_NOW: Readonly<Record<string, Choice>> = {
-  list: { view: 'agenda', mode: 'list' },
-  column: { view: 'agenda', mode: 'day_cards' },
-  grid: { view: 'time_grid' },
-  month: { view: 'month' },
-};
-
 /**
  * A record in v8's words: its layout, and the filter's keys where they are from before profiles,
- * which an upgrade into profiles gave successors (`view-choice.ts` › `importChoice`).
+ * which an upgrade into profiles gave successors.
  */
-function translate(
-  old: Choice,
-  successors: Readonly<Record<string, ReadonlyArray<string>>>,
-): Choice | undefined {
+function translate(old: Choice, successors: Successors): Choice | undefined {
   const { view, ...rest } = old;
-  const next: Choice = { ...VIEWS_NOW[String(view)], ...rest };
+  const next: Choice = { ...(STORED_VIEWS as Record<string, Choice>)[String(view)], ...rest };
   for (const list of ['hidden', 'hiddenLists']) {
     if (!Array.isArray(next[list])) continue;
     next[list] = [
@@ -135,21 +171,20 @@ function readWidthKey(key: string): [unknown, unknown] {
  * Carries what a device chose for a card from v7's stores to v8's, once, every page's sidebar
  * width at the same time.
  *
- * @param keys - The card's fingerprints
+ * @param keys - The card's keys
  * @param stores - The stores the card reads
- * @param successors - What each filter key from before profiles became
- *   (`MigrationReceipt.successors`)
  * @param storage - Where choices are kept
  * @param now - The time of the move, which orders the records
+ * @returns Whether it carried any
  */
 export function carryChoices(
-  keys: CardKeys,
+  keys: OldKeys,
   stores: ReadonlyArray<ChoiceStore>,
-  successors: Readonly<Record<string, ReadonlyArray<string>>>,
   storage: ChoiceStorage | null = deviceStorage(),
   now: number = Date.now(),
-): void {
-  if (!storage) return;
+): boolean {
+  if (!storage) return false;
+  let carried = false;
   for (const store of stores) {
     const old = readRecords(storage, STORES[store]);
     const kept = readRecords(storage, storeName(store));
@@ -163,7 +198,7 @@ export function carryChoices(
       );
       for (const key of mine) {
         const to = store === 'width' ? widthKey(readWidthKey(key)[0], keys.key) : keys.key;
-        const record = translate(old[key], from === keys.profiles ? {} : successors);
+        const record = translate(old[key], from === keys.profiles ? {} : keys.successors);
         found.set(key, record && to);
         if (record === undefined || Object.prototype.hasOwnProperty.call(kept, to)) continue;
         kept[to] = { ...record, at: now };
@@ -173,11 +208,13 @@ export function carryChoices(
     const holds = newest(kept);
     const lasts = (to: string) => Object.prototype.hasOwnProperty.call(holds, to);
     if ([...added].some(lasts) && !writeRecords(storage, storeName(store), holds)) continue;
+    carried ||= [...added].some(lasts);
     const gone = [...found].filter(([, to]) => to === undefined || lasts(to));
     if (gone.length === 0) continue;
     for (const [key] of gone) delete old[key];
     writeRecords(storage, STORES[store], old);
   }
+  return carried;
 }
 
 /**
@@ -212,7 +249,7 @@ export function readChoice(
 export function forgetChoices(
   keys: CardKeys,
   stores: ReadonlyArray<ChoiceStore>,
-  path: string | undefined,
+  path?: string,
   storage: ChoiceStorage | null = deviceStorage(),
 ): boolean {
   if (!storage) return false;

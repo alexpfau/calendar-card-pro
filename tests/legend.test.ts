@@ -30,6 +30,7 @@ import {
 } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { VIEW_CHOICE_BEFORE_V8, storeBeforeV8 } from './helpers/device-choice';
 import { expectTapControl } from './tap-control';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
@@ -40,11 +41,8 @@ import { cardStyles } from '../src/rendering/styles';
 import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
   readHiddenCalendars,
   readViewChoice,
-  writeHiddenCalendars,
-  writeViewChoice,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
@@ -887,14 +885,16 @@ describe('a hidden calendar', () => {
   });
 
   it('is shown again, and toggles nothing, while the card is being edited', async () => {
-    writeHiddenCalendars(configFingerprint(configFor()), [BEN]);
+    storeBeforeV8(configFor(), { hidden: [BEN] });
     const card = await mount({}, { flag: 'preview' });
 
     expect(titles(card)).toContain('Football');
     expect(describeChips(card).every(({ pressed }) => pressed === 'true')).toBe(true);
     await press(card, ANNA);
     expect(titles(card)).toContain('Dentist');
-    expect(readHiddenCalendars(configFingerprint(configFor()))).toEqual([BEN]);
+    // The preview moves nothing either.
+    expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toContain(BEN);
+    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toBeNull();
 
     // Leaving the editor brings the device's choice back, from the same events.
     const events = card.events;
@@ -947,7 +947,7 @@ describe('the hidden calendars a device remembers', () => {
   });
 
   it('are remembered without a view switcher, and beside a view the switcher chose', async () => {
-    writeViewChoice(configFingerprint(configFor()), 'grid');
+    storeBeforeV8(configFor(), { view: 'grid' });
     const card = await mount();
     // The view choice moves to the configuration the card reads, through its upgrade.
     const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
@@ -962,7 +962,7 @@ describe('the hidden calendars a device remembers', () => {
   });
 
   it('leave out any calendar the configuration no longer shows', async () => {
-    writeHiddenCalendars(configFingerprint(configFor()), ['calendar.zoe', BEN]);
+    storeBeforeV8(configFor(), { hidden: ['calendar.zoe', BEN] });
     const card = await mount();
 
     expect(describeChips(card).map(({ name, pressed }) => [name, pressed])).toEqual([
@@ -1000,11 +1000,11 @@ describe('the hidden calendars a device remembers', () => {
     const config = configFor({
       toolbar: { show: true, add_event: false, view_switcher: false, legend: false },
     });
-    writeHiddenCalendars(configFingerprint(config), [BEN]);
+    storeBeforeV8(config, { hidden: [BEN] });
     const card = await mount({}, { config });
 
     expect(titles(card)).toContain('Football');
-    expect(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)).toContain(BEN);
+    expect(localStorage.getItem(VIEW_CHOICE_BEFORE_V8)).toContain(BEN);
   });
 });
 
@@ -1069,8 +1069,7 @@ describe('a calendar left out of the legend', () => {
     // Remembered from before it was left out, or announced by another card: a calendar with no
     // chip has no way back, so nothing may hide it. Anna, still listed, stays hidden.
     const config = configFor({ ...BEN_OUT, toolbar: { ...LEGEND_ONLY, legend: 'menu' } });
-    const fingerprint = configFingerprint(config);
-    writeHiddenCalendars(fingerprint, [BEN, ANNA]);
+    storeBeforeV8(config, { hidden: [BEN, ANNA] });
     const card = await mount({}, { config });
 
     expect(titles(card)).toEqual(['Recycling', 'Football', 'Team lunch']);
@@ -1126,7 +1125,7 @@ describe('a calendar left out of the legend', () => {
 
   it('reads no hidden calendars once every calendar is left out', async () => {
     const config = configFor({ ...ALL_OUT, toolbar: { ...LEGEND_ONLY, legend: 'menu' } });
-    writeHiddenCalendars(configFingerprint(config), [BEN]);
+    storeBeforeV8(config, { hidden: [BEN] });
     const card = await mount({}, { config });
 
     expect(titles(card)).toContain('Football');
@@ -1412,9 +1411,7 @@ describe('chips too wide for the heading row', () => {
   });
 
   it('leave a button that carries a mark while a calendar is hidden', async () => {
-    writeHiddenCalendars(configFingerprint(configFor({ title: 'Family', toolbar: FOLDING })), [
-      BEN,
-    ]);
+    storeBeforeV8(configFor({ title: 'Family', toolbar: FOLDING }), { hidden: [BEN] });
     const card = await mountFolded();
 
     expect(legendButton(card)!.classList).toContain('filtered');
@@ -2025,10 +2022,9 @@ describe("the menu the legend's button opens", () => {
     // Every calendar shown again and nothing to show: hide_when_empty acts, and a modal menu
     // left open over a hidden card would keep the page inert under nothing.
     answerFromFixture({});
-    writeHiddenCalendars(
-      configFingerprint(configFor({ title: 'Family', toolbar: MENU, hide_when_empty: true })),
-      [BEN],
-    );
+    storeBeforeV8(configFor({ title: 'Family', toolbar: MENU, hide_when_empty: true }), {
+      hidden: [BEN],
+    });
     const card = await mountMenu({ hide_when_empty: true });
     expect(card.hidden).toBe(false);
     await open(card);
@@ -2477,8 +2473,7 @@ describe("the menu's Show all and Hide all", () => {
   });
 
   it('show every calendar again with Show all, and remember that too', async () => {
-    const fingerprint = configFingerprint(configFor({ title: 'Family', toolbar: MENU }));
-    writeHiddenCalendars(fingerprint, [BEN, FAMILY]);
+    storeBeforeV8(configFor({ title: 'Family', toolbar: MENU }), { hidden: [BEN, FAMILY] });
     const card = await mountMenu();
     await open(card);
     expect(titles(card)).toEqual(['Dentist', 'Team lunch']);
@@ -2609,10 +2604,9 @@ describe("the menu's Show all and Hide all", () => {
   it('close the menu before Show all lets hide_when_empty hide the card', async () => {
     // A modal menu left open over a hidden card would keep the page inert under nothing.
     answerFromFixture({});
-    writeHiddenCalendars(
-      configFingerprint(configFor({ title: 'Family', toolbar: MENU, hide_when_empty: true })),
-      [BEN],
-    );
+    storeBeforeV8(configFor({ title: 'Family', toolbar: MENU, hide_when_empty: true }), {
+      hidden: [BEN],
+    });
     const card = await mountMenu({ hide_when_empty: true });
     await open(card);
 

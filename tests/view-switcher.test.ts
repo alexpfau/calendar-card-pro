@@ -15,12 +15,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { choiceKey } from './helpers/device-choice';
 import { computeColumnThresholdPx } from './helpers/view-oracle';
 import { withoutComments } from './helpers/without-comments';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import {
   computeColumnThresholdPxFor,
@@ -30,11 +30,7 @@ import {
 import { cardStyles } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
-import {
-  VIEW_CHOICE_STORAGE_KEY,
-  configFingerprint,
-  readViewChoice,
-} from '../src/utils/view-choice';
+import { VIEW_CHOICE_STORAGE_KEY, readViewChoice } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -100,9 +96,8 @@ interface CardUnderTest extends HTMLElement {
   readonly updateComplete: Promise<boolean>;
 }
 
-/** The fingerprint a card keys its device's choices by: its configuration's profile shape's. */
-const cardFingerprint = (config: unknown): string =>
-  configFingerprint(migrate(config as Record<string, unknown>).config);
+/** The fingerprint a card keys its device's choices by: its configuration in v8's shape's. */
+const cardFingerprint = (config: unknown): string => choiceKey(config);
 
 describe('layout trial in the paired editor preview', () => {
   it('uses the dashboard fit at startup and when explicitly picking Starting Layout', async () => {

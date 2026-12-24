@@ -8,11 +8,11 @@ import type { CSSResult } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { declarations } from './helpers/css-declarations';
+import { choiceKey } from './helpers/device-choice';
 import { headingDatePicker, pickHeadingDay } from './helpers/heading-date-picker';
 import { memoryStorage } from './memory-storage';
 import { spyOnPopovers } from './popover-spy';
 import * as Constants from '../src/config/constants';
-import { migrate } from '../src/config/migrate';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
@@ -501,6 +501,45 @@ describe('opening on the day pressed', () => {
     ).toBe('2026-11-24');
   });
 
+  it('opens in Day where full size is set to one day, and keeps the pressed day through a switch', async () => {
+    const card = await mount({
+      view: 'month',
+      list: { days_to_show: 14 },
+      overlay: { view: 'grid', days_to_show: 1 },
+    });
+    tap(monthCell(card, 26));
+    await settle();
+    const full = inner()!;
+    full.fitToWidth(1200);
+    await settle();
+    const shown = () =>
+      [...full.shadowRoot!.querySelectorAll('[id^="calendar-card-day-"]')].map((head) =>
+        head.id.slice('calendar-card-day-'.length),
+      );
+    expect(shown()).toEqual(['2026-11-26']);
+    expect(full.shadowRoot!.textContent).toContain('Dentist');
+    const pick = async (view: string) => {
+      const find = (selector: string) =>
+        full.shadowRoot!.querySelector<HTMLButtonElement>(selector);
+      find('.view-switcher-pill')?.click();
+      await settle();
+      find(
+        `.layout-menu-row[data-view="${view}"], .view-switcher-segment[data-view="${view}"]`,
+      )!.click();
+      await settle();
+    };
+    // Every other view there shows the days it shows on the card, the pressed one among them.
+    await pick('column');
+    expect(shown()).toContain('2026-11-26');
+    expect(shown().length).toBeGreaterThan(1);
+    await pick('month');
+    expect(monthCell(full, 26)).toBeTruthy();
+    await pick('list');
+    expect(full.shadowRoot!.textContent).toContain('Dentist');
+    await pick('grid');
+    expect(shown()).toEqual(['2026-11-26']);
+  });
+
   it('opens on the day under the pointer from an event’s line a wide month lays across its week', async () => {
     const card = await mount({ view: 'month', event_tap_action: { action: 'none' } });
     // Each day of the month a hundred pixels wide, Monday first: Thursday the 19th from 300.
@@ -688,10 +727,8 @@ describe('what comes in and what stays out', () => {
 
   it('starts with the calendars the card’s legend hides, and stores nothing on the device', async () => {
     const config = { ...BASE, toolbar: { ...BASE.toolbar, view_switcher: true } };
-    // Keyed by the configuration's profile shape, as the card keys it, and by Ben's profile.
-    const fingerprint = ViewChoice.configFingerprint(
-      migrate(config as unknown as Record<string, unknown>).config,
-    );
+    // Keyed by the configuration in v8's shape, as the card keys it, and by Ben's profile.
+    const fingerprint = choiceKey(config);
     ViewChoice.writeHiddenCalendars(fingerprint, ['profile:ben']);
     const card = await mount({ toolbar: config.toolbar });
     const stored = localStorage.getItem(ViewChoice.VIEW_CHOICE_STORAGE_KEY);

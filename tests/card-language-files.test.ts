@@ -396,7 +396,7 @@ describe('a card in a language it loads', () => {
     const importer = vi.fn(async () => fileFor('de'));
     setLanguageImporter(importer);
     const { card } = recorded(
-      { config_version: 8, language: 'de', todo_lists: ['todo.chores'] },
+      { config_version: 9, language: 'de', todo_lists: ['todo.chores'] },
       home('en'),
     );
     document.body.appendChild(card);
