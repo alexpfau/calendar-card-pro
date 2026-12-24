@@ -1,0 +1,122 @@
+/**
+ * How tall the events area could be: what a form that scrolls inside the card asks before it is
+ * drawn (List's columns, the Day List beside its month).
+ *
+ * It is judged by the height available and never by the height drawn. A quiet week keeps its form,
+ * and a form that makes the card lower or taller cannot take itself away.
+ *
+ * What is available is the card's height, less everything on it but the events area: its title, its
+ * toolbar, its notices and its padding. The card's height is the one it is given (a Sections slot,
+ * full size), the one its author wrote, or else the most a card takes by itself: a month's default
+ * height, and never more than the screen leaves under Home Assistant's header.
+ */
+
+import { UI } from '../config/constants';
+
+/**
+ * The most a card without a height of its own takes, as a CSS length: a month's default height, or
+ * what the screen leaves. `svh`, so a phone's sliding browser bars never change it.
+ *
+ * @param toolbar - Whether the card draws a toolbar
+ * @returns The length
+ */
+export function screenCap(toolbar: boolean): string {
+  return `min(${UI.MONTH_CARD_HEIGHT[toolbar ? 'toolbar' : 'plain']}, 100svh - ${UI.SCREEN_CHROME}px)`;
+}
+
+/**
+ * A card's height as its author wrote it, or the most it takes by itself, as one CSS length.
+ *
+ * @param size - The height and the cap as `ViewConfig.resolveCardSize` gives them
+ * @param toolbar - Whether the card draws a toolbar
+ * @returns The length to measure
+ */
+export function roomHeight(
+  size: { readonly height: string; readonly max: string },
+  toolbar: boolean,
+): string {
+  const height = size.height === 'auto' ? screenCap(toolbar) : size.height;
+  return size.max === 'none' ? height : `min(${height}, ${size.max})`;
+}
+
+/**
+ * Whether a form that scrolls inside the card has the height it needs. It takes a little more to
+ * enter than to stay, so a card resting at the line keeps one form.
+ *
+ * @param roomPx - What the events area could take
+ * @param held - Whether the form is drawn now
+ * @returns True where it has
+ */
+export function hasRoom(roomPx: number, held: boolean): boolean {
+  return roomPx >= (held ? UI.EVENTS_ROOM_STAY : UI.EVENTS_ROOM_ENTER);
+}
+
+/**
+ * One card's reading of the room its events area could take. The length is measured on an element
+ * of its own, drawn nowhere, so it holds whatever the card draws now, and is heard when the screen
+ * changes it.
+ */
+export class EventsRoom {
+  private _probe: HTMLElement | null = null;
+  private _watch: ResizeObserver | null = null;
+
+  /**
+   * @param _root - The card's root
+   * @param _changed - Hears that the length measured last came out differently
+   */
+  constructor(
+    private readonly _root: () => ShadowRoot | null,
+    private readonly _changed: () => void,
+  ) {}
+
+  /**
+   * Reads the room.
+   *
+   * @param card - `ha-card`
+   * @param area - The events area
+   * @param height - The card's height as a CSS length ({@link roomHeight}), or null where it fills
+   *   one it is given
+   * @returns The room in the card's own CSS pixels, or null where nothing is laid out
+   */
+  read(card: HTMLElement, area: HTMLElement, height: string | null): number | null {
+    if (card.offsetHeight <= 0 || area.offsetWidth <= 0) return null;
+    const cardPx = height === null ? card.offsetHeight : this._measure(height);
+    const { paddingTop, paddingBottom } = getComputedStyle(area);
+    const content =
+      area.offsetHeight - (parseFloat(paddingTop) || 0) - (parseFloat(paddingBottom) || 0);
+    return Math.floor(cardPx - (card.offsetHeight - content));
+  }
+
+  /** Lets go of the element and its observer, as the card leaves the page or needs no room. */
+  release(): void {
+    this._watch?.disconnect();
+    this._watch = null;
+    this._probe?.remove();
+    this._probe = null;
+  }
+
+  /** A CSS length in pixels, as the card would resolve it. */
+  private _measure(length: string): number {
+    const root = this._root();
+    if (!root) return 0;
+    let probe = this._probe;
+    if (!probe) {
+      probe = this._probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      root.append(probe);
+      if (typeof ResizeObserver !== 'undefined') {
+        this._watch = new ResizeObserver(() => this._changed());
+        this._watch.observe(probe);
+      }
+    }
+    const hidden =
+      'position:fixed;visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:0;';
+    // The older unit first, for a browser that knows no `svh` (Safari before 15.4).
+    const style = `${hidden}height:${length.replace(/svh\b/g, 'vh')};height:${length}`;
+    if (probe.dataset.length !== length) {
+      probe.dataset.length = length;
+      probe.style.cssText = style;
+    }
+    return probe.offsetHeight;
+  }
+}
