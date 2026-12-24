@@ -694,3 +694,178 @@ describe('what a refresh someone asked for shows', () => {
     expect(callApi.mock.calls.length).toBe(before + 2);
   });
 });
+
+describe('a calendar that failed (backlog item 782)', () => {
+  const TURN = Constants.TIMING.REFRESH_MIN_TURN;
+  const CONFIRMATION = Constants.TIMING.REFRESH_CONFIRMATION;
+  const rows = (card: CardUnderTest) =>
+    [...root(card).querySelectorAll('.fetch-error-text')].map((text) => text.textContent!.trim());
+  const retry = (card: CardUnderTest, index = 0) =>
+    root(card).querySelectorAll<HTMLButtonElement>('.fetch-error-retry')[index];
+
+  /** Fail for these calendars, and answer for the others. */
+  function fail(...failing: string[]): void {
+    callApi.mockImplementation(async (_method: string, path: string) => {
+      if (failing.some((id) => path.includes(id))) throw new Error('unreachable');
+      return [];
+    });
+  }
+
+  const THREE = { entities: ['calendar.anna', 'calendar.ben', 'calendar.leo'] };
+
+  it('has a row of its own, beside those that loaded', async () => {
+    fail('calendar.ben', 'calendar.leo');
+    const card = await mount(THREE);
+    expect(rows(card)).toEqual(["Couldn't load: calendar.ben", "Couldn't load: calendar.leo"]);
+    expect(retry(card, 1).getAttribute('aria-label')).toBe('Retry, calendar.leo');
+  });
+
+  it('shares one row with the others where none loaded', async () => {
+    fail('calendar.');
+    const card = await mount(THREE);
+    expect(rows(card)).toEqual(["Couldn't load: calendar.anna, calendar.ben, calendar.leo"]);
+  });
+
+  it('is asked for again by Retry, once, and leaves once it answers, focus going to refresh', async () => {
+    fail('calendar.ben');
+    const card = await mount(THREE);
+    const button = retry(card);
+    button.focus();
+    const asked = callApi.mock.calls.length;
+
+    button.click();
+    await settle(card);
+    expect(callApi.mock.calls.length).toBe(asked + 3);
+    // Under way, it does nothing more, and keeps its focus through a load that fails again.
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    await advance(card, TURN);
+    await advance(card, CONFIRMATION);
+    expect(callApi.mock.calls.length).toBe(asked + 3);
+    expect(root(card).activeElement).toBe(button);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+
+    answerAtOnce();
+    button.click();
+    await advance(card, TURN);
+    expect(rows(card)).toEqual([]);
+    expect(root(card).activeElement).toBe(refreshButton(card));
+  });
+
+  it('hands focus to no other calendar’s Retry once its own recovers', async () => {
+    fail('calendar.ben', 'calendar.leo');
+    const card = await mount(THREE);
+    const leo = retry(card, 1);
+    retry(card).focus();
+    fail('calendar.leo');
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(rows(card)).toEqual(["Couldn't load: calendar.leo"]);
+    expect(retry(card)).toBe(leo);
+    expect(root(card).activeElement).toBe(refreshButton(card));
+  });
+
+  it('keeps every day from reading as free, whatever the card calls an empty day', async () => {
+    const notices = (card: CardUnderTest) =>
+      new Set(
+        [...root(card).querySelectorAll('.empty-day-title')].map((title) =>
+          title.textContent!.trim(),
+        ),
+      );
+    const config = {
+      ...THREE,
+      show_empty_days: true,
+      empty_day_text: 'Free!',
+      toolbar: { show: true, legend: 'menu' as const },
+    };
+    fail('calendar.ben');
+    const card = await mount(config);
+    expect(notices(card)).toEqual(new Set(['No events from the calendars that loaded']));
+    expect(notices(await mount({ ...config, view: 'column' }))).toEqual(
+      new Set(['No events from the calendars that loaded']),
+    );
+    // Hidden by the filter, the failed calendar takes nothing from a day.
+    root(card)
+      .querySelector<HTMLElement>('.legend-menu-row[data-calendar="profile:ben"] input')!
+      .click();
+    await settle(card);
+    expect(notices(card)).toEqual(new Set(['Free!']));
+    fail();
+    expect(notices(await mount(config))).toEqual(new Set(['Free!']));
+  });
+
+  it('keeps an empty day’s date, and focus on it, as the calendar recovers', async () => {
+    fail('calendar.ben');
+    const card = await mount({ ...THREE, show_empty_days: true });
+    const date = () => root(card).querySelector('.day-table:has(.empty-day-title) .date-column');
+    const before = date();
+    expect(before).not.toBeNull();
+    fail();
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(root(card).querySelector('.empty-day-title')!.textContent).toContain('No events');
+    expect(rows(card)).toEqual([]);
+    expect(date()).toBe(before);
+  });
+
+  it('leaves focus on the card itself where nothing else in it takes focus', async () => {
+    fail('calendar.ben');
+    const card = await mount({
+      ...THREE,
+      toolbar: { show: false },
+      tap_action: { action: 'none' },
+    });
+    const haCard = root(card).querySelector<HTMLElement>('ha-card')!;
+    retry(card).focus();
+    answerAtOnce();
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(rows(card)).toEqual([]);
+    expect(root(card).activeElement).toBe(haCard);
+    // A stop for that focus alone, given up as it leaves.
+    haCard.blur();
+    expect(haCard.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('says it again to a screen reader once a Retry fails, never on a render', async () => {
+    fail('calendar.ben');
+    const card = await mount(THREE);
+    const status = root(card).querySelector('.fetch-error-text')!;
+    expect(status.getAttribute('role')).toBe('status');
+    const words = () => [...status.childNodes].find((node) => node.textContent!.includes('ben'));
+    const before = words();
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+    expect(words()).toBe(before);
+
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(root(card).querySelector('.fetch-error-text')).toBe(status);
+    expect(words()).not.toBe(before);
+  });
+
+  it('is retried without the press reaching the card, and not while the card is edited', async () => {
+    fail('calendar.ben');
+    const bare = { ...THREE, toolbar: { show: false }, tap_action: { action: 'more-info' } };
+    const card = await mount(bare);
+    const heard = vi.fn();
+    for (const type of ['pointerdown', 'click'])
+      root(card).querySelector('ha-card')!.addEventListener(type, heard);
+    // A card holding a button is no button itself.
+    expect(root(card).querySelector('ha-card')!.getAttribute('role')).toBeNull();
+    retry(card).dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    retry(card).click();
+    await settle(card);
+    expect(heard).not.toHaveBeenCalled();
+
+    const edited = await mount(THREE, { flag: 'preview' });
+    const asked = callApi.mock.calls.length;
+    retry(edited).click();
+    await settle(edited);
+    expect(callApi.mock.calls.length).toBe(asked);
+  });
+});

@@ -179,7 +179,7 @@ fingerprint, so an edit starts afresh.
   as it is, and members it does not know are kept.
 - **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but
   each half lives under its own key, and a `storage` event on either re-reads that half alone
-  (`_handleStorageChanged`).
+  (`FilterController.handleStorageChanged`).
 
 ### Cold Loads
 

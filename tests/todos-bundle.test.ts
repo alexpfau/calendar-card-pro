@@ -233,6 +233,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // v8.0 kits start at 200 so they never collide with v7.3's.
   // A picture can be read as decoration and keep its words for where it fails (backlog item 783).
   200: ['2a779b8ed3459228'],
+  // The card's strings, which the kit hands over, say what the filter hides (backlog item 782).
+  201: ['b4b1d77cba7836f7'],
 };
 
 describe('the kit version', () => {

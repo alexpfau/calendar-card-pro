@@ -25,7 +25,7 @@ Find the change you are making, open the files named, and read the page beside t
 | One layout only                                       | `rendering/render.ts`, `rendering/column.ts`, `rendering/grid.ts` or `rendering/month.ts`, its styles in `rendering/styles/`, and `rendering/grid-controller.ts` or `rendering/month-controller.ts` for what it measures and keeps | [Rendering & Views](/architecture-rendering)                                                         |
 | What a tap, hold, swipe or drag does                  | `calendar-card-pro.ts`, `rendering/swipe-controller.ts`, `rendering/grid-edits-controller.ts`, `interaction/actions.ts`, `interaction/grid-draft.ts`, `interaction/grid-move.ts`                                                   | [Gesture Model](#gesture-model), then [Interaction & Event Writes](/architecture-interaction)        |
 | Adding, editing, moving or deleting events            | `rendering/event-popover.ts`, `interaction/popover-model.ts`, `interaction/event-details.ts`, `interaction/calendar-writes.ts`, `interaction/grid-move.ts`, and `rendering/grid-edits-controller.ts` for a dragged event           | [Interaction & Event Writes](/architecture-interaction)                                              |
-| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                                                  | [Toolbar & Navigation](/architecture-toolbar)                                                        |
+| The toolbar, paging, view switcher or calendar filter | `rendering/pages-controller.ts`, `rendering/toolbar.ts`, `rendering/filter-controller.ts`, `rendering/legend.ts`, `utils/paging.ts`                                                                                                | [Toolbar & Navigation](/architecture-toolbar)                                                        |
 | A configuration option or the editor                  | `config/`, `rendering/editor/`, then the module that reads the option                                                                                                                                                              | [Configuration Layers](#configuration-layers-editor-adoption), [Adding an Option](#adding-an-option) |
 | To-do lists: their loading, writes or surfaces        | `todos/`, `config/todo-config.ts`, `utils/todos-loader.ts`                                                                                                                                                                         | [The To-do File](#the-to-do-file), [To-do Lists](#to-do-lists)                                       |
 | Translations                                          | `translations/` for the card, `rendering/editor/translations/` for the editor                                                                                                                                                      | [Adding Translations](/contributing#adding-translations)                                             |
@@ -125,6 +125,7 @@ src/
 │   ├── render.ts                 # Card shell and the list view
 │   ├── card-size.ts              # The whole card's height in every layout
 │   ├── toolbar.ts                # Header toolbar and its controls
+│   ├── filter-controller.ts      # The calendar filter's part of the card: what it hides, its memory
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
 │   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
@@ -591,11 +592,12 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
 1. **`calendar-card-pro.ts`** coordinates the lifecycle, state, gestures, timers and live
    subscriptions. It skips a render whose only change is a `hass` that changed nothing it draws
    (`shouldUpdate`, `utils/hass-relevance.ts`); `tests/hass-relevance.test.ts` reconciles that rule
-   with every `hass` read, so a new reader the rule misses fails there. What one view measures, keeps
-   and times is in a controller beside its renderer (`rendering/month-controller.ts`,
+   with every `hass` read, so a new reader the rule misses fails there. What one view measures,
+   keeps and times is in a controller beside its renderer (`rendering/month-controller.ts`,
    `rendering/grid-controller.ts`), and so are the lanes, the scrolling events area, the swipe, the
-   edits in Grid and the pages (`lanes-`, `scroll-`, `swipe-`, `grid-edits-` and
-   `pages-controller.ts`). The card makes each once and calls it at its own points of the lifecycle. A controller reaches the card only through the interface it declares (`MonthHost`,
+   edits in Grid, the pages and the calendar filter (`lanes-`, `scroll-`, `swipe-`, `grid-edits-`,
+   `pages-` and `filter-controller.ts`). The card makes each once and calls it at its own points of
+   the lifecycle. A controller reaches the card only through the interface it declares (`MonthHost`,
    `GridHost`), which `_makeViewHost` implements for all of them.
 2. **`config/`** validates and resolves the authored configuration: `DEFAULT_CONFIG`, entity
    normalization, change detection and the `toolbar:` reader in `config.ts`, and view resolution,

@@ -633,7 +633,7 @@ describe('the view switcher', () => {
     // would be: at the start of the block it shares with the month.
     expect(
       Array.from(root.querySelector('.header-container')!.children).map((row) => row.className),
-    ).toEqual(['card-toolbar toolbar-actions', 'card-toolbar toolbar-heading']);
+    ).toEqual(['card-toolbar toolbar-actions', 'card-toolbar toolbar-heading', 'legend-status']);
     expect(root.querySelector('.toolbar-identity')!.firstElementChild!.className).toBe(
       'card-header-placeholder',
     );

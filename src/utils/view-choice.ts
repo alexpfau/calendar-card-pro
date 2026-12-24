@@ -16,7 +16,7 @@
  *
  * Every tab of the browser shares the one entry, so the legend's half is kept in step across
  * them: a tab hears another's write as a `storage` event ({@link hiddenCalendarsChange}) and
- * reads the entry again when it comes back ({@link readStoredHiddenCalendars}). Without that, a
+ * reads the entry again when it comes back ({@link readStoredFilter}). Without that, a
  * stale tab writes its whole hidden set over a newer one, and brings back calendars a reset in
  * another tab had shown. The switcher's half needs neither: a view is written as a patch of its
  * own half, never as a copy of a set read earlier, so a stale tab cannot restore one.
@@ -345,27 +345,36 @@ export function readHiddenCalendars(
   return readAll(storage)[fingerprint]?.hidden ?? [...start];
 }
 
+/** What the filter chose for a configuration on this device ({@link readStoredFilter}). */
+export interface StoredFilter {
+  /** Entity ids of the hidden calendars; the configured start where the device chose nothing. */
+  readonly hidden: string[];
+  /** What Only shows, a chip's key or {@link ONLY_UNASSIGNED}; undefined for everyone. */
+  readonly only: string | undefined;
+}
+
 /**
- * The calendars the legend hides for a configuration, as the storage holds them now, or
- * undefined when it cannot be read.
+ * The calendars the legend hides for a configuration and what its Only shows, as the storage holds
+ * them now, from one read of the entry both ride in; undefined when it cannot be read.
  *
- * {@link readHiddenCalendars} answers an empty list for both, which is right for a card
- * starting up and wrong for one catching up: there, an unreadable storage says nothing, and
+ * {@link readHiddenCalendars} answers an empty list where it cannot be read, which is right for a
+ * card starting up and wrong for one catching up: there, an unreadable storage says nothing, and
  * must not show every calendar again.
  *
  * @param fingerprint - From {@link configFingerprint}
  * @param storage - Where choices are kept
  * @param start - The calendars the configuration starts hidden, for a device that chose nothing
- * @returns Entity ids, an empty list when every calendar is shown, or undefined
+ * @returns Both choices, or undefined
  */
-export function readStoredHiddenCalendars(
+export function readStoredFilter(
   fingerprint: string,
   storage: ChoiceStorage | null = deviceStorage(),
   start: ReadonlyArray<string> = [],
-): string[] | undefined {
+): StoredFilter | undefined {
   const text = readText(storage);
   if (text === undefined) return undefined;
-  return parseAll(text)[fingerprint]?.hidden ?? [...start];
+  const choice = parseAll(text)[fingerprint];
+  return { hidden: choice?.hidden ?? [...start], only: choice?.only };
 }
 
 /**
@@ -388,21 +397,6 @@ export function writeHiddenCalendars(
   now: number = Date.now(),
 ): boolean {
   return updateChoice(fingerprint, { hidden: hiddenIds(hidden) }, storage, now);
-}
-
-/**
- * What the filter's Only shows on this device for a configuration (backlog item 823).
- *
- * @param fingerprint - From {@link configFingerprint}
- * @param storage - Where choices are kept
- * @returns A chip's key or {@link ONLY_UNASSIGNED}; undefined while it shows everyone, or where the
- *   storage cannot be read
- */
-export function readOnlyChoice(
-  fingerprint: string,
-  storage: ChoiceStorage | null = deviceStorage(),
-): string | undefined {
-  return readAll(storage)[fingerprint]?.only;
 }
 
 /**

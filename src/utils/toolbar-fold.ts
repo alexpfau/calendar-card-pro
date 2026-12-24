@@ -305,7 +305,7 @@ export interface ChipStripMeasure {
   neededPx: number;
   /**
    * The room the heading row leaves chips that fit: the row less the month in full, the arrows,
-   * and the row's gap either side of the chips (`_legendChipsRoom`).
+   * and the row's gap either side of the chips (`FilterController._legendChipsRoom`).
    */
   fitRoomPx: number;
   /**
