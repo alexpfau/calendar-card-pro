@@ -676,7 +676,7 @@ describe('every pass starts from the rendered title', () => {
     // measured uncut, the address would be withdrawn for a line nobody can read.
     const element = block({ height: 20, ...PEDIATRICIAN });
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -694,7 +694,7 @@ describe('every pass starts from the rendered title', () => {
     });
     measurable();
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(cutWord(element)).toBe('Pediatrician');
     expect(location.classList.contains('grid-event-detail-clipped')).toBe(false);

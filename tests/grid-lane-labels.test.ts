@@ -553,7 +553,7 @@ describe('a text label in a narrow block', () => {
     // The pass itself, not the function: without the call the label overflows its summary,
     // the title is refused its normal place, and the fallback leaves nothing marked.
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _grid: { applyGridDisclosureSafety(): void };
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -562,7 +562,7 @@ describe('a text label in a narrow block', () => {
     root.append(block);
     measurable();
 
-    card._applyGridDisclosureSafety();
+    card._grid.applyGridDisclosureSafety();
 
     expect(block.querySelector('.calendar-label')!.hasAttribute(LABEL_CUT)).toBe(true);
     expect(block.dataset.gridTitleFit).toBeUndefined();

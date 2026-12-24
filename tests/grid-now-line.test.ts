@@ -24,12 +24,14 @@ interface CardUnderTest extends HTMLElement {
   isInitialLoad: boolean;
   updateComplete: Promise<boolean>;
   requestUpdate(): void;
-  _nowLineTimerId: number | null;
-  _nowLineDayKey: string | null;
+  _grid: {
+    nowLineTimerId: number | null;
+    nowLineDayKey: string | null;
+    wantsNowLine: boolean;
+    syncNowLineTimer(): void;
+    tickNowLine(): void;
+  };
   _lastUpdateTime: number;
-  _wantsNowLine: boolean;
-  _syncNowLineTimer(): void;
-  _tickNowLine(): void;
   updateEvents(mode?: string | boolean): Promise<void>;
 }
 
@@ -67,21 +69,21 @@ describe('the timer runs only where there is a line to move', () => {
   it('does not run in list view', async () => {
     const element = await mounted({ view: 'list' });
 
-    expect(element._wantsNowLine).toBe(false);
-    expect(element._nowLineTimerId).toBeNull();
+    expect(element._grid.wantsNowLine).toBe(false);
+    expect(element._grid.nowLineTimerId).toBeNull();
   });
 
   it('does not run in column view', async () => {
     const element = await mounted({ view: 'column' });
 
-    expect(element._nowLineTimerId).toBeNull();
+    expect(element._grid.nowLineTimerId).toBeNull();
   });
 
   it('runs in grid view', async () => {
     const element = await mounted({ view: 'grid' });
 
-    expect(element._wantsNowLine).toBe(true);
-    expect(element._nowLineTimerId).not.toBeNull();
+    expect(element._grid.wantsNowLine).toBe(true);
+    expect(element._grid.nowLineTimerId).not.toBeNull();
   });
 
   // Starting a timer for a card that cannot display a line would make it pay a repaint a
@@ -89,35 +91,38 @@ describe('the timer runs only where there is a line to move', () => {
   it('does not run when the line is switched off', async () => {
     const element = await mounted({ view: 'grid', time_grid: { show_now_line: false } });
 
-    expect(element._wantsNowLine).toBe(false);
-    expect(element._nowLineTimerId).toBeNull();
+    expect(element._grid.wantsNowLine).toBe(false);
+    expect(element._grid.nowLineTimerId).toBeNull();
   });
 });
 
 describe('the timer is released', () => {
   it('stops when the card is disconnected', async () => {
     const element = await mounted({ view: 'grid' });
-    expect(element._nowLineTimerId).not.toBeNull();
+    expect(element._grid.nowLineTimerId).not.toBeNull();
 
     element.remove();
 
-    expect(element._nowLineTimerId).toBeNull();
+    expect(element._grid.nowLineTimerId).toBeNull();
   });
 
   // Lit does not cancel an update scheduled before the element left the document, so
-  // `updated()` can still call `_syncNowLineTimer` after `disconnectedCallback` stopped
+  // `updated()` can still call `_grid.syncNowLineTimer` after `disconnectedCallback` stopped
   // the interval. Without an `isConnected` guard that path re-opens the timer on a
   // detached card — the same leak shape `_syncEntityColors` already guards against.
   it('does not restart the timer when sync runs after disconnect', async () => {
     const element = await mounted({ view: 'grid' });
-    expect(element._nowLineTimerId).not.toBeNull();
+    expect(element._grid.nowLineTimerId).not.toBeNull();
 
     element.remove();
-    expect(element._nowLineTimerId).toBeNull();
+    expect(element._grid.nowLineTimerId).toBeNull();
 
-    element._syncNowLineTimer();
+    element._grid.syncNowLineTimer();
 
-    expect(element._nowLineTimerId, 'updated() after detach must not re-arm the line').toBeNull();
+    expect(
+      element._grid.nowLineTimerId,
+      'updated() after detach must not re-arm the line',
+    ).toBeNull();
   });
 
   it('stops while the tab is hidden and restarts when it returns', async () => {
@@ -125,24 +130,24 @@ describe('the timer is released', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
 
     visibility.mockReturnValue('hidden');
-    element._syncNowLineTimer();
-    expect(element._nowLineTimerId, 'a hidden tab must not repaint').toBeNull();
+    element._grid.syncNowLineTimer();
+    expect(element._grid.nowLineTimerId, 'a hidden tab must not repaint').toBeNull();
 
     visibility.mockReturnValue('visible');
-    element._syncNowLineTimer();
-    expect(element._nowLineTimerId).not.toBeNull();
+    element._grid.syncNowLineTimer();
+    expect(element._grid.nowLineTimerId).not.toBeNull();
 
     visibility.mockRestore();
   });
 
   it('does not stack a second interval on repeated syncs', async () => {
     const element = await mounted({ view: 'grid' });
-    const first = element._nowLineTimerId;
+    const first = element._grid.nowLineTimerId;
 
-    element._syncNowLineTimer();
-    element._syncNowLineTimer();
+    element._grid.syncNowLineTimer();
+    element._grid.syncNowLineTimer();
 
-    expect(element._nowLineTimerId).toBe(first);
+    expect(element._grid.nowLineTimerId).toBe(first);
   });
 
   it('leaves no timer behind after disconnect', async () => {
@@ -166,8 +171,8 @@ describe('midnight', () => {
     const update = vi.spyOn(element, 'updateEvents').mockResolvedValue();
     const repaint = vi.spyOn(element, 'requestUpdate');
 
-    element._nowLineDayKey = '2026-06-16';
-    element._tickNowLine();
+    element._grid.nowLineDayKey = '2026-06-16';
+    element._grid.tickNowLine();
 
     expect(update, 'a rollover must load again').toHaveBeenCalledWith('cache');
     expect(repaint, 'and must not merely repaint').not.toHaveBeenCalled();
@@ -181,7 +186,7 @@ describe('midnight', () => {
     const update = vi.spyOn(element, 'updateEvents').mockResolvedValue();
     const repaint = vi.spyOn(element, 'requestUpdate');
 
-    element._tickNowLine();
+    element._grid.tickNowLine();
 
     expect(repaint).toHaveBeenCalled();
     expect(update, 'no rollover, so nothing to refetch').not.toHaveBeenCalled();
@@ -194,9 +199,9 @@ describe('midnight', () => {
     const element = await mounted({ view: 'grid' });
     const update = vi.spyOn(element, 'updateEvents').mockResolvedValue();
 
-    element._nowLineDayKey = '2026-06-16';
-    element._tickNowLine();
-    element._tickNowLine();
+    element._grid.nowLineDayKey = '2026-06-16';
+    element._grid.tickNowLine();
+    element._grid.tickNowLine();
 
     expect(update).toHaveBeenCalledTimes(1);
 
@@ -230,7 +235,7 @@ describe('the repaint lands on the minute', () => {
   it('fires as each minute begins, however far into one the card mounted', async () => {
     vi.setSystemTime(new Date(2026, 5, 17, 10, 0, 50, 800));
     const element = await mounted({ view: 'grid' });
-    const tick = vi.spyOn(element, '_tickNowLine');
+    const tick = vi.spyOn(element._grid, 'tickNowLine');
 
     await vi.advanceTimersByTimeAsync(9_199);
     expect(tick, 'still 10:00').not.toHaveBeenCalled();
@@ -248,7 +253,7 @@ describe('the repaint lands on the minute', () => {
     // The timer count alone cannot show this: disconnecting clears other timers too.
     vi.setSystemTime(new Date(2026, 5, 17, 10, 0, 30));
     const element = await mounted({ view: 'grid' });
-    const tick = vi.spyOn(element, '_tickNowLine');
+    const tick = vi.spyOn(element._grid, 'tickNowLine');
 
     element.remove();
     await vi.advanceTimersByTimeAsync(3 * 60_000);
@@ -257,7 +262,7 @@ describe('the repaint lands on the minute', () => {
     document.body.appendChild(element);
     element.requestUpdate();
     await element.updateComplete;
-    expect(element._nowLineTimerId).not.toBeNull();
+    expect(element._grid.nowLineTimerId).not.toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tick).toHaveBeenCalledTimes(1);
 
@@ -270,7 +275,7 @@ describe('the repaint lands on the minute', () => {
 
     await vi.advanceTimersByTimeAsync(3 * 60_000);
 
-    expect(element._nowLineTimerId).not.toBeNull();
+    expect(element._grid.nowLineTimerId).not.toBeNull();
     expect(vi.getTimerCount()).toBe(armed);
   });
 });

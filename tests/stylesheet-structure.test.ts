@@ -113,7 +113,7 @@ describe('stylesheet structure', () => {
 /**
  * The pieces the card's one stylesheet is put together from (`cardStyles`), each on its own: joined,
  * one hides what is wrong with another. A template holding an invalid escape, a single-backslash
- * `\200B` in a comment included, cooks to `undefined`, which `css` joins as that word, so the sheet is
+ * `\200B` in a comment included, cooks to `undefined`, and joining the pieces drops it, so the sheet is
  * still a string, still mostly right, and short of every rule the piece held.
  */
 describe("the pieces of the card's stylesheet", () => {
