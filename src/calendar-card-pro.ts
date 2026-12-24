@@ -41,6 +41,7 @@ import * as Back from './interaction/back';
 import * as CalendarChanges from './interaction/calendar-changes';
 import * as Writes from './interaction/calendar-writes';
 import * as DayActions from './interaction/day-actions';
+import { type DayPress, type DayPresses, dayPresses } from './interaction/day-press';
 import * as EventActions from './interaction/event-actions';
 import * as EventDetails from './interaction/event-details';
 import type * as Times from './interaction/event-times';
@@ -80,6 +81,7 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import { MonthController, type MonthHost } from './rendering/month-controller';
+import { OpenedDayController, type OpenedDayHost } from './rendering/opened-day';
 import * as Overlay from './rendering/overlay';
 import { type LoadedWindow, PagesController, type PagesHost } from './rendering/pages-controller';
 import { holdPicture, settlePictures } from './rendering/picture';
@@ -868,31 +870,79 @@ class CalendarCardPro extends LitElement {
           'Add item');
   }
 
+  /** What a press does on each place of a day now, in the one order every view follows. */
+  private get _dayPresses(): DayPresses {
+    return dayPresses({
+      action: this.config.day_tap_action,
+      written: 'day_tap_action' in this._rawConfig,
+      canAdd: this._addsOnDay,
+      cardTaps: this._hasTapAction,
+      fullSize: this.overlayFrame !== undefined,
+      alone: this.effectiveView === 'grid' && this._drawnGridDays === 1,
+      edited: this._isBeingEdited,
+    });
+  }
+
+  /** The days Grid draws: the opened day alone, else as many as fit of those it is set to. */
+  private get _drawnGridDays(): number {
+    return this._day.dayIsOpen ? 1 : this._shownColumnCount || this._pages.viewDays;
+  }
+
   /**
-   * Whether a tap on a day, where it shows no event, runs something there: `day_tap_action` adds
-   * an event or a to-do and the card can add one now (`_addsOnDay`), or it is one of Home
-   * Assistant's actions and the card is not being edited. Every other value reads as `none`, which
-   * leaves such a tap to `tap_action`, as `event_tap_action` does for events (`dayActionKind`).
+   * What a press does where it landed on a day: on its date, on an hour, or on its empty space,
+   * which is the day's own only in a wide month, unless it adds there or runs the author's action.
+   *
+   * @param hit - Where the press landed
+   * @returns What it does; `card` where it is no press on the day
    */
-  private get _dayTapsActive(): boolean {
-    const kind = DayActions.dayActionKind(this.config.day_tap_action);
-    if (kind === 'add') return this._addsOnDay;
-    return kind === 'forward' && !this._isBeingEdited;
+  private _dayPressOn(hit: Activation.DayHit): DayPress {
+    const { date, space, hours } = this._dayPresses;
+    if (hit.minute !== undefined || hit.allDay) return hours;
+    if (hit.date) return date;
+    const wholeDay = this.effectiveView === 'month' && !this._month.monthNarrow;
+    return wholeDay || space === 'add' || space === 'forward' ? space : 'card';
   }
 
-  /** Whether a tap on a day adds there: `day_tap_action` is `add-event`, and the card can add now. */
-  private get _dayTapsAdd(): boolean {
-    return DayActions.dayActionKind(this.config.day_tap_action) === 'add' && this._addsOnDay;
+  /** What a wide month's days show of what a press on them does. */
+  private get _monthDayPress(): MonthRender.MonthDayPress | undefined {
+    const { date, space } = this._dayPresses;
+    if (date === 'card') return undefined;
+    return { opens: date === 'open', apart: space !== date };
+  }
+
+  /** Whether a press on a day's empty space, in any view, adds there or runs the author's action. */
+  private get _daySpaceRuns(): boolean {
+    const { space } = this._dayPresses;
+    return space === 'add' || space === 'forward';
   }
 
   /**
-   * How this render draws each day as a button that runs `day_tap_action` on it, or undefined
-   * while a tap on a day runs nothing. Named as + is where it adds (`_addName`), and by the day
-   * itself where it runs another action.
+   * How this render draws each day's date as a button, or undefined where a press on it is the
+   * card's. Named as + is where it adds (`_addName`), by the day itself where it runs the author's
+   * action, and by what it does and the day where it opens it.
    */
   private get _dayAddButtons(): Activation.DayAddButtons | undefined {
-    if (!this._dayTapsActive) return undefined;
-    if (!this._dayTapsAdd) return {};
+    const { date, space } = this._dayPresses;
+    if (date === 'card') return undefined;
+    if (date === 'open' || date === 'panel') {
+      const { openDay } = Localize.getTranslations(this.effectiveLanguage);
+      return {
+        name: (day) =>
+          `${openDay}, ${MonthRender.monthDayTitle(new Date(day), this.effectiveLanguage)}`,
+        apart: space === 'add',
+      };
+    }
+    return this._dayRunButton(date);
+  }
+
+  /**
+   * A day's button that adds on it or runs the author's action.
+   *
+   * @param press - Which of the two
+   * @returns The button
+   */
+  private _dayRunButton(press: DayPress): Activation.DayAddButtons {
+    if (press !== 'add') return {};
     return {
       label: this._addName(this._listsTakeTodos) ?? AddEvent.UNLOCALIZED_ADD_EVENT_NAME,
     };
@@ -1627,11 +1677,12 @@ class CalendarCardPro extends LitElement {
     }
     const own = under ? Activation.composedPathOf(under) : [];
     const laneHit = () => Activation.findDayHit(own, ev.currentTarget, point);
-    const targetUnder = this._dayTapsActive
-      ? (Activation.findEventTap(own, ev.currentTarget) ?? laneHit())
-      : // Where a tap on a day runs nothing, the card's own `add-event` still adds a to-do in a
-        // list's own lane.
-        this._lanes.hasListLanes && this._cardAddsTodoIn(laneHit());
+    const targetUnder =
+      this._dayPresses.hours !== 'card'
+        ? (Activation.findEventTap(own, ev.currentTarget) ?? laneHit())
+        : // Where a tap on a day runs nothing, the card's own `add-event` still adds a to-do in a
+          // list's own lane.
+          this._lanes.hasListLanes && this._cardAddsTodoIn(laneHit());
     Logger.debug(
       `A touch reached an event it is not on; ${targetUnder ? 'reading it from under the finger' : 'it lifts nothing'}`,
     );
@@ -1885,7 +1936,8 @@ class CalendarCardPro extends LitElement {
     ScrollHost &
     SwipeHost &
     GridEditsHost &
-    PagesHost {
+    PagesHost &
+    OpenedDayHost {
     return {
       activeHiddenCalendars: () => this._activeHiddenCalendars,
       activePointerId: () => this._activePointerId,
@@ -1897,6 +1949,11 @@ class CalendarCardPro extends LitElement {
       cardRightToLeft: () => this._cardRightToLeft,
       config: () => this.config,
       dayAddButtons: () => this._dayAddButtons,
+      dayIsOpen: () => this._day.dayIsOpen,
+      dayPresses: () => this._dayPresses,
+      layoutName: () => this._layoutLabel(this._markedLayout),
+      layoutView: () => this._layoutView,
+      queueArrival: () => this._swipe.queueBodyArrival(undefined, this._drawsSidebar),
       cardDayKey: (now) => this._dayKey(now),
       detailsParams: (event, color, origin) => this._detailsParams(event, color, origin),
       drawnHidden: () => this._drawnHidden,
@@ -1932,6 +1989,7 @@ class CalendarCardPro extends LitElement {
       openPageDatePicker: (button, pressed) => this._openDatePicker(button, pressed),
       openDayPanel: (day, anchor, focusRinged, returnToAnchor) =>
         this._openDayPanel(day, anchor, focusRinged, returnToAnchor),
+      pressMonthCell: (day, cell) => this._pressMonthCell(day, cell),
       openEventPopover: (params) => this._openPopover(params),
       overlayFrame: () => this.overlayFrame,
       pageRange: (page, now) => this._pages.pageRange(page, now),
@@ -1972,7 +2030,12 @@ class CalendarCardPro extends LitElement {
       shownColumnCount: () => this._shownColumnCount,
       shownEvents: () => this._shownEvents,
       lanesDrawn: () => this._lanes.lanesDrawn,
-      turnPage: (direction) => this._pages.turnPage(direction),
+      turnPage: (direction) => {
+        if (this._day.dayIsOpen) return this._day.turnDay(direction);
+        const before = this._pages.pageRequested;
+        this._pages.turnPage(direction);
+        return this._pages.pageRequested !== before;
+      },
       syncTitleScroll: () => this._syncTitleScroll(),
       titleMotion: () => this._titleMotion,
       todoAxis: () => this._todoAxis,
@@ -2001,7 +2064,7 @@ class CalendarCardPro extends LitElement {
   private _todoCalendar(): TodoCalendar {
     const view = this.effectiveView;
     const config = this.effectiveConfig;
-    const range = this._pages.pageRange(this._pages.pageShown);
+    const range = this._drawnRange;
     const toolbar = Config.resolveToolbar(this.config);
     // Folded by a limit as grouping reads one: an event limit of 0 holds every row back.
     const limit = (value: unknown, least: number) =>
@@ -2165,7 +2228,17 @@ class CalendarCardPro extends LitElement {
   /** A new event drawn into Grid, and one dragged to another time. */
   private readonly _edits = new GridEditsController(this._viewHost, this._grid);
   /** The page shown, the one asked for, and the days each holds. */
-  private readonly _pages = new PagesController(this._viewHost, this._month);
+  private readonly _pages = new PagesController(
+    {
+      ...this._viewHost,
+      // The view's own pages, whatever day is opened over it.
+      effectiveConfig: () => this._layoutConfig,
+      effectiveView: () => this._layoutView,
+    },
+    this._month,
+  );
+  /** A day opened over the view on screen. */
+  private readonly _day = new OpenedDayController(this._viewHost, this._pages, this._month);
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
@@ -4448,9 +4521,14 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The view that will actually render.
+   * The view that will actually render: Grid while a day is open, over the view behind it.
    */
   get effectiveView(): Types.EffectiveView {
+    return this._day.dayIsOpen && !this._isBeingEdited ? 'grid' : this._layoutView;
+  }
+
+  /** The view on screen, or behind the day opened over it. */
+  private get _layoutView(): Types.EffectiveView {
     if (this._isBeingEdited) {
       if (this._previewCanSwitch) {
         return (
@@ -4508,7 +4586,12 @@ class CalendarCardPro extends LitElement {
    * The configuration as it applies to the view currently on screen.
    */
   get effectiveConfig(): Types.Config {
-    const view = this.effectiveView;
+    return (!this._isBeingEdited && this._day.dayConfig) || this._layoutConfig;
+  }
+
+  /** The configuration as it applies to the view on screen, or behind the day opened over it. */
+  private get _layoutConfig(): Types.Config {
+    const view = this._layoutView;
     const page = this._pages.pageShown;
     const config = this._pages.configForPage(page);
     const loaded = this._pages.loadedWindowShown;
@@ -4574,7 +4657,13 @@ class CalendarCardPro extends LitElement {
 
   /** Day columns this render draws while the layout drops some, `0` when it draws them all. */
   private get _shedColumns(): number {
-    return this.effectiveView === 'list' ? 0 : this._shownColumnCount;
+    return this._layoutView === 'list' ? 0 : this._shownColumnCount;
+  }
+
+  /** The days on screen: the opened day, else the page's. */
+  private get _drawnRange(): Paging.PageRange {
+    const start = this._day.dayDrawn;
+    return start ? { start, days: 1 } : this._pages.pageRange(this._pages.pageShown);
   }
 
   /**
@@ -5000,6 +5089,7 @@ class CalendarCardPro extends LitElement {
     // Every card on the page shares one zone, so one that has not seen the new `hass` yet still
     // draws again when another card's moves it.
     this._stopZoneWatch ??= Zone.onChange(() => this.requestUpdate());
+    this._day.dayAttached();
     this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
@@ -5091,6 +5181,7 @@ class CalendarCardPro extends LitElement {
   private _stopCard(): void {
     this._stopZoneWatch?.();
     this._stopZoneWatch = undefined;
+    this._day.dayDetached();
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
@@ -5931,14 +6022,15 @@ class CalendarCardPro extends LitElement {
           const ring = this._searchRing;
           const grid = this._dayPanelOrigin?.view === 'grid' ? this.effectiveConfig : null;
           // Keep Month's row presentation, but let Grid decide which banners are still ongoing.
-          const eligibility = grid
-            ? {
-                ...config(),
-                show_past_events: grid.show_past_events,
-                multiday_banners: grid.multiday_banners,
-                filter_duplicates: grid.filter_duplicates,
-              }
-            : config();
+          // The whole date either way, its ended events included, whatever the view leaves out.
+          const eligibility = {
+            ...config(),
+            ...(grid && {
+              multiday_banners: grid.multiday_banners,
+              filter_duplicates: grid.filter_duplicates,
+            }),
+            show_past_events: true,
+          };
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
             eligibility,
@@ -6027,9 +6119,21 @@ class CalendarCardPro extends LitElement {
           ),
         stacks: (_target, gesture) => !EventActions.actionLeaves(this._eventPressAction(gesture)),
         holds: () => this._eventHoldRuns || this._hasHoldAction,
-        dayButton: () => this._dayAddButtons,
+        dayButton: () => {
+          const press = this._dayPresses.space;
+          return press === 'add' || press === 'forward' ? this._dayRunButton(press) : undefined;
+        },
         tapDay: (origin, stack) =>
-          this._runAbove(stack, () => this._activate({ day: day.getTime() }, origin, true)),
+          this._runAbove(stack, () =>
+            this._runDayPress(this._dayPresses.space, undefined, origin, day.getTime()),
+          ),
+        openDay: () =>
+          this._day.dayIsOpen || !this._day.hasRoomForDay
+            ? undefined
+            : {
+                name: Localize.getTranslations(this.effectiveLanguage).openDay,
+                run: (keyboard) => this._day.openDay(day, keyboard),
+              },
         dayStacks: () => !EventActions.actionLeaves(this.config.day_tap_action),
       },
       title: MonthRender.monthDayTitle(day, language),
@@ -6286,7 +6390,7 @@ class CalendarCardPro extends LitElement {
     } else if (this._pages.turnsByWeek) {
       this._pages.openOnDate(Paging.pageStart(this._pages.carriedDay ?? this._pages.pageRequested));
     } else if (
-      this.effectiveView !== 'month' &&
+      this._layoutView !== 'month' &&
       this._pages.pageRequested === Paging.pageKey(this._pages.homePageRange().start)
     ) {
       this._pages.openOnDate(Paging.pageStart(this._pages.pageRequested));
@@ -6336,6 +6440,8 @@ class CalendarCardPro extends LitElement {
       return;
     }
     this._readSourcelessChoices();
+    if (this._isBeingEdited) this._day.dropDay();
+    this._day.settleDay();
     if (changedProps.has('hass') || changedProps.has('config')) this._settlePictures();
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
@@ -6640,6 +6746,7 @@ class CalendarCardPro extends LitElement {
     this._bareUpdateRequestsSeen = this._bareUpdateRequests;
     this._grid.syncGridDisclosureSafety(gridChanged);
     this._scroll.syncHeadPin();
+    if (calendarShown) this._day.dayUpdated();
     // What the list's lanes were drawn as, which the next fit holds against. Not before the card
     // is measured: lanes drawn side by side for want of a width are no history to hold to.
     this._lanes.listLaneModeDrawn =
@@ -6851,6 +6958,7 @@ class CalendarCardPro extends LitElement {
       listsGone ||
       (this.config.hide_when_empty === true &&
         this._todoSetup.kind === 'none' &&
+        !this._day.dayIsOpen &&
         this._pages.pageRequested === null &&
         this._pages.pageShown === null &&
         !this._legendHidesAShownCalendar &&
@@ -7295,13 +7403,14 @@ class CalendarCardPro extends LitElement {
     }
     return {
       ...this._customProperties(),
-      ...CardSize.cardSizeStyle(
-        this.config,
-        this.effectiveView,
-        this._month.monthNarrow ? 'narrow' : 'wide',
-        this._holdsSectionsSlot,
-        !this.isExpanded,
-      ),
+      ...(this._day.daySize ??
+        CardSize.cardSizeStyle(
+          this.config,
+          this.effectiveView,
+          this._month.monthNarrow ? 'narrow' : 'wide',
+          this._holdsSectionsSlot,
+          !this.isExpanded,
+        )),
     };
   }
 
@@ -7776,7 +7885,7 @@ class CalendarCardPro extends LitElement {
       !monthPick &&
       !dayHit &&
       !!path &&
-      this._dayTapsActive &&
+      this._daySpaceRuns &&
       Activation.startsAmongRows(path, ev.currentTarget);
     // A press on an event, a day or a link is theirs, so the card's ripple stays still for it
     // from start to end; the stylesheet reads the mark, and the next press anywhere else clears
@@ -8017,9 +8126,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The day a press landed on, and in a grid's time area the hour, while a tap on a day runs
-   * something there (`_dayTapsActive`). Undefined on an event, which covers its day, and off the
-   * days.
+   * The day a press landed on, and in a grid's time area the hour, where a tap there is the day's
+   * (`_dayPressOn`). Undefined on an event, which covers its day, and off the days.
    *
    * @param ev - A pointer-down on `ha-card`
    * @param path - The path the press is read from (`_pressPath`)
@@ -8029,8 +8137,15 @@ class CalendarCardPro extends LitElement {
     ev: PointerEvent,
     path: ReadonlyArray<EventTarget> | undefined,
   ): Activation.DayHit | undefined {
-    if (!path || !this._dayTapsActive) return undefined;
-    return Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
+    if (!path) return undefined;
+    const { date, space, hours } = this._dayPresses;
+    if (date === 'card' && space === 'card' && hours === 'card') return undefined;
+    const hit = Activation.findDayHit(path, ev.currentTarget, { x: ev.clientX, y: ev.clientY });
+    if (!hit) return undefined;
+    // Where the rest of the day adds, the date is its own words alone.
+    const onDate = Activation.startsOnDate(path, ev.currentTarget, space !== 'add');
+    const placed = onDate ? { ...hit, date: true } : hit;
+    return this._dayPressOn(placed) === 'card' ? undefined : placed;
   }
 
   /**
@@ -8121,7 +8236,7 @@ class CalendarCardPro extends LitElement {
     ev: Event,
     path: ReadonlyArray<EventTarget> | undefined = this._pathOf(ev),
   ): { element: EventTarget; timestamp: number } | undefined {
-    if (!this._dayTapsActive || !path) return undefined;
+    if (!path || this._dayPresses.date === 'card') return undefined;
     return Activation.findDayAdd(path, ev.currentTarget);
   }
 
@@ -8315,7 +8430,7 @@ class CalendarCardPro extends LitElement {
       // A hold let go where it began, in a list's own lane, adds the to-do a tap there adds.
       this._releasePressFocus();
       this._edits.endDraft();
-      this._runDayTap(dayHit ?? undefined, origin);
+      this._runDayPress('add', dayHit ?? undefined, origin);
     } else if (draft && drawn) {
       // The new event drawn: the popover opens on it, beside its piece under the pointer, and
       // the block stays while it is open. A hold let go where it began drew no length, and adds
@@ -8351,10 +8466,9 @@ class CalendarCardPro extends LitElement {
         ranOffEvents = true;
       } else if (this._pointerAmongRows) {
         // Among a day's rows, a tap that missed every row runs nothing.
-      } else if (dayHit && this._dayTapsActive) {
-        Logger.debug('Executing day tap action');
+      } else if (dayHit && this._dayPressOn(dayHit) !== 'card') {
         this._releasePressFocus();
-        this._runDayTap(dayHit, origin);
+        this._runDayPress(this._dayPressOn(dayHit), dayHit, origin);
         ranOffEvents = true;
       } else if (this._hasTapAction) {
         Logger.debug('Executing tap action');
@@ -8528,6 +8642,7 @@ class CalendarCardPro extends LitElement {
    * which is why the pin below dispatches a real bubbling event instead.
    */
   private _handleKeyDown(ev: KeyboardEvent) {
+    if (this._day.handleDayKey(ev)) return;
     if (this._handleEventKeyDown(ev)) return;
     if (this._month.handleMonthKeyDown(ev)) return;
     if (ev.currentTarget != null && ev.target !== ev.currentTarget) return;
@@ -8560,60 +8675,89 @@ class CalendarCardPro extends LitElement {
   ): { event: Activation.EventTapTarget } | { day: number } | undefined {
     const event = this._eventsActivatable ? Activation.tapTargetOn(node) : undefined;
     if (event) return { event };
-    const day = this._dayTapsActive ? Activation.dayAddOn(node) : undefined;
+    const day = this._dayPresses.date === 'card' ? undefined : Activation.dayAddOn(node);
     return day === undefined ? undefined : { day };
   }
 
   /**
    * Activates a button of the card's own from the keyboard or assistive technology: an
-   * event's own action, or a day's button, which runs `day_tap_action`. Neither has a hold
-   * there, so an event runs its tap where it has one, and otherwise its hold.
+   * event's own action, or a day's button, which does what a press on the date does. Neither has a
+   * hold there, so an event runs its tap where it has one, and otherwise its hold.
    *
    * @param target - What the button acts on
    * @param origin - Where the button is, for the cue while the dialog loads
+   * @param button - A day's button, which the Day Panel opens beside
    */
   private _activate(
     target: { event: Activation.EventTapTarget } | { day: number },
     origin: Feedback.PressOrigin | undefined,
-    panel = false,
+    button?: EventTarget | null,
   ): void {
     if ('event' in target) {
       this._runEventAction(target.event, this._eventTapRuns ? 'tap' : 'hold', origin);
     } else {
-      Logger.debug('Executing day tap action');
-      this._runDayTap(undefined, origin, target.day, panel);
+      this._runDayPress(this._dayPresses.date, undefined, origin, target.day, button);
     }
   }
 
   /**
-   * Runs `day_tap_action` on a day: a press on it where it shows no event, its button from the
-   * keyboard, or the day panel's title.
+   * A press that opens a day in a wide month, from the keyboard or assistive technology (backlog
+   * item 772): what a pointer's press on the day's number does, the card's own tap included, and
+   * the Day Panel where a press does nothing.
    *
-   * `add-event` opens a new event there (`_addEventAt`). One of Home Assistant's actions goes to
-   * Home Assistant with the day's fields filled in (`fillDayAction`): the day, and in a grid's
-   * time area the quarter hour pressed, as `add-event` would start a new event there. Nothing runs
-   * while the card is being edited.
+   * @param day - The day's local midnight
+   * @param cell - Its cell
+   */
+  private _pressMonthCell(day: number, cell: HTMLElement): void {
+    if (this._isBeingEdited) return;
+    const press = this._dayPresses.date;
+    if (press !== 'card') this._runDayPress(press, undefined, originOf(cell), day, cell);
+    else if (this._hasTapAction) {
+      const actions = this._cardActions(null, originOf(cell), day);
+      Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
+    } else this._openDayPanel(new Date(day), cell);
+  }
+
+  /**
+   * Runs what a press on a day does (`_dayPresses`): a press on it where it shows no event, its
+   * button from the keyboard, or the day panel's title.
    *
+   * `open` and `panel` open the day (`OpenedDayController.pressDay`). `add` opens a new event there
+   * (`_addEventAt`). One of Home Assistant's actions goes to Home Assistant with the day's fields
+   * filled in (`fillDayAction`): the day, and in a grid's time area the quarter hour pressed, as
+   * `add-event` would start a new event there. Nothing runs while the card is being edited.
+   *
+   * @param press - What it does
    * @param hit - The day the press landed on, if any
    * @param origin - Where the press was, for a new event's popover to open beside
    * @param dayTimestamp - A day to run on with no hit, from a day's button
-   * @param panel - Whether it is the Day Panel's +, which opens the add form as the toolbar's
-   *   does, in Grid too (spec §10.3)
+   * @param button - That button; absent for the Day Panel's +, which opens the add form as the
+   *   toolbar's does, in Grid too (spec §10.3)
    */
-  private _runDayTap(
+  private _runDayPress(
+    press: DayPress,
     hit: Activation.DayHit | undefined,
     origin?: Feedback.PressOrigin,
     dayTimestamp?: number,
-    panel = false,
+    button?: EventTarget | null,
   ): void {
-    const action = this.config.day_tap_action;
-    const kind = DayActions.dayActionKind(action);
-    if (kind === 'add') {
-      if (this._addTodoInLane(hit, origin)) return;
-      this._addEventAt(hit, origin, dayTimestamp, panel ? 'last' : 'press');
+    Logger.debug(`Pressed a day: ${press}`);
+    if (press === 'open' || press === 'panel') {
+      const day = hit?.timestamp ?? dayTimestamp;
+      const anchor = hit?.element ?? button;
+      if (day === undefined || !(anchor instanceof HTMLElement)) return;
+      // The day opens under the finger, which would act on it as it lifts.
+      this._edits.refuseLiftingTouch();
+      this._day.pressDay(new Date(day), anchor, press === 'panel', hit === undefined);
       return;
     }
-    if (kind !== 'forward' || !action || this._isBeingEdited) return;
+    const action = this.config.day_tap_action;
+    if (press === 'add') {
+      if (this._addTodoInLane(hit, origin)) return;
+      this._addEventAt(hit, origin, dayTimestamp, hit || button ? 'press' : 'last');
+      return;
+    }
+    if (press !== 'forward' || !action || this._isBeingEdited) return;
 
     // A narrow month runs on the day it lists, wherever nothing names another, as it adds.
     const timestamp =
@@ -8655,7 +8799,7 @@ class CalendarCardPro extends LitElement {
     if (ev.repeat) return true;
 
     if (ev.key === 'Enter') {
-      this._activate(target, this._keyOrigin(target, ev.target));
+      this._activate(target, this._keyOrigin(target, ev.target), ev.target);
     } else {
       this._spaceArmedOn = ev.target;
     }
@@ -8678,7 +8822,7 @@ class CalendarCardPro extends LitElement {
       if (armed === null || armed !== ev.target) return;
       ev.preventDefault();
       ev.stopPropagation();
-      this._month.activateMonthCell(cell, ev.target as HTMLElement);
+      this._month.activateMonthCell(cell, ev.target as HTMLElement, true);
       return;
     }
 
@@ -8687,7 +8831,7 @@ class CalendarCardPro extends LitElement {
 
     ev.preventDefault();
     ev.stopPropagation();
-    this._activate(target, this._keyOrigin(target, ev.target));
+    this._activate(target, this._keyOrigin(target, ev.target), ev.target);
   }
 
   /**
@@ -8744,7 +8888,7 @@ class CalendarCardPro extends LitElement {
     if (eventHit) {
       this._activate({ event: eventHit.target }, this._detailsOrigin(eventHit.element));
     } else if (dayHit) {
-      this._activate({ day: dayHit.timestamp }, originOf(dayHit.element));
+      this._activate({ day: dayHit.timestamp }, originOf(dayHit.element), dayHit.element);
     } else if (pickHit) {
       this._month.selectMonthDay(pickHit.timestamp);
     } else if (cellHit) {
@@ -8942,6 +9086,7 @@ class CalendarCardPro extends LitElement {
     const replaced = this._syncDeviceChoice(written);
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
+    if (replaced) this._day.dropDay();
     const leftPage = replaced && this._pages.pageRequested !== null;
     if (leftPage) this._pages.requestPage(null);
     if (replaced) {
@@ -9097,6 +9242,7 @@ class CalendarCardPro extends LitElement {
     this.config = { ...this.config, start_date: startDate };
     // A page's query names its own first day, so only home's moves with the form.
     if (!moved) return this._pages.pageRequested === null ? 'reload' : 'none';
+    this._day.dropDay();
     if (this._pages.pageRequested !== null) this._pages.requestPage(null);
     this._pages.carriedDay = null;
     this._month.headingSelection = null;
@@ -9325,6 +9471,17 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Goes back from the opened day, for the full-size dialog, which hears Escape on its frame.
+   *
+   * @returns Whether a day was open
+   */
+  public leaveOpenedDay(): boolean {
+    const open = this._day.dayIsOpen;
+    this._day.leaveDay(true);
+    return open;
+  }
+
+  /**
    * Opens the card on a day, as a layout switch carries one to the next layout (`_pages.openOnDate`): a
    * month on the weeks of the month holding it, the day selected, any other layout on the page
    * starting that day; its own home for null. For the overlay's card, before it is attached, so
@@ -9423,6 +9580,7 @@ class CalendarCardPro extends LitElement {
     const firstId = typeof first === 'string' ? first : first?.entity;
     const config = OverlayConfig.overlayConfig(this._rawConfig);
     const page = this._pages.pageRequested;
+    dayTimestamp ??= this._day.dayAsked?.getTime();
     const hasHeadingPick = dayTimestamp === undefined && this._month.headingSelection !== null;
     const sameLayout =
       hasHeadingPick && OverlayConfig.overlayView(this.config) === this.effectiveView;
@@ -10002,6 +10160,7 @@ class CalendarCardPro extends LitElement {
    * @returns The days drawn
    */
   private _daysOnScreen(days: Types.EventsByDay[], page: string | null): Types.EventsByDay[] {
+    if (this._day.dayIsOpen) return days;
     // A layout that pages through weeks draws its page's days, which can be fewer than those
     // loaded for it, and never a day between two windows. A page a change of first weekday left
     // between windows, or across two, draws nothing of the old windows while its replacement
@@ -10299,10 +10458,11 @@ class CalendarCardPro extends LitElement {
           this._eventsActivatable,
           dayAdd,
           this._edits.bandOpenForNew,
-          CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
+          this._day.dayIsOpen || CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           this._lanes.laneHeadings(this._lanes.lanesDrawn),
           (day, button) => this._openDayPanel(day, button, false, true),
           this._scroll.daysScrollPx,
+          this._day.dayNote(days, Toolbar.drawsToolbar(toolbarNow())),
         );
       }
 
@@ -10323,6 +10483,7 @@ class CalendarCardPro extends LitElement {
             selectedDay: this._month.headingDayOnPage(this._pages.pageShown, new Date()),
             scaleLines: this._month.monthScaleLines,
             unknownEmptyDays,
+            press: this._monthDayPress,
           },
         );
       }
@@ -10484,6 +10645,7 @@ class CalendarCardPro extends LitElement {
           Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
         ],
       unknownEmptyDays,
+      this._showsTodos ? undefined : this._day.wayBack,
     );
   }
 
@@ -10581,7 +10743,7 @@ class CalendarCardPro extends LitElement {
     const legend = this._plainListsCard ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
-      navigation: todoOnly ? undefined : this._pages.dateNavigation(),
+      navigation: todoOnly ? undefined : this._day.dayNavigation(this._pages.dateNavigation()),
       legend,
       viewSwitcher:
         this._viewSwitcher() ??
@@ -10891,7 +11053,7 @@ class CalendarCardPro extends LitElement {
    * @returns The dialog's `selectedDate`
    */
   private _newEventDate(): Date {
-    const range = this._pages.pageRange(this._pages.pageShown);
+    const range = this._drawnRange;
     if (this.effectiveView === 'month') {
       const now = new Date();
       return AddEvent.newEventDate(this._month.monthOwnDay(this._pages.pageShown, now), 1, now);
@@ -11228,6 +11390,9 @@ class CalendarCardPro extends LitElement {
    */
   private _monthHeading(chipsShown: boolean): Toolbar.MonthHeading | undefined {
     if (!Config.resolveToolbar(this.config).show) return undefined;
+    // Beside the chips the short form: they are drawn where a month's name leaves them room.
+    const day = this._day.dayHeading(chipsShown || this._monthFormShort());
+    if (day) return day;
 
     const now = new Date();
     const language = this.effectiveLanguage;
@@ -11240,7 +11405,7 @@ class CalendarCardPro extends LitElement {
       reserve: Paging.monthHeadings(language, form),
       full: Paging.monthHeadings(language, 'long'),
       short,
-      range: Paging.rangeLabel(page, language, now),
+      range: this._day.dayReturned(Paging.rangeLabel(page, language, now)),
       languageMark: TextDirection.languageMark(language, this.hass),
     };
   }
@@ -11283,8 +11448,8 @@ class CalendarCardPro extends LitElement {
   private _monthFitSignature(): string {
     return [
       this.effectiveLanguage,
-      // The heading row's inline padding follows the view.
-      this.effectiveView,
+      // The heading row's inline padding follows the view, and an opened day names itself.
+      this._day.dayIsOpen ? 'day' : this.effectiveView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -11466,7 +11631,9 @@ class CalendarCardPro extends LitElement {
     const calendar = this._datePickerCalendar(now);
     const zone = Zone.currentRevision();
     const page = this._pages.pageRange(requested, now);
+    const opened = this._day.dayAsked;
     const date =
+      opened ??
       this._month.headingDayOnPage(requested, now) ??
       (view === 'month' || this._pages.carriedDay !== null ? this._pages.dateInView(now) : null) ??
       (view === 'month' ? this._month.monthOwnDay(requested, now) : this._headerMonth(page));
@@ -11479,6 +11646,7 @@ class CalendarCardPro extends LitElement {
       this.config === config &&
       this.effectiveView === view &&
       this._pages.pageRequested === requested &&
+      this._day.dayAsked?.getTime() === opened?.getTime() &&
       this.effectiveLanguage === language &&
       this._firstDayOfWeek === calendar.firstDay &&
       Zone.currentRevision() === zone;
@@ -11497,6 +11665,10 @@ class CalendarCardPro extends LitElement {
       ...this._panelFeedback,
       pick: (day) => {
         if (!current()) return;
+        if (opened) {
+          this._day.slideToDay(day);
+          return;
+        }
         this._pages.slidePage(() => this._pages.goToPickedDate(Paging.pageKey(day)));
         this._pages.keepHeadingDay(day);
         this.requestUpdate();
@@ -11854,6 +12026,10 @@ class CalendarCardPro extends LitElement {
   /** Pages to a search result's day and selects it in Month. */
   private _pickSearchDay(day: string): void {
     if (this._isBeingEdited) return;
+    if (this._day.dayIsOpen) {
+      this._day.showDay(Paging.pageStart(day));
+      return;
+    }
     this._month.headingSelection = null;
     this._pages.goToPickedDate(day);
     if (this.effectiveView === 'month') {
@@ -12486,8 +12662,9 @@ class CalendarCardPro extends LitElement {
       // The month beside the chips, which keeps the room of its widest name, follows all of
       // these, as the chips' own width follows the language and the fonts.
       this.effectiveLanguage,
-      // The heading row's inline padding follows the view.
-      this.effectiveView,
+      // The heading row's inline padding follows the view, the one behind an opened day's too, so
+      // opening a day never folds them.
+      this._layoutView,
       String(this._toolbarFontGeneration),
       this._pages.wantsNavigation ? 'navigation' : '',
       String(this.config.title_font_size ?? ''),
@@ -13601,10 +13778,30 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * What the card calls a layout.
+   *
+   * @param view - The layout
+   * @returns Its name in the card's language
+   */
+  private _layoutLabel(view: Types.EffectiveView): string {
+    return Localize.getTranslations(this.effectiveLanguage)[Toolbar.VIEW_LABEL_KEYS[view]];
+  }
+
+  /**
+   * The layout the switcher marks: the one drawn, or behind the opened day, where it offers it,
+   * else the one asked for.
+   */
+  private get _markedLayout(): Types.EffectiveView {
+    const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
+    const drawn = this._layoutView;
+    return drawn !== asked && this._switcherViews.includes(drawn) ? drawn : asked;
+  }
+
+  /**
    * The view switcher, when the card asks for one.
    *
    * It offers `view` and the views `view_switcher_layouts` names (`_switcherViews`), every one of
-   * them pressable at any width, and marks the layout drawn (`effectiveView`): where the card is
+   * them pressable at any width, and marks the layout drawn (`_markedLayout`): where the card is
    * too narrow for the layout asked for and the list draws in its place, List is marked, so the
    * bar never says one layout while another draws (backlog item 663). The layout asked for stays
    * pressable, and comes back by itself once there is room. Where the switcher does not offer the
@@ -13625,8 +13822,7 @@ class CalendarCardPro extends LitElement {
     }));
 
     const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
-    const drawn = this.effectiveView;
-    const layout = drawn !== asked && this._switcherViews.includes(drawn) ? drawn : asked;
+    const layout = this._markedLayout;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
       views,
@@ -13670,6 +13866,16 @@ class CalendarCardPro extends LitElement {
       Logger.debug('Not switching views while the card is being edited');
       return;
     }
+    // The view behind an opened day, picked again, goes back to it, and any other opens at it.
+    const openedDay = this._day.dayAsked;
+    if (openedDay) {
+      if (view === this._markedLayout) {
+        this._day.leaveDay();
+        return;
+      }
+      this._day.dropDay();
+      this._day.carryDay(openedDay);
+    }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
     // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
     // the layout does not animate on top of it.
@@ -13698,7 +13904,7 @@ class CalendarCardPro extends LitElement {
     const headingDay = this._pages.canCarryHeadingDay()
       ? this._month.headingDayOnPage(this._pages.pageRequested, now)
       : null;
-    const carried = headingDay ?? this._pages.dateInView(now);
+    const carried = openedDay ?? headingDay ?? this._pages.dateInView(now);
     const before = this._effectiveView;
     const columnsBefore = this._columnCount;
 
@@ -13789,6 +13995,7 @@ class CalendarCardPro extends LitElement {
   private get _differsFromConfiguration(): boolean {
     if (this._isBeingEdited) return false;
     return (
+      this._day.dayIsOpen ||
       this._pages.pageRequested !== null ||
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
@@ -13818,12 +14025,12 @@ class CalendarCardPro extends LitElement {
         this._sidebarShown !==
           TodoConfig.sidebarOpens(
             setup,
-            this.effectiveView,
+            this._layoutView,
             width,
             undefined,
             true,
-            (px) => this._layoutRoomy(this.effectiveView, px),
-            this._configuredSidebarWidth(width, this.effectiveView),
+            (px) => this._layoutRoomy(this._layoutView, px),
+            this._configuredSidebarWidth(width, this._layoutView),
           )) ||
       // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
       // first, as the To-dos view is made before `◧` reads its rail: made again later in the render
@@ -13917,6 +14124,7 @@ class CalendarCardPro extends LitElement {
     const was = {
       view: this._effectiveView,
       page: this._pages.pageRequested,
+      day: this._day.dropDay(),
       todos: this._todosShown,
       dock: this._drawsSidebar,
       sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
@@ -13994,6 +14202,7 @@ class CalendarCardPro extends LitElement {
       (!this._todosShown &&
         (this._effectiveView !== was.view ||
           this._pages.pageRequested !== was.page ||
+          was.day !== null ||
           this._drawsSidebar !== was.dock ||
           was.sidebar))
     ) {

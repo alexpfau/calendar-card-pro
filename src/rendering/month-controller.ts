@@ -54,6 +54,8 @@ export interface MonthHost {
     returnToAnchor?: boolean,
   ): void;
   overlayFrame(): Overlay.OverlayFrame | undefined;
+  /** Runs what a press that opens a wide month's day does, the author's own action included. */
+  pressMonthCell(timestamp: number, cell: HTMLElement): void;
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
@@ -1017,17 +1019,21 @@ export class MonthController {
   }
 
   /**
-   * What Enter and Space, or assistive technology's click, do on a month day's cell: open a wide
-   * month's day in its panel, or select a narrow month's day.
+   * What Enter and Space, or assistive technology's click, do on a month day's cell. A narrow
+   * month's is selected. A wide month's does what a press that opens it does, and Space lists it in
+   * the Day Panel, whatever a press is set to (backlog item 772).
    *
    * @param timestamp - The day's local midnight
    * @param cell - Its cell, which focus comes back to
+   * @param lists - Whether Space asked, for the day's list
    */
-  activateMonthCell(timestamp: number, cell: HTMLElement): void {
+  activateMonthCell(timestamp: number, cell: HTMLElement, lists = false): void {
     if (this.drawsNarrowMonth) {
       this.selectMonthDay(timestamp);
-    } else {
+    } else if (lists) {
       this._host.openDayPanel(new Date(timestamp), cell);
+    } else {
+      this._host.pressMonthCell(timestamp, cell);
     }
   }
 }

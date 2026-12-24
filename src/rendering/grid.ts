@@ -104,6 +104,16 @@ function sortDayEvents(day: Types.EventsByDay): DayParts {
 }
 
 /**
+ * A day's events that stand among the hours, with the minutes each covers on it.
+ *
+ * @param day - The day, grouped for Grid
+ * @returns Its timed events, without those drawn as banners
+ */
+export function timedOn(day: Types.EventsByDay): ReadonlyArray<Grid.LaneInput> {
+  return sortDayEvents(day).timed;
+}
+
+/**
  * Render one vertical separator, centered in the gutter before a day column.
  *
  * The rule overlays the outer grid and is pulled into the gap with a negative margin,
@@ -2058,6 +2068,7 @@ export function renderGridGroupedEvents(
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   openDay?: (date: Date, button: HTMLElement) => void,
   scrollDayPx = 0,
+  dayNote?: TemplateResult | typeof nothing,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2340,19 +2351,21 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${renderWeekNumbers(gridDays, config)}
+        ${dayNote === undefined ? renderWeekNumbers(gridDays, config) : nothing}
         ${withTodoPart(
           gridDays.map((day, index) =>
-            renderDayHeader(
-              day,
-              config,
-              language,
-              index,
-              weatherForecasts,
-              hass,
-              dayLabelIds[index],
-              dayAdd,
-            ),
+            dayNote !== undefined
+              ? renderUndated(day, dayNote)
+              : renderDayHeader(
+                  day,
+                  config,
+                  language,
+                  index,
+                  weatherForecasts,
+                  hass,
+                  dayLabelIds[index],
+                  dayAdd,
+                ),
           ),
           todos?.head,
         )}
@@ -2499,6 +2512,24 @@ function renderWeekNumbers(
 }
 
 /**
+ * Render the place of an opened day's header, whose date the card's heading names: empty, or the
+ * card's word for a day that holds nothing.
+ *
+ * @param day - The day
+ * @param note - What stands there
+ * @returns The cell
+ */
+function renderUndated(day: Types.EventsByDay, note: TemplateResult | typeof nothing) {
+  return html`<div
+    class="grid-day-header grid-day-undated"
+    style=${styleMap({ gridColumn: '2', gridRow: '2' })}
+    .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
+  >
+    ${note}
+  </div>`;
+}
+
+/**
  * Render one day's header cell.
  *
  * Uses the same date leaf as column view, so the two layouts label a day identically
@@ -2559,7 +2590,7 @@ function renderDayHeader(
         null,
         hass,
         dayLabelId,
-        dayAdd && { label: dayAdd.label, timestamp: day.timestamp },
+        dayAdd && { ...dayAdd, timestamp: day.timestamp, marked: dayAdd.name !== undefined },
       )}
     </div>
   `;

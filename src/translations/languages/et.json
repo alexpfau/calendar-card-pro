@@ -37,6 +37,7 @@
   "layout": "Paigutus",
   "layoutCurrent": "Paigutus: {view}",
   "openFullSize": "Ava täissuuruses",
+  "openDay": "Ava päev",
   "moreEvents": "Veel +{count}",
   "eventCount": "{count} sündmust",
   "eventCountOne": "{count} sündmus",

@@ -2698,6 +2698,11 @@ export interface Translations {
    */
   openFullSize: string;
   /**
+   * What opens a day inside the card: the button that ends the Day Panel, and, before the day's own
+   * name, a date a press opens (backlog item 772): "Open Day".
+   */
+  openDay: string;
+  /**
    * What a month day says in its last line about the events it has no room for, with `{count}`
    * where their number goes: "+{count} more", "+2 more".
    */

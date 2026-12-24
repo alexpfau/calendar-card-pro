@@ -297,6 +297,8 @@ export function releaseCardItself(card: HTMLElement | null): void {
  * @param areaName What the events area is called where it takes a tab stop: the card's title, or
  * else the layout's name
  * @param unknownEmptyDays Whether to hide empty-day notices while keeping their space
+ * @param wayBack The way back from an opened day (`opened-day.ts`), which stands in the title's
+ * place over the heading, or under the title where the card draws no heading
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -348,6 +350,7 @@ export function renderMainCardStructure(
   scrollsAlone: boolean = false,
   areaName?: string,
   unknownEmptyDays: boolean = false,
+  wayBack?: TemplateResult,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -373,9 +376,14 @@ export function renderMainCardStructure(
   const ripple = isPointerInteractive ? html`<ha-ripple></ha-ripple>` : nothing;
   const lead = tapButton === nothing ? ripple : html`${tapButton}${ripple}`;
   const hasTitle = Boolean(title || titlePending);
-  const titleBlock = hasTitle
+  const ownTitle = hasTitle
     ? html`<h1 class="card-header">${title}</h1>`
     : html`<div class="card-header-placeholder"></div>`;
+  const titleBlock = !wayBack
+    ? ownTitle
+    : Toolbar.drawsToolbar(toolbar)
+      ? wayBack
+      : html`${ownTitle}${wayBack}`;
   // The header toolbar rule:
   // - no control: no toolbar, and the header exactly as it was before there was one. Hence
   //   a single binding below; a second, even one rendering nothing, adds a marker and a
@@ -432,7 +440,9 @@ export function renderMainCardStructure(
     // place in the header in every body, so a press on a control there keeps its element and
     // focus across a switch.
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
-    const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    const titleRow = rows ? undefined : todo.titleRow?.(ownTitle);
+    const header =
+      rows?.[0] ?? (titleRow ? (wayBack ? html`${titleRow}${wayBack}` : titleRow) : titleBlock);
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
     // The days sit flush inside the area, with no text node either side, as a card without lists
     // draws them; Prettier would break the line around them.
@@ -1811,10 +1821,10 @@ function renderDayAddButton(
 ): TemplateResult {
   if (!dayAdd) return content;
   return html`<div
-    class="day-add-button"
+    class=${dayAdd.apart ? 'day-add-button day-opens-apart' : 'day-add-button'}
     role="button"
     tabindex="0"
-    aria-label=${dayAdd.label ?? nothing}
+    aria-label=${Activation.dayButtonName(dayAdd, timestamp) ?? nothing}
     aria-describedby=${dayAdd.label ? (dayLabelId ?? nothing) : nothing}
     .calendarCardDayAdd=${timestamp}
   >

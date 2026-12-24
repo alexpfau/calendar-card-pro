@@ -24,6 +24,7 @@
   "layout": "Макет",
   "layoutCurrent": "Макет: {view}",
   "openFullSize": "Открыть в полном размере",
+  "openDay": "Открыть день",
   "moreEvents": "Ещё +{count}",
   "eventCount": "Событий: {count}",
   "eventCountOne": "{count} событие",

@@ -330,6 +330,8 @@ export interface DayHit {
   readonly band?: { readonly startMin: number; readonly endMin: number };
   /** Whether the press was in a grid's all-day band, which adds an all-day event. */
   readonly allDay?: boolean;
+  /** Whether the press was on the day's date (`startsOnDate`), which can open the day. */
+  readonly date?: boolean;
   /**
    * The lane under the pointer, for a press in a grid's time area divided among lanes, or in one
    * lane's part of a day in a list or column view drawing lanes.
@@ -657,6 +659,31 @@ export function dayAddOn(node: EventTarget | null | undefined): number | undefin
   return (node as DayAddButtonElement | null | undefined)?.calendarCardDayAdd;
 }
 
+/** Where each view names a day, its padding included: what a finger takes for the day's date. */
+const DAY_DATES = '.date-column, .column-day-header, .grid-day-header, .month-day-list-header';
+
+/**
+ * Whether an input event started on a day's date: on its button, or, where the date's surroundings
+ * are the date's too, anywhere the view names the day.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @param around - Whether the date's surroundings count
+ * @returns True on the date
+ */
+export function startsOnDate(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+  around: boolean,
+): boolean {
+  for (const node of path) {
+    if (node === boundary) return false;
+    if (dayAddOn(node) !== undefined) return true;
+    if (around && (node as Partial<Element>).matches?.(DAY_DATES)) return true;
+  }
+  return false;
+}
+
 /**
  * The day's add button an input event started on: the element, and its day.
  *
@@ -723,6 +750,17 @@ export function monthCellOn(node: EventTarget | null | undefined): number | unde
 }
 
 /**
+ * The day a control stands for: a day's own button in any view, or a month's cell. What a view
+ * draws for a day is found by it, so a view joins by carrying either (`opened-day.ts`).
+ *
+ * @param node - Any event target
+ * @returns A moment of the day, or undefined
+ */
+export function dayControlOn(node: EventTarget | null | undefined): number | undefined {
+  return dayAddOn(node) ?? monthCellOn(node);
+}
+
+/**
  * The month day a press landed on: the cell on its path, as on a narrow month, or, for a press on
  * what a wide month lays across a week rather than inside a cell, such as an event's line, the
  * cell of that week under the pointer.
@@ -764,4 +802,22 @@ export interface DayAddButtons {
    * each is named by its day.
    */
   readonly label?: string;
+  /** The buttons' accessible name where they open their day, which it names. */
+  readonly name?: (timestamp: number) => string;
+  /**
+   * Whether the rest of the day does something else when pressed, adding an event there, so the
+   * date alone opens it and is bounded where the two meet (backlog item 772).
+   */
+  readonly apart?: boolean;
+}
+
+/**
+ * A day's button's accessible name, or undefined where the date in it names it.
+ *
+ * @param button - How the buttons are drawn
+ * @param timestamp - The day's local midnight
+ * @returns The name
+ */
+export function dayButtonName(button: DayAddButtons, timestamp: number): string | undefined {
+  return button.label ?? button.name?.(timestamp);
 }

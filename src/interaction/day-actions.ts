@@ -1,8 +1,8 @@
 /**
  * What a tap on a day runs, and the tapped day's fields it can use.
  *
- * `day_tap_action` takes `add-event`, which opens a new event on the day in the card's popover,
- * or any of Home Assistant's own actions, which the card hands to Home Assistant with the day's
+ * `day_tap_action` takes `open-day` and `day-panel`, which open the day (`day-press.ts`),
+ * `add-event`, which opens a new event on it in the card's popover, or any of Home Assistant's own actions, which the card hands to Home Assistant with the day's
  * fields filled into it: `data: { date: '{date}' }`. No side effects here; `calendar-card-pro.ts`
  * runs the result.
  *
@@ -14,7 +14,7 @@
 import { actionFiller } from './action-fill';
 import { newEventTimesOn } from './add-event';
 import { eventActionKind } from './event-action-kind';
-import { ADD_EVENT_ACTION } from '../config/constants';
+import { ADD_EVENT_ACTION, DAY_PANEL_ACTION, OPEN_DAY_ACTION } from '../config/constants';
 import * as Types from '../config/types';
 import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import * as Zone from '../utils/zone';
@@ -44,15 +44,15 @@ const NO_FREE_TEXT: ReadonlySet<DayField> = new Set();
 //-----------------------------------------------------------------------------
 
 /**
- * What a day action amounts to: add an event on the day, hand an action to Home Assistant, or
- * nothing, which leaves the tap to the card's own action.
+ * What a day action amounts to: open the day inside the card or in the Day Panel, add an event on
+ * it, hand an action to Home Assistant, or nothing, which leaves the tap to the card's own action.
  */
-export type DayActionKind = 'add' | 'forward' | 'none';
+export type DayActionKind = 'open' | 'panel' | 'add' | 'forward' | 'none';
 
 /**
  * What a day action amounts to.
  *
- * `add-event` adds. `none`, a missing or bare action, the card's other own actions (`expand`,
+ * `open-day` and `day-panel` open the day. `add-event` adds. `none`, a missing or bare action, the card's other own actions (`expand`,
  * `refresh`, `reset`, `overlay`, `back`) and an event's `details` are nothing on a day, as they
  * are on an event (`eventActionKind`). Every other action is Home Assistant's, including ones it
  * adds after this was written.
@@ -61,7 +61,14 @@ export type DayActionKind = 'add' | 'forward' | 'none';
  * @returns What the action amounts to
  */
 export function dayActionKind(action: Types.ActionConfig | null | undefined): DayActionKind {
-  if (action?.action === ADD_EVENT_ACTION) return 'add';
+  switch (action?.action) {
+    case ADD_EVENT_ACTION:
+      return 'add';
+    case OPEN_DAY_ACTION:
+      return 'open';
+    case DAY_PANEL_ACTION:
+      return 'panel';
+  }
   return eventActionKind(action) === 'forward' ? 'forward' : 'none';
 }
 

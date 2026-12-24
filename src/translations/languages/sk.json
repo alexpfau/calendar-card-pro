@@ -16,6 +16,7 @@
   "layout": "Rozloženie",
   "layoutCurrent": "Rozloženie: {view}",
   "openFullSize": "Otvoriť v plnej veľkosti",
+  "openDay": "Otvoriť deň",
   "moreEvents": "+{count} navyše",
   "eventCount": "Udalosti: {count}",
   "eventCountOne": "{count} udalosť",

@@ -21,6 +21,7 @@ import { gridDraftStyles, gridStyles } from './styles/grid';
 import { laneReachStyles, laneStyles } from './styles/lanes';
 import { listDateWashStyles, listStyles, listWashStyles } from './styles/list';
 import { monthOverlayStyles, monthStyles } from './styles/month';
+import { openedDayStyles } from './styles/opened-day';
 import {
   EVENT_FOCUS_RING,
   EVENT_WASH_HOVER,
@@ -6770,6 +6771,7 @@ const PIECES: ReadonlyArray<CSSResult> = [
   laneStyles,
   gridStyles,
   monthStyles,
+  openedDayStyles,
 ];
 
 /** The card's one stylesheet, its pieces joined with nothing between them. */

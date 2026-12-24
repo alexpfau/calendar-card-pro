@@ -5,10 +5,12 @@
  * Lit preserves text-node whitespace and DOM snapshots pin it.
  */
 
+import { mdiChevronRight } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import * as Activation from './activation';
 import { drawAvatarRun } from './avatar';
 import { holdPicture, renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
@@ -220,7 +222,9 @@ export function dayName(date: Date, language: string): string {
  * @param dayAdd The header as the day's add button: its name where it adds an event, and its
  *   day. While it is one, the id moves from the header to the date inside it, which describes
  *   the button and the day's events alike; on the header it would describe both by the button's
- *   name. Without a name, the button runs another action and the date names it.
+ *   name. Without a name, the button runs another action and the date names it. Where the rest of
+ *   the day does something else (`apart`), the button is the date's own box. `marked` draws the
+ *   chevron that says the day opens.
  * @param after What a layout draws after the header and its rule, today's overdue entry on a
  *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
  *   replaces nothing of the header, a focused add button included. Nothing for none.
@@ -235,12 +239,27 @@ export function renderSharedDayHeader(
   separator?: { width: string; color: string } | null,
   hass?: Types.Hass | null,
   id?: string,
-  dayAdd?: { label?: string; timestamp: number },
+  dayAdd?: Activation.DayAddButtons & { timestamp: number; marked?: boolean },
   after: unknown = nothing,
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
   const heading = config._dayLine !== undefined && !dayAdd;
+  const button = dayAdd && {
+    name: Activation.dayButtonName(dayAdd, dayAdd.timestamp) ?? nothing,
+    describedBy: dayAdd.label && id ? id : nothing,
+  };
+  const whole = dayAdd?.apart ? undefined : button;
+  const apart = dayAdd?.apart ? button : undefined;
+  const dateContent = renderDateContent(
+    date,
+    config,
+    language,
+    isToday,
+    weatherContent,
+    hass,
+    'header',
+  );
   const headerSeparator = separator
     ? html`<div
         class="column-header-separator"
@@ -255,30 +274,55 @@ export function renderSharedDayHeader(
 
   return html`
     <div
-      class=${dayAdd ? 'column-day-header day-add-button' : 'column-day-header'}
+      class=${whole ? 'column-day-header day-add-button' : 'column-day-header'}
       id=${dayAdd ? nothing : (id ?? nothing)}
-      role=${dayAdd ? 'button' : nothing}
-      tabindex=${dayAdd ? '0' : nothing}
-      aria-label=${dayAdd?.label ?? nothing}
-      aria-describedby=${dayAdd?.label && id ? id : nothing}
-      .calendarCardDayAdd=${dayAdd?.timestamp}
+      role=${whole ? 'button' : nothing}
+      tabindex=${whole ? '0' : nothing}
+      aria-label=${whole?.name ?? nothing}
+      aria-describedby=${whole?.describedBy ?? nothing}
+      .calendarCardDayAdd=${whole && dayAdd?.timestamp}
     >
       <div
         class=${classMap({
           'column-date-content': true,
           'with-today-indicator': hasInlineIndicator,
           'with-today-tile': isTileIndicator(config),
+          'day-opens-apart': apart !== undefined,
         })}
-        id=${dayAdd && id ? id : nothing}
-        role=${heading ? 'heading' : nothing}
+        id=${whole && id ? id : nothing}
+        role=${heading ? 'heading' : apart ? 'button' : nothing}
+        tabindex=${apart ? '0' : nothing}
+        aria-label=${apart?.name ?? nothing}
         aria-level=${heading ? '2' : nothing}
+        .calendarCardDayAdd=${apart && dayAdd?.timestamp}
       >
         ${todayIndicator}
-        ${renderDateContent(date, config, language, isToday, weatherContent, hass, 'header')}
+        ${
+          !apart && !dayAdd?.marked
+            ? dateContent
+            : html`${
+                // The date alone describes the day's events, not the button's name around it.
+                apart
+                  ? html`<div class="day-date-words" id=${id ?? nothing}>${dateContent}</div>`
+                  : dateContent
+              }${dayAdd?.marked ? renderOpensMark() : nothing}`
+        }
       </div>
     </div>
     ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
   `;
+}
+
+/**
+ * The small chevron that says a day's name opens the day, seen before anything is touched, which is
+ * when someone at a wall decides (backlog item 772).
+ *
+ * @returns The mark
+ */
+export function renderOpensMark(): TemplateResult {
+  return html`<svg class="day-opens-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d=${mdiChevronRight}></path>
+  </svg>`;
 }
 
 /**

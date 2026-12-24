@@ -24,6 +24,7 @@
   "layout": "Išdėstymas",
   "layoutCurrent": "Išdėstymas: {view}",
   "openFullSize": "Atidaryti visu dydžiu",
+  "openDay": "Atidaryti dieną",
   "moreEvents": "Dar +{count}",
   "eventCount": "Įvykių: {count}",
   "eventCountOne": "{count} įvykis",

@@ -16,6 +16,7 @@
   "layout": "Raspored",
   "layoutCurrent": "Raspored: {view}",
   "openFullSize": "Otvori u punoj veličini",
+  "openDay": "Otvori dan",
   "moreEvents": "Još +{count}",
   "eventCount": "{count} događaja",
   "eventCountOne": "{count} događaj",
