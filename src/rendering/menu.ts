@@ -13,6 +13,7 @@
  * is painted when it opens and after every update while it is open (`paintMenu`).
  */
 
+import { FADE } from './edge-fade';
 import { type ViewportReading, inLayout, isPinched, readViewport } from './pinch-zoom';
 import { checkFallback, setSurfaceColor, surfaceColor } from './surface';
 
@@ -596,7 +597,10 @@ export function openMenu(
   const onKey = (ev: KeyboardEvent) => {
     const rows = dialog.querySelector(ROWS);
     if (ev.target !== dialog || ev.defaultPrevented || !rows) return;
-    const page = rows.clientHeight * 0.8;
+    // What shows clear of both fades, less a row, so no row is passed over under one.
+    const row = rows.querySelector<HTMLElement>('[class*="menu-row"]')?.offsetHeight ?? 0;
+    const fade = Math.min(FADE, rows.clientHeight / 3);
+    const page = Math.max(40, rows.clientHeight - 2 * fade - row);
     const by = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, End: 1e6, Home: -1e6 }[
       ev.key
     ];

@@ -111,6 +111,8 @@ interface Measured {
   readonly rtl: boolean;
   /** What stays in place at each side, and how long a fade is at most along each axis. */
   readonly pin: Readonly<Record<Side, number>>;
+  /** What of it at the top `scroll-padding` keeps clear of. */
+  readonly clearTop: number;
   readonly longY: number;
   readonly longX: number;
   /** How far from its inline start nothing is drawn once it has scrolled. */
@@ -192,6 +194,8 @@ class Region {
   /** How long a fade is at most while something focused needs the room (`_onFocus`). */
   private _roomY = Infinity;
   private _roomX = Infinity;
+  /** Whether something held over it follows a pointer, which no fade may pale (`holdEdges`). */
+  private _held = false;
   private _line: HTMLElement | null = null;
   private _listens = false;
   private _children: Element[] = [];
@@ -240,7 +244,7 @@ class Region {
       this._measured = null;
       this._listen(false);
       this._draw();
-      this._pad('');
+      this._keepClear();
       return;
     }
     const stays = pins?.(element) ?? {};
@@ -263,15 +267,13 @@ class Region {
       pin,
       longY,
       longX,
+      clearTop: stays.clearTop ?? pin.top,
       cut: stays.cut ?? 0,
       footSays: stays.footSays ?? false,
       barX: Math.max(0, element.offsetWidth - element.clientWidth),
       barY: Math.max(0, element.offsetHeight - element.clientHeight),
     };
-    const y = maxY ? longY + RING : 0;
-    const x = maxX ? longX + RING : 0;
-    const clearTop = maxY ? (stays.clearTop ?? pin.top) + y : 0;
-    this._pad([clearTop, pin.right + x, maxY ? pin.bottom + y : 0, pin.left + x].map(px).join(' '));
+    this._keepClear();
     this._listen(true);
     // The next scroll compares with what this drew, not with where the last one was.
     this._near.fill(-1);
@@ -297,8 +299,30 @@ class Region {
     this._draw();
   }
 
-  /** Writes the room what is scrolled into view keeps from its edges. */
-  private _pad(padding: string): void {
+  /** Draws no fade while something is held over the region, and the fades again after. */
+  hold(held: boolean): void {
+    if (held === this._held) return;
+    this._held = held;
+    this._draw();
+  }
+
+  /** Writes the room what is scrolled into view keeps from its edges: the fades as they are now. */
+  private _keepClear(): void {
+    const m = this._measured;
+    let padding = '';
+    if (m) {
+      const y = m.maxY ? Math.min(m.longY, this._roomY) + RING : 0;
+      const x = m.maxX ? Math.min(m.longX, this._roomX) + RING : 0;
+      const { pin } = m;
+      padding = [
+        m.maxY ? m.clearTop + y : 0,
+        pin.right + x,
+        m.maxY ? pin.bottom + y : 0,
+        pin.left + x,
+      ]
+        .map(px)
+        .join(' ');
+    }
     if (padding === this._padding) return;
     this._padding = padding;
     if (padding) this._element.style.setProperty('scroll-padding', padding);
@@ -340,7 +364,8 @@ class Region {
 
   /**
    * Shortens the fades while something a key focused in the region needs the room between them,
-   * to what it leaves (WCAG 2.4.11).
+   * to what it leaves (WCAG 2.4.11), and brings it there itself: a browser leaves in place what is
+   * taller than the room was as it took focus.
    */
   private readonly _onFocus = (ev: Event): void => {
     const target = ev.target as HTMLElement;
@@ -351,12 +376,40 @@ class Region {
     const left = (room: number, size: number) => Math.max(0, (room - size - 2 * RING) / 2);
     this._roomY = left(element.clientHeight - pin.top - pin.bottom, target.offsetHeight);
     this._roomX = left(element.clientWidth - pin.left - pin.right, target.offsetWidth);
+    this._keepClear();
     this._draw();
+    const scale = drawnScale(element);
+    const region = element.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    /** How far to scroll for the item to stand between two edges, its start first. */
+    const past = (from: number, to: number, start: number, end: number) =>
+      start < from ? start - from : Math.max(0, Math.min(end - to, start - from));
+    if (measured.maxY && this._roomY < measured.longY) {
+      const top = (item.top - region.top) / scale;
+      const clear = this._roomY + RING;
+      element.scrollTop += past(
+        pin.top + clear,
+        element.clientHeight - pin.bottom - clear,
+        top,
+        top + target.offsetHeight,
+      );
+    }
+    if (measured.maxX && this._roomX < measured.longX) {
+      const start = (item.left - region.left) / scale;
+      const clear = this._roomX + RING;
+      element.scrollLeft += past(
+        pin.left + clear,
+        element.clientWidth - pin.right - clear,
+        start,
+        start + target.offsetWidth,
+      );
+    }
   };
 
   private readonly _onBlur = (): void => {
     if (this._roomY === Infinity) return;
     this._roomY = this._roomX = Infinity;
+    this._keepClear();
     this._draw();
   };
 
@@ -382,7 +435,7 @@ class Region {
         wait.right = m.maxX - wait.left;
       }
       for (const side of SIDES) {
-        if (wait[side] <= EDGE_TOLERANCE) continue;
+        if (wait[side] <= EDGE_TOLERANCE || this._held) continue;
         const most =
           side === 'top' || side === 'bottom'
             ? Math.min(m.longY, this._roomY)
@@ -580,6 +633,17 @@ export function speakEdges(root: Node, language: () => string): void {
  */
 export function measureEdges(element: Element | null | undefined): void {
   if (element) regions.get(element)?.measure();
+}
+
+/**
+ * Has a region draw no fade while a pointer holds something over it that is drawn inside it, as an
+ * event being moved or drawn in Grid: a mask pales everything in the region, whatever lies on top.
+ *
+ * @param element - Its scroller
+ * @param held - Whether something is held
+ */
+export function holdEdges(element: Element | null | undefined, held: boolean): void {
+  if (element) regions.get(element)?.hold(held);
 }
 
 /** Fades what a region scrolls at the edges where more waits: `<div ${fadeEdges({ … })}>`. */

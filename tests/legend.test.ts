@@ -1846,6 +1846,17 @@ describe("the menu the legend's button opens", () => {
     expect(scrolled).toBe(120);
   });
 
+  it('turns a page by what shows between the fades, less a row, so none is passed over', async () => {
+    const card = await mountMenu();
+    await open(card);
+    const list = dialog(card).querySelector<HTMLElement>('.legend-menu-list')!;
+    Object.defineProperty(list, 'clientHeight', { value: 188 });
+    Object.defineProperty(list.querySelector('.legend-menu-row')!, 'offsetHeight', { value: 44 });
+    list.scrollTop = 0;
+    dialog(card).dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', cancelable: true }));
+    expect(list.scrollTop).toBe(188 - 2 * 32 - 44);
+  });
+
   it('closes when the card changes width under it', async () => {
     const card = await mountMenu();
     await measure(card, 380);

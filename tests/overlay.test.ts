@@ -16,6 +16,7 @@ import { migrate } from '../src/config/migrate';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
+import { measureEdges } from '../src/rendering/edge-fade';
 import { CardOverlay, MAX_WIDTH, OVERLAY_TAG, type OverlayParams } from '../src/rendering/overlay';
 import {
   FADE_IN_EASING,
@@ -377,6 +378,11 @@ describe('opening the overlay', () => {
     expect(box.querySelectorAll('td.event')).toHaveLength(6);
     // Nothing but its fade says that it goes on.
     expect(list.querySelector('button')).toBeNull();
+    for (const [name, value] of Object.entries({ clientHeight: 200, scrollHeight: 400 })) {
+      Object.defineProperty(box, name, { value, configurable: true });
+    }
+    measureEdges(box);
+    expect(box.style.getPropertyValue('mask-image')).toContain('calc(100% - 32px)');
 
     box.scrollTop = 100;
     (opened as unknown as { _month: { selectMonthDay(day: number): void } })._month.selectMonthDay(

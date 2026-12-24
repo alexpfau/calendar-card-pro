@@ -176,7 +176,10 @@ place over it.
   inherit and be restyled for.
 - **Focus.** The region's scroll padding is the pins, the fade and 4 px for a ring, so what takes focus
   or is scrolled into view lands clear. An item too tall for the room between both fades shortens
-  them while a key holds it. Code that scrolls a region itself keeps the same distance.
+  them and the padding while a key holds it, and the region scrolls it between them itself. Code that
+  scrolls a region itself keeps the same distance.
+- **Something held.** A mask pales whatever is drawn in the region, on top or not, so Grid draws no
+  fade while a press moves or draws an event (`holdEdges`).
 - **A line instead.** Under forced colors, more contrast or less transparency, `.edge-line`, one box
   after the scroller, draws dashed borders on the same edges. It is the one element drawn outside
   Lit, added once per region and then only restyled, since a node added to the card refits Grid.

@@ -10,7 +10,13 @@
 import { html, render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type FadeOptions, fadeEdges, measureEdges, speakEdges } from '../src/rendering/edge-fade';
+import {
+  type FadeOptions,
+  fadeEdges,
+  holdEdges,
+  measureEdges,
+  speakEdges,
+} from '../src/rendering/edge-fade';
 
 /** What `LINES` answers, and who listens for a change of it. */
 const lines = vi.hoisted(() => ({ on: false, changed: new Set<() => void>() }));
@@ -187,6 +193,37 @@ describe('what a fade leaves alone', () => {
     // A press leaves them as they are.
     matches.mockReturnValue(false);
     button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(mask(element)).toContain('#000 32px');
+  });
+  it('brings that item between the fades itself, with the room beside them shortened alike', () => {
+    // A Day List 66px high: a 39px row, focused 3px over its foot.
+    const element = region(DOWN, { client: [300, 66], scroll: [300, 400] });
+    const padding = () => element.style.getPropertyValue('scroll-padding');
+    scrollTo(element, 100);
+    expect(padding()).toBe('26px 0px 26px 0px');
+    const button = element.querySelector('button')!;
+    Object.defineProperty(button, 'offsetHeight', { value: 39 });
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 500, 300, 66));
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 524, 300, 39));
+    button.dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(padding()).toBe('13.5px 0px 13.5px 0px');
+    // From 24px under the top to 13.5: as far as the fade there and the ring's room.
+    expect(element.scrollTop).toBe(110.5);
+    button.dispatchEvent(new Event('focusout', { bubbles: true }));
+    expect(padding()).toBe('26px 0px 26px 0px');
+  });
+
+  it('is not drawn while something held over the region follows a pointer', () => {
+    const element = region(DOWN);
+    scrollTo(element, 300);
+    holdEdges(element, true);
+    expect(mask(element)).toBe('');
+    scrollTo(element, 310);
+    measureEdges(element);
+    expect(mask(element)).toBe('');
+    expect(element.getAttribute('aria-description')).toBe('More above, More below');
+    holdEdges(element, false);
     expect(mask(element)).toContain('#000 32px');
   });
 });

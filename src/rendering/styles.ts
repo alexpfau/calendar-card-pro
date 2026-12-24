@@ -1056,6 +1056,26 @@ const frameStyles = css`
     }
   }
 
+  /* A grid's ground is the same color as a flat image. Chromium paints a background-color on a
+     scroll timeline anew on every frame of a scroll, over all the days a wide grid holds, and
+     builds the page's layers again for it, long after the color stopped changing; an image that
+     stays the same it leaves alone. Forced colors replace a color and not an image, so there it
+     stays the color. */
+  @media (forced-colors: none) {
+    .grid-head[data-pinned='alone'],
+    .grid-allday-row[data-pinned] {
+      animation-name: calendar-card-pinned-image;
+    }
+  }
+
+  @keyframes calendar-card-pinned-image {
+    to {
+      background-image: linear-gradient(
+        var(--calendar-card-background-color, var(--card-background-color)) 0 0
+      );
+    }
+  }
+
   .card-header-placeholder {
     height: 0;
   }

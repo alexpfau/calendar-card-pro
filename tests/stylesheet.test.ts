@@ -2409,6 +2409,12 @@ describe('card stylesheet', () => {
           CSS,
         );
       expect(ground?.[1].replace(/\s+/g, ' ')).toBe(card);
+      // A grid draws the same color as a flat image, which a scroll does not paint again.
+      const image =
+        /@keyframes calendar-card-pinned-image\s*\{\s*to\s*\{\s*background-image:\s*([^;]+);/.exec(
+          CSS,
+        );
+      expect(image?.[1].replace(/\s+/g, ' ')).toBe(`linear-gradient( ${card} 0 0 )`);
 
       // What scrolls under the pinned rows comes into view below them, by the height the card
       // writes: the hours, and the band while the head is pinned alone. Nothing pinned takes the

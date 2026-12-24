@@ -511,6 +511,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * lands.
    */
   let pressing = 0;
+  /** A row that opened, to bring clear of its pane's fade once no press is under way (`reveal`). */
+  let opened: HTMLElement | undefined;
   /**
    * Set while a key is handled in the time field, until the task after it. Chromium fires
    * `change` inside the key's own handling: typing 09:30 reads 09:03 after its third key.
@@ -1965,7 +1967,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // Its room glides open or closed as rows arriving and leaving do (backlog item 459), which the
     // rows' motion leaves to a grid such as this row: where it stood is read now, before the draw,
     // and only on a draw that opens or closes it.
-    if (state.drawn !== undefined && state.drawn !== open && !host.inert() && motionAllowed()) {
+    if (state.drawn !== undefined && state.drawn !== open && !host.inert()) {
       const row = rowOf(rowKey);
       if (row) {
         glideFrom.set(rowKey, {
@@ -2052,6 +2054,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           followPress(ev.pointerId, () => {
             pressing -= 1;
             leave(row, state);
+            reveal();
           });
         }}
         @focusout=${(ev: FocusEvent) => {
@@ -2229,7 +2232,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
 
   /** Notes where a to-do's row glides from, as it opens or closes. */
   const noteGlide = (key: string) => {
-    if (host.inert() || !motionAllowed()) return;
+    if (host.inert()) return;
     const element = rowByKey(key);
     if (!element) return;
     editGlides.set(key, {
@@ -2652,6 +2655,27 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
+   * Scrolls the pane so the row that opened stands whole between its fades, Cancel and Add
+   * included, or from its title down where it is taller; never while a press is on the row, which
+   * would move out from under it.
+   */
+  const reveal = () => {
+    const pane = opened?.closest('.todo-pane-body');
+    if (!opened || pressing > 0) return;
+    if (pane && opened.classList.contains('open')) {
+      kit.fade.measure(pane as HTMLElement);
+      const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(pane);
+      const [room, row] = [pane.getBoundingClientRect(), opened.getBoundingClientRect()];
+      const top = Math.min(
+        row.bottom - room.bottom + (parseFloat(scrollPaddingBottom) || 0),
+        row.top - room.top - (parseFloat(scrollPaddingTop) || 0),
+      );
+      if (top > 1) pane.scrollBy({ top, behavior: motionAllowed() ? 'smooth' : 'auto' });
+    }
+    opened = undefined;
+  };
+
+  /**
    * Plays a row's room from where it stood to where it stands, as it opens or closes.
    *
    * @param row - The row
@@ -2661,7 +2685,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
     glides.get(row)?.cancel();
     const height = row.getBoundingClientRect().height;
     const margin = getComputedStyle(row).marginBlockEnd;
-    if (Math.abs(height - from.height) < 1 && margin === from.margin) return;
+    const done = () => {
+      opened = row;
+      reveal();
+    };
+    if (!motionAllowed() || (Math.abs(height - from.height) < 1 && margin === from.margin)) {
+      return done();
+    }
     // Laid out as it ends, its tracks at their full size rather than squeezed into the height of
     // the moment, and clipped by its overflow.
     const frame = (at: number, end: string): Keyframe => ({
@@ -2681,6 +2711,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     played.finished.then(
       () => {
         if (glides.get(row) === played) glides.delete(row);
+        done();
       },
       () => undefined,
     );
