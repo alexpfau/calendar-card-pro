@@ -4,7 +4,7 @@
  * A day whose date or header is a button (day_tap_action) washes under the pointer and on a
  * press. The wash is a layer of the day's own, behind its content: the hover and the press only
  * name it in --calendar-card-day-add-wash, so nothing the day holds moves for it, and the layer
- * fills the space the lines give the day (THE DAY'S WASH in src/rendering/styles.ts).
+ * fills the space the lines give the day (THE DAY'S WASH in src/rendering/styles/day-press.ts).
  *
  * Read from the stylesheet's text, as the other stylesheet tests are: happy-dom matches no
  * :hover and lays nothing out. What the layers draw was measured in Chromium and WebKit against

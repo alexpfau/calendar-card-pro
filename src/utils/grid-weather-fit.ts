@@ -13,7 +13,7 @@
  * states, then the UV index, then the whole row. The temperature goes only with the row, so
  * turning the UV index on never costs a narrow lane the temperature it showed without it.
  *
- * In grid the row no longer breaks inside a word (styles.ts), so a word too wide for its line
+ * In grid the row no longer breaks inside a word (styles/grid.ts), so a word too wide for its line
  * runs past it, and that is what is measured: each chip's line boxes against the line's. A
  * chip's line boxes take in the separator dot that opens it, so a temperature and its dot that
  * cannot share a line count as well. Width alone decides it; the height pass still owns whether

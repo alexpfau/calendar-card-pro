@@ -12,7 +12,7 @@
 
 /**
  * A block's default clearance above its start: the block gap, and the rule it starts on, which is
- * painted downward from its boundary (`.grid-event` in `styles.ts` explains the asymmetry).
+ * painted downward from its boundary (`.grid-event` in `styles/grid.ts` explains the asymmetry).
  */
 export const GRID_BLOCK_GAP_ABOVE =
   'calc(var(--calendar-card-grid-event-gap) + var(--calendar-card-grid-rule-width))';

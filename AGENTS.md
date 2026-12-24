@@ -777,8 +777,11 @@ constrains nothing: a stylesheet's own whitespace is never drawn, and quoted str
 a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
 lose only the indentation inside their tags, between attributes and outside quotes, which never
 reaches the DOM; whitespace beside a text node there is part of its snapshots and is kept.
-`tests/card-template-whitespace.test.ts` parses every template in `src/` both ways. One
-thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
+`tests/card-template-whitespace.test.ts` parses every template in `src/` both ways. How tight a
+stylesheet gets depends on what its interpolations stand for, which the build reads from the same
+file or through a named import by a relative path (`compact-payloads.mjs` › `interpolatedCss`), so a
+shared fragment may live in any file. A re-export or an `unsafeCSS()` costs its sheet the one-line
+spaces after it. One thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
 `cssText` in a built card reads as one line where the source has several.
 
 The editor's and the to-do file's builds go further: each collapses the indentation in its own
@@ -2878,10 +2881,10 @@ export function getView(config: Config): View {
 **Comment the stylesheets as freely as the TypeScript.** A `css` tagged template's contents
 are a string literal, so no minifier looks inside one — comments there used to ship to every
 user, and half the stylesheet was comment. That is fixed at build time by the
-`strip-css-comments` plugin in `rollup.config.mjs`, which removes them from both
-`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **290 KB raw** off
-the eager path — nearly all of it the card, since
-`rendering/styles.ts` is where the reasoning lives and the editor's share has held at 860
+`strip-css-comments` plugin in `rollup.config.mjs`, which removes them from
+`rendering/styles.ts`, its pieces in `rendering/styles/` and `rendering/editor/styles.ts`, and
+takes roughly **290 KB raw** off the eager path — nearly all of it the card, since
+its stylesheet is where the reasoning lives and the editor's share has held at 860
 bytes across every rebase. The indentation left around the rules does not ship either:
 `collapse-css-whitespace` runs next and takes about 28 KB raw more off the card. It runs in
 both arms of the measurement below, and it leaves comments as written, so the delta is the
@@ -2911,8 +2914,23 @@ delta**, per the control rule below, and quote the gzip level with any compresse
 
 This is worth stating because the alternative is worse than it looks: without knowing the
 plugin exists, the reasonable move is to keep CSS comments terse, and the reasoning in
-`styles.ts` is exactly where terse comments have already cost this project twice. Write the
+the stylesheet is exactly where terse comments have already cost this project twice. Write the
 explanation. It does not ship.
+
+**The card's one stylesheet is written in pieces, and their order is the cascade.** `PIECES` in
+`rendering/styles.ts` lists them, joined into `cardStyles`: the rules every view shares stay there, each view's own are
+in `rendering/styles/` (`list.ts`, `column.ts`, `lanes.ts`, `grid.ts`, `month.ts`), and
+`day-press.ts` beside them holds a day's button and wash in all of them. Between two rules of the same
+specificity the later piece wins, and later does not mean the view's: `listStyles`, the day table
+and the date column, comes before the shared `contentStyles`, which refines it, while each view's
+main piece comes after. A view's rule that stands among shared ones is a small piece of its own at
+that place (`columnReachStyles`), or says in a comment why it is written there. So moving a rule
+from one piece to another is a change to check, not a tidy-up, and it moves the stylesheet's
+fingerprint in every record of `tests/todo-zero-impact.test.ts`. Tests read `cardStyles`,
+whichever file a rule is in, but a mistyped escape is lost in it: `css` cooks a piece holding a
+single-backslash `\200B` to the word "undefined", and the rest still reads as a stylesheet.
+`tests/stylesheet-structure.test.ts` therefore checks every template of every file in `styles/` as
+it is made.
 
 One syntax trap comes with that freedom: **a CSS comment lives inside a template literal, so
 a backtick in one ends the literal.** Quoting a property as `` `align-self` `` — the habit
