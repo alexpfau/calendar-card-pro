@@ -767,7 +767,7 @@ describe('theming.md card-mod selectors', () => {
           view,
           false,
           false,
-          Render.renderFetchErrorNotice(['Ben'], 'en'),
+          Render.renderFetchErrorNotice([{ names: ['Ben'], retry: () => {} }], 'en'),
           {
             labeled,
             heading: {
@@ -825,6 +825,10 @@ describe('theming.md card-mod selectors', () => {
               name: 'My calendars',
               folded: !labeled,
               inert: false,
+              startsHidden: new Set<string>(),
+              hiddenName: 'Hidden: {names}',
+              scopeText: 'Hides calendars in every layout, on this device.',
+              status: '',
               showAllLabel: 'Show all',
               hideAllLabel: 'Hide all',
               onToggle: noop,
@@ -865,7 +869,7 @@ describe('theming.md card-mod selectors', () => {
         'list',
         false,
         false,
-        Render.renderFetchErrorNotice(['Ben'], 'en'),
+        Render.renderFetchErrorNotice([{ names: ['Ben'], retry: () => {} }], 'en'),
         {
           labeled: true,
           heading: {

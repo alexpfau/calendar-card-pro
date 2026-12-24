@@ -408,10 +408,9 @@ What changes on screen:
   `lane: Anna`, become two profiles in that lane. Its header reads the name alone, and each row
   keeps its own label, where before the header took the first calendar's label and its rows
   dropped it.
-- **The filter's button and Only.** A card whose toolbar shows the calendar filter, with to-do
-  lists and two or more profiles, such as calendars beside a shopping list linked to none of
-  them, draws the filter's button and offers Only in its menu, even where its chips all fit. A
-  card of plain lists alone draws no filter, as before.
+- **The filter's button and Only.** A card whose toolbar shows the calendar filter, with two or
+  more profiles, draws the filter's button and offers Only in its menu, even where its chips all
+  fit. A card of plain lists alone draws no filter, as before.
 - **Assigned to and Priority.** On a card with two or more profiles, which includes two plain
   lists, to-dos on lists that keep notes offer **Assigned to** and **Priority** in their details,
   even where the card draws no filter. `todos → assignees: false` turns both off, unless

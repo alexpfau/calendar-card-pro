@@ -329,7 +329,7 @@ describe('Only', () => {
     expect($(card, '.legend-only-control')).toBeNull();
     expect($(card, '.legend-button')).not.toBeNull();
     await onlyFromMenu(card, 'Maya');
-    expect(text($(card, '.legend-only-status'))).toBe('Only Maya shown.');
+    expect(text($(card, '.legend-menu-status'))).toBe('Only Maya shown.');
     expect(
       [...card.shadowRoot!.querySelectorAll('.legend-menu-only')].map((button) => [
         button.getAttribute('aria-label'),
@@ -344,7 +344,7 @@ describe('Only', () => {
     ]);
     // The one shown, pressed again, shows everyone.
     await onlyFromMenu(card, 'Maya');
-    expect(text($(card, '.legend-only-status'))).toBe('Everyone shown.');
+    expect(text($(card, '.legend-menu-status'))).toBe('Everyone shown.');
   });
 
   it('draws a line saying what it shows in the To-dos view, which draws no chips', async () => {
@@ -437,20 +437,68 @@ describe('Only', () => {
     expect((card as Hosted)._calendarFilter.activeHiddenCalendars.size).toBe(0);
   });
 
-  it('is not offered on a card without lists, which keeps its strip and menu as they were', async () => {
+  it('is offered on a card of calendars alone, its button beside chips that fit (782)', async () => {
     const at = home();
-    const calendars = { type: 'custom:calendar-card-pro', entities: [ANNA, 'calendar.ben'] };
     const card = await mount(
-      { ...calendars, todo_lists: undefined, toolbar: { show: true, legend: 'chips' } },
+      {
+        type: 'custom:calendar-card-pro',
+        entities: [
+          ANNA,
+          { entity: 'calendar.ben', name: 'Ben' },
+          { entity: 'calendar.leo', name: 'Leo' },
+        ],
+        todo_lists: undefined,
+        toolbar: { show: true, legend: 'chips' },
+      },
       at,
     );
-    expect($(card, '.legend-chip')).not.toBeNull();
-    // Chips that fit draw no filter button: Only would show what one chip does.
-    expect($(card, '.legend-button')).toBeNull();
-    card.setConfig({ ...calendars, toolbar: { show: true, legend: 'menu' } });
-    await settle([card]);
+    expect(Object.values(chips(card))).toEqual([true, true, true]);
+    await press(card, '.legend-chip[data-calendar="profile:leo"]');
     await press(card, '.legend-button');
-    expect($(card, '.legend-menu-only')).toBeNull();
+    // No Not assigned: nothing here is assigned.
+    expect(
+      [...card.shadowRoot!.querySelectorAll('.legend-menu-only')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Show only Anna', 'Show only Ben', 'Show only Leo']);
+    await onlyFromMenu(card, 'Ben');
+    expect(Object.values(chips(card))).toEqual([false, true, false]);
+    // Pressed again, it brings back what was hidden before it.
+    await onlyFromMenu(card, 'Ben');
+    expect(Object.values(chips(card))).toEqual([true, true, false]);
+  });
+
+  it('hides a profile left out of the filter while it shows another, and marks the button (782)', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        type: 'custom:calendar-card-pro',
+        config_version: 7,
+        profiles: [
+          { id: 'anna', name: 'Anna', calendars: [ANNA] },
+          { id: 'trips', name: 'Trips', show_in_legend: false, calendars: ['calendar.leo'] },
+        ],
+        entities: undefined,
+        todo_lists: undefined,
+        toolbar: { show: true, legend: 'menu' },
+      },
+      at,
+    );
+    const hidden = () => [...(card as Hosted)._calendarFilter.activeHiddenCalendars];
+    const button = () => $(card, '.legend-button')!;
+    expect(hidden()).toEqual([]);
+    expect(button().classList).not.toContain('filtered');
+    await onlyFromMenu(card, 'Anna');
+    expect(hidden()).toEqual(['profile:trips']);
+    expect(button().classList).toContain('filtered');
+    expect(button().getAttribute('aria-label')).toMatch(/\. Only Anna$/);
+    // Every row of the menu is shown, and Show all still has a profile to bring back.
+    const showAll = $(card, '[data-action="show-all"]')!;
+    expect(showAll.hasAttribute('aria-disabled')).toBe(false);
+    showAll.click();
+    await settle([card]);
+    expect(hidden()).toEqual([]);
+    expect(button().classList).not.toContain('filtered');
   });
 
   it('is not offered on a card of plain lists, which draws no filter, a stored choice ignored', async () => {
@@ -734,11 +782,12 @@ describe('Only beside a calendar that failed (backlog item 863)', () => {
     expect(days(card)).toContain('Sweep the terrace');
   });
 
-  it('draws only the notice where the days drawn hold no to-do', async () => {
+  it('says the filter hides every calendar, beside the notice, where the days drawn hold no to-do', async () => {
     const card = await failing('2027-01-15');
     await onlyFromMenu(card, 'Not assigned');
     expect(notice(card)).toContain('calendar.leo');
-    expect($(card, '.content-container')!.children.length).toBe(0);
+    // Only Not assigned hides every calendar, so the days are empty because of the filter.
+    expect($(card, '.content-container .calendars-hidden')).not.toBeNull();
   });
 });
 

@@ -201,7 +201,7 @@ controller's.
 - **Only what it lists can hide.** A stored set and an announced one pass through
   `legendCalendarIds`, which leaves out a calendar with `show_in_legend: false`, and a press comes
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
-  list (`_setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
+  list (`setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
   device remembers, and a legend left with no calendar is no legend (`wantsLegend`).
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
   calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
@@ -232,17 +232,26 @@ controller's.
 - **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
   `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `hiddenCalendars`, which it never
   changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
-  `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists only on a card
-  with lists and two or more profiles that is not lists alone (`wantsOnly`), and `onlyActive`
+  `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists on every
+  card with two or more profiles that is not lists alone (`wantsOnly`, backlog item 782), and `onlyActive`
   drops a choice the card no longer offers. While it is on, `activeHiddenCalendars` is
   `_onlyHidden`: every unit, list and profile but the chip's members (`_chipMembers`: its key and
   the lists under its profile), listed or not, so a calendar left out of the filter hides too.
   `drawnHidden` gives back every list when Only shows a profile or Not assigned on a card that
   assigns (`_onlyReadsLists`), since their rows are then filtered one by one, and lanes and
   `TodoHost.hiddenLists` read it.
-  Its control, picker and the line under the heading are drawn by `legend.ts` (`renderOnlyControl`,
-  `renderOnlyLine`), styled by `identity-styles.ts`, so a card that offers no Only draws and adopts
-  exactly what it did. The control's width is one more deduction in `_legendChipsRoom`.
+  Its buttons in the menu and the line under the heading are drawn by `legend.ts`
+  (`renderLegendButton`, `renderOnlyLine`), styled by `identity-styles.ts`, which every card that
+  offers it adopts.
+- **The button marks what this device hides (backlog item 782).** Its dot (`.filtered`) and the words
+  after its name come from one answer: whom Only shows, else `Legend.hiddenNames` less what the
+  configuration starts hidden (`startsHidden`), so a card that starts a calendar hidden is not marked
+  for it.
+- **An emptied body says why.** Where every entry the visibility conditions show is hidden by the
+  filter (`hidesEveryCalendar`), the card draws `Render.renderCalendarsHidden` in place of the days,
+  ahead of the empty day and of a failure's bare notice, unless the days hold a to-do of a list
+  shown. Its Show all, like Only's ×, goes with the press, so `noteLegendFocus` hands its focus to
+  the filter's button.
 - **To-dos follow their profiles.** `TodoHost.peopleFilter` hands `todos.js` the ids of the
   profiles whose chips are off (off only while everything the chip holds is), and under Only the
   profile's own lists (`whole`) and the profile, or Not assigned. `Session.filtered()` applies one

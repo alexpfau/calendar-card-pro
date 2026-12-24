@@ -2174,6 +2174,12 @@ class CalendarCardPro extends LitElement {
    */
   private _refreshPhase: Toolbar.RefreshPhase = 'idle';
 
+  /** Refreshes someone asked for that ended in a failure, so its row says it again each time. */
+  private _failuresSaid = 0;
+
+  /** Whether a failed calendar's Retry held focus as the coming render began. */
+  private _retryHeldFocus = false;
+
   /** Bumped by every refresh someone asks for and on disconnect, so a stale step never lands. */
   private _refreshTicket = 0;
 
@@ -2893,7 +2899,16 @@ class CalendarCardPro extends LitElement {
     grouped: () => Types.EventsByDay[],
     onScreen: () => Types.EventsByDay[],
   ): boolean {
-    if (this._drawsShownEvent(grouped)) return true;
+    return this._drawsShownEvent(grouped) || this._drawsTodosOnDays(onScreen);
+  }
+
+  /**
+   * Whether the days the card would draw hold a to-do of a list shown.
+   *
+   * @param onScreen - Those days, to-dos composed in; asked only on a card that draws to-dos on them
+   * @returns True where one does
+   */
+  private _drawsTodosOnDays(onScreen: () => Types.EventsByDay[]): boolean {
     return this._todoAxis && onScreen().some((day) => day.todos !== undefined);
   }
 
@@ -5768,6 +5783,7 @@ class CalendarCardPro extends LitElement {
     else if (!this._menuFocusCarried) this._menuFocusBefore = null;
     this._menuFocusCarried = false;
     this._calendarFilter.noteLegendFocus();
+    this._retryHeldFocus = this._focusedInCard()?.matches('.fetch-error-retry') === true;
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
     this._tapFocusBefore = this._focusedTapTarget();
@@ -6120,6 +6136,7 @@ class CalendarCardPro extends LitElement {
     this._calendarFilter.syncLegendFit(false);
     this._handFocusToMenu();
     this._calendarFilter.handFocusFromChips();
+    this._handFocusFromRetry();
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
@@ -9617,7 +9634,7 @@ class CalendarCardPro extends LitElement {
 
     let content: TemplateResult;
     // Whether the content holds at least one control of its own: an event that is a target, a
-    // day's add button, or a link in an event's row. Not while loading, and not for an error
+    // day's add button, a link in an event's row or the button that shows every calendar. Not while loading, and not for an error
     // or, for events, for days holding nothing but empty-day placeholders.
     let drawsEventTarget = false;
     const dayAdd = this._dayAddButtons;
@@ -9716,6 +9733,16 @@ class CalendarCardPro extends LitElement {
       content = Render.renderCardContent('setup', this.effectiveLanguage, this.hass);
     } else if (!this.safeHass || !this.config.entities.length) {
       content = Render.renderCardContent('error', this.effectiveLanguage, this.hass);
+    } else if (
+      this._calendarFilter.hidesEveryCalendar &&
+      !this._drawsTodosOnDays(() => (onScreen ??= shownDays(this._composeTodoDays(grouped()))))
+    ) {
+      // The filter emptied the days, so the card says so, ahead of any word on empty days or on a
+      // calendar that failed, and offers the way back.
+      content = Render.renderCalendarsHidden(this.effectiveLanguage, this.hass, () =>
+        this._calendarFilter.setAllCalendars(true),
+      );
+      drawsEventTarget = true;
     } else if (
       noCalendarAnswered &&
       !this._drawsDaysBesideFailures(
@@ -10129,6 +10156,8 @@ class CalendarCardPro extends LitElement {
       toolbar.overlay !== undefined ||
       toolbar.close !== undefined ||
       drawsEventTarget ||
+      // A failed calendar's Retry.
+      (!this.isInitialLoad && this._shownFailures.length > 0) ||
       // The events area's own tab stop, where days or lanes scroll sideways or it scrolls with
       // nothing in it to focus (backlog items 663 and 759).
       this._scroll.daysScroll ||
@@ -10140,7 +10169,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The notice naming calendars that could not be loaded, or nothing.
+   * The notice naming calendars that could not be loaded, or nothing: a row for each, with Retry,
+   * or one for all of them where none of the card's calendars loaded, as while Home Assistant
+   * restarts (backlog item 782).
    *
    * Each is named as the card names it everywhere else, with one addition: an entity Home
    * Assistant does not know — the usual cause of a calendar that never loads — keeps its id
@@ -10166,13 +10197,28 @@ class CalendarCardPro extends LitElement {
       const names = failed.map((entityId) =>
         CalendarNames.failedCalendarName(entityId, this.config, this.hass),
       );
-      if (todosUnsaid) names.push(this._haString('panel.todo') ?? 'To-do lists');
-      notice = Render.renderFetchErrorNotice(names, this.effectiveLanguage, this.hass);
+      const hidden = this._visibility.calendars;
+      const together = EventUtils.calendarEntityIds(this.config.entities).every(
+        (entityId) => hidden.has(entityId) || failed.includes(entityId),
+      );
+      const retry = (): void => this._retryFailed();
+      const rows: Render.FetchErrorRow[] = (
+        together && names.length > 0 ? [names] : names.map((name) => [name])
+      ).map((each) => ({ names: each, retry }));
+      if (todosUnsaid) rows.push({ names: [this._haString('panel.todo') ?? 'To-do lists'] });
+      notice = Render.renderFetchErrorNotice(
+        rows,
+        this.effectiveLanguage,
+        this.hass,
+        this._refreshPhase !== 'idle',
+        this._failuresSaid,
+      );
     }
-    if (this._waitingFor === null) return notice;
+    if (this._waitingFor === null && notice === nothing) return nothing;
     // While a load waits, the line naming what it waits for stands above the notice, as a retry
-    // or a page after a failure has both, in one template whether the notice is drawn or not, so
-    // the line stays the element that waited when an earlier load's failures clear under it.
+    // or a page after a failure has both, in one template whether either is drawn or not: the line
+    // stays the element that waited when an earlier load's failures clear under it, and a Retry
+    // keeps its focus through the load it asked for.
     return html`${this._renderWaitingNotice()}${notice}`;
   }
 
@@ -10965,12 +11011,41 @@ class CalendarCardPro extends LitElement {
   private _showRefreshOutcome(startedAt: number, failed: boolean): void {
     const turnLeft = Math.max(0, Constants.TIMING.REFRESH_MIN_TURN - (Date.now() - startedAt));
     this._refreshPhaseTimer = setTimeout(() => {
+      if (failed) this._failuresSaid += 1;
       this._setRefreshPhase(failed ? 'failed' : 'done');
       this._refreshPhaseTimer = setTimeout(
         () => this._settleRefreshPhase(),
         Constants.TIMING.REFRESH_CONFIRMATION,
       );
     }, turnLeft);
+  }
+
+  /** Asks for the events again from a failed calendar's row, as the refresh button does. */
+  private _retryFailed(): void {
+    if (this._isBeingEdited) {
+      Logger.debug('Not retrying while the card is being edited');
+      return;
+    }
+    this._requestRefresh();
+  }
+
+  /**
+   * Gives focus somewhere to go where a Retry that held it went with its row: the refresh button
+   * that shows how the load ended, else the toolbar's first control, else the card.
+   */
+  private _handFocusFromRetry(): void {
+    const held = this._retryHeldFocus;
+    this._retryHeldFocus = false;
+    if (!held) return;
+    const root = this.renderRoot;
+    const active = this._focusedInCard();
+    if (active !== null && active !== root.querySelector('ha-card')) return;
+    const target =
+      root.querySelector<HTMLElement>('.refresh-button') ??
+      root.querySelector<HTMLElement>('.card-toolbar button') ??
+      root.querySelector<HTMLElement>('.card-tap-control');
+    if (target) target.focus({ preventScroll: true });
+    else Render.focusCard(root.querySelector<HTMLElement>('ha-card'));
   }
 
   /** Show how a refresh ended whose load was replaced, once the card is done loading. */

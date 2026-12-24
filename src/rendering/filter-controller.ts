@@ -127,8 +127,8 @@ export class FilterController {
    */
   private _only: string | null = null;
 
-  /** What Only last said in its picker's status region, after a press there. */
-  private _onlyStatus = '';
+  /** What the menu's status region last said, after Show all, Hide all or Only there. */
+  private _status = '';
 
   /** The hidden set Only makes for a key (`_onlyHidden`), and what it was made from. */
   private _onlyHiddenMemo?: {
@@ -224,7 +224,7 @@ export class FilterController {
   private _startHiding(ids: ReadonlyArray<string>): void {
     const hidden = this._keptHidden(ids);
     this.hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
-    this._onlyStatus = '';
+    this._status = '';
     this.legendFold = null;
     this._legendStrip = null;
   }
@@ -241,7 +241,7 @@ export class FilterController {
     // Only goes with the chips' choices (backlog item 823), which the card forgot.
     const leftOnly = this._only !== null;
     this._only = null;
-    this._onlyStatus = '';
+    this._status = '';
     if (leftOnly || !sameCalendars(this.hiddenCalendars, start)) {
       this.hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
@@ -403,15 +403,13 @@ export class FilterController {
   }
 
   /**
-   * Whether the card offers Only (backlog items 823, 821): on a card with a legend, to-do lists and
-   * two or more profiles, where it shows what chips cannot (Assigned To, Not assigned). A card of
-   * calendars alone keeps its strip and menu as they were, and so does a card of plain lists, which
-   * draws no filter to choose Only in (`plainListsCard`).
+   * Whether the card offers Only (backlog items 823, 782): on every card with a legend and two or
+   * more profiles, but one of plain lists, which draws no filter to choose Only in
+   * (`plainListsCard`).
    */
   get wantsOnly(): boolean {
     return (
       this.wantsLegend &&
-      this._host.todoSetup().lists.length > 0 &&
       (this._host.config()._profiles?.profiles.length ?? 0) > 1 &&
       !this.plainListsCard
     );
@@ -653,6 +651,20 @@ export class FilterController {
       this._host.goneIds().size === 0 ||
       this._visibleFilterKeys(hidden, this._splitSources).length > 0
     );
+  }
+
+  /**
+   * Whether the filter leaves the card no calendar: it hides every entry this viewer's visibility
+   * conditions show them, so the days are empty because of it (backlog item 782).
+   */
+  get hidesEveryCalendar(): boolean {
+    const hidden = this.activeHiddenCalendars;
+    if (hidden.size === 0) return false;
+    const verdicts = this._host.visibility();
+    const shown = this._host
+      .config()
+      .entities.filter((entry) => !Visibility.configEntryHidden(entry, verdicts));
+    return shown.length > 0 && shown.every((entry) => Profiles.entryFiltered(entry, hidden));
   }
 
   /**
@@ -976,6 +988,10 @@ export class FilterController {
       ...(counted && {
         totalName: translations.filterTotal.replace('{count}', String(counts)),
       }),
+      startsHidden: new Set([...this._startHiddenCalendars(), ...this._startHiddenLists()]),
+      hiddenName: translations.filterHidden,
+      scopeText: lists.length > 0 ? translations.filterScopeLists : translations.filterScope,
+      status: this._status,
       inert: this._host.isBeingEdited(),
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
@@ -986,7 +1002,7 @@ export class FilterController {
         this._legendOpened = new Map([...this._legendOpened, [id, open]]);
         this._host.requestUpdate();
       },
-      onSetAll: (shown) => this._setAllCalendars(shown),
+      onSetAll: (shown) => this.setAllCalendars(shown),
     };
   }
 
@@ -1010,7 +1026,6 @@ export class FilterController {
       showOnlyName: translations.showOnlyName,
       everyoneName: translations.onlyEveryone,
       chosenName: translations.onlyChosen,
-      status: this._onlyStatus,
       onOnly: (key) => this.setOnly(key ?? null, true),
     };
   }
@@ -1256,7 +1271,7 @@ export class FilterController {
    *
    * @param shown - True to show every calendar, false to hide every one
    */
-  private _setAllCalendars(shown: boolean): void {
+  setAllCalendars(shown: boolean): void {
     const split = this._splitSources;
     const next = Profiles.withKeysShown(
       this.hiddenCalendars,
@@ -1265,6 +1280,12 @@ export class FilterController {
       split,
     );
     this._hideCalendars(next, shown ? 'Showed every calendar' : 'Hid every calendar');
+    // A checkbox says its own state; these two change rows that focus is not on.
+    const legend = this.filterLegend();
+    if (!legend) return;
+    this._status = shown
+      ? Localize.getTranslations(this._host.effectiveLanguage()).everyoneShown
+      : legend.hiddenName.replace('{names}', () => Legend.hiddenNames(legend).join(', '));
   }
 
   /**
@@ -1310,9 +1331,9 @@ export class FilterController {
 
     // Any choice made on the chips leaves Only, the chips' own choices coming back with it.
     const leftOnly = this._only !== null;
+    this._status = '';
     if (leftOnly) {
       this._only = null;
-      this._onlyStatus = '';
       if (fingerprint !== null) {
         ViewChoice.writeOnlyChoice(fingerprint, undefined);
       }
@@ -1357,7 +1378,7 @@ export class FilterController {
     if (this._host.isBeingEdited() || !this.wantsOnly) return;
     if (key === this._only) return;
     this._only = key;
-    if (said) this._onlyStatus = this._onlyStatusText();
+    if (said) this._status = this._onlySaid();
     if (fingerprint !== null) {
       ViewChoice.writeOnlyChoice(fingerprint, key ?? undefined);
     }
@@ -1367,7 +1388,7 @@ export class FilterController {
   }
 
   /** What Only's status region says of what it shows now: "Only Anna shown.", "Everyone shown." */
-  private _onlyStatusText(): string {
+  private _onlySaid(): string {
     const translations = Localize.getTranslations(this._host.effectiveLanguage());
     const legend = this.filterLegend();
     const name = legend ? Legend.onlyChosenName(legend) : undefined;
@@ -1390,7 +1411,7 @@ export class FilterController {
   private _adoptOnly(only: string | null): void {
     if (only === this._only) return;
     this._only = only;
-    this._onlyStatus = '';
+    this._status = '';
     this._onlyChanged();
   }
 
@@ -1620,7 +1641,9 @@ export class FilterController {
   }
 
   /**
-   * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button.
+   * The part of the legend holding focus: a chip, by its calendar's id, or the filter's button. A
+   * button that shows everyone and goes with the press, Only's × or the emptied days' Show all,
+   * reads as the filter's button, which takes its focus.
    * Focus anywhere else forgets which chip the button took focus from.
    *
    * @returns The part, or null where focus is elsewhere
@@ -1630,11 +1653,9 @@ export class FilterController {
     if (active instanceof HTMLElement && active.classList.contains('legend-chip')) {
       return { chip: active.dataset.calendar ?? '' };
     }
-    if (active instanceof HTMLElement && active.classList.contains('legend-button')) {
-      return 'button';
-    }
+    if (active?.matches('.legend-button')) return 'button';
     this._chipFoldedFrom = null;
-    return null;
+    return active?.matches('.legend-only-clear, .calendars-hidden-show') ? 'button' : null;
   }
 
   /**

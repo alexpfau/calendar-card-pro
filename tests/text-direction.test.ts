@@ -130,10 +130,10 @@ describe('the status lines', () => {
     const t = Localize.getTranslations('en');
     const names = ['Anna', 'בן'];
     expect(
-      textOf(Render.renderFetchErrorNotice(names, 'en', hassOn('he')), '.fetch-error-text'),
+      textOf(Render.renderFetchErrorNotice([{ names }], 'en', hassOn('he')), '.fetch-error-text'),
     ).toBe(`${LRM}${t.loadFailed}${LRM} Anna, בן`);
     expect(
-      textOf(Render.renderFetchErrorNotice(names, 'en', hassOn('en')), '.fetch-error-text'),
+      textOf(Render.renderFetchErrorNotice([{ names }], 'en', hassOn('en')), '.fetch-error-text'),
     ).toBe(`${t.loadFailed} Anna, בן`);
   });
 });

@@ -356,11 +356,6 @@ describe('a list that belongs to a calendar, in the filter', () => {
     await press(card, $(card, `.legend-menu-split [data-calendar="${CHORES}"] input`)!);
     expect(dialog(card).open).toBe(true);
     expect(chip(card, P_ANNA).getAttribute('aria-checked')).toBe('mixed');
-    // Chips without a person draw no button, as ever, on a card without lists, which offers no
-    // Only. A card with lists and two or more profiles offers Only, whose button it draws.
-    const plain = await mount({ ...CHIPS, todo_lists: [] });
-    expect($(plain, '.legend-chips')).not.toBeNull();
-    expect($(plain, '.legend-button')).toBeNull();
   });
 
   it('folds chips that hold a person once, judging the chips it draws', async () => {

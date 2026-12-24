@@ -379,6 +379,19 @@ function legendButton(card: CardUnderTest): HTMLButtonElement | null {
   return root(card).querySelector<HTMLButtonElement>('.legend-button');
 }
 
+/**
+ * Whether the chips are folded into the filter's button, which a card with two profiles or more
+ * draws beside its chips too, for Only.
+ */
+function folded(card: CardUnderTest): boolean {
+  return legendButton(card) !== null && root(card).querySelector('.toolbar-legend') === null;
+}
+
+/** What the card says in place of its days while the filter hides every calendar. */
+function emptied(card: CardUnderTest): string | undefined {
+  return root(card).querySelector('.content-container .calendars-hidden p')?.textContent?.trim();
+}
+
 /** Which form the legend takes, as the toolbar draws it. */
 function legendForm(card: CardUnderTest) {
   return {
@@ -596,10 +609,13 @@ describe('the calendar legend', () => {
     });
     const header = root(card).querySelector('.header-container')!;
 
-    // Nothing else in the toolbar, so no action row: the heading row alone, the title in it
-    // over the month.
+    // The filter's button alone in the action row, for Only; the title in the heading row over the
+    // month.
     expect(header.className).toBe('header-container has-toolbar');
-    expect(childClasses(header)).toEqual(['card-toolbar toolbar-heading chips-shown']);
+    expect(childClasses(header)).toEqual([
+      'card-toolbar toolbar-actions',
+      'card-toolbar toolbar-heading chips-shown',
+    ]);
     expect(childClasses(headingRow(card))).toEqual([
       'toolbar-identity',
       'toolbar-legend',
@@ -687,7 +703,11 @@ describe('the calendar legend', () => {
       'toolbar-heading-end',
       ['date-navigation'],
     ]);
-    expect(controls(withChips, '.toolbar-start')).toEqual(['toolbar-button add-event-button']);
+    expect(controls(withChips, '.toolbar-start')).toEqual([
+      'toolbar-button legend-button',
+      'legend-menu checks',
+      'toolbar-button add-event-button',
+    ]);
 
     // The same card offering a menu: the button leads the action row, before add, and the
     // heading row is the month and the arrows at its end alone, unmarked.
@@ -870,12 +890,41 @@ describe('a hidden calendar', () => {
 
     for (const id of [ANNA, BEN, FAMILY]) await press(card, id);
 
-    // Only the empty day's placeholder is left.
-    expect(titles(card)).toEqual(['✓ No events']);
+    expect(emptied(card)).toBe('Every calendar is hidden by the filter.');
     expect(card.hidden).toBe(false);
     expect(card.style.display).toBe('');
     expect(chips(card)).toHaveLength(3);
   });
+
+  it.each(['list', 'column', 'grid', 'month'] as const)(
+    'says so in place of the days in %s once every calendar is hidden, and Show all shows them (782)',
+    async (view) => {
+      const card = await mount({ view, toolbar: { ...LEGEND_ONLY, legend: 'menu' } });
+      const days = '.day-table, .column-grid, .grid-container, .month-container';
+      const show = () => root(card).querySelector<HTMLButtonElement>('.calendars-hidden-show');
+      const toggle = async (id: string) => {
+        root(card)
+          .querySelector<HTMLInputElement>(`.legend-menu-row[data-calendar="${key(id)}"] input`)!
+          .click();
+        await settle(card);
+      };
+
+      await toggle(ANNA);
+      await toggle(BEN);
+      expect(emptied(card)).toBeUndefined();
+      await toggle(FAMILY);
+      expect(emptied(card)).toBe('Every calendar is hidden by the filter.');
+      expect(root(card).querySelector(days)).toBeNull();
+
+      show()!.focus();
+      show()!.click();
+      await settle(card);
+      expect(emptied(card)).toBeUndefined();
+      expect(root(card).querySelector(days)).not.toBeNull();
+      // The button went with its press, so the filter's takes the focus.
+      expect(root(card).activeElement).toBe(legendButton(card));
+    },
+  );
 
   it('leaves hide_when_empty to act as it always has while every calendar is shown', async () => {
     // The control for the case above: the exception is the hidden calendars, not the legend.
@@ -1271,7 +1320,7 @@ describe('chips too wide for the heading row', () => {
     });
     const card = await mount({ title: 'Family', toolbar: { ...LEGEND_ONLY, navigation: true } });
 
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
     expect(chips(card)).toEqual([]);
 
     // The row, less its padding on both sides, the month in full pulled back by its margin,
@@ -1283,11 +1332,11 @@ describe('chips too wide for the heading row', () => {
 
     await measure(card, unfoldAt - 1);
     await nextFrame(card);
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
 
     await measure(card, unfoldAt);
     await nextFrame(card);
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
     expect(chips(card)).toHaveLength(3);
   });
 
@@ -1296,7 +1345,7 @@ describe('chips too wide for the heading row', () => {
     const card = await mount({ title: 'Family', toolbar: FOLDING });
 
     expect(root(card).querySelector('.toolbar-legend')).not.toBeNull();
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
   });
 
   it('are drawn again a frame after the card is wide enough for them, and not before', async () => {
@@ -1307,7 +1356,7 @@ describe('chips too wide for the heading row', () => {
 
     await measure(card, unfoldAt - 1);
     await nextFrame(card);
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
 
     layout.chips = 400;
     const observer = RecordingResizeObserver.instances.find(({ observed }) =>
@@ -1320,10 +1369,10 @@ describe('chips too wide for the heading row', () => {
     await settle(card);
     // The resize alone changes nothing: a fold changes the card's height, which must not
     // happen while the browser is delivering resize observations.
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
 
     await nextFrame(card);
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
     expect(root(card).querySelector('.toolbar-legend')).not.toBeNull();
   });
 
@@ -1335,12 +1384,12 @@ describe('chips too wide for the heading row', () => {
     layout.chips = unfoldAt + 80;
     await measure(card, unfoldAt);
     await nextFrame(card);
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
 
     // Not drawn again at the width that just failed, nor a little above it.
     await measure(card, unfoldAt + 50);
     await nextFrame(card);
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
   });
 
   it('do not unfold again at a width where drawing the chips narrowed the card', async () => {
@@ -1357,12 +1406,12 @@ describe('chips too wide for the heading row', () => {
     // Wide enough for the chips without the scrollbar, and not with it.
     await measure(card, unfoldAt);
     await frames();
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
 
     // Wide enough with it: drawn, and they stay.
     await measure(card, unfoldAt + 18);
     await frames();
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
     expect(root(card).querySelector('.toolbar-legend')).not.toBeNull();
   });
 
@@ -1383,7 +1432,7 @@ describe('chips too wide for the heading row', () => {
     stubLayout();
     Object.assign(layout, { card: 900, chips: 500 });
     const card = await mount({ title: 'Family', toolbar: FOLDING });
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
 
     // The first width the card hears of re-renders the toolbar at once.
     layout.card = 380;
@@ -1392,10 +1441,10 @@ describe('chips too wide for the heading row', () => {
       .callback([{ contentRect: { width: 380 } }]);
     await settle(card);
     // Not inside the browser's delivery of the resize: that render leaves the chips as they are.
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
 
     await nextFrame(card);
-    expect(legendButton(card)).not.toBeNull();
+    expect(folded(card)).toBe(true);
   });
 
   it('are measured again when a calendar is renamed', async () => {
@@ -1405,7 +1454,7 @@ describe('chips too wide for the heading row', () => {
     card.hass = hass({ [ANNA]: 'Anna', [BEN]: 'Benjamin' });
     await settle(card);
 
-    expect(legendButton(card)).toBeNull();
+    expect(folded(card)).toBe(false);
     expect(chip(card, BEN).querySelector('.legend-chip-label')!.textContent!.trim()).toBe(
       'Benjamin',
     );
@@ -1523,7 +1572,7 @@ describe('chips that do not all fit, while three of them do', () => {
     expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });
 
-  it('are drawn as they always were once they all fit, without the filter button', async () => {
+  it('are drawn as they always were once they all fit', async () => {
     const card = await mountStrip();
     lane(card)!.toggleAttribute('data-right', true);
 
@@ -1532,7 +1581,6 @@ describe('chips that do not all fit, while three of them do', () => {
     expect(lane(card)!.className).toBe('toolbar-legend');
     expect(lane(card)!.hasAttribute('data-right')).toBe(false);
     expect(headingRow(card).className).toBe('card-toolbar toolbar-heading chips-shown');
-    expect(legendButton(card)).toBeNull();
   });
 
   it('stay a strip in forced colors, whose edge lines leave its room as it was', async () => {
@@ -2367,8 +2415,8 @@ describe("the menu's Show all and Hide all", () => {
     return mount({ title: 'Family', toolbar: MENU, ...overrides }, options);
   }
 
-  /** What an emptied card draws: only the empty day's placeholder. */
-  const EMPTIED = ['✓ No events'];
+  /** What an emptied card says. */
+  const EMPTIED = 'Every calendar is hidden by the filter.';
 
   const dialog = (card: CardUnderTest) =>
     root(card).querySelector<HTMLDialogElement>('dialog.legend-menu')!;
@@ -2428,6 +2476,8 @@ describe("the menu's Show all and Hide all", () => {
     expect(childClasses(dialog(card))).toEqual([
       'legend-menu-actions',
       'legend-menu-list',
+      'legend-menu-scope',
+      'legend-menu-status',
       'legend-menu-surface',
       'legend-menu-page',
     ]);
@@ -2461,7 +2511,7 @@ describe("the menu's Show all and Hide all", () => {
 
     await pressAction(card, 'hide-all');
 
-    expect(titles(card)).toEqual(EMPTIED);
+    expect(emptied(card)).toBe(EMPTIED);
     expect(rows(card)).toEqual([
       [ANNA, false],
       [BEN, false],
@@ -2516,12 +2566,31 @@ describe("the menu's Show all and Hide all", () => {
     expect(describeActions(card).map(({ unavailable }) => unavailable)).toEqual([false, false]);
   });
 
+  it('are said by a status in the menu, over the line saying how far they reach', async () => {
+    const card = await mountMenu();
+    await open(card);
+    const said = () => dialog(card).querySelector('[role="status"]')!.textContent;
+    const scope = dialog(card).querySelector('.legend-menu-scope')!;
+    expect(scope.textContent).toBe('Hides calendars in every layout, on this device.');
+    expect(dialog(card).getAttribute('aria-describedby')).toBe(scope.id);
+
+    expect(said()).toBe('');
+    await pressAction(card, 'hide-all');
+    expect(said()).toBe('Hidden: Anna, Ben, calendar.family');
+    // A checkbox says its own state.
+    check(card, BEN).click();
+    await settle(card);
+    expect(said()).toBe('');
+    await pressAction(card, 'show-all');
+    expect(said()).toBe('Everyone shown.');
+  });
+
   it('are taken up at once by another card with the same configuration', async () => {
     const first = await mountMenu();
     const second = await mountMenu();
 
     await pressAction(first, 'hide-all');
-    expect(titles(second)).toEqual(EMPTIED);
+    expect(emptied(second)).toBe(EMPTIED);
 
     await pressAction(second, 'show-all');
     expect(titles(first)).toContain('Football');
@@ -2641,7 +2710,7 @@ describe("the menu's Show all and Hide all", () => {
 
       expect(describeActions(card).map(({ text }) => text)).toEqual(['Show all', 'Hide all']);
       await pressAction(card, 'hide-all');
-      expect(titles(card)).toEqual(EMPTIED);
+      expect(emptied(card)).toBe(EMPTIED);
       expect(dialog(card).open).toBe(true);
     });
 
@@ -2653,8 +2722,6 @@ describe("the menu's Show all and Hide all", () => {
         BEN,
         FAMILY,
       ]);
-      expect(root(card).querySelector('.legend-menu-action')).toBeNull();
-      expect(root(card).querySelector('.legend-menu-actions')).toBeNull();
       expect(root(card).querySelector('.toolbar-legend')!.textContent).not.toMatch(
         /Show all|Hide all/,
       );
@@ -2993,6 +3060,10 @@ describe("the filter menu's checks and profile names (DESIGN A37, A41)", () => {
         name: 'Calendars',
         folded: true,
         inert: false,
+        startsHidden: new Set<string>(),
+        hiddenName: 'Hidden: {names}',
+        scopeText: 'Hides calendars in every layout, on this device.',
+        status: '',
         showAllLabel: 'Show all',
         hideAllLabel: 'Hide all',
         onToggle: noop,
