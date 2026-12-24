@@ -427,8 +427,8 @@ export const UI = {
   LANE_TRACK: 72,
 
   /**
-   * The one wide line (`utils/wide-line.ts`): the narrowest calendar that keeps a layout's wide
-   * form through a resize, in CSS pixels. Month's default `min_day_width` stands on it, seven
+   * The one wide line (`utils/wide-line.ts`): the narrowest calendar a layout draws its wide
+   * form at, first drawn or resized, in CSS pixels. Month's default `min_day_width` stands on it, seven
    * days of 80px and the card's inset, which `wide-line.test.ts` reconciles.
    */
   WIDE_LINE_HOLD: 594,
@@ -440,12 +440,6 @@ export const UI = {
    * the card's width. The band is wider than that, so a card resting at the line keeps one form.
    */
   WIDE_LINE_BAND: 28,
-
-  /**
-   * Which of the line's two widths decides a card drawn fresh, in every layout: `holdPx` starts
-   * wide wherever the wide form would hold, `enterPx` only where a narrow card would turn wide.
-   */
-  WIDE_LINE_FRESH: 'holdPx' as 'holdPx' | 'enterPx',
 
   /**
    * The least an hour of the time grid takes while a fixed height compresses its hours, as a CSS

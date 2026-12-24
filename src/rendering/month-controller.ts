@@ -111,12 +111,6 @@ export class MonthController {
   /** The card's width the month's form was last decided at, or null before it was measured. */
   private _monthWidthPx: number | null = null;
 
-  /** Whether the next width decides the form as a card drawn fresh, holding none it had. */
-  private _monthFormFresh = true;
-
-  /** Whether the card's width has settled since the card was made (`settleMonthForm`). */
-  private _monthFormSettled = false;
-
   /**
    * The day Month lists after a narrow-day press, search or ordinary layout switch. Only an
    * explicit heading selection can also mark Wide Month.
@@ -634,28 +628,14 @@ export class MonthController {
     if (widthPx === null) return false;
     const next = !WideLine.isWideAt(
       widthPx,
-      this._monthFormFresh ? null : !this.monthNarrow,
+      this.monthNarrow,
       ViewConfig.monthWideLine(this._host.config()),
     );
-    this._monthFormFresh = false;
     if (next === this.monthNarrow) return false;
     Logger.debug(`Month ${next ? 'narrow' : 'wide'} at ${Math.round(widthPx)}px`);
     this._holdMonthFocus();
     this.monthNarrow = next;
     return true;
-  }
-
-  /**
-   * Has the first width the card settles at decide a wide month afresh, once. A sections
-   * dashboard lays a card out wider than its section for a frame, and a sidebar docks after the
-   * first measurement, so a month drawn wide on the way there has not earned its hold. A narrow
-   * month keeps its own, and a later settling changes nothing, so a form that moves the card's
-   * width by its height cannot turn back and forth here.
-   */
-  settleMonthForm(): void {
-    if (this._monthFormSettled) return;
-    this._monthFormSettled = true;
-    if (!this.monthNarrow) this._monthFormFresh = true;
   }
 
   /**

@@ -6293,7 +6293,6 @@ class CalendarCardPro extends LitElement {
 
     this._widthSettleTimerId = window.setTimeout(() => {
       this._widthSettleTimerId = null;
-      this._month.settleMonthForm();
       this._handleWidthMeasured(widthPx);
     }, Constants.TIMING.WIDTH_SETTLE_DELAY);
   }

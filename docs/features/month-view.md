@@ -348,17 +348,24 @@ month:
 | ----------------------- | ------ | ------- | --------------------------------------------------------------------------------- |
 | `month → min_day_width` | number | `80`    | Narrowest a day may be, in pixels, before the month draws its narrow form instead |
 
-At the defaults, a card narrower than 594 pixels draws the narrow form, with week numbers or
-without. Once narrow, it turns wide again only from 622 pixels, so a card on the edge does not
-flicker between the two. `min_day_width` moves both widths, by seven pixels for each of its own: at
-`76` the month stays wide down to 566 pixels and turns wide again from 594, at `60` down to 454 and
-again from 482. In the visual editor, **Minimum Day Width** sits under **Wide or Narrow
-Month** on Month's Size & Spacing, where **This card renders** gives both widths for the card as it is
-set up; see [Narrow Cards](/features/editor#narrow-cards).
+At the defaults, a card opens wide from 594 pixels, with week numbers or without, and stays wide
+down to that width. Once a resize has made it narrow, it turns wide again only from 622 pixels, so
+a card on the edge does not flicker between the two. `min_day_width` moves both widths, by seven
+pixels for each of its own:
+
+| `min_day_width` | Wide from | Once narrow, wide again from |
+| --------------- | --------- | ---------------------------- |
+| `80`, default   | 594px     | 622px                        |
+| `76`            | 566px     | 594px                        |
+| `60`            | 454px     | 482px                        |
+
+In the visual editor, **Minimum Day Width** sits under **Wide or Narrow Month** on Month's Size &
+Spacing, where **This card renders** gives both widths for the card as it is set up; see
+[Narrow Cards](/features/editor#narrow-cards).
 
 Beside the [to-do sidebar](/features/todos#the-sidebar), the width that counts is the calendar's
-beside it: a card from 720 to 865 pixels wide draws the narrow form
-while the sidebar is open, and the wide form once it closes.
+beside it: a card from 720 to 865 pixels wide draws the narrow form while the sidebar is open, and
+the wide form once it closes.
 
 - **Choosing a day:** a tap selects it. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the

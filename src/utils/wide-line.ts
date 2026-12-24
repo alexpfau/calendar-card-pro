@@ -4,16 +4,16 @@
  * Every layout with a wide and a narrow form asks here, so they all change form at one width, by
  * one rule. The width is the calendar's, a docked sidebar already taken off it. A layout whose
  * wide form needs more than width, room below it say, asks that beside this, and passes its own
- * form as `wasWide`. Neither week numbers nor the text's size move the line.
+ * form as `wasNarrow`. Neither week numbers nor the text's size move the line.
  */
 
 import { UI } from '../config/constants';
 
 /** The two widths a wide form keeps, in CSS pixels. */
 export interface WideLine {
-  /** The narrowest calendar a wide form is held at through a resize. */
+  /** The narrowest calendar that draws the wide form, first drawn or held through a resize. */
   readonly holdPx: number;
-  /** The narrowest calendar a narrow form turns wide at. */
+  /** The narrowest calendar a card made narrow turns wide again at. */
   readonly enterPx: number;
 }
 
@@ -31,28 +31,14 @@ export function wideLineFrom(holdPx: number): WideLine {
 export const WIDE_LINE: WideLine = wideLineFrom(UI.WIDE_LINE_HOLD);
 
 /**
- * The narrowest calendar that starts wide when it is drawn fresh (`UI.WIDE_LINE_FRESH`).
- *
- * @param line - The layout's line
- * @returns The width, in CSS pixels
- */
-export function freshWidePx(line: WideLine = WIDE_LINE): number {
-  return line[UI.WIDE_LINE_FRESH];
-}
-
-/**
  * Whether a layout draws its wide form at a width.
  *
  * @param widthPx - The calendar's width, in CSS pixels
- * @param wasWide - Whether it draws wide now, or null for a card drawn fresh, which holds no form
+ * @param wasNarrow - Whether it draws its narrow form now; a card drawn fresh does not, so it
+ *   starts wide wherever a wide one would be held
  * @param line - The layout's line
  * @returns True for the wide form
  */
-export function isWideAt(
-  widthPx: number,
-  wasWide: boolean | null,
-  line: WideLine = WIDE_LINE,
-): boolean {
-  if (wasWide === null) return widthPx >= freshWidePx(line);
-  return widthPx >= (wasWide ? line.holdPx : line.enterPx);
+export function isWideAt(widthPx: number, wasNarrow: boolean, line: WideLine = WIDE_LINE): boolean {
+  return widthPx >= (wasNarrow ? line.enterPx : line.holdPx);
 }

@@ -4775,7 +4775,7 @@ export function fitAtWidth(
   if (view === 'month') {
     return {
       kind: 'month',
-      form: WideLine.isWideAt(widthPx, null, monthWideLine(config)) ? 'wide' : 'narrow',
+      form: WideLine.isWideAt(widthPx, false, monthWideLine(config)) ? 'wide' : 'narrow',
     };
   }
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view)) {

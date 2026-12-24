@@ -8,7 +8,6 @@ import * as Types from '../../../config/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
-import * as WideLine from '../../../utils/wide-line';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
@@ -492,7 +491,7 @@ export function fitSummary(
  */
 export function monthWidthTable(ctx: SchemaCtx): Extract<PanelExtra, { kind: 'width-table' }> {
   const line = ViewConfig.monthWideLine(ctx.config);
-  const wideFromPx = Math.ceil(WideLine.freshWidePx(line));
+  const wideFromPx = Math.ceil(line.holdPx);
   return {
     kind: 'width-table',
     title: translate(ctx, 'width_table.title'),

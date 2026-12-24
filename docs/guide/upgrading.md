@@ -1,9 +1,28 @@
 # Upgrading & Going Back
 
 v7 keeps every card written for v6 working, and so does v6 for v5. A release still changes
-some things on a card you already have, and this page lists them, newest first: v7.2's profiles,
-then v7, then v6. It also says what the visual editor changes when it first opens an older card,
+some things on a card you already have, and this page lists them, newest first: v8, then v7.2's
+profiles, then v7, then v6. It also says what the visual editor changes when it first opens an older card,
 and how to go back to the previous version if you need to.
+
+## 📐 Upgrading From v7 to v8
+
+### Week Numbers No Longer Make the Month Narrow Sooner
+
+A Month card with [week numbers](/features/month-view#week-numbers) now turns narrow at the same
+width as one without. From 594 to 615 pixels wide, such a card opened in the
+[narrow month](/features/month-view#the-narrow-month) before and opens in the wide one now, and a
+card that a resize made narrow turns wide again from 622 pixels instead of 644. A Month card without
+week numbers keeps its form at every width. To keep the narrow month at those
+widths, set the month's Minimum Day Width to 84, which makes it wide from 622 pixels and, once
+narrow, again from 650:
+
+```yaml
+view: month
+show_week_numbers: iso
+month:
+  min_day_width: 84
+```
 
 ## 🪪 Upgrading to Profiles in v7.2
 

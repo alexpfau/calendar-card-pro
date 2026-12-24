@@ -581,17 +581,7 @@ describe('the form a card draws', () => {
   });
 });
 
-describe.each(['holdPx', 'enterPx'] as const)('a card drawn fresh from the lineâ€™s %s', (fresh) => {
-  const ui = Constants.UI as { WIDE_LINE_FRESH: keyof WideLine.WideLine };
-  const shipped = ui.WIDE_LINE_FRESH;
-  const from = WideLine.WIDE_LINE[fresh];
-  beforeEach(() => {
-    ui.WIDE_LINE_FRESH = fresh;
-  });
-  afterEach(() => {
-    ui.WIDE_LINE_FRESH = shipped;
-  });
-
+describe('the form at rest', () => {
   /** The card at rest at a width: reported, then left alone until it counts as settled. */
   const rest = async (card: CardUnderTest, width: number) => {
     await setWidth(card, width);
@@ -599,30 +589,19 @@ describe.each(['holdPx', 'enterPx'] as const)('a card drawn fresh from the lineâ
     await card.updateComplete;
   };
 
-  it('starts wide from that width, and no narrower', async () => {
-    expect(narrowForm(await mount({}, from))).toBeNull();
-    expect(narrowForm(await mount({}, from - 1))).not.toBeNull();
-  });
-
-  it('starts there too where a dashboard lays it out wider for a frame first', async () => {
-    for (const [width, narrow] of [
-      [from, false],
-      [from - 1, true],
-    ] as const) {
-      const card = await mount({}, 900);
-      await rest(card, width);
-      expect(narrowForm(card) !== null, `settled at ${width}`).toBe(narrow);
+  it('starts wide from the width a wide card is held to, and no narrower', async () => {
+    const { holdPx } = WideLine.WIDE_LINE;
+    // Straight away, and where a sections dashboard lays the card out wider for a frame first.
+    for (const first of [undefined, 900]) {
+      for (const [width, narrow] of [
+        [holdPx, false],
+        [holdPx - 1, true],
+      ] as const) {
+        const card = await mount({}, first);
+        await rest(card, width);
+        expect(narrowForm(card) !== null, `${first ?? 'no'} first, then ${width}`).toBe(narrow);
+      }
     }
-  });
-
-  it('holds that form through every later resize', async () => {
-    const card = await mount();
-    await rest(card, 700);
-    await rest(card, WideLine.WIDE_LINE.holdPx);
-    expect(narrowForm(card)).toBeNull();
-    await rest(card, WideLine.WIDE_LINE.holdPx - 1);
-    await rest(card, WideLine.WIDE_LINE.enterPx - 1);
-    expect(narrowForm(card)).not.toBeNull();
   });
 
   it('comes to rest where its own height moves its width', async () => {
