@@ -44,6 +44,7 @@ src/
 │   ├── constants.ts              # Application constants and defaults
 │   ├── todo-config.ts            # What a card knows of its lists before `todos.js`; the dock
 │   ├── types.ts                  # TypeScript interface definitions
+│   ├── v8/                       # v8's configuration: shape, upgrade, which value wins
 │   ├── view.ts                   # View blocks, defaults, density, fallback, the load window
 │   └── views.ts                  # The views, in order, free of imports
 ├── interaction/                  # User interaction handling
@@ -570,7 +571,8 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
    with every `hass` read, so a new reader the rule misses fails there.
 2. **`config/`** validates and resolves the authored configuration: `DEFAULT_CONFIG`, entity
    normalization, change detection and the `toolbar:` reader in `config.ts`, and view resolution,
-   width thresholds and per-view scope (`VIEW_SCOPE`) in `view.ts`.
+   width thresholds and per-view scope (`VIEW_SCOPE`) in `view.ts`. `v8/` holds the configuration of
+   the next major version (see [v8's Configuration](#v8s-configuration)).
 3. **`utils/events.ts`** fetches, caches and processes events.
 4. **`rendering/presentation.ts`** computes layout-independent event state.
 5. **`render.ts`, `column.ts` and `grid.ts`** arrange the shared leaves.
@@ -581,6 +583,30 @@ pages hold the module notes for `interaction/`, `rendering/` and most of `utils/
    schema.
 8. **`todos/`** is `todos.js`, the third bundle, which only a card with to-do lists loads: their
    store, their writes and every surface that draws them (see [To-do Lists](#to-do-lists)).
+
+### v8's Configuration
+
+v8.0's YAML takes the card's shape: a block per layout (`agenda`, `time_grid`, `month`, `year`)
+holding a block per mode, and the nearest value written wins. `config/v8/` reads it, and nothing in
+the card calls it yet.
+
+- **`shape.ts`** tells a v8 card, an older one and one holding lines of both apart, by its keys as
+  well as its number. The keys come from `types.ts` › `V8_KEYS`, which `tests/v8-shape.test.ts`
+  reconciles with the types themselves.
+- **`migrate.ts`** upgrades any older card. `config/migrate.ts` runs first and never changes what it
+  returns, since devices keep their choices under its fingerprint.
+- **`resolve.ts`** holds the rule for which value wins (`nearest`), and what a card opens in and
+  offers. **`overlay.ts`** composes the card opened full size.
+- **`runtime.ts`** is the only link to the rest of the card. It turns v8's modes into today's four
+  views, handing each view the lines `nearest` finds in the block that view has always read, so
+  `setConfig`'s steps and every renderer stay as they are. `layouts.ts` has the table: a mode names
+  the view that draws it, and one without a view is read and kept, and drawn by nothing. A new mode
+  fills in its own row.
+
+`tests/v8-oracle.test.ts` compares the result with v7.3's frozen reader over every card in the
+corpus (`scripts/v7-oracle/README.md`).
+
+### The Editor
 
 The editor opens on an overview and shows each section on a page of its own. The builders in
 `schemas/` stay the authority on whether a field exists; the page registry (`pages.ts`) places each

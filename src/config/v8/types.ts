@@ -1,0 +1,256 @@
+/**
+ * v8's configuration as someone writes it (`config_version: 8`): the card's shape, a block per
+ * layout holding a block per mode. A display option may stand at the root, in a layout's block or
+ * in a mode's, and the nearest one written wins (`resolve.ts`).
+ *
+ * Written on top of v7's types, so an option both versions have is described once. What v7 has and
+ * v8 does not is left out here, and what only v8 has is what {@link V8_KEYS} lists.
+ */
+
+import type * as Types from '../types';
+
+//-----------------------------------------------------------------------------
+// LAYOUTS & MODES
+//-----------------------------------------------------------------------------
+
+/** Every layout's modes, by layout. */
+export interface ModeOf {
+  agenda: 'list' | 'summary' | 'day_cards';
+  time_grid: 'day' | 'days';
+  month: 'full_month' | 'weeks' | 'day_list';
+  year: 'planner' | 'month_columns' | 'dates';
+}
+
+/** A layout, by the name of its block. */
+export type Layout = keyof ModeOf;
+
+/** What `view` and `views` name: a layout, or the To-dos view. */
+export type View = Layout | 'todos';
+
+/** Any layout's mode. */
+export type Mode = ModeOf[Layout];
+
+/** What each layout's block says about its modes. */
+interface Modes<L extends Layout> {
+  /** What the layout opens in, wherever it is entered from. */
+  mode?: ModeOf[L];
+  /** The modes viewers can pick; every one where unwritten. */
+  modes?: ModeOf[L][];
+}
+
+/** `auto`, always or never; YAML 1.1 reads a bare `on` and `off` as booleans. */
+export type AutoSwitch = 'auto' | 'on' | 'off' | boolean;
+
+//-----------------------------------------------------------------------------
+// LAYOUT BLOCKS
+//-----------------------------------------------------------------------------
+
+/** `agenda.list`. */
+export interface AgendaListBlock extends Types.ListOverrides {
+  /** Side-by-side columns of days on a wide card; one column where unwritten. */
+  columns?: 'auto' | 1 | 2 | 3 | 4;
+  narrow_card_height?: string;
+}
+
+/** `agenda.summary`. */
+export interface AgendaSummaryBlock extends Types.SharedViewOverrides {
+  /** Lines a day takes at most; 0 for all. */
+  lines?: number;
+}
+
+/** `agenda.day_cards`. */
+export interface AgendaDayCardsBlock extends Types.ColumnOverrides {
+  arrange?: 'strip' | 'two_rows';
+}
+
+/** `agenda`: what its modes share, and what only List reads of the card's display options. */
+export interface AgendaBlock extends Types.ListOverrides, Modes<'agenda'> {
+  list?: AgendaListBlock;
+  summary?: AgendaSummaryBlock;
+  day_cards?: AgendaDayCardsBlock;
+}
+
+/** The options of Time Grid that only Several Days reads. */
+type DaysFitKeys = 'min_day_width' | 'min_days_to_show' | 'min_days_fallback';
+
+/** `time_grid.day`, and what Day and Several Days share. */
+export interface TimeGridDayBlock extends Omit<Types.TimeGridOverrides, DaysFitKeys> {
+  lane_headers?: 'auto' | 'never';
+}
+
+/** `time_grid.days`. */
+export interface TimeGridDaysBlock
+  extends TimeGridDayBlock, Pick<Types.TimeGridOverrides, DaysFitKeys> {}
+
+/** `time_grid`. */
+export interface TimeGridBlock extends TimeGridDayBlock, Modes<'time_grid'> {
+  /** Whether the mode menu offers the Lanes switch, which `lanes` starts. */
+  lanes_switch?: boolean;
+  day?: TimeGridDayBlock;
+  days?: TimeGridDaysBlock;
+}
+
+/** The options of Month that have a place of their own in v8, or that only its Day List reads. */
+type MonthMovedKeys = 'start' | 'weeks' | 'narrow_card_height' | 'narrow_card_max_height';
+
+/** `month.full_month`, and what Month's modes share. */
+export interface MonthModeBlock extends Omit<Types.MonthOverrides, MonthMovedKeys> {
+  scroll?: AutoSwitch;
+}
+
+/** `month.weeks`. */
+export interface MonthWeeksBlock extends MonthModeBlock {
+  /** The weeks shown, 1 to 6. */
+  count?: number;
+}
+
+/** `month.day_list`. */
+export interface MonthDayListBlock
+  extends
+    MonthModeBlock,
+    Pick<Types.MonthOverrides, 'narrow_card_height' | 'narrow_card_max_height'> {
+  /** Whether the list under the grid scrolls through days. */
+  narrow_scroll?: AutoSwitch;
+}
+
+/** `month`. */
+export interface MonthBlock extends MonthModeBlock, Modes<'month'> {
+  full_month?: MonthModeBlock;
+  weeks?: MonthWeeksBlock;
+  day_list?: MonthDayListBlock;
+}
+
+/** `year.planner`, `year.dates`, and what Year's modes share. */
+export interface YearModeBlock extends Pick<
+  Types.SharedViewOverrides,
+  'show_countdown' | 'show_countdown_allday'
+> {
+  start_month?: 'current' | 'january' | number;
+  /** The calendars Year shows; every one where unwritten. */
+  sources?: string[];
+  max_rows?: number;
+}
+
+/** `year.month_columns`. */
+export interface YearMonthColumnsBlock extends YearModeBlock {
+  /** The months side by side. */
+  months?: 'auto' | number;
+}
+
+/** `year`. */
+export interface YearBlock extends YearModeBlock, Modes<'year'> {
+  planner?: YearModeBlock;
+  month_columns?: YearMonthColumnsBlock;
+  dates?: YearModeBlock;
+}
+
+//-----------------------------------------------------------------------------
+// THE WHOLE CARD
+//-----------------------------------------------------------------------------
+
+/** What a card narrower than `below` opens in. */
+export interface NarrowStart {
+  view?: View;
+  mode?: Mode;
+  /** In CSS pixels of the card's own content box. */
+  below?: number;
+}
+
+/** What a shared screen goes back to by itself. */
+export interface IdleReturn {
+  minutes?: number;
+  to?: string | string[];
+}
+
+/** One calendar under `profiles[].calendars`. */
+export type ProfileCalendar = Types.ProfileCalendarEntry & {
+  day_tint?: unknown;
+};
+
+/** What v7 has at the root and v8 does not, or has with another meaning. */
+type OldRootKeys =
+  | 'entities'
+  | 'todo_lists'
+  | 'identities'
+  | 'weather'
+  | 'list'
+  | 'column'
+  | 'time_grid'
+  | 'month'
+  | 'view'
+  | 'toolbar'
+  | 'todos'
+  | 'overlay';
+
+/** What stands at the root beside the layouts and the starts. */
+interface RootKeys {
+  agenda?: AgendaBlock;
+  time_grid?: TimeGridBlock;
+  month?: MonthBlock;
+  year?: YearBlock;
+  view?: View;
+  /** The layouts viewers can pick; every one the card can draw where unwritten. */
+  views?: View[];
+  toolbar?: Omit<Types.ToolbarConfig, 'view_switcher_layouts'>;
+  todos?: Omit<Types.TodosConfig, 'view_in'> | null;
+  narrow?: NarrowStart;
+  now_next?: unknown;
+  now_next_font_size?: string;
+  idle_return?: IdleReturn;
+}
+
+/** v8's configuration, as written. */
+export interface ConfigV8 extends Partial<Omit<Types.Config, OldRootKeys>>, RootKeys {
+  overlay?: OverlayV8;
+}
+
+/** `overlay`: the card opened full size, the same shape inside. */
+export type OverlayV8 = Partial<Omit<Types.Config, OldRootKeys>> &
+  Omit<RootKeys, 'narrow' | 'todos'> & {
+    size?: Types.OverlaySize;
+    entities?: Types.Config['entities'];
+  };
+
+//-----------------------------------------------------------------------------
+// WHAT ONLY V8 READS
+//-----------------------------------------------------------------------------
+
+/**
+ * The keys no released card reads, by where they stand: what tells a v8 card that writes no
+ * version, and what makes a line a new one in a card that holds both (`shape.ts`). `block`, `list`
+ * and `any` say what the value has to be, since v7 takes `month.weeks` as a number.
+ *
+ * It is the difference between these types and v7.3's, by name, which `tests/v8-keys.test.ts`
+ * works out from both, so an option added above cannot be left out here.
+ */
+export const V8_KEYS = {
+  root: {
+    agenda: 'block',
+    year: 'block',
+    narrow: 'block',
+    views: 'list',
+    now_next: 'any',
+    now_next_font_size: 'any',
+    idle_return: 'any',
+  },
+  time_grid: {
+    mode: 'any',
+    modes: 'any',
+    days: 'any',
+    day: 'any',
+    lanes_switch: 'any',
+    lane_headers: 'any',
+  },
+  month: {
+    mode: 'any',
+    modes: 'any',
+    full_month: 'any',
+    day_list: 'any',
+    scroll: 'any',
+    weeks: 'block',
+  },
+  calendar: { day_tint: 'any' },
+} as const satisfies Readonly<Record<string, Readonly<Record<string, 'block' | 'list' | 'any'>>>>;
+
+/** The values of `view` only v8 has. */
+export const V8_VIEWS: ReadonlyArray<unknown> = ['agenda', 'time_grid', 'year'] satisfies View[];

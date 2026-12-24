@@ -1,0 +1,225 @@
+/**
+ * What a device remembers for a card, carried into v8 once.
+ *
+ * v7 keeps each choice under the fingerprint of a card's profile shape, or, on a device that has
+ * not loaded the card since v7.1, under that of the YAML as written. v8 keeps it under the
+ * fingerprint of the upgraded configuration, which the first save doesn't change, and in stores of
+ * its own, so that a v7 card on the same Home Assistant can't strip what it doesn't know.
+ *
+ * A record is written to its new place before the old one goes, so a full storage loses nothing:
+ * the next load tries again. Nothing marks it as carried. Every old record of the card goes with
+ * the first one carried, so a Reset finds nothing left to come back.
+ *
+ * Each store goes by itself: a device may hold a layout under one key and its to-dos under the
+ * other. The caller keeps the editor's preview out, and a card that reads none of it.
+ */
+
+import { isConfigBlock } from './helpers';
+import { type ChoiceStorage, deviceStorage } from './view-choice';
+
+/** The stores, and what v7 calls each. */
+const STORES = {
+  view: 'calendar_card_pro_view_choice',
+  todos: 'calendar_card_pro_todo_choice',
+  /** Keyed by the page's path and the fingerprint together. */
+  width: 'calendar_card_pro_sidebar_width',
+} as const;
+
+/** One of the stores. */
+export type ChoiceStore = keyof typeof STORES;
+
+/** v8's name for a store. */
+export const storeName = (store: ChoiceStore): string => `${STORES[store]}_v8`;
+
+/** The most records a store keeps, the oldest going first, as in v7. */
+const MAX_RECORDS = 50;
+
+type Choice = Record<string, unknown>;
+type Records = Record<string, Choice>;
+
+/** Whose choices are carried, by fingerprint. */
+export interface CardKeys {
+  /** The upgraded configuration's. */
+  readonly key: string;
+  /** Its profile shape's, which v7.2 and v7.3 keep choices under. */
+  readonly profiles: string;
+  /** The YAML's as written, which came before. */
+  readonly written: string;
+}
+
+/** Every record of a store, or undefined where it can't be read, or is a newer version's. */
+function readRecords(storage: ChoiceStorage, name: string): Records | undefined {
+  try {
+    const text = storage.getItem(name);
+    if (text === null) return {};
+    const parsed: unknown = JSON.parse(text);
+    if (!isConfigBlock(parsed) || parsed.version !== 1 || !isConfigBlock(parsed.choices)) {
+      return undefined;
+    }
+    return Object.fromEntries(
+      Object.entries(parsed.choices).filter((entry): entry is [string, Choice] =>
+        isConfigBlock(entry[1]),
+      ),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/** Writes a store back with its newest records; whether it holds them now. */
+function writeRecords(storage: ChoiceStorage, name: string, records: Records): boolean {
+  const kept = Object.entries(records)
+    .sort(([, a], [, b]) => Number(b.at ?? 0) - Number(a.at ?? 0))
+    .slice(0, MAX_RECORDS);
+  try {
+    if (kept.length === 0) storage.removeItem(name);
+    else {
+      storage.setItem(name, JSON.stringify({ version: 1, choices: Object.fromEntries(kept) }));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** v7's layouts in v8's words. Month and Time Grid open in the mode the card says. */
+const VIEWS_NOW: Readonly<Record<string, Choice>> = {
+  list: { view: 'agenda', mode: 'list' },
+  column: { view: 'agenda', mode: 'day_cards' },
+  grid: { view: 'time_grid' },
+  month: { view: 'month' },
+};
+
+/**
+ * A record in v8's words: its layout, and the filter's keys where they are from before profiles,
+ * which an upgrade into profiles gave successors (`view-choice.ts` › `importChoice`).
+ */
+function translate(
+  old: Choice,
+  successors: Readonly<Record<string, ReadonlyArray<string>>>,
+): Choice | undefined {
+  const { view, ...rest } = old;
+  const next: Choice = { ...VIEWS_NOW[String(view)], ...rest };
+  for (const list of ['hidden', 'hiddenLists']) {
+    if (!Array.isArray(next[list])) continue;
+    next[list] = [
+      ...new Set(
+        (next[list] as unknown[]).flatMap((id) => [...(successors[String(id)] ?? []), id]),
+      ),
+    ];
+  }
+  const after = typeof next.only === 'string' ? successors[next.only] : undefined;
+  // Showing one piece of what split would show less than before.
+  if (after?.length === 1) next.only = after[0];
+  else if (after !== undefined) delete next.only;
+  return Object.keys(next).some((key) => key !== 'at') ? next : undefined;
+}
+
+/** A store's key for a page and a card, and both read back out of one. */
+const widthKey = (path: unknown, card: string) => JSON.stringify([path, card]);
+function readWidthKey(key: string): [unknown, unknown] {
+  try {
+    const parsed: unknown = JSON.parse(key);
+    return Array.isArray(parsed) ? [parsed[0], parsed[1]] : [undefined, undefined];
+  } catch {
+    return [undefined, undefined];
+  }
+}
+
+/**
+ * Carries what a device chose for a card from v7's stores to v8's, once, every page's sidebar
+ * width at the same time.
+ *
+ * @param keys - The card's fingerprints
+ * @param stores - The stores the card reads
+ * @param successors - What each filter key from before profiles became
+ *   (`MigrationReceipt.successors`)
+ * @param storage - Where choices are kept
+ * @param now - The time of the move, which orders the records
+ */
+export function carryChoices(
+  keys: CardKeys,
+  stores: ReadonlyArray<ChoiceStore>,
+  successors: Readonly<Record<string, ReadonlyArray<string>>>,
+  storage: ChoiceStorage | null = deviceStorage(),
+  now: number = Date.now(),
+): void {
+  if (!storage) return;
+  for (const store of stores) {
+    const old = readRecords(storage, STORES[store]);
+    const kept = readRecords(storage, storeName(store));
+    if (!old || !kept) continue;
+    const found: string[] = [];
+    let added = false;
+    for (const from of new Set([keys.profiles, keys.written])) {
+      const mine = Object.keys(old).filter((key) =>
+        store === 'width' ? readWidthKey(key)[1] === from : key === from,
+      );
+      for (const key of mine) {
+        found.push(key);
+        const to = store === 'width' ? widthKey(readWidthKey(key)[0], keys.key) : keys.key;
+        if (Object.prototype.hasOwnProperty.call(kept, to)) continue;
+        const record = translate(old[key], from === keys.profiles ? {} : successors);
+        if (record === undefined) continue;
+        kept[to] = { ...record, at: now };
+        added = true;
+      }
+    }
+    if (found.length === 0 || (added && !writeRecords(storage, storeName(store), kept))) continue;
+    for (const key of found) delete old[key];
+    writeRecords(storage, STORES[store], old);
+  }
+}
+
+/**
+ * What a device chose for a card in one store.
+ *
+ * @param store - The store
+ * @param key - The upgraded configuration's fingerprint
+ * @param storage - Where choices are kept
+ * @param path - The page's path, for the sidebar's width
+ * @returns The record, empty for none
+ */
+export function readChoice(
+  store: ChoiceStore,
+  key: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+  path?: string,
+): Readonly<Choice> {
+  const at = store === 'width' ? widthKey(path, key) : key;
+  return (storage && readRecords(storage, storeName(store))?.[at]) ?? {};
+}
+
+/**
+ * Forgets what a device chose for a card, as the toolbar's Reset does: every choice, and the
+ * sidebar's width on this page alone. An old record that could not be carried yet goes too.
+ *
+ * @param keys - The card's fingerprints
+ * @param stores - The stores the card reads
+ * @param path - The page's path
+ * @param storage - Where choices are kept
+ * @returns Whether the storage holds none of it now
+ */
+export function forgetChoices(
+  keys: CardKeys,
+  stores: ReadonlyArray<ChoiceStore>,
+  path: string | undefined,
+  storage: ChoiceStorage | null = deviceStorage(),
+): boolean {
+  if (!storage) return false;
+  const places = stores.flatMap((store) => [
+    { store, name: storeName(store), of: [keys.key] },
+    { store, name: STORES[store], of: [keys.profiles, keys.written] },
+  ]);
+  return places
+    .map(({ store, name, of }) => {
+      const records = readRecords(storage, name);
+      if (!records) return false;
+      const mine = of
+        .map((card) => (store === 'width' ? widthKey(path, card) : card))
+        .filter((key) => Object.prototype.hasOwnProperty.call(records, key));
+      for (const key of mine) delete records[key];
+      return mine.length === 0 || writeRecords(storage, name, records);
+    })
+    .every(Boolean);
+}

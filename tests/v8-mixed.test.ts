@@ -1,0 +1,291 @@
+/**
+ * Old and new lines in one card (`config/v8/migrate.ts`): both count, and where they say the same
+ * thing for the same layout and surface the new one wins, also over a more exact old one.
+ */
+import { describe, expect, it } from 'vitest';
+
+import * as v7 from './fixtures/v7-oracle/reader.mjs';
+import { ANNA, type Raw, chooser, mixedCard, omit } from './helpers/v8-cards';
+import { DEFAULT_CONFIG, coercePixelLength } from '../src/config/config';
+import { overlayConfig } from '../src/config/overlay';
+import { migrate } from '../src/config/v8/migrate';
+import { CLEARED_BY_NULL, NOT_FROM_THE_CARD, composeFullSize } from '../src/config/v8/overlay';
+import { isWritten, layoutModes, nearest } from '../src/config/v8/resolve';
+import { shapeOf, splitLines } from '../src/config/v8/shape';
+import type { Layout, Mode } from '../src/config/v8/types';
+import { VIEW_BLOCKS } from '../src/config/view';
+
+type Card = Record<string, unknown>;
+const isBlock = (value: unknown): value is Raw =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A card's options as v8 reads them, on the dashboard and full size. */
+function reads(card: Raw) {
+  const config = migrate({ ...ANNA, ...card });
+  const at = (from: Card) => (layout: Layout, mode: Mode, key: string) =>
+    nearest(from, { layout, mode }, key)?.value;
+  const saved = omit(config, 'profiles', 'config_version');
+  return { card: at(config), full: at(composeFullSize(config)), saved, config };
+}
+
+describe('each case, before the save and in what is saved', () => {
+  it('five days under column and seven under agenda: seven, and nothing of the five is left', () => {
+    for (const config_version of [undefined, 7, 8]) {
+      const { card, saved } = reads({
+        ...(config_version && { config_version }),
+        column: { days_to_show: 5 },
+        agenda: { days_to_show: 7 },
+      });
+      for (const mode of ['list', 'day_cards'] as const) {
+        expect(card('agenda', mode, 'days_to_show')).toBe(7);
+      }
+      expect(saved).toEqual({ agenda: { days_to_show: 7 } });
+    }
+  });
+
+  it.each<[string, Raw, Raw]>([
+    [
+      'no conflict keeps both',
+      { column: { days_to_show: 5 }, agenda: { list: { show_location: false } } },
+      { agenda: { list: { show_location: false }, day_cards: { days_to_show: 5 } } },
+    ],
+    [
+      'a new line for one mode leaves the other',
+      {
+        list: { event_gap: '4px' },
+        column: { event_gap: '9px' },
+        agenda: { day_cards: { event_gap: '7px' } },
+      },
+      { agenda: { list: { event_gap: '4px' }, day_cards: { event_gap: '7px' } } },
+    ],
+    [
+      'no default is kept against a new line',
+      { config_version: 7, show_empty_days: false, agenda: { show_empty_days: false } },
+      {
+        show_empty_days: false,
+        agenda: { show_empty_days: false },
+        time_grid: { show_empty_days: true },
+      },
+    ],
+    [
+      'nor any default, in a card that says 8',
+      { config_version: 8, show_empty_days: false, column: { event_gap: '4px' } },
+      { show_empty_days: false, agenda: { day_cards: { event_gap: '4px' } } },
+    ],
+    [
+      'the start',
+      { view: 'column', agenda: { mode: 'list' } },
+      { view: 'agenda', agenda: { mode: 'list' } },
+    ],
+    [
+      'the switcher',
+      { toolbar: { view_switcher_layouts: ['column', 'grid'] }, views: ['agenda', 'month'] },
+      { views: ['agenda', 'month'] },
+    ],
+    [
+      'a new mode the old list leaves out',
+      {
+        view: 'column',
+        toolbar: { view_switcher_layouts: ['column', 'grid', 'month'] },
+        agenda: { mode: 'list' },
+      },
+      {
+        view: 'agenda',
+        views: ['agenda', 'time_grid', 'month'],
+        agenda: { mode: 'list', modes: ['list', 'day_cards'] },
+        overlay: { agenda: { modes: ['list', 'summary', 'day_cards'] } },
+      },
+    ],
+    [
+      'the month',
+      { month: { start: 'week', mode: 'full_month' } },
+      { month: { mode: 'full_month' } },
+    ],
+    [
+      "the narrow month's height",
+      { month: { narrow_card_height: '300px', day_list: { narrow_card_height: '400px' } } },
+      { month: { day_list: { narrow_card_height: '400px' } } },
+    ],
+    [
+      'full size',
+      { overlay: { column: { days_to_show: 5 }, agenda: { days_to_show: 7 } } },
+      { overlay: { agenda: { days_to_show: 7 } } },
+    ],
+    [
+      'the card and full size are two surfaces',
+      { overlay: { column: { days_to_show: 5 } }, agenda: { days_to_show: 7 } },
+      { agenda: { days_to_show: 7 }, overlay: { agenda: { day_cards: { days_to_show: 5 } } } },
+    ],
+    [
+      'a forecast, whole',
+      {
+        weather_entity: 'weather.home',
+        column: { weather: { position: 'event', event: { show_temp: false } } },
+        agenda: { weather: { position: 'date' } },
+      },
+      { weather_entity: 'weather.home', agenda: { weather: { position: 'date' } } },
+    ],
+    [
+      'a line that stands for no value beats nothing',
+      { column: { past_event_opacity: 30 }, agenda: { past_event_opacity: 'x' } },
+      { agenda: { past_event_opacity: 'x', day_cards: { past_event_opacity: 30 } } },
+    ],
+    [
+      'one that resets its option wins',
+      { column: { days_to_show: 5 }, agenda: { days_to_show: null } },
+      { agenda: { days_to_show: null } },
+    ],
+    [
+      'a line for the whole card is on neither side',
+      { days_to_show: 3, column: { days_to_show: 5 }, agenda: { list: { days_to_show: 9 } } },
+      { days_to_show: 3, agenda: { list: { days_to_show: 9 }, day_cards: { days_to_show: 5 } } },
+    ],
+  ])('%s', (_name, card, saved) => {
+    expect(reads(card).saved).toEqual(saved);
+    // Read again from what was saved, it says the same.
+    expect(reads(saved).config).toEqual(migrate({ ...ANNA, ...saved, config_version: 8 }));
+  });
+
+  it('views answers what To-dos’ own place said', () => {
+    const profiles = [{ id: 'a', calendars: ['calendar.anna'], todo_lists: ['todo.anna'] }];
+    const card = { profiles, todos: { view_in: 'full_size' }, views: ['agenda', 'todos'] };
+    expect(reads(card).saved).toEqual({ views: ['agenda', 'todos'] });
+  });
+
+  it('a new calendar option counts in any card', () => {
+    const card = { config_version: 6, entities: [{ entity: 'calendar.anna', day_tint: true }] };
+    expect((migrate(card) as Raw).profiles[0].calendars[0].day_tint).toBe(true);
+  });
+});
+
+//-------------------------------------------------------------------------------------------------
+// RANDOM CARDS
+//-------------------------------------------------------------------------------------------------
+
+const VIEWS = {
+  list: { block: 'list', layout: 'agenda', mode: 'list' },
+  column: { block: 'column', layout: 'agenda', mode: 'day_cards' },
+  grid: { block: 'time_grid', layout: 'time_grid', mode: 'days' },
+  month: { block: 'month', layout: 'month', mode: 'full_month' },
+} as const;
+type View = keyof typeof VIEWS;
+
+const line = (block: unknown, key: string) =>
+  isWritten(block, key) ? { value: block[key] } : undefined;
+
+/** v7's value of an option, its own order or, for a card that says 8, the card before defaults. */
+function old(config: Raw, view: View, key: string, says8: boolean): unknown {
+  const own = line(config[VIEWS[view].block], key);
+  if (own) return own.value;
+  const rooted = line(config, key);
+  const defaults = v7.LAYOUT_DEFAULTS[view];
+  if (key in defaults && !(says8 && rooted)) return defaults[key];
+  return rooted ? rooted.value : (DEFAULT_CONFIG as unknown as Raw)[key];
+}
+
+/** What a mixed card has to say, worked out from its two halves by the rules alone. */
+function expected(card: Raw, view: View, key: string, where: 'card' | 'full'): unknown {
+  const { added, rest } = splitLines(card) as { added: Raw; rest: Raw };
+  const says8 = card.config_version === 8;
+  const { block, layout, mode } = VIEWS[view];
+  const at = (from: Raw | undefined) =>
+    isBlock(from?.[layout]) ? [from[layout][mode], from[layout]] : [];
+  const ofCard = at(added).map((each) => line(each, key));
+  if (where === 'card')
+    return (ofCard[0] ?? ofCard[1] ?? { value: old(rest, view, key, says8) }).value;
+  const ofFull = at(added.overlay).map((each) => line(each, key));
+  // An empty line for a limit takes the card's for the same place away, as v7 composes it.
+  const cleared = at(added.overlay).map((each) => key === CLEARED_BY_NULL && each?.[key] === null);
+  const taken = NOT_FROM_THE_CARD.includes(key)
+    ? []
+    : ofCard.map((each, index) => (cleared[index] ? undefined : each));
+  const oldOwn = layout === 'agenda' ? line(rest.overlay?.[block], key) : undefined;
+  const reached = ofFull[0] ?? ofFull[1];
+  const found = ofFull[0] ?? (reached ? undefined : oldOwn) ?? taken[0] ?? ofFull[1] ?? taken[1];
+  return found ? found.value : old(overlayConfig(rest) as Raw, view, key, says8);
+}
+
+/** Every option of every layout a card gets wrong. */
+function wrong(card: Raw, upgrade: (card: Raw) => Card = migrate): string[] {
+  const config = upgrade(card);
+  const out: string[] = [];
+  for (const where of ['card', 'full'] as const) {
+    const read = where === 'card' ? config : composeFullSize(config);
+    for (const view of Object.keys(VIEWS) as View[]) {
+      const { layout, mode } = VIEWS[view];
+      if (layout !== 'agenda') expect(layoutModes(read, layout).opens).toBe(mode);
+      for (const key of VIEW_BLOCKS[view]!.overrideKeys) {
+        if (view === 'month' && key in (VIEW_BLOCKS.month!.pinned ?? {})) continue;
+        const now = nearest(read, { layout, mode }, key)?.value;
+        const builtIn =
+          VIEW_BLOCKS[view]!.defaultOverrides[key] ?? (DEFAULT_CONFIG as unknown as Raw)[key];
+        const drawn = (value: unknown) => JSON.stringify(coercePixelLength(key, value) ?? null);
+        const want = expected(card, view, key, where);
+        if (drawn(now === undefined ? builtIn : now) !== drawn(want)) {
+          out.push(`${where} ${view}.${key}: ${JSON.stringify(now)}, not ${JSON.stringify(want)}`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+describe('random cards', () => {
+  const choose = chooser(11);
+  const CARDS = Array.from({ length: 1500 }, () => mixedCard(choose)).filter(
+    (card) => shapeOf(card) === 'mixed',
+  );
+  const conflicts = CARDS.filter((card) => {
+    const { added, rest } = splitLines(card) as { added: Raw; rest: Raw };
+    return ['list', 'column'].some((block) =>
+      Object.keys(rest[block] ?? {}).some((key) => key in (added.agenda ?? {})),
+    );
+  });
+
+  it('take the new line where one reaches, and else exactly what the old card says', () => {
+    expect(conflicts.length).toBeGreaterThan(200);
+    expect(CARDS.flatMap((card) => wrong(card).slice(0, 1))).toEqual([]);
+  });
+
+  /** The two halves laid over each other with nothing giving way. */
+  const lay = (to: Raw, from: Raw): Raw =>
+    Object.entries(from).reduce<Raw>(
+      (out, [key, value]) => ({
+        ...out,
+        [key]: isBlock(value) && isBlock(out[key]) ? lay(out[key], value) : value,
+      }),
+      to,
+    );
+  const halves = (card: Raw) => {
+    const { added, rest } = splitLines(card) as { added: Raw; rest: Raw };
+    return { added, upgraded: migrate(rest) as Raw };
+  };
+
+  it.each<[string, (card: Raw) => Raw]>([
+    [
+      'the most exact line wins, old or new',
+      (card) => {
+        const { added, upgraded } = halves(card);
+        return lay(upgraded, added);
+      },
+    ],
+    [
+      'a default the card relied on stands against a new line',
+      (card) => {
+        const config = structuredClone(migrate(card)) as Raw;
+        if (card.show_empty_days !== false || card.column?.show_empty_days !== undefined)
+          return config;
+        return lay(config, { agenda: { day_cards: { show_empty_days: true } } });
+      },
+    ],
+    [
+      'full size is left out',
+      (card) => {
+        const { added, upgraded } = halves(card);
+        return { ...migrate(card), overlay: lay(upgraded.overlay ?? {}, added.overlay ?? {}) };
+      },
+    ],
+  ])('are caught where %s', (_name, faulty) => {
+    expect(CARDS.some((card) => wrong(card, faulty).length > 0)).toBe(true);
+  });
+});
