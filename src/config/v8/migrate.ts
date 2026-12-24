@@ -563,10 +563,10 @@ function settleWeather(
   if (none) now = withEntity(now);
   const was = (view: Types.EffectiveView) =>
     drawnWeather(none ? withEntity(oldFull) : oldFull, view);
-  const old = VIEWS.filter((view) => !added(view, placeOf(now, view)));
-  const drawn = old.map(was).find((each) => each !== undefined);
-  if (drawn && drawn.entity !== now.weather_entity) {
-    overlay.weather_entity = drawn.entity;
+  // Whatever new lines say about where the forecast stands, it is drawn from where it was.
+  const entity = block(oldFull.weather).entity || oldFull.weather_entity;
+  if (entity && entity !== now.weather_entity) {
+    overlay.weather_entity = entity;
     now = read();
   }
   for (const view of VIEWS) {
@@ -685,7 +685,9 @@ function writeFullStarts(
   const cards = block(card.agenda);
   const modes = agendaModes(was);
   const fromOld = cards.modes !== undefined && block(added.agenda).modes === undefined;
-  if (was.listed ? !same(modes, cards.modes) : fromOld) {
+  // A new mode here widens a list of full size's own, even one that says what the card's does.
+  const widens = modes && block(block(added.overlay).agenda).mode !== undefined;
+  if (was.listed ? widens || !same(modes, cards.modes) : fromOld) {
     within(overlay, 'agenda').modes = modes ?? Object.keys(LAYOUTS.agenda.modes);
   }
   const inherited = layoutModes(card, 'agenda').opens;
@@ -711,7 +713,10 @@ function writeFullStarts(
     counts !== was.weeks &&
     month !== undefined &&
     (!isConfigBlock(month) || month.weeks !== undefined);
-  if (was.weeks !== on.weeks || (mode && was.byWeek) || countsWeeks(month) || away) {
+  // A new count on the card is full size's too, where `overlay` says none.
+  const counted = block(block(added.month).weeks).count !== undefined;
+  const differs = !counted && (was.weeks !== on.weeks || (mode && was.byWeek));
+  if (differs || countsWeeks(month) || away) {
     within(overlay, 'month', 'weeks').count = was.weeks;
   }
 }

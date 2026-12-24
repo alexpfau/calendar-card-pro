@@ -210,8 +210,8 @@ describe('each case, before the save and in what is saved', () => {
   });
 
   it('a new mode full size opens what it says, whatever the old list offers', () => {
-    const opens = (overlay: Raw) => {
-      const { config, saved } = reads({ overlay });
+    const opens = (overlay: Raw, card: Raw = {}) => {
+      const { config, saved } = reads({ ...card, overlay });
       const { opens: mode, offered } = layoutModes(composeFullSize(config), 'agenda');
       const again = layoutModes(composeFullSize(reads(saved).config), 'agenda');
       expect(again).toEqual({ opens: mode, offered });
@@ -230,6 +230,13 @@ describe('each case, before the save and in what is saved', () => {
       'summary',
       ['summary'],
     ]);
+    // The same where the card's own old list says what full size's does.
+    expect(
+      opens({ view: 'list', ...only('list'), agenda: { mode: 'day_cards' } }, only('list')),
+    ).toEqual(['day_cards', ['list', 'summary', 'day_cards']]);
+    expect(
+      opens({ view: 'column', ...only('column'), agenda: { mode: 'list' } }, only('column')),
+    ).toEqual(['list', ['list', 'day_cards']]);
   });
 
   it('full size keeps its own old fit, and its own count of weeks, against a new line', () => {
@@ -255,6 +262,8 @@ describe('each case, before the save and in what is saved', () => {
     expect(weeks({ weeks: 2 })).toEqual([4, 2]);
     expect(weeks({ event_gap: '1px' })).toEqual([4, 4]);
     expect(weeks({ weeks: { count: 3 } })).toEqual([4, 3]);
+    expect(weeks({ start: 'week' })).toEqual([4, 4]);
+    expect(weeks({ start: 'week', weeks: 2 })).toEqual([4, 2]);
   });
 
   it('a forecast keeps nothing of the one it replaces full size', () => {
@@ -274,6 +283,24 @@ describe('each case, before the save and in what is saved', () => {
       expect(drawn.position).toBe('event');
       expect([drawn.event?.color, drawn.event?.show_temp ?? true]).toEqual([undefined, true]);
     }
+  });
+
+  it('new forecasts full size are drawn from the entity its old one names', () => {
+    const { full, saved } = reads({
+      overlay: {
+        weather: { entity: 'weather.home' },
+        agenda: { weather: { position: 'both' } },
+        time_grid: { days: { weather: { position: 'date' } } },
+      },
+    });
+    expect(saved.overlay.weather_entity).toBe('weather.home');
+    expect(saved).not.toHaveProperty('weather_entity');
+    const at = (layout: Layout, mode: Mode) => (full(layout, mode, 'weather') as Raw).position;
+    expect([at('agenda', 'list'), at('agenda', 'day_cards'), at('time_grid', 'days')]).toEqual([
+      'both',
+      'both',
+      'date',
+    ]);
   });
 
   it('a new forecast is settled against an old one before there is an entity to draw it from', () => {
