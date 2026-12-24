@@ -11,14 +11,18 @@ v7.2 puts a card's calendars and to-do lists under [profiles](/features/people).
 for an earlier version keeps working: the card reads its `entities`, `todo_lists` and
 `identities` as profiles each time it loads, in memory, and your YAML stays as it is. The few
 things that look different, such as avatars on the filter's chips and lists in profile order, are
-listed under [Older Configurations](/features/people#older-configurations).
+listed under [Older Configurations](/features/people#older-configurations). What else v7.2 changes on
+a card you already have, such as a new to-do that starts without a date, is under _Changes to
+Existing Cards_ in the [release notes](/RELEASE_NOTES#calendar-card-pro-v720).
 
 ### The Editor Writes the New Format
 
 Open an older card in the visual editor and a line on its overview says the card is written in an
 older format, with **What Changed** linking to those changes. The card is upgraded on your first
 edit, and saving writes `profiles:` with `config_version: 7`. Nothing is stored until you press
-**Save**, and Undo back to where you started gives the card back as it opened.
+**Save**, and Undo back to where you started gives the card back as it opened. Some cards from before
+v6, and some written by hand without a `config_version`, are upgraded as soon as the editor opens
+them, so close such a card with **Cancel** if you only came to look.
 
 ### Update Rather Than Going Back
 
@@ -28,12 +32,13 @@ and v7.0.0 and earlier show their error for a calendar that is not found, becaus
 `profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
 rather than installing an earlier version.
 
-To keep a way back, copy the card's YAML before you open it in the visual editor, from the card
-dialog's **Show code editor**. Pasting that YAML back into an earlier version restores the card as
-it was; a device whose hidden chips and Only moved to the profiles starts over showing
-everything. A card
-never saved by the v7.2 editor keeps its old YAML and goes back as any other card does; see
-[Going Back to v6.2](#going-back-to-v62) for how to install another version.
+To keep a way back, copy your YAML before you change a card in the visual editor, from the
+dashboard's **Raw configuration editor**. A card's own **Show code editor** works too, unless the
+visual editor upgraded the card as it opened. Pasting that YAML back into an earlier version restores
+the card, and a card never saved by the v7.2 editor keeps its old YAML; see
+[Going Back to v6.2](#going-back-to-v62) for how to install another version. Either way, a device that
+has shown the card on v7.2 starts over with what it remembered, such as hidden calendars, the layout
+and the sidebar's width.
 
 ## 🚀 Upgrading From v6.2 to v7
 

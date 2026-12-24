@@ -2,7 +2,7 @@
 
 A profile is someone or something a card's calendars and to-do lists belong to: Anna, Ben, the
 family, the café. Everything under a profile shares one chip in the calendar filter, one lane, one
-color and one avatar, and every profile can be handed to-dos. Order the profiles and you order the
+color and one avatar, and every profile can be assigned to-dos. Order the profiles and you order the
 chips, the lanes and the names in **Assigned to**.
 
 ## 🪪 Adding a Profile
@@ -192,8 +192,8 @@ profiles:
   together with an icon or picture label. A label of words stays.
 - **Completed to-dos** keep their avatar and labels.
 - **`show_labels: false`** in a layout hides the avatars before titles there too. A to-do's
-  assignee faces stay, apart from a to-do given only to its list's own profile, which looks as one
-  given to nobody; see [Assigning To-dos](#assigning-to-dos).
+  assignee faces stay, apart from a to-do assigned only to its list's own profile, which looks as one
+  assigned to nobody; see [Assigning To-dos](#assigning-to-dos).
 - **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
   avatars, overlapping as a to-do's assignees do: up to three, then "+N".
 - **Search results** show the same avatars before their titles: an event's profiles, and a
@@ -297,7 +297,7 @@ profiles:
 
 ## 🙋 Assigning To-dos
 
-Every profile on a card can be handed to-dos, the staff of a shop and its own lists alike. A
+Every profile on a card can be assigned to-dos, the staff of a shop and its own lists alike. A
 to-do's details offer **Assigned to** with **None** and then every profile, by avatar and name, in
 profile order. A press checks or unchecks a profile, so a to-do can go to one profile or several,
 and their faces then show on the to-do, overlapping, up to three and then "+N". The [Coffee Shop](/guide/coffee-shop) story is built on it; here its staff without their
@@ -325,8 +325,8 @@ profiles:
   apps show as text; see [Assignees & Priority](/features/todos#assignees-priority).
 - Two cards sharing a list agree on assignees when their profiles have the same ids.
 - `todos → assignees: false` turns assigning off.
-- **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos handed to it
-  on any list, and those nobody took on its own lists; see [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
+- **Only**, in the calendar filter's menu, shows one profile's calendars, the to-dos assigned to it
+  on any list, and those nobody is assigned on its own lists; see [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 
 ## 👁️ Who Sees a Profile
 
@@ -397,8 +397,8 @@ What changes on screen:
   on all of them, and initials where that one has none.
 - **Every profile gets a color.** A profile whose calendars and lists wrote none takes an
   Automatic one, which the card draws as soon as it loads and the editor writes as its `color`.
-  The first such profile takes the card's `accent_color`, so a card of one calendar looks
-  unchanged. Each later one holding a calendar takes the named color most distinct from the
+  The first such profile holding a calendar takes the card's `accent_color`, unless another
+  calendar's is written in it, so a card of one calendar looks unchanged. Each later one holding a calendar takes the named color most distinct from the
   calendars' colors, so its events, chip and lane change from the card's accent to that color. A
   profile of lists alone takes the color its first list drew, and a list that drew a color of the
   lists' palette keeps it as its own, where its profile's is another.
