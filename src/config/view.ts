@@ -4527,7 +4527,7 @@ function fittedColumns(
  * columns narrower than `min_day_width` would be, which only `min_days_fallback: cramp` does.
  * Asked with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
  * layout drawn, inside the same hysteresis band. Its days then keep `min_day_width` and scroll
- * sideways (`_daysScroll`, backlog item 663).
+ * sideways (`ScrollController.daysScroll`, backlog item 663).
  *
  * @param view - The day-column view on screen
  * @param config - Merged configuration, defaults already applied

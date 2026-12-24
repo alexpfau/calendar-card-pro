@@ -1205,7 +1205,9 @@ describe('picking a result', () => {
       { width: 900 },
     );
     // A layout switch can open Grid on a date inside its home week.
-    (card as unknown as { _goToPage(day: Date): void })._goToPage(new Date('2026-06-17T00:00:00Z'));
+    (card as unknown as { _pages: { goToPage(day: Date): void } })._pages.goToPage(
+      new Date('2026-06-17T00:00:00Z'),
+    );
     await settle(card);
     expect(root(card).querySelector('.grid-container')!.textContent).toContain('Standup');
 

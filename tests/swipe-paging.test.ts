@@ -80,8 +80,7 @@ interface CardUnderTest extends HTMLElement {
 interface GestureInternals {
   _activePointerId: number | null;
   _holdIndicator: HTMLElement | null;
-  _pageRequested: string | null;
-  _pageShown: string | null;
+  _pages: { pageRequested: string | null; pageShown: string | null };
   _runEventAction: (target: unknown, gesture: string) => void;
 }
 
@@ -473,7 +472,7 @@ describe('a swipe across the days', () => {
     await settle(card);
     pointer(content(card), 'pointerup', 480, 300);
     await settle(card);
-    expect(internals(card)._pageRequested).toBeNull();
+    expect(internals(card)._pages.pageRequested).toBeNull();
   });
 
   it('follows one finger: a second contact neither starts nor steers a swipe', async () => {
@@ -1258,11 +1257,11 @@ describe('the motion of a swipe', () => {
     await settle(card);
     // The spring-back only: the page asked for is not drawn yet, home's days still are.
     expect(asked).toHaveLength(1);
-    expect(internals(card)._pageShown).toBeNull();
+    expect(internals(card)._pages.pageShown).toBeNull();
 
     release();
     await settle(card);
-    expect(internals(card)._pageShown).not.toBeNull();
+    expect(internals(card)._pages.pageShown).not.toBeNull();
     expect(range(card)).toBe(NEXT);
     expect(asked).toHaveLength(2);
     expect(asked[1].element).toBe(content(card));
@@ -1413,7 +1412,7 @@ describe('the motion of a swipe', () => {
     const release = holdAnswers();
     swipe(content(card), ...RIGHT);
     await settle(card);
-    expect(internals(card)._pageRequested).toBeNull();
+    expect(internals(card)._pages.pageRequested).toBeNull();
     card.setConfig(buildConfig({ ...BASE, toolbar: { ...NAVIGATION_ONLY, navigation: false } }));
     await settle(card);
     release();
@@ -1421,7 +1420,7 @@ describe('the motion of a swipe', () => {
     release();
     await settle(card);
 
-    expect(internals(card)._pageShown).toBeNull();
+    expect(internals(card)._pages.pageShown).toBeNull();
     // The swipe's spring-back, and no arrival.
     expect(asked.slice(before).map((a) => a.keyframes[0])).toEqual([
       { transform: expect.stringMatching(/^translateX\(\d/) },
@@ -1438,7 +1437,7 @@ describe('the motion of a swipe', () => {
     reduceMotion(true);
     release();
     await settle(card);
-    expect(internals(card)._pageShown).not.toBeNull();
+    expect(internals(card)._pages.pageShown).not.toBeNull();
     expect(asked).toHaveLength(1);
   });
 
@@ -1539,7 +1538,7 @@ describe('the motion of a swipe', () => {
     release();
     await settle(card);
     expect(range(card)).toBe(NEXT);
-    expect(internals(card)._pageShown).not.toBeNull();
+    expect(internals(card)._pages.pageShown).not.toBeNull();
     // The swipe's spring-back, then one arrival, the last arrow's: back, from the inline start.
     expect(asked).toHaveLength(2);
     expect(asked[1].keyframes[0]).toEqual({
@@ -1771,13 +1770,13 @@ describe('a crammed page turned any way (backlog item 725)', () => {
 
     scrollAlong(card, 90, false);
     await press(card, 2);
-    expect(internals(card)._pageShown).toBeNull();
+    expect(internals(card)._pages.pageShown).toBeNull();
     expect(content(card).scrollLeft).toBe(90);
 
     release();
     await settle(card);
     expect(range(card)).toBe(NEXT);
-    expect(internals(card)._pageShown).not.toBeNull();
+    expect(internals(card)._pages.pageShown).not.toBeNull();
     expect(content(card).scrollLeft).toBe(0);
   });
 

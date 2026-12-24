@@ -38,7 +38,7 @@ export interface MonthHost {
   effectiveConfig(): Types.Config;
   effectiveLanguage(): string;
   effectiveView(): Types.EffectiveView;
-  firstDayOfWeek(): number;
+  cardFirstWeekday(): number;
   focusedInCard(): Element | null;
   goToPage(start: Date | null): void;
   hass(): Types.Hass | undefined;
@@ -57,7 +57,7 @@ export interface MonthHost {
   pageRange(page: string | null, now?: Date): Paging.PageRange;
   pageRequested(): string | null;
   pageShown(): string | null;
-  rawConfig(): Readonly<Record<string, unknown>>;
+  writtenConfig(): Readonly<Record<string, unknown>>;
   renderRoot(): HTMLElement | DocumentFragment;
   requestUpdate(): void;
   searchRing(): {
@@ -70,7 +70,6 @@ export interface MonthHost {
     inPanel: boolean;
   } | null;
   searchRingPending(): boolean;
-  setMonthListShownDrawn(value: { day: string; shown: number | undefined } | null): void;
   setSpaceArmedOn(value: EventTarget | null): void;
   shadowRoot(): ShadowRoot | null;
   shownEvents(): Types.CalendarEventData[];
@@ -165,6 +164,12 @@ export class MonthController {
    */
   private _monthListBelow: { readonly day: string; readonly count: number } | null = null;
 
+  /**
+   * The day a narrow month's Day List was last drawn for and the rows it drew, undefined before the
+   * card had fitted it: what a to-do search's reveal waits on (`_openSearchPanel`).
+   */
+  monthListShownDrawn: { day: string; shown: number | undefined } | null = null;
+
   /** The day a narrow month's list that scrolls was last drawn for, which it scrolls back to the top on leaving. */
   private _monthListScrolledDay: string | null = null;
 
@@ -185,7 +190,7 @@ export class MonthController {
 
   /**
    * The day, `YYYY-MM-DD`, whose cell is a month's one tab stop once the keyboard, a tap, a pick
-   * or a view switch (`_openOnDate`) has put it there, while it is among the rows drawn; see
+   * or a view switch (`PagesController.openOnDate`) has put it there, while it is among the rows drawn; see
    * `monthTabStop`.
    */
   monthFocusDay: string | null = null;
@@ -208,7 +213,7 @@ export class MonthController {
   /**
    * The first day of a month page's rows: at home the weeks of Month's home month
    * (`monthHomeDay`), on a page the weeks of the month holding the page's day. Month's own moves
-   * key a month by its 1st; a layout switch keys it by the day it carried (`_openOnDate`). Under
+   * key a month by its 1st; a layout switch keys it by the day it carried (`PagesController.openOnDate`). Under
    * `month → start: week` the week holding that day instead (`ViewConfig.monthPageRowsStart`),
    * which a page's key already is.
    *
@@ -220,7 +225,7 @@ export class MonthController {
     return ViewConfig.monthPageRowsStart(
       page === null ? this.monthHomeDay(now) : Paging.pageStart(page),
       this._host.config(),
-      this._host.firstDayOfWeek(),
+      this._host.cardFirstWeekday(),
     );
   }
 
@@ -240,7 +245,7 @@ export class MonthController {
   /**
    * The day Month's home is the month of (`ViewConfig.monthHomeDay`): the resolved `start_date`,
    * or today where it is unset, Tomorrow or Start of Week. Only Month reads it; every other view's
-   * home starts on `_homeWindowStart`.
+   * home starts on `PagesController.homeWindowStart`.
    *
    * @param now - The current moment
    * @returns The day, at local midnight
@@ -691,7 +696,7 @@ export class MonthController {
   get monthDayLine(): boolean {
     return (
       this._host.todoSetup().kind !== 'none' &&
-      DayLine.drawsDayLine(this._host.rawConfig(), 'list', this._host.todoSetup())
+      DayLine.drawsDayLine(this._host.writtenConfig(), 'list', this._host.todoSetup())
     );
   }
 
@@ -827,7 +832,7 @@ export class MonthController {
       : this.monthListFit?.day === day
         ? this.monthListFit.shown
         : undefined;
-    this._host.setMonthListShownDrawn({ day, shown });
+    this.monthListShownDrawn = { day, shown };
     // A list that scrolls holds every row from its first render, so a pick waits for nothing.
     const waits = !scrolls && this._host.searchRing()?.listFitted === false;
     const pending = (shown === undefined || waits) && count > 0;
@@ -987,7 +992,7 @@ export class MonthController {
       : MonthDay.monthGridDay(
           day,
           ev.key,
-          this._host.firstDayOfWeek(),
+          this._host.cardFirstWeekday(),
           this._host.cardRightToLeft(),
         );
 

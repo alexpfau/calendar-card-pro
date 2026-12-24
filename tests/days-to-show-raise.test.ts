@@ -18,7 +18,7 @@
  * no load to wait for.
  *
  * Falsifiers, in `calendar-card-pro.ts`: drop the `_loadedDaysShown` cap from `effectiveConfig`
- * and the raise cases draw the added days empty while the request is out; read `_viewDays` from
+ * and the raise cases draw the added days empty while the request is out; read `_pages.viewDays` from
  * the capped count and the paging case overlaps; widen the cap in the partial commit and the
  * second-calendar case draws early; drop the reset where `updateEvents` finds no calendar and
  * the last of those cases stays capped.
@@ -196,7 +196,9 @@ describe('while the wider load is out', () => {
     await settle(card);
 
     const step = (direction: -1 | 1) =>
-      (card as unknown as { _stepPage(direction: -1 | 1): void })._stepPage(direction);
+      (card as unknown as { _pages: { turnPage(direction: -1 | 1): void } })._pages.turnPage(
+        direction,
+      );
     step(1);
     await settle(card);
     await release(card);

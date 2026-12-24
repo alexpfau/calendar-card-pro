@@ -326,7 +326,7 @@ export const laneStyles: CSSResult = css`
      the lanes, and no wider than what the events area shows beside them, short of the fade at its
      edge (data-lanes-beyond below), so a long text wraps there, and clear of the fade beside the
      dates once lanes lie under them. The card writes where the dates end and how wide the area is
-     (_pinLaneNotice). */
+     (LanesController.pinLaneNotice). */
   .lane-matrix-scrolls > .lane-day > .lane-over > .day-table {
     position: sticky;
     inset-inline-start: calc(
@@ -495,7 +495,7 @@ export const laneStyles: CSSResult = css`
      before the band's rounded start. The area fades at its end while more lanes lie past it
      (data-lanes-beyond), and past the dates while some lie under them (data-lanes-before). */
   ha-card.lanes-scroll .content-container {
-    /* The card narrows it to a third of what the dates leave on a narrow card (_pinLaneNotice). */
+    /* The card narrows it to a third of what the dates leave on a narrow card (LanesController.pinLaneNotice). */
     --calendar-card-lane-fade: 48px;
     --calendar-card-lane-mask-way: to right;
     --calendar-card-lane-fade-before: #000;
