@@ -827,7 +827,7 @@ describe('a day emptied by the filter or by a failure (backlog item 782)', () =>
     await panel!.updateComplete;
     expect(shown.querySelector('.calendars-hidden')).toBeNull();
     expect(text(shown.querySelector('.day-panel-rows'))).toContain('Late show');
-    expect(shown.activeElement?.closest('.day-panel-rows')).not.toBeNull();
+    expect(shown.activeElement?.closest('.day-panel-rows')).toBeTruthy();
   });
 
   it('says nothing in the Day Panel of a day that holds no event either way', async () => {

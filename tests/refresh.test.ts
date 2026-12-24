@@ -795,6 +795,21 @@ describe('a calendar that failed (backlog item 782)', () => {
     expect(notices(await mount(config))).toEqual(new Set(['Free!']));
   });
 
+  it('keeps an empty day’s date, and focus on it, as the calendar recovers', async () => {
+    fail('calendar.ben');
+    const card = await mount({ ...THREE, show_empty_days: true });
+    const date = () => root(card).querySelector('.day-table:has(.empty-day-title) .date-column');
+    const before = date();
+    expect(before).not.toBeNull();
+    fail();
+    retry(card).click();
+    await settle(card);
+    await advance(card, TURN);
+    expect(root(card).querySelector('.empty-day-title')!.textContent).toContain('No events');
+    expect(rows(card)).toEqual([]);
+    expect(date()).toBe(before);
+  });
+
   it('leaves focus on the card itself where nothing else in it takes focus', async () => {
     fail('calendar.ben');
     const card = await mount({
