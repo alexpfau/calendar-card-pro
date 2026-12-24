@@ -18,6 +18,7 @@ import type {
   Card,
   ChoiceStorage,
   Memory,
+  Newer,
   Raw,
   Surface,
 } from '../scripts/v7-oracle/comparison.mjs';
@@ -54,10 +55,13 @@ const answering = (
 ): Candidate => ({
   ...ITSELF,
   read(config, at) {
-    const answer: Answer = v7.read(config, at);
+    const answer: Answer | Newer = v7.read(config, at);
+    if ('newer' in answer) return answer;
     const surface = answer[where];
     if ('newer' in surface) return answer;
-    return { ...answer, [where]: { ...surface, ...change(surface) } };
+    const changed = change(surface);
+    // One that asks for a newer version answers nothing else.
+    return { ...answer, [where]: 'newer' in changed ? changed : { ...surface, ...changed } };
   },
 });
 
@@ -138,6 +142,13 @@ describe('the corpus', () => {
     });
   });
 
+  it('holds the very cards it did', () => {
+    // Sorted by its generator, so the same cards are the same list.
+    expect(digest(JSON.stringify(readCorpus()))).toBe(
+      '40f51d3994594f71a0d5e5d80e1b9b66f1ad975e75a838679fb3d96b0b512fd5',
+    );
+  });
+
   it('is joined by generated cards, the same on every run', () => {
     const sets = (generatedCards() as Card[]).map(({ from }) => from[0].split(' ')[1]);
     const count = (set: string) => sets.filter((each) => each === set).length;
@@ -148,8 +159,12 @@ describe('the corpus', () => {
       weather: 6000,
       days: 5832,
       address: 64,
+      newer: 3,
     });
-    expect(generatedCards({ every: 500 })).toEqual(generatedCards({ every: 500 }));
+    // Their options are the frozen reader's, so a freeze that brings one changes this as well.
+    expect(digest(JSON.stringify(generatedCards()))).toBe(
+      'bead3a7a63e065566a3740103e122b4a00d0b05cafff2af1468450427cc4d0f0',
+    );
   });
 });
 
@@ -265,6 +280,80 @@ describe('the comparison', () => {
     ]);
   });
 
+  it('takes the Day List’s own answers, not Month’s, and its forecast with them', () => {
+    const month = { weather: { position: 'event', event: { max_lines: 4 } } };
+    const card = { ...calendar, weather_entity: 'weather.home', month };
+    const cards = [{ card, from: ['a card of its own'] }];
+    const { options, weather } = v7.read(card).card;
+    expect([options.month.time_max_lines, options.dayList.time_max_lines]).toEqual([0, 1]);
+    expect([weather.month, weather.dayList].map(({ event }) => event.max_lines)).toEqual([4, 1]);
+    const aliasing = answering('card', (surface) => ({
+      options: { ...surface.options, dayList: surface.options.month },
+      weather: { ...surface.weather, dayList: surface.weather.month },
+    }));
+    const { differences } = compare(aliasing, cards, { memory: false });
+    const names = differences.map(({ layout, option }) => `${layout}.${option}`);
+    expect(names).toEqual(expect.arrayContaining(['dayList.time_max_lines', 'dayList.weather']));
+    expect(names.filter((name) => !name.startsWith('dayList.'))).toEqual([]);
+  });
+
+  it.each<[string, unknown, string]>([
+    ['a flag as text', { newer: 'false' }, 'card.newer'],
+    ['a flag that is false', { newer: false }, 'card.newer'],
+    ['no options', { options: undefined }, 'card.options'],
+    ['a layout without any', { options: { list: {}, column: {}, month: {} } }, 'card.options'],
+    ['views as text', { offers: 'list' }, 'card.offers'],
+  ])('refuses an answer of the wrong shape: %s', (_name, change, member) => {
+    const cards = CARDS.slice(0, 3);
+    const candidate: Candidate = {
+      ...ITSELF,
+      read(config, at) {
+        const answer = v7.read(config, at);
+        return { ...answer, card: { ...answer.card, ...(change as object) } };
+      },
+    };
+    expect(causes(compare(candidate, cards, { memory: false }))).toEqual([
+      `card, an answer of the wrong shape: ${member}`,
+    ]);
+  });
+
+  it('fails where fewer answers were compared than v7.3 gives', () => {
+    const candidate: Candidate = {
+      ...ITSELF,
+      read(config, at) {
+        const answer = v7.read(config, at);
+        // Says it needs a newer version without saying so where its shape is checked.
+        const card = Object.assign(Object.create({ newer: undefined }), answer.card);
+        return { ...answer, card };
+      },
+    };
+    const found = compare(candidate, CARDS.slice(0, 1), { memory: false });
+    expect(causes(found)).toContain('card, fewer answers compared than v7.3 gives');
+  });
+
+  it.each(['migrate', 'read', 'remember', 'forget'])('refuses a %s that is no function', (name) => {
+    for (const value of [null, {}, 'yes']) {
+      const candidate = { ...ITSELF, [name]: value } as unknown as Candidate;
+      expect(() => compare(candidate, CARDS.slice(0, 1))).toThrow(`${name} is no function`);
+    }
+  });
+
+  it('holds a later version’s card to its prompt, and leaves version 8 to its reader', () => {
+    const later = { card: { ...calendar, config_version: 9 }, from: ['a later card'] };
+    const own = { card: { ...calendar, config_version: 8 }, from: ['a card of version 8'] };
+    const cards = [...CARDS.slice(0, 1), later, own];
+    const kept = compare(ITSELF, cards, { memory: false });
+    expect([kept.compared, kept.newer, kept.ownFormat]).toEqual([1, 1, 1]);
+    expect(kept.differences).toEqual([]);
+    const reads: Candidate = {
+      ...ITSELF,
+      read: (config, at) => v7.read({ ...config, config_version: 7 }, at),
+    };
+    expect(causes(compare(reads, cards, { memory: false }))).toEqual([
+      'card, a card that needs a newer version still, read as if it did not',
+    ]);
+  });
+
   it('is a fault itself where no card was compared', () => {
     for (const cards of [[], [{ card: { config_version: 9 }, from: ['a newer card'] }]]) {
       const result = compare(ITSELF, cards);
@@ -274,13 +363,15 @@ describe('the comparison', () => {
   });
 
   it.each([
-    ['size', { size: 'nowhere' }],
-    ['opens', { opensFullSize: 'never' }],
+    ['size', () => ({ size: 'nowhere' })],
+    ['opens', (answer: Answer) => ({ opensFullSize: !answer.opensFullSize })],
   ])('finds a wrong full-size %s', (what, change) => {
     const candidate = {
       ...ITSELF,
       read: (config: Raw, at: { search?: string }) =>
-        ({ ...v7.read(config, at), ...change }) as Answer,
+        'newer' in v7.read(config, at)
+          ? (v7.read(config, at) as Newer)
+          : ({ ...v7.read(config, at), ...change(v7.read(config, at)) } as Answer),
     };
     const { differences } = compare(candidate, FEW, { memory: false });
     expect(new Set(differences.map((each) => each.what))).toEqual(new Set([what]));
@@ -417,6 +508,39 @@ describe('the comparison', () => {
         'with another choice under each key: the first load',
       ],
       [
+        "writes v7.3's later choice over its own",
+        {
+          remember(raw, storage, at) {
+            const key = v7.fingerprint(ITSELF.migrate(raw));
+            const { choices } = JSON.parse(storage.getItem(VIEWS) ?? '{"choices":{}}');
+            const own = JSON.parse(storage.getItem(`${VIEWS}_v8`) ?? '{"choices":{}}');
+            if (choices[key] && own.choices[key] && !at.preview) {
+              own.choices[key] = choices[key];
+              storage.setItem(`${VIEWS}_v8`, JSON.stringify(own));
+            }
+            return remember(raw, storage, at);
+          },
+        },
+        'that ran v7.3: a choice stored before',
+      ],
+      [
+        'moves the sidebar’s width on the page it is on alone',
+        {
+          remember(raw, storage, at) {
+            const name = 'calendar_card_pro_sidebar_width';
+            const before = JSON.parse(storage.getItem(name) ?? '{"choices":{}}');
+            const memory = remember(raw, storage, at);
+            const others = Object.entries(before.choices).filter(([key]) => !key.includes(at.path));
+            if (!at.preview && others.length > 0) {
+              const choices = Object.fromEntries(others);
+              storage.setItem(name, JSON.stringify({ version: 1, choices }));
+            }
+            return memory;
+          },
+        },
+        "that has not loaded it since v7.1: a record left in v7.3's stores",
+      ],
+      [
         "gives every page this page's sidebar width",
         {
           remember: (raw, storage, at) =>
@@ -461,7 +585,7 @@ describe('the comparison', () => {
         'deletes before it writes',
         {
           remember(raw, storage, at) {
-            if (!at.preview) carry(raw, storage, at.path, true);
+            if (!at.preview) carry(raw, storage, true);
             return remember(raw, storage, at);
           },
         },
@@ -471,7 +595,7 @@ describe('the comparison', () => {
         'loses a choice it has no room to move',
         {
           remember(raw, storage, at) {
-            if (!at.preview) carry(raw, storage, at.path, true);
+            if (!at.preview) carry(raw, storage, true);
             return remember(raw, storage, at);
           },
         },
@@ -597,6 +721,25 @@ describe('the changed defaults', () => {
     expect(causes(compare(ITSELF, cards, { ...options, strict: true }))).toContainEqual(
       expect.stringMatching(/^full, changed default E4 didn't happen/),
     );
+  });
+
+  it('judge full size without its obsolete version, where two of them meet', () => {
+    const overlay = { config_version: 99, day_tap_action: { action: 'overlay' } };
+    const candidate: Candidate = {
+      ...ITSELF,
+      migrate(raw) {
+        const config = { ...ITSELF.migrate(raw) };
+        if (raw.overlay) config.overlay = {};
+        return config;
+      },
+    };
+    const cards = alone({ ...calendar, overlay });
+    const result = compare(candidate, cards, { memory: false, allow: ['E4', 'S7'] });
+    expect(result.differences).toEqual([]);
+    expect(result.applied).toEqual({
+      E4: { applied: 1, notApplied: 0 },
+      S7: { applied: 1, notApplied: 0 },
+    });
   });
 
   it('drop a day tap that opens full size, and take no other from it', () => {

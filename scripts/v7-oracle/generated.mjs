@@ -10,6 +10,7 @@
  * | `weather` | The forecast before version 6 and since, in every block and in `overlay`             |
  * | `days`    | One day in `overlay`, for every layout and for one, against the card's own counts    |
  * | `address` | A start date the page's address names, on the card and full size                     |
+ * | `newer`   | Cards of a later version, which v7.3 and v8 alike leave to a newer one               |
  */
 import {
   DEFAULTS,
@@ -265,6 +266,7 @@ export function generatedCards({ every = 1 } = {}) {
     weather: weather(6000),
     days: days(),
     address: address(),
+    newer: [9, 10, 99].map((version) => card({ config_version: version, view: 'month' })),
   };
   return Object.entries(made).flatMap(([set, cards]) =>
     cards.flatMap((each, at) =>

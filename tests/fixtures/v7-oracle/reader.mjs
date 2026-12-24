@@ -3,8 +3,8 @@
  * commit below by scripts/v7-oracle/freeze.mjs, which its README explains. Never edit it.
  *
  * @commit 1192c1f017f58bd1347d446e69151be013a33f14
- * @entry a409c8f23e903db9217d61682ace67cbdb8948cc4f36ea6ebe84ef7d85ec0d72
- * @body e0c294c1bf321fe0f3707f6ff11f3acf54810a1497b46517cb7c0ab5b945f641
+ * @entry c50ccb78e4c790bf4ae1bc6973cf83960124ce454dacf843d75df4631907dcfc
+ * @body 155062d436e8180006c9ec0f1d0346d5988aa9f4fbb0763780fb8910de2d6c06
  * @esbuild 0.28.2
  */
 var __defProp = Object.defineProperty;
@@ -1129,11 +1129,6 @@ function graphemes(text4) {
   return joined;
 }
 
-// src/utils/color-mix.ts
-var PERCENTAGE = String.raw`[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?%`;
-var SHARE_AFTER = new RegExp(String.raw`^([\s\S]*?)\s+(${PERCENTAGE})$`);
-var SHARE_BEFORE = new RegExp(String.raw`^(${PERCENTAGE})\s+([\s\S]+)$`);
-
 // src/utils/zone.ts
 var engine;
 function wall(date2) {
@@ -1293,52 +1288,6 @@ function parseStartDateExpression(input, firstDayOfWeek, now) {
   }
   return { kind: "ok", date: cursor };
 }
-
-// src/translations/language-codes.ts
-var CARD_LANGUAGES = [
-  "ar",
-  "bg",
-  "ca",
-  "cs",
-  "da",
-  "de",
-  "el",
-  "en",
-  "en-gb",
-  "es",
-  "et",
-  "eu",
-  "fi",
-  "fr",
-  "he",
-  "hr",
-  "hu",
-  "is",
-  "it",
-  "ja",
-  "ko",
-  "lt",
-  "lv",
-  "nb",
-  "nl",
-  "nn",
-  "pl",
-  "pt",
-  "ro",
-  "ru",
-  "sk",
-  "sl",
-  "sr",
-  "sr-latn",
-  "sv",
-  "th",
-  "tr",
-  "uk",
-  "vi",
-  "zh-cn",
-  "zh-tw"
-];
-var SUPPORTED = new Set(CARD_LANGUAGES);
 
 // src/utils/helpers.ts
 var GLYPH_CHAR = /[\u2000-\u3300]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]/;
@@ -2145,9 +2094,6 @@ function fixedSidebarWidth(value) {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, Math.floor(value))) : void 0;
 }
 
-// src/utils/zone-loader.ts
-var pending = Promise.resolve();
-
 // src/utils/visibility.ts
 function normalizeVisibility(value) {
   if (value === void 0 || value === null) return void 0;
@@ -2716,7 +2662,7 @@ var LENGTH_UNIT = "(?:px|cm|mm|q|in|pt|pc|r?em|r?ex|r?cap|r?ch|r?ic|r?lh|[sld]?v
 var SIZE = new RegExp(`^\\+?(?:\\d*\\.)?\\d+(?:e[+-]?\\d+)?${LENGTH_UNIT}$`, "i");
 var SPACE_BEFORE_UNIT = new RegExp(`(\\d)\\s+(${LENGTH_UNIT})(?![a-z])`, "gi");
 var SPACE_BEFORE_FONT_SIZE_UNIT = new RegExp(`(\\d)\\s+(${LENGTH_UNIT}|%)(?![a-z])`, "gi");
-var PERCENTAGE2 = /^\+?(?:\d*\.)?\d+(?:e[+-]?\d+)?%$/i;
+var PERCENTAGE = /^\+?(?:\d*\.)?\d+(?:e[+-]?\d+)?%$/i;
 var FONT_SIZE_KEYWORD = /^(?:xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|larger|smaller|math|inherit|initial|unset|revert|revert-layer)$/i;
 var SIZE_FUNCTION = /^[a-z][a-z-]*\([\s\S]*\)$/i;
 var DECLARATION_END = /[\s;]+$/;
@@ -2768,7 +2714,7 @@ function sizeOf(written2) {
 function fontSizeOf(written2) {
   const bare = bareNumber(written2);
   const text4 = bare !== void 0 ? `${bare}px` : typeof written2 === "string" ? written2.replace(SPACE_BEFORE_FONT_SIZE_UNIT, "$1$2") : "";
-  if (SIZE.test(text4) || PERCENTAGE2.test(text4) || FONT_SIZE_KEYWORD.test(text4)) {
+  if (SIZE.test(text4) || PERCENTAGE.test(text4) || FONT_SIZE_KEYWORD.test(text4)) {
     return text4;
   }
   return SIZE_FUNCTION.test(text4) && browserAccepts("font-size", text4) ? text4 : void 0;
@@ -3004,10 +2950,6 @@ function rootDefaults(raw, merged, setup = resolveTodoSetup(raw, merged)) {
     ...(list || drawsDayLine(raw, "column", setup)) && Number(merged.event_background_opacity) > 0 && unwritten("event_gap") ? { event_gap: TINTED_LINE_GAP } : {}
   };
 }
-
-// src/utils/page-backoff.ts
-var FIRST_MS = CACHE.RETRY_INITIAL_SECONDS * 1e3;
-var MAX_MS = CACHE.DEFAULT_DATA_REFRESH_MINUTES * 60 * 1e3;
 
 // src/utils/entity-colors.ts
 var ACCENT_TEXT_SENTINEL = "accent";
@@ -3911,6 +3853,33 @@ function overlaySize(config) {
   return size === "screen" ? "screen" : "panel";
 }
 
+// src/utils/month-day.ts
+var rowsConfigs = [
+  /* @__PURE__ */ new WeakMap(),
+  /* @__PURE__ */ new WeakMap()
+];
+function monthRowsConfig(config, oneLine = false) {
+  const cache = rowsConfigs[oneLine ? 1 : 0];
+  const known = cache.get(config);
+  if (known) return known;
+  const rows = oneLine ? {
+    ...config,
+    time_position: "title",
+    // Scrolling keeps a title to one line already, and wins over the limit.
+    title_max_lines: config.scroll_long_titles ? config.title_max_lines : 1,
+    time_max_lines: 1,
+    location_max_lines: 1,
+    description_max_lines: 1,
+    weather: {
+      ...config.weather,
+      event: { ...config.weather?.event, max_lines: 1 }
+    }
+  } : { ...config, time_position: "title" };
+  cache.set(config, rows);
+  cache.set(rows, rows);
+  return rows;
+}
+
 // src/utils/view-choice.ts
 var VIEW_CHOICE_STORAGE_KEY = "calendar_card_pro_view_choice";
 var STORAGE_VERSION = 1;
@@ -4170,6 +4139,9 @@ var OPTIONS = Object.fromEntries(
     return [view, [...new Set(keys)].filter((key) => !["weather", "start", "weeks"].includes(key))];
   })
 );
+var DAY_LIST_OPTIONS = OPTIONS.month.filter(
+  (option) => !VIEW_BLOCKS.month.onlyKeys.includes(option)
+);
 var DEFAULTS = DEFAULT_CONFIG;
 var validNumber = toValidNumber;
 var LAYOUT_DEFAULTS = Object.fromEntries(
@@ -4256,6 +4228,13 @@ function surface({ merged, todos, raw }) {
   const options = Object.fromEntries(
     VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)])
   );
+  const weather = Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)]));
+  const month2 = resolveEffectiveConfig(merged, "month");
+  const dayList = monthRowsConfig(
+    weather.month === "none" ? month2 : { ...month2, weather: weather.month },
+    true
+  );
+  options.dayList = Object.fromEntries(DAY_LIST_OPTIONS.map((option) => [option, dayList[option]]));
   return {
     kind: todos.kind,
     start: startsOnTodos ? "todos" : merged.view,
@@ -4272,8 +4251,8 @@ function surface({ merged, todos, raw }) {
       // What it would read then, which a count written without `start: week` waits as.
       count: resolveMonthOption(merged, "weeks")
     },
-    options: { ...options, dayList: options.month },
-    weather: Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)])),
+    options,
+    weather: { ...weather, dayList: weather.month === "none" ? "none" : dayList.weather },
     card: Object.fromEntries(
       Object.entries(merged).filter(
         ([key]) => !ANSWERED_ELSEWHERE.has(key) && !VIEWS.some((v) => OPTIONS[v].includes(key))

@@ -29,11 +29,12 @@ export interface Surface {
   };
   /**
    * Every option of a layout by its v7 name, as it draws: `OPTIONS` in the frozen reader.
-   * `dayList` is Month's again, as its Day List under the narrow weeks reads them.
+   * `dayList` is a day of Month's Day List, under the narrow weeks: Month's options without those
+   * only its weeks have, as v7.3's `monthRowsConfig` draws them, each part of a row on one line.
    */
   readonly options: Readonly<Record<Layout, Raw>> & { readonly dayList?: Raw };
   /** The forecast each layout draws, entity and position included, or `none`. */
-  readonly weather: Readonly<Record<Layout, 'none' | Raw>>;
+  readonly weather: Readonly<Record<Layout, 'none' | Raw>> & { readonly dayList?: 'none' | Raw };
   /** Every other option of the card, normalized. */
   readonly card: Raw;
   /** The toolbar's controls, resolved, without its list of layouts. */
@@ -82,7 +83,7 @@ export interface Candidate {
   /** Any card up to version 7 in the new shape. Changes nothing it is given. */
   migrate(raw: Raw): Raw;
   /** What the new reader makes of a configuration in the new shape. */
-  read(config: Raw, at: { readonly search?: string }): Answer;
+  read(config: Raw, at: { readonly search?: string }): Answer | Newer;
   /**
    * Loads a card on a device: carries older records over, then reads. The editor's preview draws
    * the card as written, so it carries nothing and remembers nothing.
@@ -94,6 +95,24 @@ export interface Candidate {
   ): Memory;
   /** The toolbar's Reset. */
   forget?(raw: Raw, storage: ChoiceStorage, at: { readonly path: string }): void;
+}
+
+/** What the strict comparison takes: nothing of an answer left open. */
+export interface FinishedSurface extends Surface {
+  readonly month: Required<Surface['month']>;
+  readonly options: Readonly<Record<Layout | 'dayList', Raw>>;
+  readonly weather: Readonly<Record<Layout | 'dayList', 'none' | Raw>>;
+  readonly sidebar: NonNullable<Surface['sidebar']>;
+}
+
+export interface FinishedAnswer extends Answer {
+  readonly card: FinishedSurface | Newer;
+  readonly full: FinishedSurface | Newer;
+}
+
+/** A finished reader: what `--gate` and `strict` hold a candidate to. */
+export interface FinishedCandidate extends Required<Candidate> {
+  read(config: Raw, at: { readonly search?: string }): FinishedAnswer | Newer;
 }
 
 export interface Card {
@@ -141,7 +160,10 @@ export interface Rule {
 
 export interface Result {
   readonly compared: number;
+  /** Cards of a version later than 8, held to asking for a newer one still. */
   readonly newer: number;
+  /** Cards of version 8, which v7.3 can't read. */
+  readonly ownFormat: number;
   readonly memory: boolean;
   /** What the candidate doesn't answer, by name. */
   readonly unanswered: ReadonlyArray<string>;
