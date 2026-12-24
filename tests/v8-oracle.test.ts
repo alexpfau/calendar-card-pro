@@ -136,6 +136,8 @@ describe('a fault in a step shows', () => {
   it('or in how it is read: v7’s order, where a default beats the card', () => {
     // The upgrade is not to blame here: a v8 card with nothing but a line for the whole card.
     const read = v8.read({ config_version: 8, profiles: PROFILES, event_font_size: '15px' }, {});
-    expect('options' in read.card && read.card.options.grid.event_font_size).toBe('15px');
+    expect('card' in read && 'options' in read.card && read.card.options.grid.event_font_size).toBe(
+      '15px',
+    );
   });
 });

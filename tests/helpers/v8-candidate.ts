@@ -20,6 +20,7 @@ import { migrate as upgrade } from '../../src/config/v8/migrate';
 import { composeFullSize } from '../../src/config/v8/overlay';
 import { layoutModes, readStarts } from '../../src/config/v8/resolve';
 import { toRuntime } from '../../src/config/v8/runtime';
+import { shapeOf } from '../../src/config/v8/shape';
 import type { View as ViewV8 } from '../../src/config/v8/types';
 import * as View from '../../src/config/view';
 import { VIEWS } from '../../src/config/views';
@@ -30,6 +31,7 @@ import {
   readChoice,
 } from '../../src/utils/choice-carry';
 import { isConfigBlock } from '../../src/utils/helpers';
+import { monthRowsConfig } from '../../src/utils/month-day';
 import * as StartDate from '../../src/utils/start-date';
 import { configFingerprint } from '../../src/utils/view-choice';
 
@@ -99,6 +101,12 @@ const optionsOf = (view: Types.EffectiveView) => {
   const keys = new Set([...overrideKeys, ...onlyKeys, ...Object.keys(pinned ?? {})]);
   return [...keys].filter((key) => !['weather', 'start', 'weeks'].includes(key));
 };
+/** What a day under Month's narrow weeks reads: Month's, without what only its weeks have. */
+const DAY_LIST_OPTIONS = optionsOf('month').filter(
+  (key) => !View.VIEW_BLOCKS.month!.onlyKeys.includes(key),
+);
+const pick = (from: Raw, keys: ReadonlyArray<string>): Raw =>
+  Object.fromEntries(keys.map((key) => [key, from[key]]));
 const OPTIONS = Object.fromEntries(VIEWS.map((view) => [view, optionsOf(view)]));
 
 function layoutOptions(
@@ -175,6 +183,19 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
   const options = Object.fromEntries(
     VIEWS.map((view) => [view, layoutOptions(configured, view)]),
   ) as Surface['options'];
+  const weather = Object.fromEntries(
+    VIEWS.map((view) => {
+      const drawn = View.drawnViewWeather(merged, view);
+      const position = drawn?.position || 'date';
+      return [view, !drawn?.entity || position === 'none' ? 'none' : { ...drawn, position }];
+    }),
+  ) as Surface['weather'];
+  // A day under the narrow weeks, as the card draws its rows.
+  const month = View.resolveEffectiveConfig(merged, 'month');
+  const dayList = monthRowsConfig(
+    weather.month === 'none' ? month : { ...month, weather: weather.month as Types.WeatherConfig },
+    true,
+  ) as unknown as Raw;
   return {
     kind: todos.kind,
     start: word(starts.start),
@@ -186,15 +207,11 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
       weeks: View.monthStartsAtWeek(merged) ? View.monthWeekRows(merged) : null,
       count: View.resolveMonthOption(merged, 'weeks'),
     },
-    // The Day List under a narrow month reads what the month does: there is one Month so far.
-    options: { ...options, dayList: options.month },
-    weather: Object.fromEntries(
-      VIEWS.map((view) => {
-        const weather = View.drawnViewWeather(merged, view);
-        const position = weather?.position || 'date';
-        return [view, !weather?.entity || position === 'none' ? 'none' : { ...weather, position }];
-      }),
-    ) as Surface['weather'],
+    options: { ...options, dayList: pick(dayList, DAY_LIST_OPTIONS) },
+    weather: {
+      ...weather,
+      dayList: weather.month === 'none' ? 'none' : (dayList.weather as Raw),
+    },
     card: Object.fromEntries(
       Object.entries(merged).filter(
         ([key]) => !ELSEWHERE.has(key) && !VIEWS.some((view) => OPTIONS[view].includes(key)),
@@ -216,7 +233,11 @@ function surface(config: Raw, configured: ReturnType<typeof configure>): Surface
   };
 }
 
-export function read(config: Raw, { search }: { readonly search?: string }): Answer {
+export function read(
+  config: Raw,
+  { search }: { readonly search?: string },
+): Answer | { readonly newer: true } {
+  if (shapeOf(config) === 'future') return { newer: true };
   const card = configure(toRuntime(config), undefined, search);
   const { merged, todos, raw } = card;
   const composed = composeFullSize(config);
