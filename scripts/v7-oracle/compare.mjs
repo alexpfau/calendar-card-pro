@@ -2,16 +2,22 @@
 /**
  * Compares a candidate reader with v7.3's frozen one, on the corpus and on cards of your own:
  *
- *   node scripts/v7-oracle/compare.mjs <candidate> [--allow 2,35] [--cards <file>]…
+ *   node scripts/v7-oracle/compare.mjs <candidate> [--gate] [--allow 2,35] [--cards <file>]…
  *     [--list] [--no-memory]
  *
  * The candidate is a module exporting `migrate`, `read` and, once it has them, `remember` and
- * `forget`; TypeScript is fine. `--cards` compares the cards of a JSON or YAML file instead of the
- * corpus: a dashboard's configuration, whose cards are found inside stacks and pop-ups, or a list
- * of `{ card, from }`. Nothing of them is written anywhere. `--list` names every
- * card and option instead of one example a cause; `--no-memory` leaves out what a device remembers,
- * most of the run. Exits 1 on any difference no allowed
- * changed default explains. See `README.md` beside this file.
+ * `forget`; TypeScript is fine. Exits 1 on any difference no allowed changed default explains, and
+ * 2 where it has nothing to compare.
+ *
+ * - `--gate` is the run a finished reader has to pass: the corpus and the generated cards, with
+ *   nothing left unanswered and every allowed change happened.
+ * - `--cards` compares the cards of a JSON or YAML file instead: a dashboard's configuration, whose
+ *   cards are found inside stacks and pop-ups, or a list of `{ card, from }`. Nothing of them is
+ *   written anywhere.
+ * - `--list` names every card and option instead of one example a cause.
+ * - `--no-memory` leaves out what a device remembers, most of an ordinary run.
+ *
+ * See `README.md` beside this file.
  */
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -22,6 +28,7 @@ import { parse } from 'yaml';
 
 import { compare, report } from './comparison.mjs';
 import { cardsIn, readCorpus } from './corpus.mjs';
+import { generatedCards } from './generated.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 
@@ -52,16 +59,21 @@ async function loadCandidate(file) {
 /** The cards of a file: a list of them with their places, or a dashboard to look through. */
 function readCards(file) {
   const value = parse(readFileSync(file, 'utf8'), { uniqueKeys: false, logLevel: 'silent' });
-  const listed = Array.isArray(value) && value.every((each) => each?.card ?? each?.c);
-  if (listed) {
-    return value
-      .filter((each) => !each.fragment)
-      .map((each, at) => ({
-        card: each.card ?? each.c,
-        from: [each.from ?? each.f ?? `${file}, card ${at + 1}`].flat(),
-      }));
+  const listed = Array.isArray(value) && value.some((each) => each?.card ?? each?.c);
+  const cards = listed
+    ? value
+        .filter((each) => !each.fragment)
+        .map((each, at) => ({
+          card: each.card ?? each.c,
+          from: [each.from ?? each.f ?? `${file}, card ${at + 1}`].flat(),
+        }))
+    : cardsIn(value).map(({ card, path }) => ({ card, from: [`${file}${path}`] }));
+  const odd = cards.find(({ card }) => typeof card !== 'object' || card === null);
+  if (cards.length === 0 || odd) {
+    console.error(odd ? `${odd.from[0]} is no card.` : `${file} holds no card of ours.`);
+    process.exit(2);
   }
-  return cardsIn(value).map(({ card, path }) => ({ card, from: [`${file}${path}`] }));
+  return cards;
 }
 
 const args = process.argv.slice(2);
@@ -74,14 +86,17 @@ if (!file) {
   process.exit(2);
 }
 const candidate = await loadCandidate(file);
+const files = values('--cards');
+const strict = args.includes('--gate');
+const own = files.flatMap(readCards);
+const cards = files.length > 0 ? own : [...readCorpus(), ...(strict ? generatedCards() : [])];
 // A reader warns about what it reads, and this reads thousands of cards.
 for (const level of ['log', 'info', 'debug', 'warn', 'error']) {
   if (level !== 'log') console[level] = () => {};
 }
-const files = values('--cards');
-const cards = files.length > 0 ? files.flatMap(readCards) : readCorpus();
 const allow = values('--allow').flatMap((list) => list.split(','));
 const memory = !args.includes('--no-memory');
-const result = compare(candidate, cards, { allow, memory });
+const result = compare(candidate, cards, { allow, strict, memory });
 console.log(report(result, cards, { list: args.includes('--list') }));
-process.exitCode = result.differences.length > 0 ? 1 : 0;
+if (result.differences.length > 0) process.exitCode = 1;
+if (result.compared === 0) process.exitCode = 2;

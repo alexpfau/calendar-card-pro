@@ -122,6 +122,27 @@ export function readCorpus() {
   }));
 }
 
+/** What a source is counted as: a kind of docs example at a commit, or the unit tests. */
+const kindOf = (source) => {
+  if (source.startsWith('tests/')) return 'configured by a unit test';
+  const ref = source.split('@')[1].split(' ')[0];
+  return `${source.endsWith('(example)') ? 'option examples' : 'whole cards'}, ${ref}`;
+};
+
+/**
+ * How many cards of the corpus each kind of source holds. `tests/v7-oracle.test.ts` pins them, so
+ * that no source leaves the corpus unnoticed.
+ *
+ * @returns The counts, by kind
+ */
+export function countSources() {
+  const counts = {};
+  for (const { from } of readCorpus()) {
+    for (const kind of new Set(from.map(kindOf))) counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  return counts;
+}
+
 function main(args) {
   if (args[0] === '--print') {
     process.stdout.write(gunzipSync(readFileSync(file)));
@@ -135,21 +156,13 @@ function main(args) {
     writeFileSync(file, gzipSync(pack(cards), { level: 9 }));
   }
   if (!existsSync(file)) throw new Error('There is no corpus yet. Name the docs to take: --docs.');
-  const counts = {};
-  const cards = readCorpus();
-  for (const { from } of cards) {
-    const kinds = from.map((each) =>
-      each.startsWith('tests/')
-        ? 'configured by a unit test'
-        : `${each.endsWith('(example)') ? 'option examples' : 'whole cards'}, ${each.split('@')[1].split(' ')[0]}`,
-    );
-    for (const kind of new Set(kinds)) counts[kind] = (counts[kind] ?? 0) + 1;
-  }
   const size = readFileSync(file);
   console.log(
-    `${cards.length} cards, ${size.length} bytes (${gunzipSync(size).length} uncompressed)`,
+    `${readCorpus().length} cards, ${size.length} bytes (${gunzipSync(size).length} uncompressed)`,
   );
-  for (const [kind, count] of Object.entries(counts).sort()) console.log(`  ${count} ${kind}`);
+  for (const [kind, count] of Object.entries(countSources()).sort()) {
+    console.log(`  ${count} ${kind}`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));

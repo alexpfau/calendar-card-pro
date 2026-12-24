@@ -7,17 +7,26 @@ import * as v7 from '../../tests/fixtures/v7-oracle/reader.mjs';
 
 const isBlock = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** JSON with every object's keys sorted, `undefined` and `null` members left out. */
+/** JSON with every object's keys sorted and `undefined` members left out, as YAML has none. */
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join()}]`;
   if (!isBlock(value)) return JSON.stringify(value) ?? 'null';
   const members = Object.keys(value)
-    .filter((key) => value[key] !== undefined && value[key] !== null)
+    .filter((key) => value[key] !== undefined)
     .sort()
     .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`);
   return `{${members.join()}}`;
 }
 const same = (a, b) => a === b || canonical(a) === canonical(b);
+
+/**
+ * Whether two answers are one. A layout draws an option that is `null` as one that is not there;
+ * a line of the card's own that is `null` is still a line someone wrote.
+ */
+const agree = ({ what, was, now }) =>
+  what === 'card' || what === 'sources'
+    ? (was === undefined) === (now === undefined) && same(was, now)
+    : same(was ?? null, now ?? null);
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** What v7.3's value of an option came from, in a report's words. */
@@ -35,46 +44,84 @@ const SOURCES = {
 /** What a surface answers for beside its layouts' options, each compared whole. */
 const PARTS = ['kind', 'start', 'back', 'offers', 'switcher'];
 
-/** Every point of an answer, as `{ where, what, layout?, option?, was, now }`. */
+/** The layouts an answer has options for: v7's four, and Month's Day List, which reads Month's. */
+const OPTION_LAYOUTS = [...v7.LAYOUTS, 'dayList'];
+
+/**
+ * Every point of an answer, as `{ where, what, layout?, option?, was, now }`. One the candidate
+ * leaves out though it may, until it is held to everything, says `unanswered`.
+ */
 function* points(was, now) {
   yield { where: 'full', what: 'size', was: was.size, now: now.size };
   yield { where: 'full', what: 'opens', was: was.opensFullSize, now: now.opensFullSize };
   for (const where of ['card', 'full']) {
-    const [a, b] = [was[where], now[where] ?? {}];
-    yield { where, what: 'newer', was: a.newer === true, now: b.newer === true };
-    if (a.newer || b.newer) continue;
+    const b = now[where] ?? {};
+    yield { where, what: 'newer', was: was[where].newer === true, now: b.newer === true };
+    if (b.newer) continue;
+    // Where v7.3 asks for a newer version, what it answers without the line that makes it ask.
+    const a = was[where].newer ? was[where].otherwise : was[where];
     for (const what of PARTS) yield { where, what, was: a[what], now: b[what] };
-    for (const option of ['start', 'weeks']) {
-      yield { where, what: 'month', option, was: a.month[option], now: b.month?.[option] };
+    for (const option of ['start', 'weeks', 'count']) {
+      const unanswered = option === 'count' && b.month?.count === undefined;
+      const now = b.month?.[option];
+      yield { where, what: 'month', option, was: a.month[option], now, unanswered };
     }
-    for (const layout of v7.LAYOUTS) {
+    for (const layout of OPTION_LAYOUTS) {
+      const unanswered = layout === 'dayList' && b.options?.dayList === undefined;
       const [mine, theirs] = [a.options[layout], b.options?.[layout] ?? {}];
       for (const option of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
-        yield { where, what: 'option', layout, option, was: mine[option], now: theirs[option] };
+        const now = theirs[option];
+        yield { where, what: 'option', layout, option, was: mine[option], now, unanswered };
       }
+      if (layout === 'dayList') continue;
       const now = b.weather?.[layout];
       yield { where, what: 'weather', layout, option: 'weather', was: a.weather[layout], now };
     }
-    for (const what of ['card', 'toolbar', 'sources']) {
+    for (const what of ['card', 'toolbar', 'sources', 'sidebar']) {
+      const unanswered = what === 'sidebar' && b.sidebar === undefined;
       const [mine, theirs] = [a[what], b[what] ?? {}];
       for (const option of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
-        yield { where, what, option, was: mine[option], now: theirs[option] };
+        yield { where, what, option, was: mine[option], now: theirs[option], unanswered };
       }
     }
   }
 }
 
+/**
+ * What v7.3 answers for a card. Where its full size asks for a newer version, `otherwise` holds
+ * what it would answer without the version its `overlay:` block names.
+ */
+function answers(raw, search) {
+  const was = v7.read(raw, { search });
+  if (was.newer || !was.full.newer) return was;
+  const overlay = { ...raw.overlay };
+  delete overlay.config_version;
+  const { full } = v7.read({ ...raw, overlay }, { search });
+  return { ...was, full: { newer: true, otherwise: full } };
+}
+
 /** The layouts a viewer can bring up, on the dashboard and full size. */
 function reachable(was) {
-  const of = (surface) =>
-    surface.newer || surface.kind === 'todo-only' ? [] : [surface.back, ...surface.switcher];
-  return { card: new Set(of(was.card)), full: new Set(was.opensFullSize ? of(was.full) : []) };
+  const of = ({ otherwise, ...surface }) => {
+    const { kind, back, switcher } = otherwise ?? surface;
+    if (kind === 'todo-only') return new Set();
+    const layouts = [back, ...switcher];
+    return new Set([...layouts, ...(layouts.includes('month') ? ['dayList'] : [])]);
+  };
+  return { card: of(was.card), full: was.opensFullSize ? of(was.full) : new Set() };
 }
+
+/** An answer's name in the interface: `dayList.event_gap`, `month.count`. */
+const nameOf = ({ what, layout, option }) => [layout ?? what, option].filter(Boolean).join('.');
 
 /** Why an answer differs, as far as v7.3's side says. */
 function causeOf(point, raw) {
   const { where, what, layout, option, was, now } = point;
-  if (what === 'option') return SOURCES[v7.sourceOf(raw, where, layout, option)];
+  if (point.unanswered) return `not answered: ${nameOf(point)}`;
+  if (what === 'option') {
+    const source = v7.sourceOf(raw, where, layout === 'dayList' ? 'month' : layout, option);
+    return SOURCES[source];
+  }
   const brief = (value) => (JSON.stringify(value) ?? 'nothing').slice(0, 60);
   if (['start', 'back', 'kind', 'month', 'newer', 'size', 'opens'].includes(what)) {
     return `${option ? `${what} ${option}` : what}: ${brief(was)} became ${brief(now)}`;
@@ -86,8 +133,12 @@ function causeOf(point, raw) {
     return `${what}: ${[...gone.map((each) => `no ${each}`), ...added.map((each) => `gains ${each}`)].join(', ') || 'another order'}`;
   }
   return (
-    { weather: 'weather', card: 'an option of the whole card', toolbar: 'the toolbar' }[what] ??
-    'calendars, lists and profiles'
+    {
+      weather: 'weather',
+      card: 'an option of the whole card',
+      toolbar: 'the toolbar',
+      sidebar: 'how the sidebar starts',
+    }[what] ?? 'calendars, lists and profiles'
   );
 }
 
@@ -98,14 +149,21 @@ function causeOf(point, raw) {
 /** A device's storage, which can refuse a new key, as a full one does. */
 function makeStorage(from = new Map(), { full = false } = {}) {
   const items = new Map(from);
+  /** What it held after each write, for a load that ends there. */
+  const states = [];
   return {
     items,
+    states,
     getItem: (key) => items.get(key) ?? null,
     setItem(key, text) {
       if (full && text.length > (items.get(key)?.length ?? 0)) throw new Error('storage is full');
       items.set(key, String(text));
+      states.push(new Map(items));
     },
-    removeItem: (key) => void items.delete(key),
+    removeItem(key) {
+      items.delete(key);
+      states.push(new Map(items));
+    },
   };
 }
 
@@ -142,15 +200,39 @@ function devices(raw, was) {
     v7.store(ANOTHER, { ...now, view: 'month', hidden: ['calendar.other'] }, storage);
     return storage;
   };
+  // The profile shape's choice counts, store by store, and the other goes.
+  const others = {
+    view: was.card.switcher.findLast((each) => each !== was.card.back && each !== 'todos'),
+    hidden: [],
+    only,
+    todos: { ...todos, sidebarOpen: true, sidebarMode: 'lists', hiddenLists: [] },
+    widths: { [HERE]: 310, [THERE]: 350 },
+  };
   return {
     'that ran v7.3': make([after, now]),
     'that has not loaded it since v7.1': make([before, old]),
     'with a choice under each key': make([before, { todos, widths }], [after, { view, only }]),
+    'with another choice under each key': make([before, old], [after, others]),
     'with Only alone': make([after, { only }]),
     'that shows every calendar': make([after, { hidden: [] }]),
     'with nothing stored': make(),
   };
 }
+
+/**
+ * Another card's records in v7.3's stores, exactly.
+ *
+ * @param storage - The device's storage now
+ * @param names - The stores it had
+ * @returns The records, by store and key
+ */
+const othersIn = ({ items }, names) =>
+  canonical(
+    names.map((name) => {
+      const { choices = {} } = JSON.parse(items.get(name) ?? '{}');
+      return Object.fromEntries(Object.entries(choices).filter(([key]) => key.includes(ANOTHER)));
+    }),
+  );
 
 /** Every way a candidate's memory of a card differs from v7.3's. */
 function* memoryFaults(candidate, raw, config, was) {
@@ -158,10 +240,10 @@ function* memoryFaults(candidate, raw, config, was) {
   for (const [device, storage] of Object.entries(devices(raw, was))) {
     const mine = makeStorage(storage.items);
     const theirs = makeStorage(storage.items);
-    const fault = (when, a, b) => ({
+    const fault = (option, a, b) => ({
       where: 'device',
       what: 'memory',
-      option: when,
+      option,
       device,
       was: a,
       now: b,
@@ -170,6 +252,7 @@ function* memoryFaults(candidate, raw, config, was) {
       const [a, b] = [v7.remember(raw, mine, { path }), candidate.remember(card, theirs, { path })];
       return same(a, b) ? undefined : fault(when, a, b);
     };
+    const expected = v7.remember(raw, makeStorage(storage.items), { path: HERE });
     const faults = [
       load('the first load', raw, HERE),
       load('the second load', raw, HERE),
@@ -177,33 +260,51 @@ function* memoryFaults(candidate, raw, config, was) {
       load('after the save', config, HERE),
     ];
     yield* faults.filter(Boolean);
-    const other = [...theirs.items.values()].filter((text) => text.includes(ANOTHER)).length;
-    const others = [...storage.items.values()].filter((text) => text.includes(ANOTHER)).length;
-    if (other < others) yield fault("another card's choices", others, other);
-    if (candidate.forget) {
-      // Nothing comes back, and a sidebar on another page keeps its width.
-      for (const path of [HERE, THERE]) {
-        v7.forget(raw, mine, { path: HERE });
-        candidate.forget(raw, theirs, { path: HERE });
-        const [a, b] = [
-          v7.remember(raw, mine, { path }),
-          candidate.remember(raw, theirs, { path }),
-        ];
-        if (!same(a, b)) yield fault('after a Reset', a, b);
-      }
+
+    // The records move to stores of the new reader's own, where v7.3 can't change them, and
+    // nothing stays behind that a Reset would bring back.
+    for (const path of [HERE, THERE]) {
+      const left = v7.remember(raw, makeStorage(theirs.items), { path });
+      if (!same(left, {})) yield fault("a record left in v7.3's stores", {}, left);
     }
-    const preview = makeStorage(storage.items);
-    candidate.remember(raw, preview, { path: HERE, preview: true });
-    if (texts(preview) !== texts(storage))
-      yield fault("the editor's preview", 'untouched', 'moved');
+    const names = [...storage.items.keys()];
+    const others = othersIn(storage, names);
+    if (othersIn(theirs, names) !== others)
+      yield fault("another card's choices", 'kept', 'changed');
+
+    // Wherever a load is cut short, the next one still finds everything: written, then deleted.
+    const cut = makeStorage(storage.items);
+    candidate.remember(raw, cut, { path: HERE });
+    for (const state of cut.states) {
+      const found = candidate.remember(raw, makeStorage(state), { path: HERE });
+      if (same(expected, found)) continue;
+      yield fault('a load cut short', expected, found);
+      break;
+    }
     // v7.3 loses a choice it has no room to move. The next reader still finds it once there is.
     const full = makeStorage(storage.items, { full: true });
     candidate.remember(raw, full, { path: HERE });
-    const [a, b] = [
-      v7.remember(raw, makeStorage(storage.items), { path: HERE }),
-      candidate.remember(raw, makeStorage(full.items), { path: HERE }),
-    ];
-    if (!same(a, b)) yield fault('a full storage', a, b);
+    const found = candidate.remember(raw, makeStorage(full.items), { path: HERE });
+    if (!same(expected, found)) yield fault('a full storage', expected, found);
+
+    // The editor's preview draws the card as written, and moves nothing.
+    const preview = makeStorage(storage.items);
+    const drawn = candidate.remember(raw, preview, { path: HERE, preview: true });
+    if (texts(preview) !== texts(storage))
+      yield fault("the editor's preview", 'untouched', 'moved');
+    if (!same(drawn, {})) yield fault('what the preview draws', {}, drawn);
+
+    if (!candidate.forget) continue;
+    // Nothing comes back, and a sidebar on another page keeps its width.
+    v7.forget(raw, mine, { path: HERE });
+    candidate.forget(raw, theirs, { path: HERE });
+    for (const path of [HERE, THERE]) {
+      const [a, b] = [v7.remember(raw, mine, { path }), candidate.remember(raw, theirs, { path })];
+      if (!same(a, b)) yield fault('after a Reset', a, b);
+    }
+    if (othersIn(theirs, names) !== others) {
+      yield fault("another card's choices after a Reset", 'kept', 'changed');
+    }
   }
 }
 
@@ -232,82 +333,109 @@ function* migrationFaults(candidate, raw, config) {
   }
 }
 
+/** The page's address, as `start_date: url` meets it: with no date, with one, and with no such day. */
+export const SEARCHES = ['', '?date=2026-12-24', '?date=2026-13-45'];
+
+/** Whether a card reads the page's address, on the dashboard or full size. */
+const readsAddress = (raw) => /"start_date":\s*"[^"]*url/i.test(JSON.stringify(raw));
+
 /**
  * Compares a candidate with v7.3 on cards.
  *
  * @param candidate - `{ migrate, read, remember?, forget? }`; see `README.md`
  * @param cards - `{ card, from }` each
  * @param options - `allow`, the numbers of the changed defaults that may differ; `rules`, them
- *   (`CHANGED_DEFAULTS`); `search`, the page URL's query; `memory: false`, to leave out what a
- *   device remembers, which takes most of the time
+ *   (`CHANGED_DEFAULTS`); `strict`, to hold the candidate to everything: each allowed change must
+ *   have happened, and nothing may be left unanswered; `memory: false`, to leave out what a device
+ *   remembers, which takes most of the time
  * @returns The result, for {@link report}
  */
 export function compare(
   candidate,
   cards,
-  { allow = [], rules = CHANGED_DEFAULTS, search, memory = true } = {},
+  { allow = [], rules = CHANGED_DEFAULTS, strict = false, memory = true } = {},
 ) {
   const allowed = allow.map((id) => {
     if (!rules[id]) throw new Error(`There is no changed default ${id}.`);
     return [id, rules[id]];
   });
+  const missing = ['remember', 'forget']
+    .filter((name) => candidate[name] === undefined)
+    .map((name) => `${name}()`);
   const result = {
     compared: 0,
     newer: 0,
     memory: memory && candidate.remember !== undefined,
+    unanswered: memory ? missing : ['what a device remembers'],
+    strict,
     differences: [],
     applied: Object.fromEntries(allow.map((id) => [id, { applied: 0, notApplied: 0 }])),
     points: {},
   };
+  const unanswered = new Set(result.unanswered);
+  const fault = (point, cause) =>
+    result.differences.push({ card: undefined, from: [], where: 'card', ...point, cause });
   cards.forEach(({ card, from }, at) => {
     const raw = copy(card);
-    const was = v7.read(raw, { search });
-    if (was.newer) {
+    if (v7.read(raw).newer) {
       result.newer++;
       return;
     }
     result.compared++;
     const add = (point, cause, shown = true) =>
       result.differences.push({ card: at, from, ...point, cause, shown });
-    let context;
     try {
       const input = copy(card);
       const config = candidate.migrate(input);
       if (!same(input, card)) {
         add({ where: 'card', what: 'migration', option: 'its input' }, 'the card was changed');
       }
-      for (const fault of migrationFaults(candidate, raw, config)) {
-        add(fault, `the migration: ${fault.option}`);
+      for (const each of migrationFaults(candidate, raw, config)) {
+        add(each, `the migration: ${each.option}`);
       }
-      const now = candidate.read(copy(config), { search });
-      const reach = reachable(was);
-      context = { raw, profiles: v7.migrate(raw).config, was, oracle: v7 };
-      for (const point of points(was, now)) {
-        const kind = `${point.where} ${point.what}`;
-        result.points[kind] = (result.points[kind] ?? 0) + 1;
-        const equal = same(point.was, point.now);
-        const rule = allowed.find(([, each]) => {
-          const value = each.expects(point, context);
-          return value !== undefined && !same(value, point.was);
-        });
-        if (rule) {
-          const [id, { expects }] = rule;
-          if (same(expects(point, context), point.now)) {
-            result.applied[id].applied++;
+      const profiles = v7.migrate(raw).config;
+      let first;
+      for (const search of readsAddress(raw) ? SEARCHES : SEARCHES.slice(0, 1)) {
+        const was = answers(raw, search);
+        first ??= was;
+        const reach = reachable(was);
+        const context = { raw, profiles, was, oracle: v7 };
+        for (const each of points(was, candidate.read(copy(config), { search }))) {
+          const point = search === '' ? each : { ...each, search };
+          if (point.unanswered && !strict) {
+            unanswered.add(point.option === 'count' ? nameOf(point) : (point.layout ?? point.what));
             continue;
           }
-          if (equal) result.applied[id].notApplied++;
+          const kind = `${point.where} ${point.what}`;
+          result.points[kind] = (result.points[kind] ?? 0) + 1;
+          const equal = agree(point);
+          const rule = allowed.find(([, { expects }]) => {
+            const value = expects(point, context);
+            return value !== undefined && !same(value, point.was);
+          });
+          if (rule) {
+            const [id, { expects, title }] = rule;
+            if (same(expects(point, context), point.now)) {
+              result.applied[id].applied++;
+              continue;
+            }
+            if (equal) {
+              result.applied[id].notApplied++;
+              if (strict) add(point, `changed default ${id} didn't happen: ${title}`);
+            }
+          }
+          if (equal) continue;
+          const shown = point.layout
+            ? reach[point.where].has(point.layout)
+            : point.where === 'card' || was.opensFullSize;
+          const starts = point.where === 'card' && point.layout === was.card.start;
+          const address = search === '' ? '' : `, on a page at ${search}`;
+          add({ ...point, starts }, causeOf(point, raw) + address, shown);
         }
-        if (equal) continue;
-        const shown = point.layout
-          ? reach[point.where].has(point.layout)
-          : point.where === 'card' || was.opensFullSize;
-        const starts = point.where === 'card' && point.layout === was.card.start;
-        add({ ...point, starts }, causeOf(point, raw), shown);
       }
       if (result.memory) {
-        for (const fault of memoryFaults(candidate, raw, config, was)) {
-          add(fault, `a device ${fault.device}: ${fault.option}`);
+        for (const each of memoryFaults(candidate, raw, config, first)) {
+          add(each, `a device ${each.device}: ${each.option}`);
         }
         result.points['device memory'] = (result.points['device memory'] ?? 0) + 1;
       }
@@ -315,6 +443,13 @@ export function compare(
       add({ where: 'card', what: 'error' }, `threw ${String(error)}`);
     }
   });
+  result.unanswered = [...unanswered];
+  if (result.compared === 0) fault({ what: 'cards' }, 'no card was compared');
+  if (strict) {
+    for (const name of memory ? missing : result.unanswered) {
+      fault({ what: 'answers', option: name }, `not answered: ${name}`);
+    }
+  }
   return result;
 }
 
@@ -369,13 +504,15 @@ export function line({ where, what, layout, option, device, was, now }) {
  */
 export function report(result, cards, { list = false } = {}) {
   const out = [];
-  const { compared, newer, differences, applied, memory } = result;
-  const different = new Set(differences.map(({ card }) => card)).size;
+  const { compared, newer, differences, applied } = result;
+  const different = new Set(differences.map(({ card }) => card).filter((at) => at !== undefined))
+    .size;
   const left = newer > 0 ? `; ${newer} left out, as they need a newer version than v7.3` : '';
   out.push(`${compared} cards compared${left}`);
   const total = Object.values(result.points).reduce((sum, count) => sum + count, 0);
   out.push(`${total} answers compared, on the dashboard and full size`);
-  if (!memory) out.push('What a device remembers was NOT compared.');
+  const without = result.unanswered;
+  if (without.length > 0) out.push(`NOT COMPARED, as it isn't answered: ${without.join(', ')}`);
   for (const [id, { applied: yes, notApplied: no }] of Object.entries(applied)) {
     out.push(`changed default ${id}: ${yes} answers as it says, ${no} still as v7.3's`);
   }
@@ -404,7 +541,8 @@ export function report(result, cards, { list = false } = {}) {
         .join(', ')}${more}`,
     );
     for (const each of list ? group.differences : group.differences.slice(0, 1)) {
-      out.push(`  ${each.from?.[0] ?? `card ${each.card}`}: ${line(each)}`);
+      if (each.card === undefined) continue;
+      out.push(`  ${each.from[0]}: ${line(each)}`);
       if (!list) out.push(`    ${JSON.stringify(cards[each.card].card).slice(0, 400)}`);
     }
   }

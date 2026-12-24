@@ -10,59 +10,42 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import * as v7 from './fixtures/v7-oracle/reader.mjs';
+import { ITSELF, carry } from './helpers/v7-oracle-candidate';
 import { CHANGED_DEFAULTS } from '../scripts/v7-oracle/changed-defaults.mjs';
 import type {
   Answer,
   Candidate,
   Card,
   ChoiceStorage,
+  Memory,
   Raw,
   Surface,
 } from '../scripts/v7-oracle/comparison.mjs';
 import { compare, groups, report } from '../scripts/v7-oracle/comparison.mjs';
-import { readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import { countSources, readCorpus } from '../scripts/v7-oracle/corpus.mjs';
+import { generatedCards } from '../scripts/v7-oracle/generated.mjs';
+
+/**
+ * The commit whose reader the card has to go on reading as. Kept apart from the fixture, which
+ * names it too, so that neither changes alone: a new freeze changes both.
+ */
+const FROZEN = '1192c1f017f58bd1347d446e69151be013a33f14';
 
 const root = resolve(__dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
-/** The docs' own cards at the frozen commit, and one in fifty of the unit tests'. */
-const CARDS: Card[] = (readCorpus() as Card[]).filter(
-  ({ from }, at) => from.some((each) => each.endsWith('.md@1192c1f0')) || at % 50 === 0,
-);
+/** The docs' own cards at the frozen commit, one in fifty of the unit tests', and generated ones. */
+const CARDS: Card[] = [
+  ...(readCorpus() as Card[]).filter(
+    ({ from }, at) => from.some((each) => each.endsWith('.md@1192c1f0')) || at % 50 === 0,
+  ),
+  ...(generatedCards({ every: 997 }) as Card[]),
+  ...(generatedCards() as Card[]).filter(({ from }) => from[0] === 'generated, address 10'),
+];
 
 /** Fewer, for what is run once a planted fault. */
-const FEW = CARDS.filter((_, at) => at % 4 === 0);
-
-/**
- * A storage that takes all of a load's changes or none: the next reader keeps an old record it has
- * no room to move, which v7.3 loses.
- */
-function allOrNothing<T>(storage: ChoiceStorage, load: (staged: ChoiceStorage) => T): T {
-  const changes = new Map<string, string | null>();
-  const result = load({
-    getItem: (key) => (changes.has(key) ? changes.get(key)! : storage.getItem(key)),
-    setItem: (key, text) => void changes.set(key, text),
-    removeItem: (key) => void changes.set(key, null),
-  });
-  const before = [...changes.keys()].map((key) => [key, storage.getItem(key)] as const);
-  const put = ([key, text]: readonly [string, string | null]) =>
-    text === null ? storage.removeItem(key) : storage.setItem(key, text);
-  try {
-    [...changes].forEach(put);
-  } catch {
-    before.forEach(put);
-  }
-  return result;
-}
-
-/** v7.3 as a candidate of its own: the one reader that has no difference to explain. */
-const ITSELF: Candidate = {
-  migrate: (raw) => v7.migrate(raw).config,
-  read: (config, at) => v7.read(config, at),
-  remember: (raw, storage, at) => allOrNothing(storage, (staged) => v7.remember(raw, staged, at)),
-  forget: (raw, storage, at) => v7.forget(raw, storage, at),
-};
+const FEW = CARDS.filter((_, at) => at % 5 === 0);
 
 /** The candidate with one answer of a surface replaced. */
 const answering = (
@@ -86,7 +69,7 @@ const SURFACE_FAULTS: Record<string, (surface: Surface) => Partial<Surface>> = {
   back: ({ back }) => ({ back: back === 'month' ? 'list' : 'month' }),
   offers: ({ offers }) => ({ offers: offers.slice(1) }),
   switcher: ({ switcher }) => ({ switcher: switcher.slice(1) }),
-  month: ({ month }) => ({ month: { ...month, weeks: (month.weeks ?? 6) - 1 } }),
+  month: ({ month }) => ({ month: { ...month, count: 5.5 } }),
   option: ({ options }) => ({
     options: { ...options, grid: { ...options.grid, hour_height: '1px' } },
   }),
@@ -94,10 +77,12 @@ const SURFACE_FAULTS: Record<string, (surface: Surface) => Partial<Surface>> = {
     weather: { ...weather, list: weather.list === 'none' ? { position: 'date' } : 'none' },
   }),
   card: ({ card }) => ({ card: { ...card, title: 'Another title' } }),
+  sidebar: ({ sidebar }) => ({ sidebar: { ...sidebar!, mode: 'today', width: 1 } }),
   toolbar: ({ toolbar }) => ({ toolbar: { ...toolbar, search: !toolbar.search } }),
   sources: ({ sources }) => ({ sources: { ...sources, entities: [] } }),
 };
 
+const calendar = { entities: ['calendar.anna'] };
 const causes = (result: ReturnType<typeof compare>) => groups(result).map(({ cause }) => cause);
 
 describe('the frozen reader', () => {
@@ -108,7 +93,7 @@ describe('the frozen reader', () => {
   it('is what its generator wrote, for the entry beside the generator', () => {
     expect(stated('body')).toBe(digest(body));
     expect(stated('entry')).toBe(digest(read('scripts/v7-oracle/reader-entry.mjs')));
-    expect(stated('commit')).toMatch(/^[0-9a-f]{40}$/);
+    expect(stated('commit'), 'a new freeze changes FROZEN as well').toBe(FROZEN);
   });
 
   it('stands alone: it imports nothing, and nothing in src/ reads it', () => {
@@ -131,18 +116,51 @@ describe('the frozen reader', () => {
     expect(card.options.list.event_font_size).toBe('15px');
     // Grid's own default beats a line for the whole card: v7's precedence, which v8.0 changes.
     expect(card.options.grid.event_font_size).toBe('12px');
-    expect(card.month).toEqual({ start: 'week', weeks: 3 });
+    expect(card.month).toEqual({ start: 'week', weeks: 3, count: 3 });
     expect([full.start, full.options.column.days_to_show]).toEqual(['column', 5]);
   });
 });
 
+describe('the corpus', () => {
+  it('holds as many cards of each source as it did, so that none leaves it unnoticed', () => {
+    expect(countSources()).toEqual({
+      'configured by a unit test': 3533,
+      'option examples, 1192c1f0': 258,
+      'option examples, b20ad5587': 259,
+      'option examples, v7.0.0': 237,
+      'option examples, v7.1.0': 244,
+      'option examples, v7.2.0-beta.3': 257,
+      'whole cards, 1192c1f0': 101,
+      'whole cards, b20ad5587': 102,
+      'whole cards, v7.0.0': 89,
+      'whole cards, v7.1.0': 93,
+      'whole cards, v7.2.0-beta.3': 100,
+    });
+  });
+
+  it('is joined by generated cards, the same on every run', () => {
+    const sets = (generatedCards() as Card[]).map(({ from }) => from[0].split(' ')[1]);
+    const count = (set: string) => sets.filter((each) => each === set).length;
+    expect(Object.fromEntries([...new Set(sets)].map((set) => [set, count(set)]))).toEqual({
+      random: 13500,
+      folds: 4000,
+      places: 114870,
+      weather: 6000,
+      days: 5832,
+      address: 64,
+    });
+    expect(generatedCards({ every: 500 })).toEqual(generatedCards({ every: 500 }));
+  });
+});
+
 describe('the comparison', () => {
-  const control = compare(ITSELF, CARDS);
+  const control = compare(ITSELF, CARDS, { strict: true });
 
   it('finds nothing where v7.3 is compared with itself', () => {
-    expect(control.compared).toBeGreaterThan(150);
+    expect(control.compared).toBeGreaterThan(300);
     expect(report(control, CARDS)).toContain('No difference left unexplained.');
     expect(control.differences).toEqual([]);
+    expect(control.unanswered).toEqual([]);
   });
 
   it('has a planted fault for every kind of answer it compares', () => {
@@ -166,13 +184,103 @@ describe('the comparison', () => {
     );
   });
 
+  it('says where a card is, once it holds it to everything', () => {
+    const cards = CARDS.slice(0, 5);
+    const without: Candidate = { migrate: ITSELF.migrate, read: ITSELF.read };
+    expect(compare(without, cards).unanswered).toEqual(['remember()', 'forget()']);
+    expect(causes(compare(without, cards))).toEqual([]);
+    expect(causes(compare(without, cards, { strict: true }))).toEqual([
+      'card, not answered: forget()',
+      'card, not answered: remember()',
+    ]);
+    expect(causes(compare(ITSELF, cards, { strict: true, memory: false }))).toEqual([
+      'card, not answered: what a device remembers',
+    ]);
+  });
+
+  it.each<[string, (surface: Surface) => Partial<Surface>, string]>([
+    ['sidebar', () => ({ sidebar: undefined }), 'not answered: sidebar.mode'],
+    [
+      'month.count',
+      ({ month: { start, weeks } }) => ({ month: { start, weeks } }),
+      'not answered: month.count',
+    ],
+    [
+      'dayList',
+      ({ options: { list, column, grid, month } }) => ({ options: { list, column, grid, month } }),
+      'not answered: dayList.event_gap',
+    ],
+  ])('names what is left unanswered: %s', (name, change, cause) => {
+    const candidate = answering('card', change);
+    const lenient = compare(candidate, FEW, { memory: false });
+    expect(lenient.unanswered).toContain(name);
+    expect(causes(lenient)).toEqual([]);
+    expect(report(lenient, FEW)).toContain(name);
+    expect(causes(compare(candidate, FEW, { strict: true }))).toContain(`card, ${cause}`);
+  });
+
+  it('finds an option lost only in the narrow Month’s Day List', () => {
+    const candidate = answering('full', ({ options }) => ({
+      options: { ...options, dayList: { ...options.dayList, location_color: 'red' } },
+    }));
+    const { differences } = compare(candidate, FEW, { memory: false });
+    expect(new Set(differences.map(({ layout, option }) => `${layout}.${option}`))).toEqual(
+      new Set(['dayList.location_color']),
+    );
+  });
+
+  it('finds a count of weeks lost while it waits for `start: week`', () => {
+    const cards = [{ card: { ...calendar, month: { weeks: 3 } }, from: ['a card of its own'] }];
+    const candidate = answering('card', ({ month }) => ({ month: { ...month, count: 6 } }));
+    expect(causes(compare(candidate, cards, { memory: false }))).toEqual([
+      'card, month count: 3 became 6',
+    ]);
+  });
+
+  it('finds a page’s date that is not read, one that is wrong, and one no day answers to', () => {
+    const cards = [{ card: { ...calendar, start_date: 'url' }, from: ['a card of its own'] }];
+    const reading = (search: (given: string) => string): Candidate => ({
+      ...ITSELF,
+      read: (config, at) => v7.read(config, { search: search(at.search ?? '') }),
+    });
+    const pages = (candidate: Candidate) =>
+      compare(candidate, cards, { memory: false }).differences.map((each) => each.search);
+    expect(pages(reading((given) => given))).toEqual([]);
+    // On the card, and full size.
+    expect(pages(reading(() => ''))).toEqual(['?date=2026-12-24', '?date=2026-12-24']);
+    // A date no calendar has counts as none, rather than as the day it would roll over to.
+    expect(pages(reading((given) => given.replace('13-45', '12-30')))).toEqual([
+      '?date=2026-13-45',
+      '?date=2026-13-45',
+    ]);
+  });
+
+  it('finds an authored line lost whose value is empty', () => {
+    const cards = [{ card: { ...calendar, card_mod: null }, from: ['a card of its own'] }];
+    const candidate = answering('card', ({ card: own }) => ({
+      card: { ...own, card_mod: undefined },
+    }));
+    expect(causes(compare(candidate, cards, { memory: false }))).toEqual([
+      'card, an option of the whole card',
+    ]);
+  });
+
+  it('is a fault itself where no card was compared', () => {
+    for (const cards of [[], [{ card: { config_version: 9 }, from: ['a newer card'] }]]) {
+      const result = compare(ITSELF, cards);
+      expect(causes(result)).toEqual(['card, no card was compared']);
+      expect(report(result, cards)).toContain('no card was compared');
+    }
+  });
+
   it.each([
     ['size', { size: 'nowhere' }],
     ['opens', { opensFullSize: 'never' }],
   ])('finds a wrong full-size %s', (what, change) => {
     const candidate = {
       ...ITSELF,
-      read: (config: Raw) => ({ ...v7.read(config), ...change }) as Answer,
+      read: (config: Raw, at: { search?: string }) =>
+        ({ ...v7.read(config, at), ...change }) as Answer,
     };
     const { differences } = compare(candidate, FEW, { memory: false });
     expect(new Set(differences.map((each) => each.what))).toEqual(new Set([what]));
@@ -236,103 +344,194 @@ describe('the comparison', () => {
         from: ['a card of its own'],
       },
     ];
-    const { remember } = ITSELF as Required<Candidate>;
-    /** The storage with one of its writes gone wrong. */
-    const through = (storage: ChoiceStorage, change: Partial<ChoiceStorage>): ChoiceStorage => ({
-      getItem: (key) => storage.getItem(key),
-      setItem: (key, text) => storage.setItem(key, text),
-      removeItem: (key) => storage.removeItem(key),
-      ...change,
-    });
+    const { remember, forget } = ITSELF;
+    const VIEWS = 'calendar_card_pro_view_choice';
+    type Load = NonNullable<Candidate['remember']>;
+    /** What it remembers, changed on the way out. */
+    const recalling =
+      (change: (memory: Memory) => Memory): Load =>
+      (...load) =>
+        change(remember(...load));
+    /** Another card's stored choice, changed in place, its key kept. */
+    const changesAnother = (storage: ChoiceStorage) => {
+      const text = storage.getItem(VIEWS);
+      if (text) storage.setItem(VIEWS, text.replace('"view":"month"', '"view":"list"'));
+    };
+    /** v7.3's own memory, on v7.3's own stores. */
+    const asBefore: Partial<Candidate> = {
+      remember: (...load) => v7.remember(...load),
+      forget: (...at) => v7.forget(...at),
+    };
 
     it('finds nothing where v7.3 is compared with itself', () => {
-      expect(compare(ITSELF, cards).differences).toEqual([]);
+      expect(compare(ITSELF, cards, { strict: true }).differences).toEqual([]);
     });
 
     it.each<[string, Partial<Candidate>, string]>([
       [
         'forgets a layout',
-        { remember: (...load) => ({ ...remember(...load), view: undefined }) },
-        'a device that ran v7.3: the first load',
+        { remember: recalling((memory) => ({ ...memory, view: undefined })) },
+        'that ran v7.3: the first load',
       ],
       [
         'never looks under the key of the card as written',
         { remember: (raw, storage, at) => remember(ITSELF.migrate(raw), storage, at) },
-        'a device that has not loaded it since v7.1: the first load',
+        'that has not loaded it since v7.1: the first load',
       ],
       [
         'takes a device that shows everything for one that chose nothing',
         {
-          remember(...load) {
-            const { hidden, ...memory } = remember(...load);
-            return hidden?.length ? { ...memory, hidden } : memory;
-          },
+          remember: recalling(({ hidden, ...memory }) =>
+            hidden?.length ? { ...memory, hidden } : memory,
+          ),
         },
-        'a device that shows every calendar: the first load',
+        'that shows every calendar: the first load',
       ],
       [
         'drops Only where it stands alone',
         {
-          remember(...load) {
-            const { only, ...memory } = remember(...load);
-            return Object.keys(memory).length > 0 ? { ...memory, only } : {};
+          remember: recalling(({ only, ...memory }) =>
+            Object.keys(memory).length > 0 ? { ...memory, only } : {},
+          ),
+        },
+        'with Only alone: the first load',
+      ],
+      [
+        'takes the older of two records in one store',
+        {
+          remember(raw, storage, at) {
+            const older = v7.fingerprint(raw);
+            const text = storage.getItem(VIEWS);
+            const { choices } = JSON.parse(text ?? '{"choices":{}}');
+            if (choices[older] && !at.preview) {
+              choices[v7.fingerprint(ITSELF.migrate(raw))] = choices[older];
+              try {
+                storage.setItem(VIEWS, JSON.stringify({ version: 1, choices }));
+              } catch {
+                // A full storage takes none of it.
+              }
+            }
+            return remember(raw, storage, at);
           },
         },
-        'a device with Only alone: the first load',
+        'with another choice under each key: the first load',
       ],
       [
         "gives every page this page's sidebar width",
-        { remember: (raw, storage) => remember(raw, storage, { path: '/dashboard/home' }) },
-        'a device that ran v7.3: the same card on another page',
+        {
+          remember: (raw, storage, at) =>
+            remember(raw, storage, { ...at, path: '/dashboard/home' }),
+        },
+        'that ran v7.3: the same card on another page',
       ],
       [
         'starts afresh with the save',
         { remember: (raw, ...at) => (raw.config_version === 7 ? {} : remember(raw, ...at)) },
-        'a device that ran v7.3: after the save',
+        'that ran v7.3: after the save',
       ],
       [
         'moves choices for the preview',
         { remember: (raw, storage, { path }) => remember(raw, storage, { path }) },
-        "a device that has not loaded it since v7.1: the editor's preview",
+        "that has not loaded it since v7.1: the editor's preview",
+      ],
+      [
+        'draws stored choices in the preview, and moves nothing',
+        {
+          remember: (raw, storage, at) =>
+            at.preview
+              ? v7.remember(raw, { ...storage, setItem() {}, removeItem() {} }, { path: at.path })
+              : remember(raw, storage, at),
+        },
+        'that ran v7.3: what the preview draws',
+      ],
+      ["keeps to v7.3's stores", asBefore, "that ran v7.3: a record left in v7.3's stores"],
+      [
+        'leaves the old record behind',
+        {
+          remember(raw, storage, at) {
+            const before = storage.getItem(VIEWS);
+            const memory = remember(raw, storage, at);
+            if (!at.preview && before) storage.setItem(VIEWS, before);
+            return memory;
+          },
+        },
+        "that ran v7.3: a record left in v7.3's stores",
+      ],
+      [
+        'deletes before it writes',
+        {
+          remember(raw, storage, at) {
+            if (!at.preview) carry(raw, storage, at.path, true);
+            return remember(raw, storage, at);
+          },
+        },
+        'that ran v7.3: a load cut short',
       ],
       [
         'loses a choice it has no room to move',
-        { remember: (raw, storage, at) => v7.remember(raw, storage, at) },
-        'a device that has not loaded it since v7.1: a full storage',
+        {
+          remember(raw, storage, at) {
+            if (!at.preview) carry(raw, storage, at.path, true);
+            return remember(raw, storage, at);
+          },
+        },
+        'that has not loaded it since v7.1: a full storage',
       ],
       [
         "clears another card's choices",
         {
           remember(raw, storage, at) {
             const memory = remember(raw, storage, at);
-            if (!at.preview) storage.removeItem('calendar_card_pro_view_choice');
+            if (!at.preview) storage.removeItem(VIEWS);
             return memory;
           },
         },
-        "a device that ran v7.3: another card's choices",
+        "that ran v7.3: another card's choices",
       ],
       [
-        'brings choices back after a Reset',
-        { forget() {} },
-        'a device that ran v7.3: after a Reset',
-      ],
-      [
-        'reads nothing',
+        "changes another card's choice and keeps its key",
         {
-          remember: (_raw, storage) =>
-            remember({}, through(storage, { getItem: () => null }), { path: '' }),
+          remember(raw, storage, at) {
+            const memory = remember(raw, storage, at);
+            if (!at.preview) changesAnother(storage);
+            return memory;
+          },
         },
-        'a device that ran v7.3: the first load',
+        "that ran v7.3: another card's choices",
       ],
+      [
+        "changes another card's choice in a Reset",
+        {
+          forget(raw, storage, at) {
+            forget(raw, storage, at);
+            changesAnother(storage);
+          },
+        },
+        "that ran v7.3: another card's choices after a Reset",
+      ],
+      ['brings choices back after a Reset', { forget() {} }, 'that ran v7.3: after a Reset'],
+      [
+        'forgets the sidebar’s width on every page in a Reset',
+        {
+          forget(raw, storage) {
+            for (const path of ['/dashboard/home', '/dashboard/kitchen']) {
+              forget(raw, storage, { path });
+            }
+          },
+        },
+        'that ran v7.3: after a Reset',
+      ],
+      ['reads nothing', { remember: () => ({}) }, 'that ran v7.3: the first load'],
     ])('finds a reader that %s', (_name, fault, cause) => {
-      expect(causes(compare({ ...ITSELF, ...fault }, cards))).toContain(`device, ${cause}`);
+      expect(causes(compare({ ...ITSELF, ...fault }, cards))).toContain(
+        `device, a device ${cause}`,
+      );
     });
   });
 });
 
 describe('the changed defaults', () => {
   const alone = (card: Raw): Card[] => [{ card, from: ['a card of its own'] }];
-  const calendar = { entities: ['calendar.anna'] };
   const withYear = (views: Surface['offers']) => [
     ...views.filter((view) => view !== 'todos'),
     'year' as const,
@@ -359,6 +558,71 @@ describe('the changed defaults', () => {
     );
 
     expect(() => compare(ITSELF, cards, { allow: [99] })).toThrow('no changed default 99');
+  });
+
+  it('have to have happened, where the candidate is held to everything', () => {
+    const cards = alone(calendar);
+    const lenient = compare(ITSELF, cards, { memory: false, allow: [2] });
+    expect(lenient.differences).toEqual([]);
+    expect(lenient.applied['2'].applied).toBe(0);
+    expect(lenient.applied['2'].notApplied).toBeGreaterThan(0);
+    expect(causes(compare(ITSELF, cards, { strict: true, allow: [2] }))).toEqual([
+      expect.stringMatching(/^card, changed default 2 didn't happen: Year is offered/),
+      expect.stringMatching(/^full, changed default 2 didn't happen: Year is offered/),
+    ]);
+  });
+
+  it('let full size off its obsolete version alone, and hold the rest of it to v7.3', () => {
+    const raw = { ...calendar, overlay: { config_version: 99, view: 'month', event_gap: '7px' } };
+    const cards = alone(raw);
+    const reads = (change: Partial<Surface>): Candidate => ({
+      ...ITSELF,
+      read(config, at) {
+        const overlay = { ...(config.overlay as Raw), config_version: undefined };
+        const { full, ...answer }: Answer = v7.read({ ...config, overlay }, at);
+        return { ...answer, full: { ...full, ...change } as Surface };
+      },
+    });
+    const options = { memory: false, allow: ['E4'] };
+    expect(compare(reads({}), cards, options).differences).toEqual([]);
+    expect(causes(compare(reads({}), cards, { memory: false }))).toEqual([
+      'full, newer: true became false',
+    ]);
+    const broken = { start: 'list', offers: [], weather: {}, sources: {} } as unknown as Surface;
+    const { differences } = compare(reads(broken), cards, options);
+    expect(new Set(differences.map(({ what }) => what))).toEqual(
+      new Set(['start', 'offers', 'weather', 'sources']),
+    );
+    // Asking for a newer version still, as v7.3 does, is a fault once held to everything.
+    expect(causes(compare(ITSELF, cards, { ...options, strict: true }))).toContainEqual(
+      expect.stringMatching(/^full, changed default E4 didn't happen/),
+    );
+  });
+
+  it('drop a day tap that opens full size, and take no other from it', () => {
+    const tap = { day_tap_action: { action: 'overlay' } };
+    const dropping = (left: Raw = {}): Candidate => ({
+      ...ITSELF,
+      migrate(raw) {
+        const config = { ...ITSELF.migrate(raw) };
+        delete config.day_tap_action;
+        const overlay = { ...(config.overlay as Raw) };
+        delete overlay.day_tap_action;
+        return { ...config, ...left, ...(raw.overlay ? { overlay } : {}) };
+      },
+    });
+    const options = { memory: false, allow: ['S7'] };
+    for (const card of [
+      { ...calendar, ...tap },
+      { ...calendar, overlay: tap },
+    ]) {
+      expect(compare(dropping(), alone(card), { memory: false }).differences).toHaveLength(1);
+      expect(compare(dropping(), alone(card), options).differences).toEqual([]);
+      const other = { day_tap_action: { action: 'more-info' } };
+      expect(compare(dropping(other), alone(card), options).differences).not.toEqual([]);
+    }
+    const kept = { ...calendar, day_tap_action: { action: 'add-event' } };
+    expect(compare(dropping(), alone(kept), options).differences).toHaveLength(1);
   });
 
   // Each row is the card's own lines and its `overlay:`, then List's, Columns' and Grid's days
@@ -394,9 +658,17 @@ describe('the changed defaults', () => {
       [5, 5, 5],
     ],
     ['no single day', {}, { days_to_show: 4 }, [undefined, undefined, undefined]],
+    ['no count at all', {}, { days_to_show: true }, [undefined, undefined, undefined]],
+    [
+      'a card of lists alone',
+      { entities: [], todo_lists: ['todo.anna'], days_to_show: 14 },
+      { days_to_show: 1 },
+      [14, 14, 1],
+    ],
+    ['a count written as text', {}, { days_to_show: '1' }, [3, 3, 1]],
   ])('name the days of each layout full size, for %s', (_name, lines, overlay, days) => {
     const raw = { ...calendar, ...lines, overlay };
-    const context = { raw, profiles: v7.migrate(raw).config, was: v7.read(raw) };
+    const context = { raw, profiles: v7.migrate(raw).config, was: v7.read(raw), oracle: v7 };
     const expected = (['list', 'column', 'grid'] as const).map((layout) => {
       const was = context.was.full.options[layout].days_to_show;
       const point = {

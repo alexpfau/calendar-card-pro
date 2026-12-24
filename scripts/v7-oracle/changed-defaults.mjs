@@ -3,9 +3,9 @@
  * what exactly. A comparison takes none of them unless it is given their numbers.
  *
  * Each rule sees every point the comparison compares. It returns the one value v8.0 is to give
- * there, or `undefined` where it has nothing to say. A difference is explained only by that value:
- * another one is a fault like any other, and v7.3's own answer in its place is counted as not
- * applied. Add a rule when the change it names is built, never to silence a difference.
+ * there, `null` for none, or `undefined` where the rule has nothing to say. A difference is explained only by that value:
+ * another one is a fault like any other. v7.3's own answer in its place is counted as not applied,
+ * and is a fault too where the comparison is strict. Add a rule when the change it names is built, never to silence a difference.
  *
  * A point is `{ where, what, layout, option, was, now }`; see `comparison.mjs`. The context is
  * `{ raw, profiles, was, oracle }`: the card as written and in v7.3's profile shape, everything v7.3
@@ -13,7 +13,6 @@
  */
 
 const isBlock = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isOne = (value) => Number(value) === 1;
 const has = (block, key) => isBlock(block) && Object.prototype.hasOwnProperty.call(block, key);
 
 /** The block a layout's own options stand in, in v7's words. */
@@ -43,14 +42,15 @@ export const CHANGED_DEFAULTS = {
   35: {
     title: 'Full Size set to one day opens in Day, and only there is it one day',
     expects({ where, what, layout, option }, context) {
+      const isOne = (value) => context.oracle.validNumber(value, 1) === 1;
       if (where !== 'full' || what !== 'option' || option !== 'days_to_show') return undefined;
       const { overlay } = context.profiles;
       if (!BLOCK[layout] || layout === 'month') return undefined;
       if (!has(overlay, option) || !isOne(overlay[option])) return undefined;
       // A view's own count in `overlay` stays; the one written for all is the opening view's.
       if (has(overlay[BLOCK[layout]], option)) return undefined;
-      const { start } = context.was.full;
-      return layout === start ? 1 : context.was.card.options[layout][option];
+      // The layout under To-dos, on a card of lists alone.
+      return layout === context.was.full.back ? 1 : context.was.card.options[layout][option];
     },
   },
   E2: {
@@ -63,7 +63,27 @@ export const CHANGED_DEFAULTS = {
       return undefined;
     },
   },
+  S7: {
+    title: 'day_tap_action: overlay, which runs nothing since v7.2.0, is dropped',
+    expects({ where, what, option }, context) {
+      const key = 'day_tap_action';
+      if (what !== 'card' || option !== key || own(where, context)[key]?.action !== 'overlay') {
+        return undefined;
+      }
+      // What v7.3 answers without the line: nothing on the card, and full size takes the card's
+      // own, or what it assumes on any card.
+      const without = (block) => {
+        const kept = { ...block };
+        if (kept[key]?.action === 'overlay') delete kept[key];
+        return kept;
+      };
+      const raw = without(context.raw);
+      if (isBlock(raw.overlay)) raw.overlay = without(raw.overlay);
+      return context.oracle.read(raw)[where].card[key] ?? null;
+    },
+  },
   E4: {
+    // Full size then answers as it would without the line, which the comparison holds it to.
     title: 'overlay.config_version is ignored',
     expects: ({ where, what }) => (where === 'full' && what === 'newer' ? false : undefined),
   },

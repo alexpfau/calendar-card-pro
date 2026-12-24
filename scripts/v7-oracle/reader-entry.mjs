@@ -19,6 +19,8 @@ import * as Profiles from 'v7:config/profiles';
 import * as TodoConfig from 'v7:config/todo-config';
 import * as View from 'v7:config/view';
 import { VIEWS } from 'v7:config/views';
+import { dayActionKind } from 'v7:interaction/day-actions';
+import { eventActionKind } from 'v7:interaction/event-action-kind';
 import { isConfigBlock } from 'v7:utils/helpers';
 import * as StartDate from 'v7:utils/start-date';
 import * as TodoChoice from 'v7:utils/todo-choice';
@@ -57,6 +59,12 @@ export const OPTIONS = Object.fromEntries(
     return [view, [...new Set(keys)].filter((key) => !['weather', 'start', 'weeks'].includes(key))];
   }),
 );
+
+/** The card's own defaults, which `generated.mjs` takes values from. */
+export const DEFAULTS = Config.DEFAULT_CONFIG;
+
+/** A number as every numeric option reads one: a numeric text counts, `true` and a blank don't. */
+export const validNumber = Config.toValidNumber;
 
 /** The options whose default in a layout is its own, with that default. */
 export const LAYOUT_DEFAULTS = Object.fromEntries(
@@ -181,6 +189,9 @@ export function surface({ merged, todos, raw }) {
   // Where To-dos is offered is what `offers` says.
   delete todoSettings.view_in;
   const startsOnTodos = todos.kind === 'todo-only' || todos.startsOnTodos;
+  const options = Object.fromEntries(
+    VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)]),
+  );
   return {
     kind: todos.kind,
     start: startsOnTodos ? 'todos' : merged.view,
@@ -194,10 +205,10 @@ export function surface({ merged, todos, raw }) {
       start: View.resolveMonthOption(merged, 'start'),
       // Read only while the month starts at a week.
       weeks: View.monthStartsAtWeek(merged) ? View.monthWeekRows(merged) : null,
+      // What it would read then, which a count written without `start: week` waits as.
+      count: View.resolveMonthOption(merged, 'weeks'),
     },
-    options: Object.fromEntries(
-      VIEWS.map((view) => [view, layoutOptions(merged, raw, todos, view)]),
-    ),
+    options: { ...options, dayList: options.month },
     weather: Object.fromEntries(VIEWS.map((view) => [view, drawnWeather(merged, view)])),
     card: Object.fromEntries(
       Object.entries(merged).filter(
@@ -205,6 +216,12 @@ export function surface({ merged, todos, raw }) {
       ),
     ),
     toolbar: controls,
+    sidebar: {
+      opens: todos.sidebar,
+      mode: todos.sidebarMode,
+      width: todos.sidebarWidth,
+      listsOnDays: todos.onCalendarDays,
+    },
     sources: {
       profiles: merged._profiles?.profiles,
       entities: merged.entities,
@@ -215,8 +232,9 @@ export function surface({ merged, todos, raw }) {
 }
 
 /**
- * Whether anything on the card opens it full size: its tap or its hold, a button of its own, or the
- * toolbar's. An event's or a day's action never does: written there, `overlay` runs nothing.
+ * Whether anything on the card opens it full size: its tap or its hold, a button of its own, the
+ * toolbar's, or an event's or a day's action where the commit frozen lets one, which is why its own
+ * functions are asked.
  */
 function opensFullSize({ merged, raw }) {
   const toolbar = Config.resolveToolbar(merged);
@@ -225,9 +243,14 @@ function opensFullSize({ merged, raw }) {
     raw.hold_action,
     ...(toolbar.show ? toolbar.buttons.map((button) => button.tap_action) : []),
   ];
+  const { OVERLAY_ACTION } = Constants;
   return (
     (toolbar.show && toolbar.overlay) ||
-    actions.some((action) => isConfigBlock(action) && action.action === Constants.OVERLAY_ACTION)
+    actions.some((action) => isConfigBlock(action) && action.action === OVERLAY_ACTION) ||
+    dayActionKind(raw.day_tap_action) === OVERLAY_ACTION ||
+    [raw.event_tap_action, raw.event_hold_action].some(
+      (action) => eventActionKind(action) === OVERLAY_ACTION,
+    )
   );
 }
 
@@ -322,16 +345,18 @@ const TODO_MEMBERS = [
  * @param raw - The configuration as written
  * @param storage - `getItem`, `setItem` and `removeItem`; changed as v7.3 changes it
  * @param at - `path`, the page's path; `preview`, for the editor's preview, which carries nothing
+ *   and draws the card as written, whatever the device stored
  * @returns The layout to open in, the hidden keys, Only, the to-do choices and the sidebar's width
  */
 export function remember(raw, storage, { path = '/', preview = false } = {}) {
+  if (preview) return {};
   const card = configure(raw);
   const { merged, migration } = card;
   const reads = remembers(card);
   const from = fingerprint(raw);
   const to = fingerprint(migration.config);
   const widthKey = (key) => JSON.stringify([path, key]);
-  if (!preview && migration.config !== raw) {
+  if (migration.config !== raw) {
     const { successors } = migration.receipt;
     if (reads.view || reads.legend) ViewChoice.importChoice(from, to, successors, storage);
     if (reads.todos) {
@@ -364,7 +389,7 @@ export function remember(raw, storage, { path = '/', preview = false } = {}) {
     const todo = TodoChoice.readTodoChoice(to, storage, any);
     if (Array.isArray(todo.hiddenLists)) todo.hiddenLists = [...todo.hiddenLists].sort();
     if (Object.keys(todo).length > 0) memory.todos = todo;
-    const width = preview ? undefined : TodoChoice.readSidebarWidth(widthKey(to), storage);
+    const width = TodoChoice.readSidebarWidth(widthKey(to), storage);
     if (width !== undefined) memory.sidebarWidth = width;
   }
   return memory;
