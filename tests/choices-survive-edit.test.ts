@@ -1,0 +1,286 @@
+/**
+ * What a viewer chose on a card stays when somebody edits it: the card itself, on a dashboard.
+ *
+ * Which card is which is `card-pairing.test.ts`, what is kept `card-memory.test.ts`, and which
+ * setting each choice answers to `device-choices.test.ts`. Here is what a person sees: a card is
+ * put on a dashboard, someone chooses with its own controls, Home Assistant builds the dashboard
+ * anew from another configuration, and the card is there again.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type * as Types from '../src/config/types';
+import { CARD_MEMORY_STORAGE_KEY } from '../src/utils/card-memory';
+import '../src/calendar-card-pro';
+
+type Config = Record<string, unknown>;
+
+interface Card extends HTMLElement {
+  setConfig(config: Config): void;
+  hass: unknown;
+  preview: boolean;
+  readonly updateComplete: Promise<boolean>;
+  readonly effectiveView: Types.EffectiveView;
+  readonly requestedView: Types.EffectiveView;
+  readonly _activeHiddenCalendars: ReadonlySet<string>;
+  _chooseView(view: string): void;
+  _toggleCalendar(key: string): void;
+  _hideCalendars(next: ReadonlySet<string>, message: string): void;
+  _resetToConfiguration(): void;
+}
+
+const TYPE = 'custom:calendar-card-pro-dev';
+const hass = () => ({
+  states: {},
+  locale: { language: 'en', time_format: '24' },
+  config: { time_zone: 'UTC' },
+  user: { id: 'u' },
+  callApi: () => Promise.resolve([]),
+  callWS: () => Promise.reject(new Error('unknown')),
+  connection: {
+    subscribeMessage: () => Promise.reject(Object.assign(new Error(), { code: 'unknown_command' })),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  },
+});
+
+/** Every element a dashboard is made of, as Home Assistant makes them anew for each save. */
+function open(
+  configs: Config[],
+  { path = 'home', editing = false, elsewhere = [] as Config[] } = {},
+): Card[] {
+  document.body.replaceChildren();
+  const view = document.createElement('div') as unknown as HTMLElement & { lovelace: unknown };
+  const dashboard = { views: [{ cards: configs }, { cards: elsewhere }] };
+  view.lovelace = { config: dashboard, editMode: editing, urlPath: path };
+  const cards = configs.map((config) => {
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    card.setConfig(config);
+    card.hass = hass();
+    return card;
+  });
+  document.body.append(view);
+  view.attachShadow({ mode: 'open' }).append(...cards);
+  return cards;
+}
+
+const CARD: Config = {
+  type: TYPE,
+  title: 'Home',
+  view: 'list',
+  days_to_show: 5,
+  profiles: [
+    { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+    { id: 'ben', name: 'Ben', calendars: ['calendar.ben'] },
+  ],
+  toolbar: { show: true, view_switcher: true, legend: 'chips' },
+};
+const BEN = 'profile:ben';
+const hides = (card: Card) => [...card._activeHiddenCalendars];
+const choose = (card: Card) => {
+  card._chooseView('month');
+  card._hideCalendars(new Set([BEN]), '');
+};
+const shows = (card: Card) => [card.requestedView, hides(card)];
+const settle = () => vi.advanceTimersByTimeAsync(2000);
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-24T09:00:00Z') });
+  localStorage.clear();
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** A dashboard this device has seen, with a card somebody chose on. */
+async function chosen(beside: Config[] = []) {
+  const [card] = open([CARD, ...beside]);
+  await settle();
+  choose(card);
+}
+
+describe('an edit of the card', () => {
+  it('of a title keeps everything, from the first draw on', async () => {
+    await chosen();
+    const [card] = open([{ ...CARD, title: 'Hall' }]);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+  });
+
+  it('of the layout takes the layout alone', async () => {
+    await chosen();
+    const [card] = open([{ ...CARD, view: 'grid' }]);
+    expect(shows(card)).toEqual(['grid', [BEN]]);
+  });
+
+  it('of who starts hidden takes the choice about him alone', async () => {
+    await chosen();
+    const [anna, ben] = CARD.profiles as Config[];
+    const profiles = [{ ...anna, hidden_by_default: true }, ben];
+    const [card] = open([{ ...CARD, profiles }]);
+    expect(card.requestedView).toBe('month');
+    expect(hides(card).sort()).toEqual(['profile:anna', BEN]);
+  });
+
+  it('undone brings everything back', async () => {
+    await chosen();
+    open([{ ...CARD, view: 'grid' }]);
+    const [card] = open([CARD]);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+  });
+
+  it('keeps each card’s own, whichever comes first', async () => {
+    const other = { ...CARD, title: 'Work', view: 'grid', height: '300px' };
+    for (const order of [(cards: Config[]) => cards, (cards: Config[]) => cards.reverse()]) {
+      localStorage.clear();
+      await chosen([other]);
+      const now = order([
+        { ...CARD, title: 'x' },
+        { ...other, title: 'y' },
+      ]);
+      const cards = open(now);
+      const mine = cards[now.findIndex(({ title }) => title === 'x')];
+      const theirs = cards[now.findIndex(({ title }) => title === 'y')];
+      expect(shows(mine)).toEqual(['month', [BEN]]);
+      expect(shows(theirs)).toEqual(['grid', []]);
+    }
+  });
+
+  it('on a view that is not open is taken up as well', async () => {
+    await chosen();
+    const edited = { ...CARD, title: 'x' };
+    const other = {
+      ...CARD,
+      title: 'Other',
+      profiles: [{ id: 'leo', calendars: ['calendar.leo'] }],
+    };
+    open([other], { elsewhere: [edited] });
+    await settle();
+    const [card] = open([{ ...edited, title: 'y' }]);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+  });
+});
+
+describe('while somebody edits', () => {
+  const writes = () => vi.spyOn(Storage.prototype, 'setItem');
+
+  it.each([
+    ['a dashboard in edit mode', (card: Card) => void (card.preview = true), true],
+    // A card in a stack is put on the page before it is told.
+    ['a card that is told a moment later', () => {}, true],
+  ])('nothing is written by %s', async (_what, tell, editing) => {
+    await chosen();
+    const spy = writes();
+    const before = localStorage.getItem(CARD_MEMORY_STORAGE_KEY);
+    const [card] = open([{ ...CARD, title: 'x' }], { editing });
+    tell(card);
+    card._chooseView('grid');
+    await settle();
+    expect(spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY)).toEqual([]);
+    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBe(before);
+  });
+
+  it('nothing is written by the preview in the editor, which stands on no dashboard', async () => {
+    await chosen();
+    const spy = writes();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as Card;
+    card.setConfig({ ...CARD, title: 'x' });
+    card.preview = true;
+    card.hass = hass();
+    document.body.append(card);
+    card._hideCalendars(new Set(['profile:anna']), '');
+    await settle();
+    expect(spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY)).toEqual([]);
+  });
+
+  it('the choices are back once editing ends', async () => {
+    await chosen();
+    const [card] = open([{ ...CARD, title: 'x' }], { editing: true });
+    card.preview = true;
+    await settle();
+    (
+      card.getRootNode() as ShadowRoot & { host: { lovelace: { editMode: boolean } } }
+    ).host.lovelace.editMode = false;
+    card.preview = false;
+    await settle();
+    expect(shows(card)).toEqual(['month', [BEN]]);
+  });
+});
+
+describe('a choice always shows at once', () => {
+  it('where the storage takes nothing', async () => {
+    const [card] = open([CARD]);
+    await settle();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    choose(card);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    expect(shows(card)).toEqual(['month', [BEN]]);
+    card._resetToConfiguration();
+    expect(shows(card)).toEqual(['list', []]);
+  });
+
+  it('where the storage cannot even be read', async () => {
+    const refuse = () => {
+      throw new Error('SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+    const [card] = open([CARD]);
+    await settle();
+    choose(card);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+    card._resetToConfiguration();
+    expect(shows(card)).toEqual(['list', []]);
+  });
+
+  it('in a tab that still shows the card as it was, which changes nothing for the others', async () => {
+    const [old] = open([CARD]);
+    await settle();
+    choose(old);
+    const stale = old.parentNode as ShadowRoot;
+    vi.advanceTimersByTime(60_000);
+    const edited = { ...CARD, title: 'Hall' };
+    const [card] = open([edited]);
+    expect(shows(card)).toEqual(['month', [BEN]]);
+    document.body.append(stale.host);
+    old._chooseView('grid');
+    old._hideCalendars(new Set(), '');
+    await settle();
+    expect(shows(old)).toEqual(['grid', []]);
+    expect(shows(open([edited])[0])).toEqual(['month', [BEN]]);
+    document.body.append(stale.host);
+    old._resetToConfiguration();
+    expect(shows(old)).toEqual(['list', []]);
+    expect(shows(open([edited])[0])).toEqual(['list', []]);
+  });
+});
+
+describe('looking at the dashboard', () => {
+  it('waits until the card has drawn where this device has not seen the dashboard', async () => {
+    const [card] = open([CARD]);
+    await card.updateComplete;
+    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toBeNull();
+    await settle();
+    expect(localStorage.getItem(CARD_MEMORY_STORAGE_KEY)).toContain('home');
+  });
+
+  it('happens once for all of its cards', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...CARD, title: `${i}` }));
+    const spy = vi.spyOn(Storage.prototype, 'setItem');
+    const memory = () => spy.mock.calls.filter(([key]) => key === CARD_MEMORY_STORAGE_KEY).length;
+    open(many);
+    await settle();
+    expect(memory()).toBe(1);
+    open(many.map((config) => ({ ...config, height: '300px' })));
+    await settle();
+    expect(memory()).toBe(2);
+    open(many.map((config) => ({ ...config, height: '300px' })));
+    await settle();
+    expect(memory()).toBe(2);
+  });
+});

@@ -353,15 +353,31 @@ export function knowsCard(key: string, storage: ChoiceStorage | null = deviceSto
 }
 
 /**
- * What the device's viewers chose on a card.
+ * What the device's viewers chose on a card, or undefined where the storage cannot be read, which
+ * says nothing about the card.
  *
  * @param key - The card's fingerprint
  * @param storage - Where choices are kept
- * @returns Its choices, none where nothing is remembered
  */
-export function readChoices(key: string, storage: ChoiceStorage | null = deviceStorage()): Choices {
-  return standingIn(load(storage, Date.now())?.cards[key]);
+export function readStoredChoices(
+  key: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): Choices | undefined {
+  const memory = load(storage, Date.now());
+  return memory && standingIn(memory.cards[key]);
 }
+
+/**
+ * The same, none where nothing is remembered or can be read.
+ *
+ * @param key - The card's fingerprint
+ * @param storage - Where choices are kept
+ * @returns Its choices
+ */
+export const readChoices = (
+  key: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): Choices => readStoredChoices(key, storage) ?? {};
 
 /**
  * A card's choices in one side of a `storage` event, by which another tab's write is heard.
@@ -458,6 +474,8 @@ export interface DashboardState {
 export type ReadCard = Required<KnownCard> & {
   /** What the configuration says about a choice. */
   readonly author: Author;
+  /** What an older version of the card kept for it, for one that is not known in any other way. */
+  readonly older?: Choices;
 };
 
 /** A card as it stands on a dashboard. */
@@ -549,14 +567,16 @@ export function settleDashboard(
   const remembered = (key: string): KnownCard => ({ key, outline: memory.cards[key]?.outline });
   const stand = cards.map((card) => {
     const key = known.get(card.written);
-    return key === undefined ? readOnce(card) : { ...remembered(key), author: undefined };
+    return key === undefined
+      ? readOnce(card)
+      : { ...remembered(key), author: undefined, older: undefined };
   });
   const paired = pairCards(
     (before?.cards ?? []).map(([key]) => remembered(key)),
     stand,
     (key) => has(memory.cards, key),
   );
-  for (const { key, outline, author } of stand) {
+  for (const { key, outline, author, older } of stand) {
     const record = memory.cards[key] as CardRecord | undefined;
     const was = record ? undefined : paired.get(key);
     if (was !== undefined && author) {
@@ -565,7 +585,8 @@ export function settleDashboard(
       const choices = carry(from.choices, author, now);
       memory.cards[key] = { ...from, choices, earlier: earlier.slice(0, MAX_EARLIER), seen: now };
     }
-    if (outline) memory.cards[key] = { ...changed(memory.cards[key], {}, now), outline };
+    const first = has(memory.cards, key) ? {} : (older ?? {});
+    if (outline) memory.cards[key] = { ...changed(memory.cards[key], first, now), outline };
   }
   memory.dashboards[path] = {
     ...before,
