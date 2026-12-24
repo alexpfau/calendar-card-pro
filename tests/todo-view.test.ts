@@ -605,7 +605,9 @@ describe('the To-dos view', () => {
 
     const padding = declarations(todoStyles(css).cssText).filter(
       (decl) =>
-        !decl.at.length && decl.selectors.includes('.todo-rail') && decl.property === 'padding',
+        !decl.at.length &&
+        decl.selectors.includes('.todo-rail-scroll') &&
+        decl.property === 'padding',
     );
     const inset = parseFloat(padding[padding.length - 1]!.value);
     // The 7.8em floor must still fit twice at the narrowest rail with a 17px classic scrollbar.

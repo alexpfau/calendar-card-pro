@@ -1501,10 +1501,6 @@ describe('the list fitted to its room', () => {
     expect(rule(':host([in-overlay]) ha-card:has(.month-day-list-rows.scrolls)')).toEqual([
       'padding-bottom: 0',
     ]);
-    // Its pill floats just above where the rows come to rest.
-    expect(rule('.month-day-list-below')).toContain(
-      'bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px)',
-    );
     expect(rule('.month-day-list-rows.scrolls:focus-visible')).toEqual([
       'outline: 2px solid var(--calendar-card-focus-ring-color)',
       'outline-offset: -2px',

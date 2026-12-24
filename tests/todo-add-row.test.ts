@@ -9,7 +9,7 @@
  */
 
 import { css } from 'lit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
@@ -2925,6 +2925,67 @@ describe('where the add row sits (backlog item 848)', () => {
     await key(card, field(card), 'Enter');
     expect(body.scrollTop).toBe(40);
   });
+
+  it.each([
+    ['to add', '.todo-add-row', '.todo-add-field'],
+    ['to edit', '.todo-edit-row', '[data-key] .todo-body'],
+  ])(
+    'scrolls a row opened %s clear of the fade, once no press is on it',
+    async (_, row, target) => {
+      const card = await onList(CHORES, home(), { card_height: '600px' });
+      const body = $(card, '.todo-pane-body')!;
+      for (const [name, value] of Object.entries({
+        clientHeight: 500,
+        scrollHeight: 900,
+        offsetHeight: 500,
+      })) {
+        Object.defineProperty(body, name, { value, configurable: true });
+      }
+      // The row opened stands 20px over the pane's foot: 16px of it in the 36 kept clear there.
+      const rect = Element.prototype.getBoundingClientRect;
+      const boxes = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          if (this === body) return new DOMRect(0, 0, 300, 500);
+          return this.matches(`${row}.open`) ? new DOMRect(0, 380, 300, 100) : rect.call(this);
+        });
+      // The pane's fade and a ring's room, which happy-dom keeps as the shorthand alone.
+      const style = window.getComputedStyle.bind(window);
+      const styles = vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation((element, pseudo) =>
+          element === body
+            ? ({ scrollPaddingTop: '0px', scrollPaddingBottom: '36px' } as CSSStyleDeclaration)
+            : style(element, pseudo),
+        );
+      // Its glide ends at once, which happy-dom's never do.
+      const glides = vi
+        .spyOn(Element.prototype, 'animate')
+        .mockImplementation(
+          () => ({ finished: Promise.resolve(), cancel: () => undefined }) as unknown as Animation,
+        );
+      onTestFinished(() => {
+        glides.mockRestore();
+        boxes.mockRestore();
+        styles.mockRestore();
+      });
+      const scrollBy = vi.fn();
+      body.scrollBy = scrollBy as typeof body.scrollBy;
+
+      const press = { bubbles: true, composed: true, pointerId: 7 };
+      $(card, target)!.dispatchEvent(new PointerEvent('pointerdown', press));
+      if (row === '.todo-add-row') {
+        await open(card);
+        expect($(card, `${row}.open`)).not.toBeNull();
+        expect(scrollBy).not.toHaveBeenCalled();
+      }
+      $(card, target)!.dispatchEvent(new MouseEvent('click', { ...press, detail: 1 }));
+      await vi.advanceTimersByTimeAsync(400);
+      await settle([card]);
+      expect($(card, `${row}.open`)).not.toBeNull();
+      expect(scrollBy.mock.calls.map(([to]) => to.top)).toEqual([16]);
+    },
+  );
 
   it('keeps a typed field in view as a copy above it lands and goes, near the pane’s top', async () => {
     const at = home();

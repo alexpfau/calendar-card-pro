@@ -18,9 +18,10 @@ import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
 import { UI, VERSION } from '../src/config/constants';
 import { resolveAvatar } from '../src/rendering/avatar-shape';
-import { ChipStrip, syncStripEdges } from '../src/rendering/chip-strip';
+import { ChipStrip } from '../src/rendering/chip-strip';
 import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
 import { renderDateField } from '../src/rendering/date-field';
+import { fadeEdges, measureEdges } from '../src/rendering/edge-fade';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -67,7 +68,8 @@ const kit = (): TodoKit => ({
     ratio: UI.SWIPE_MIN_SLOPE_RATIO,
     edge: UI.SWIPE_EDGE_GUARD,
   },
-  strip: { make: (itemClass) => new ChipStrip(itemClass), edges: syncStripEdges },
+  strip: { make: (itemClass) => new ChipStrip(itemClass) },
+  fade: { edges: fadeEdges, measure: measureEdges },
   avatarShape: resolveAvatar,
   languageMark: () => '',
   dashboardDirection: () => undefined,
@@ -235,6 +237,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   200: ['2a779b8ed3459228'],
   // The card's strings, which the kit hands over, say what the filter hides (backlog item 782).
   201: ['b4b1d77cba7836f7'],
+  // The to-do surfaces fade through the card's one fade, and the strip marks no sides of its own
+  // (backlog item 765).
+  202: ['bb70b43654bd1a16'],
 };
 
 describe('the kit version', () => {

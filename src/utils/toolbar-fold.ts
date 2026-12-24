@@ -360,7 +360,7 @@ export function fitRoomFromStrip(stripRoomPx: number): number {
  * The fades are not counted. They mask the strip's ends rather than take room from it, and only
  * on a side with more: at rest the strip starts at its start, so the one fade drawn falls on
  * whatever follows the third chip, or at the narrowest on the third chip's own end, and a chip
- * given keyboard focus is scrolled clear of them (the strip's `scroll-padding-inline`). Counting
+ * given keyboard focus is scrolled clear of them (`edge-fade.ts`). Counting
  * both fades folded cards with people at tablet widths, where Only's control takes its room
  * before the chips: three whole chips fitted there, as the docs promise, and none were drawn.
  *

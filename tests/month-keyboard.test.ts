@@ -115,13 +115,17 @@ interface PanelUnderTest extends HTMLElement {
 /** Answers the resize observer the card starts, with any width a test reports. */
 class RecordingResizeObserver {
   static instances: RecordingResizeObserver[] = [];
-  /** Every element any observer was asked to watch. */
+  /**
+   * Every element any observer was asked to watch, but by the one fade, which watches everything
+   * that scrolls and what it holds (`edge-fade.ts`).
+   */
   static observed: Element[] = [];
+  private readonly _fades = /edge-fade/.test(new Error().stack ?? '');
   constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
     RecordingResizeObserver.instances.push(this);
   }
   observe(target: Element): void {
-    RecordingResizeObserver.observed.push(target);
+    if (!this._fades) RecordingResizeObserver.observed.push(target);
   }
   unobserve(): void {}
   disconnect(): void {}

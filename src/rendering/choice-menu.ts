@@ -23,6 +23,7 @@
 
 import { type CSSResult, type TemplateResult, css, html, nothing, svg } from 'lit';
 
+import { fadeEdges } from './edge-fade';
 import { type MenuParts, closeMenu, closeOnPressOutside, openMenu } from './menu';
 import { MENU_CHECK_INK, MENU_CHECK_TINT, MENU_EDGE, MENU_RADIUS, MENU_SHADOW } from './menu-look';
 
@@ -353,6 +354,7 @@ export function renderChoice(choice: Choice): TemplateResult {
         role="listbox"
         aria-label=${choice.name}
         aria-multiselectable=${several ? 'true' : nothing}
+        ${fadeEdges({ axis: 'y' })}
       >
         ${choice.options.map(
           (option) =>
@@ -408,8 +410,7 @@ export const choiceStyles: CSSResult = css`
     max-inline-size: min(340px, calc(100vw - 16px));
     margin: 0;
     padding: 4px;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
     border: ${MENU_EDGE};
     border-radius: ${MENU_RADIUS};
     background-color: var(
@@ -468,9 +469,22 @@ export const choiceStyles: CSSResult = css`
     background-color: var(--primary-background-color);
   }
 
+  /* Its options scroll inside its frame, which stays whole where they fade (edge-fade.ts). */
+  .choice-menu[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
   .choice-menu-list {
     display: flex;
     flex-direction: column;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .choice-menu-list > * {
+    flex-shrink: 0;
   }
 
   /* An option: the check column, what leads it, then its words. 36px under a mouse, 44px where a

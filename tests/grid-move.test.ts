@@ -4,6 +4,7 @@ import { FROZEN_NOW } from './fixtures';
 import type { PopoverRequest } from './popover-spy';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { measureEdges } from '../src/rendering/edge-fade';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -480,6 +481,26 @@ describe('moving an event in a grid by drag', () => {
         expect(dialogs.map(({ dialogParams }) => dialogParams.entry?.summary)).toEqual(['Dentist']);
       },
     );
+  });
+
+  it('draws no fade over the events while a drag holds one, and the fade again after', async () => {
+    const { card } = await mount(DETAILS);
+    const area = card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
+    for (const [name, value] of Object.entries({ clientHeight: 300, scrollHeight: 900 })) {
+      Object.defineProperty(area, name, { value, configurable: true });
+    }
+    measureEdges(area);
+    const fades = () => area.style.getPropertyValue('mask-image') !== '';
+    expect(fades()).toBe(true);
+    const dentist = block(card, 'Dentist');
+    pointer(dentist, 'pointerdown', X(0), Y(14, 30));
+    expect(fades()).toBe(true);
+    pointer(dentist, 'pointermove', X(1), Y(16, 30));
+    expect(fades()).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    pointer(dentist, 'pointerup', X(1), Y(16, 30));
+    await settle();
+    expect(fades()).toBe(true);
   });
 
   it('writes nothing for an event let go where it was taken from', async () => {

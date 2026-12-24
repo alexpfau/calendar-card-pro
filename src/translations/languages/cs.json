@@ -71,5 +71,9 @@
   "datePickerWeek": "Týden",
   "datePickerPrevious": "Předchozí",
   "datePickerNext": "Další",
-  "datePickerCancel": "Zrušit"
+  "datePickerCancel": "Zrušit",
+  "moreAbove": "Další nahoře",
+  "moreBelow": "Další dole",
+  "moreLeft": "Další vlevo",
+  "moreRight": "Další vpravo"
 }

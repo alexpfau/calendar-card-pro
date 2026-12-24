@@ -17,7 +17,7 @@ todos: policy and lock: dom 1, activity 1
 <body>
   <calendar-card-pro-dev class="">
     #shadow-root
-      #adopted 188234 8b7ccbcd82c72b6a
+      #adopted 185674 6a3fc800db5b9c2b
       #adopted 17480 d818a60ac6fa884b
       #comment ""
       #text "\n    "
@@ -1479,9 +1479,40 @@ todos: policy and lock: dom 1, activity 1
     "clearTimeout(#19) by CalendarCardPro._stopClockTimer @ src/calendar-card-pro.ts"
   ],
   "observers": [
-    "ResizeObserver #1 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
-    "ResizeObserver #1 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
+    "ResizeObserver #4 created by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #4 observe calendar-card-pro-dev by CalendarCardPro._startWidthObserver @ src/calendar-card-pro.ts",
+    "ResizeObserver #5 created by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 observe div.legend-menu-only-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 observe div.legend-menu-only-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 created by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe button.layout-menu-row.selected by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe button.layout-menu-row by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 created by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe table.day-table.today by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe table.day-table.tomorrow.future-day by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe table.day-table.future-day by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 unobserve div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 observe div.layout-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #6 disconnect by Region.release @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 unobserve div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 observe div.legend-menu-list by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 unobserve div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 observe div.content-container by Region._watch @ src/rendering/edge-fade.ts",
+    "ResizeObserver #5 disconnect by Region.release @ src/rendering/edge-fade.ts",
+    "ResizeObserver #7 disconnect by Region.release @ src/rendering/edge-fade.ts",
+    "ResizeObserver #4 disconnect by CalendarCardPro._stopWidthObserver @ src/calendar-card-pro.ts"
   ],
   "listeners": [
     "document add visibilitychange by CalendarCardPro.connectedCallback @ src/calendar-card-pro.ts",

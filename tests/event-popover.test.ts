@@ -1566,7 +1566,7 @@ describe('a repeating event', () => {
 
   it('scrolls a short panel to its question, whose foot would cover the answers', async () => {
     const { root, button, press } = await open({ entry: WEEKLY });
-    const panel = root.querySelector<HTMLElement>('.panel')!;
+    const panel = root.querySelector<HTMLElement>('.panel-body')!;
     const rect = HTMLElement.prototype.getBoundingClientRect;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
@@ -1577,7 +1577,8 @@ describe('a repeating event', () => {
     });
     onTestFinished(() => void vi.restoreAllMocks());
     await press(button('Delete'));
-    expect(panel.scrollTop).toBe(300);
+    // Clear of the 32px fade at its top.
+    expect(panel.scrollTop).toBe(268);
   });
 
   it('keeps the answer chosen through a delete that failed, to try again with one press', async () => {
@@ -2309,7 +2310,7 @@ describe('its fields, in a to-do’s order', () => {
     const name = (el: Element) =>
       [el.tagName.toLowerCase(), ...Array.from(el.classList).slice(0, 2)].join('.');
     return {
-      rows: Array.from(root.querySelector('.panel')!.children)
+      rows: Array.from(root.querySelector('.panel-body')!.children)
         .filter((el) => el.matches('.group, .cell'))
         .map(name),
       tile: Array.from(root.querySelector('.group > .stack > .joined')!.children).map(name),
@@ -2898,7 +2899,7 @@ describe('a panel taller than the screen', () => {
       await vi.waitFor(() => expect(root.querySelector('.map')).not.toBeNull());
       // The notes share the title's tile, so its children are rows of the panel's as well.
       const rows = () => [
-        ...Array.from(root.querySelector('.panel')!.children),
+        ...Array.from(root.querySelector('.panel-body')!.children),
         ...Array.from(root.querySelector('.joined')!.children),
       ];
       const shrinking = () =>
@@ -4629,7 +4630,8 @@ describe('keeping in sight on the screen', () => {
     expect(foot).toContain('bottom: calc(-1 * var(--panel-end));');
     expect(foot).toContain('margin: -3px -14px calc(-1 * var(--panel-end));');
     expect(foot).toContain('padding: 6px 14px var(--panel-end);');
-    expect(rule('.scrolls .foot')).toContain('background: var(--pop-bg);');
+    // On a solid band: the content fades out above it, and none shows through it.
+    expect(rule('.scrolls .foot')).toContain('background: var(--pop-solid);');
   });
 
   it('places it afresh when the screen turns, measured as it is drawn the new way', async () => {
@@ -4784,7 +4786,8 @@ describe('keeping in sight on the screen', () => {
   it('stops watching once it has closed', async () => {
     const viewport = fakeViewport();
     const { el } = await open({ ...FRESH, anchor: { x: 150, y: 300 } });
-    expect(FakeResizeObserver.live.size).toBe(1);
+    // The panel's place, and what may scroll in it: its body and its calendar menu (`edge-fade.ts`).
+    expect(FakeResizeObserver.live.size).toBe(3);
     expect(viewport.listening()).toBe(2);
     expect(el.closeDialog()).toBe(true);
     // Once it has played its way out.

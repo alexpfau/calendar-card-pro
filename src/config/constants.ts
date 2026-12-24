@@ -504,12 +504,6 @@ export const UI = {
    */
   LEGEND_STRIP_GUTTER: 4,
 
-  /**
-   * How far a scrolling strip fades out on a side with more chips beyond it, as its stylesheet
-   * draws it. A mask over the strip's ends, so its minimum charges it nothing (`stripMinimum`).
-   */
-  LEGEND_STRIP_FADE: 16,
-
   SEPARATOR_SPACING: {
     WEEK: 1,
     MONTH: 1.5,

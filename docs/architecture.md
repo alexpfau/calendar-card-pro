@@ -127,7 +127,8 @@ src/
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── filter-controller.ts      # The calendar filter's part of the card: what it hides, its memory
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
-│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: wheel, drag, focus
+│   ├── edge-fade.ts              # The one fade of everything that scrolls inside the card
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
