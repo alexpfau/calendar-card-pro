@@ -34,7 +34,7 @@ interface CardUnderTest extends HTMLElement {
   hass: Types.Hass;
   readonly updateComplete: Promise<boolean>;
   updateEvents(mode?: string): Promise<void>;
-  _instanceIdForPage(page: string | null): string;
+  _pages: { instanceIdForPage(page: string | null): string };
 }
 
 /** The first day of every window Home Assistant was asked for, in order. */
@@ -122,12 +122,12 @@ describe('home’s cache entry over a year', () => {
     async (days) => {
       const card = await mount({ days_to_show: days });
       expect(ViewConfig.reachesMonth(card.config)).toBe(true);
-      const id = card._instanceIdForPage(null);
+      const id = card._pages.instanceIdForPage(null);
 
       await walkAYear(card);
 
       expect(storedKeys()).toHaveLength(1);
-      expect(card._instanceIdForPage(null)).toBe(id);
+      expect(card._pages.instanceIdForPage(null)).toBe(id);
       // The window still moved with the months, and each move was loaded for: a load opens on the
       // first row of the month holding today, so a year asks from at least twelve first days.
       expect(new Set(asked).size).toBeGreaterThanOrEqual(12);
@@ -199,12 +199,12 @@ describe('what home’s key tells apart', () => {
   it('leaves the keys of a card that cannot show Month as they were', async () => {
     const card = await mount({ days_to_show: 7, toolbar: { show: true, view_switcher: false } });
     expect(storedKeys()).toEqual([PINNED.noMonthHome]);
-    expect(card._instanceIdForPage('2027-02-01')).toBe(PINNED.noMonthPage);
+    expect(card._pages.instanceIdForPage('2027-02-01')).toBe(PINNED.noMonthPage);
   });
 
   it('leaves a page’s identity, which is already a date, as it was', async () => {
     const card = await mount({ days_to_show: 7 });
-    expect(card._instanceIdForPage('2027-02-01')).toBe(PINNED.monthPage);
+    expect(card._pages.instanceIdForPage('2027-02-01')).toBe(PINNED.monthPage);
   });
 });
 

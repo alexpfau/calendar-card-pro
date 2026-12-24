@@ -231,7 +231,7 @@ export function entryTakesLane(
  *
  * @param config - Configuration resolved for the layout, its entries already those shown to the
  *   viewer (visibility conditions applied); the card hands it its lists already reduced to the
- *   lanes they make their own against every calendar (`calendar-card-pro.ts` › `_laneLists`)
+ *   lanes they make their own against every calendar (`LanesController.laneLists`)
  * @param view - The layout drawn
  * @returns The lanes, the calendars' and then the lists' own, or none where the layout draws none
  */

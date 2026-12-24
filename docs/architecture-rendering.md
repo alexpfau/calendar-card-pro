@@ -63,6 +63,10 @@ each renderer.
   `updated`, from its resize observer and on disconnect, in an order that matters: Grid's fit before
   what is pinned, Month's capacity before its list. They ask for a render only where a measurement
   came out differently.
+- **`lanes-controller.ts`** and **`scroll-controller.ts`** are what several layouts share of the card
+  element. The first works out which lanes a day draws, whether List draws them beside or under one
+  another at this width, and their names; the second runs the events area as it scrolls: days that
+  scroll sideways, the rows pinned over a scrolling body and whether the area is a tab stop.
 - **`leaves.ts`** holds the axis-agnostic pieces: the date block, the event body, weather badges,
   the today indicator and the accent bar.
 - **`presentation.ts`** computes everything about an event that does not depend on layout: ended,
@@ -156,14 +160,14 @@ layout engine.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
-  as the card measured it, `_measureListDateColumn`). The List header draws one divider across
+  as the card measured it, `LanesController.measureListDateColumn`). The List header draws one divider across
   the lane names and the horizontally pinned date corner; the corner supplies the background
   but does not draw its own divider. Column view draws a lane track
   and a subgrid row per lane in each day column, the track reserved by the fit
   (`dayColumnViewOverheadPx`). Where its events area scrolls, its whole band stays at the top, as
   List's row of names does: the band, its week numbers and its corners stick, and the day headers
   stick under the week numbers by that row's height, which the card measures from the grid's first
-  track and writes on the area (`_applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
+  track and writes on the area (`ScrollController._applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
   the two inputs it needs: the cascade threshold in minutes, and the `+N` strip's width as a share

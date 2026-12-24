@@ -1,0 +1,804 @@
+/**
+ * The dates the card shows, as the card element keeps them: the page on screen and the one asked for,
+ * the days a page holds in the view on screen, the configuration it is loaded with, and every way to
+ * another page: the arrows, Home, a date picked and a day carried from one view to the next. The
+ * arithmetic is `utils/paging.ts`'s.
+ */
+
+import type { MonthController } from './month-controller';
+import * as Toolbar from './toolbar';
+import * as Config from '../config/config';
+import * as Constants from '../config/constants';
+import * as DayLine from '../config/day-line';
+import * as TodoConfig from '../config/todo-config';
+import * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
+import * as EventUtils from '../utils/events';
+import * as FormatUtils from '../utils/format';
+import * as Helpers from '../utils/helpers';
+import * as Logger from '../utils/logger';
+import * as MonthDay from '../utils/month-day';
+import * as Paging from '../utils/paging';
+import * as StartDate from '../utils/start-date';
+import * as TextDirection from '../utils/text-direction';
+import * as Zone from '../utils/zone';
+
+/** The window a load drawn was asked for (`loadedWindowShown`), as its load config names it. */
+export interface LoadedWindow {
+  /** The load's `start_date`: the configuration's own, or for a month's load its first day. */
+  readonly startDate: string | undefined;
+  /** The load's `days_to_show`, counted from `startDate`. */
+  readonly days: number;
+  /** Whether the load spans a month's weeks, and so names a first day of its own. */
+  readonly spansMonth: boolean;
+}
+
+/** What the pages ask of the card. */
+export interface PagesHost {
+  cardRightToLeft(): boolean;
+  config(): Types.Config;
+  cardDayKey(now: Date): string;
+  effectiveConfig(): Types.Config;
+  /** The configuration last worked out for the view on screen, with the days it asks for. */
+  effectiveConfigCache(): { readonly configuredDays: number } | undefined;
+  effectiveLanguage(): string;
+  effectiveView(): Types.EffectiveView;
+  cardFirstWeekday(): number;
+  hass(): Types.Hass | undefined;
+  haString(key: string): string | undefined;
+  homeStale(): boolean;
+  isBeingEdited(): boolean;
+  listLaneMode(): ViewConfig.ListLaneMode | null;
+  openPageDatePicker(button: HTMLElement, pressed: Toolbar.ButtonPress | undefined): void;
+  writtenConfig(): Readonly<Record<string, unknown>>;
+  requestUpdate(): void;
+  searchRing(): { readonly page: string | null } | null;
+  setHomeStale(value: boolean): void;
+  setSwipeArrival(
+    value: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null,
+  ): void;
+  settleSearchRing(): void;
+  shedColumns(): number;
+  todoSetup(): TodoConfig.TodoSetup;
+  updateEvents(mode: 'network' | 'page'): void;
+}
+
+/**
+ * One card's pages. A page is named by its first day, and home, the window the configuration asks for,
+ * by null. The card loads a page's events and says here once they are drawn.
+ */
+export class PagesController {
+  constructor(
+    private readonly _host: PagesHost,
+    private readonly _month: MonthController,
+  ) {}
+
+  /**
+   * Set for a moment after a press on home brought the card back, while home shows a filled
+   * house (`_pressHome`); the timer that clears it.
+   */
+  private _homeConfirming = false;
+  private _homeConfirmTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * First day of the page the date navigation asked for, as `YYYY-MM-DD`, or null for home:
+   * the window the card is configured to open with.
+   *
+   * A day every layout reads alike: List, Columns and Grid start on it, and Month draws the weeks
+   * of the month holding it, so a layout switch that keeps it keeps the load as well.
+   *
+   * Never stored anywhere: a reload, any change to the configuration and the start of editing
+   * all bring the card home. A fixed day rather than a distance from home, so a page stays on
+   * its dates at midnight while home moves on.
+   */
+  pageRequested: string | null = null;
+
+  /**
+   * First day of the page whose events `events` holds, or null for home.
+   *
+   * Lags `pageRequested` while a page loads: the days on screen stay those of the page the
+   * events belong to, dimmed, rather than drawing one window's events under another's dates.
+   */
+  pageShown: string | null = null;
+
+  /**
+   * The day, `YYYY-MM-DD`, that anchors a page opened by a layout switch or on the weekly
+   * paging path. Width changes may recut the page around it (`_refitPage`). The heading's
+   * selection can travel between layouts without changing the existing resize anchor.
+   */
+  carriedDay: string | null = null;
+
+  /**
+   * The window the events in `events` were loaded for, or null before any load has put events
+   * there.
+   *
+   * Lags the configuration while a wider load is out, as `pageShown` lags a page: raising
+   * `days_to_show` past the days loaded keeps the days on screen those the events cover, rather
+   * than adding days that read as empty before anything has been asked about them. A complete
+   * load moves it, failures included, since the card names a calendar that failed. A partial one
+   * (`_schedulePartialCommit`) moves it only for a window starting elsewhere, such as the next
+   * month: it has not heard from every calendar yet, but measured against the window before, a
+   * page would draw only the days the two share.
+   */
+  loadedWindowShown: LoadedWindow | null = null;
+
+  /** The configuration each page is loaded with, for one configuration, day and first weekday. */
+  private _loadConfigs: {
+    config: Types.Config;
+    key: string;
+    pages: Map<string, Types.Config>;
+  } | null = null;
+
+  /** The configuration a page is drawn and fetched with, per page, for one configuration. */
+  private _pageConfigs: { config: Types.Config; pages: Map<string, Types.Config> } | null = null;
+
+  /** First day of the configured window, for the local day and options it was resolved for. */
+  private _homeWindowCache: { key: string; start: Date } | null = null;
+
+  /**
+   * The configuration a view draws a page with: the page's own, resolved for the view. For month
+   * it is its weeks, from the page's first row (`MonthController.monthRowsStart`), so grouping holds exactly
+   * the grid's days. A List or Columns page of a card drawing the day line takes what the line
+   * brings where the author wrote nothing (`DayLine.withDayLine`).
+   *
+   * @param page - First day of the page, or null for home
+   * @param view - The view drawing it
+   * @param now - The current moment
+   * @returns The configuration the view draws with, before any wait for a wider load
+   */
+  drawnConfig(
+    page: string | null,
+    view: Types.EffectiveView,
+    now: Date = new Date(),
+  ): Types.Config {
+    const config = this.configForPage(page);
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
+    const resolved = DayLine.drawsDayLine(this._host.writtenConfig(), view, this._host.todoSetup())
+      ? DayLine.withDayLine(effective, this._host.writtenConfig(), view)
+      : effective;
+    // A list too narrow for its lanes under `lanes_fallback: list` is drawn, grouped and
+    // deduplicated as one without them. Grouping resolves the `list:` block again, so the lanes
+    // go off there too, or a `list: { lanes: true }` would bring them back for deduplication.
+    if (view === 'list' && resolved.lanes && this._host.listLaneMode() === 'list') {
+      return { ...resolved, lanes: false, list: { ...resolved.list, lanes: false } };
+    }
+    if (view !== 'month') return resolved;
+    return {
+      ...resolved,
+      start_date: Paging.pageKey(this._month.monthRowsStart(page, now)),
+      days_to_show: this._month.monthPageDays,
+      // Month draws none of the weather written before v6.
+      weather: ViewConfig.drawnViewWeather(config, 'month'),
+    };
+  }
+
+  /**
+   * How many of a view's days, from its first, the events loaded cover.
+   *
+   * A load that does not span a month starts where every view does, at `start_date`, so its
+   * length is the answer, as it always was. A month's load starts on a first day of its own,
+   * before the view's first day wherever the month's weeks begin earlier, so the days between
+   * the two are taken off.
+   *
+   * @param loaded - The window the events were loaded for
+   * @param page - First day of the page drawn, or null for home
+   * @param view - The view drawing it
+   * @param now - The current moment
+   * @returns Days from the view's first day that the load covers, at least one
+   */
+  loadedRoom(
+    loaded: LoadedWindow,
+    page: string | null,
+    view: Types.EffectiveView,
+    now: Date,
+  ): number {
+    if (!loaded.spansMonth || loaded.startDate === undefined) return loaded.days;
+    const viewStart =
+      view === 'month'
+        ? this._month.monthRowsStart(page, now)
+        : page === null
+          ? this.homeWindowStart(now)
+          : Paging.pageStart(page);
+    const offset = FormatUtils.getCalendarDayDiff(Paging.pageStart(loaded.startDate), viewStart);
+    return Math.max(1, loaded.days - offset);
+  }
+
+  /**
+   * The configuration a page is fetched and drawn with: home's is the card's own; any other's
+   * starts on that page's first day and shows past events.
+   *
+   * Past events because `show_past_events: false` hides whatever has ended, which on a page in
+   * the past is everything; looking back is the reason to page there. It is set in every view
+   * block that sets it too, since a block's value outranks the shared one. Memoized per
+   * configuration, so the caches downstream that compare configurations by identity keep
+   * hitting while a page stays on screen.
+   *
+   * @param page - First day of the page, or null for home
+   * @returns The configuration for that page
+   */
+  configForPage(page: string | null): Types.Config {
+    if (page === null) return this._host.config();
+
+    if (this._pageConfigs?.config !== this._host.config()) {
+      this._pageConfigs = { config: this._host.config(), pages: new Map() };
+    }
+    const cached = this._pageConfigs.pages.get(page);
+    if (cached) return cached;
+
+    const derived: Types.Config = {
+      ...this._host.config(),
+      start_date: page,
+      show_past_events: true,
+    };
+    for (const view of ViewConfig.VIEWS) {
+      const blockKey = ViewConfig.VIEW_BLOCKS[view]?.blockKey as keyof Types.Config | undefined;
+      const block = blockKey ? this._host.config()[blockKey] : undefined;
+      if (blockKey && Helpers.isConfigBlock(block) && 'show_past_events' in block) {
+        (derived as unknown as Record<string, unknown>)[blockKey] = {
+          ...block,
+          show_past_events: true,
+        };
+      }
+    }
+
+    this._pageConfigs.pages.set(page, derived);
+    return derived;
+  }
+
+  /**
+   * The query identity a page's events are fetched and cached under: home's is the card's
+   * own; a page's is that of a card configured to open on its first day, so two cards on one
+   * page share its request and its entry. Keyed by the window loaded (`loadConfigForPage`),
+   * which spans every view the card can show, so switching views never changes it, as that
+   * window names itself (`ViewConfig.loadIdentity`): home's, where month is reachable, by its
+   * window as configured, so it does not move with the months.
+   *
+   * The first weekday is resolved here, from the profile as it is now, and counts only where it
+   * moves the window (`Helpers.firstDayKeyPart`). So `system` and the weekday it resolves to
+   * share a query, and home's identity moves when a profile change moves its week. A page's load
+   * that spans a month names its first day as a date, which already says where its weeks begin;
+   * home's names the weekday. Resolved on every call rather than kept from `setConfig`, which
+   * usually runs before Home Assistant hands over `hass`.
+   *
+   * @param page - First day of the page, or null for home
+   * @returns The instance id
+   */
+  instanceIdForPage(page: string | null): string {
+    const identity = ViewConfig.loadIdentity(this.loadConfigForPage(page));
+    return Helpers.generateDeterministicId(
+      this._host.config().entities,
+      identity.days,
+      identity.startDate,
+      this._host.cardFirstWeekday(),
+      identity.variant,
+    );
+  }
+
+  /**
+   * The configuration a page's events are loaded with (`ViewConfig.loadConfig`): the page's own,
+   * with `days_to_show` as long as the longest view the card can show, so every view draws from
+   * one load, and where month is reachable, widened to the month's weeks.
+   *
+   * Memoized per configuration, day and first weekday, which are all a month's weeks depend on,
+   * so the caches downstream that compare configurations by identity keep hitting, and resolving
+   * a relative `start_date`, which logs, happens once a day.
+   *
+   * @param page - First day of the page, or null for home
+   * @returns The configuration to fetch and read the cache with
+   */
+  loadConfigForPage(page: string | null): Types.Config {
+    const now = new Date();
+    const key = this._host.cardDayKey(now);
+    if (this._loadConfigs?.config !== this._host.config() || this._loadConfigs.key !== key) {
+      this._loadConfigs = { config: this._host.config(), key, pages: new Map() };
+    }
+    const cached = this._loadConfigs.pages.get(page ?? '');
+    if (cached) return cached;
+
+    const load = ViewConfig.loadConfig(
+      this.configForPage(page),
+      this._host.cardFirstWeekday(),
+      page === null,
+      now,
+    );
+    this._loadConfigs.pages.set(page ?? '', load);
+    return load;
+  }
+
+  /**
+   * How many days the view on screen spans: its own `days_to_show`. Paging, the date picker and
+   * the range follow it at once; only the days drawn wait for a wider load (`_loadedDaysShown`),
+   * so pages stay lined up with home whenever the arrows are pressed.
+   */
+  get viewDays(): number {
+    void this._host.effectiveConfig();
+    return this._host.effectiveConfigCache()!.configuredDays;
+  }
+
+  /** Whether the configuration asks for the date navigation. */
+  get wantsNavigation(): boolean {
+    const toolbar = Config.resolveToolbar(this._host.config());
+    return toolbar.show && toolbar.navigation;
+  }
+
+  /**
+   * First day of the window the card is configured to open with, at local midnight.
+   *
+   * Memoized per local day and per the options that decide it, because resolving a relative
+   * `start_date` logs, and this is read on every render while the date navigation is on.
+   *
+   * @param now - The current moment
+   * @returns The configured window's first day
+   */
+  homeWindowStart(now: Date): Date {
+    const firstDayOfWeek = this._host.cardFirstWeekday();
+    const key = [
+      FormatUtils.getLocalDateKey(now),
+      this._host.config().start_date ?? '',
+      this._host.config().days_to_show,
+      firstDayOfWeek,
+      // The same date is another moment in another zone.
+      Zone.key(),
+    ].join('|');
+    if (this._homeWindowCache?.key !== key) {
+      const { start } = EventUtils.getTimeWindow(
+        this._host.config().days_to_show,
+        this._host.config().start_date,
+        firstDayOfWeek,
+      );
+      this._homeWindowCache = { key, start };
+    }
+    return this._homeWindowCache.start;
+  }
+
+  /**
+   * The page the card opens with, as drawn now: the configured window, or the slice of it the
+   * card draws while the layout drops columns. For month, the weeks of Month's home month:
+   * the start date's, or today's (`MonthController.monthHomeDay`), or under `month → start: week` the weeks from
+   * that day's.
+   *
+   * @param now - The current moment
+   * @returns Home
+   */
+  homePageRange(now: Date = new Date()): Paging.PageRange {
+    if (this._host.effectiveView() === 'month') {
+      return { start: this._month.monthRowsStart(null, now), days: this._month.monthPageDays };
+    }
+    if (this.turnsByWeek) return Paging.homeWeekPage(this.weekWindow(now), this._weekColumns, now);
+    return Paging.homeRange(
+      this.homeWindowStart(now),
+      this.viewDays,
+      this._host.shedColumns(),
+      now,
+    );
+  }
+
+  /**
+   * Whether the layout on screen pages through weeks (`Paging.pagesByWeek`): a week-relative
+   * `start_date` and fewer than seven days, so its pages stay inside each week's window. Never
+   * Month, which pages by its own months or weeks.
+   */
+  get turnsByWeek(): boolean {
+    // The start date first: it reads nothing of Home Assistant, so a card without a week-relative
+    // start reads what it always did. Without the date navigation nothing pages, and home stays
+    // the slice the days drawn show (`Paging.homeRange`).
+    const startDate = this._host.config().start_date;
+    if (typeof startDate !== 'string' || !StartDate.isWeekRelative(startDate)) return false;
+    return (
+      this.wantsNavigation &&
+      this._host.effectiveView() !== 'month' &&
+      Paging.pagesByWeek(startDate, this.viewDays, this._host.cardFirstWeekday())
+    );
+  }
+
+  /**
+   * The configured window of a layout that pages through weeks: its first day, and the days the
+   * layout on screen shows.
+   *
+   * @param now - The current moment
+   * @returns The window
+   */
+  weekWindow(now: Date = new Date()): Paging.PageRange {
+    return { start: this.homeWindowStart(now), days: this.viewDays };
+  }
+
+  /** Days a page of the weekly windows draws: every day, or the columns drawn while some drop. */
+  private get _weekColumns(): number {
+    return Paging.pageSpan(this.viewDays, this._host.shedColumns());
+  }
+
+  /**
+   * Whether the view on screen lists its days latest first. The toolbar then names a page by
+   * its top day, the most recent, rather than its first; paging itself stays in time order.
+   */
+  get listsNewestFirst(): boolean {
+    return ViewConfig.listsLatestFirst(this._host.effectiveConfig(), this._host.effectiveView());
+  }
+
+  /**
+   * The days a page covers as drawn now: as many as the view on screen shows, from the page's
+   * first day. Month draws the weeks of the month holding that day, or under
+   * `month → start: week` the weeks from that day's.
+   *
+   * @param page - First day of the page, or null for home
+   * @param now - The current moment
+   * @returns The page's days
+   */
+  pageRange(page: string | null, now: Date = new Date()): Paging.PageRange {
+    if (page === null) return this.homePageRange(now);
+    if (this._host.effectiveView() === 'month') {
+      return { start: this._month.monthRowsStart(page, now), days: this._month.monthPageDays };
+    }
+    const start = Paging.pageStart(page);
+    return {
+      start,
+      days: this.turnsByWeek
+        ? Paging.weekPageDays(
+            start,
+            this.weekWindow(now),
+            this._weekColumns,
+            this._host.cardFirstWeekday(),
+          )
+        : Paging.pageSpan(this.viewDays, this._host.shedColumns()),
+    };
+  }
+
+  /**
+   * The date navigation, when the configuration asks for it.
+   *
+   * While the card is being edited everything is drawn and nothing responds. Previous and next
+   * are named by Home Assistant's own strings, in its language, as the add button is; without
+   * them the wrapper falls back to English accessible names that are never shown. Home is named
+   * through `Intl` in the card's language, so no card string is needed.
+   *
+   * @returns Navigation description for the wrapper, or undefined for none
+   */
+  dateNavigation(): Toolbar.DateNavigation | undefined {
+    if (!this.wantsNavigation) return undefined;
+
+    const now = new Date();
+    const language = this._host.effectiveLanguage();
+    const latestFirst = this.listsNewestFirst;
+
+    return {
+      homeName:
+        this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek
+          ? Paging.monthHomeButtonName(this.homePageRange(now), language, now)
+          : Paging.homeButtonName(this.homePageRange(now), language, now, latestFirst),
+      languageMark: TextDirection.languageMark(language, this._host.hass()),
+      previousName: this._host.haString('ui.common.previous'),
+      nextName: this._host.haString('ui.common.next'),
+      inert: this._host.isBeingEdited(),
+      // Only while the card is still home: paging away ends it at once.
+      homeConfirming: this._homeConfirming && this.pageRequested === null,
+      onPrevious: () => this.slidePage(() => this.turnPage(-1)),
+      onHome: () => this.slidePage(() => this._pressHome()),
+      onNext: () => this.slidePage(() => this.turnPage(1)),
+      onOpenPicker: (button, pressed) => this._host.openPageDatePicker(button, pressed),
+    };
+  }
+
+  /**
+   * Turns the page as `turn` does, and has the page it asks for slide in once drawn, as a swipe's
+   * does (`SwipeController.syncSwipeArrival`): from the inline end going forward in time, from the inline start
+   * going back, so the side it comes from says which way the card went (backlog item 556).
+   *
+   * @param turn - What turns the page: an arrow, home or the date picker
+   */
+  slidePage(turn: () => void): void {
+    const before = this.pageRequested;
+    const was = this.pageRange(before).start.getTime();
+    turn();
+    const page = this.pageRequested;
+    if (page === before) return;
+    const forward = this.pageRange(page).start.getTime() > was;
+    this._host.setSwipeArrival({
+      page,
+      from: forward !== this._host.cardRightToLeft() ? 1 : -1,
+      step: true,
+    });
+  }
+
+  /**
+   * Goes home from a press on the home button, and shows that it did for `HOME_CONFIRMATION`.
+   * A press with the card already home, or while it is being edited, moves nothing and shows
+   * nothing.
+   */
+  private _pressHome(): void {
+    const away = this.pageRequested !== null;
+    // Home lists Month's home day on a narrow month, whichever day was selected, on home's page
+    // or not, and puts a month's tab stop back on its own day. Nor does a day a switch carried here
+    // carry on from it.
+    if (!this._host.isBeingEdited()) this.carriedDay = null;
+    if (
+      (this._month.headingSelection || this._month.monthSelection || this._month.monthFocusDay) &&
+      !this._host.isBeingEdited()
+    ) {
+      this._month.headingSelection = null;
+      this._month.monthSelection = null;
+      this._month.monthFocusDay = null;
+      this._host.requestUpdate();
+    }
+    this.goToPage(null);
+    if (!away || this.pageRequested !== null) return;
+
+    clearTimeout(this._homeConfirmTimer);
+    this._homeConfirming = true;
+    this._homeConfirmTimer = setTimeout(() => {
+      this._homeConfirmTimer = undefined;
+      this._homeConfirming = false;
+      this._host.requestUpdate();
+    }, Constants.TIMING.HOME_CONFIRMATION);
+  }
+
+  /** Ends home's filled house at once, as on disconnect, so a card put back is never stuck on it. */
+  settleHomeConfirmation(): void {
+    clearTimeout(this._homeConfirmTimer);
+    this._homeConfirmTimer = undefined;
+    this._homeConfirming = false;
+  }
+
+  /**
+   * Moves one page back or forward, by exactly the days on screen, or through the weekly windows
+   * on a layout that pages through weeks (`turnsByWeek`); for month, to the weeks of the month
+   * before or after the one the heading names, or under `month → start: week` by its weeks, as
+   * the other layouts move.
+   *
+   * From the page asked for rather than the one shown, so quick presses add up while a page
+   * is still loading.
+   *
+   * @param direction - `-1` for back, `1` for forward
+   */
+  turnPage(direction: -1 | 1): void {
+    const from = this.pageRange(this.pageRequested);
+    if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
+      const month = Paging.majorityMonth(from);
+      this.goToPage(Zone.at(Zone.year(month), Zone.month(month) + direction, 1));
+      return;
+    }
+    if (this.turnsByWeek) {
+      this.goToPage(
+        Paging.weekPageStep(
+          from.start,
+          this.weekWindow(),
+          this._weekColumns,
+          this._host.cardFirstWeekday(),
+          direction,
+        ),
+      );
+      return;
+    }
+    this.goToPage(Paging.stepPage(from.start, from.days, direction));
+  }
+
+  /**
+   * Opens the page holding a day picked in the date picker, lined up with home, or home when
+   * the day is one of its own; on a layout that pages through weeks, the page of the day's
+   * week's window that holds it (`Paging.weekPageStart`). For month, the weeks of the picked day's month, or home when
+   * those are home's; under `month → start: week`, the page lined up with home that holds the
+   * day, as the other layouts open.
+   *
+   * @param value - The picked day, `YYYY-MM-DD`
+   */
+  goToPickedDate(value: string): void {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    const date = Paging.pageStart(value);
+    if (isNaN(date.getTime())) return;
+
+    if (this._host.effectiveView() === 'month' && !this._month.monthStartsAtWeek) {
+      this.goToPage(Zone.at(Zone.year(date), Zone.month(date), 1));
+      return;
+    }
+
+    const home = this.homePageRange();
+    const weekly = this.turnsByWeek;
+    if (Paging.rangeContains(home, date)) {
+      this.goToPage(null);
+    } else if (weekly) {
+      this.goToPage(
+        Paging.weekPageStart(
+          date,
+          this.weekWindow(),
+          this._weekColumns,
+          this._host.cardFirstWeekday(),
+        ),
+      );
+    } else {
+      this.goToPage(Paging.pageContaining(date, home, home.days));
+    }
+    // The day picked, for a change of width to cut the page again around (`_refitPage`).
+    if (weekly) this.carriedDay = this.pageRequested === value ? null : value;
+  }
+
+  /**
+   * Asks for a page, and loads it.
+   *
+   * A page that draws what home does is home: it draws the card's own window, past events
+   * hidden as configured. For Month that is any day of home's month, whose weeks are home's, or
+   * under `month → start: week` any day of home's first week; for the other layouts home's first
+   * day. Nothing happens for the page already asked for, so the home button at home is inert, and
+   * nothing at all while the card is being edited.
+   *
+   * A month page under `start: week` is keyed by its first row's first day, the week holding the
+   * day asked for, so a layout switch's day opens the weeks from its own.
+   *
+   * @param start - First day of the page, or null for home
+   */
+  goToPage(start: Date | null): void {
+    if (this._host.isBeingEdited()) {
+      Logger.debug('Not paging while the card is being edited');
+      return;
+    }
+
+    const month = this._host.effectiveView() === 'month';
+    const first =
+      start !== null && month && this._month.monthStartsAtWeek
+        ? ViewConfig.monthRowsStart(start, this._host.cardFirstWeekday())
+        : start;
+    const page =
+      first === null ||
+      (month
+        ? Paging.pageKey(
+            ViewConfig.monthPageRowsStart(
+              first,
+              this._host.config(),
+              this._host.cardFirstWeekday(),
+            ),
+          ) === Paging.pageKey(this._month.monthRowsStart(null))
+        : Paging.pageKey(first) === Paging.pageKey(this.homePageRange().start))
+        ? null
+        : Paging.pageKey(first);
+    if (page === this.pageRequested) return;
+
+    Logger.debug(`Paging to ${page ?? 'home'}`);
+    this.requestPage(page);
+    this._host.requestUpdate();
+    this.loadPage();
+  }
+
+  /**
+   * Asks for another page without loading it yet.
+   *
+   * @param page - First day of the page, or null for home
+   */
+  requestPage(page: string | null): void {
+    this.pageRequested = page;
+    this.carriedDay = null;
+    this._month.headingSelection = null;
+    // Another page lists its own day, and keeps a month's tab stop on it. A key or a pick that
+    // moves a month's focus onto it says so once this returns (`MonthController._moveMonthFocus`,
+    // `_pickSearchResult`); a page asked for any other way does not.
+    if (this._month.monthSelection && this._month.monthSelection.page !== page)
+      this._month.monthSelection = null;
+    this._month.monthFocusDay = null;
+    this._month.monthFocusPending = false;
+    // A page asked for any way at all ends the slide a swipe's page was waiting for. A swipe
+    // asks through here as well, and records its arrival only once this returns.
+    this._host.setSwipeArrival(null);
+    // Likewise a search ring waiting for another page than this one: it would otherwise ring,
+    // and take focus, whenever that page was next shown, however long after.
+    const ring = this._host.searchRing();
+    if (ring && ring.page !== page) this._host.settleSearchRing();
+  }
+
+  /**
+   * Loads the page asked for: drawn from its cache at once when there is one, fetched when it
+   * is due or missing. Home after a calendar changed while the card was away is fetched.
+   */
+  loadPage(): void {
+    if (this.pageRequested === null && this._host.homeStale()) {
+      this._host.setHomeStale(false);
+      this._host.updateEvents('network');
+      return;
+    }
+    this._host.updateEvents('page');
+  }
+
+  /**
+   * The date in view, which a view switch carries to the next view: on a month the day selected
+   * on the page asked for, else that page's own (`MonthController.monthOwnDay`: today where its month holds it,
+   * else its 1st); on any other view its page's first day, in time order whichever way a list
+   * reads, so List, Columns and Grid switch among themselves on the same days. At home it is the
+   * day selected, or the day a switch carried there (`carriedDay`), and otherwise null, where the
+   * next view opens on its own home. A page of the weekly windows that a switch or a change of
+   * width opened around a day keeps that day too, so a round trip comes back to it.
+   *
+   * @param now - The current moment
+   * @returns The day, at local midnight, or null
+   */
+  dateInView(now: Date = new Date()): Date | null {
+    const page = this.pageRequested;
+    if (this._host.effectiveView() === 'month') {
+      const selected = MonthDay.selectionOnPage(
+        this._month.monthSelection,
+        page,
+        this._month.monthRowsStart(page, now),
+        now,
+        this._month.monthPageDays,
+      );
+      if (selected !== null) return selected;
+      return page === null ? null : this._month.monthOwnDay(page, now);
+    }
+    if (
+      this.carriedDay !== null &&
+      (page !== null ||
+        !this._month.headingSelection ||
+        this._month.headingDayOnPage(page, now) !== null)
+    ) {
+      return Paging.pageStart(this.carriedDay);
+    }
+    return page === null ? null : Paging.pageStart(page);
+  }
+
+  /**
+   * Opens the view on screen on a day another view carried (`dateInView`), or on its own home
+   * for none. A month opens on the weeks of the month holding the day, with the day selected,
+   * listed where the month is narrow and kept where it is wide, and its cell the tab stop either
+   * way. Any other view opens on the page starting that day, or on a layout that pages through
+   * weeks on the page of its week's window that holds it. A page that draws what home does is
+   * home (`goToPage`), which keeps the day for the next switch (`carriedDay`).
+   *
+   * The day is kept as a date, never as today's token, since the page it came from stays on its
+   * dates at midnight.
+   *
+   * @param day - The day carried, or null
+   */
+  openOnDate(day: Date | null): void {
+    this._month.monthSelection = null;
+    this._month.monthFocusDay = null;
+    this.carriedDay = null;
+    this.goToPage(
+      day !== null && this.turnsByWeek
+        ? Paging.weekPageStart(
+            day,
+            this.weekWindow(),
+            this._weekColumns,
+            this._host.cardFirstWeekday(),
+          )
+        : day,
+    );
+    if (day === null) return;
+    const key = Paging.pageKey(day);
+    if (this._host.effectiveView() === 'month') {
+      // An ordinary layout switch carries its page's calendar date, not a Today selection.
+      this._month.monthSelection = { page: this.pageRequested, day: key };
+      this._month.monthFocusDay = key;
+    } else if (this.pageRequested !== key) {
+      this.carriedDay = key;
+    }
+  }
+
+  keepHeadingDay(day: Date): void {
+    this._month.headingSelection = MonthDay.monthSelectionOf(day, this.pageRequested);
+    if (
+      this.pageRequested === null &&
+      this._month.headingSelection.day === MonthDay.SELECTED_TODAY
+    ) {
+      this.carriedDay = null;
+    }
+    if (this._host.effectiveView() === 'month') {
+      this._month.monthSelection = null;
+      this._month.monthFocusDay = null;
+    }
+  }
+
+  /** Before changing the fit, discard a heading anchor that already fell off the home page. */
+  clearExpiredHeadingAnchor(now?: Date): void {
+    if (
+      this.pageRequested === null &&
+      this.carriedDay !== null &&
+      this._month.headingSelection &&
+      this._month.headingDayOnPage(null, now ?? new Date()) === null
+    ) {
+      this.carriedDay = null;
+      this._month.headingSelection = null;
+    }
+  }
+
+  /** Choosing Today at home does not override the next layout's own home. */
+  canCarryHeadingDay(): boolean {
+    return !(
+      this.pageRequested === null && this._month.headingSelection?.day === MonthDay.SELECTED_TODAY
+    );
+  }
+}
