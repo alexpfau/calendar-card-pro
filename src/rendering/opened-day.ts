@@ -39,6 +39,7 @@ import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
+import { px } from '../utils/title-fit';
 import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
@@ -82,6 +83,9 @@ export interface OpenedDayHost {
   cardRightToLeft(): boolean;
   config(): Types.Config;
   effectiveLanguage(): string;
+  emptyDays(): MonthRender.EmptyDays;
+  /** Why a day is empty where the calendar filter hides what it holds, with its way out. */
+  filterEmptied(day: Date): TemplateResult | undefined;
   /** The configuration a view's days are fitted with: every calendar and list this viewer has. */
   fitConfig(): Types.Config;
   hass(): Types.Hass | undefined;
@@ -705,24 +709,38 @@ export class OpenedDayController {
   }
 
   /**
-   * What stands where Grid's own row of dates would, while the heading names the day: nothing, or
-   * the card's word for a day that holds no event. Undefined where Grid draws its dates.
+   * What Grid draws of the day's date: its own only where no heading names the day, and what the
+   * card may say of a day that holds nothing, the filter's word and its way out where that hides
+   * what the day holds. Undefined while no day is open.
    *
    * @param days - The day as grouped, on its own
    * @param headed - Whether the toolbar draws its heading
    * @returns What to draw
    */
-  dayNote(
-    days: ReadonlyArray<Types.EventsByDay>,
-    headed: boolean,
-  ): TemplateResult | typeof nothing | undefined {
-    if (!this.dayIsOpen || !headed) return undefined;
-    const empty = days.every((day) => !day.todos && day.events.every((event) => event._isEmptyDay));
-    return empty
-      ? html`<div class="day-empty">
-          ${Localize.getTranslations(this._host.effectiveLanguage()).noEvents}
-        </div>`
-      : nothing;
+  dayNote(days: ReadonlyArray<Types.EventsByDay>, headed: boolean): GridRender.DayNote | undefined {
+    const day = this.dayDrawn;
+    if (!day) return undefined;
+    const empty = days.every((each) =>
+      Boolean(!each.todos && each.events.every((event) => event._isEmptyDay)),
+    );
+    return { headed, note: empty ? this._emptyNote(day) : nothing };
+  }
+
+  /**
+   * What the card may say of a day that holds nothing.
+   *
+   * @param day - The day
+   * @returns The words, or nothing where no calendar answered
+   */
+  private _emptyNote(day: Date): TemplateResult | typeof nothing {
+    const filtered = this._host.filterEmptied(day);
+    if (filtered) return html`<div class="day-empty">${filtered}</div>`;
+    const known = this._host.emptyDays();
+    if (known === 'unknown') return nothing;
+    const words = Localize.getTranslations(this._host.effectiveLanguage());
+    return html`<div class="day-empty">
+      ${known === 'partial' ? words.noEventsLoaded : words.noEvents}
+    </div>`;
   }
 
   //---------------------------------------------------------------------------
@@ -780,7 +798,7 @@ export class OpenedDayController {
     const card = this._card;
     if (this._onScreen || !card || card.offsetHeight <= 0) return;
     this._onScreen = true;
-    const head = parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
+    const head = px(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top;
     if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
     const room = Math.floor(window.innerHeight - head - SCREEN_FOOT);

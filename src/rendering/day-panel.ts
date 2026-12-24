@@ -397,6 +397,8 @@ export class DayPanel extends Shell.PopoverShell {
   private _pageFocus?: 'back' | DayPanelBack;
   /** The rows' scroll to restore once the panel has drawn the page under one turned back. */
   private _pageScroll?: number;
+  /** Whether the emptied day's Show all held focus as this draw began (`_handFocusFromShowAll`). */
+  private _showAllHeldFocus = false;
   /** The row pressed, whose action runs once the panel has gone, and whether it was held. */
   private _picked?: {
     target: Activation.EventTapTarget;
@@ -782,12 +784,32 @@ export class DayPanel extends Shell.PopoverShell {
   // TITLES BESIDE THEIR TIMES
   //---------------------------------------------------------------------------
 
+  protected willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this._showAllHeldFocus =
+      this.shadowRoot?.activeElement?.matches('.calendars-hidden-show') === true;
+  }
+
   protected updated(changed: PropertyValues): void {
     super.updated(changed);
     this._syncTitleFits();
+    this._handFocusFromShowAll();
     if (this._pageFocus !== undefined || this._pageScroll !== undefined) this._settlePage();
     // A row drawn away with focus in it, its details closed before the write's refresh drew it.
     this._queueHandOff();
+  }
+
+  /**
+   * Gives focus somewhere to go where Show all held it and went with the rows it brought back: the
+   * first of them, else Close (backlog item 782).
+   */
+  private _handFocusFromShowAll(): void {
+    if (!this._showAllHeldFocus || this.shadowRoot?.activeElement) return;
+    const rows = this.renderRoot.querySelector('.day-panel-rows');
+    const target =
+      rows?.querySelector<HTMLElement>('[role="button"], button, a[href]') ??
+      this.renderRoot.querySelector<HTMLElement>('.day-panel-close');
+    target?.focus({ preventScroll: true });
   }
 
   /**

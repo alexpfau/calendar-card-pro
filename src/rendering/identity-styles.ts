@@ -477,7 +477,7 @@ export const identityStyles: CSSResult = css`
   }
 
   /* A press washes Only's controls as it washes the menu's rows (styles.ts › .legend-menu-row):
-     every card with lists and two or more profiles draws them (backlog item 821). */
+     every card with two or more profiles draws them (backlog item 782). */
   .legend-menu-only:active,
   .legend-only-clear:active {
     transition-duration: var(--calendar-card-motion-press, 15ms);
@@ -523,15 +523,6 @@ export const identityStyles: CSSResult = css`
     inline-size: 18px;
     block-size: 18px;
     fill: currentColor;
-  }
-
-  .legend-only-status {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   /* The filter menu's rows each end in Only, a text button outside the row's label so it never

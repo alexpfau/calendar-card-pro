@@ -18,7 +18,7 @@ import * as EventUtils from '../src/utils/events';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
-  readStoredHiddenCalendars,
+  readStoredFilter,
   writeHiddenCalendars,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
@@ -268,7 +268,7 @@ describe('a calendar hidden by default', () => {
     const card = await mount();
     await press(card, ANNA_KEY);
     expect(stored()).toEqual([BEN_KEY, ANNA_KEY]);
-    expect(titles(card)).toEqual(EMPTIED);
+    expect(root(card).querySelector('.calendars-hidden')).not.toBeNull();
 
     await press(card, BEN_KEY);
     await press(card, ANNA_KEY);
@@ -304,7 +304,7 @@ describe('a calendar hidden by default', () => {
     await settle(second);
     expect(titles(first)).toEqual(['Dentist']);
     expect(titles(second)).toEqual(['Dentist']);
-    expect(readStoredHiddenCalendars(fingerprintFor(), localStorage, [BEN_KEY])).toEqual([BEN_KEY]);
+    expect(readStoredFilter(fingerprintFor(), localStorage, [BEN_KEY])?.hidden).toEqual([BEN_KEY]);
   });
 
   it.each([
@@ -324,6 +324,28 @@ describe('a calendar hidden by default', () => {
   it('is set aside while the card is being edited, which shows every calendar', async () => {
     const card = await mount({}, 'preview');
     expect(titles(card)).toEqual(['Dentist', 'Sprinkler']);
+  });
+
+  it('marks the filter’s button, in its dot and its name, only for what this device hides (782)', async () => {
+    const card = await mount({ toolbar: { ...TOOLBAR, legend: 'menu' } });
+    const says = () => {
+      const button = root(card).querySelector('.legend-button')!;
+      return [button.classList.contains('filtered'), button.getAttribute('aria-label')];
+    };
+    const check = async (id: string) => {
+      root(card)
+        .querySelector<HTMLInputElement>(`.legend-menu-row[data-calendar="${id}"] input`)!
+        .click();
+      await settle(card);
+    };
+    // Ben's is hidden, and by the card's author.
+    expect(says()).toEqual([false, 'Calendar filter, 2 calendars']);
+    await check(ANNA_KEY);
+    expect(says()).toEqual([true, 'Calendar filter, 2 calendars. Hidden: Anna']);
+    await check(ANNA_KEY);
+    await check(BEN_KEY);
+    expect(titles(card)).toEqual(['Dentist', 'Sprinkler']);
+    expect(says()).toEqual([false, 'Calendar filter, 2 calendars']);
   });
 
   it('keeps a card with hide_when_empty, so the filter that shows it stays in reach', async () => {

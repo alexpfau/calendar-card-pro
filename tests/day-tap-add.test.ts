@@ -40,7 +40,7 @@ interface Card extends HTMLElement {
   editMode: boolean;
   requestUpdate(): void;
   readonly updateComplete: Promise<boolean>;
-  _hiddenCalendars: ReadonlySet<string>;
+  _calendarFilter: { hiddenCalendars: ReadonlySet<string> };
   _holdIndicator: HTMLElement | null;
 }
 
@@ -872,7 +872,7 @@ describe('the calendar a new event starts in', () => {
   ])('skips a calendar the legend hides, from %s', async (_name, press) => {
     const { card, dialogs } = await mount({ ...ADD, ...LEGEND });
     // The filter hides profiles: Anna's calendar's, named for its object id.
-    card._hiddenCalendars = new Set(['profile:anna']);
+    card._calendarFilter.hiddenCalendars = new Set(['profile:anna']);
     card.requestUpdate();
     await card.updateComplete;
 
@@ -884,7 +884,7 @@ describe('the calendar a new event starts in', () => {
 
   it('takes the first writable calendar when the legend hides every one', async () => {
     const { card, dialogs } = await mount({ ...ADD, ...LEGEND });
-    card._hiddenCalendars = new Set(['profile:anna', 'profile:ben']);
+    card._calendarFilter.hiddenCalendars = new Set(['profile:anna', 'profile:ben']);
     card.requestUpdate();
     await card.updateComplete;
 

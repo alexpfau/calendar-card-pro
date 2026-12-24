@@ -2068,7 +2068,7 @@ export function renderGridGroupedEvents(
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   openDay?: (date: Date, button: HTMLElement) => void,
   scrollDayPx = 0,
-  dayNote?: TemplateResult | typeof nothing,
+  dayNote?: DayNote,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2351,11 +2351,11 @@ export function renderGridGroupedEvents(
     >
       ${renderDayTints(gridDays, hass, weekendTint, todayTint, bodyRows)}
       <div class="grid-head">
-        ${dayNote === undefined ? renderWeekNumbers(gridDays, config) : nothing}
+        ${dayNote?.headed ? nothing : renderWeekNumbers(gridDays, config)}
         ${withTodoPart(
           gridDays.map((day, index) =>
-            dayNote !== undefined
-              ? renderUndated(day, dayNote)
+            dayNote?.headed
+              ? renderUndated(day, dayNote.note)
               : renderDayHeader(
                   day,
                   config,
@@ -2365,6 +2365,7 @@ export function renderGridGroupedEvents(
                   hass,
                   dayLabelIds[index],
                   dayAdd,
+                  dayNote?.note,
                 ),
           ),
           todos?.head,
@@ -2552,6 +2553,7 @@ function renderUndated(day: Types.EventsByDay, note: TemplateResult | typeof not
  * @param dayLabelId - The day's id, given only while the day's events are tap targets or the
  *   header is the day's add button
  * @param dayAdd - How to draw the header as the day's add button, or undefined for none
+ * @param note - What an opened day that holds nothing says under its date
  * @returns Rendered header
  */
 function renderDayHeader(
@@ -2563,6 +2565,7 @@ function renderDayHeader(
   hass?: Types.Hass | null,
   dayLabelId?: string,
   dayAdd?: Activation.DayAddButtons,
+  note?: DayNote['note'],
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2591,9 +2594,18 @@ function renderDayHeader(
         hass,
         dayLabelId,
         dayAdd && { ...dayAdd, timestamp: day.timestamp, marked: dayAdd.name !== undefined },
+        note,
       )}
     </div>
   `;
+}
+
+/** What Grid draws of an opened day's date (backlog item 772). */
+export interface DayNote {
+  /** Whether the card's heading names the day, so its own date is left out. */
+  readonly headed: boolean;
+  /** What a day that holds nothing says there. */
+  readonly note: TemplateResult | typeof nothing;
 }
 
 /** One day's timed blocks as the column draws them, and the `+N` strips for what does not fit. */
