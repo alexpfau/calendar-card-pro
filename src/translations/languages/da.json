@@ -72,5 +72,9 @@
   "datePickerWeek": "Uge",
   "datePickerPrevious": "Forrige",
   "datePickerNext": "Næste",
-  "datePickerCancel": "Annuller"
+  "datePickerCancel": "Annuller",
+  "moreAbove": "Mere ovenfor",
+  "moreBelow": "Mere nedenfor",
+  "moreLeft": "Mere til venstre",
+  "moreRight": "Mere til højre"
 }

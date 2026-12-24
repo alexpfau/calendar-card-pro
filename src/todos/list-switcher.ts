@@ -27,7 +27,7 @@ import type { ChipStrip } from '../rendering/chip-strip';
 export const SWITCHER_ITEM = 'todo-sb-choice';
 
 /** How far a choice brought into view stays from the row's edge: past its fade, with its ring. */
-const REVEAL_MARGIN = 20;
+const REVEAL_MARGIN = 28;
 
 /** One block the switcher can show alone. */
 export interface SwitcherItem {
@@ -184,15 +184,11 @@ export function renderSwitcher(
       ><span class="todo-sb-choice-name" dir="auto">${item?.name ?? s.all}</span>
     </button>`;
   };
-  // `scrolls` is what `syncStripEdges` marks the sides of, as on the filter's chips.
   return html`<div
-    class="todo-sb-switcher scrolls"
+    class="todo-sb-switcher"
     role="group"
     aria-label=${s.lists}
-    @scroll=${(ev: Event) => {
-      strip.scroll.handleEvent(ev);
-      hold.scroll(ev);
-    }}
+    @scroll=${hold.scroll}
     @touchstart=${hold.touchstart}
     @wheel=${strip.wheel}
     @pointerdown=${strip.pointerdown}
@@ -202,6 +198,7 @@ export function renderSwitcher(
     @lostpointercapture=${strip.pointerend}
     @click=${strip.click}
     @focusin=${strip.focusin}
+    ${session.kit.fade.edges({ axis: 'x', small: true })}
   >
     ${choice()}${repeat(items, (item) => item.key, choice)}
   </div>`;

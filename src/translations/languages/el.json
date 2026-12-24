@@ -80,5 +80,9 @@
   "datePickerWeek": "Εβδομάδα",
   "datePickerPrevious": "Προηγούμενο",
   "datePickerNext": "Επόμενο",
-  "datePickerCancel": "Ακύρωση"
+  "datePickerCancel": "Ακύρωση",
+  "moreAbove": "Περισσότερα πιο πάνω",
+  "moreBelow": "Περισσότερα πιο κάτω",
+  "moreLeft": "Περισσότερα αριστερά",
+  "moreRight": "Περισσότερα δεξιά"
 }

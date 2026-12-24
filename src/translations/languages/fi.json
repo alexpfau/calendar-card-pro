@@ -93,5 +93,9 @@
   "datePickerWeek": "Viikko",
   "datePickerPrevious": "Edellinen",
   "datePickerNext": "Seuraava",
-  "datePickerCancel": "Peruuta"
+  "datePickerCancel": "Peruuta",
+  "moreAbove": "Lisää ylempänä",
+  "moreBelow": "Lisää alempana",
+  "moreLeft": "Lisää vasemmalla",
+  "moreRight": "Lisää oikealla"
 }

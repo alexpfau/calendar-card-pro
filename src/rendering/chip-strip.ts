@@ -3,10 +3,10 @@
  * them but wide enough for three (`utils/toolbar-fold.ts` › `chipStripPlan`).
  *
  * The strip is the chips' own box, `.toolbar-legend.scrolls`, so a card that switches between
- * chips that fit and a strip keeps every chip, and its focus. Its last 16px fade out on a side
- * with more chips beyond it, and only there; nothing else marks it, since arrows on it would read
- * as the date arrows beside it. What it adds to the browser's own scrolling, which a trackpad and
- * a finger already have:
+ * chips that fit and a strip keeps every chip, and its focus. It fades out on a side with more
+ * chips beyond it, as everything that scrolls does (`edge-fade.ts`); nothing else marks it, since
+ * arrows on it would read as the date arrows beside it. What it adds to the browser's own
+ * scrolling, which a trackpad and a finger already have:
  *
  * - the vertical wheel scrolls it sideways while the pointer is over it, and passes on to the page
  *   at either end;
@@ -22,8 +22,8 @@
 const DRAG_SLOP = 5;
 
 /**
- * How far from an end, in CSS pixels, the strip counts as at it. Chromium settles a mirrored strip
- * a pixel short of its range, and exact equality drew a fade with nothing beyond it.
+ * How far from an end, in CSS pixels, the strip counts as at it, and passes the wheel on. Chromium
+ * settles a mirrored strip a pixel short of its range.
  */
 const EDGE_TOLERANCE = 1;
 
@@ -58,27 +58,6 @@ function reach(strip: HTMLElement): Reach {
 }
 
 /**
- * Mark the sides of a strip with more chips beyond them, which its stylesheet fades
- * (`data-left`, `data-right`, physical sides so the fade's gradient needs no mirroring). Clears
- * both from chips that fit, which keep no mark.
- *
- * @param lane - The chips' box
- */
-export function syncStripEdges(lane: HTMLElement): void {
-  let left = false;
-  let right = false;
-  if (lane.classList.contains('scrolls')) {
-    const { sign, max, at } = reach(lane);
-    const before = at > EDGE_TOLERANCE;
-    const after = max - at > EDGE_TOLERANCE;
-    left = sign === 1 ? before : after;
-    right = sign === 1 ? after : before;
-  }
-  lane.toggleAttribute('data-left', left);
-  lane.toggleAttribute('data-right', right);
-}
-
-/**
  * The strip's listeners, one set per card. The card hands them to the legend only while its chips
  * scroll (`CalendarLegend.strip`), and the legend binds them to the chips' box.
  */
@@ -101,12 +80,6 @@ export class ChipStrip {
    *   Switcher's avatars
    */
   constructor(private readonly _item = 'legend-chip') {}
-
-  /** Keeps the fades in step with the strip's position. */
-  readonly scroll: BoundListener<Event> = {
-    handleEvent: (event) => syncStripEdges(event.currentTarget as HTMLElement),
-    passive: true,
-  };
 
   /**
    * Scrolls the strip sideways for a vertical wheel, in its reading order, until an end, where the

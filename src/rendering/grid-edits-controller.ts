@@ -7,6 +7,7 @@
 import { render as litRender } from 'lit';
 
 import * as Activation from './activation';
+import { holdEdges } from './edge-fade';
 import * as GridRender from './grid';
 import type { GridController } from './grid-controller';
 import * as Constants from '../config/constants';
@@ -396,6 +397,12 @@ export class GridEditsController {
   paintNew(): void {
     this._paintNewBlocks();
     this._newBlocksMoved();
+    this._holdFades();
+  }
+
+  /** Keeps the events area's fades off what a press draws or moves, until the press ends. */
+  private _holdFades(): void {
+    holdEdges(this.daysArea(), !!this.heldDraft || !!this.heldMove?.started);
   }
 
   /**
@@ -593,6 +600,7 @@ export class GridEditsController {
   endDraft(): void {
     if (!this.heldDraft) return;
     this.heldDraft = null;
+    this._holdFades();
     window.removeEventListener('keydown', this._draftKeyDown, true);
     window.removeEventListener('pointerdown', this._draftSecondContact, true);
     if (!this.newShown?.inPopover) this.dropNew();
@@ -1147,6 +1155,7 @@ export class GridEditsController {
     if (!move) return;
     this.heldMove = null;
     if (!move.started) return;
+    this._holdFades();
     // However it ended, the click a browser derives from the press is not a tap on the event:
     // thrown away by Escape or a second contact before the pointer lifted, it would otherwise
     // open the event the press set out to move. Pointer-up guards the same element already,

@@ -29,6 +29,7 @@ import * as Toolbar from './toolbar';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import * as Localize from '../translations/localize';
+import { computedPx } from '../utils/content-box';
 import * as Dates from '../utils/dates';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
@@ -39,7 +40,6 @@ import * as Logger from '../utils/logger';
 import * as MonthDay from '../utils/month-day';
 import * as Paging from '../utils/paging';
 import * as TextDirection from '../utils/text-direction';
-import { px } from '../utils/title-fit';
 import * as Zone from '../utils/zone';
 
 //-----------------------------------------------------------------------------
@@ -97,6 +97,8 @@ export interface OpenedDayHost {
   /** The view behind the day, and what the switcher calls it. */
   layoutView(): Types.EffectiveView;
   layoutName(): string;
+  /** Reads what stays over the events area again, which what is scrolled into view keeps clear of. */
+  measureArea(): void;
   measuredWidthPx(): number | null;
   openDayPanel(
     day: Date,
@@ -796,7 +798,7 @@ export class OpenedDayController {
     const card = this._card;
     if (this._onScreen || !card || card.offsetHeight <= 0) return;
     this._onScreen = true;
-    const head = px(getComputedStyle(card).scrollMarginTop);
+    const head = computedPx(getComputedStyle(card).scrollMarginTop);
     const top = card.getBoundingClientRect().top;
     if (top < head - SCREEN_FOOT) scrollPage(card, top - head);
     const room = Math.floor(window.innerHeight - head - SCREEN_FOOT);
@@ -893,7 +895,10 @@ export class OpenedDayController {
       area.scrollLeft = behind.left;
     }
     const target = this._dateOn(Paging.pageStart(focus.day));
-    if (area && target) bringIntoArea(area, target);
+    if (area && target) {
+      this._host.measureArea();
+      bringIntoArea(area, target);
+    }
     const card = this._card;
     if (card && target && !onScreen(target)) {
       if (behind?.day === focus.day) scrollPage(card, card.getBoundingClientRect().top - behind.at);
@@ -1018,7 +1023,8 @@ function scrollPage(card: HTMLElement, by: number): void {
 }
 
 /**
- * Scrolls the events area, and nothing around it, until an element is in its view.
+ * Scrolls the events area, and nothing around it, until an element is in its view, clear of what
+ * stays over it and of its fades.
  *
  * @param area - The events area
  * @param element - What to bring into view
@@ -1026,7 +1032,9 @@ function scrollPage(card: HTMLElement, by: number): void {
 function bringIntoArea(area: HTMLElement, element: HTMLElement): void {
   const box = area.getBoundingClientRect();
   const at = element.getBoundingClientRect();
-  if (at.top < box.top) area.scrollTop -= box.top - at.top;
-  else if (at.bottom > box.bottom)
-    area.scrollTop += Math.min(at.bottom - box.bottom, at.top - box.top);
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(area);
+  const above = at.top - (box.top + computedPx(scrollPaddingTop));
+  const below = at.bottom - (box.bottom - computedPx(scrollPaddingBottom));
+  if (above < 0) area.scrollTop += above;
+  else if (below > 0) area.scrollTop += Math.min(below, above);
 }

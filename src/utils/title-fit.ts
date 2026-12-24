@@ -126,7 +126,7 @@ function partsOf(row: HTMLElement): Parts | null {
 }
 
 /** A px value of a computed style, or 0. */
-export function px(value: string): number {
+function px(value: string): number {
   return parseFloat(value) || 0;
 }
 

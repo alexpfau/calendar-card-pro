@@ -72,5 +72,9 @@
   "datePickerWeek": "שבוע",
   "datePickerPrevious": "הקודם",
   "datePickerNext": "הבא",
-  "datePickerCancel": "ביטול"
+  "datePickerCancel": "ביטול",
+  "moreAbove": "עוד למעלה",
+  "moreBelow": "עוד למטה",
+  "moreLeft": "עוד משמאל",
+  "moreRight": "עוד מימין"
 }

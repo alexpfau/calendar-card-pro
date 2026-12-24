@@ -72,5 +72,9 @@
   "datePickerWeek": "Teden",
   "datePickerPrevious": "Nazaj",
   "datePickerNext": "Naprej",
-  "datePickerCancel": "Prekliči"
+  "datePickerCancel": "Prekliči",
+  "moreAbove": "Več zgoraj",
+  "moreBelow": "Več spodaj",
+  "moreLeft": "Več na levi",
+  "moreRight": "Več na desni"
 }

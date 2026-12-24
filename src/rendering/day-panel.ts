@@ -34,6 +34,7 @@ import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { fadeEdges } from './edge-fade';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import { cardStyles } from './styles';
@@ -784,6 +785,10 @@ export class DayPanel extends Shell.PopoverShell {
   // TITLES BESIDE THEIR TIMES
   //---------------------------------------------------------------------------
 
+  protected override get _spokenLanguage(): string {
+    return this._params?.source.language?.() ?? this._params?.language ?? '';
+  }
+
   protected willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this._showAllHeldFocus =
@@ -1281,6 +1286,7 @@ export class DayPanel extends Shell.PopoverShell {
             @pointermove=${this._onRowPointerMove}
             @pointerup=${this._onRowPointerUp}
             @pointercancel=${this._onRowPointerCancel}
+            ${fadeEdges({ axis: 'y', says: 'dialog' })}
           >
             ${params.source.rows()}
           </div>

@@ -72,5 +72,9 @@
   "datePickerWeek": "Tjedan",
   "datePickerPrevious": "Prethodno",
   "datePickerNext": "Sljedeće",
-  "datePickerCancel": "Odustani"
+  "datePickerCancel": "Odustani",
+  "moreAbove": "Još iznad",
+  "moreBelow": "Još ispod",
+  "moreLeft": "Još lijevo",
+  "moreRight": "Još desno"
 }

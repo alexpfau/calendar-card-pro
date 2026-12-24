@@ -417,7 +417,7 @@ while the editor is open, else as a menu.
   scrolls fully into view, its focus ring clear of the fade.
 - **Screen readers** find every chip in the group, scrolled out of sight or not, and the filter
   button names how many calendars it lists ("Calendar filter, 10 calendars").
-- **In a high-contrast mode** the fade is drawn as a thin line at each edge with more chips.
+- **In a high-contrast mode** a dashed line at each edge with more chips takes the fade's place.
 - **Right-to-left**, the strip starts at the right and fades on the left first.
 
 :::

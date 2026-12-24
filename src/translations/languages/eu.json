@@ -80,5 +80,9 @@
   "datePickerWeek": "Astea",
   "datePickerPrevious": "Aurrekoa",
   "datePickerNext": "Hurrengoa",
-  "datePickerCancel": "Utzi"
+  "datePickerCancel": "Utzi",
+  "moreAbove": "Gehiago gorago",
+  "moreBelow": "Gehiago beherago",
+  "moreLeft": "Gehiago ezkerrean",
+  "moreRight": "Gehiago eskuinean"
 }
