@@ -405,6 +405,7 @@
   "width_table.month_wide": "laia kuuna",
   "width_table.month_narrow": "kitsa kuuna",
   "width_table.month_hysteresis": "Kui kuu on kord kitsas, kuvatakse lai kuu uuesti alles alates {width} px, nii et piiril olev kaart jääb paigale ega hakka vilkuma.",
+  "width_table.sidebar": "Avatud ülesannete külgriba kõrval käivad need laiused kalendri, mitte kaardi kohta.",
   "fit_summary.title": "Levinud kaardilaiustel",
   "fit_summary.width_phone": "{width} px · telefon",
   "fit_summary.width_sections": "{width} px · jaotiste veerg",

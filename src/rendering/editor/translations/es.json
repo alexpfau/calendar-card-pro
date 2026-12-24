@@ -424,6 +424,7 @@
   "width_table.month_wide": "el Mes ancho",
   "width_table.month_narrow": "el Mes estrecho",
   "width_table.month_hysteresis": "Una vez estrecho, vuelve a dibujar el Mes ancho solo a partir de {width} px, de modo que una tarjeta justo en el límite se estabiliza en lugar de parpadear.",
+  "width_table.sidebar": "Junto a una barra lateral de tareas abierta, estos anchos se refieren al calendario, no a la tarjeta.",
   "fit_summary.title": "En anchos de tarjeta habituales",
   "fit_summary.width_phone": "{width} px · teléfono",
   "fit_summary.width_sections": "{width} px · columna de Sections",

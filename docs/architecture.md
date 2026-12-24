@@ -222,7 +222,8 @@ src/
     ├── grid-cascade-threshold.ts # Measured cascade threshold, in minutes, for `utils/grid.ts`
     ├── grid-overflow-strip.ts    # Measured `+N` strip width, as a column share
     ├── month-layout.ts           # A month row's lines, and what each day hides behind "+N"
-    ├── month-day.ts              # A month day's list, the narrow form and the selected day
+    ├── month-day.ts              # A month day's list and the selected day
+    ├── wide-line.ts              # The one width a layout's wide form starts and holds at
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── typography-watch.ts       # What the fitting passes listen to for a change of type
     ├── media.ts                  # Media queries, where a browser may not answer
@@ -286,8 +287,10 @@ Columns' lane names sticky at its start and their rows above the days pinned as 
 page or layout it draws starts that area at its first day (`ScrollController.syncDaysScrollStart`), and each page
 or layout a list draws whose lanes scroll sideways in it starts at its first lane. `config/view.ts` owns this
 resolution and its hysteresis, so resizing does not flip layouts back and forth. Month never falls
-back: below `month → min_day_width` a day, it draws its narrow form, with a hysteresis of its own
-(`utils/month-day.ts`).
+back: it draws its wide or its narrow form by the one wide line (`utils/wide-line.ts`): wide from
+594px of calendar width, on the first draw and through a resize, and once narrow, wide again from 622. Narrow counts only once its narrow form was seen: a card measured under another layout, or laid
+out before it shows, starts at 594 as a fresh one does. `month → min_day_width` moves the line for
+Month alone (`monthWideLine`). Each layout with a wide form keeps it in a `WideForm` of its own.
 
 Switching layouts at home never fetches, because the load spans every view the card can show: the
 longest `days_to_show` from the shared start, and Month's weeks where it is reachable, which
