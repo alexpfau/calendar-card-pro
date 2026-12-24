@@ -9210,13 +9210,14 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Renders panel content that is not a form field: a width table, or the fit summary, whose
-   * columns are the layouts and whose rows the card widths.
+   * Renders panel content that is not a form field: a width table, the fit summary, whose columns
+   * are the layouts and whose rows the card widths, or the line under them.
    *
    * @param extra - Content to render
    * @returns The template
    */
   private _renderExtra(extra: PanelExtra): TemplateResult {
+    if (extra.kind === 'width-note') return html`<div class="width-table-note">${extra.note}</div>`;
     if (extra.kind === 'fit-summary') {
       return html`
         <div class="width-table fit-summary">

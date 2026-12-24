@@ -394,6 +394,9 @@ widths themselves: for Columns and Grid the width each
 number of days needs and where the card turns into a list, and for Month the width it draws wide
 from and the width a narrow month turns wide again from.
 
+On a card with calendars and to-do lists, a line under them says that beside an open
+[to-do sidebar](/features/todos#the-sidebar) these widths are the calendar's, not the card's.
+
 **At Common Card Widths** shows the first draw, when a dashboard opens at that width. A card
 already on screen keeps its layout a little past each width, as **This card renders** notes, so it
 does not flicker on the line.

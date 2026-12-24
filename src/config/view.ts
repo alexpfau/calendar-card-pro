@@ -43,6 +43,7 @@ import {
   showsEventWeather,
   weatherEntityOf,
 } from '../utils/weather-position';
+import * as WideLine from '../utils/wide-line';
 import * as Zone from '../utils/zone';
 
 export { VIEWS };
@@ -1349,7 +1350,7 @@ export const MONTH_DAYS = MONTH_ROWS * 7;
  * sizes a wide day 64px across cuts every title to four or five letters and drops every time,
  * which reads worse than the narrow form's list; from about 80px a title keeps a word or two,
  * so the narrow form takes every card narrower than 594px, a phone's and a narrow column's,
- * and the wide one comes back from 622px (`UI.MONTH_NARROW_HYSTERESIS`).
+ * and the wide one comes back from 622px: the one wide line ({@link monthWideLine}).
  *
  * The two tints are Grid's, read from {@link TIME_GRID_DEFAULTS} so the two layouts cannot ship
  * different ones: the weekend's a faint mix of the theme's text color, which darkens a light theme
@@ -4706,31 +4707,19 @@ export function describeColumnLayoutBands(
 // FIT AT A WIDTH
 //-----------------------------------------------------------------------------
 
-/** The card widths a month changes form at, entering each form from a fresh load. */
-export interface MonthWidths {
-  /** The narrowest card that draws the wide month on a fresh load; narrower draws the narrow one. */
-  wideFromPx: number;
-  /** Once narrow, the narrowest card that draws the wide month again (`MONTH_NARROW_HYSTERESIS`). */
-  wideAgainFromPx: number;
-}
-
 /**
- * The card widths a month changes form at, by the arithmetic the card measures with: a day is a
- * seventh of the card less its inset and, with week numbers, their gutter
- * (`MonthDay.monthDayWidth`), and the month is narrow below `min_day_width` a day, and once narrow
- * until a day is `MONTH_NARROW_HYSTERESIS` wider (`MonthDay.monthNarrowAt`).
+ * The widths a month changes form at: seven days of `month → min_day_width` and the card's inset
+ * keep it wide, which at the default is the one wide line (`WideLine.WIDE_LINE`). An author's own
+ * `min_day_width` moves Month's line and no other layout's. Week numbers never move it: a wide
+ * month sets them in its first day's corner, and a narrow one takes their gutter from its days.
  *
  * @param config - Merged configuration, defaults already applied
- * @returns The two widths, in whole CSS pixels
+ * @returns Month's line
  */
-export function describeMonthWidths(config: Types.Config): MonthWidths {
-  const weekNumbers = resolveViewOption(config, 'show_week_numbers', 'month') !== null;
-  const base = UI.TOOLBAR_ROW_INSET.month + (weekNumbers ? UI.MONTH_WEEK_GUTTER : 0);
-  const minDayWidth = resolveMonthOption(config, 'min_day_width');
-  return {
-    wideFromPx: Math.ceil(7 * minDayWidth + base),
-    wideAgainFromPx: Math.ceil(7 * (minDayWidth + UI.MONTH_NARROW_HYSTERESIS) + base),
-  };
+export function monthWideLine(config: Types.Config): WideLine.WideLine {
+  return WideLine.wideLineFrom(
+    7 * resolveMonthOption(config, 'min_day_width') + UI.TOOLBAR_ROW_INSET.month,
+  );
 }
 
 /**
@@ -4769,7 +4758,7 @@ function listLanesAt(config: Types.Config, widthPx: number): { lanes?: 'matrix' 
 
 /**
  * What one layout draws at a card width on a fresh load, from the same widths the editor's tables
- * list ({@link describeColumnLayoutBands}, {@link describeMonthWidths}). A card already on screen
+ * list ({@link describeColumnLayoutBands}, {@link monthWideLine}). A card already on screen
  * keeps its layout a little past each width (the tables' notes), so this is the first draw, which
  * is what a card shows when a dashboard opens at that width.
  *
@@ -4786,7 +4775,7 @@ export function fitAtWidth(
   if (view === 'month') {
     return {
       kind: 'month',
-      form: widthPx >= describeMonthWidths(config).wideFromPx ? 'wide' : 'narrow',
+      form: WideLine.isWideAt(widthPx, false, monthWideLine(config)) ? 'wide' : 'narrow',
     };
   }
   if (!VIEWS_WITH_WIDTH_FALLBACK.has(view)) {

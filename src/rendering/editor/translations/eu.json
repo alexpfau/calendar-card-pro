@@ -425,6 +425,7 @@
   "width_table.month_wide": "Hilabete zabala",
   "width_table.month_narrow": "Hilabete estua",
   "width_table.month_hysteresis": "Estu bihurtu ondoren, {width} px-etik aurrera bakarrik marrazten du berriro Hilabete zabala; horrela, mugan dagoen txartel bat egonkortu egiten da, keinuka ibili beharrean.",
+  "width_table.sidebar": "Egitekoen alboko barra irekita dagoenean, zabalera hauek egutegiarenak dira, ez txartelarenak.",
   "fit_summary.title": "Ohiko txartel-zabaleretan",
   "fit_summary.width_phone": "{width} px · telefonoa",
   "fit_summary.width_sections": "{width} px · Sections zutabea",
