@@ -287,9 +287,9 @@ describe('opening the overlay', () => {
     const opened = await open(card);
 
     expect(lastParams().day).toEqual(new Date(2026, 10, 25));
-    expect((opened as unknown as { _pageRequested: string | null })._pageRequested).toBe(
-      '2026-11-25',
-    );
+    expect(
+      (opened as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested,
+    ).toBe('2026-11-25');
   });
 
   it('draws the days that fit its width from its first frame, without waiting for it to settle', async () => {
@@ -440,7 +440,9 @@ describe('opening the overlay', () => {
   it('opens on its own home from the card’s home', async () => {
     const opened = await open(await mount());
     expect(lastParams().day).toBe(null);
-    expect((opened as unknown as { _pageRequested: string | null })._pageRequested).toBe(null);
+    expect(
+      (opened as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested,
+    ).toBe(null);
   });
 
   it('adds an event from a day inside, so Grid draws one, where the card leaves a day’s tap to its own', async () => {
@@ -494,9 +496,9 @@ describe('opening on the day pressed', () => {
     await settle();
 
     expect(lastParams().day).toEqual(new Date(2026, 10, 24));
-    expect((inner() as unknown as { _pageRequested: string | null })._pageRequested).toBe(
-      '2026-11-24',
-    );
+    expect(
+      (inner() as unknown as { _pages: { pageRequested: string | null } })._pages.pageRequested,
+    ).toBe('2026-11-24');
   });
 
   it('opens on the day under the pointer from an event’s line a wide month lays across its week', async () => {

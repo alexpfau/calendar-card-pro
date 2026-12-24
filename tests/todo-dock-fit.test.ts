@@ -42,7 +42,7 @@ type Card = HTMLElement & {
   updateComplete: Promise<unknown>;
 };
 
-type PagingCard = Card & { _goToPage(day: Date): void; _pageRequested: string | null };
+type PagingCard = Card & { _pages: { goToPage(day: Date): void; pageRequested: string | null } };
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
@@ -996,14 +996,14 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     await widen([card], 760);
     expect(drawn(card)).toMatchObject({ view: 'list', docked: true });
     // A layout switch into List can carry a start date inside its home week.
-    card._goToPage(new Date('2026-06-17T00:00:00Z'));
+    card._pages.goToPage(new Date('2026-06-17T00:00:00Z'));
     await settle([card]);
-    expect(card._pageRequested).toBe('2026-06-17');
+    expect(card._pages.pageRequested).toBe('2026-06-17');
 
     card.shadowRoot!.querySelector<HTMLButtonElement>('[data-view="column"]')!.click();
     await settle([card]);
     expect(drawn(card)).toMatchObject({ view: 'column', docked: false });
-    expect(card._pageRequested).toBeNull();
+    expect(card._pages.pageRequested).toBeNull();
   });
 
   it('docks a card being edited by the layout it draws there, not by a layout the switcher picked', async () => {

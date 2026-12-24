@@ -804,7 +804,7 @@ function corpusConfig(view: (typeof VIEWS)[number], variant: Record<string, unkn
 /** Render one view of the card, title included, the way the host does. */
 function renderCard(view: (typeof VIEWS)[number], config: Types.Config): HTMLElement {
   // Month draws the six weeks of the month the card starts in, Mondays first, as the card hands
-  // it them (`_drawnConfig`).
+  // it them (`_pages.drawnConfig`).
   const rowsStart = ViewConfig.monthHomeRowsStart(FROZEN_NOW, 1);
   const drawn =
     view === 'month'

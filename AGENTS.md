@@ -819,12 +819,16 @@ XHost`, an interface in its own file, as `rendering/month-controller.ts` does. I
 the interface's are renamed where nothing else in `src/` uses the name, as a property, a key, a
 member or a string. So give such a member a name of its own (`monthSelection`, not `selection`): one
 shared with anything else ships in full wherever it is called. Before this rule, moving Month's and
-Grid's parts out of the card cost about 1.7 KB gzip -9; with it, about 0.75 KB.
+Grid's parts out of the card cost about 1.7 KB gzip -9; with it, about 0.75 KB. What is left is the
+host's functions and the calls through them, so a controller is worth its bytes only where it holds
+state or work of its own.
 
-In both cases the one thing to avoid is
-reading a member by its name: every build, dev included, refuses to start on a string naming a
-renamed member outside a type (`CalendarCardPro['_move']` is fine, `changed.has('_move')` is
-not) and on a template binding such as `._move=`. Decorate a member Lit has to see by name. A
+In both cases, for the card and for every controller, the one thing to avoid is reading a member
+by its name. Every build, dev included, refuses to start on a string naming a renamed underscore
+member outside a type (`CalendarCardPro['_pointerMoved']` is fine, `changed.has('_pointerMoved')`
+is not) and on a template binding such as `._pointerMoved=`. A string naming a controller's plain
+member keeps that member's name instead. A name put together at runtime is seen by neither rule
+and breaks in the production build alone. Decorate a member Lit has to see by name. A
 dev build renames nothing, so its members stay readable when inspecting a card in Home
 Assistant. `check:bundle` reads the production card for a renamed name left as a property or
 named in a string; the suite imports source and sees none of this.

@@ -69,15 +69,15 @@ whether its value is the right one.
 Every load names one of seven modes (`LoadMode`, documented on `updateEvents`). Every mode but
 `reload` joins a matching request already in flight.
 
-| Mode        | Used by                                                                       | Draws the stored window        | Asks Home Assistant when                                                 |
-| ----------- | ----------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
-| `navigate`  | the card appearing, or configured before it first loaded                      | anything up to 24 h old, first | nothing stored, the entry due, or `refresh_on_navigate`                  |
-| `page`      | turning to another page with the date navigation, or back home (`_loadPage`)  | anything up to 24 h old, first | nothing stored, or the entry due                                         |
-| `cache`     | the refresh timer, a returning tab, the midnight timer, the grid day rollover | only if not due                | nothing fresh is stored                                                  |
-| `reprocess` | a per-calendar edit                                                           | anything up to 24 h old        | nothing is stored at all                                                 |
-| `network`   | a later configuration change, going home after a calendar changed while away  | no                             | always, joining a matching request under way                             |
-| `reload`    | `refreshEvents()`: after a write, the refresh button and the `refresh` action | no                             | always, never joining a request from before the write                    |
-| `live`      | a live subscription holding other events than those drawn (`_syncLive`)       | no                             | as `network`; a calendar without a live subscription only once it is due |
+| Mode        | Used by                                                                                     | Draws the stored window        | Asks Home Assistant when                                                 |
+| ----------- | ------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `navigate`  | the card appearing, or configured before it first loaded                                    | anything up to 24 h old, first | nothing stored, the entry due, or `refresh_on_navigate`                  |
+| `page`      | turning to another page with the date navigation, or back home (`PagesController.loadPage`) | anything up to 24 h old, first | nothing stored, or the entry due                                         |
+| `cache`     | the refresh timer, a returning tab, the midnight timer, the grid day rollover               | only if not due                | nothing fresh is stored                                                  |
+| `reprocess` | a per-calendar edit                                                                         | anything up to 24 h old        | nothing is stored at all                                                 |
+| `network`   | a later configuration change, going home after a calendar changed while away                | no                             | always, joining a matching request under way                             |
+| `reload`    | `refreshEvents()`: after a write, the refresh button and the `refresh` action               | no                             | always, never joining a request from before the write                    |
+| `live`      | a live subscription holding other events than those drawn (`_syncLive`)                     | no                             | as `network`; a calendar without a live subscription only once it is due |
 
 A card-level change to an option in `PROCESSING_TIME_KEYS` reprocesses like a per-calendar edit
 (`hasEntityProcessingChanged`).
@@ -113,7 +113,7 @@ one-off events.
   dates, with that Month is reachable, alone or beside other views, and the first day of the week
   (`ViewConfig.loadIdentity`), so one entry serves as the months pass. Render-side options are
   applied again on every read, so toggling one re-renders from the cache.
-  The key begins with the card's query identity (`_instanceIdForPage`), which counts the first day
+  The key begins with the card's query identity (`PagesController.instanceIdForPage`), which counts the first day
   of the week by the same rule (`firstDayKeyPart`), resolved from the profile as it is now, so cards
   asking for one window share one entry and a profile that moves the week starts a new query.
 - **Lifetime.** A calendar is due one `refresh_interval` after its last successful load. A

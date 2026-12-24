@@ -1,0 +1,438 @@
+/**
+ * The events area's scrolling, as the card element runs it: days wider than the card that scroll
+ * sideways, where they start, the rows that stay in place over a scrolling body, and whether the area
+ * is a tab stop of its own.
+ */
+
+import * as Types from '../config/types';
+import * as ViewConfig from '../config/view';
+import { computedPx } from '../utils/content-box';
+import * as HeadPin from '../utils/head-pin';
+
+/**
+ * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
+ * an event, a day's add button and a month's cell have, and a button or a form field. Not a link:
+ * Safari's Tab passes over links unless an option of its own is on, even with the Mac's keyboard
+ * navigation on, which its Tab needs to reach a button at all.
+ */
+const FOCUSABLE =
+  '[tabindex]:not([tabindex^="-"]), ' +
+  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
+
+/**
+ * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
+ * or not drawn, does not count.
+ *
+ * @param area - The events area
+ * @returns True where it holds such an element
+ */
+function holdsFocusable(area: Element): boolean {
+  for (const element of area.querySelectorAll(FOCUSABLE)) {
+    if (element.closest('[inert]')) continue;
+    const shown =
+      typeof element.checkVisibility === 'function'
+        ? element.checkVisibility({ checkVisibilityCSS: true })
+        : element.getClientRects().length > 0;
+    if (shown) return true;
+  }
+  return false;
+}
+
+/**
+ * The rows `syncHeadPin` may pin, what holds them and the scrolling events area. `head` is what
+ * the card marks: a grid's head, a column view's grid, whose day headers stick, a wide month's
+ * weekday names, or the row naming a list's lanes; `band` is the box holding a grid's all-day
+ * band.
+ */
+interface HeadPinParts {
+  readonly kind: 'grid' | 'column' | 'month' | 'lanes';
+  readonly head: HTMLElement;
+  readonly band?: HTMLElement;
+  readonly grid: HTMLElement;
+  readonly area: HTMLElement;
+}
+
+/** What the scrolling body asks of the card. */
+export interface ScrollHost {
+  effectiveView(): Types.EffectiveView;
+  fitConfig(): Types.Config;
+  isConnected(): boolean;
+  isInitialLoad(): boolean;
+  listLanesScroll(): boolean;
+  measuredWidthPx(): number | null;
+  pageShown(): string | null;
+  renderRoot(): HTMLElement | DocumentFragment;
+  requestUpdate(): void;
+  shadowRoot(): ShadowRoot | null;
+  shownColumnCount(): number;
+}
+
+/**
+ * One card's events area as it scrolls, in every view. The card asks it which way the body scrolls,
+ * and tells it when it has rendered, when a width was measured and when it leaves the page.
+ */
+export class ScrollController {
+  constructor(private readonly _host: ScrollHost) {}
+
+  /**
+   * The layout and page the card last drew, so another of either starts a crammed area at its
+   * first day, and a list's scrolling lanes at their first lane (`syncDaysScrollStart`), while a
+   * redraw of the same keeps the user's own scroll.
+   */
+  private _daysScrollDrawn: { view: string; page: string } | null = null;
+
+  /**
+   * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
+   * a tab stop of its own (`syncAreaScrollStop`, backlog item 759).
+   */
+  areaScrollsAlone = false;
+
+  /** What `_watchArea` observes: the events area and the elements it draws directly. */
+  private _areaWatch: ResizeObserver | null = null;
+  private _areaWatched: Element[] = [];
+
+  /** Watches the rows pinned over a scrolling events area, and the area (`syncHeadPin`). */
+  private _headPinObserver: ResizeObserver | null = null;
+  private _headPinWatched: HeadPinParts | null = null;
+
+  /** The day headers a column view's pin also watches, while a day draws an overdue entry. */
+  private _headPinHeaders = new Set<Element>();
+
+  get scrollsSideways(): boolean {
+    return this._host.listLanesScroll() || this.daysScroll;
+  }
+
+  /**
+   * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
+   * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
+   * sideways (backlog item 663), in the events area (`days-scroll` on the card), so the rows it
+   * pins stay pinned. Asked of the fit drawn, which in the editor's preview is the preview's own
+   * rather than the dashboard's.
+   */
+  get daysScroll(): boolean {
+    const view = this._host.effectiveView();
+    return (
+      (view === 'grid' || view === 'column') &&
+      ViewConfig.columnFitCrams(view, this._host.fitConfig(), this._host.measuredWidthPx(), {
+        view,
+        columns: this._host.shownColumnCount(),
+      })
+    );
+  }
+
+  /**
+   * The width each day keeps while they scroll sideways (`daysScroll`), `0` while they fit. Read
+   * from the configuration the card is fitted with, as the fit is, so a lane a visibility
+   * condition hides widens no day.
+   */
+  get daysScrollPx(): number {
+    const view = this._host.effectiveView();
+    return this.daysScroll && (view === 'grid' || view === 'column')
+      ? ViewConfig.resolveMinDayWidth(this._host.fitConfig(), view)
+      : 0;
+  }
+
+  /**
+   * The rows of the current layout that may stay at the top of the events area while it scrolls:
+   * a grid's head and the box holding its all-day band, a column view's grid of day headers, or a
+   * wide month's weekday names. A narrow month and a list pin nothing. Crammed days pin as any do:
+   * they scroll sideways in the area too (`days-scroll`, backlog item 663).
+   *
+   * @returns The parts, or `null` where nothing pins
+   */
+  private _headPinParts(): HeadPinParts | null {
+    if (!this._host.isConnected()) return null;
+    const root = this._host.renderRoot();
+    let parts: Omit<HeadPinParts, 'area'> | null = null;
+    switch (this._host.effectiveView()) {
+      case 'grid': {
+        const head = root.querySelector<HTMLElement>('.grid-head');
+        const band = head?.parentElement?.querySelector<HTMLElement>(':scope > .grid-allday-row');
+        if (head && band) {
+          parts = { kind: 'grid', head, band, grid: head.parentElement! };
+        }
+        break;
+      }
+      case 'column': {
+        const grid = root.querySelector<HTMLElement>('.column-grid');
+        if (grid) parts = { kind: 'column', head: grid, grid };
+        break;
+      }
+      case 'month': {
+        const head = root.querySelector<HTMLElement>(
+          '.month-container:not(.month-narrow) > .month-weekdays',
+        );
+        if (head) parts = { kind: 'month', head, grid: head.parentElement! };
+        break;
+      }
+      case 'list': {
+        const head = root.querySelector<HTMLElement>('.lane-matrix > .lane-heads');
+        if (head) parts = { kind: 'lanes', head, grid: head.parentElement! };
+        break;
+      }
+    }
+    const area = parts?.grid.closest<HTMLElement>('.content-container');
+    return parts && area ? { ...parts, area } : null;
+  }
+
+  /**
+   * Keeps the rows above what scrolls pinned to the top of the events area while the area
+   * scrolls and they leave it room (`HeadPin.headPin`), and lets them scroll with the rest
+   * otherwise, by `data-pinned`, which the stylesheet makes sticky: on a grid's head, and on the
+   * box holding its all-day band while the band stays with it (the head is then marked `alone`
+   * where it stays without the band), on a column view's grid, whose day headers then stick (with
+   * lanes, its whole band, the week numbers and the corner included), and on a wide month's
+   * weekday names.
+   *
+   * While anything is pinned its height is written on the area as
+   * `--calendar-card-pinned-head-height`, which the stylesheet gives what scrolls under it as a
+   * scroll margin, so an event or a day that takes focus, or that a search rings, is scrolled into
+   * view below the pinned rows rather than under them. A column view drawing lanes also writes
+   * its week numbers' row height there (`--calendar-card-pinned-week-row-height`), which sets its
+   * day headers under the week numbers. The area carries no style binding of its own, so nothing
+   * else writes either property.
+   *
+   * Read by a resize observer on the rows, what holds them and the area rather than once per
+   * render: a header grows with weather and fonts that arrive after it is drawn, the grid with
+   * its hours, and the area with the card. Bound again only when one of them is replaced, which
+   * the observer then reads at once. Pinning moves nothing in the layout, so a reading cannot
+   * change the sizes it was taken from.
+   */
+  syncHeadPin(): void {
+    const parts = typeof ResizeObserver === 'undefined' ? null : this._headPinParts();
+    if (!parts) {
+      this.stopHeadPinObserver();
+      return;
+    }
+    const watched = this._headPinWatched;
+    if (
+      watched?.kind === parts.kind &&
+      watched.head === parts.head &&
+      watched.band === parts.band &&
+      watched.grid === parts.grid &&
+      watched.area === parts.area
+    ) {
+      this._watchEntryHeaders(parts);
+      return;
+    }
+
+    this.stopHeadPinObserver();
+    this._headPinWatched = parts;
+    this._headPinObserver = new ResizeObserver(() => {
+      const current = this._headPinWatched;
+      if (current) this._applyHeadPin(current);
+    });
+    for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
+      if (target) this._headPinObserver.observe(target);
+    }
+    this._watchEntryHeaders(parts);
+  }
+
+  /**
+   * Watches a column view's day headers while a day draws an overdue entry. The entry takes a
+   * second line under its date, or goes back up to it, by the padding its header keeps, which
+   * changes the header's border box and no content box a resize observer reports by default, and
+   * which the grid's own size need not follow where another day is taller. A card without an
+   * entry watches none, so it observes what it always did.
+   *
+   * @param parts - The rows and the area
+   */
+  private _watchEntryHeaders(parts: HeadPinParts): void {
+    const observer = this._headPinObserver;
+    if (!observer) return;
+    const wanted =
+      parts.kind === 'column' && parts.grid.querySelector(':scope > .day-column > .todo-entry-date')
+        ? new Set(parts.grid.querySelectorAll(':scope > .day-column > .column-day-header'))
+        : new Set<Element>();
+    for (const header of this._headPinHeaders) {
+      if (wanted.has(header)) continue;
+      observer.unobserve(header);
+      this._headPinHeaders.delete(header);
+    }
+    for (const header of wanted) {
+      if (this._headPinHeaders.has(header)) continue;
+      observer.observe(header, { box: 'border-box' });
+      this._headPinHeaders.add(header);
+    }
+  }
+
+  /**
+   * Reads the pinned rows and the area once and marks what stays (`syncHeadPin`).
+   *
+   * @param parts - The rows and the area
+   */
+  private _applyHeadPin(parts: HeadPinParts): void {
+    const { area } = parts;
+    const height = (element: Element) => element.getBoundingClientRect().height;
+    let headPx: number;
+    let bandPx = 0;
+    let weekRowPx: number | null = null;
+    if (parts.kind === 'grid') {
+      headPx = height(parts.head);
+      // The band's box spans the head's rows too. Without banners it holds only the rule under
+      // the headers, which stays with them.
+      const boxPx = height(parts.band!);
+      if (parts.band!.querySelector(':scope > .grid-allday-band')) bandPx = boxPx - headPx;
+      else headPx = boxPx;
+    } else if (parts.kind === 'column') {
+      // With lanes the whole band stays, the week numbers' row and the corner included, as List's
+      // row naming the lanes does, and the headers stay under the week numbers, by that row's
+      // height: the grid's first track, which no sticky offset moves.
+      const laneBand = parts.grid.querySelector(':scope > .lane-band');
+      if (laneBand) {
+        headPx = height(laneBand);
+        weekRowPx = computedPx(getComputedStyle(parts.grid).gridTemplateRows);
+      } else {
+        const headers = parts.grid.querySelectorAll(':scope > .day-column > .column-day-header');
+        headPx = Math.max(0, ...Array.from(headers, height));
+      }
+    } else {
+      headPx = height(parts.head);
+    }
+
+    const pin = HeadPin.headPin(headPx, bandPx, area.clientHeight, area.scrollHeight);
+    if (parts.kind === 'grid') {
+      if (pin === 'none') parts.head.removeAttribute('data-pinned');
+      else parts.head.setAttribute('data-pinned', pin === 'head' ? 'alone' : '');
+      parts.band!.toggleAttribute('data-pinned', pin === 'all');
+    } else {
+      parts.head.toggleAttribute('data-pinned', pin !== 'none');
+    }
+
+    if (pin === 'none') area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
+    else {
+      const pinnedPx = pin === 'all' ? headPx + bandPx : headPx;
+      area.style.setProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY, `${pinnedPx}px`);
+    }
+    if (pin === 'none' || weekRowPx === null) {
+      area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
+    } else {
+      area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
+    }
+  }
+
+  stopHeadPinObserver(): void {
+    this._headPinObserver?.disconnect();
+    this._headPinObserver = null;
+    this._headPinHeaders.clear();
+    this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
+    this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
+    this._headPinWatched = null;
+  }
+
+  /**
+   * Starts crammed days at their first day whenever the card draws another page or another
+   * layout (backlog item 725): an edge swipe, the arrows, the date picker, home and a switch
+   * between two crammed layouts alike, and with or without motion. The days scroll sideways in
+   * the events area (`daysScroll`, backlog item 663), which outlives both, so without this the
+   * new page would open as far along as the last was scrolled. A redraw of the same page and
+   * layout keeps the user's own scroll, and a search's pick is scrolled into view after this,
+   * once its page is drawn (`_syncSearchRing`).
+   *
+   * A list whose lanes scroll sideways (`LanesController.listLanesScroll`) scrolls in the same area, and starts
+   * at its first lane on the same terms (backlog item 728): every page it turns to, and a switch
+   * to it from another layout, as it opens on a fresh load.
+   *
+   * Zero is inline start in both directions. The sticky strip and its scroll padding already
+   * leave the first day or lane clear there; no child needs to be scrolled into view.
+   */
+  syncDaysScrollStart(): void {
+    if (this._host.isInitialLoad()) return;
+    const view = this._host.effectiveView();
+    const page = this._host.pageShown() ?? '';
+    const last = this._daysScrollDrawn;
+    if (last?.view === view && last.page === page) return;
+    this._daysScrollDrawn = { view, page };
+    if (!this.scrollsSideways) return;
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
+  }
+
+  /**
+   * Gives the events area a tab stop of its own where it scrolls up and down and holds nothing that
+   * takes focus (backlog item 759), as a list or a grid at a height of its own whose events run no
+   * action does. Chromium makes such a scroller a stop by itself and WebKit does not, so in Safari
+   * a keyboard could neither reach the area nor scroll it. Where anything in it takes focus, Tab
+   * reaches that, and the arrows and Page Down scroll the area from there, so it takes no stop.
+   *
+   * Read after every update, which covers what the area draws and its events gaining or losing a
+   * tap, as the card resizes, and, while the area holds nothing to focus, as it or anything it draws
+   * changes size without either, as a font arriving late does (`_watchArea`). Only a change redraws,
+   * and the stop moves nothing the reading depends on. A stop that holds focus stays until focus
+   * leaves it, so a keyboard scrolling the area is never dropped to the page.
+   */
+  syncAreaScrollStop(): void {
+    const area = this._host.isConnected()
+      ? this._host.renderRoot().querySelector<HTMLElement>('.content-container')
+      : null;
+    // The loading and error notices are a line each and never scroll, so a card still loading
+    // watches nothing.
+    const candidate =
+      area !== null && !area.querySelector(':scope > .calendar-card') && !holdsFocusable(area);
+    this._watchArea(candidate ? area : null);
+    const alone = candidate && area.scrollHeight - area.clientHeight > 1;
+    if (alone === this.areaScrollsAlone) return;
+    if (!alone && area !== null && this._host.shadowRoot()?.activeElement === area) {
+      area.addEventListener('blur', this._onAreaBlur, { once: true });
+      return;
+    }
+    this.areaScrollsAlone = alone;
+    this._host.requestUpdate();
+  }
+
+  /** Reads the events area again once focus leaves the stop it kept (`syncAreaScrollStop`). */
+  private readonly _onAreaBlur = (): void => this.syncAreaScrollStop();
+
+  /**
+   * Watches the events area and each element it draws directly, while it holds nothing to focus,
+   * so a change of size that no update or resize of the card brings is read too. Bound again only
+   * when what it draws is replaced; a card whose events take focus watches nothing.
+   *
+   * @param area - The area to watch, or null to watch nothing
+   */
+  private _watchArea(area: HTMLElement | null): void {
+    const targets = area ? [area, ...area.children] : [];
+    const watched = this._areaWatched;
+    if (targets.length === watched.length && targets.every((each, at) => each === watched[at])) {
+      return;
+    }
+    this._areaWatch?.disconnect();
+    this._areaWatched = [];
+    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
+    this._areaWatch ??= new ResizeObserver(() => this.syncAreaScrollStop());
+    for (const target of targets) this._areaWatch.observe(target);
+    this._areaWatched = targets;
+  }
+
+  /** Stops watching the events area (`_watchArea`). */
+  stopAreaWatch(): void {
+    this._areaWatch?.disconnect();
+    this._areaWatch = null;
+    this._areaWatched = [];
+  }
+
+  /**
+   * Keeps what scrolls into view in a crammed area clear of the strip pinned at its start: Grid's
+   * hour axis, or Columns' lane names (backlog item 663). The area's scroll padding is that strip's
+   * width, so `scrollIntoView`, and the browser's own scroll to a focused element, stop beside it
+   * rather than under it, either way the card runs. Measured, since the axis is `max-content` by
+   * default; none where nothing is pinned.
+   */
+  syncPinnedScrollPadding(): void {
+    const area = this._host.renderRoot().querySelector<HTMLElement>('.content-container');
+    if (!area) return;
+    const strip = this.daysScroll
+      ? this._host
+          .renderRoot()
+          .querySelector<HTMLElement>(
+            '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+          )
+      : null;
+    // Layout pixels, as the padding is, whatever transform draws the card scaled.
+    const width = strip?.offsetWidth ?? 0;
+    const padding = width > 0 ? `${width}px` : '';
+    if (area.style.getPropertyValue('scroll-padding-inline-start') !== padding) {
+      area.style.setProperty('scroll-padding-inline-start', padding);
+    }
+  }
+}

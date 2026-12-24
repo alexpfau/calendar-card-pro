@@ -144,8 +144,7 @@ it('moves its window, its days and its midnight with the profile, and back', asy
 
 interface Internals {
   _midnightTimerId: number | null;
-  _stepPage(direction: -1 | 1): void;
-  _homeWindowStart(now: Date): Date;
+  _pages: { turnPage(direction: -1 | 1): void; homeWindowStart(now: Date): Date };
   _dayPanel: unknown;
 }
 
@@ -202,7 +201,7 @@ it('loads the page on screen again in the new zone, though its day is the same',
     first_day_of_week: 'monday',
     toolbar: NAVIGATION,
   });
-  (card as unknown as Internals)._stepPage(1);
+  (card as unknown as Internals)._pages.turnPage(1);
   await quiet(card);
   expect(last(asked)).toBe('2026-01-19T00:00:00.000Z');
 
@@ -214,10 +213,14 @@ it('loads the page on screen again in the new zone, though its day is the same',
 it('starts home on the configured date in the new zone', async () => {
   const card = await mount({ days_to_show: 3, start_date: '2026-01-20', toolbar: NAVIGATION });
   const internals = card as unknown as Internals;
-  expect(internals._homeWindowStart(new Date()).toISOString()).toBe('2026-01-20T00:00:00.000Z');
+  expect(internals._pages.homeWindowStart(new Date()).toISOString()).toBe(
+    '2026-01-20T00:00:00.000Z',
+  );
   card.hass = hass('server');
   await quiet(card);
-  expect(internals._homeWindowStart(new Date()).toISOString()).toBe('2026-01-20T10:00:00.000Z');
+  expect(internals._pages.homeWindowStart(new Date()).toISOString()).toBe(
+    '2026-01-20T10:00:00.000Z',
+  );
 });
 
 it('closes the Day Panel, whose day is a midnight of the old zone', async () => {
